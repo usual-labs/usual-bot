@@ -319,12 +319,12 @@ private struct JumpToLatestButton: View {
 
     var body: some View {
         button
-            .overlay(alignment: .topTrailing) {
+            .overlay(alignment: .bottomTrailing) {
                 if hasNew {
                     Circle()
                         .fill(contact?.accent ?? Theme.primary)
                         .zoomedFrame(width: 11, height: 11)
-                        .offset(x: 1, y: -1)
+                        .offset(x: 1, y: 1)
                         .allowsHitTesting(false)
                 }
             }

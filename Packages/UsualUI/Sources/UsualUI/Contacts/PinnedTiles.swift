@@ -105,11 +105,11 @@ private struct PinnedTile: View {
         let number = shortcuts[contact.id]
         Button(action: open) {
             VStack(spacing: Self.gap) {
-                avatar.overlay(alignment: .topTrailing) {
+                avatar.overlay(alignment: .bottomTrailing) {
                     // On the circle's edge, which is this far in from the avatar's corner. The
                     // number takes its place while ⌘ is held.
                     let inward = Self.avatarSize * 0.146 - 9
-                    if number == nil { AvatarBadge(contact: contact).offset(x: -inward, y: inward) }
+                    if number == nil { AvatarBadge(contact: contact).offset(x: -inward, y: -inward) }
                 }
                 Text(contact.name)
                     .scaledFont(size: Self.nameSize)

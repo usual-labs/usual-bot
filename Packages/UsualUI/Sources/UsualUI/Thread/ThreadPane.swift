@@ -525,7 +525,9 @@ struct NamePill: View {
         .contentShape(Capsule())
         // Liquid Glass of its own: iOS draws a bar's title item without any, and a plain name
         // was hard to read over a dark bubble scrolling under it. It answers a press as a button.
-        .glassEffect(action == nil ? .regular : .regular.interactive(), in: Capsule())
+        // Behind the label, not around it: glass recolours what it holds, which turned the
+        // status dot a paler green with a lighter crescent where it caught the glass's light.
+        .background { Color.clear.glassEffect(action == nil ? .regular : .regular.interactive(), in: Capsule()) }
         .accessibilityElement(children: .combine)
     }
 }
