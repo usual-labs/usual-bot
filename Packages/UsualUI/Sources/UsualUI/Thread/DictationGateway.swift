@@ -61,12 +61,14 @@ extension Dictation {
                 guard let self, self.gateway === job else { return }
                 self.gateway = nil
                 self.state = .idle
+                self.transcribed(heard: !words.isEmpty)
             } catch {
                 guard let self, !Task.isCancelled, !job.detached, self.gateway === job else {
                     job.close()
                     return
                 }
                 job.release()
+                self.sendsWhenTranscribed = nil
                 self.canUseOnDevice = true
                 self.state = .failed(GatewayTranscriber.problem(for: error))
             }
@@ -75,6 +77,7 @@ extension Dictation {
 
     /// Drops the gateway recording, whether it's being heard or transcribed (`cancel`).
     func dropGateway() {
+        sendsWhenTranscribed = nil
         guard let job = gateway else { return }
         job.limit?.cancel()
         job.work?.cancel()
@@ -96,6 +99,7 @@ extension Dictation {
                 job.close()
                 guard let self, self.gateway === job else { return }
                 self.gateway = nil
+                self.sendsWhenTranscribed = nil
                 self.state = .denied(problem)
                 return
             }
@@ -110,11 +114,31 @@ extension Dictation {
             guard let self, self.gateway === job else { return }
             self.gateway = nil
             if case .failure(let error) = outcome {
+                self.sendsWhenTranscribed = nil
                 self.state = .failed(Self.describe(error))
             } else {
                 self.state = .idle
+                if case .success(let words) = outcome { self.transcribed(heard: !words.isEmpty) }
             }
         }
+    }
+
+    /// Send while gateway words are still to come: the recording stops, and `send` runs once its
+    /// words are in the box. Hearing nothing, a failure or ✕ sends nothing and leaves the box as
+    /// it is. Pressed again meanwhile, it still sends once.
+    func sendWhenTranscribed(_ send: @escaping @MainActor () -> Void) {
+        guard holdsSending else { return send() }
+        if isListening { finishGateway() }
+        // Still starting: no recording yet, so nothing to wait for.
+        guard state == .transcribing else { return send() }
+        sendsWhenTranscribed = send
+    }
+
+    /// The recording's words are in the box, if any were heard; a Send waiting for them goes.
+    func transcribed(heard: Bool) {
+        let send = sendsWhenTranscribed
+        sendsWhenTranscribed = nil
+        if heard { send?() }
     }
 
     /// Forgets a recording kept for On-device.

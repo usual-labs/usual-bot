@@ -55,6 +55,8 @@ final class Dictation {
     @ObservationIgnored var heardWords = false
     /// The gateway recording in progress, and what it delivers to (`DictationGateway.swift`).
     @ObservationIgnored var gateway: GatewayJob?
+    /// Send, pressed before the gateway's words came: it goes once they're in the box.
+    @ObservationIgnored var sendsWhenTranscribed: (@MainActor () -> Void)?
     /// Asks for what On-device needs, then starts Apple's recognizer. Tests put fakes here.
     @ObservationIgnored var permission: @MainActor () async -> String? = { await Dictation.permissionProblem() }
     @ObservationIgnored var recognizer: @MainActor (SpeechCallbacks) throws -> any SpeechRecording = {
@@ -72,7 +74,7 @@ final class Dictation {
     var isListening: Bool { state == .listening || state == .starting }
     /// Listening or transcribing: the button belongs to dictation.
     var isActive: Bool { isListening || state == .transcribing }
-    /// Gateway words are still to come, so the box mustn't send yet.
+    /// Gateway words are still to come, so Send waits for them (`sendWhenTranscribed`).
     var holdsSending: Bool { throughGateway && isActive }
 
     /// Starts listening. `update` gets the box's whole new text each time the words change, and
@@ -90,6 +92,7 @@ final class Dictation {
         prefix = text
         written = text
         heardWords = false
+        sendsWhenTranscribed = nil
         levels = []
         loudest = 0
         state = .starting

@@ -1,4 +1,5 @@
 import AVFoundation
+import HermesKit
 import Testing
 
 @testable import UsualUI
@@ -67,5 +68,68 @@ struct DictationTests {
         for (index, value) in [Float(0), 0.5, -1, 2].enumerated() { samples[index] = value }
         let pcm = [UInt8](GatewayRecording.pcm16(buffer))
         #expect(pcm == [0x00, 0x00, 0xFF, 0x3F, 0x01, 0x80, 0xFF, 0x7F])
+    }
+}
+
+/// Send pressed while gateway dictation's words are still to come.
+@MainActor
+struct SendWhileDictatingTests {
+    /// Gateway dictation with a recording that holds nothing, which the job turns into no words
+    /// without asking the gateway (the demo never connects anyway).
+    private func dictating(_ state: Dictation.State) -> Dictation {
+        let dictation = Dictation()
+        dictation.throughGateway = true
+        dictation.state = state
+        dictation.gateway = GatewayJob(
+            transcriber: AppModel.demo().transcriber, profile: nil, prefix: "",
+            current: { "" }, update: { _ in })
+        return dictation
+    }
+
+    @Test func sendWaitsForTheWordsAndGoesOnce() {
+        let dictation = dictating(.transcribing)
+        var sent = 0
+        // Pressed twice while the words are on their way.
+        dictation.sendWhenTranscribed { sent += 1 }
+        dictation.sendWhenTranscribed { sent += 1 }
+        #expect(sent == 0)
+        dictation.transcribed(heard: true)
+        #expect(sent == 1)
+        dictation.transcribed(heard: true)
+        #expect(sent == 1)
+    }
+
+    @Test func sendWhileListeningStopsTheRecordingAndSendsNothingWhenNothingWasSaid() async {
+        let dictation = dictating(.listening)
+        var sent = 0
+        dictation.sendWhenTranscribed { sent += 1 }
+        #expect(dictation.state == .transcribing)
+        let job = dictation.gateway
+        await job?.work?.value
+        #expect(dictation.state == .idle)
+        #expect(sent == 0)
+    }
+
+    @Test func cancellingTheRecordingSendsNothing() {
+        let dictation = dictating(.transcribing)
+        var sent = 0
+        dictation.sendWhenTranscribed { sent += 1 }
+        dictation.cancel()
+        dictation.transcribed(heard: true)
+        #expect(sent == 0)
+    }
+
+    @Test func withNothingToWaitForSendGoesAtOnce() {
+        // Still asking for the microphone: no recording has started.
+        let starting = Dictation()
+        starting.throughGateway = true
+        starting.state = .starting
+        var sent = 0
+        starting.sendWhenTranscribed { sent += 1 }
+        #expect(sent == 1)
+        #expect(starting.state == .idle)
+        // On-device words are already in the box.
+        Dictation().sendWhenTranscribed { sent += 1 }
+        #expect(sent == 2)
     }
 }

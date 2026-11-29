@@ -470,7 +470,8 @@ struct MessageBox: View {
                 CallStartButton(action: startCall)
             }
         } else {
-            // While you dictate Send stays, waiting for words.
+            // While you dictate Send stays. Through the gateway it stops the recording and sends
+            // once the words are in.
             // With files during a reply there's no steering: Queue is the one way they go.
             let queuesOnly = queue != nil && isRunning && hasAttachments
             HStack(spacing: 6) {
@@ -486,6 +487,8 @@ struct MessageBox: View {
                 if !queuesOnly {
                     RoundButton(systemImage: "arrow.up", label: String(localized: "Send")) { submit() }
                         .disabled(!canSubmit)
+                        .accessibilityHint(
+                            dictation.holdsSending ? Text("Sends once your dictated words are in") : Text(""))
                 }
             }
         }
@@ -541,8 +544,8 @@ struct MessageBox: View {
     }
 
     private var canSubmit: Bool {
-        // Gateway words are still to come; sending now would leave them for the next message.
-        if dictation.holdsSending { return false }
+        // Gateway words are still to come: Send stops the recording and waits for them.
+        if dictation.holdsSending { return canSend }
         if let attaching, !attaching.attachments.isEmpty { return attaching.canSend }
         return canSend && !hasNothingToSay
     }
@@ -556,11 +559,17 @@ struct MessageBox: View {
             return
         }
         if pickHighlighted() == .handled { return }
-        // Return while the gateway listens stops the recording; the words then arrive to send.
+        // Through the gateway, Send (or Return) stops the recording and sends once the words are
+        // in; sending now would leave them for the next message.
         if dictation.holdsSending {
-            if dictation.isListening { dictation.stop() }
+            dictation.sendWhenTranscribed { submitNow(queueing: queueing) }
             return
         }
+        submitNow(queueing: queueing)
+    }
+
+    /// Sends the box as it is, if there's anything to send.
+    private func submitNow(queueing: Bool) {
         guard canSubmit else { return }
         // Sending ends dictation, and the recognizer's final words, which come after, stay out:
         // they'd put the message back in the box.

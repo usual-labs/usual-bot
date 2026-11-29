@@ -444,10 +444,11 @@ Bot's name above the chat):
   which may send it on to a paid service, depending on how its speech-to-text is set up. Words
   appear as you talk if the gateway streams them; otherwise they come all at once after you stop,
   while **Transcribing…** shows where they'll go and a spinner takes the mic's place. Tap ✕ then to
-  cancel. Sending waits until the words arrive. Dictation stops by itself after 10 minutes; its
-  ring counts down the last 15 seconds. In a room, the gateway's own profile hears you. If the
-  gateway can't transcribe, the box says why; **Use On-device** turns the same recording into
-  words on your device instead.
+  cancel. Send works while you talk: it stops the recording and sends once the words arrive. If
+  nothing was heard or the gateway can't transcribe, nothing is sent and your text stays.
+  Dictation stops by itself after 10 minutes; its ring counts down the last 15 seconds. In a
+  room, the gateway's own profile hears you. If the gateway can't transcribe, the box says why;
+  **Use On-device** turns the same recording into words on your device instead.
 - **Voice calls.** Tap the waveform button to call the Bot. It hears you, answers aloud as it
   writes, and stops when you talk over it. The conversation is saved in the chat as usual. The call
   bar above the message box has the transcript, mute, end and settings, where you pick the voice,
