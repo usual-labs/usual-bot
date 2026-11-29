@@ -37,9 +37,10 @@ _READ_ROOM = 2100
 _LOUD_TURNS: OrderedDict[str, None] = OrderedDict()
 _LOUD_TURNS_LIMIT = 256
 _LOUD_TURNS_LOCK = threading.Lock()
-# How long your other devices wait after the one you're using, or used last, hears. Long enough to
-# read it there first, as Telegram does; short enough that a phone in your pocket still buzzes.
-LATER = 15
+# How long your other devices wait after the one you're using, or used last, hears the reply. Long
+# enough to read it there first, as Telegram does; short enough that a phone in your pocket still
+# buzzes.
+LATER = 20
 TEST = {"title": "Usual Bot", "body": "Notifications from your gateway are working."}
 
 
@@ -93,7 +94,8 @@ def deliver(
     """To the device you're using, or else the one you used last, and `LATER` seconds after to
     every other device that wants it, unless you've read that chat by then. Nothing goes while
     you're reading that chat on any device. `interim` is what a Bot says before its reply, which
-    the app doesn't count as unread on its own.
+    the app doesn't count as unread on its own: it reaches only that first device, and the others
+    hear just the reply.
 
     Blocks for `LATER` when some devices wait: call it on a thread of its own."""
     if store.is_open(chat):
@@ -112,6 +114,8 @@ def deliver(
     ]
     first = store.first_to_hear(wanting)
     rest = [device_id for device_id in wanting if device_id not in first]
+    if interim:
+        rest = []
     logger.info(
         "usual-bot: push chat=%s kind=%s now=%s later=%s", tag(chat), kind, _tags(first), _tags(rest)
     )
