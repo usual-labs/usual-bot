@@ -142,3 +142,10 @@ func tokenJSON(access: String, refresh: String, expiresAt: Double) -> String {
     "expires_at":\(expiresAt),"provider":"nous","user_id":"u1"}
     """
 }
+
+extension Duration {
+    /// For `JSONRPCChannel`'s `probeAfter` in tests not about the probe: a test that takes more than
+    /// the real 4 s between a call and its scripted answer, on a busy or background-priority Mac,
+    /// would otherwise get a `gateway.ping` where it expects its next request.
+    static let noProbe = Duration.seconds(3600)
+}

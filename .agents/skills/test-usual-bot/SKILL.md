@@ -14,7 +14,7 @@ agents, models and skills are real.
 Build into the gitignored `build/` folder, so this build doesn't stack up beside others:
 
 ```sh
-xcodebuild build -quiet -project UsualBot.xcodeproj -scheme UsualBot \
+taskpolicy -c utility xcodebuild build -quiet -project UsualBot.xcodeproj -scheme UsualBot \
   -destination 'platform=macOS' -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO
 USUALBOT_DEMO=1 build/DerivedData/Build/Products/Debug/UsualBot.app/Contents/MacOS/UsualBot \
   -selectedContact forge
@@ -29,7 +29,7 @@ run: `-selectedContact forge -showsProfile YES -sidebarWidth 300`. Other switche
 
 ## iPhone
 
-If your harness has device tools, use them. Build for the simulator with
+If your harness has device tools, use them. Build for the simulator, under `taskpolicy -c utility` too, with
 `-destination 'platform=iOS Simulator,name=iPhone 17 Pro'`, install the app and launch it with
 `USUALBOT_DEMO=1` in its environment (`SIMCTL_CHILD_USUALBOT_DEMO=1` with `simctl launch`).
 

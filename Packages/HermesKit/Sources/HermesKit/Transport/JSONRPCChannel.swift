@@ -36,8 +36,8 @@ public struct GatewayReady: Sendable, Equatable {
 /// JSON-RPC 2.0 over one WebSocket: numbered requests with replies, a stream of events, the
 /// gateway's own requests to the app, and a heartbeat (`gateway.ping` every 15 s; the socket is
 /// dead after 45 s of silence). On the canonical protocol a call that hears nothing back for
-/// `probeAfter` sends a ping of its own, and the socket is dead if that goes unanswered too: a
-/// link lost on a bad network shows in seconds, not 45.
+/// `probeAfter` sends a ping of its own, and the socket is dead if that goes unanswered for
+/// `busyPingLimit` too: a link lost on a bad network shows in seconds, not 45.
 ///
 /// The app speaks the legacy protocol throughout. On a canonical gateway the channel translates
 /// each call, event and answer (`JSONRPCChannel+Canonical.swift`).
@@ -56,6 +56,10 @@ public actor JSONRPCChannel {
     private let heartbeatInterval: Duration
     private let silenceLimit: Duration
     private let probeAfter: Duration
+    /// How long a ping sent behind a quiet call may take. The gateway answers a socket's frames one
+    /// at a time and writes its replies under one lock (`tui_gateway/ws.py`), so on a loaded Mac a
+    /// ping waits behind the call it's checking on: measured up to 11 s, 3% of them over 4 s.
+    private let busyPingLimit: Duration
     /// A probe is waiting to see whether the socket still answers (`probe(since:wait:)`).
     private var isProbing = false
     private var nextID = 1
@@ -83,12 +87,14 @@ public actor JSONRPCChannel {
 
     public init(
         socket: any WebSocketConnection, heartbeatInterval: Duration = .seconds(15),
-        silenceLimit: Duration = .seconds(45), probeAfter: Duration = .seconds(4)
+        silenceLimit: Duration = .seconds(45), probeAfter: Duration = .seconds(4),
+        busyPingLimit: Duration = .seconds(15)
     ) {
         self.socket = socket
         self.heartbeatInterval = heartbeatInterval
         self.silenceLimit = silenceLimit
         self.probeAfter = probeAfter
+        self.busyPingLimit = busyPingLimit
         (events, eventSink) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
         (requests, requestSink) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
         (outgoing, outbox) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
@@ -139,7 +145,9 @@ public actor JSONRPCChannel {
             try? await Task.sleep(for: timeout)
             await self?.resolve(id: id, with: .failure(GatewayError.timedOut))
         }
-        if dialect == .canonical, method != "gateway.ping" { watch(since: .now, wait: probeAfter) }
+        if dialect == .canonical, method != "gateway.ping" {
+            watch(since: .now, wait: probeAfter, pingLimit: busyPingLimit)
+        }
         return try await withCheckedThrowingContinuation { continuation in
             pending[id] = continuation
             let bytes = write(frame)
@@ -147,29 +155,29 @@ public actor JSONRPCChannel {
         }
     }
 
-    /// Checks at once that the socket still answers, as after the phone changed network: closes
-    /// it when a ping gets nothing back within `probeAfter`. Only the canonical protocol: its
-    /// listener answers pings as they arrive, even while another call is busy (`tui_gateway/ws.py`),
-    /// so a slow answer can't pass for a dead link. The legacy one has the heartbeat alone.
+    /// Checks at once that the socket still answers, after the phone changed network: closes it
+    /// when a ping gets nothing back within `probeAfter`. The old network's socket is the likely
+    /// dead one then, so it gets the short limit; a busy gateway may still miss it, and costs a
+    /// reconnect. Only the canonical protocol; the legacy one has the heartbeat alone.
     public func probe() {
         guard dialect == .canonical else { return }
-        watch(since: .now, wait: .zero)
+        watch(since: .now, wait: .zero, pingLimit: probeAfter)
     }
 
     /// Unless a probe is already waiting: after `wait`, a socket that has sent nothing since
-    /// `sent` is pinged, and closed if the ping hears nothing either.
-    private func watch(since sent: ContinuousClock.Instant, wait: Duration) {
+    /// `sent` is pinged, and closed if the ping hears nothing within `pingLimit` either.
+    private func watch(since sent: ContinuousClock.Instant, wait: Duration, pingLimit: Duration) {
         guard !isProbing, closedError == nil else { return }
         isProbing = true
-        Task { [weak self] in await self?.probe(since: sent, wait: wait) }
+        Task { [weak self] in await self?.probe(since: sent, wait: wait, pingLimit: pingLimit) }
     }
 
-    private func probe(since sent: ContinuousClock.Instant, wait: Duration) async {
+    private func probe(since sent: ContinuousClock.Instant, wait: Duration, pingLimit: Duration) async {
         defer { isProbing = false }
         if wait > .zero { try? await Task.sleep(for: wait) }
         guard closedError == nil, lastInbound < sent else { return }
         Trace.event("socket.probe", "quiet_ms=\(Trace.milliseconds(since: sent))")
-        _ = try? await send("gateway.ping", timeout: probeAfter)
+        _ = try? await send("gateway.ping", timeout: pingLimit)
         guard closedError == nil, lastInbound < sent else { return }
         Self.log.error("The gateway didn't answer a ping, closing")
         shutDown(.timedOut)

@@ -127,9 +127,18 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   developer's chats at once on connect left the last ones, and the roster read behind them, past
   the 30 s call timeout; the roster timeout dropped the link and the reconnect opened them all
   again, every 40 s (iPhone, 16 November 2026). So `attachChats` opens the chat on screen at once
-  and the rest `backgroundOpens` at a time, and a roster read that times out on a link still open
+  and the rest `backgroundOpens` at a time once it's open; Bot pictures wait for it too, as sent
+  with it they came first (29 November 2026). Choosing a chat opens it (`visibleContactID`): the
+  pane doesn't ask again when the app comes back from the notification shade. A roster read that times out on a link still open
   is skipped, not a reason to reconnect; the channel's heartbeat closes a silent one. Don't add
   calls that fan out over every Bot on connect.
+- **A gateway on the Mac you build on is slow while you build.** The launchd job Hermes writes
+  (`hermes_cli/gateway_launchd.py`) has no `ProcessType`, so macOS clamps the gateway to Utility
+  QoS (`sudo taskinfo <pid>`). With every core busy the same work ran 5–7 times slower than
+  unclamped, pings took up to 11 s and a chat open over a minute; idle, no difference
+  (29 November 2026). `scripts/check.sh` and `scripts/testflight.sh` run at Utility for this
+  (`scripts/low-priority.sh`): under the same load the gateway's work then ran at idle speed. Adding `ProcessType` `Interactive` to the plist by hand is reverted when Hermes
+  rewrites it on its next restart or update; not verified live.
 
 - **Bot-to-Bot messages are recognised by Hermes's wording.** The incoming message is an
   `internal_notification` starting `Message from 🤖 <name> (@<handle>): `, a note's body starts

@@ -10,7 +10,7 @@ Public model types in Sources/HermesKit include AppModel, Contact, ChatThread, R
 - **Commands:** `run` tries `command.dispatch`; a 4018 falls back to `slash.exec`.
 - **A failed upload sends nothing** and takes queued images back with `image.detach`.
 - **Optimistic changes revert with a notice on failure** (reactions, skill switches, thinking level).
-- **Recovery** decides what can be lost when the chat attaches, because the chat takes new work from that moment. `attach` passes `rejoined` only for the same live session and epoch with `lastSeq > 0`. Product reasons are in the root `decisions.md`.
+- **Recovery** decides what can be lost when the chat attaches, because the chat takes new work from that moment. `attach` passes `rejoined` only for the same live session and epoch with a known `lastSeq` (`seqKnown`; 0 counts, from an idle chat's snapshot). Product reasons are in the root `decisions.md`.
 - **The SDP for GPT-Live passes byte-exact.** Delegated speech is an ordinary send with `surface: voice-live` and `voice_context`.
 - **`CachedThread`'s newer fields are optional,** so older caches load.
 - **`setForeground(false)` closes the socket;** returning reattaches every chat. On iPhone, `BackgroundLink` (`App/BackgroundCheckIn.swift`) calls it after a short grace hold.

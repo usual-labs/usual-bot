@@ -30,6 +30,7 @@ The likely defect is a change that works where you tested and is missing elsewhe
 ## Verifying
 
 - Run `scripts/check.sh --fast` while you work and `scripts/check.sh` before you push. It runs what CI runs. Keep the Mac unlocked: `OfflineCache` can't write while it's locked.
+- Run your own `swift test` and `xcodebuild` under `taskpolicy -c utility`, as the scripts do: the developer's Hermes gateway shares this Mac, and a full-speed build stalls the app talking to it.
 - To see a change in the app, use the `test-usual-bot` skill.
 - Fix a flaky test by finding the race; don't retry it. A logic bug gets a test that fails first, and a purely visual bug gets before and after screenshots instead of a test.
 

@@ -139,7 +139,7 @@ struct RoomStateTests {
 struct RoomThreadTests {
     private func open() async throws -> (RoomThread, ScriptedGateway) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let room = RoomThread(summary: try #require(RoomSummary(launchRoom)), channel: { channel })
         return (room, gateway)
@@ -279,7 +279,7 @@ struct RoomThreadTests {
 
     @Test func createSeatsAgentsByProfile() async throws {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         async let created = RoomThread.create(named: " Launch room ", profiles: ["writer", "scout"], on: channel)
 
@@ -308,7 +308,7 @@ struct RoomThreadTests {
 
     @Test func createReportsTheGatewaysReason() async throws {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let created = Task { try await RoomThread.create(named: "Solo", profiles: ["writer"], on: channel) }
         _ = try await gateway.answer(
@@ -341,7 +341,7 @@ struct RoomThreadTests {
 struct RoomEditingTests {
     private func connected() async -> (ScriptedGateway, JSONRPCChannel, RoomThread) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let room = RoomThread(summary: RoomSummary(launchRoom)!, channel: { channel })
         return (gateway, channel, room)
@@ -478,7 +478,7 @@ struct RoomListRaceTests {
             cache: OfflineCache(directory: .temporaryDirectory.appending(path: UUID().uuidString)),
             makeSocket: { _ in FakeSocket() })
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         model.channel = channel
         let summary = try #require(RoomSummary(launchRoom))
@@ -552,7 +552,7 @@ struct RoomAlertTests {
 
     private func openRoom() async throws -> (RoomThread, ScriptedGateway, Box) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let room = RoomThread(summary: try #require(RoomSummary(launchRoom)), channel: { channel })
         let box = Box()

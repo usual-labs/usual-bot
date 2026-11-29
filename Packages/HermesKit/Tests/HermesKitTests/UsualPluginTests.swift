@@ -5,7 +5,7 @@ import Testing
 
 struct UsualPluginTests {
     private func channel(_ gateway: ScriptedGateway) async -> JSONRPCChannel {
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         return channel
     }
@@ -65,7 +65,7 @@ struct UsualPluginTests {
     @MainActor
     @Test func openingAChatHandsItsStoredSessionToThePlugin() async throws {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "hermes", channel: { channel })
         var noted: [String] = []

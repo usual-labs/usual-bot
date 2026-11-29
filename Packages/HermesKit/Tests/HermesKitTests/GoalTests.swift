@@ -33,7 +33,7 @@ struct GoalTests {
     {
         let gateway = ScriptedGateway()
         gateway.socket.goalControl.withLock { $0 = control }
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         try gateway.socket.deliver(Self.ready)
         #expect(try await channel.waitUntilReady().dialect == .canonical)
@@ -474,7 +474,7 @@ struct GoalTests {
     @Test func onTheDashboardAGoalWorksWhileItsReplyIsJudged() async throws {
         let gateway = ScriptedGateway()
         gateway.socket.goalControl.withLock { $0 = goal() }
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "hermes", channel: { channel })
         thread.open(knownID: "stored-1", dialect: .legacy)

@@ -23,7 +23,7 @@ struct RecordedGatewayTests {
     @Test func legacyGatewayConnectsAndListsProfiles() async throws {
         let recording = try Recording("legacy-connect-roster")
         let socket = FakeSocket()
-        let channel = JSONRPCChannel(socket: socket)
+        let channel = JSONRPCChannel(socket: socket, probeAfter: .noProbe)
         await channel.start()
 
         let ready = try #require(recording.inbound.first)
@@ -58,7 +58,7 @@ struct RecordedGatewayTests {
     @Test func legacyChatTurnStreamsIntoOneReply() async throws {
         let recording = try Recording("legacy-chat-turn")
         let socket = FakeSocket()
-        let channel = JSONRPCChannel(socket: socket)
+        let channel = JSONRPCChannel(socket: socket, probeAfter: .noProbe)
         await channel.start()
 
         let submitted = try #require(recording.entries.first { $0.direction == "out" }?.frame)

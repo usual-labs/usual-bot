@@ -18,7 +18,7 @@ struct ChatThreadTests {
         async throws -> (ChatThread, ScriptedGateway)
     {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "hermes", cached: cached, channel: { channel })
         thread.isVisible = visible
@@ -273,7 +273,7 @@ struct ChatThreadTests {
 struct ServerRequestTests {
     @Test func channelSurfacesRequestsAndAnswersThemByID() async throws {
         let socket = FakeSocket()
-        let channel = JSONRPCChannel(socket: socket)
+        let channel = JSONRPCChannel(socket: socket, probeAfter: .noProbe)
         await channel.start()
         socket.deliver(#"{"jsonrpc":"2.0","id":"srq-9","method":"clarify","params":{"session_id":"s","questions":[]}}"#)
         var requests = channel.requests.makeAsyncIterator()

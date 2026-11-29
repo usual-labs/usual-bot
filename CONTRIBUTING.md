@@ -96,7 +96,9 @@ Run the same checks as CI, including both app builds:
 scripts/check.sh
 ```
 
-`scripts/check.sh --fast` skips the builds while you work.
+`scripts/check.sh --fast` skips the builds while you work. On your Mac it and
+`scripts/testflight.sh` run at Utility priority, so a Hermes gateway on the same Mac keeps up with
+the app while they build. `USUALBOT_FULL_SPEED=1 scripts/check.sh` runs at the usual priority.
 
 In the pull request, explain the problem, the change, and what you ran and saw. "Tests pass" alone
 doesn't show that the change works. Say what you couldn't check, such as a device or a real gateway.
