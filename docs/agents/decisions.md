@@ -474,8 +474,10 @@ read at Hermes `2bd378ed1b`.
   report to you does. The plugin skips `post_llm_call` when the turn's newest user row is an
   `internal_notification` starting `Message from 🤖`; approvals and questions in that turn come
   through `on_human_input_request` and still notify.
-- **What a Bot says before its reply notifies too, always.** The developer chose this over a setting
-  (November 2026): a Bot's "On it, looking now" is a message you'd want on your phone. Hermes hands
+- **What a Bot says before its reply notifies too, on the first device only.** The developer chose
+  this over a setting (November 2026): a Bot's "On it, looking now" is a message you'd want where
+  you're working. Your other devices hear only the reply, after the wait below, so a long turn
+  doesn't buzz a phone in your pocket for every step (developer's call, November 2026). Hermes hands
   it to `on_interim_message` without the turn's history, so the plugin notes at
   `pre_llm_call` which turn IDs may notify (the same rules as the reply) and stays quiet for any
   other, such as a side question's fork. It goes as `message` with `interim` sealed in, which the
@@ -485,7 +487,7 @@ read at Hermes `2bd378ed1b`.
   with that chat selected, or the quick panel. It quiets every device, so reading on the Mac keeps
   the iPhone still. Another chat's message still notifies, even inside the app. On the device
   itself, `willPresent` also hides a push for the chat on screen, as the gateway may not know yet.
-- **The device you're using hears first; the others 15 s later, unless you've read it by then.**
+- **The device you're using hears first; the others 20 s later, unless you've read it by then.**
   Every device hearing every message at once was too much, so the developer chose Telegram's way
   (November 2026). "In use" is a window in front or the quick panel open, less a Mac with no input
   for a minute (`UserIdle`), or the window left in front would hold the phone back for good. With

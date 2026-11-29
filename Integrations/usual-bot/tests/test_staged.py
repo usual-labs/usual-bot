@@ -62,8 +62,8 @@ class StagedTests(unittest.TestCase):
     def later(self, seconds: float) -> None:
         self.now += seconds
 
-    def deliver(self, chat: str = "ada") -> list[list[str]]:
-        push.deliver("message", "{name}", "hello", chat)
+    def deliver(self, chat: str = "ada", interim: bool = False) -> list[list[str]]:
+        push.deliver("message", "{name}", "hello", chat, interim=interim)
         return self.rounds
 
     def test_with_no_device_seen_in_use_every_device_hears_at_once(self):
@@ -117,6 +117,24 @@ class StagedTests(unittest.TestCase):
         store.set_open("phone", None, active=True)
         self.meanwhile = lambda: store.remove_device("ipad")
         self.assertEqual(self.deliver()[-1], ["mac"])
+
+    def test_the_others_wait_twenty_seconds(self):
+        self.assertEqual(push.LATER, 20)
+
+    def test_what_a_bot_says_before_its_reply_reaches_only_the_device_youre_using(self):
+        store.set_open("phone", None, active=True)
+        self.assertEqual(self.deliver(interim=True), [["phone"]])
+
+    def test_with_none_in_use_it_reaches_only_the_one_used_last(self):
+        store.set_open("phone", None, active=True)
+        self.later(60)
+        store.set_open("mac", None, active=True)
+        self.later(600)
+        self.assertEqual(self.deliver(interim=True), [["mac"]])
+
+    def test_with_no_device_seen_in_use_it_reaches_every_device(self):
+        # Apps from before this never say, so nothing changes for them.
+        self.assertEqual(self.deliver(interim=True), [["ipad", "mac", "phone"]])
 
 
 if __name__ == "__main__":

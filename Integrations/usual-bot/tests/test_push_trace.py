@@ -52,7 +52,8 @@ class PushTraceTests(unittest.TestCase):
             push.deliver("message", "{name}", "hello", "ada")
         sealed = json.loads(sent[0]["sealed"])
         self.assertGreaterEqual(sealed["sent_at"], round(before, 3))
-        self.assertLessEqual(sealed["sent_at"], time.time())
+        # Rounded to the millisecond, so it can be up to half of one past the clock read after.
+        self.assertLessEqual(sealed["sent_at"], round(time.time(), 3))
 
     def test_tags_match_the_apps(self):
         # `Trace.tag("ada")` in HermesKit gives the same, so the logs line up.

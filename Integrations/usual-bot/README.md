@@ -43,7 +43,8 @@ and a switch for each Bot on that device.
 What it sends:
 
 - A reply or message from a Bot, and a room member's reply. What a Bot says on the way to its
-  reply ("On it, looking now") notifies too.
+  reply ("On it, looking now") notifies too, but only on the device you're using, or the one you
+  used last.
 - When a Bot asks for approval, asks a question or wants the sudo password. Passwords and your
   answers never reach the plugin.
 
@@ -52,7 +53,7 @@ itself (a goal's next step), a Bot's reply to another Bot's message (it goes bac
 whose own report to you notifies you; an approval or question in it still does), and a Bot you've
 hidden, in Usual Bot or the Hermes app, except in rooms. The reply to a widget's button notifies
 like any other. A chat you're reading on any device is quiet on all of them. Everything else goes
-first to the device you're using, or the one you used last, and 15 seconds later to every other
+first to the device you're using, or the one you used last, and 20 seconds later to every other
 device that hasn't turned that Bot off, unless you've read that chat by then. Opening a chat on one device takes down what your other
 devices show about it, with a silent push that names nothing outside its seal. With previews off on
 a device, its notifications say only who needs you.
