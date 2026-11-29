@@ -19,12 +19,12 @@ struct ContactRow: View {
     var body: some View {
         if compact {
             avatar
-                .overlay(alignment: .topTrailing) {
+                .overlay(alignment: .bottomTrailing) {
                     // The number takes the badge's corner while ⌘ is held.
                     if let number = shortcuts[contact.id] {
-                        ShortcutHint(number: number).offset(x: 12, y: -4)
+                        ShortcutHint(number: number).offset(x: 12, y: 4)
                     } else {
-                        AvatarBadge(contact: contact).offset(x: 6, y: -4)
+                        AvatarBadge(contact: contact).offset(x: 6, y: 4)
                     }
                 }
                 .padding(.vertical, 4)

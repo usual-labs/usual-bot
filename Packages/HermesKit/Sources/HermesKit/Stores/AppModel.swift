@@ -429,6 +429,12 @@ public final class AppModel {
                 droppedAt = nil
                 attempt = 0
                 Trace.first("launch.online")
+                // `connect` starts this link without waiting for the one it replaces to wind down,
+                // so chats may still be attached to that one: they'd look attached and never open here.
+                if self.channel != nil {
+                    earlyEvents = [:]
+                    for thread in threads.values { thread.detach() }
+                }
                 self.channel = channel
                 replayEpoch = ready.replayEpoch?.stringValue
                 for thread in threads.values { thread.replayEpoch = replayEpoch }
@@ -445,10 +451,13 @@ public final class AppModel {
                     pushRefresh.cancel()
                     events.cancel()
                     requests.cancel()
-                    self.channel = nil
-                    earlyEvents = [:]
-                    for thread in threads.values { thread.detach() }
                     Task { await channel.close() }
+                    // Only while this is still the link: a newer one keeps its channel and chats.
+                    if self.channel === channel {
+                        self.channel = nil
+                        earlyEvents = [:]
+                        for thread in threads.values { thread.detach() }
+                    }
                 }
                 var firstRead = true
                 while !Task.isCancelled {

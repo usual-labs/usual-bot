@@ -109,7 +109,8 @@ extension AppModel {
         } onCancel: {
             wait.cancel()
         }
-        rosterWait = nil
+        // A link that was replaced may wake after the next one set its own wait.
+        if rosterWait == wait { rosterWait = nil }
         try Task.checkCancellation()
         if let last = lastRosterRead, ContinuousClock.now - last < Self.busyRosterInterval {
             try await Task.sleep(for: Self.busyRosterInterval - (ContinuousClock.now - last))

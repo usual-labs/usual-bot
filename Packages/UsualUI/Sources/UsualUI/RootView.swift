@@ -173,12 +173,12 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(Theme.secondaryInk)
                 .zoomedFrame(width: 32, height: 32)
-                .overlay(alignment: .topTrailing) {
+                .overlay(alignment: .bottomTrailing) {
                     if needsUpdate {
                         Circle()
                             .fill(Theme.updateDot)
                             .zoomedFrame(width: 8, height: 8)
-                            .offset(x: -5, y: 5)
+                            .offset(x: -5, y: -5)
                             .allowsHitTesting(false)
                     }
                 }
