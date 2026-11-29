@@ -1028,16 +1028,21 @@ read at Hermes `2bd378ed1b`.
   shows nothing. A chat whose own open times out keeps its saved copy and tries again with backoff,
   rather than showing the error page.
 - **A chat comes back with only what it missed** (`BotChat.catchUp`): `session.events.since` from
-  the last numbered frame, then `session.resume` with `omit_messages`, so a reconnect costs a few
+  the last numbered frame, or the snapshot's `last_sequence` when none came since (0 for a chat
+  nothing happened in, which the gateway replays from without asking for a snapshot), then `session.resume` with `omit_messages`, so a reconnect costs a few
   frames, not the transcript. The gateway keeps 512 frames per session and answers
   `snapshot_required` past them, after a restart (`replay_epoch` differs) or when the session was
   reaped; then the chat loads in full. The missed frames are translated before the resume, or its
   snapshot's `last_sequence` would mark them seen. If the snapshot says no turn runs while the chat
   thinks one does, it reloads in full, as before.
 - **A silent socket is found in seconds, not 45.** A canonical call that hears nothing for 4 s sends
-  `gateway.ping`; if that hears nothing too, the socket closes and the link reconnects. Hermes
-  answers the ping in its read loop, so a busy agent doesn't trip it. The legacy dialect has no
-  such ping and keeps the 15 s heartbeat.
+  `gateway.ping`; if that hears nothing for 15 s either, the socket closes and the link
+  reconnects. The ping isn't answered apart from the work: the gateway takes a socket's frames in
+  order and its replies share one send lock, so a ping waits behind a big reply. With the
+  developer's Mac building (29 November 2026) pings took up to 11 s and 3% passed 4 s; the 4 s
+  limit this had closed healthy sockets, and each reconnect resent everything. A probe after the
+  network moved keeps 4 s: the old route's socket is the likely dead one. The legacy dialect has
+  no such ping and keeps the 15 s heartbeat.
 - **The device's network starts things.** `NWPathMonitor`: a network back or a move to another one
   reconnects at once; a move while online probes the socket, which may have died with the old
   route. Backoff is jittered (0.5–1×), so many devices don't retry in step.

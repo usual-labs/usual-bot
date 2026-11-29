@@ -13,7 +13,7 @@ struct ChatOpeningTests {
             defaults: UserDefaults(suiteName: UUID().uuidString)!,
             cache: OfflineCache(directory: .temporaryDirectory.appending(path: UUID().uuidString)),
             makeSocket: { _ in FakeSocket() })
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         model.channel = channel
         model.link = .online(.legacy)
@@ -30,7 +30,15 @@ struct ChatOpeningTests {
         gateway.socket.sent.filter { $0["method"] == "session.resume" }
     }
 
-    @Test func theChatOnScreenOpensWithOnlyAFewOthers() async throws {
+    private func answer(_ resume: JSONValue, on gateway: ScriptedGateway, session: String) throws {
+        let reply: JSONValue = [
+            "jsonrpc": "2.0", "id": resume["id"] ?? .null,
+            "result": ["session_id": .string(session), "running": false, "messages": []],
+        ]
+        gateway.socket.deliver(String(decoding: try JSONEncoder().encode(reply), as: UTF8.self))
+    }
+
+    @Test func theChatOnScreenOpensBeforeAFewOthers() async throws {
         let gateway = ScriptedGateway()
         let model = await model(on: gateway)
         model.contacts = ["a", "b", "c", "d", "e"].map(agent)
@@ -38,10 +46,24 @@ struct ChatOpeningTests {
 
         model.attachChats()
 
-        let opening = model.threads.filter { $0.value.isOpening }.map(\.key)
-        #expect(opening.count == 3)  // Of five: the one on screen and two more.
-        #expect(opening.contains("e"))
-        try await waitUntilOnMain { resumes(gateway).count == 3 }
+        // Alone: the gateway answers in order, so anything sent with it would come first.
+        #expect(model.threads.filter { $0.value.isOpening }.map(\.key) == ["e"])
+        try await waitUntilOnMain { resumes(gateway).count == 1 }
+        try answer(resumes(gateway)[0], on: gateway, session: "live-e")
+        try await waitUntilOnMain { resumes(gateway).count == 1 + AppModel.backgroundOpens }
+        #expect(model.threads.filter { $0.value.isOpening }.count == AppModel.backgroundOpens)
+    }
+
+    @Test func choosingAChatAgainOpensIt() async throws {
+        let gateway = ScriptedGateway()
+        let model = await model(on: gateway)
+        model.contacts = ["a", "e"].map(agent)
+        // Leaving the app for the notification shade clears the chat on screen; the pane, still
+        // there, doesn't ask again when it comes back.
+        model.visibleContactID = nil
+        model.visibleContactID = "e"
+
+        #expect(model.thread(for: model.contacts[1]).isOpening)
     }
 
     @Test func anOpenThatEndsLetsTheNextChatStart() async throws {
@@ -51,12 +73,7 @@ struct ChatOpeningTests {
 
         model.attachChats()
         try await waitUntilOnMain { resumes(gateway).count == AppModel.backgroundOpens }
-        let first = try #require(resumes(gateway).first)
-        let reply: JSONValue = [
-            "jsonrpc": "2.0", "id": first["id"] ?? .null,
-            "result": ["session_id": "live-1", "running": false, "messages": []],
-        ]
-        gateway.socket.deliver(String(decoding: try JSONEncoder().encode(reply), as: UTF8.self))
+        try answer(try #require(resumes(gateway).first), on: gateway, session: "live-1")
 
         try await waitUntilOnMain { resumes(gateway).count == AppModel.backgroundOpens + 1 }
     }

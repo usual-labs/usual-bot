@@ -23,11 +23,13 @@ struct PushSettingsTests {
     /// A signed-in model whose gateway answers `settings`, and records every request. `oldPlugins`:
     /// the gateway has `usual-push` from before the plugins merged, and no `usual-bot`.
     private func makeModel(
-        settings: String = #"{"devices":[]}"#, status: Int = 200, oldPlugins: Bool = false
+        settings: String = #"{"devices":[]}"#, status: Int = 200, oldPlugins: Bool = false,
+        dropsFirstPresence: Bool = false
     ) async throws -> (
         PushSettings, AppModel, Requests
     ) {
         let requests = Requests()
+        let presences = Mutex(0)
         let store = MemoryTokenStore()
         let tokens = TokenSet(
             accessToken: "a0", refreshToken: "r0", expiresAt: .now.addingTimeInterval(3600), provider: "nous",
@@ -41,6 +43,13 @@ struct PushSettingsTests {
                 let line = "\(request.httpMethod ?? "") \(request.url?.path() ?? "")"
                 let body = request.httpBody.map { String(decoding: $0, as: UTF8.self) } ?? ""
                 requests.log.withLock { $0.append((line, body)) }
+                if dropsFirstPresence, line.hasSuffix("/presence"),
+                    presences.withLock({
+                        $0 += 1; return $0
+                    }) == 1
+                {
+                    throw URLError(.networkConnectionLost)
+                }
                 if oldPlugins, line.contains("/api/plugins/usual-bot/") { return (404, #"{"detail":"Not Found"}"#) }
                 if request.url?.lastPathComponent == "settings" { return (status, settings) }
                 if line.hasPrefix("PUT /api/plugins/usual-"), line.contains("/devices") {
@@ -207,6 +216,17 @@ struct PushSettingsTests {
         let sent = presence(requests)
         #expect(sent.count == 2)
         #expect(sent.allSatisfy { $0.contains(#""chat":"forge""#) && $0.contains(#""device":"dev1""#) })
+    }
+
+    @Test func aReportOnAConnectionTheGatewayJustClosedIsSentAgain() async throws {
+        let (push, _, requests) = try await makeModel(
+            settings: #"{"devices":[{"id":"dev1","relay":"https://relay.example.com"}]}"#, dropsFirstPresence: true)
+        await push.refresh()
+        push.isWindowFocused = true
+        await push.report(visible: "forge", names: [:])
+        let sent = presence(requests)
+        #expect(sent.count == 2)
+        #expect(sent.allSatisfy { $0.contains(#""chat":"forge""#) })
     }
 
     @Test func noChatIsSaidOnceSoAMacCantOverruleAPhoneInUse() async throws {

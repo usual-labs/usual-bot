@@ -14,7 +14,7 @@ struct TurnElsewhereTests {
 
     private func open() async throws -> (ChatThread, ScriptedGateway, Task<Void, Never>) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         try gateway.socket.deliver(Self.ready)
         #expect(try await channel.waitUntilReady().dialect == .canonical)

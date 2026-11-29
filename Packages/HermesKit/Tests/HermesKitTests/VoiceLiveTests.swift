@@ -74,7 +74,7 @@ struct VoiceLiveTests {
 
     @Test func aDelegationIsAVoiceLiveTurn() async throws {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "ops", channel: { channel })
         thread.open(knownID: "stored-1", dialect: .legacy)

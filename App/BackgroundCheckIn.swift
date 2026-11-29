@@ -49,6 +49,7 @@
             }
             // Now, not once a running reply lets the app go: a locked iPhone stops the write.
             model.drafts.save()
+            model.saveCacheNow()
             scheduleCheckIn()
             guard hold == nil else { return }
             grace = UIApplication.shared.beginBackgroundTask { [weak self] in

@@ -20,6 +20,7 @@
 #   APP_STORE_CONNECT_KEY_PATH, APP_STORE_CONNECT_KEY_ID
 #                     an individual API key (the .p8 file and its ID), for the upload
 set -eu
+. "$(dirname "$0")/low-priority.sh"
 cd "$(dirname "$0")/.."
 . scripts/xcode.sh
 

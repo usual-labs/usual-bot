@@ -6,6 +6,7 @@
 #   --fast     everything but the two app builds
 #   macos, ios only that app build
 set -eu
+. "$(dirname "$0")/low-priority.sh"
 cd "$(dirname "$0")/.."
 . scripts/xcode.sh
 

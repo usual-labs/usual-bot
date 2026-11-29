@@ -15,7 +15,7 @@ struct RecoveryTests {
 
     private func makeThread() async -> (ChatThread, ScriptedGateway) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "ops", channel: { channel })
         thread.replayEpoch = "epoch-1"

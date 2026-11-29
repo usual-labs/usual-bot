@@ -17,7 +17,7 @@ struct CatchUpTests {
     private func connect(_ recording: RecordedGatewayTests.Recording) async throws -> (JSONRPCChannel, ScriptedGateway)
     {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         try gateway.socket.deliver(try #require(recording.ready))
         _ = try await channel.waitUntilReady()
@@ -104,6 +104,37 @@ struct CatchUpTests {
         // The transcript on screen stayed: nothing reloaded under you.
         #expect(thread.transcriptLoad == loads)
         #expect(gateway.socket.sent.filter { $0["method"] == "session.resume" }.count == 1)
+    }
+
+    @Test func anIdleChatCatchesUpFromItsSnapshot() async throws {
+        let recording = try RecordedGatewayTests.Recording("canonical-chat-turn")
+        let link = Link()
+        let thread = ChatThread(contactID: "scout", channel: { link.channel })
+        let (first, firstGateway) = try await connect(recording)
+        link.channel = first
+        thread.open(knownID: "local-chat", dialect: .canonical)
+        // A chat nothing happened in since the gateway started: its snapshot is at 0.
+        let snapshot = try recording.result(of: "session.resume")
+        #expect(snapshot["last_sequence"]?.intValue == 0)
+        _ = try await firstGateway.answer(0, method: "session.resume", result: snapshot)
+        try await waitUntilOnMain { thread.isAttached }
+        thread.detach()
+        await first.close()
+        let loads = thread.transcriptLoad
+
+        let (channel, gateway) = try await connect(recording)
+        link.channel = channel
+        thread.open(knownID: "local-chat", dialect: .canonical)
+        let epoch = try #require(snapshot["replay_epoch"])
+        let asked = try await gateway.answer(
+            0, method: "session.events.since",
+            result: ["events": [], "truncated": false, "snapshot_required": false, "replay_epoch": epoch])
+        #expect(asked["last_sequence"]?.intValue == 0)
+        let resumed = try await gateway.answer(
+            1, method: "session.resume", result: resumedWithoutMessages(recording, last: 0))
+        #expect(resumed["omit_messages"] == true)
+        try await waitUntilOnMain { thread.isAttached }
+        #expect(thread.transcriptLoad == loads)
     }
 
     @Test func aChatTheGatewayLostTrackOfLoadsInFull() async throws {

@@ -258,10 +258,15 @@ public final class PushSettings {
                     "active=\(active)"))
             : nil
         defer { isReporting = false }
+        let presence = Presence(device: registration.id, chat: chat, active: active, names: changed ? names : nil)
         do {
-            _ = try await auth.json(
-                Done.self, path: "\(path)/presence", method: "PUT",
-                body: Presence(device: registration.id, chat: chat, active: active, names: changed ? names : nil))
+            do {
+                _ = try await auth.json(Done.self, path: "\(path)/presence", method: "PUT", body: presence)
+            } catch GatewayError.unreachable {
+                // Most often a kept-alive connection the gateway had just closed ("The network
+                // connection was lost"): a fresh one goes through. Saying it twice changes nothing.
+                _ = try await auth.json(Done.self, path: "\(path)/presence", method: "PUT", body: presence)
+            }
             traced?.end("ok")
             lastNames = names
             reportedChat = .some(chat)

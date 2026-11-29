@@ -7,7 +7,7 @@ import Testing
 struct ConnectorListTests {
     private func list() async -> (ConnectorList, ScriptedGateway) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         return (ConnectorList(profile: "scout", channel: { channel }, pollInterval: .milliseconds(10)), gateway)
     }

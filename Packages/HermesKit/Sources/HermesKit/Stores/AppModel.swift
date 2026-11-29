@@ -53,7 +53,12 @@ public final class AppModel {
             if let visibleContactID { alertsCleared?(visibleContactID) }
             // A room reads its messages with the roster, which comes often while one is on screen.
             if let visibleContactID, visibleContactID != oldValue, rooms[visibleContactID] != nil { readRosterSoon() }
-            if visibleContactID != oldValue { reportFocus() }
+            if visibleContactID != oldValue {
+                reportFocus()
+                // The pane opens its chat only as it appears: one still on screen when you come
+                // back to the app (the notification shade cleared this) would wait for the roster.
+                attachVisibleChat()
+            }
         }
     }
     /// A chat to open, say because you tapped its notification. The window clears it.
@@ -598,10 +603,15 @@ public final class AppModel {
 
     /// Keeps every agent's existing Bot Chat attached, so its approvals reach this app and the
     /// sidebar shows when it's working. Agents without a Bot Chat get one only when you open them.
-    /// The chat on screen opens at once and the rest `backgroundOpens` at a time: the gateway
-    /// answers a socket's requests one by one and each open builds an agent, so opening every
-    /// chat together left the last ones, and the roster read behind them, past their timeout.
+    /// The chat on screen opens at once, and the rest once it's open, `backgroundOpens` at a time:
+    /// the gateway answers a socket's requests one by one and each open builds an agent, so opening
+    /// every chat together left the last ones, and the roster read behind them, past their timeout.
     /// Opens the chat on screen from what the last roster said, before this link reads it again.
+    /// The chat on screen is still loading: other requests wait, as the gateway answers in order.
+    var visibleChatIsOpening: Bool {
+        visibleContactID.flatMap { threads[$0] }?.isOpening == true
+    }
+
     func attachVisibleChat() {
         guard let visible = contacts.first(where: { $0.id == visibleContactID }),
             visible.kind == .agent, visible.chatID != nil
@@ -613,6 +623,8 @@ public final class AppModel {
         guard case .online = link else { return }
         let chats = contacts.filter { $0.kind == .agent && ($0.chatID != nil || threads[$0.id] != nil) }
         if let visible = chats.first(where: { $0.id == visibleContactID }) { openThread(for: visible) }
+        // The rest start once it's done (`openEnded`), so it isn't queued behind them.
+        guard !visibleChatIsOpening else { return }
         let others = chats.filter { $0.id != visibleContactID }
         var opening = others.filter { threads[$0.id]?.isOpening == true }.count
         for contact in others where opening < Self.backgroundOpens && thread(for: contact).needsOpening {
@@ -787,6 +799,13 @@ public final class AppModel {
             request.id, code: 4404, message: "Usual Bot can't answer “\(request.method)” requests.")
     }
 
+    /// Writes the cache as you leave, while the device is still unlocked: the link can stay up a
+    /// while after, and by then a locked iPhone refuses the write (`saveCache`).
+    public func saveCacheNow() {
+        guard let auth else { return }
+        saveCache(for: auth.gateway)
+    }
+
     /// Writes the roster and recent messages for next launch, when they changed.
     func saveCache(for gateway: GatewayAddress) {
         let built = Trace.begin("cache.save")
@@ -799,6 +818,10 @@ public final class AppModel {
         do {
             try cache.save(snapshot, for: gateway)
             lastSaved = snapshot
+        } catch CocoaError.fileWriteNoPermission {
+            // Locked: the cache's file protection keeps it closed until unlock. Kept on purpose, as
+            // the cache holds conversations; `lastSaved` stays, so the next save after unlock writes it.
+            Self.log.notice("The offline cache waits for the device to unlock")
         } catch {
             Self.log.error("Couldn't save the offline cache: \(error.localizedDescription, privacy: .public)")
         }
@@ -822,7 +845,9 @@ public final class AppModel {
         followProfileChanges(list.profiles)
         let all = rosterHolds.apply(to: list.profiles.map(Contact.init(profile:)))
         let hidden = rosterHolds.hidden(among: all, reported: Set(list.profiles.filter(\.isHidden).map(\.name)))
-        pictures.refresh(all, on: channel)
+        // Each picture is a request on the gateway's one-at-a-time lane: they wait for the chat
+        // you're waiting on, and the next roster read sends them. The cache shows the old ones.
+        if !visibleChatIsOpening { pictures.refresh(all, on: channel) }
         hiddenBots = all.filter { hidden.contains($0.id) }
         let agents = all.filter { !hidden.contains($0.id) }
         contacts = agents + (await refreshRooms(on: channel) ?? contacts.filter { $0.kind != .agent })

@@ -102,6 +102,10 @@ public final class ChatThread {
     /// drop can be replayed (`ChatThread+Recovery.swift`).
     var lastSeq = 0
     var seqEpoch: String?
+    /// `lastSeq` is a place in `seqEpoch`'s numbering, 0 included: the snapshot gave it, or an
+    /// event did. An idle chat's snapshot says 0, and it has to be able to catch up from there,
+    /// or every chat with nothing new loads in full each time the app comes back.
+    var seqKnown = false
     /// The live session before the last drop.
     var lastSessionID: String?
     var recovery: Task<Void, Never>?
@@ -293,7 +297,7 @@ public final class ChatThread {
     /// Where this chat left off on its last session, when it can catch up from there: the
     /// transcript on screen came from that session, and the newest event it took in is known.
     private var rejoinPoint: BotChat.RejoinPoint? {
-        guard let lastSessionID, let seqEpoch, lastSeq > 0, !forcesFullOpen else { return nil }
+        guard let lastSessionID, let seqEpoch, seqKnown, !forcesFullOpen else { return nil }
         return BotChat.RejoinPoint(sessionID: lastSessionID, epoch: seqEpoch, sequence: lastSeq)
     }
 
@@ -366,8 +370,14 @@ public final class ChatThread {
     private func attach(_ opened: BotChat.Opened) {
         // The same live session with the same event numbering: what a short drop missed can be replayed.
         let epoch = opened.replayEpoch ?? replayEpoch
-        let rejoined = opened.sessionID == lastSessionID && seqEpoch == epoch && lastSeq > 0
+        let rejoined = opened.sessionID == lastSessionID && seqEpoch == epoch && seqKnown
         if !rejoined { lastSeq = 0 }
+        if let since = opened.lastSequence, epoch != nil {
+            lastSeq = max(lastSeq, since)
+            seqKnown = true
+        } else {
+            seqKnown = rejoined
+        }
         elsewhereTurnStart = nil
         elsewherePrompt = nil
         sessionID = opened.sessionID
@@ -457,7 +467,10 @@ public final class ChatThread {
     }
 
     func apply(_ event: GatewayEvent) {
-        if let seq = event.seq { lastSeq = max(lastSeq, seq) }
+        if let seq = event.seq {
+            lastSeq = max(lastSeq, seq)
+            seqKnown = true
+        }
         if event.type == "session.replay_gap" {
             // This app fell too far behind, and the gateway stopped sending it the chat. The next
             // roster refresh attaches again and reloads it.
