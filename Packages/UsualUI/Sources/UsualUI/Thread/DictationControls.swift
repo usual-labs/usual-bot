@@ -75,7 +75,8 @@ struct DictationCancelButton: View {
 }
 
 /// How loud you are, as bars between the ✕ and Stop while you dictate: the newest on the right,
-/// and quiet as a row of dots. It holds still and fades while the recording turns into words.
+/// and quiet as a row of dots. As tall as the buttons beside it, so the row doesn't grow, with
+/// loud speech reaching the top. It holds still and fades while the recording turns into words.
 struct DictationWaveform: View {
     let levels: [Double]
     var transcribing = false
@@ -90,17 +91,29 @@ struct DictationWaveform: View {
             let bars = Self.bars(levels, count: Int((canvas.width + Self.gap) / step))
             var x = canvas.width - CGFloat(bars.count) * step + Self.gap
             for level in bars {
-                let height = max(Self.bar, canvas.height * level)
+                let height = max(Self.bar, canvas.height * Self.height(for: level))
                 let rect = CGRect(x: x, y: (canvas.height - height) / 2, width: Self.bar, height: height)
                 context.fill(Path(roundedRect: rect, cornerRadius: Self.bar / 2), with: .color(Theme.ink))
                 x += step
             }
         }
-        .frame(height: size * 0.7)
+        .frame(height: size)
         .opacity(transcribing ? 0.3 : 0.8)
         .animation(.easeOut(duration: 0.2), value: transcribing)
         .accessibilityElement()
         .accessibilityLabel(Text(transcribing ? "Transcribing" : "Listening"))
+    }
+
+    /// Levels at or below this are room noise: a dot.
+    nonisolated static let quiet = 0.12
+    /// Levels from this up fill the height.
+    nonisolated static let loud = 0.55
+
+    /// A bar's share of the height for a microphone level (`MicLevel`, 0…1). Speech mostly sits low
+    /// on that scale, so the range between `quiet` and `loud` is stretched over the whole height,
+    /// and the square root lifts soft speech clear of the dots.
+    nonisolated static func height(for level: Double) -> Double {
+        ((min(max(level, quiet), loud) - quiet) / (loud - quiet)).squareRoot()
     }
 
     /// The newest `count` levels, oldest first, after silence while fewer have come.

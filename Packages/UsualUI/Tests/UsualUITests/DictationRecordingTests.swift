@@ -140,6 +140,17 @@ struct DictationWaveformTests {
         #expect(DictationWaveform.bars([0.1, 0.2, 0.3, 0.4], count: 2) == [0.3, 0.4])
         #expect(DictationWaveform.bars([0.1], count: 0) == [])
     }
+
+    @Test func softSpeechShowsAndLoudSpeechFillsTheHeight() {
+        // Room noise stays a dot; soft speech, a fifth of the way up the microphone's scale, gets
+        // well over a third of the height.
+        #expect(DictationWaveform.height(for: 0) == 0)
+        #expect(DictationWaveform.height(for: DictationWaveform.quiet) == 0)
+        #expect(DictationWaveform.height(for: 0.2) > 0.4)
+        #expect(DictationWaveform.height(for: 0.3) > DictationWaveform.height(for: 0.2))
+        #expect(DictationWaveform.height(for: DictationWaveform.loud) == 1)
+        #expect(DictationWaveform.height(for: 1) == 1)
+    }
 }
 
 /// The message box's text.
