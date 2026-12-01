@@ -35,7 +35,7 @@ struct BotNameTests {
 
 struct BotProfilesTests {
     private func channel(_ gateway: ScriptedGateway) async -> JSONRPCChannel {
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         return channel
     }
@@ -349,7 +349,7 @@ struct BotStateTests {
     @Test func aRosterReadListsHiddenBotsApart() async throws {
         let model = model()
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         async let read: Void = model.refreshRoster(on: channel)
         _ = try await gateway.answer(
@@ -446,6 +446,15 @@ struct BotStateTests {
         #expect(!model.canDeleteBot(main))
         try await model.deleteBot(main)
         #expect(model.contacts.count == 1)
+    }
+
+    /// Hermes wears the app icon; nothing else does, whatever its name.
+    @Test func onlyTheDefaultProfileIsTheMainBot() {
+        #expect(agent("default").isMainBot)
+        #expect(Contact(id: "default", name: "Hermes").isMainBot)
+        #expect(!agent("scout").isMainBot)
+        #expect(!Contact(id: "hermes", name: "Hermes", details: AgentDetails(profile: "hermes")).isMainBot)
+        #expect(!Contact(id: "default", name: "Room", kind: .room(memberIDs: ["default"])).isMainBot)
     }
 
     @Test func offlineSaysWhyNothingCanChange() {

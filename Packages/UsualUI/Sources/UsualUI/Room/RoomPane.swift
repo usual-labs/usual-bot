@@ -17,6 +17,9 @@ struct RoomPane: View {
     /// A message search chose in this room, to scroll to.
     var jump: MessageJump? = nil
     var jumped: () -> Void = {}
+    /// A file to show beside the room, from the ⌥Space panel.
+    var requestedFile: FileRequest? = nil
+    var openedRequestedFile: () -> Void = {}
 
     @State private var showsInfo = false
     /// As in a chat: the newest messages, and earlier ones as you scroll up.
@@ -25,6 +28,7 @@ struct RoomPane: View {
     @State private var jumpedTo: MessageJump?
     @Environment(\.drafts) private var drafts
     @Environment(\.roomEditing) private var roomEditing
+    @Environment(\.linkStatus) private var linkStatus
     @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
 
     var body: some View {
@@ -32,26 +36,32 @@ struct RoomPane: View {
             .environment(\.messageActions, actions)
             .environment(\.showConversationDetails) { showsInfo = true }
             .chatBars {
-                NamePill(contact: contact, members: members) { showsInfo.toggle() }
+                NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
                     .accessibilityHint(Text("Shows the room's members"))
             } bottom: {
                 if room.phase == .ready {
-                    VStack(spacing: 6) {
-                        if let limit = planLimits?.warning(for: members) {
-                            PlanLimitNotice(
-                                warning: limit.warning,
-                                text: limit.warning.roomText(members: limit.members.map(\.name)))
+                    VStack(spacing: 0) {
+                        // Brings its own space below, and takes none while hidden.
+                        ConnectionNotice(subject: contact.name, asOf: nil)
+                        VStack(spacing: 6) {
+                            if let limit = planLimits?.warning(for: members) {
+                                PlanLimitNotice(
+                                    warning: limit.warning,
+                                    text: limit.warning.roomText(members: limit.members.map(\.name)))
+                            }
+                            MessageBox(
+                                conversation: contact.id,
+                                text: Binding(get: { drafts?[contact.id] ?? "" }, set: { drafts?[contact.id] = $0 }),
+                                placeholder: placeholder, isRunning: !room.working.isEmpty, canSend: room.canSend,
+                                stopLabel: String(localized: "Stop everyone in \(contact.name)"), mentions: mentions,
+                                quotes: Binding(get: { quotes }, set: { quotes = $0 }), commands: roomSkills,
+                                unsent: Binding(get: { room.unsent }, set: { room.unsent = $0 }), send: room.send,
+                                stop: room.stop
+                            )
                         }
-                        MessageBox(
-                            conversation: contact.id,
-                            text: Binding(get: { drafts?[contact.id] ?? "" }, set: { drafts?[contact.id] = $0 }),
-                            placeholder: placeholder, isRunning: !room.working.isEmpty, canSend: room.canSend,
-                            stopLabel: String(localized: "Stop everyone in \(contact.name)"), mentions: mentions,
-                            quotes: Binding(get: { quotes }, set: { quotes = $0 }), commands: roomSkills,
-                            unsent: Binding(get: { room.unsent }, set: { room.unsent = $0 }), send: room.send,
-                            stop: room.stop
-                        )
                     }
+                    // The box stays as you go from room to room; the next room's notice isn't news.
+                    .transaction(value: contact.id) { $0.animation = nil }
                     .animation(.smooth(duration: 0.2), value: planLimits?.warning(for: members))
                     .zoomedFrame(maxWidth: Theme.columnWidth)
                     .padding(.horizontal, ThreadPane.composerMargin)
@@ -65,6 +75,10 @@ struct RoomPane: View {
             .onChange(of: room.roomID) { showsInfo = false }
             // Inside the side panel's row: outside, the name drops below the window buttons' line.
             .paneChrome()
+            .fileViewer(
+                in: contact.id, otherPanel: $showsInfo, requested: requestedFile,
+                openedRequested: openedRequestedFile
+            )
             #if os(macOS)
                 .focusedSceneValue(
                     \.chatPanel,
@@ -113,8 +127,9 @@ struct RoomPane: View {
             .padding(.horizontal, 32)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ready:
-            // As in a chat: one room's messages mustn't animate into the next.
-            transcript.id(contact.id)
+            // As in a chat: one room's messages mustn't animate into the next. In a stack of its
+            // own, so the header and message box aren't built again with them.
+            ZStack { transcript.id(contact.id) }
         }
     }
 
@@ -165,7 +180,7 @@ struct RoomPane: View {
                             ? String(localized: "\(author.name) is picking who answers…")
                             : String(localized: "\(author.name) is replying…")
                     ) {
-                        AgentAvatar(contact: author.contact.with(activity: .working), size: 24)
+                        AgentAvatar(contact: author.contact.with(activity: .working), size: 24, showsStatus: false)
                     }
                 }
             }
@@ -195,6 +210,7 @@ struct RoomPane: View {
             }
         }
         .environment(\.widgetSuccession, WidgetSuccession(room.state.items))
+        .modifier(ReplyHaptic(replies: room.state.items.count(where: \.isBotReply)))
         // Each room's transcript is its own view, so this runs as each one opens.
         .onAppear {
             window.hold(room.state.items)

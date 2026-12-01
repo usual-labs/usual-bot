@@ -18,9 +18,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   or was skipped for a documentation-only change. Add a new CI job to its `needs`, not to the ruleset,
   and keep its name: renaming it also needs the repository's branch rule updated. Filtering the
   workflow itself by path (`paths:`) would leave the required check pending forever on a skipped
-  pull request; the `changes` job skips the macOS jobs instead.
-- CodeQL's Swift scan (about half an hour of traced build) runs on `main`, weekly and by hand, not
-  on pull requests, so a pull request's code scanning results cover the workflows only.
+  pull request; the `changes` job skips the macOS job instead.
+- **GitHub runs at most five macOS jobs at once for the repository**, and pull requests queued
+  behind each other and main when CI took three of them a run. CI is one macOS job (lint, tests,
+  both builds in turn, about 13 minutes), a newer push to main cancels the older run, and CodeQL's
+  Swift scan (about half an hour of traced build) runs only weekly and by hand. So a pull request's
+  code scanning results cover the workflows only, and a commit on main whose run was cancelled is
+  checked only by its pull request.
 - **CI signs with certificates and profiles made beforehand, not Xcode's cloud signing.** Cloud
   signing from an App Store Connect API key needs a team key with the Admin role: an App Manager
   key failed with "Cloud signing permission error" and "No profiles for … were found". Team keys
@@ -104,15 +108,37 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Gateway
 
+- **A chat attaching mid-reply learns its session ID only after a second call.** On the canonical
+  protocol, the snapshot (`session.resume`) is followed by `session.events.since` for the reply so
+  far, and `AppModel.route` used to drop the live events that came in between. A turn that ended
+  then left the chat on "Writing…" until it was opened again. It happened most after tapping a
+  notification, as the plugin pushes at `post_llm_call`, just before the turn ends. `route` now
+  keeps those events (`earlyEvents`), and `attach` applies the ones numbered after the snapshot's
+  `last_sequence`; the reply so far is read only up to it, so nothing shows twice. The legacy
+  dialect has no snapshot number and still drops them.
+- **The reply so far overlaps the snapshot's rows.** Hermes stores a stretch of text that ends in
+  tool calls ("On it…") before the tools run (`agent/turn_tool_round.py`), so a mid-reply snapshot
+  holds it as an assistant row while the replay frames hold its deltas too. `replyText` splits the
+  deltas at each text-less one and drops the stretches the running turn's rows already show,
+  matched by trimmed text; otherwise the line showed twice until the reply ended and history was
+  read again.
 - **The gateway answers one socket's requests one at a time.** Each chat open (`session.resume`)
   builds an agent: about 1 s on an idle host, several on a busy one. Opening all 11 of the
   developer's chats at once on connect left the last ones, and the roster read behind them, past
   the 30 s call timeout; the roster timeout dropped the link and the reconnect opened them all
   again, every 40 s (iPhone, 16 November 2026). So `attachChats` opens the chat on screen at once
-  and the rest `backgroundOpens` at a time, and a roster read that times out on a link still open
+  and the rest `backgroundOpens` at a time once it's open; Bot pictures wait for it too, as sent
+  with it they came first (29 November 2026). Choosing a chat opens it (`visibleContactID`): the
+  pane doesn't ask again when the app comes back from the notification shade. A roster read that times out on a link still open
   is skipped, not a reason to reconnect; the channel's heartbeat closes a silent one. Don't add
-  calls that fan out over every Bot on connect. Still open: a chat whose own open times out shows
-  the error instead of its saved copy.
+  calls that fan out over every Bot on connect.
+- **A gateway on the Mac you build on is slow while you build.** The launchd job Hermes writes
+  (`hermes_cli/gateway_launchd.py`) has no `ProcessType`, so macOS clamps the gateway to Utility
+  QoS (`sudo taskinfo <pid>`). With every core busy the same work ran 5–7 times slower than
+  unclamped, pings took up to 11 s and a chat open over a minute; idle, no difference
+  (29 November 2026). `scripts/check.sh` and `scripts/testflight.sh` run at Utility for this
+  (`scripts/low-priority.sh`): under the same load the gateway's work then ran at idle speed. Adding `ProcessType` `Interactive` to the plist by hand is reverted when Hermes
+  rewrites it on its next restart or update; not verified live.
 
 - **Bot-to-Bot messages are recognised by Hermes's wording.** The incoming message is an
   `internal_notification` starting `Message from 🤖 <name> (@<handle>): `, a note's body starts
@@ -197,6 +223,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   Int16 samples put every later sample a byte out: full-scale noise, heard on a real gateway.
   `SpeechStream` carries the half-sample over (`PCMJoiner`), and `GatewayCall` holds a reply's first
   0.2 s until `PCMCheck` hears a voice, ending the call if it hears loud noise instead.
+- **iOS stops a call's audio engine without telling the tap.** On an iPhone, Gateway calls went
+  deaf a few seconds in while the bar still said Listening. `MicWatch` restarts the engine when
+  it stops or no buffer comes for a second, and ends the call after three restarts that bring
+  nothing back. Unverified: what stopped it. `CallAudio` logs configuration changes,
+  interruptions and route changes under the `call` category, so the next device log says which.
 - **Hermes's `/api/audio/speak` returns only the first part** when long text is split into several
   files, and leaves the rest on the gateway (read at v0.23.3). Gateway calls send one sentence at a
   time, so they don't hit it.
@@ -222,8 +253,8 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **macOS opens the extension from the copy of the bundle ID in `/Applications`.** An older copy
   there without the extension gives "Failed to find extension inside /Applications/UsualBot.app".
   Replace it with the build you're testing.
-- **After installing the plugin, restart the dashboard as well as the gateway.** Bot Chats' hooks also
-  run in the dashboard process, and `hermes gateway restart` leaves the old gateway running until its
+- **After installing the plugin, restart the gateway, and the dashboard too if you run one.** A
+  legacy dashboard's Bot Chats run the hooks in that process, and `hermes gateway restart` leaves the old gateway running until its
   turns end, still on the old code. The plugin's `presence.json` from 0.1 held one
   `{"focused", "at"}` entry, which 0.2's reader skips.
 - **Don't use the `async` forms of `UNUserNotificationCenterDelegate`.** Their thunk calls the
@@ -236,6 +267,14 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **`log` in zsh is a builtin.** Read the unified log with `/usr/bin/log show`.
 - **APNs from `wrangler dev` fails:** workerd has no HTTP/2 client. Deployed Workers reach APNs
   through Cloudflare's proxy.
+
+## Inline widgets
+
+- **A view's first `@Environment(\.self)` can hold the system's appearance while `colorScheme`
+  already holds the app's own** (Settings > Appearance set against the system). Resolving colours in
+  it gave a light widget dark mode's near-white text. `WidgetPage.Theme` resolves in an environment
+  with `colorScheme` set, and `WidgetFrame` swaps the theme in again once the page has loaded, as a
+  change made while it loads finds no style to swap.
 
 ## Inline widgets talking back
 
@@ -257,4 +296,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   sign-ins are as old as that copy. The plugin reads the tab layout from the copy instead.
 - **Plugin changes need both restarts.** The feed runs in the dashboard, and the flag hook in the
   Bot's agent. A cloned profile loads agent plugins only from its own `plugins/` folder, which is why
-  `install.sh` copies the plugin into each real-profile Bot.
+  `Integrations/install-usual-bot.sh` copies the plugin into every profile.
+
+## Built-in Tailscale (iPhone)
+
+- **The Google hand-off is untested** (no Google-backed gateway to try it on): a gateway sign-in
+  through Google leaves the in-app web view for the system sheet, which needs the Tailscale VPN.
+- **An MCP server's OAuth sign-in on a tailnet gateway needs the Tailscale VPN.** It opens the
+  provider in Safari, and the provider returns to the gateway's own callback, which Safari can reach
+  only through the VPN. Untested.

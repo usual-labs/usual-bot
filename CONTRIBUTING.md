@@ -5,7 +5,8 @@ welcome, and so are good bug reports.
 
 Usual Bot aims to stay small: a messenger for your Hermes agents, not a second Hermes app.
 Agent configuration, skill setup and gateway administration belong in the official app, so changes that add
-them here are unlikely to be merged. If you're unsure whether an idea fits, open a feature request
+them here are unlikely to be merged. The exceptions are a Bot's routines and MCP servers, and
+making, renaming and deleting Bots. If you're unsure whether an idea fits, open a feature request
 first and we'll talk it through before you write code.
 
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -41,14 +42,15 @@ Before changing code, read the [architecture guide](docs/guides/architecture.md)
 
 | Package | What it owns |
 | --- | --- |
-| `Packages/HermesKit` | Sign-in, the WebSocket and JSON-RPC, and the app's state (`AppModel`, chats, rooms, routines). Foundation only, no UI. |
+| `Packages/HermesKit` | Sign-in, the WebSocket and JSON-RPC, and the app's state (`AppModel`, chats, rooms, routines). Apple frameworks only, no UI. |
 | `Packages/UsualUI` | The SwiftUI screens, shared by Mac and iPhone. |
+| `Packages/Tailnet` | Built-in Tailscale on iPhone (a wrapper around TailscaleKit). |
 | `App/` | The app target: sign-in presenters, the ⌥Space panel, the menu bar item, notifications. |
 
 Those notes describe how each part works, its conventions and its known issues. Platform quirks
 that have caught us before (the macOS 26 sidebar, the window toolbar, lazy scroll views, text
-selection) are in `Packages/UsualUI/docs/agents/07-known-issues.md`. When your change alters
-you hit something non-obvious, or a recorded decision changes, update the notes in the same pull
+selection) are in `Packages/UsualUI/docs/agents/07-known-issues.md`. When you hit something
+non-obvious, or a recorded decision changes, update the notes in the same pull
 request. Most changes don't need that: the notes hold what the code can't show.
 
 To lint Swift files before each commit, turn on the repository's hook once:
@@ -94,7 +96,9 @@ Run the same checks as CI, including both app builds:
 scripts/check.sh
 ```
 
-`scripts/check.sh --fast` skips the builds while you work.
+`scripts/check.sh --fast` skips the builds while you work. On your Mac it and
+`scripts/testflight.sh` run at Utility priority, so a Hermes gateway on the same Mac keeps up with
+the app while they build. `USUALBOT_FULL_SPEED=1 scripts/check.sh` runs at the usual priority.
 
 In the pull request, explain the problem, the change, and what you ran and saw. "Tests pass" alone
 doesn't show that the change works. Say what you couldn't check, such as a device or a real gateway.
@@ -123,16 +127,31 @@ Debug builds read these environment variables:
 | --- | --- |
 | `USUALBOT_DEMO=1` or the `--demo` launch argument | Shows made-up agents instead of signing in. Never connects; a message gets a scripted reply. |
 | `USUALBOT_DEMO_SHARE=1` or `--demo-share`, with the demo | Lets what you share from other apps go into the demo's chats. Without it the demo leaves the shared folder to your real sign-in. Needs a build with the App Group: the Simulator, or one signed for a team. |
+| `--demo-link-down` or `--demo-no-network`, with the demo | Shows the demo as a bad network would: the link down for a minute, with or without a network. The chat's name says so, the strip above the message box shows, and the iPhone chat list has its pill. Nothing else changes, as nothing connects. |
 | `--demo-long-chat` | Runs the demo with long, uneven chats (tool lines, lists, tables and code included) and a room to check scrolling, app switching and reflow. Never connects. |
 | `USUALBOT_DEMO_PLUGIN_UPDATE=1`, with the demo | The gateway has an older Usual Bot plugin: the Mac sidebar's Plugins button shows its yellow dot and the Plugins sheet offers Update. |
 | `USUALBOT_SHOW_QUICK_PANEL=1` | Opens the ⌥Space panel shortly after launch (Mac). |
 | `USUALBOT_WINDOW_WIDTH=560` | Opens the main window at that width (Mac). |
 | `USUALBOT_OPEN_ROUTINE=health` | Opens that routine's sheet in the profile once routines load. `new` opens New Routine and `new/<template key>` a template's form; add `/edit`, `/run` (its latest run) or `/start` (Run Now). Use with `-showsProfile YES`. |
 | `USUALBOT_SCROLL_BENCH=<file>` | Scrolls the open chat up through its history and back down with trackpad gestures sent to the app itself, then writes the frames it missed and how far the text on screen jumped to `<file>` (Mac). Pair it with `--demo-long-chat` and `open -g` so it runs behind your other windows. |
+| `USUALBOT_SWITCH_BENCH=<file>` | Opens each chat and room in turn, four times round, writes how long each switch held the window (choosing it to the next frame drawn), then how long the main thread overran its frames in the second after, to `<file>`. Then it goes back and forth between the first three, the chats the Mac keeps built, in lines marked `recent`, and quits (Mac). The first round opens chats for the first time. It saves the open chat as a click would, so run it with the demo and `open -g`. |
 | `USUALBOT_RECORD_FRAMES=1` | Appends every socket frame to `usualbot-frames.jsonl` in the app's temporary directory, with answers to masked prompts and vault secrets blanked. |
 
 Launch arguments set the stored UI choices for one run, which helps for screenshots:
 `-selectedContact forge -showsProfile YES -sidebarWidth 300`.
+
+## Timings
+
+Every build logs how long its slow steps take under `subsystem:UsualBot category:perf`:
+connecting, each reconnect, gateway calls over half a second, uploads, opening a chat, a turn from
+send to first words to end, read state, media, voice, and a push from the gateway to the banner.
+Read them on the Mac with `/usr/bin/log stream --style compact --predicate 'subsystem == "UsualBot"
+AND category == "perf"'`, or in Console.app, for the Mac or a paired iPhone. Instruments' Logging
+template shows the same steps as intervals.
+
+The lines name no chat, file or person. A chat is a short tag that's the same on every device and in
+the gateway's log (the plugin's `push` lines), and a message sent here is its submission ID, which
+the other devices see too: search each device's lines for one to follow it across them.
 
 ## Keep private things out
 

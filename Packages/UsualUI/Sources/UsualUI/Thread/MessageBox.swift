@@ -115,6 +115,8 @@ struct MessageBox: View {
     var body: some View {
         // One container: the menus above the box, the box and its glass buttons are drawn together.
         GlassEffectContainer(spacing: 0) { stack }
+            // The box stays as you switch chats: the next one's text and buttons come without a morph.
+            .transaction(value: conversation) { $0.animation = nil }
             // ⌘. stops the reply even after Send has taken Stop's place.
             #if os(macOS)
                 // From the menu bar: a default-style button in the chat's bottom bar, even a hidden
@@ -173,6 +175,10 @@ struct MessageBox: View {
                 dictatingIn = nil
                 dismissedText = nil
                 selection = TextSelection(insertionPoint: text.endIndex)
+                #if os(macOS)
+                    // As on appearing: opening a chat is for typing in it.
+                    focused = true
+                #endif
             }
             // The menu reads the gateway's list each time it opens.
             .onChange(of: slashQuery != nil) { _, open in if open { commands?.load() } }
@@ -230,7 +236,7 @@ struct MessageBox: View {
                     pick: pick)
             }
             VStack(alignment: .leading, spacing: 4) {
-                if let quotes, !quotes.wrappedValue.isEmpty { QuoteChips(quotes: quotes) }
+                if let quotes, !quotes.wrappedValue.isEmpty { QuoteChips(quotes: quotes).id(conversation) }
                 if editing?.wrappedValue == true {
                     ReplyChip(
                         text: editingLabel ?? String(localized: "Editing your last message"),
@@ -284,6 +290,13 @@ struct MessageBox: View {
                 }
             }
             .padding(inset)
+            #if os(iOS)
+                // Anywhere in the box that isn't a button opens the keyboard, not just the line of
+                // text: the field's padding and the box's edge took no taps. Buttons and chips
+                // take their own taps first.
+                .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+                .onTapGesture { focused = true }
+            #endif
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: cornerRadius))
         }
     }
@@ -447,7 +460,12 @@ struct MessageBox: View {
                 .frame(width: buttonSize, height: buttonSize)
                 .accessibilityLabel(Text("Uploading"))
         } else if isRunning, hasNothingToSay, !hasAttachments, !dictation.isActive {
-            RoundButton(systemImage: "stop.fill", label: stopLabel, prominent: false, action: stop)
+            // iPhone: the one thing to press while a reply runs, so in the Bot's colour.
+            #if os(iOS)
+                RoundButton(systemImage: "stop.fill", label: stopLabel, action: stop)
+            #else
+                RoundButton(systemImage: "stop.fill", label: stopLabel, prominent: false, action: stop)
+            #endif
         } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
             // In a chat, the call button holds the spot Send takes over once there's something to send.
             if let startCall, !isRunning {

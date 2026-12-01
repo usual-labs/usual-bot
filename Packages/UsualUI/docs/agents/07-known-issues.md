@@ -40,7 +40,12 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   newest page and adds a page when the reader nears the top; `ConversationScrollState` then moves
   the offset by the growth, even mid-gesture, so the same message stays put. A search jump keeps
   its target in the window. The offscreen harness that measured this hosted `TranscriptView` in an
-  `NSHostingView` and timed `layoutSubtreeIfNeeded()`.
+  `NSHostingView` and timed `layoutSubtreeIfNeeded()`. Following the end, a chat under two screens
+  tall counts as near the top, so on a tall window nearly every chat added a page as it opened:
+  42 messages built before the first frame instead of 12, about 100 ms of a 233 ms switch on a real
+  gateway (2,500 pt window, November 2026). A page the screen doesn't need yet now comes 500 ms
+  after the chat is drawn (`earlierCanWait`), and not at all if you've moved on. A chat too short to
+  fill the screen still adds it at once, so those chats still open at the old speed.
 - **Geometry after a move can still carry the old offset.** `position.scrollTo` lands a layout
   later, so the next `onScrollGeometryChange` may report the new height with the offset from
   before the move. A page added on that stale offset still looked near the top, so the next page
@@ -49,6 +54,13 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   400 ms stall. The next page now waits until the move is reported (`movingAbove`).
   `USUALBOT_SCROLL_BENCH` follows a piece of text on screen and reports jumps, so check a change
   to the paging there; it can't see a jump on iPhone, which shares the policy.
+- **On iPhone a move made under a finger doesn't hold.** The drag puts its own offset back on the
+  next frame, so the move for a page added mid-drag landed and was undone: the reader jumped a page
+  up, looked near the top again, and the next page came at once. On the developer's iPhone each
+  page froze the chat for a second or more (November 2026). Earlier messages now wait while a
+  finger is down (`isTouching`) and come as it lifts; a move while coasting holds. The Mac's
+  trackpad reports `interacting` too, but a move mid-gesture holds there, so it isn't held back.
+  Seen in the Simulator with a scroll log; not yet on a device.
 - **Nothing that changes every frame of a scroll may reach a view's body.** `ConversationScroll`
   kept its whole `ConversationScrollState`, offset included, in `@State`, so its body ran once a
   frame (1,884 times in a 30 s trace) and redid the jump button, toolbar preferences and command
@@ -94,10 +106,49 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   text view with the selection is first responder, which is how the text view above it, which the
   button can reach over, finds it. The cursor rectangles have a test; the pointer itself wasn't
   watched in the running app.
+- **A link in a SwiftUI `Text` on the Mac shows the I-beam, not the pointing hand,** because
+  `messageTextSelection()` makes the `Text` a selectable text view and `pointerStyle` can't be set
+  on part of it. Paragraphs, lists and quotes avoid it by being `MessageText`; a table cell with a
+  link is one too (`RichText.cell`), and cells without links stay `Text`. Any new reply block that
+  can hold a link needs the same. The pointing hand itself wasn't watched in the running app (the
+  tests check the text view's cursor attribute, click handling and layout; the layout was also
+  rendered off-screen in light and dark).
 - **Anything that asks a scroll view its size measures every message in it.** `safeAreaBar`
   asks for the conversation's minimum on each update, and so does the window for its minimum size:
   about a fifth of switching chats. `ConversationScroll` sits in `TakesOfferedSize`, which answers
   with the space offered and measures only for an ideal size.
+- **An `.id` on a pane's content reaches what's modified onto it.** `ThreadPane` and `RoomPane`
+  give the transcript its chat's ID, then hang the header and message box on `content` as
+  modifiers (`chatBars`). Bare, the ID rebuilt those too on every switch: every NSView in the box,
+  about a quarter of switching chats. The ID sits inside a `ZStack` of its own, and the box now
+  lives across chats, so what it shows for one chat has to follow `conversation` / `chatID`:
+  per-chat loads go in `.task(id:)` with the chat in the key, per-chat state is reset or keyed,
+  and `.transaction(value:)` stops the next chat's text and cards animating in.
+  `USUALBOT_SWITCH_BENCH` measures switching. Most of what's left is laying out the new chat's
+  messages, whose stack isn't lazy (above). `ThreadPane` now gives each transcript its identity
+  through the `ForEach` of kept chats (below); `RoomPane` still uses the `.id`.
+- **Kept chats must compare equal when nothing they show changed.** The Mac keeps the last three
+  chats' transcripts built in a `ZStack`, the hidden ones at opacity 0 (`RecentChats`), so going
+  back to one shows it instead of building and laying out its messages again. The first try
+  saved only 17 ms of a 250 ms switch: anything handed down as a closure compares unequal on
+  every update, so SwiftUI ran the body again. `jumped` re-ran every kept `TranscriptView` and laid
+  its messages out again; `quoteSelection`, a closure in the environment, re-ran every paragraph's
+  `MessageText` (about 240 a switch) whenever anything above it changed; `ChatThread.newLines`,
+  set on every open, redrew the chat when the line hadn't moved. `KeptTranscript` and
+  `TranscriptView` are `Equatable` and leave `jumped` out, `MessageActions` compares by its
+  `owner`, `QuoteSelection` is a value, and `newLine` changes only when the line moves. Before
+  handing a kept chat something new, check a switch with `Self._printChanges()` and the bench's
+  `recent` lines. On the developer's gateway (November 2026, 1,520 × 900 pt window), going back to
+  one of three chats took 117–133 ms instead of 233; opening one that wasn't kept took about as
+  long as before. Each chat kept makes that slower: adding or removing one places every child of
+  the stack again, and with four kept it was 20–35 ms slower than before. A layout around a scroll
+  view needs its own `explicitAlignment` answers (`TakesOfferedSize`): the default placed the
+  scroll view to find them, which measured every message of every kept chat. The hidden chats
+  still lay out and update: their widgets stop (`conversationShown`), a secret typed into a card
+  goes, and VoiceOver neither reads them nor hears their cards. A chat you go back to stays where
+  you'd scrolled to. Rooms aren't kept: their transcript is built from `RoomPane`'s state for one
+  room. Not measured: memory, resizing the window with chats kept, and a reply running in a
+  hidden chat.
 - **`onHover` on a message hit-tests the text inside it on every pointer move.** Crossing a long
   chat kept the app busy for up to half a second at a time. `MessageRow` follows the pointer with
   an AppKit tracking area (`PointerTracking`) instead.
@@ -152,7 +203,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **Every vertical scroll view on the Mac draws our own thin knob, not the system's scroller.** The conversation and the sidebar take `.scrollKnob` with the position they already drive; everything else (grouped forms through `SheetForm`, `ProfileForm`, the Settings pages and `ConnectView`, and the plain `ScrollView`s in menus, popovers and cards) takes `.thinScroller()`, which owns a `ScrollPosition` of its own. A new grouped form outside those wrappers needs `.thinScroller()` too, or it shows the wide scroller. With a mouse connected, macOS shows the wide, bright legacy scroller, and SwiftUI can't restyle it. `.scrollIndicators(.hidden)` still shows it then; `.never` hides it. The scroll view's frame already stops at the bars pinned over the chat, so its `containerSize` is the visible height and the knob's track is the whole frame: subtracting `contentInsets` as well shortened the track by both bars. Clicking the track to page and the system's scroll-bar setting aren't honoured. A grouped `Form` reports its scroll geometry (logged in the demo's Plugins sheet, November 2026), so the knob draws there; dragging it in a form and the knob's look in each place haven't been seen on screen. Horizontal scroll views and `TextEditor` keep the system's. The rail shows none. The message box's field isn't a scroll view; see Message box.
 - **A Mac button that moves itself must act after the click.** The chat's name pill opens the side panel, which moves the pill. Toggled in the button's action, the pill jumped to its new place while the rest of the chat slid: the release of the press lands in the same update and turns animation off for the button's label. Plain glass instead of interactive glass didn't help. `NamePill` toggles on the next run-loop turn instead. A press over accessibility never set the pressed state and slid either way, so only a real mouse click shows this.
 - **Keep the window wide enough for the open panel.** Opened in a narrow window, an inspector pushed the sidebar and the chat off both sides. `OpenPanelWidth` carries the open panel's width up to `RootView`, which counts it in the window's minimum width and folds the sidebar to the rail first. A profile kept 390 pt from when it had five tabs, which were that wide at the least (narrower, the form spilled over the chat at 320 or was cut off at both sides at 370). Its rows would fit narrower; that hasn't been tried.
-- **The chat can need more than its 360 pt.** In the demo, Forge's approval card holds the chat at about 428 pt, so a window at its minimum still spills that chat off both sides. Not looked into.
+- **The chat can need more than its 360 pt.** In the demo, Forge's approval card holds the chat at about 428 pt, so a window at its minimum still spills that chat off both sides. Your bubbles do too below about 420 pt: each keeps 240 pt on its left (70 pt plus the 170 pt action bar slot in `MessageRow`), so with a profile or file panel open in a 900 pt window, a short message wraps and spills past the panel's edge (measured November 2026; the same with either panel). Not fixed. Don't make a side panel's starting width wider than the profile's.
 - **With no chat selected, the Mac sidebar sits about 200 pt in from the window's left edge,** leaving a blank strip. Seen right after sign-in and in the demo with an unknown `-selectedContact`; selecting a chat puts it back. Cause not looked into.
 - **A Mac sheet's bar draws no `.navigation` item.** `SheetForm` put Back there: it was invisible, and its Esc with it, so a routine's run had no way out. Back now takes the bottom-left slot (`.destructiveAction`); a sheet using `extra` and `back` together would share it.
 - **SwiftUI won't quit while a window shows a sheet,** and the app delegate's `applicationShouldTerminate` isn't asked. Closing the sheet's `NSWindow` doesn't help: SwiftUI puts it back while its state says it's open. `UsualBotCommands.quit()` closes the sheets, calls `terminate`, and exits half a second later if that was refused. Quitting from the Dock or at logout still goes through `terminate` alone and is unverified with a sheet open.
@@ -224,7 +275,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **The Mac's message field has no scroll view.** Past its eight lines the text scrolls in the window's field editor, inside a private clip view AppKit lays over the field, and SwiftUI reports none of it. `fieldScrollKnob` finds the clip view through the window's first responder and draws `ScrollKnob` from its bounds, at a stronger resting opacity than the conversation's, since it's the only sign of text out of sight. A window has one editor for all its fields, so it counts as this field's only while it sits over it. Out of focus the field shows its first lines and can't scroll, so the knob goes. The field keeps 8 pt clear at its trailing edge for the knob once it has wrapped. `QuestionCard` and `NewBotSheet`'s fields (up to four lines) don't take it: their bezels leave the knob no margin. Seen in a background demo window: the knob following the caret, in light and dark. Unverified: dragging it, which automation can't do in a background window. The iPhone is unchanged, and whether its field shows the system's indicator while you scroll wasn't looked at.
 - **A button in the Mac chat's bottom bar greys the bar.** A button in the system's default style in the `safeAreaBar` holding the message box, even a hidden one at zero opacity, makes macOS draw a grey backing across the whole bar. So ⌘. for Stop is View ▸ Stop Reply in the menu bar on the Mac (`StopReplyCommand`); the iPhone keeps its hidden button. Unverified: pressing ⌘. itself, which automation couldn't do without taking the keyboard.
 - **The Mac's text field eats ⌘V.** Its field editor takes `paste:` before SwiftUI's `onPasteCommand` sees it, and pastes a copied file as its name, so `onPasteCommand` on the message box never ran. `pastesAttachments` watches the key with a local event monitor and takes ⌘V only when the clipboard holds files, or an image without text; anything else goes on to the field. Edit ▸ Paste in the menu bar still only pastes text. Checked in a background demo window with ⌘V sent to the app; the clipboard path under a key window wasn't run by automation.
-- **iPhone paste needs iOS 27, and is unverified.** `onPasteCommand` is Mac-only even in the iOS 27 SDK, so the iPhone uses `pasteDestination` (iOS 27), on the box around the field rather than the field, so the field pastes text first and only what it can't reaches the box. Xcode 26's SDK marks `pasteDestination` unavailable on iOS outright, so it sits behind `#if compiler(>=6.4)`: a build from Xcode 26 has no iPhone paste at all, and CI and TestFlight build on `macos-26`, so shipped builds don't have it until they move to Xcode 27. Not run: the only iOS 27 Simulator was held by another session. If Paste doesn't appear in the field's menu with a photo copied, the next step is a Paste item in the + menu.
+- **iPhone paste needs iOS 27, and is unverified.** `onPasteCommand` is Mac-only even in the iOS 27 SDK, so the iPhone uses `pasteDestination` (iOS 27), on the box around the field rather than the field, so the field pastes text first and only what it can't reaches the box. Xcode 26's SDK marks `pasteDestination` unavailable on iOS outright, so it sits behind `#if compiler(>=6.4)`: a build from Xcode 26 has no iPhone paste at all, while CI and TestFlight build with the Xcode 27 in `.xcode-version`, so shipped builds include it. Not run: the only iOS 27 Simulator was held by another session. If Paste doesn't appear in the field's menu with a photo copied, the next step is a Paste item in the + menu.
 - **Unverified: the iPhone sign-in sheet closes itself.** `SignInPage` cancels the task running `WebAuthenticationSession.authenticate` once Hermes says the app connected, relying on task cancellation to dismiss the sheet. Not yet run on a device or Simulator; if the sheet stays, keep an `ASWebAuthenticationSession` and call `cancel()` instead.
 - **The demo's Connect card and Apps page don't share state.** Connecting Notion in Scribe's chat leaves it unconnected on the Apps page; each fakes its own result.
 - **Demo mode can't show a thinking level change.** `ChatThread.setReasoning` needs a live session, so the Thinking slider snaps back there.

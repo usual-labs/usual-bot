@@ -44,7 +44,7 @@ struct CanonicalGatewayTests {
     private func connect(_ recording: RecordedGatewayTests.Recording) async throws -> (JSONRPCChannel, ScriptedGateway)
     {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         try gateway.socket.deliver(try #require(recording.ready))
         #expect(try await channel.waitUntilReady().dialect == .canonical)
@@ -188,7 +188,7 @@ struct CanonicalCallTests {
 
     private func attach() async throws -> (JSONRPCChannel, ScriptedGateway) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         gateway.socket.deliver(
             #"{"jsonrpc":"2.0","method":"event","params":{"type":"gateway.ready","payload":{"session_authority":true}}}"#
@@ -203,7 +203,7 @@ struct CanonicalCallTests {
     /// Opening a chat mid-reply reads the reply so far, and what it asked meanwhile.
     @Test func openingMidReplyKeepsWhatItAsked() async throws {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         gateway.socket.deliver(
             #"{"jsonrpc":"2.0","method":"event","params":{"type":"gateway.ready","payload":{"session_authority":true}}}"#

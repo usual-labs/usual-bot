@@ -8,14 +8,15 @@ extension ChatThread {
     /// session's last 512 events), else tells side questions their answer is gone (Hermes doesn't
     /// keep them), then looks up background tasks still waiting in their stored sessions until
     /// they're answered (their answer may have gone to a session that's gone).
-    func recoverMissed(rejoined: Bool) {
+    /// `replayed`: the chat caught up from the replay already (`BotChat.catchUp`), so nothing was lost.
+    func recoverMissed(rejoined: Bool, replayed: Bool = false) {
         recovery?.cancel()
         // Only what's waiting now can be lost: the chat already takes new questions and tasks.
         let unanswered = Set(
             sideQuestions.filter { $0.answer == .waiting }.map(\.id) + backgroundTasks.map(\.id))
         recovery = Task { [weak self] in
             guard let self else { return }
-            if !(rejoined ? await replay() : false) { loseUnansweredWork(unanswered) }
+            if !replayed, !(rejoined ? await replay() : false) { loseUnansweredWork(unanswered) }
             await checkBackgroundTasks()
         }
     }
@@ -35,6 +36,7 @@ extension ChatThread {
             let item = state.insertPrompt(HistoryMessage(role: "user", text: text), at: start)
         else { return }
         elsewherePrompt = (item, text)
+        turnTiming.shownElsewhere(id, chat: contactID)
     }
 
     /// Looks up another device's message once its turn is stored, as Hermes's own app does. Only
@@ -48,8 +50,10 @@ extension ChatThread {
         let finished = payload["status"]?.stringValue ?? "complete" == "complete"
         guard finished || shown != nil, let sessionID, let channel = channel() else { return }
         let load = transcriptLoad
+        let traced = Trace.begin("turn.elsewhere_stored", "chat=\(Trace.tag(contactID)) shown=\(shown != nil)")
         Task { [weak self] in
             let result = try? await channel.call("session.history", params: ["session_id": .string(sessionID)])
+            traced.end(result == nil ? "error" : "ok")
             guard let self, transcriptLoad == load,
                 let history = try? result?["messages"]?.decode([HistoryMessage].self),
                 // Before the reply: you may already have sent the next message from here.

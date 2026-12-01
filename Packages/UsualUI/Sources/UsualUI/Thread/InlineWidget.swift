@@ -24,6 +24,7 @@ struct InlineWidget: View {
     @Environment(\.widgetChat) private var chat
     @Environment(\.widgetSuccession) private var succession
     @Environment(\.widgetPlace) private var place
+    @Environment(\.conversationShown) private var shown
     @Environment(\.messageTextSize) private var textSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.self) private var environment
@@ -155,8 +156,9 @@ struct InlineWidget: View {
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { frameWidth = $0 }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onScrollVisibilityChange(threshold: 0.01) { isVisible = $0 }
-        .task(id: isVisible) {
-            if isVisible {
+        // A chat kept out of sight still lays its widgets out where they'd be seen.
+        .task(id: isVisible && shown) {
+            if isVisible && shown {
                 isRunning = true
             } else if isRunning {
                 // sleep-ok: a page scrolled away keeps running a little, in case you come back.
@@ -200,16 +202,7 @@ struct InlineWidget: View {
     }
 
     private var theme: WidgetPage.Theme {
-        func css(_ color: Color) -> String {
-            let resolved = color.resolve(in: environment)
-            return WidgetPage.css(
-                red: Double(resolved.red), green: Double(resolved.green), blue: Double(resolved.blue),
-                opacity: Double(resolved.opacity))
-        }
-        return WidgetPage.Theme(
-            dark: colorScheme == .dark, foreground: css(Theme.ink), mutedForeground: css(Theme.secondaryInk),
-            accent: css(Theme.link), border: css(Theme.border), card: css(Theme.codeFill),
-            fontSize: Double(textSize))
+        WidgetPage.Theme(colorScheme: colorScheme, in: environment, fontSize: Double(textSize))
     }
 
     private func load() async {
@@ -243,6 +236,25 @@ struct InlineWidget: View {
         let turn: Int?
         let isRunning: Bool
         let isReplaced: Bool
+    }
+}
+
+extension WidgetPage.Theme {
+    /// The app's colours in `colorScheme`, resolved in `environment`. On a view's first pass its
+    /// environment can still hold the system's appearance while `colorScheme` holds the app's own,
+    /// so the colours are resolved in `colorScheme`.
+    init(colorScheme: ColorScheme, in environment: EnvironmentValues, fontSize: Double) {
+        var environment = environment
+        environment.colorScheme = colorScheme
+        func css(_ color: Color) -> String {
+            let resolved = color.resolve(in: environment)
+            return WidgetPage.css(
+                red: Double(resolved.red), green: Double(resolved.green), blue: Double(resolved.blue),
+                opacity: Double(resolved.opacity))
+        }
+        self.init(
+            dark: colorScheme == .dark, foreground: css(Theme.ink), mutedForeground: css(Theme.secondaryInk),
+            accent: css(Theme.link), border: css(Theme.border), card: css(Theme.codeFill), fontSize: fontSize)
     }
 }
 

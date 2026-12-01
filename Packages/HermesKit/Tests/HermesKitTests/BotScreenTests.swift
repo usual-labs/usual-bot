@@ -31,7 +31,7 @@ struct BotScreenTests {
 
     private func make() async -> (BotScreen, ScriptedGateway, Sockets) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let sockets = Sockets()
         let screen = BotScreen(

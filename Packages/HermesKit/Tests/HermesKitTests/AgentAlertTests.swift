@@ -134,7 +134,7 @@ struct AlertPlainTextTests {
 struct CatchUpAlertTests {
     private func reattach(running: Bool, unread: Int, history: JSONValue) async throws -> (ChatThread, [AgentAlert]) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let cached = CachedThread(
             state: ThreadState(), lastViewed: Date(timeIntervalSince1970: 1000), unreadCount: unread)

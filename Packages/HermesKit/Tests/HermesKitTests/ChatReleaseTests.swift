@@ -11,7 +11,7 @@ struct ChatReleaseTests {
 
     @Test func aMovedChatOpensOnlyOnceTheOldSessionLetsGo() async throws {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         let old = ChatThread(contactID: "scout", channel: { channel })
         old.open(knownID: "stored-1", dialect: .legacy)

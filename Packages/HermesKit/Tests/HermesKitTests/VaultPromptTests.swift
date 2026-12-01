@@ -62,7 +62,7 @@ struct VaultChatTests {
         async throws -> (ChatThread, ScriptedGateway)
     {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         if canonical {
             gateway.socket.deliver(

@@ -25,7 +25,7 @@ struct BotPicturesTests {
     }
 
     private func channel(_ gateway: ScriptedGateway) async -> JSONRPCChannel {
-        let channel = JSONRPCChannel(socket: gateway.socket)
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
         await channel.start()
         return channel
     }

@@ -37,13 +37,13 @@ struct LiveButton: View {
                         if isOn { Circle().strokeBorder(Theme.ink.opacity(0.35), lineWidth: 1.5) }
                     }
                 #endif
-                .overlay(alignment: .topTrailing) {
+                .overlay(alignment: .bottomTrailing) {
                     if working {
                         Circle().fill(Theme.online).zoomedFrame(width: 9, height: 9)
                             #if os(macOS)
-                                .offset(x: -1, y: 1)
+                                .offset(x: -1, y: -1)
                             #else
-                                .offset(x: 3, y: -3)
+                                .offset(x: 3, y: 3)
                             #endif
                             .accessibilityHidden(true)
                     }

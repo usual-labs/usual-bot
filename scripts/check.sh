@@ -1,11 +1,12 @@
 #!/bin/sh
-# The same checks as CI, which runs each part as its own job.
+# The same checks as CI, which runs each part as its own step.
 #
 # Usage: scripts/check.sh [--fast | macos | ios]
 #   (nothing)  everything: lint, the checks, both test suites and both app builds
 #   --fast     everything but the two app builds
 #   macos, ios only that app build
 set -eu
+. "$(dirname "$0")/low-priority.sh"
 cd "$(dirname "$0")/.."
 . scripts/xcode.sh
 

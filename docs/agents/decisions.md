@@ -1,7 +1,7 @@
 # Usual Bot: product and gateway decisions
 
-Why the app works the way it does, where the code can't say so. Everything through M23 is built;
-`git log` and the changelog hold the history.
+Why the app works the way it does, where the code can't say so. `git log` and the changelog
+hold the history.
 
 Gateway facts come from a Hermes source checkout (`81a55437f3f`, 26 September 2026) and its contract
 (`apps/shared/src/gateway-contract.openrpc.json`). The app speaks the Webapp ([canonical](canonical-protocol.md))
@@ -40,9 +40,17 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   a reply's audio in order and only when the counts match. Rooms carry no tool calls, so their
   voice replies have no transcript. Voice style also comes from `[[audio_as_voice]]` (hidden, as
   the gateway hides it) or the tool's default `tts_<date>_<time>` name.
-- **Agents often name images in plain text.** `MEDIA:` lines appear only when Hermes tells an agent
+- **Agents often name files in plain text.** `MEDIA:` lines appear only when Hermes tells an agent
   the surface renders them, and sessions the desktop app didn't create may get terminal
-  instructions. So an absolute path ending in an image type also becomes an image.
+  instructions. So an absolute path ending in an image type also becomes an image, and one ending
+  in `.pdf`, `.md` or `.markdown` a file under its paragraph.
+- **Images, PDFs and Markdown files open in a viewer beside the chat or room:** a side panel on the
+  Mac's right, in the profile's place (one panel at a time), and a pushed page on iPhone. The right,
+  not the left: the left is the chat list, and a third column there would squeeze the chat. PDFs use
+  PDFKit and Markdown the reply renderer, so nothing is added. It shows only files a conversation
+  names; browsing a Bot's workspace would be a second Hermes app. PDFs download whole like audio
+  and video (below), because the data URL route stops at 16 MB. The ⌥Space panel is too small for
+  it: a file there opens beside its chat in the main window (`AppModel.requestedFile`).
 - **Undo is `session.undo`, then `session.history`.** Editing your last message, and Try Again on
   the Bot's last reply, are undo plus an ordinary send, as the Ink TUI's `/retry` does. An edit
   keeps text and `@file:` references; images must be sent again, so Try Again is refused for a
@@ -104,7 +112,7 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   message box is the way in; criteria added with `/subgoal` show in the bar. A sheet for either
   wasn't small.
 - **A goal ending by itself notifies like a background task** (the same setting), only while the
-  app is connected: Hermes has no hook the push plugin could send it from.
+  app is connected: Hermes has no hook the usual-bot plugin could send it from.
 - **Rooms have no goals.** A goal belongs to one session and its queue; a room's turns are run by
   the room.
 - **Loops and heartbeats aren't shown.** They share the goal's calls and snapshot
@@ -154,7 +162,7 @@ read at Hermes `2bd378ed1b`.
   (its WebContent process goes with it) and a placeholder of the same size stands in. Scrolling back
   within 20 s keeps the page's state; after that it starts again. Not measured on a device.
 - **Where a widget doesn't run:** the ⌥Space panel shows a card naming the file and saying to open
-  the chat (it's small and closes as you leave it). Notifications (the app's and the push plugin's
+  the chat (it's small and closes as you leave it). Notifications (the app's and the usual-bot plugin's
   `plain.py`), sidebar previews, search, quotes, Read Aloud and Select Text leave the line out, and
   say "Sent a widget" when that's all a message was. The menu bar shows no messages.
 - **Light and dark** come from the app's `Theme` colours, resolved for the current appearance. A
@@ -164,9 +172,10 @@ read at Hermes `2bd378ed1b`.
 - **Scrolling (iPhone).** The page scrolls inside its frame only when it's taller than 1200 pt or
   wider than the message; otherwise a swipe on it scrolls the chat.
 - **Chats and rooms both run widgets.** Room members already run as Hermes's `gui` surface, so
-  they're told about widgets. Bot Chats are created with `source: "tui"` and aren't; switching to
-  `gui` would also hand agents the desktop app's own tools (`desktop_ui`, `catalog`), which the app
-  can't serve. Telling them through the push plugin is a separate change.
+  they're told about widgets. Bot Chats are created with `source: "tui"`, so Hermes doesn't tell them; the
+  usual-bot plugin's chat context does (`Integrations/usual-bot/context.py`). Switching to `gui`
+  would also hand agents the desktop app's own tools (`desktop_ui`, `catalog`), which the app can't
+  serve.
 - **Talking back.** `window.hermes.send(prompt)`, and `data-hermes-send="…"` on any clickable
   element, send the prompt as a turn with `display_kind: "hidden"`, as the desktop app does: the
   agent runs and the row is stored, but no chat shows it. The script and its channel are the only
@@ -215,8 +224,8 @@ read at Hermes `2bd378ed1b`.
   - **Its reply notifies like a typed one.** Replies often take 20 s, long enough to tap and
     leave, and an open chat already keeps every device quiet. The plugin tells a widget's prompt
     from Hermes's own hidden ones (a goal's next step, which stay quiet) by the app's `widget-`
-    `submission_id` in the newest user message's `display_metadata`. This replaces 0.5.1's rule
-    that no hidden prompt's reply notified.
+    `submission_id` in the newest user message's `display_metadata`. This replaces the push
+    plugin 0.5.1's rule that no hidden prompt's reply notified.
 - **Hidden rows never show as yours.** `GatewayTurn.content` returns nothing for `hidden`, which also
   covers Hermes's onboarding opening and the official app's goal controls, which used to show as
   your messages and be what Undo and Edit took back. Legacy `session.undo` already skips them in
@@ -303,8 +312,9 @@ read at Hermes `2bd378ed1b`.
 
 ## Voice
 
-- **Dictation uses `SFSpeechRecognizer`,** not `SpeechAnalyzer`, which would need a second code path
-  for macOS 15 / iOS 18 plus asset downloads.
+- **Dictation uses `SFSpeechRecognizer`,** not `SpeechAnalyzer`, which needs its language assets
+  downloaded first. The original reason, a second code path for macOS 15 / iOS 18, went with the
+  move to macOS 26 and iOS 26, so this is open to revisit.
 - **GPT-Live runs in WebKit** (a hidden web view, `live-call.html`), so the app keeps no third-party
   dependency. The app, not the page, exchanges the SDP offer, so neither the sign-in nor the OpenAI
   key reaches the page.
@@ -351,7 +361,7 @@ read at Hermes `2bd378ed1b`.
 - A room message is text to its members, so `/` offers members' skills and no commands: commands run
   on one agent's own chat.
 - Room members follow their agent's default model (`follow_profile_config`).
-- Legacy gateways have no room attachments and no per-member usage.
+- Rooms have no attachments on either dialect: `groups.send` takes text only here.
 - **No live activity in rooms.** Members run on hidden sessions, so no tool or helper events reach a
   client; rooms keep "X is replying…" from `driver_status.member_activity`.
 - **On the dashboard, Dismiss is `groups.stop`.** `groups.discard` isn't on its method table, and a
@@ -423,6 +433,24 @@ read at Hermes `2bd378ed1b`.
   shown. Rooms keep "X is replying…": their events don't carry a member's mood.
   `tool.generating` and `tool.output_risk` are ignored.
 
+## Working
+
+- **A Bot works for as long as anything of its runs, not only a reply.** Its chat counts a goal
+  between replies, `/bg` tasks, waiting `/btw` questions, a compress, helpers that outlive their
+  turn, and background processes the agent started (a command watching a pull request). A routine
+  counts too, for the Bot it belongs to. The ⌥Space panel still waits only on the reply.
+- **Processes come from `process.list`,** which Hermes answers for a live session's own. Nothing
+  announces a process starting or ending, so the chat reads the list when it attaches, after each
+  reply, and every 20 s while one runs. A process ending makes Hermes start a turn, which reads it
+  again.
+- **Routines come from `live_execution` in `/api/cron/jobs?profile=all`,** one call for every Bot,
+  filled while a run holds its claim (Hermes 0.23.0 on). A run's session has no live owner, so no
+  event reaches the app. `cron.changed` only follows the launch profile's `jobs.json`
+  (`tui_gateway/change_watcher.py`), so the list is also read with the roster: every 60 s, and every
+  15 s while a run is live, to see it end.
+- **One dot, top right:** green working, amber needing you. A Bot is only ever one of the two, so
+  the needs-you dot's place took both. The breathing alone was hard to see on small avatars.
+
 ## Notifications
 
 - **Push goes through Usual's own relay, sealed for each device.** ntfy and Pushover arrived late or
@@ -446,18 +474,29 @@ read at Hermes `2bd378ed1b`.
   report to you does. The plugin skips `post_llm_call` when the turn's newest user row is an
   `internal_notification` starting `Message from 🤖`; approvals and questions in that turn come
   through `on_human_input_request` and still notify.
-- **What a Bot says before its reply notifies too, always.** The developer chose this over a setting
-  (November 2026): a Bot's "On it, looking now" is a message you'd want on your phone. Hermes hands
+- **What a Bot says before its reply notifies too, on the first device only.** The developer chose
+  this over a setting (November 2026): a Bot's "On it, looking now" is a message you'd want where
+  you're working. Your other devices hear only the reply, after the wait below, so a long turn
+  doesn't buzz a phone in your pocket for every step (developer's call, November 2026). Hermes hands
   it to `on_interim_message` without the turn's history, so the plugin notes at
   `pre_llm_call` which turn IDs may notify (the same rules as the reply) and stays quiet for any
   other, such as a side question's fork. It goes as `message` with `interim` sealed in, which the
   extension doesn't add to the badge: the app counts each turn once. The app's own alerts, in a
   build without push, still come once per turn.
-- **Every device hears every message, unless that chat is open on one of them.** An open chat means
-  a window in front with that chat selected, or the quick panel. It quiets every device, so reading
-  on the Mac keeps the iPhone still. Another chat's message still notifies, even inside the app; this
-  replaces the earlier rule that nothing notified while you were at the app. On the device itself,
-  `willPresent` also hides a push for the chat on screen, as the gateway may not know yet.
+- **Nothing notifies for a chat that's open on any device.** An open chat means a window in front
+  with that chat selected, or the quick panel. It quiets every device, so reading on the Mac keeps
+  the iPhone still. Another chat's message still notifies, even inside the app. On the device
+  itself, `willPresent` also hides a push for the chat on screen, as the gateway may not know yet.
+- **The device you're using hears first; the others 20 s later, unless you've read it by then.**
+  Every device hearing every message at once was too much, so the developer chose Telegram's way
+  (November 2026). "In use" is a window in front or the quick panel open, less a Mac with no input
+  for a minute (`UserIdle`), or the window left in front would hold the phone back for good. With
+  none in use, the one in use last goes first. "Read" is that chat open on any device since the
+  message (`seen.json`); reading another chat doesn't stop the rest. The in-use device gets a push
+  too, not an in-app alert: once the gateway pushes, the app's own alerts cover only background
+  tasks, and `willPresent` shows it. The wait is a sleeping thread in the gateway, so restarting
+  the gateway loses the late pushes. A device muting the chat isn't first even in use. An app from
+  before this counts as in use only with a chat open; with no device ever in use, all hear at once.
 - **Reading a chat takes its notifications down on your other devices.** The app can't clear what it
   doesn't hear about while iOS has it suspended, and `ReadSync` covers only Bot Chats, so the plugin
   does it: it remembers which chats each device was notified about (`told.json`), and when another
@@ -492,9 +531,9 @@ read at Hermes `2bd378ed1b`.
   loaded while the app is away isn't on screen (`AppModel.isShown`), so a reply loaded for a wake
   isn't marked read here or on your other devices just because that chat was open when you left.
   Unverified on a device: how often iOS grants these wakes.
-- **The app reports the open chat every roster tick, and "none" once,** and the plugin forgets an
-  entry after 15 s, so a crash can't silence pushes. Repeating "none" would let a Mac in the
-  background overrule the iPhone in your hand.
+- **The app reports every roster tick while a chat is open or you're using it, and leaving once,**
+  and the plugin forgets an entry after 15 s, so a crash can't silence pushes or keep a device
+  first.
 - **Muting is per device and per chat, and everything starts on.** Settings › Notifications lists
   Bots; the plugin skips a device whose `muted` holds the chat. Messages, "needs you", previews and
   sound are per device too, taken from that device's Alerts switches.
@@ -527,7 +566,7 @@ read at Hermes `2bd378ed1b`.
   and local builds never contact it. Build numbers are the upload time, so they compare as numbers.
   Deployed 2026-11-09 with an individual key; `GET /v1/latest` answered the processed 0.5.0 build
   for both platforms. A Debug build with `USUAL_UPDATES=YES` showed the banner from the live service
-  on the Mac and in the iPhone Simulator, Later hid it, and Settings › About kept the link. Unverified: that `filter[betaGroups]` narrows `/v1/builds` as expected, and
+  on the Mac and in the iPhone Simulator, Later hid it, and the About Usual Bot section in Settings kept the link. Unverified: that `filter[betaGroups]` narrows `/v1/builds` as expected, and
   that `itms-beta://` opens the app's page in TestFlight on the Mac.
 - **The relay's rate limits are a ceiling, not a guard.** Cloudflare's rate-limit binding counts per
   location and per instance, so bursts get through: on 2026-11-05, 40 sign-ups in a row from one
@@ -586,8 +625,8 @@ read at Hermes `2bd378ed1b`.
 
 - `has_avatar` is true for nearly every Bot, because the desktop stores a 160 × 160 PNG of its drawn
   face. That size counts as a picture only when `imageKind` is `photo`. Uploads are 256 px.
-- The roster refreshes every 5 s, so a picture is read again only when its revision changes, and
-  once per connection. `profiles.set_asset` alone doesn't bump the revision, so a picture change
+- The roster is read often (`AppModel.rosterInterval`), so a picture is read again only when its
+  revision changes, and once per connection. `profiles.set_asset` alone doesn't bump the revision, so a picture change
   also writes `imageKind` (`photo`, or `shape` when removed) through `profiles.configure`, as the
   desktop's `saveBotMeta` does. That write is what makes other clients read the new picture.
 
@@ -615,7 +654,7 @@ read at Hermes `2bd378ed1b`.
   delete` does. The default profile can't be deleted. Rooms keep a deleted member: Hermes freezes a
   room's roster, so the sheet says the Bot stays listed but can't answer, and leaves the room alone.
 - **Roster holds.** A Bot just made, renamed, re-pictured or deleted is held over the next three
-  5 s roster reads (`RosterHolds`), or a read from before the change would undo it on screen. A Bot
+  roster reads (`RosterHolds`), or a read from before the change would undo it on screen. A Bot
   that leaves the roster without a hold is forgotten locally: chat, cache entry, picture and
   section.
 
@@ -628,7 +667,7 @@ read at Hermes `2bd378ed1b`.
 - **A write replaces all of `hermes-bots`,** so `BotMetaWrite` reads it raw, changes the two fields
   and sends it back with its revision. `ProfileRow.BotMeta` drops fields it doesn't know, so it
   can't be the source of a write.
-- **The gateway's word settles everything.** A move holds over the 5 s roster read until the roster
+- **The gateway's word settles everything.** A move holds over the roster reads until the roster
   shows it, or for two reads after the write. A write that fails drops the move, and the next read
   puts the Bot, and if need be its section, back where the gateway says.
 - **A rename of a section with Bots in it is several writes.** While the Bots disagree, the local
@@ -983,6 +1022,38 @@ read at Hermes `2bd378ed1b`.
 - **The extension copies files, never reads them into memory,** and the app converts photos to
   JPEG when it puts them in the message box.
 
+## A bad network
+
+- **What's on screen stays.** A dropped link leaves every chat as it was, a strip above the message
+  box says it's the copy from before once the link has been down 10 s, and the name's second line
+  and the iPhone list's pill say "Connecting…" or "No network" after 1.5 s, so a quick reconnect
+  shows nothing. A chat whose own open times out keeps its saved copy and tries again with backoff,
+  rather than showing the error page.
+- **A chat comes back with only what it missed** (`BotChat.catchUp`): `session.events.since` from
+  the last numbered frame, or the snapshot's `last_sequence` when none came since (0 for a chat
+  nothing happened in, which the gateway replays from without asking for a snapshot), then `session.resume` with `omit_messages`, so a reconnect costs a few
+  frames, not the transcript. The gateway keeps 512 frames per session and answers
+  `snapshot_required` past them, after a restart (`replay_epoch` differs) or when the session was
+  reaped; then the chat loads in full. The missed frames are translated before the resume, or its
+  snapshot's `last_sequence` would mark them seen. If the snapshot says no turn runs while the chat
+  thinks one does, it reloads in full, as before.
+- **A silent socket is found in seconds, not 45.** A canonical call that hears nothing for 4 s sends
+  `gateway.ping`; if that hears nothing for 15 s either, the socket closes and the link
+  reconnects. The ping isn't answered apart from the work: the gateway takes a socket's frames in
+  order and its replies share one send lock, so a ping waits behind a big reply. With the
+  developer's Mac building (29 November 2026) pings took up to 11 s and 3% passed 4 s; the 4 s
+  limit this had closed healthy sockets, and each reconnect resent everything. A probe after the
+  network moved keeps 4 s: the old route's socket is the likely dead one. The legacy dialect has
+  no such ping and keeps the 15 s heartbeat.
+- **The device's network starts things.** `NWPathMonitor`: a network back or a move to another one
+  reconnects at once; a move while online probes the socket, which may have died with the old
+  route. Backoff is jittered (0.5–1×), so many devices don't retry in step.
+- **The roster is read every 30 s,** and every 5 s while a room is on screen or at work, or during a
+  notification's check-in: rooms learn of new messages only from it. `sessions.changed` and coming
+  back to the app bring the next read forward, never closer than 5 s to the last.
+- **Compression is the gateway's.** Hermes turns on permessage-deflate for non-loopback
+  connections, and `URLSessionWebSocketTask` takes it, so nothing is needed here.
+
 ## Gateways
 
 - **Two at most, one in use.** The developer wanted their own gateways side by side, but chose
@@ -996,7 +1067,7 @@ read at Hermes `2bd378ed1b`.
 - **`gatewayAddress` still names the gateway in use,** beside the new `gateways` list, so an install
   from before migrates without signing in again and an older build still finds its sign-in.
 - **Notifications say which gateway sent them by an ID the device made.** Each `SavedGateway` has a
-  random ID that the device gives the push plugin (0.5.0) with its registration; the plugin seals it
+  random ID that the device gives the usual-bot plugin (0.5.0) with its registration; the plugin seals it
   into each notification and clear, and mixes it into the thread HMAC. A gateway often doesn't know
   the address you reach it by, and the ID reveals nothing. The relay registration, its seal key
   included, stays one per device. The plugin reports its `version` in `GET /settings`; with two
@@ -1010,7 +1081,50 @@ read at Hermes `2bd378ed1b`.
 - **A notification's switch is per gateway, on the device's own list:** off removes the device from
   that gateway's plugin and also silences the app's own alerts from it.
 
+## Built-in Tailscale (iPhone)
+
+- **iPhone only on purpose.** TailscaleKit (`swift/` in `tailscale/libtailscale`, BSD-3) runs a
+  userspace node inside the app behind a SOCKS5 loopback proxy (`Packages/Tailnet`,
+  `App/BuiltInTailscale.swift`). On iPhone that costs one platform condition and an `#if os(iOS)`;
+  a linked-but-off Mac build would need a universal macOS slice (Tailscale's `make macos` builds
+  Apple silicon only), ship about 20 MB unused and put the Go framework in the Mac app. It adds
+  about 21 MB to the iPhone app, and tsnet uploads node logs to Tailscale (logtail) like
+  Tailscale's own clients.
+- **Gateway sign-in goes through an in-app web view over the proxy** (`TailnetSignInPresenter`),
+  since `ASWebAuthenticationSession` loads pages outside the app. Google refuses web views inside
+  apps (`disallowed_useragent`), so a navigation to `accounts.google.com` ends that attempt with an
+  alert and later sign-ins use the system sheet, which needs the Tailscale VPN for that sign-in;
+  tokens then refresh through the built-in device. Posing as Safari would avoid it, and Google's
+  policy forbids it.
+- **The node stops once the app lets go of the gateway in the background** (after `BackgroundLink`'s
+  grace period and after a background check-in) and starts on the next gateway request: iOS cut a
+  suspended node's sockets, and its UDP receivers and link monitor never recovered (DERP-only,
+  errors in a loop).
+- **The framework is downloaded, not committed or built.** `Packages/Tailnet/Package.swift` fetches
+  `TailscaleKit.xcframework.zip` from a `usual-labs/tailscalekit-build` release by URL and
+  checksum. That repo's manually run workflow builds a libtailscale commit, zips it with
+  libtailscale's LICENSE, attests it and publishes an immutable release; to update Tailscale, run it
+  (trial first) and copy the new URL and checksum. Tailscale publishes no prebuilt TailscaleKit;
+  committing it (69 MB per version) or building it in every build (Go) were rejected.
+- **The credits are the README's License section,** which Settings › Licenses and Credits opens; it
+  carries libtailscale's BSD-3 notice, copied from the LICENSE in the framework's zip. A new
+  TailscaleKit release with a changed LICENSE needs it copied again.
+- **Signing out of Tailscale goes through LocalAPI on the loopback port,** because TailscaleKit's `logout()`
+  isn't public.
+
 ## Not verified
+
+- A bad network ran against fakes (a scripted gateway on the recorded chat turn) and in the demo
+  (`--demo-link-down`, `--demo-no-network`). `session.events.since`, `omit_messages` and the ping
+  in the read loop are from Hermes v0.23.0 source. Not run: a real gateway over a bad or changing
+  network, an iPhone device moving between Wi-Fi and cellular, and how often a real catch-up gets
+  `snapshot_required`.
+
+- Working after a reply (background processes and running routines) ran against fakes and in the
+  demo (Mac, iPhone Simulator). The fields and calls were read from Hermes v0.23.0–0.23.4 source.
+  Not run against a real gateway: when in a run `live_execution` appears, `process.list` on the
+  Webapp for a process started in a turn this app didn't send, and `cron.changed` for a
+  non-launch profile.
 
 - Bot-to-Bot folding ran against Hermes 0.23.0's stored rows and runner output, copied into tests,
   and in the demo. Not run: a live `message_agent` on a real gateway with the app watching both

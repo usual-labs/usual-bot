@@ -23,6 +23,13 @@ struct UsualBotApp: App {
     #endif
 
     init() {
+        // Which nightly logged what follows: the system log outlives each update.
+        let info = Bundle.main.infoDictionary
+        Trace.first(
+            "launch.start",
+            "version=\(info?["CFBundleShortVersionString"] as? String ?? "?") build=\(info?["CFBundleVersion"] as? String ?? "?")"
+        )
+        Trace.watchNetwork()
         #if os(iOS)
             let tailscale = BuiltInTailscale()
             _tailscale = State(initialValue: tailscale)
@@ -47,6 +54,12 @@ struct UsualBotApp: App {
                     share: ProcessInfo.processInfo.environment["USUALBOT_DEMO_SHARE"] == "1"
                         || ProcessInfo.processInfo.arguments.contains("--demo-share") ? .appGroup() : nil)
                 : live()
+            // --demo-link-down and --demo-no-network show the demo as a bad network would.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-link-down") {
+                model.showDemoLinkDown(hasNetwork: true)
+            } else if demo, ProcessInfo.processInfo.arguments.contains("--demo-no-network") {
+                model.showDemoLinkDown(hasNetwork: false)
+            }
         #else
             let model = live()
         #endif
@@ -54,6 +67,7 @@ struct UsualBotApp: App {
         #if os(macOS)
             #if DEBUG
                 ScrollBench.startIfAsked()
+                SwitchBench.startIfAsked(model: model)
             #endif
             let quickPanel = QuickPanelController(model: model)
             _quickPanel = State(initialValue: quickPanel)
@@ -66,6 +80,7 @@ struct UsualBotApp: App {
             ) { _ in
                 MainActor.assumeIsolated { model.drafts.save() }
             }
+            PowerTrace.start()
             // Back from another app, where you may have shared something to a Bot.
             NotificationCenter.default.addObserver(
                 forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
@@ -89,6 +104,8 @@ struct UsualBotApp: App {
                 .task { await model.restore() }
                 .task { PushRegistration.start(model.relay) }
                 .task { await model.update.watch() }
+                // A network back, or a move to another one, tries the gateway at once.
+                .task { model.watchNetwork() }
                 .onOpenURL { model.open($0) }
                 // Asked once you're in, not from the background, where iOS can't show the question.
                 .onChange(of: model.session, initial: true) { _, session in

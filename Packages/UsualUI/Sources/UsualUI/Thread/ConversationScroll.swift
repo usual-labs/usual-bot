@@ -83,7 +83,7 @@ struct ConversationScroll<Content: View>: View {
                     offset: geometry.contentOffset.y + geometry.contentInsets.top)
             } action: { _, viewport in
                 apply { $0.update(viewport) }
-                if scroll.nearsTop, earlier() { tracker.state.addingAbove() }
+                if scroll.nearsTop { addEarlier() }
                 if let pendingJump {
                     show(pendingJump, with: proxy)
                 } else if let shown = jumpShown {
@@ -93,7 +93,17 @@ struct ConversationScroll<Content: View>: View {
             }
             .onScrollPhaseChange { _, phase in
                 let byHand = phase == .tracking || phase == .interacting || phase == .decelerating
-                apply { $0.scrollingByHand(byHand) }
+                #if os(iOS)
+                    // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
+                    let touching = phase == .tracking || phase == .interacting
+                #else
+                    let touching = false
+                #endif
+                let lifted = scroll.isTouching && !touching
+                apply { $0.scrollingByHand(byHand, touching: touching) }
+                // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
+                // Only then: when coasting stops, the last geometry can be from before a move.
+                if lifted, scroll.nearsTop { addEarlier() }
             }
             .onChange(of: reload) {
                 settledReload = reload
@@ -101,6 +111,7 @@ struct ConversationScroll<Content: View>: View {
                 if let pendingJump { show(pendingJump, with: proxy) }
             }
             .onAppear { settledReload = reload }
+            .onDisappear { tracker.earlierSoon?.cancel() }
             .onChange(of: jump, initial: true) { _, jump in
                 guard let jump else { return }
                 jumped()
@@ -174,6 +185,25 @@ struct ConversationScroll<Content: View>: View {
         move(to: offset)
     }
 
+    /// Adds a page of earlier messages. One the screen doesn't need yet comes a moment after the chat
+    /// is drawn: building it first held every chat switch for as long again, and a chat left before
+    /// then never builds it.
+    private func addEarlier() {
+        guard scroll.earlierCanWait else {
+            tracker.earlierSoon?.cancel()
+            tracker.earlierSoon = nil
+            if earlier() { tracker.state.addingAbove() }
+            return
+        }
+        guard tracker.earlierSoon == nil else { return }
+        tracker.earlierSoon = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            tracker.earlierSoon = nil
+            if scroll.nearsTop, earlier() { tracker.state.addingAbove() }
+        }
+    }
+
     private func show(_ itemID: Int, with proxy: ScrollViewProxy) {
         pendingJump = nil
         jumpShown = itemID
@@ -198,6 +228,8 @@ struct ConversationScroll<Content: View>: View {
 /// Holds a conversation's scroll state where SwiftUI doesn't watch it.
 @MainActor private final class ScrollTracker {
     var state = ConversationScrollState()
+    /// Earlier messages to add once the chat has been drawn (`addEarlier`).
+    var earlierSoon: Task<Void, Never>?
 }
 
 /// A conversation never gets shorter at its end: what leaves it, such as a card you answered,
@@ -262,6 +294,19 @@ struct TakesOfferedSize: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
+
+    /// None. Left to the default, a stack around it (the kept chats' `ZStack`) asking for its
+    /// alignment placed the scroll view, which measured every message in it: each chat kept out of
+    /// sight made opening another one slower.
+    func explicitAlignment(
+        of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
+        cache: inout ()
+    ) -> CGFloat? { nil }
+
+    func explicitAlignment(
+        of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
+        cache: inout ()
+    ) -> CGFloat? { nil }
 }
 
 /// Back to the newest message, shown while you're reading further up. A dot says more came in.
@@ -274,12 +319,12 @@ private struct JumpToLatestButton: View {
 
     var body: some View {
         button
-            .overlay(alignment: .topTrailing) {
+            .overlay(alignment: .bottomTrailing) {
                 if hasNew {
                     Circle()
                         .fill(contact?.accent ?? Theme.primary)
                         .zoomedFrame(width: 11, height: 11)
-                        .offset(x: 1, y: -1)
+                        .offset(x: 1, y: 1)
                         .allowsHitTesting(false)
                 }
             }

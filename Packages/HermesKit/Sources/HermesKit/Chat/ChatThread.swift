@@ -69,6 +69,10 @@ public final class ChatThread {
     public internal(set) var isChangingGoal = false
     /// `compress()` is running.
     public internal(set) var isCompressing = false
+    /// IDs of background processes the agent started from this chat that are still running, as
+    /// `process.list` last said (`ChatThread+Processes.swift`).
+    public internal(set) var runningProcesses: [String] = []
+    @ObservationIgnored var processCheck: Task<Void, Never>?
     /// Set by the app: whether vault secrets would cross the network unencrypted. Assumes so until told.
     var gatewayIsUnencrypted: @MainActor () -> Bool = { true }
     /// The chat is open, under this stored session ID: the app tells the plugin it's one of its
@@ -98,6 +102,10 @@ public final class ChatThread {
     /// drop can be replayed (`ChatThread+Recovery.swift`).
     var lastSeq = 0
     var seqEpoch: String?
+    /// `lastSeq` is a place in `seqEpoch`'s numbering, 0 included: the snapshot gave it, or an
+    /// event did. An idle chat's snapshot says 0, and it has to be able to catch up from there,
+    /// or every chat with nothing new loads in full each time the app comes back.
+    var seqKnown = false
     /// The live session before the last drop.
     var lastSessionID: String?
     var recovery: Task<Void, Never>?
@@ -106,6 +114,7 @@ public final class ChatThread {
     var elsewhereTurnStart: Int?
     /// That turn's message, shown from the gateway's queue before its stored row could be read.
     var elsewherePrompt: (itemID: Int, text: String)?
+    var turnTiming = TurnTiming()
 
     /// The gateway is the one that keeps a queue of messages (the canonical protocol).
     var queuesOnGateway = false
@@ -159,17 +168,38 @@ public final class ChatThread {
             markViewed()
         }
     }
-    var newLines = NewLineKeeper()
+    /// Opening a chat sets it each time; only a move of the line itself redraws the chat, which
+    /// may be kept built out of sight and shown again.
+    @ObservationIgnored var newLines = NewLineKeeper() {
+        didSet { if newLines.line != newLine { newLine = newLines.line } }
+    }
     /// Where the NEW line goes (`NewLineKeeper`).
-    public var newLine: NewLine? { newLines.line }
+    public private(set) var newLine: NewLine?
 
     private var openTask: Task<Void, Never>?
+    /// The next try after an open timed out (`openFailed`).
+    @ObservationIgnored private var openRetry: Task<Void, Never>?
+    @ObservationIgnored private var openFailures = 0
+    /// Catching up left the chat wrong once: the next open loads it in full.
+    @ObservationIgnored private var forcesFullOpen = false
+    /// When this chat started loading with nothing to show, while it still is: the page says why
+    /// it's slow once it has taken a while.
+    public private(set) var loadingSince: Date?
+    /// When this chat last let go of its live session: what it shows is the chat as of then.
+    public private(set) var detachedAt: Date?
+    /// Not attached, though nothing went wrong: opening, or waiting for the link.
+    public var isCatchingUp: Bool {
+        if case .failed = phase { return false }
+        return sessionID == nil
+    }
     /// Opening is under way.
     var isOpening: Bool { openTask != nil }
     /// `open` would start opening: not attached and not already opening.
     var needsOpening: Bool { sessionID == nil && openTask == nil }
     /// Set by the app: an open finished, either way, so another chat can start opening.
     var openEnded: (() -> Void)?
+    /// Set by the app: takes the events for a session that came before this chat attached to it.
+    var earlyEvents: ((String) -> [GatewayEvent])?
     /// The session of a chat moved here from another ID letting go of it, which opening waits for.
     var released: Task<Void, Never>?
     let channel: @MainActor () -> JSONRPCChannel?
@@ -203,20 +233,35 @@ public final class ChatThread {
         if !approvals.isEmpty || !questions.isEmpty || !secrets.isEmpty || !vaultPrompts.isEmpty || connection != nil {
             return .needsYou
         }
+        return isBusy ? .working : .idle
+    }
+
+    /// Anything the Bot is doing in this chat, in the foreground or not.
+    var isBusy: Bool {
         // Between a goal's replies the Bot is still at work on it.
-        return state.isRunning || goalPhase == .working ? .working : .idle
+        state.isRunning || goalPhase == .working || isCompressing || !backgroundTasks.isEmpty
+            || !runningProcesses.isEmpty || sideQuestions.contains { $0.answer == .waiting }
+            // A helper can outlive its turn (`delegate_task` in the background).
+            || state.live.helpers.contains { $0.status == .running }
     }
 
     // MARK: - Attaching
 
     /// Finds or creates the agent's Bot Chat, loads its history and attaches to its events.
-    /// Safe to call repeatedly; does nothing while attached or already opening.
+    /// Safe to call repeatedly; does nothing while attached or already opening. A chat back from a
+    /// short drop takes in only what it missed (`BotChat.catchUp`). One that times out or loses
+    /// the link while opening keeps what it shows and tries again (`openFailed`).
     func open(knownID: String?, dialect: GatewayReady.Dialect) {
         guard sessionID == nil, openTask == nil else { return }
         guard let channel = channel() else { return }
         queuesOnGateway = dialect == .canonical
         if case .failed = phase { phase = .loading }
+        if phase == .loading, loadingSince == nil { loadingSince = .now }
+        openRetry?.cancel()
         Self.log.notice("Opening chat \(self.contactID, privacy: .private)")
+        let point = dialect == .canonical && phase == .ready ? rejoinPoint : nil
+        let traced = Trace.begin(
+            "chat.open", "chat=\(Trace.tag(contactID)) known=\(knownID != nil) catch_up=\(point != nil)")
         openTask = Task {
             defer {
                 openTask = nil
@@ -225,22 +270,114 @@ public final class ChatThread {
             await released?.value
             released = nil
             do {
+                // Anything wrong catching up, the full load below is what the chat did before.
+                if let point,
+                    let (opened, missed) = try? await BotChat.catchUp(
+                        profile: contactID, from: point, on: channel)
+                {
+                    rejoin(opened, missed: missed)
+                    traced.end("missed=\(missed.count) running=\(opened.running) caught_up=true")
+                    return
+                }
                 let opened = try await BotChat.open(
                     profile: contactID, knownID: knownID, dialect: dialect, on: channel)
+                let rejoining = opened.sessionID == lastSessionID
                 attach(opened)
                 Self.log.notice("Chat ready: \(opened.history.count, privacy: .public) messages")
+                traced.end(
+                    "messages=\(opened.history.count) running=\(opened.running) rejoined=\(rejoining) omitted=\(opened.historyOmitted)"
+                )
             } catch {
-                phase = .failed(AppModel.describe(error))
-                Self.log.error("Chat open failed: \(AppModel.describe(error), privacy: .public)")
+                traced.end("error=\(Trace.reason(error))")
+                openFailed(error)
             }
         }
+    }
+
+    /// Where this chat left off on its last session, when it can catch up from there: the
+    /// transcript on screen came from that session, and the newest event it took in is known.
+    private var rejoinPoint: BotChat.RejoinPoint? {
+        guard let lastSessionID, let seqEpoch, seqKnown, !forcesFullOpen else { return nil }
+        return BotChat.RejoinPoint(sessionID: lastSessionID, epoch: seqEpoch, sequence: lastSeq)
+    }
+
+    /// A slow gateway or a lost link isn't a reason to take the chat away: the one on screen
+    /// stays, and one still loading keeps loading. Both try again, sooner the first times. Other
+    /// errors, such as a Bot deleted or a sign-in gone, show with Try Again.
+    private func openFailed(_ error: any Error) {
+        Self.log.error("Chat open failed: \(AppModel.describe(error), privacy: .public)")
+        guard let gatewayError = error as? GatewayError, [.timedOut, .disconnected].contains(gatewayError) else {
+            phase = .failed(AppModel.describe(error))
+            loadingSince = nil
+            return
+        }
+        // A lost link reopens every chat once it's back.
+        guard gatewayError == .timedOut else { return }
+        let delay = Backoff.delay(attempt: openFailures + 3)
+        openFailures += 1
+        openRetry = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            self?.openEnded?()
+        }
+    }
+
+    /// Takes the session back after a short drop, keeping the transcript on screen: the snapshot's
+    /// waiting questions, queue and goal, then the events missed while away and those that came
+    /// while this attached. Hermes kept every one of them, so the chat ends as if it never left.
+    private func rejoin(_ opened: BotChat.Opened, missed: [GatewayEvent]) {
+        sessionID = opened.sessionID
+        if let stored = opened.storedID { chatOpened?(stored) }
+        model = ChatModel(info: opened.info) ?? model
+        adoptOpenState(opened)
+        phase = .ready
+        loadingSince = nil
+        openFailures = 0
+        for event in missed + (earlyEvents?(opened.sessionID) ?? []) where (event.seq ?? 0) > lastSeq {
+            apply(event)
+        }
+        if isVisible { markViewed() }
+        // The replay should have ended a reply that ended while away. If the chat still thinks it
+        // runs, its copy is wrong somewhere, or the end is among the frames still on their way
+        // through `route`: either way, loading it in full is right.
+        if state.isRunning, !opened.running, sessionID == opened.sessionID {
+            Self.log.error("A chat caught up still running; loading it in full")
+            forcesFullOpen = true
+            detach()
+            return
+        }
+        forcesFullOpen = false
+        recoverMissed(rejoined: true, replayed: true)
+        checkProcesses()
+    }
+
+    /// What every attach takes from the gateway's snapshot besides the transcript.
+    private func adoptOpenState(_ opened: BotChat.Opened) {
+        // The gateway re-sends any question still waiting, so the list starts from its answer.
+        adoptVaultPrompts(from: opened.openRequests)
+        approvals = opened.openRequests.compactMap(ApprovalPrompt.init)
+        questions = opened.openRequests.compactMap(ClarifyPrompt.init)
+        secrets = opened.openRequests.compactMap(SecretPrompt.init)
+        adoptConnection(opened.pendingConnection)
+        goalContinuations = []
+        isCheckingGoal = false
+        adoptGoalTurns(from: opened.queue)
+        adoptQueue(from: opened.queue, attaching: true)
+        Task { await loadGoal() }
+        announceRequests()
     }
 
     private func attach(_ opened: BotChat.Opened) {
         // The same live session with the same event numbering: what a short drop missed can be replayed.
         let epoch = opened.replayEpoch ?? replayEpoch
-        let rejoined = opened.sessionID == lastSessionID && seqEpoch == epoch && lastSeq > 0
+        let rejoined = opened.sessionID == lastSessionID && seqEpoch == epoch && seqKnown
         if !rejoined { lastSeq = 0 }
+        if let since = opened.lastSequence, epoch != nil {
+            lastSeq = max(lastSeq, since)
+            seqKnown = true
+        } else {
+            seqKnown = rejoined
+        }
         elsewhereTurnStart = nil
         elsewherePrompt = nil
         sessionID = opened.sessionID
@@ -255,18 +392,10 @@ public final class ChatThread {
         banner = opened.historyOmitted ? String(localized: "Earlier messages are too long to load here.") : nil
         historyOmitted = opened.historyOmitted
         hasFullHistory = !opened.historyOmitted
-        // The gateway re-sends any question still waiting, so the list starts from its answer.
-        adoptVaultPrompts(from: opened.openRequests)
-        approvals = opened.openRequests.compactMap(ApprovalPrompt.init)
-        questions = opened.openRequests.compactMap(ClarifyPrompt.init)
-        secrets = opened.openRequests.compactMap(SecretPrompt.init)
-        adoptConnection(opened.pendingConnection)
-        goalContinuations = []
-        isCheckingGoal = false
-        adoptGoalTurns(from: opened.queue)
-        adoptQueue(from: opened.queue, attaching: true)
-        Task { await loadGoal() }
-        announceRequests()
+        forcesFullOpen = false
+        loadingSince = nil
+        openFailures = 0
+        adoptOpenState(opened)
         if isVisible {
             markViewed()
         } else if let lastViewed {
@@ -284,7 +413,14 @@ public final class ChatThread {
             markViewed()
         }
         phase = .ready
+        // What came while the chat attached, after its snapshot: a reply can end then. Without the
+        // snapshot's number (the legacy dialect) there's no telling which it already has.
+        let early = earlyEvents?(opened.sessionID) ?? []
+        if let since = opened.lastSequence {
+            for event in early where (event.seq ?? 0) > since { apply(event) }
+        }
         recoverMissed(rejoined: rejoined)
+        checkProcesses()
     }
 
     /// Shows the gateway's copy of the transcript in place of the one on screen.
@@ -305,10 +441,16 @@ public final class ChatThread {
     /// Forgets the live session after the socket drops; the transcript stays on screen.
     /// The next `open` attaches again and reloads it, so nothing missed while offline is lost.
     func detach() {
+        if sessionID != nil { detachedAt = .now }
         openTask?.cancel()
         openTask = nil
+        openRetry?.cancel()
         recovery?.cancel()
+        processCheck?.cancel()
+        processCheck = nil
         sessionID = nil
+        // A reply that ends while the link is down isn't timed.
+        turnTiming = TurnTiming()
         vaultPrompts = []
         approvals = []
         questions = []
@@ -325,7 +467,10 @@ public final class ChatThread {
     }
 
     func apply(_ event: GatewayEvent) {
-        if let seq = event.seq { lastSeq = max(lastSeq, seq) }
+        if let seq = event.seq {
+            lastSeq = max(lastSeq, seq)
+            seqKnown = true
+        }
         if event.type == "session.replay_gap" {
             // This app fell too far behind, and the gateway stopped sending it the chat. The next
             // roster refresh attaches again and reloads it.
@@ -361,6 +506,7 @@ public final class ChatThread {
             receiveBackgroundResult(event.payload)
             return
         }
+        turnTiming.observe(event, chat: contactID, runningHere: state.isRunning)
         if event.type == "message.complete", let usage = ChatUsage(event.payload["usage"]) { self.usage = usage }
         // Sending from here marks the turn running before the gateway says it started. A turn
         // Hermes began itself brings its own line.
@@ -388,6 +534,8 @@ public final class ChatThread {
         if event.type == "message.complete" {
             finishTurnElsewhere(event.payload)
             goalReplyEnded(event.payload)
+            // The turn may have left a process running, or one it watched may have ended.
+            checkProcesses()
         }
         #if DEBUG
             if event.type == "message.complete" {
@@ -605,7 +753,28 @@ public final class ChatThread {
     {
         if attachment.isTooLarge { throw Attachment.TooLarge(limit: attachment.sizeLimit) }
         let timeout = Duration.seconds(30 + attachment.data.count / 100_000)
+        let encoding = Trace.begin("upload.encode", "bytes=\(attachment.data.count)")
         let base64 = attachment.data.base64EncodedString()
+        encoding.end(logging: encoding.elapsed >= 100)
+        let traced = Trace.begin(
+            "upload",
+            "kind=\(attachment.kind == .image ? "image" : "file") bytes=\(attachment.data.count) sent_bytes=\(base64.utf8.count)"
+        )
+        do {
+            let ref = try await send(
+                attachment, base64: base64, sessionID: sessionID, channel: channel, timeout: timeout)
+            let seconds = max(Double(traced.elapsed) / 1000, 0.001)
+            traced.end("ok kbps=\(Int(Double(attachment.data.count) / 1024 / seconds))")
+            return ref
+        } catch {
+            traced.end("error=\(Trace.reason(error))")
+            throw error
+        }
+    }
+
+    private static func send(
+        _ attachment: Attachment, base64: String, sessionID: String, channel: JSONRPCChannel, timeout: Duration
+    ) async throws -> AttachmentRef {
         switch attachment.kind {
         case .image:
             let result = try await channel.call(
@@ -643,7 +812,15 @@ public final class ChatThread {
                 // The dashboard has no such ID; the share extension doesn't send there.
                 params["submission_id"] = nil
             }
-            _ = try await channel.call("prompt.submit", params: .object(params))
+            let id = params["submission_id"]?.stringValue
+            turnTiming.submitted(id, chat: contactID, bytes: text.utf8.count)
+            do {
+                _ = try await channel.call("prompt.submit", params: .object(params))
+                turnTiming.accepted(id, chat: contactID, error: nil)
+            } catch {
+                turnTiming.accepted(id, chat: contactID, error: error)
+                throw error
+            }
         } catch {
             state.addNotice(AppModel.describe(error))
             state.endTurnLocally()

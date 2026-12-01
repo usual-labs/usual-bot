@@ -14,6 +14,8 @@ struct ThreadPane: View {
     /// A message search chose in this chat, to scroll to.
     var jump: MessageJump? = nil
     var jumped: () -> Void = {}
+    /// Another chat you were in, to keep built out of sight; `nil` once it's gone.
+    var kept: (Contact.ID) -> KeptChat? = { _ in nil }
 
     /// The message box's and the conversation's distances from the window's sides, in chats and
     /// rooms. On iPhone the box reaches a little wider than the messages, so the text has room.
@@ -42,6 +44,7 @@ struct ThreadPane: View {
     @State private var isDropTarget = false
     @State private var showsComputer = false
     @State private var showsBrowser = false
+    @State private var recent = RecentChats()
     #if os(macOS)
         /// The terminal drawer (⌘J): open for every Bot's chat until you hide it.
         @AppStorage("showsTerminal") private var showsTerminal = false
@@ -50,6 +53,7 @@ struct ThreadPane: View {
     @Environment(\.drafts) private var drafts
     @Environment(\.readMarking) private var readMarking
     @Environment(\.gatewayOnline) private var isOnline
+    @Environment(\.linkStatus) private var linkStatus
     #if os(macOS)
         @Environment(\.openWindow) private var openWindow
     #endif
@@ -58,7 +62,7 @@ struct ThreadPane: View {
         content
             .environment(\.sentImages, thread?.sentImages ?? [:])
             .environment(\.mediaProfile, contact.details?.profile ?? contact.id)
-            .environment(\.messageActions, actions)
+            .environment(\.messageActions, thread.map { actions(contact: contact, thread: $0) })
             .environment(\.editingFrom, editing)
             .environment(\.showConversationDetails, toggleProfile)
             .rewindConfirmation($rewindRequest, agentName: contact.name) { request in
@@ -135,6 +139,7 @@ struct ThreadPane: View {
             #endif
             .environment(\.chatContact, contact)
             .task(id: contact.id) { open() }
+            .onChange(of: contact.id, initial: true) { recent.use(contact.id) }
             // Whether the agent has a computer or browser to show, asked again once the gateway is back.
             .task(id: "\(contact.id) \(isOnline)") {
                 await screen?.refresh()
@@ -175,18 +180,28 @@ struct ThreadPane: View {
         Binding(get: { quotes }, set: { quotes = $0 })
     }
 
-    /// React, reply, edit, try again and undo, for the transcript's messages.
-    private var actions: MessageActions? {
-        guard let thread else { return nil }
-        return MessageActions(
+    /// Adds to what the next message in `chatID` quotes.
+    private func addQuote(_ quote: QuotedMessage, to chatID: Contact.ID) {
+        var quotes = drafts?[quotes: chatID].map(QuotedMessage.init) ?? []
+        quotes.add(quote)
+        drafts?[quotes: chatID] = quotes.map(\.saved)
+    }
+
+    /// React, reply, edit, try again and undo, for a chat's messages. Kept chats get their own,
+    /// which they can't use while out of sight.
+    private func actions(contact: Contact, thread: ChatThread) -> MessageActions {
+        MessageActions(
+            owner: .init(chatID: contact.id, name: contact.name, thread: ObjectIdentifier(thread)),
             canReact: thread.canReact(to:), react: { thread.react($0, to: $1) },
             reply: { item in
                 editing = nil
                 switch item.content {
-                case .user(let text): quotes.add(QuotedMessage(author: String(localized: "You"), text: text))
-                case .assistant(let text): quotes.add(QuotedMessage(author: contact.name, text: text))
+                case .user(let text):
+                    addQuote(QuotedMessage(author: String(localized: "You"), text: text), to: contact.id)
+                case .assistant(let text): addQuote(QuotedMessage(author: contact.name, text: text), to: contact.id)
                 case .routine(let name, let output):
-                    quotes.add(QuotedMessage(author: TranscriptItem.Content.routineLabel(name), text: output))
+                    addQuote(
+                        QuotedMessage(author: TranscriptItem.Content.routineLabel(name), text: output), to: contact.id)
                 default: break
                 }
             },
@@ -198,7 +213,7 @@ struct ThreadPane: View {
                     case .routine(let name, _): TranscriptItem.Content.routineLabel(name)
                     default: contact.name
                     }
-                quotes.add(QuotedMessage(author: author, selection: selection, note: reply))
+                addQuote(QuotedMessage(author: author, selection: selection, note: reply), to: contact.id)
             },
             canEdit: \.isYours,
             canRetry: { item in item.id == thread.retryReply?.id },
@@ -207,7 +222,7 @@ struct ThreadPane: View {
                 item.id == thread.retryReply?.id ? thread.tryAgainUnavailable : thread.rewindUnavailable
             },
             edit: { item in
-                quotes = []
+                drafts?[quotes: contact.id] = []
                 editing = item.id
                 thread.prefill = ChatThread.editableText(of: item)
             },
@@ -229,11 +244,12 @@ struct ThreadPane: View {
 
     /// The name opens the profile, as a contact's name does in Messages.
     @ViewBuilder private var namePill: some View {
+        let note = linkStatus.note(catchingUp: thread?.isCatchingUp ?? false)
         if let toggleProfile {
-            NamePill(contact: contact, members: members, action: toggleProfile)
+            NamePill(contact: contact, members: members, note: note, action: toggleProfile)
                 .accessibilityHint(Text("Shows routines and details"))
         } else {
-            NamePill(contact: contact, members: members)
+            NamePill(contact: contact, members: members, note: note)
         }
     }
 
@@ -318,26 +334,62 @@ struct ThreadPane: View {
     }
 
     @ViewBuilder private var content: some View {
-        switch thread?.phase {
-        case nil:
-            centred { Text("No messages yet") }
-        case .loading:
-            centred { ProgressView().controlSize(.small) }
-        case .failed(let message):
-            centred {
-                VStack(spacing: 10) {
-                    Text(message).multilineTextAlignment(.center)
-                    Button("Try Again", action: open)
-                        .buttonStyle(.clickable(.bordered))
+        // The chats kept out of sight stay under whatever this one shows, so a chat loading or
+        // failing doesn't let go of them.
+        ZStack {
+            keptTranscripts
+            switch thread?.phase {
+            case nil:
+                centred { Text("No messages yet") }
+            case .loading:
+                centred {
+                    VStack(spacing: 0) {
+                        ProgressView().controlSize(.small)
+                        SlowLoadingNote(name: contact.name, since: thread?.loadingSince)
+                    }
+                    .padding(.horizontal, 32)
                 }
-                .padding(.horizontal, 32)
+            case .failed(let message):
+                centred {
+                    VStack(spacing: 10) {
+                        Text(message).multilineTextAlignment(.center)
+                        Button("Try Again", action: open)
+                            .buttonStyle(.clickable(.bordered))
+                    }
+                    .padding(.horizontal, 32)
+                }
+            case .ready:
+                EmptyView()
             }
-        case .ready:
-            if let thread {
-                // Every chat numbers its items from 0, so without this a switch would animate one
-                // chat's messages into the next and carry over where you'd scrolled to.
-                TranscriptView(thread: thread, agentName: contact.name, jump: jump, jumped: jumped).id(contact.id)
-            }
+        }
+        // Showing a kept chat is a switch, not a change to animate.
+        .transaction(value: contact.id) { $0.animation = nil }
+    }
+
+    /// This chat's transcript and the ones you were in before it (`RecentChats`). Each has its own
+    /// identity: every chat numbers its items from 0, so one view would animate one chat's
+    /// messages into the next and carry over where you'd scrolled to. They sit in a stack of their
+    /// own: bare, a new identity reached the header and message box modified onto `content`, and
+    /// every switch built them again too.
+    private var keptTranscripts: some View {
+        ForEach(keptChats, id: \.contact.id) { chat in
+            let shown = chat.contact.id == contact.id
+            KeptTranscript(
+                chat: chat, shown: shown, jump: shown ? jump : nil,
+                actions: actions(contact: chat.contact, thread: chat.thread),
+                editing: shown ? editing : nil, jumped: jumped
+            )
+            // Only what it shows: the pane hands down new closures on every update, and each
+            // would have built every kept chat's transcript again.
+            .equatable()
+        }
+    }
+
+    /// The chats to keep built, this one among them once it's ready.
+    private var keptChats: [KeptChat] {
+        recent.showing(contact.id).compactMap { id in
+            let chat = id == contact.id ? thread.map { KeptChat(contact: contact, thread: $0) } : kept(id)
+            return chat?.thread.phase == .ready ? chat : nil
         }
     }
 
@@ -387,7 +439,10 @@ extension View {
 struct NamePill: View {
     let contact: Contact
     let members: [Contact]
+    /// The link's state, under the name once it has held a moment (`delayedLinkNote`).
+    var note: LinkNote? = nil
     var action: (() -> Void)?
+    @State private var shownNote: LinkNote?
 
     // On iPhone as tall as the bar's glass buttons beside it; on the Mac as tall as the sidebar's
     // Search and New Room, on the same line as them.
@@ -395,6 +450,7 @@ struct NamePill: View {
         private static let height: CGFloat = 44
         private static let avatar: CGFloat = 32
         private static let nameSize: CGFloat = 17
+        private static let noteSize: CGFloat = 12
         private static let nameWeight: Font.Weight = .semibold
         private static let leading: CGFloat = 6
         private static let trailing: CGFloat = 18
@@ -402,6 +458,7 @@ struct NamePill: View {
         private static let height = ThreadPane.barItemHeight
         private static let avatar: CGFloat = 26
         private static let nameSize: CGFloat = 14
+        private static let noteSize: CGFloat = 11
         private static let nameWeight: Font.Weight = .medium
         private static let leading: CGFloat = 5
         private static let trailing: CGFloat = 16
@@ -429,6 +486,8 @@ struct NamePill: View {
         #endif
         .accessibilityAddTraits(.isHeader)
         .accessibilityShowsLargeContentViewer()
+        .delayedLinkNote(note, into: $shownNote)
+        .animation(.smooth(duration: 0.2), value: shownNote)
     }
 
     /// On the Mac a click opens or closes the side panel a moment after the button lets go. In the
@@ -447,12 +506,18 @@ struct NamePill: View {
         HStack(spacing: 8) {
             switch contact.kind {
             case .agent: AgentAvatar(contact: contact, size: Self.avatar)
-            case .room: RoomAvatar(members: members, size: Self.avatar)
+            case .room: RoomAvatar(members: members, size: Self.avatar, activity: contact.activity)
             }
-            Text(contact.name)
-                .scaledFont(size: Self.nameSize, weight: Self.nameWeight)
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(contact.name)
+                    .scaledFont(size: Self.nameSize, weight: Self.nameWeight)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                if let shownNote {
+                    LinkNoteLine(note: shownNote, size: Self.noteSize)
+                        .transition(.opacity)
+                }
+            }
         }
         .padding(.leading, Self.leading)
         .padding(.trailing, Self.trailing)
@@ -460,7 +525,9 @@ struct NamePill: View {
         .contentShape(Capsule())
         // Liquid Glass of its own: iOS draws a bar's title item without any, and a plain name
         // was hard to read over a dark bubble scrolling under it. It answers a press as a button.
-        .glassEffect(action == nil ? .regular : .regular.interactive(), in: Capsule())
+        // Behind the label, not around it: glass recolours what it holds, which turned the
+        // status dot a paler green with a lighter crescent where it caught the glass's light.
+        .background { Color.clear.glassEffect(action == nil ? .regular : .regular.interactive(), in: Capsule()) }
         .accessibilityElement(children: .combine)
     }
 }

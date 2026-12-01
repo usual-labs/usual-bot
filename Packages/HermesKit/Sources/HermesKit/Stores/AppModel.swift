@@ -21,7 +21,26 @@ public final class AppModel {
     }
 
     public internal(set) var session: Session = .signedOut
-    public internal(set) var link: Link = .connecting
+    public internal(set) var link: Link = .connecting {
+        didSet {
+            if link.isOnline {
+                offlineSince = nil
+            } else if offlineSince == nil {
+                offlineSince = .now
+            }
+        }
+    }
+    /// When the link last stopped being online; `nil` while it is.
+    public internal(set) var offlineSince: Date?
+    /// The device has a route to the network (`watchNetwork()`).
+    public internal(set) var hasNetwork = true
+    /// The demo shows its link state (`showDemoLinkDown`).
+    @ObservationIgnored var showsDemoLink = false
+    @ObservationIgnored var networkRoute: String?
+    @ObservationIgnored var networkWatcher: NetworkWatcher?
+    /// The wait for the next roster read, which `readRosterSoon()` cuts short.
+    @ObservationIgnored var rosterWait: Task<Void, Never>?
+    @ObservationIgnored var lastRosterRead: ContinuousClock.Instant?
     /// The agents and rooms the gateway reports, in its own terms. Show `sidebarContacts` instead.
     public internal(set) var contacts: [Contact] = []
     /// Bots hidden from the sidebar, here or in the official app. They still work, and still reply
@@ -32,11 +51,20 @@ public final class AppModel {
         didSet {
             showVisibleChat()
             if let visibleContactID { alertsCleared?(visibleContactID) }
-            if visibleContactID != oldValue { reportFocus() }
+            // A room reads its messages with the roster, which comes often while one is on screen.
+            if let visibleContactID, visibleContactID != oldValue, rooms[visibleContactID] != nil { readRosterSoon() }
+            if visibleContactID != oldValue {
+                reportFocus()
+                // The pane opens its chat only as it appears: one still on screen when you come
+                // back to the app (the notification shade cleared this) would wait for the roster.
+                attachVisibleChat()
+            }
         }
     }
     /// A chat to open, say because you tapped its notification. The window clears it.
     public var requestedContactID: Contact.ID?
+    /// A file to show beside its chat, asked for from the ⌥Space panel. The window clears it.
+    public var requestedFile: FileRequest?
     /// Version, health and account, once the Machine tab asked for them.
     public internal(set) var gatewayDetails: GatewayDetails?
     /// The last sign-in or connection problem, for the connect screen.
@@ -79,10 +107,14 @@ public final class AppModel {
     var isCheckingIn = false
     /// Counts roster reads, so `checkIn()` knows when this link has read the gateway.
     @ObservationIgnored var rosterReads = 0
+    /// When the app came back, or a notification was tapped, until the chat on screen is ready: `Trace`'s `resume`.
+    @ObservationIgnored var resumedAt: ContinuousClock.Instant?
     /// The socket while the link is online.
     @ObservationIgnored var channel: JSONRPCChannel?
     /// The gateway process's event numbering, for replaying what a short drop missed.
     @ObservationIgnored private var replayEpoch: String?
+    /// Events for a session no chat holds yet, by session: what arrived while a chat attached.
+    @ObservationIgnored private var earlyEvents: [String: [GatewayEvent]] = [:]
     @ObservationIgnored var threads: [Contact.ID: ChatThread] = [:]
     @ObservationIgnored var routineLists: [Contact.ID: RoutineList] = [:]
     @ObservationIgnored var skillLists: [Contact.ID: SkillList] = [:]
@@ -143,6 +175,8 @@ public final class AppModel {
         agents: { [weak self] in self?.contacts.filter { $0.kind == .agent } ?? [] })
     /// Agents' own pictures from the official app; agents without one keep the app's characters.
     @ObservationIgnored public let pictures = BotPictures()
+    /// Which Bots have a routine running right now.
+    @ObservationIgnored public private(set) lazy var runningRoutines = RunningRoutines { [weak self] in self?.auth }
     /// How the sidebar is grouped.
     @ObservationIgnored public let sections: SidebarSections
     /// What's typed and not sent in each chat and room, on this device only.
@@ -156,7 +190,13 @@ public final class AppModel {
         return sync
     }()
 
-    private static let rosterInterval: Duration = .seconds(5)
+    /// How often the roster is read with nothing to watch. Each read is a large reply on a socket
+    /// whose calls the gateway takes in turn, so on a slow network it holds up the chat behind it.
+    /// A change to a chat elsewhere (`sessions.changed`) brings the next read forward.
+    static let rosterInterval: Duration = .seconds(30)
+    /// How often it's read while rooms need it (`rosterWatchesRooms`), as rooms learn of new
+    /// messages only from the roster, and while a notification's check-in waits on it.
+    static let busyRosterInterval: Duration = .seconds(5)
     /// Chats opening alongside the one on screen; see `attachChats`.
     static let backgroundOpens = 2
     private static let log = Logger(subsystem: "UsualBot", category: "app")
@@ -217,9 +257,14 @@ public final class AppModel {
         // Off the main thread: macOS can hold a Keychain read behind an access prompt, and the
         // window must stay responsive while it waits.
         let store = tokenStore
+        let reading = Trace.begin("launch.keychain")
         let tokens = await Task.detached { try? store.load(for: gateway) }.value
+        reading.end(tokens == nil ? "none" : "ok")
         guard case .signedOut = session, returnGatewayID == nil, let tokens else { return }
+        let loading = Trace.begin("launch.cache")
         loadCache(for: gateway)
+        loading.end("chats=\(threads.count)")
+        Trace.first("launch.cached")
         begin(AuthSession(gateway: gateway, tokens: tokens, store: tokenStore, http: http))
     }
 
@@ -342,6 +387,8 @@ public final class AppModel {
     public func setForeground(_ foreground: Bool) {
         guard foreground != isForeground else { return }
         isForeground = foreground
+        Trace.event(foreground ? "app.foreground" : "app.background", Trace.fields("link=\(link.traceName)"))
+        resumedAt = foreground ? .now : nil
         showVisibleChat()
         guard let auth else { return }
         if !foreground { saveCache(for: auth.gateway) }
@@ -368,10 +415,26 @@ public final class AppModel {
     private func stayConnected(_ auth: AuthSession) async {
         let connector = GatewayConnector(auth: auth, makeSocket: makeSocket)
         var attempt = 0
+        let linkStarted = ContinuousClock.now
+        var droppedAt: ContinuousClock.Instant?
         while !Task.isCancelled {
             do {
-                let (channel, ready) = try await connector.connect()
+                let (channel, ready) = try await connector.connect(attempt: attempt)
+                Trace.event(
+                    "link.online",
+                    Trace.fields(
+                        "attempt=\(attempt)",
+                        droppedAt.map { Trace.since($0, "offline_ms") } ?? Trace.since(linkStarted, "since_start_ms"),
+                        Trace.since(resumedAt, "since_foreground_ms"), "dialect=\(ready.dialect.rawValue)"))
+                droppedAt = nil
                 attempt = 0
+                Trace.first("launch.online")
+                // `connect` starts this link without waiting for the one it replaces to wind down,
+                // so chats may still be attached to that one: they'd look attached and never open here.
+                if self.channel != nil {
+                    earlyEvents = [:]
+                    for thread in threads.values { thread.detach() }
+                }
                 self.channel = channel
                 replayEpoch = ready.replayEpoch?.stringValue
                 for thread in threads.values { thread.replayEpoch = replayEpoch }
@@ -388,21 +451,28 @@ public final class AppModel {
                     pushRefresh.cancel()
                     events.cancel()
                     requests.cancel()
-                    self.channel = nil
-                    for thread in threads.values { thread.detach() }
                     Task { await channel.close() }
+                    // Only while this is still the link: a newer one keeps its channel and chats.
+                    if self.channel === channel {
+                        self.channel = nil
+                        earlyEvents = [:]
+                        for thread in threads.values { thread.detach() }
+                    }
                 }
                 var firstRead = true
                 while !Task.isCancelled {
+                    let roster = Trace.begin("roster", firstRead ? "first=true" : "")
                     try await refreshRosterKeepingLink(on: channel)
+                    roster.end(logging: firstRead || roster.elapsed >= 1000)
                     attachChats()
+                    runningRoutines.readIfDue()
                     // Chats may have been read elsewhere while this link was down; after that, a
                     // chat that turns unread is looked at on the next read.
                     if firstRead { readSync.somethingChanged() } else { readSync.look() }
                     firstRead = false
                     saveCache(for: auth.gateway)
                     reportFocus()
-                    try await Task.sleep(for: Self.rosterInterval)
+                    try await waitForRosterRead()
                 }
             } catch GatewayError.signInRequired {
                 signInEnded(on: auth.gateway)
@@ -411,7 +481,12 @@ public final class AppModel {
                 guard !Task.isCancelled else { return }
                 link = .offline(Self.describe(error, for: auth.gateway))
                 Self.log.error("Gateway link dropped: \(Self.describe(error), privacy: .public)")
-                try? await Task.sleep(for: Backoff.delay(attempt: attempt))
+                droppedAt = droppedAt ?? .now
+                let delay = Backoff.delay(attempt: attempt)
+                Trace.event(
+                    "link.dropped",
+                    "attempt=\(attempt) reason=\(Trace.reason(error)) retry_ms=\(Trace.milliseconds(delay))")
+                try? await Task.sleep(for: delay)
                 attempt += 1
                 link = .connecting
             }
@@ -424,7 +499,8 @@ public final class AppModel {
     /// A chat's newest message stands in for the roster's preview and time when it's newer, so the
     /// row moves as soon as you send and when the reply comes, not at the next roster refresh.
     public var sidebarContacts: [Contact] {
-        contacts.map { contact in
+        let routinesRunning = runningRoutines.profiles
+        return contacts.map { contact in
             var contact = sections.placed(contact)
             if let thread = threads[contact.id] {
                 contact.activity = thread.activity
@@ -451,6 +527,12 @@ public final class AppModel {
                 contact.activity = room.activity
                 contact.unreadCount = room.unreadCount
                 contact.preview = room.preview ?? contact.preview
+            }
+            // A routine runs in a session of its own, which no chat here follows.
+            if contact.kind == .agent, contact.activity == .idle,
+                routinesRunning.contains(contact.details?.profile ?? contact.id)
+            {
+                contact.activity = .working
             }
             return contact
         }
@@ -489,7 +571,11 @@ public final class AppModel {
         thread.gateway = { [weak self] in self?.auth?.gateway }
         thread.replayEpoch = replayEpoch
         thread.wasRead = { [weak self] in self?.readSync.markRead(id) }
-        thread.openEnded = { [weak self] in self?.attachChats() }
+        thread.earlyEvents = { [weak self] session in self?.earlyEvents.removeValue(forKey: session) ?? [] }
+        thread.openEnded = { [weak self] in
+            self?.traceOpened(id)
+            self?.attachChats()
+        }
         thread.gatewayIsUnencrypted = { [weak self] in self?.auth?.gateway.isUnencrypted ?? true }
         thread.chatOpened = { [weak self] sessionID in
             guard let self, !self.isDemo, let auth = self.auth else { return }
@@ -526,10 +612,15 @@ public final class AppModel {
 
     /// Keeps every agent's existing Bot Chat attached, so its approvals reach this app and the
     /// sidebar shows when it's working. Agents without a Bot Chat get one only when you open them.
-    /// The chat on screen opens at once and the rest `backgroundOpens` at a time: the gateway
-    /// answers a socket's requests one by one and each open builds an agent, so opening every
-    /// chat together left the last ones, and the roster read behind them, past their timeout.
+    /// The chat on screen opens at once, and the rest once it's open, `backgroundOpens` at a time:
+    /// the gateway answers a socket's requests one by one and each open builds an agent, so opening
+    /// every chat together left the last ones, and the roster read behind them, past their timeout.
     /// Opens the chat on screen from what the last roster said, before this link reads it again.
+    /// The chat on screen is still loading: other requests wait, as the gateway answers in order.
+    var visibleChatIsOpening: Bool {
+        visibleContactID.flatMap { threads[$0] }?.isOpening == true
+    }
+
     func attachVisibleChat() {
         guard let visible = contacts.first(where: { $0.id == visibleContactID }),
             visible.kind == .agent, visible.chatID != nil
@@ -541,6 +632,8 @@ public final class AppModel {
         guard case .online = link else { return }
         let chats = contacts.filter { $0.kind == .agent && ($0.chatID != nil || threads[$0.id] != nil) }
         if let visible = chats.first(where: { $0.id == visibleContactID }) { openThread(for: visible) }
+        // The rest start once it's done (`openEnded`), so it isn't queued behind them.
+        guard !visibleChatIsOpening else { return }
         let others = chats.filter { $0.id != visibleContactID }
         var opening = others.filter { threads[$0.id]?.isOpening == true }.count
         for contact in others where opening < Self.backgroundOpens && thread(for: contact).needsOpening {
@@ -644,24 +737,33 @@ public final class AppModel {
     }
 
     /// Hands an event to the chat whose live session it belongs to.
-    private func route(_ event: GatewayEvent) {
+    func route(_ event: GatewayEvent) {
         if event.type == "cron.changed" {
             // Jobs changed somewhere on the gateway: reload the lists that are loaded.
             for list in routineLists.values where list.phase == .ready { Task { await list.refresh() } }
+            runningRoutines.read()
             return
         }
         if event.type == "sessions.changed" {
             // Says only that some conversation changed, perhaps a read elsewhere.
             readSync.somethingChanged()
+            readRosterSoon()
             return
         }
         if event.type.hasPrefix("display.") {
             for screen in screens.values { screen.apply(event) }
             return
         }
-        guard let sessionID = event.sessionID,
-            let thread = threads.values.first(where: { $0.sessionID == sessionID })
-        else { return }
+        guard let sessionID = event.sessionID else { return }
+        guard let thread = threads.values.first(where: { $0.sessionID == sessionID }) else {
+            // A chat attaching knows its session only once the reply so far is read; a turn can end
+            // meanwhile. Numbered events only, so the chat can tell which its snapshot already has.
+            if event.seq != nil, threads.values.contains(where: \.isOpening) {
+                earlyEvents[sessionID, default: []].append(event)
+                if earlyEvents[sessionID]!.count > 256 { earlyEvents[sessionID]!.removeFirst() }
+            }
+            return
+        }
         thread.apply(event)
     }
 
@@ -706,15 +808,29 @@ public final class AppModel {
             request.id, code: 4404, message: "Usual Bot can't answer “\(request.method)” requests.")
     }
 
+    /// Writes the cache as you leave, while the device is still unlocked: the link can stay up a
+    /// while after, and by then a locked iPhone refuses the write (`saveCache`).
+    public func saveCacheNow() {
+        guard let auth else { return }
+        saveCache(for: auth.gateway)
+    }
+
     /// Writes the roster and recent messages for next launch, when they changed.
     func saveCache(for gateway: GatewayAddress) {
+        let built = Trace.begin("cache.save")
         let snapshot = OfflineCache.Snapshot(
             contacts: contacts, threads: threads.filter { $0.value.phase == .ready }.mapValues(\.cacheEntry),
             pictures: pictures.stored)
-        guard snapshot != lastSaved else { return }
+        guard snapshot != lastSaved else { return built.end(logging: false) }
+        // On the main actor, every few seconds while something changes: worth seeing when it's slow.
+        defer { built.end("chats=\(snapshot.threads.count)") }
         do {
             try cache.save(snapshot, for: gateway)
             lastSaved = snapshot
+        } catch CocoaError.fileWriteNoPermission {
+            // Locked: the cache's file protection keeps it closed until unlock. Kept on purpose, as
+            // the cache holds conversations; `lastSaved` stays, so the next save after unlock writes it.
+            Self.log.notice("The offline cache waits for the device to unlock")
         } catch {
             Self.log.error("Couldn't save the offline cache: \(error.localizedDescription, privacy: .public)")
         }
@@ -738,11 +854,14 @@ public final class AppModel {
         followProfileChanges(list.profiles)
         let all = rosterHolds.apply(to: list.profiles.map(Contact.init(profile:)))
         let hidden = rosterHolds.hidden(among: all, reported: Set(list.profiles.filter(\.isHidden).map(\.name)))
-        pictures.refresh(all, on: channel)
+        // Each picture is a request on the gateway's one-at-a-time lane: they wait for the chat
+        // you're waiting on, and the next roster read sends them. The cache shows the old ones.
+        if !visibleChatIsOpening { pictures.refresh(all, on: channel) }
         hiddenBots = all.filter { hidden.contains($0.id) }
         let agents = all.filter { !hidden.contains($0.id) }
         contacts = agents + (await refreshRooms(on: channel) ?? contacts.filter { $0.kind != .agent })
         sections.reconcile(contacts)
         rosterReads += 1
+        lastRosterRead = .now
     }
 }

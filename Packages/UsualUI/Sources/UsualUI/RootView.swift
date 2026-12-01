@@ -79,6 +79,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 settings: showSettings,
                 requested: model.requestedContactID,
                 openedRequested: { model.requestedContactID = nil },
+                requestedFile: model.requestedFile,
+                openedRequestedFile: { model.requestedFile = nil },
                 createRoom: { try await model.createRoom(named: $0, agents: $1, routing: $2, lead: $3) },
                 newRoomRouting: { await model.newRoomRouting() },
                 roomsUnavailable: model.roomEditingUnavailable,
@@ -134,6 +136,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             .environment(\.screens, model)
             .environment(\.drafts, model.drafts)
             .environment(\.gatewayOnline, model.isOnline)
+            .environment(\.linkStatus, model.linkStatus)
+            .environment(\.linkRetry, LinkRetry { model.reconnect() })
             .sheet(
                 item: Binding(
                     get: { model.sharedItem },
@@ -169,12 +173,12 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(Theme.secondaryInk)
                 .zoomedFrame(width: 32, height: 32)
-                .overlay(alignment: .topTrailing) {
+                .overlay(alignment: .bottomTrailing) {
                     if needsUpdate {
                         Circle()
                             .fill(Theme.updateDot)
                             .zoomedFrame(width: 8, height: 8)
-                            .offset(x: -5, y: 5)
+                            .offset(x: -5, y: -5)
                             .allowsHitTesting(false)
                     }
                 }
@@ -250,6 +254,9 @@ struct ContactsSplitView<Footer: View>: View {
     /// A chat to open from outside the list, such as a tapped notification.
     var requested: Contact.ID?
     var openedRequested: () -> Void = {}
+    /// A file to show beside its chat, from the ⌥Space panel.
+    var requestedFile: FileRequest?
+    var openedRequestedFile: () -> Void = {}
     /// Creates a room from a name and its agents and returns the room's ID; `nil` hides New Room.
     var createRoom: ((String, [Contact], RoomRouting, Contact?) async throws -> Contact.ID)?
     /// The ways of choosing who answers that a new room can start with.
@@ -281,13 +288,23 @@ struct ContactsSplitView<Footer: View>: View {
     @State private var showsNewBot = false
     /// Filters the list by name or last message.
     @State private var query = ""
+    #if os(iOS)
+        /// The list's link pill, once the link has been down a moment. Waited for here: a bar item
+        /// with nothing showing is never placed, so it couldn't wait for itself.
+        @State private var listLinkNote: LinkNote?
+        @Environment(\.linkStatus) private var linkStatus
+    #endif
     #if os(macOS)
         /// The list's width as you left it: from the rail's 78 pt up to 380 pt.
         @AppStorage("sidebarWidth") private var listWidth = Double(Self.fullWidth)
         /// The width while you drag the sidebar's edge, and where the drag began.
         @State private var dragWidth: Double?
         @State private var dragStart: Double?
-        @State private var windowWidth: CGFloat = 0
+        /// The window's width lives outside the view's state: as state, every step of a resize
+        /// rebuilt the whole window, toolbar included, and resizing lagged. Only what the width
+        /// decides is state.
+        @State private var windowWidth = WindowWidth()
+        @State private var windowRoom = WindowRoom()
         /// The open profile or room panel's usual width; 0 with none.
         @State private var panelWidth: CGFloat = 0
         @State private var showsPalette = false
@@ -409,8 +426,10 @@ struct ContactsSplitView<Footer: View>: View {
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.width
             } action: {
-                windowWidth = $0
+                windowWidth.value = $0
+                measureRoom()
             }
+            .onChange(of: [wantedWidth, panelWidth, zoomed(Self.chatMinWidth)]) { measureRoom() }
             .focusedSceneValue(\.windowCommands, windowCommands)
             .zoomKeys($zoomLevel)
             .onChange(of: selection, initial: true) { _, selected in history.visit(selected) }
@@ -432,12 +451,25 @@ struct ContactsSplitView<Footer: View>: View {
                 sidebar(compact: false)
                     .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 380)
                     .searchable(text: $query)
+                    // Shown nowhere on the list, but kept as the back button's label and VoiceOver's name.
                     .navigationTitle("Chats")
-                    .navigationBarTitleDisplayMode(.large)
+                    .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) { footer(false) }
+                        // Always there, so the title never shows; `.toolbar(removing: .title)` would
+                        // take this item away too. Brings its own glass, as the chat's name does.
+                        ToolbarItem(placement: .principal) {
+                            if let listLinkNote {
+                                LinkPill(note: listLinkNote, action: settings)
+                            } else {
+                                Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+                            }
+                        }
+                        .sharedBackgroundVisibility(.hidden)
                         ToolbarItem(placement: .topBarTrailing) { newButton }
                     }
+                    .delayedLinkNote(linkStatus.note(), into: $listLinkNote)
+                    .animation(.smooth(duration: 0.2), value: listLinkNote)
             } detail: {
                 // A stack of its own, so a chat can push its agent's profile.
                 NavigationStack { detailPane }
@@ -506,11 +538,19 @@ struct ContactsSplitView<Footer: View>: View {
         /// The list narrows to the rail when you drag its edge in, or when the window leaves the
         /// chat too little room.
         private var sidebarWidth: CGFloat {
-            let wanted = dragWidth ?? (listWidth < Self.minListWidth ? railWidth : zoomed(listWidth))
-            if dragWidth == nil, windowWidth > 0, windowWidth - wanted - panelWidth < zoomed(Self.chatMinWidth) {
-                return railWidth
-            }
-            return wanted
+            dragWidth == nil && !windowRoom.fitsWanted ? railWidth : wantedWidth
+        }
+
+        private var wantedWidth: Double {
+            dragWidth ?? (listWidth < Self.minListWidth ? railWidth : zoomed(listWidth))
+        }
+
+        private func measureRoom() {
+            let width = windowWidth.value
+            func fits(_ list: Double) -> Bool { width - list - panelWidth >= zoomed(Self.chatMinWidth) }
+            let measured = WindowRoom(
+                fitsWanted: width == 0 || fits(wantedWidth), fitsFullList: fits(zoomed(Self.fullWidth)))
+            if measured != windowRoom { windowRoom = measured }
         }
 
         private var showsRail: Bool { sidebarWidth < zoomed(Self.minListWidth) }
@@ -590,9 +630,7 @@ struct ContactsSplitView<Footer: View>: View {
         }
 
         /// A window too narrow for the list keeps the rail, so a button there would do nothing.
-        private var canLeaveRail: Bool {
-            windowWidth - zoomed(Self.fullWidth) - panelWidth >= zoomed(Self.chatMinWidth)
-        }
+        private var canLeaveRail: Bool { windowRoom.fitsFullList }
 
         /// The toolbar's row doesn't fit it in the narrowest list.
         private var showsToggleInToolbar: Bool { sidebarWidth >= Self.toolbarGroupWidth }
@@ -659,13 +697,23 @@ struct ContactsSplitView<Footer: View>: View {
                 agents: Dictionary(
                     (contacts + hiddenBots).filter { $0.kind == .agent }.map { ($0.id, $0) },
                     uniquingKeysWith: { first, _ in first }),
-                skills: skills, planLimits: planLimits, jump: jump(in: contact), jumped: { jump = nil })
+                skills: skills, planLimits: planLimits, jump: jump(in: contact), jumped: { jump = nil },
+                requestedFile: requestedFile, openedRequestedFile: openedRequestedFile)
         } else if let contact = contacts.first(where: { $0.id == selection }) {
             let panel = profile(contact) { showsProfile = false }
             ThreadPane(
                 contact: contact, members: members(of: contact), thread: thread(contact),
                 open: { open(contact) }, toggleProfile: panel.map { _ in { showsProfile.toggle() } },
-                jump: jump(in: contact), jumped: { jump = nil }
+                jump: jump(in: contact), jumped: { jump = nil },
+                kept: { id in
+                    contacts.first { $0.id == id && $0.kind == .agent }.flatMap { kept in
+                        thread(kept).map { KeptChat(contact: kept, thread: $0) }
+                    }
+                }
+            )
+            .fileViewer(
+                in: contact.id, otherPanel: $showsProfile, requested: requestedFile,
+                openedRequested: openedRequestedFile
             )
             #if os(macOS)
                 .sidePanel(
@@ -807,5 +855,19 @@ struct ContactsSplitView<Footer: View>: View {
             zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
                 .glassEffect(.regular.interactive(), in: Circle())
         }
+    }
+#endif
+
+#if os(macOS)
+    /// A box, so writing it doesn't update the view.
+    private final class WindowWidth {
+        var value: CGFloat = 0
+    }
+
+    /// Whether the window leaves the chat its least width beside the list you chose, and beside the
+    /// full list.
+    private struct WindowRoom: Equatable {
+        var fitsWanted = true
+        var fitsFullList = false
     }
 #endif
