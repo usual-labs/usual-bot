@@ -140,6 +140,18 @@ private struct QueuedMessageRow: View {
     private func button(
         _ systemImage: String, _ label: LocalizedStringKey, hint: LocalizedStringKey, action: @escaping () -> Void
     ) -> some View {
+        QueueRowButton(systemImage: systemImage, label: label, hint: hint, action: action)
+    }
+}
+
+/// A small icon button at the end of a queued or waiting message's row.
+struct QueueRowButton: View {
+    let systemImage: String
+    let label: LocalizedStringKey
+    let hint: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .zoomedFont(size: 11, weight: .semibold)

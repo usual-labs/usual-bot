@@ -723,6 +723,22 @@ While the connection is down, the chat stays as it was. Under the chat's name it
 you're seeing the chat as it last loaded, with **Retry** to try again now. On iPhone, the chat list
 shows the same between its two buttons; tap it to see the connection in Settings.
 
+You can keep writing while the connection is down. **Send** keeps the message in a list above the
+box, marked as waiting for a connection, with when you wrote it, and sends it when the chat is
+connected again: one at a time, in the order you wrote them, and a reply that's still running
+finishes first, as for a queued message. This works in Bot chats and rooms. Edit takes a waiting
+message back into the box and Remove drops it. They're kept on this device, so closing the app or
+leaving it in the background doesn't lose them, and a message that sat there a while still shows
+when you wrote it. Only text waits: attached files, commands that start with `/` and approvals
+need the connection, so they stay unavailable until it's back. If your sign-in expired they stay
+until you've signed in again; signing out deletes them.
+
+If the gateway is only busy or restarting, a waiting message keeps waiting and goes shortly after.
+If it turns the message down, it stays in the list with the reason and the ones after it wait,
+with **Try Again**, Edit and Remove. On a gateway that can't tell a second try from a new message
+(the older dashboard), a message the connection dropped as it was sent may already have arrived: it
+waits for you to check the chat and choose Try Again or Remove.
+
 If an answer couldn't be recovered (for example, the gateway restarted meanwhile), the chat says
 so instead of leaving you waiting.
 

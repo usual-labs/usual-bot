@@ -88,6 +88,10 @@ gateway's speech-to-text and speak the reply through its text-to-speech socket (
 - `Drafts` keeps what's typed and not sent, and the quotes being replied to, per chat and room and
   per gateway, in Application Support (Caches can be emptied by the system), with file protection
   and left out of backups. It never goes to the gateway, and sign-out deletes it.
+- `Outbox` keeps messages written while the gateway couldn't be reached, per chat and room and per
+  gateway, in Application Support, until the gateway has answered for each. Each keeps one ID for
+  all its tries, so a try repeated after a doubt can't make a second message.
+  Sign-out deletes it; a sign-in that expired on its own doesn't.
 - The Keychain holds tokens; `UserDefaults` holds the saved gateways (up to two) and small UI choices.
 
 ## Demo mode

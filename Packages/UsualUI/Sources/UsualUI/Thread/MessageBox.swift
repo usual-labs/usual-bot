@@ -16,6 +16,9 @@ struct MessageBox: View {
     let placeholder: String
     let isRunning: Bool
     let canSend: Bool
+    /// Not connected, but a message can wait to be sent when it is (`Outbox`): Send takes it. A
+    /// command still needs the gateway.
+    var holdsOffline = false
     let stopLabel: String
     var mentions: [Mention] = []
     /// Chats only: files waiting to go with the message.
@@ -546,7 +549,11 @@ struct MessageBox: View {
         // Gateway words are still to come; sending now would leave them for the next message.
         if dictation.holdsSending { return false }
         if let attaching, !attaching.attachments.isEmpty { return attaching.canSend }
-        return canSend && !hasNothingToSay
+        if !canSend {
+            let isCommand = commands != nil && text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("/")
+            return holdsOffline && !isCommand && !hasNothingToSay
+        }
+        return !hasNothingToSay
     }
 
     /// `queueing`: the message waits for the running reply to end, where there's a queue.

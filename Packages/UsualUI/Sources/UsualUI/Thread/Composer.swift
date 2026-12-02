@@ -46,6 +46,13 @@ struct Composer: View {
             if !thread.queue.isEmpty {
                 QueuedMessages(thread: thread).padding(.bottom, 6)
             }
+            if !thread.outgoing.isEmpty {
+                OutboxMessages(
+                    messages: thread.outgoing, canSend: thread.canSend, edit: thread.edit, remove: thread.remove,
+                    retry: thread.retry
+                )
+                .padding(.bottom, 6)
+            }
             box
         }
         // The box stays as you switch chats, so each chat's models are asked for when it opens.
@@ -70,6 +77,7 @@ struct Composer: View {
         .animation(.smooth(duration: 0.2), value: thread.sideQuestions)
         .animation(.smooth(duration: 0.2), value: thread.backgroundTasks)
         .animation(.smooth(duration: 0.2), value: thread.queue)
+        .animation(.smooth(duration: 0.2), value: thread.outgoing)
         .animation(.smooth(duration: 0.2), value: thread.goal == nil)
         .animation(.smooth(duration: 0.2), value: thread.planLimitWarning)
     }
@@ -81,7 +89,7 @@ struct Composer: View {
                 get: { editing != nil ? edit : drafts?[chatID] ?? "" },
                 set: { if editing != nil { edit = $0 } else { drafts?[chatID] = $0 } }),
             placeholder: placeholder, isRunning: thread.state.isRunning, canSend: thread.canSend,
-            stopLabel: stopLabel,
+            holdsOffline: thread.canHold && editing == nil, stopLabel: stopLabel,
             attaching: AttachmentSending(
                 attachments: $attachments, canSend: thread.takesAttachments, isUploading: thread.isUploading,
                 send: { await thread.send($0, attachments: $1) }),
@@ -151,6 +159,7 @@ struct Composer: View {
     }
 
     private var placeholder: String {
+        if thread.canHold, !thread.canSend { return String(localized: "Sends when you're back online") }
         if !thread.isAttached { return String(localized: "Reconnecting…") }
         if thread.questionTheBoxAnswers != nil { return String(localized: "Answer \(agentName)") }
         if thread.state.isRunning { return String(localized: "Steer \(agentName) while it works") }

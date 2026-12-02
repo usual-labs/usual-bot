@@ -9,8 +9,14 @@ enum QuickSend: Equatable {
     case blocked(String)
 
     static func readiness(
-        canSend: Bool, link: AppModel.Link, failure: String?, roomServiceStopped: Bool = false
+        canSend: Bool, link: AppModel.Link, failure: String?, roomServiceStopped: Bool = false,
+        isHeldUp: Bool = false
     ) -> QuickSend {
+        // Sent from here it would only join the wait, with nothing in the panel to say so.
+        if canSend, isHeldUp {
+            return .blocked(
+                String(localized: "An earlier message here wasn't sent. Open the chat to try it again or remove it."))
+        }
         if canSend { return .ready }
         if case .offline = link {
             return .blocked(

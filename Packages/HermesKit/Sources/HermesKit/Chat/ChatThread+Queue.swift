@@ -90,7 +90,8 @@ extension ChatThread {
     /// as usual: commands run when you send them.
     public func enqueue(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canQueue, !text.isEmpty, !text.hasPrefix("/") else { return send(text) }
+        // Behind messages written offline that still wait, it waits with them (`send`).
+        guard canQueue, !canHold, !text.isEmpty, !text.hasPrefix("/") else { return send(text) }
         enqueue(QueuedMessage(id: UUID().uuidString, text: text))
     }
 
@@ -119,7 +120,7 @@ extension ChatThread {
         guard canSendNow(item), queue.contains(item) else { return }
         Task {
             guard await takeBack(item) else { return }
-            guard !item.files.isEmpty, !isDemo else { return send(isDemo ? item.shown : item.text) }
+            guard !item.files.isEmpty, !isDemo else { return sendPastOutbox(isDemo ? item.shown : item.text) }
             guard let sessionID, let channel = channel() else { return }
             state.sendLocally(item.shown)
             await submit(item.text, sessionID: sessionID, channel: channel, extra: item.submitParams)
@@ -169,19 +170,7 @@ extension ChatThread {
     @discardableResult
     func admit(_ item: QueuedMessage) async -> (any Error)? {
         do {
-            guard let sessionID = liveSessionID, let channel = channel() else { throw GatewayError.disconnected }
-            var params = item.submitParams
-            params["session_id"] = .string(sessionID)
-            params["submission_id"] = .string(item.id)
-            if item.isFromWidget { params["display_kind"] = .string(GatewayTurn.hiddenKind) }
-            let receipt = try await channel.call("prompt.submit", params: .object(params))
-            guard let index = queue.firstIndex(where: { $0.id == item.id }) else { return nil }
-            switch receipt["status"]?.stringValue {
-            case "started": began(item.id)
-            // An earlier try that didn't hear back had gone out after all.
-            case "terminal": queue.remove(at: index)
-            default: queue[index].admissionID = receipt["admission_id"]?.stringValue
-            }
+            try await submitToQueue(item)
             return nil
         } catch {
             let index = queue.firstIndex(where: { $0.id == item.id })
@@ -195,6 +184,24 @@ extension ChatThread {
             state.addNotice(
                 String(localized: "Couldn't queue your message, so it's held here: \(AppModel.describe(error))"))
             return error
+        }
+    }
+
+    /// The call itself, and what its receipt says. Throws when no receipt came, leaving the message
+    /// as it was: what to do then is the caller's (`admit` holds it; the outbox tries again).
+    func submitToQueue(_ item: QueuedMessage) async throws {
+        guard let sessionID = liveSessionID, let channel = channel() else { throw GatewayError.disconnected }
+        var params = item.submitParams
+        params["session_id"] = .string(sessionID)
+        params["submission_id"] = .string(item.id)
+        if item.isFromWidget { params["display_kind"] = .string(GatewayTurn.hiddenKind) }
+        let receipt = try await channel.call("prompt.submit", params: .object(params))
+        guard let index = queue.firstIndex(where: { $0.id == item.id }) else { return }
+        switch receipt["status"]?.stringValue {
+        case "started": began(item.id)
+        // An earlier try that didn't hear back had gone out after all.
+        case "terminal": queue.remove(at: index)
+        default: queue[index].admissionID = receipt["admission_id"]?.stringValue
         }
     }
 
