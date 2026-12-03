@@ -4,9 +4,10 @@
     import QuartzCore
 
     /// `USUALBOT_REPLY_BENCH=<file>`, with the demo: opens two other chats and comes back, so the Mac
-    /// keeps three built, then plays replies as a busy gateway sends them (`playBenchTurn`): into the
-    /// open chat, into the two kept behind it, into all three at once, and into two chats that
-    /// aren't kept, which only the sidebar shows. For each it writes the main thread's CPU time, how
+    /// keeps three built, then waits as long as a turn takes, for what the app spends with nothing
+    /// arriving, and plays replies as a busy gateway sends them (`playBenchTurn`): into the open
+    /// chat, into the two kept behind it, into all three at once, and into two chats that aren't
+    /// kept, which only the sidebar shows. For each it writes the main thread's CPU time, how
     /// much it overran its frames, and the longest gap between frames. Then the app quits.
     ///
     /// Behind other windows macOS draws at about 30 fps, so the frame times there are coarse; the
@@ -39,7 +40,7 @@
                     running = ReplyBench(
                         path: path,
                         runs: [
-                            ("open", threads([shown])), ("kept", threads(kept)),
+                            ("idle", []), ("open", threads([shown])), ("kept", threads(kept)),
                             ("open and kept", threads([shown] + kept)), ("not kept", threads(elsewhere)),
                         ])
                     running?.start()
@@ -86,6 +87,8 @@
             let began = lastFrame
             let cpu = Self.mainThreadCPU()
             measuring = true
+            // With no chats, as long as a turn takes: what the app spends anyway.
+            if threads.isEmpty { try? await Task.sleep(for: .seconds(5.9)) }
             await withTaskGroup(of: Void.self) { group in
                 for thread in threads {
                     group.addTask { await thread.playBenchTurn("Where does the migration stand?") }

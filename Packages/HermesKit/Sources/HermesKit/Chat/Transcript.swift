@@ -287,12 +287,15 @@ public struct ThreadState: Equatable, Sendable, Codable {
 
     /// Whether the roster's preview of this chat is a hidden prompt: Hermes's preview is the newest
     /// message, hidden or not (`_latest_message_preview`), squeezed to one line and cut at 80.
-    func isHiddenPreview(_ preview: String) -> Bool {
-        hiddenPrompts.contains { text in
+    func isHiddenPreview(_ preview: String) -> Bool { hiddenPreviews.contains(preview) }
+
+    /// The hidden prompts as the roster would preview them.
+    var hiddenPreviews: [String] {
+        hiddenPrompts.map { text in
             let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             let scalars = line.unicodeScalars
             let cut = scalars.count > 80 ? String(String.UnicodeScalarView(scalars.prefix(80))) + "..." : line
-            return Contact.plainPreview(cut) == preview
+            return Contact.plainPreview(cut)
         }
     }
 

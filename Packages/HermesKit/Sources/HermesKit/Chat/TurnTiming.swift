@@ -32,7 +32,8 @@ struct TurnTiming {
     /// Before the thread applies `event`. `runningHere`: this device already showed the turn
     /// running, as it does for what it sends.
     mutating func observe(_ event: GatewayEvent, chat: Contact.ID, runningHere: Bool) {
-        let tag = Trace.tag(chat)
+        // A hash, so worked out only for the few events logged, not for each word of a reply.
+        var tag: String { Trace.tag(chat) }
         switch event.type {
         case "message.start":
             guard startedAt == nil else { return }

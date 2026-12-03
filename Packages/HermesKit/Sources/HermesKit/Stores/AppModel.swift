@@ -514,22 +514,17 @@ public final class AppModel {
                 contact.activity = thread.activity
                 contact.unreadCount = thread.unreadCount
                 contact.isMarkedUnread = thread.isMarkedUnread
-                // The roster's preview would be this Bot's reply to another Bot.
-                let items = thread.state.items
-                if thread.turnIsForABot, let exchange = BotExchange.last(in: items) {
-                    contact.preview = exchange.summary(running: thread.state.isRunning)
-                    if let date = items[exchange.items].last(where: { $0.date != nil })?.date,
-                        date > contact.lastActive ?? .distantPast
-                    {
-                        contact.lastActive = date
-                    }
-                } else if let newest = Self.newestMessage(in: items),
-                    newest.date > contact.lastActive ?? .distantPast
-                        || contact.preview.map(thread.state.isHiddenPreview) == true
+                let summary = thread.sidebar
+                if summary.isExchange, let line = summary.line {
+                    contact.preview = line.text
+                    if let date = line.date, date > contact.lastActive ?? .distantPast { contact.lastActive = date }
+                } else if let line = summary.line, let date = line.date,
+                    date > contact.lastActive ?? .distantPast
+                        || contact.preview.map(summary.isHiddenPreview) == true
                         || contact.preview == GatewayTurn.steerPreview
                 {
-                    contact.preview = newest.text
-                    contact.lastActive = newest.date
+                    contact.preview = line.text
+                    contact.lastActive = date
                 }
             } else if let room = rooms[contact.id] {
                 contact.activity = room.activity
@@ -544,18 +539,6 @@ public final class AppModel {
             }
             return contact
         }
-    }
-
-    /// A chat's newest message, yours or the agent's, as one plain line, and when it was said.
-    private static func newestMessage(in items: [TranscriptItem]) -> (text: String, date: Date)? {
-        for item in items.reversed() {
-            switch item.content {
-            case .user(let text), .assistant(let text):
-                return item.date.map { (RoomThread.readable(text), $0) }
-            default: continue
-            }
-        }
-        return nil
     }
 
     /// The room behind a room contact.
