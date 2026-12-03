@@ -55,4 +55,19 @@ struct ReadElsewhereTests {
     @Test func otherPushesAreNotClears() {
         #expect(PushRelay.chatReadElsewhere(in: ["kind": "message", "s": "x"]) == nil)
     }
+
+    @Test func opensThePromptThatSettled() throws {
+        let sealed = try seal(["kind": "settled", "chat": "ada", "prompt": "srq-1", "gateway": "home"], with: key)
+        #expect(PushRelay.promptSettled(sealed: sealed, key: key) == .init(prompt: "srq-1", gateway: "home"))
+        // A settled prompt isn't a chat read, so the chat's other notifications stay.
+        #expect(PushRelay.chatReadElsewhere(sealed: sealed, key: key) == nil)
+        #expect(PushRelay.news(sealed: sealed, key: key) == nil)
+    }
+
+    @Test func aClearOrANotificationIsNoSettledPrompt() throws {
+        #expect(PushRelay.promptSettled(sealed: try seal(["kind": "read", "chat": "ada"], with: key), key: key) == nil)
+        let needsYou = try seal(
+            ["kind": "needs_you", "chat": "ada", "prompt": "srq-1", "title": "Ada", "body": "?"], with: key)
+        #expect(PushRelay.promptSettled(sealed: needsYou, key: key) == nil)
+    }
 }

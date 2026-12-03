@@ -58,6 +58,7 @@ public final class AppModel {
                 // The pane opens its chat only as it appears: one still on screen when you come
                 // back to the app (the notification shade cleared this) would wait for the roster.
                 attachVisibleChat()
+                readBotDeliveries()
             }
         }
     }
@@ -111,6 +112,10 @@ public final class AppModel {
     @ObservationIgnored var resumedAt: ContinuousClock.Instant?
     /// The socket while the link is online.
     @ObservationIgnored var channel: JSONRPCChannel?
+    /// Whether that socket takes `client.activity` (`reportActivity()`).
+    @ObservationIgnored var reportsActivity = false
+    /// Whether the last `client.activity` named a chat, so "none" is said once.
+    @ObservationIgnored var lastActivityHadSessions = false
     /// The gateway process's event numbering, for replaying what a short drop missed.
     @ObservationIgnored private var replayEpoch: String?
     /// Events for a session no chat holds yet, by session: what arrived while a chat attached.
@@ -436,6 +441,8 @@ public final class AppModel {
                     for thread in threads.values { thread.detach() }
                 }
                 self.channel = channel
+                reportsActivity = ready.reportsActivity
+                lastActivityHadSessions = false
                 replayEpoch = ready.replayEpoch?.stringValue
                 for thread in threads.values { thread.replayEpoch = replayEpoch }
                 link = .online(ready.dialect)
@@ -465,6 +472,7 @@ public final class AppModel {
                     try await refreshRosterKeepingLink(on: channel)
                     roster.end(logging: firstRead || roster.elapsed >= 1000)
                     attachChats()
+                    readBotDeliveries()
                     runningRoutines.readIfDue()
                     // Chats may have been read elsewhere while this link was down; after that, a
                     // chat that turns unread is looked at on the next read.
@@ -626,6 +634,15 @@ public final class AppModel {
             visible.kind == .agent, visible.chatID != nil
         else { return }
         openThread(for: visible)
+    }
+
+    /// Asks Hermes which of the chat on screen's messages to other Bots are still unanswered, while
+    /// any looks it, so a message stops waiting when its answer is settled rather than after a guess.
+    func readBotDeliveries() {
+        guard case .online = link, let id = visibleContactID, let thread = threads[id],
+            !BotAsk.waiting(in: thread.state.items).isEmpty || thread.botDeliveries?.isEmpty == false
+        else { return }
+        Task { await thread.loadBotDeliveries() }
     }
 
     func attachChats() {

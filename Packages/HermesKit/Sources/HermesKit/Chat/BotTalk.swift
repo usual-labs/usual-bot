@@ -206,24 +206,39 @@ extension BotAsk {
     static let answerWindow: TimeInterval = 32 * 60
 
     /// The messages in `items` still waiting for an answer. History keeps no receipt, so each answer
-    /// is matched to the earliest message waiting on that Bot, or on anyone.
-    public static func waiting(in items: [TranscriptItem], now: Date = .now) -> Set<String> {
-        var open: [(id: String, to: Set<String>)] = []
+    /// is matched to the earliest message waiting on that Bot, or on anyone. With what Hermes says
+    /// is still unanswered (`deliveries`), a message to a Bot on this gateway waits exactly while
+    /// Hermes lists it, however long that is; one to another gateway's Bot still waits at most
+    /// `answerWindow`. `checked`: the messages already sent when `deliveries` was read; one sent
+    /// since can't be on it yet, so it waits by the clock. `nil` takes every message as checked.
+    public static func waiting(
+        in items: [TranscriptItem], now: Date = .now, deliveries: [BotDelivery]? = nil,
+        checked: Set<String>? = nil
+    ) -> Set<String> {
+        // `listed`: Hermes's list says whether it waits, rather than its age.
+        var open: [(ask: BotAsk, listed: Bool)] = []
         for item in items {
             switch item.content {
             case .botAsk(let ask) where ask.wantsReply && ask.state != .failed:
-                if let date = item.date, now.timeIntervalSince(date) > answerWindow { continue }
-                open.append((ask.id, Set(ask.to.map { $0.lowercased() })))
+                let listed =
+                    deliveries != nil && !ask.to.allSatisfy(BotDelivery.isRemote)
+                    && checked?.contains(ask.id) != false
+                if !listed, let date = item.date, now.timeIntervalSince(date) > answerWindow { continue }
+                open.append((ask, listed))
             case .botAnswer(let answers):
                 let from = Set(answers.map { $0.from.lowercased() })
-                if let index = open.firstIndex(where: { !$0.to.isDisjoint(with: from) }) ?? open.indices.first {
+                let to = { (entry: (ask: BotAsk, listed: Bool)) in Set(entry.ask.to.map { $0.lowercased() }) }
+                if let index = open.firstIndex(where: { !to($0).isDisjoint(with: from) }) ?? open.indices.first {
                     open.remove(at: index)
                 }
             default:
                 break
             }
         }
-        return Set(open.map(\.id))
+        let waiting = open.filter { entry in
+            !entry.listed || deliveries?.contains { $0.covers(entry.ask) } == true
+        }
+        return Set(waiting.map(\.ask.id))
     }
 }
 

@@ -205,6 +205,22 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         await lookForNews()
     }
 
+    /// Takes down the "needs you" notification for a prompt that's no longer waiting: answered on
+    /// any device, timed out or withdrawn (the gateway's silent push, `PushRegistration`).
+    func withdraw(prompt: String, on gateway: String?) async {
+        let center = UNUserNotificationCenter.current()
+        let ids = await center.deliveredNotifications().filter { notification in
+            let info = notification.request.content.userInfo
+            return info[Self.promptKey] as? String == prompt && info[Self.gatewayKey] as? String == gateway
+        }
+        .map(\.request.identifier)
+        if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+        await lookForNews()
+    }
+
+    /// Where the notification extension keeps a "needs you" notification's prompt.
+    private nonisolated static let promptKey = "prompt"
+
     /// Tells the model which gateways have notifications waiting, for the switcher's dot.
     func lookForNews() async {
         restoreBadge()

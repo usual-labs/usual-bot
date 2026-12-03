@@ -31,6 +31,9 @@ public struct GatewayReady: Sendable, Equatable {
 
     public let dialect: Dialect
     public let replayEpoch: JSONValue?
+    /// Whether the gateway keeps `client.activity` reports on this connection (Hermes 0.23.5 and
+    /// later, `client.capabilities`).
+    public var reportsActivity = false
 }
 
 /// JSON-RPC 2.0 over one WebSocket: numbered requests with replies, a stream of events, the

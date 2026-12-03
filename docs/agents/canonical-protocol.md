@@ -99,16 +99,29 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   (`["producer",…]`, `bot:…`) and an empty text (an image sent alone) wait for the stored row.
   The ID shapes are read from Hermes's source (`gateway/session_automation.py`, `session_bot.py`),
   not from a recording.
+- **The app names itself on every connection** (`client.capabilities {client: {name: "usual-bot",
+  kind}}`, `desktop` on the Mac and `mobile` on iPhone), so Hermes stamps each turn with it. It
+  doesn't label `session.create`: that needs a `runtime.describe` read first and only adds stored
+  attribution. The Mac also sends `client.activity` for the chat on screen with every roster read,
+  from the system idle clock; an unfocused window reports none. The push plugin has its own presence
+  and doesn't read Hermes's.
+- **A chat too long for `session.resume` reads its newest 200 rows with `session.transcript`**
+  (`order: "latest"`), which doesn't attach, instead of opening empty. Older rows aren't paged in.
 - **Rooms dismiss with `groups.discard`** when the retry action offers only discard, which needs the
   turn's `member_id` and `execution_generation`. It leaves the room's other replies running.
 
 ## Traps
 
 - **The usual-bot plugin's request hooks see `platform: "local"`** for every chat the gateway owns, a
-  terminal's or an editor's included; `hermes_cli.plugin_session.session_surface()` says which app
-  (`tui`, `desktop`, `cli`, `acp`). The session's stored `source` is `local` too. Reply hooks see the
-  app. A thread a hook starts sees the gateway's main Hermes home, not the profile's, so resolve the
-  profile inside the hook.
+  terminal's or an editor's included; the public `session_source()` says which app (`tui`, `gui`,
+  `cli`, `acp`), and the private `session_surface()` covers a session handed over from another
+  gateway. The session's stored `source` is `local` too. Reply hooks see the app. From Hermes 0.23.4
+  the plugin notifies prompts from `on_session_prompt` instead, which carries the prompt's ID, so the
+  notification goes once `on_session_prompt_settled` fires. A thread a hook starts sees the
+  gateway's main Hermes home, not the profile's, so resolve the profile inside the hook.
+- **`approval.settled` and `clarify.settled` don't say why.** The card goes either way; a question
+  that timed out says so from the `clarify` tool's own result (`outcome: "timed_out"`). Hermes
+  0.23.1 cut the default wait to 90 seconds (`agent.clarify_timeout`).
 - `message.delta` with `text: null` ends one stretch of streamed text. A queued message taken back
   sends `message.complete` with `outcome: cancelled` and no `status`: no turn ended.
 - A queued message steered into the turn (by the official app) sends the same frame with

@@ -25,11 +25,16 @@ struct GatewayConnector: Sendable {
             step.end()
             do {
                 step = Trace.begin("connect.ready")
-                let ready = try await channel.waitUntilReady()
+                var ready = try await channel.waitUntilReady()
                 step.end("dialect=\(ready.dialect.rawValue)")
                 step = Trace.begin("connect.capabilities")
                 // Without this the gateway fails approval requests at once instead of asking the app.
-                _ = try await channel.call("client.capabilities", params: ["server_requests": true])
+                let capabilities = try await channel.call("client.capabilities", params: ["server_requests": true])
+                // Says which app this is, so Hermes and its plugins can tell our turns from another
+                // app's (`turn_client()`). A gateway before Hermes 0.23.5 refuses the key; nothing
+                // else about the connection changes.
+                _ = try? await channel.call("client.capabilities", params: ["client": ClientLabel.current])
+                ready.reportsActivity = capabilities["client_activity"]?.boolValue == true
                 step.end()
                 total.end("ok")
                 return (channel, ready)
@@ -52,5 +57,27 @@ enum Backoff {
     static func delay(attempt: Int, jitter: Double = .random(in: 0.5...1)) -> Duration {
         let milliseconds = 300.0 * pow(2, Double(min(attempt, 10)))
         return .milliseconds(Int(min(milliseconds, 15_000) * jitter))
+    }
+}
+
+/// What this app calls itself to the gateway. Attribution only: Hermes grants nothing on it.
+enum ClientLabel {
+    static var current: JSONValue {
+        var label: [String: JSONValue] = ["name": "usual-bot", "kind": .string(kind)]
+        // 1-64 printable characters without spaces, or Hermes refuses the whole label.
+        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+            (1...64).contains(version.count), version.allSatisfy({ $0.isASCII && !$0.isWhitespace })
+        {
+            label["version"] = .string(version)
+        }
+        return .object(label)
+    }
+
+    static var kind: String {
+        #if os(macOS)
+            "desktop"
+        #else
+            "mobile"
+        #endif
     }
 }

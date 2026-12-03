@@ -40,6 +40,18 @@ struct UsageTests {
         #expect(thread.usage?.context?.percent == 45)
     }
 
+    @Test func promptCacheIsReadUnderEitherName() {
+        // A live agent's usage says `cache_warm_until`; a chat with no agent since a restart answers
+        // from the store as `prompt_cache_warm_until`, and so do Hermes's keep-alive frames.
+        let live: JSONValue = ["usage": ["cache_warm_until": 1_800_000_000]]
+        let stored: JSONValue = ["usage": ["prompt_cache_warm_until": 1_800_000_000]]
+        let keepAlive: JSONValue = ["prompt_cache_warm_until": 0]
+        #expect(PromptCache.reported(in: live)?.warmUntil == Date(timeIntervalSince1970: 1_800_000_000))
+        #expect(PromptCache.reported(in: stored)?.warmUntil == Date(timeIntervalSince1970: 1_800_000_000))
+        #expect(PromptCache.reported(in: keepAlive)?.isWarm() == false)
+        #expect(PromptCache.reported(in: ["usage": ["input": 3]]) == nil)
+    }
+
     @Test func noContextUntilTheGatewayKnowsIt() {
         #expect(ChatUsage(["calls": 0, "input": 0, "output": 0, "total": 0])?.context == nil)
         #expect(ChatUsage(nil) == nil)

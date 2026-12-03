@@ -301,6 +301,9 @@
                     ?? ChatUsage(
                         context: .init(used: 76_000, max: 200_000, percent: 38, estimated: false), input: 412_000,
                         output: 31_500, calls: 46)
+                // Ops, busy all morning, has its prompt cached; the others have gone cold.
+                let warmUntil = now.addingTimeInterval(thread.contactID == "ops" ? 42 * 60 : -600)
+                thread.promptCache = PromptCache(.number(warmUntil.timeIntervalSince1970))
             }
             for (id, text, minutesAgo) in [
                 ("scribe", "Two headline options for the launch post", 95.0),

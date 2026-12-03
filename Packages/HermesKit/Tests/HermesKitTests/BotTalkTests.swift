@@ -170,6 +170,47 @@ struct BotTalkTests {
         #expect(BotAsk.waiting(in: items, now: now) == ["a1"])
     }
 
+    @Test func hermessListSaysWhichMessagesStillWait() {
+        let now = Date()
+        func ask(_ id: Int, to: String, _ message: String, sent: TimeInterval) -> TranscriptItem {
+            TranscriptItem(
+                id: id,
+                content: .botAsk(BotAsk(id: "a\(id)", to: [to], message: message, wantsReply: true, state: .done)),
+                date: now.addingTimeInterval(-sent))
+        }
+        let items = [
+            // Still being worked on after 40 minutes: Hermes lists it, so it waits.
+            ask(1, to: "Dr. Scout", "Check   the logs\nfor errors", sent: 40 * 60),
+            // Answered, as far as Hermes knows, though no answer reached this chat.
+            ask(2, to: "forge", "Build it", sent: 60),
+            // Another gateway's Bot: Hermes keeps nothing for it, so the guess stands.
+            ask(3, to: "home/atlas", "Ping", sent: 60),
+        ]
+        let deliveries = [BotDelivery(target: "dr-scout", preview: "Check the logs…")]
+        #expect(BotAsk.waiting(in: items, now: now, deliveries: deliveries) == ["a1", "a3"])
+        #expect(BotAsk.waiting(in: items, now: now) == ["a2", "a3"])
+    }
+
+    @Test func aMessageSentAfterHermesListWasReadWaitsByTheClock() {
+        let now = Date()
+        let older = TranscriptItem(
+            id: 1,
+            content: .botAsk(BotAsk(id: "a1", to: ["forge"], message: "Build it", wantsReply: true, state: .done)),
+            date: now.addingTimeInterval(-120))
+        let newer = TranscriptItem(
+            id: 2,
+            content: .botAsk(BotAsk(id: "a2", to: ["forge"], message: "Ship it", wantsReply: true, state: .done)),
+            date: now.addingTimeInterval(-5))
+        // The list was read before a2 was sent, and came back empty: a1 is answered, a2 can't be in it yet.
+        #expect(BotAsk.waiting(in: [older, newer], now: now, deliveries: [], checked: ["a1"]) == ["a2"])
+    }
+
+    @Test func aDeliveryRowThatFailedIsNotWaiting() {
+        #expect(BotDelivery(["target": "forge", "state": "failed", "preview": "x"]) == nil)
+        let row = BotDelivery(["target": "Forge", "target_handle": "forge", "state": "working", "preview": "x"])
+        #expect(row == BotDelivery(target: "forge", handle: "forge", preview: "x"))
+    }
+
     // MARK: - The other Bot's chat
 
     private func exchangeChat() -> [TranscriptItem] {

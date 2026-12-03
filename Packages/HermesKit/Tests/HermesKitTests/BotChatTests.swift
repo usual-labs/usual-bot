@@ -124,8 +124,36 @@ struct BotChatTests {
         let retry = try await gateway.answer(
             1, method: "session.resume", result: ["session_id": "live-3", "running": true, "messages": .array([])])
         #expect(retry["omit_messages"] == true)
+        // A gateway without `session.transcript` leaves it empty, as before.
+        _ = try await gateway.answer(2, method: "session.transcript", error: (-32601, "method not found"))
         let result = try await opened
         #expect(result.historyOmitted)
         #expect(result.running)
+        #expect(result.history.isEmpty)
+    }
+
+    @Test func oversizedHistoryShowsItsNewestMessages() async throws {
+        let gateway = ScriptedGateway()
+        let channel = await channel(gateway)
+        async let opened = BotChat.open(profile: "shiv", knownID: "big", on: channel)
+
+        _ = try await gateway.answer(0, method: "session.resume", error: (4130, "too many messages"))
+        _ = try await gateway.answer(
+            1, method: "session.resume", result: ["session_id": "live-3", "running": false, "messages": .array([])])
+        let read = try await gateway.answer(
+            2, method: "session.transcript",
+            result: [
+                "session_id": "live-3", "next_cursor": "c1", "reset": false,
+                "rows": [
+                    ["row_kind": "compaction", "role": "system", "text": "Summary of earlier talk"],
+                    ["row_kind": "message", "role": "user", "text": "Still there?"],
+                    ["row_kind": "message", "role": "assistant", "text": "Yes."],
+                ],
+            ])
+        #expect(read["order"] == "latest")
+        #expect(read["session_id"] == "live-3")
+        let result = try await opened
+        #expect(result.historyOmitted)
+        #expect(result.history.map(\.role) == ["user", "assistant"])
     }
 }

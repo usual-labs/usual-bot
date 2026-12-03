@@ -9,6 +9,14 @@ extension PushRelay {
         public let gateway: String?
     }
 
+    /// A question, approval or other prompt that was answered, timed out or withdrawn, so its "needs
+    /// you" notification goes (plugin 0.16.0 and later).
+    public struct PromptSettled: Equatable, Sendable {
+        public let prompt: String
+        /// Which of this device's gateways (`SavedGateway.id`).
+        public let gateway: String?
+    }
+
     /// A chat with something new, as a message or "needs you" notification that woke the app says
     /// (the relay's `wake`).
     public struct News: Equatable, Sendable {
@@ -24,6 +32,21 @@ extension PushRelay {
             let key = RelayKeychain.load()?.sealKey
         else { return nil }
         return chatReadElsewhere(sealed: sealed, key: key)
+    }
+
+    /// The prompt a silent push from the gateway says has settled. `nil` for any other push. The
+    /// relay calls every silent push `read`; only the sealed kind says which it is.
+    public nonisolated static func promptSettled(in userInfo: [AnyHashable: Any]) -> PromptSettled? {
+        guard userInfo["kind"] as? String == "read", let sealed = userInfo["s"] as? String,
+            let key = RelayKeychain.load()?.sealKey
+        else { return nil }
+        return promptSettled(sealed: sealed, key: key)
+    }
+
+    nonisolated static func promptSettled(sealed: String, key: Data) -> PromptSettled? {
+        guard let opened = open(sealed, key: key), opened.kind == "settled", let prompt = opened.prompt, !prompt.isEmpty
+        else { return nil }
+        return PromptSettled(prompt: prompt, gateway: opened.gateway)
     }
 
     /// The chat a notification that woke the app is about. `nil` for a clear or a test, or one this
@@ -55,6 +78,7 @@ extension PushRelay {
         let kind: String?
         let chat: String?
         let gateway: String?
+        let prompt: String?
     }
 
     /// What `Integrations/usual-bot` seals: JSON under AES-GCM, as nonce, then ciphertext and tag.

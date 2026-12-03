@@ -59,6 +59,14 @@ public final class ChatThread {
     public internal(set) var backgroundTasks: [BackgroundTask] = []
     /// How full the context is and the tokens used; from `loadUsage()` and every reply.
     public internal(set) var usage: ChatUsage?
+    /// How long the provider keeps this chat's prompt cached, as Hermes last said (`PromptCache`).
+    public internal(set) var promptCache: PromptCache?
+    /// This Bot's messages to other Bots here that Hermes says are still unanswered; `nil` until
+    /// it has said (`loadBotDeliveries()`).
+    public internal(set) var botDeliveries: [BotDelivery]?
+    /// The messages to other Bots this chat had sent when `botDeliveries` was asked for. One sent
+    /// since can't be on that list yet, so it waits by the clock until the next read.
+    var botDeliveriesChecked: Set<String> = []
     /// Messages waiting for the running reply to end, in the order they'll go, then any held on
     /// this device (`ChatThread+Queue.swift`).
     public internal(set) var queue: [QueuedMessage] = []
@@ -487,6 +495,7 @@ public final class ChatThread {
             adoptGoalTurns(from: event.payload)
             showTurnElsewhere(from: event.payload)
             adoptQueue(from: event.payload)
+            notePromptCache(in: event.payload)
             return
         }
         if event.type == "session.control.update" {
@@ -508,6 +517,12 @@ public final class ChatThread {
         }
         turnTiming.observe(event, chat: contactID, runningHere: state.isRunning)
         if event.type == "message.complete", let usage = ChatUsage(event.payload["usage"]) { self.usage = usage }
+        if event.type == "message.complete" { notePromptCache(in: event.payload) }
+        if event.type == "session.usage" {
+            // Between replies too: Hermes's cache keep-alives say so, and so does a switch that empties it.
+            notePromptCache(in: event.payload)
+            return
+        }
         // Sending from here marks the turn running before the gateway says it started. A turn
         // Hermes began itself brings its own line.
         if event.type == "message.start", !state.isRunning, event.payload["display_kind"] == nil {
@@ -571,7 +586,7 @@ public final class ChatThread {
             }
         } else if let index = questions.firstIndex(where: { $0.id == id }) {
             questions.remove(at: index)
-            if timedOut { state.addNotice(String(localized: "The question timed out.")) }
+            if timedOut { state.addQuestionTimedOut() }
         } else {
             _ = withdrawSecret(id, timedOut: timedOut)
         }

@@ -55,7 +55,7 @@ struct TranscriptView: View, @MainActor Equatable {
                 }
             }
         }
-        .environment(\.waitingAsks, BotAsk.waiting(in: items))
+        .environment(\.waitingAsks, thread.waitingAsks)
         .onAppear { window.hold(items) }
         .modifier(WhenShown(waiting: waiting, agentName: agentName, opened: opened))
         .modifier(ReplyHaptic(replies: items.count(where: \.isBotReply), load: thread.transcriptLoad))

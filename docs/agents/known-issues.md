@@ -157,10 +157,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   the image. `InjectedContext` cuts those blocks off user rows as history is read; a new tag the
   plugin adds needs adding there too. An image sent without words is stored as "What do you see in
   this image?"; `AttachmentRef.split` hides that caption as Hermes's own history does.
-- **History keeps no `message_agent` receipt,** only the call's arguments. So an answer is matched to
-  the earliest message waiting on that Bot (or on anyone), and a message stops "waiting" 32 minutes
-  after it was sent, when Hermes stops waiting too. A call Hermes refused shows as sent after a
-  reload.
+- **History keeps no `message_agent` receipt,** only the call's arguments: the ack's `delivery_id`
+  is gone after a reload. So an answer is matched to the earliest message waiting on that Bot (or on
+  anyone). For the chat on screen the app also reads `bot_delivery.list` (Hermes 0.23.3 and later)
+  and matches its rows to messages by target and preview, since the IDs are lost; a message to a
+  Bot here then waits exactly while Hermes lists it. One to another gateway's Bot, or on a gateway
+  without the method, still stops "waiting" 32 minutes after it was sent, when Hermes stops waiting
+  too. A call Hermes refused shows as sent after a reload.
 
 - **A Bot renamed outside the app refuses its chat for up to 5 minutes** ("This chat is open in
   another Hermes window/terminal"). A chat's lease is filed in the profile folder, and the session
@@ -182,6 +185,16 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   the profile's `.env`, which Hermes publishes to its own environment. Hermes strips names that look
   like credentials from `execute_code` sandboxes (`is_secret_env_name`), but whether a terminal
   command can still print one hasn't been checked, so the app doesn't promise the Bot can't see it.
+- **The plugin still imports private Hermes modules, so a Hermes update can quietly switch part of
+  it off.** Hermes 0.23.6 publishes its plugin API (`hermes_cli/data/plugin_api.json`), and
+  `hermes plugins validate` warns on the rest. With no public replacement: `request_secret`
+  (`tools.skills_tool`'s capture callback, `human_input_request`, `human_wait_window`), the browser
+  flags (`hermes_cli.browser_connect`, `config_backend.write_config_key`, `browser_section`), the
+  dashboard routes' `hermes_cli.web_server_chat`, and `session_surface`, the fallback for a gateway
+  chat labelled `local`, which the public `session_source()` can't name. A missing one turns that
+  feature off rather than stopping a turn. 0.23.6 moved `human_wait_window` with no alias, which put
+  typing a secret back on the tool's deadline until the plugin tried the new path first. Check the
+  validator's import warnings after each Hermes release.
 - **Removing an app keeps its secrets.** `_remove_mcp_server` deletes only the config entry: a key in
   the profile's `.env` and an OAuth token stay, and adding it again reuses them.
 - **Run Now answers only when the run ends.** `POST /api/cron/jobs/{id}/trigger` runs the job inside
