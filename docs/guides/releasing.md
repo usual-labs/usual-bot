@@ -34,6 +34,11 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
   is working towards. A release tags it (`v0.6.0`), and main moves on to the next minor version
   straight after, so a released number names only what shipped. `scripts/testflight.sh` warns when
   it uploads a later commit under a released number.
+- **Every release is a minor one.** Release the version `main` already has, even when a cycle held
+  only fixes. There are no patch releases: a fix goes on `main` and reaches testers in the next
+  nightly. A patch would have to come from a branch off the release tag, and since the update check
+  compares builds, not versions, testers on a newer nightly would be offered it and lose what came
+  after. Patches wait for an App Store release.
 - **The build number** is the upload time in UTC, such as 202612032330. Apple wants it higher on
   every upload, and on the Mac higher across versions too. The time does both, and the app's update
   check compares builds as numbers.
