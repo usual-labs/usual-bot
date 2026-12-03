@@ -17,7 +17,7 @@ struct WidgetSendTests {
     /// routed to it as `AppModel` does.
     private func open(canonical: Bool, running: Bool) async throws -> (ChatThread, ScriptedGateway, Task<Void, Never>) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         if canonical { try gateway.socket.deliver(Self.ready) }
         let thread = ChatThread(contactID: "ops", channel: { channel })

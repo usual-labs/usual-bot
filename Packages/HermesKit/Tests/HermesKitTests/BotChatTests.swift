@@ -29,7 +29,7 @@ struct ScriptedGateway {
 
 struct BotChatTests {
     private func channel(_ gateway: ScriptedGateway) async -> JSONRPCChannel {
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         return channel
     }

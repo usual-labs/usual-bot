@@ -40,7 +40,7 @@ private let loginDraft = VaultDraft.login(
 struct VaultListTests {
     private func make(unencrypted: Bool = false) async -> (VaultList, ScriptedGateway) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         return (VaultList(profile: "scout", channel: { channel }, gatewayIsUnencrypted: { unencrypted }), gateway)
     }
@@ -301,7 +301,7 @@ struct VaultRedactionTests {
 
         @Test func secretsAndTheirRepliesAreNeverRecorded() async throws {
             let gateway = ScriptedGateway()
-            let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+            let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
             await channel.start()
             let list = VaultList(profile: "record-test", channel: { channel }, gatewayIsUnencrypted: { false })
             let bitwarden = VaultSource(
@@ -324,7 +324,7 @@ struct VaultRedactionTests {
 
         @Test func answersAreRecordedBlank() async throws {
             let gateway = ScriptedGateway()
-            let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+            let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
             await channel.start()
             let thread = ChatThread(contactID: "scout", channel: { channel })
             thread.gatewayIsUnencrypted = { false }

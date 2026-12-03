@@ -17,7 +17,7 @@ struct CatchUpTests {
     private func connect(_ recording: RecordedGatewayTests.Recording) async throws -> (JSONRPCChannel, ScriptedGateway)
     {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         try gateway.socket.deliver(try #require(recording.ready))
         _ = try await channel.waitUntilReady()

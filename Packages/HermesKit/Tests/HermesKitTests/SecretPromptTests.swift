@@ -22,7 +22,7 @@ struct SecretPromptTests {
 
     private func openThread(_ requests: [JSONValue]) async throws -> (ChatThread, ScriptedGateway) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "hermes", channel: { channel })
         thread.open(knownID: "stored-1", dialect: .legacy)

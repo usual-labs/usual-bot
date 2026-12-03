@@ -6,7 +6,7 @@ import Testing
 struct JSONRPCChannelTests {
     private func makeChannel() async -> (JSONRPCChannel, FakeSocket) {
         let socket = FakeSocket()
-        let channel = JSONRPCChannel(socket: socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         return (channel, socket)
     }

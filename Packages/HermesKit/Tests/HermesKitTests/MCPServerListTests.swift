@@ -291,7 +291,7 @@ struct MCPServerListTests {
 
     @Test func appliesThroughTheAgentsChatWithConsent() async throws {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         let apps = list(ScriptedHTTP { _ in (200, "{}") }, channel: channel, sessionID: "live-7")
         #expect(apps.canApplyNow)
