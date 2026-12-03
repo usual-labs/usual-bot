@@ -481,9 +481,9 @@ public final class ChatThread {
     /// words as they come by polling `state.draft`.
     private func applyUnseen(_ event: GatewayEvent) {
         let live = _state.live
-        let started = !_state.draft.isEmpty
+        let started = _state.showsWords
         _state.apply(event)
-        if _state.live != live || started == _state.draft.isEmpty { withMutation(keyPath: \.state) {} }
+        if _state.live != live || _state.showsWords != started { withMutation(keyPath: \.state) {} }
     }
 
     func apply(_ event: GatewayEvent) {

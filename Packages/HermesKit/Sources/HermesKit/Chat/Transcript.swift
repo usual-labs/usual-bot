@@ -196,7 +196,13 @@ public struct ThreadState: Equatable, Sendable, Codable {
     public private(set) var items: [TranscriptItem] = []
     /// The reply streaming in right now. It becomes an assistant item when the turn moves on or ends.
     public var draft: String { Silence.shownWhileStreaming(streamed) }
-    private var streamed = ""
+    private var streamed = "" {
+        // Words that show stay shown as more come, so `draft`, which reads the whole reply, is
+        // checked only until they do.
+        didSet { showsWords = streamed.isEmpty ? false : showsWords || !draft.isEmpty }
+    }
+    /// Whether `draft` has words: cheap to ask for each word that arrives.
+    private(set) var showsWords = false
     public private(set) var isRunning = false
     private var nextID = 0
     /// `items.count` when the current turn started, to tell whether the turn has replied yet.
@@ -268,6 +274,8 @@ public struct ThreadState: Equatable, Sendable, Codable {
                 }
             }
             streamed = inflight.assistant
+            // An initializer doesn't run `didSet`.
+            showsWords = !draft.isEmpty
         }
         if running, let todoState { live.restoreTodos(todoState) }
     }
