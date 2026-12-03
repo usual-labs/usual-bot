@@ -19,8 +19,9 @@
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
                 let defaults = UserDefaults.standard
                 let agents = model.contacts.filter { $0.kind == .agent }
-                guard let shown = agents.first(where: { $0.id == defaults.string(forKey: AppModel.selectedContactKey) })
-                    ?? agents.first, agents.count >= 5
+                guard
+                    let shown = agents.first(where: { $0.id == defaults.string(forKey: AppModel.selectedContactKey) })
+                        ?? agents.first, agents.count >= 5
                 else {
                     try? "needs the demo's Bots\n".write(toFile: path, atomically: true, encoding: .utf8)
                     exit(1)
@@ -86,7 +87,9 @@
             let cpu = Self.mainThreadCPU()
             measuring = true
             await withTaskGroup(of: Void.self) { group in
-                for thread in threads { group.addTask { await thread.playBenchTurn("Where does the migration stand?") } }
+                for thread in threads {
+                    group.addTask { await thread.playBenchTurn("Where does the migration stand?") }
+                }
             }
             measuring = false
             lines.append(
