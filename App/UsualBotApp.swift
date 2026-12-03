@@ -68,6 +68,7 @@ struct UsualBotApp: App {
             #if DEBUG
                 ScrollBench.startIfAsked()
                 SwitchBench.startIfAsked(model: model)
+                PanelBench.startIfAsked(model: model)
             #endif
             let quickPanel = QuickPanelController(model: model)
             _quickPanel = State(initialValue: quickPanel)

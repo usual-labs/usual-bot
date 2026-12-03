@@ -18,8 +18,8 @@
 
     /// Not SwiftUI's `.inspector`. On the Mac that's an AppKit split view: it slides at an even
     /// speed on its own curve, lays the chat out again on every frame, and froze for up to 100 ms
-    /// mid-slide. Here the chat is laid out once at its new width, and the panel slides on a curve
-    /// that starts fast and settles.
+    /// mid-slide. Here the chat takes its new width at once and is laid out once, and the panel
+    /// slides on a curve that starts fast and settles.
     private struct SidePanel<Panel: View>: ViewModifier {
         let isPresented: Bool
         @AppStorage var width: Double
@@ -48,10 +48,12 @@
                         .background { Theme.window.ignoresSafeArea() }
                         .overlay(alignment: .leading) { edge }
                         .overlay(alignment: .topTrailing) { closeButton }
-                        .transition(.move(edge: .trailing))
+                        // The animation rides on the panel's transition, not on the stack: there it
+                        // also animated the chat's width, which laid the whole conversation out
+                        // again and scrolled it back to its end on every frame of the slide.
+                        .transition(.move(edge: .trailing).animation(Self.motion))
                 }
             }
-            .animation(Self.motion, value: isPresented)
             // Combined, not set: a chat has its file panel inside its profile panel, and the
             // closed one's 0 would hide the open one's width.
             .transformPreference(OpenPanelWidth.self) { $0 = max($0, isPresented ? shownWidth : 0) }
