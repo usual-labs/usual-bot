@@ -131,9 +131,9 @@ struct WidgetTests {
 
 struct WidgetLoadingTests {
     private func step(
-        _ phase: InlineWidget.Phase, online: Bool = true, writing: Bool = false, runs: Bool = true, stale: Bool = false
+        _ phase: InlineWidget.Phase, online: Bool = true, runs: Bool = true, stale: Bool = false
     ) -> InlineWidget.LoadStep {
-        InlineWidget.loadStep(phase, runs: runs, isBeingWritten: writing, isOnline: online, isStale: stale)
+        InlineWidget.loadStep(phase, runs: runs, isOnline: online, isStale: stale)
     }
 
     @Test func aFailedOrWaitingPageLoadsWhenTheGatewayIsBack() {
@@ -153,11 +153,9 @@ struct WidgetLoadingTests {
         #expect(step(.loaded("<p>hi</p>"), stale: true) == .load)
         // Offline the page stays as it is, and is read when a later turn ends.
         #expect(step(.loaded("<p>hi</p>"), online: false, stale: true) == .keep)
-        #expect(step(.loaded("<p>hi</p>"), writing: true, stale: true) == .keep)
     }
 
-    @Test func nothingLoadsWhileTheReplyIsWrittenOrWhereWidgetsDontRun() {
-        #expect(step(.loading, writing: true) == .keep)
+    @Test func nothingLoadsWhereWidgetsDontRun() {
         #expect(step(.loading, runs: false) == .keep)
     }
 }
@@ -195,12 +193,12 @@ struct ReplacedWidgetLoadingTests {
         let shown = InlineWidget.Phase.loaded("<p>take 1</p>")
         #expect(
             InlineWidget.loadStep(
-                shown, runs: true, isBeingWritten: false, isOnline: true, isStale: true, isReplaced: true) == .keep)
+                shown, runs: true, isOnline: true, isStale: true, isReplaced: true) == .keep)
         #expect(
-            InlineWidget.loadStep(.loading, runs: true, isBeingWritten: false, isOnline: true, isReplaced: true)
+            InlineWidget.loadStep(.loading, runs: true, isOnline: true, isReplaced: true)
                 == .replaced)
         #expect(
-            InlineWidget.loadStep(.offline, runs: true, isBeingWritten: false, isOnline: false, isReplaced: true)
+            InlineWidget.loadStep(.offline, runs: true, isOnline: false, isReplaced: true)
                 == .replaced)
     }
 }

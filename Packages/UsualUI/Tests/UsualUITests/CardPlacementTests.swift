@@ -65,12 +65,12 @@ struct CardPlacementTests {
         var items = items([0, 1, 2, 3])
         items[1].content = .activity([])
         items[3].content = .activity([])
-        let hidden = TranscriptView.joins(items, at: 2, dates: [:], showingTools: false, draftBelow: true)
-        #expect(hidden.above && hidden.below)
-        #expect(TranscriptView.joins(items, at: 0, dates: [:], showingTools: false, draftBelow: false).below)
-        let shown = TranscriptView.joins(items, at: 2, dates: [:], showingTools: true, draftBelow: true)
+        let hidden = TranscriptView.joins(items, at: 2, dates: [:], showingTools: false)
+        #expect(hidden.above && !hidden.below)
+        #expect(TranscriptView.joins(items, at: 0, dates: [:], showingTools: false).below)
+        let shown = TranscriptView.joins(items, at: 2, dates: [:], showingTools: true)
         #expect(!shown.above && !shown.below)
         // A date above the second reply still parts them.
-        #expect(!TranscriptView.joins(items, at: 2, dates: [2: "Today"], showingTools: false, draftBelow: false).above)
+        #expect(!TranscriptView.joins(items, at: 2, dates: [2: "Today"], showingTools: false).above)
     }
 }

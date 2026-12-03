@@ -227,15 +227,9 @@ enum MarkdownBlock: Equatable {
 /// Renders a Markdown reply, block by block.
 struct MarkdownView: View {
     let blocks: [MarkdownBlock]
-    /// Its widgets wait for it to finish: their pages may still be being written too.
-    private let isBeingWritten: Bool
     @Environment(\.messageTextSize) private var messageSize
 
-    /// A reply still being written changes with each word, so it isn't remembered.
-    init(_ markdown: String, isBeingWritten: Bool = false) {
-        blocks = isBeingWritten ? MarkdownBlock.parse(markdown) : MarkdownBlock.blocks(of: markdown)
-        self.isBeingWritten = isBeingWritten
-    }
+    init(_ markdown: String) { blocks = MarkdownBlock.blocks(of: markdown) }
 
     var body: some View {
         // As wide as its text, for a bubble around it.
@@ -370,7 +364,7 @@ struct MarkdownView: View {
             MarkdownTableView(table: table) { styled($0, weight: $1) }
                 .tint(Theme.link)
         case .widget(let directive):
-            InlineWidget(directive: directive, isBeingWritten: isBeingWritten)
+            InlineWidget(directive: directive)
         }
     }
 

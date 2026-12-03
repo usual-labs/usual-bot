@@ -151,8 +151,6 @@ struct BotExchangeLine: View {
     let items: [TranscriptItem]
     let agentName: String
     let running: Bool
-    /// The reply being written, shown inside while it runs.
-    var draft = ""
     /// Opens the line: a search found something in it.
     var reveals = false
     @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
@@ -171,9 +169,6 @@ struct BotExchangeLine: View {
             }
             ForEach(items[exchange.items].dropFirst().filter { showsTools || !$0.isToolActivity }) { item in
                 ItemView(item: item, agentName: agentName)
-            }
-            if running, !draft.isEmpty {
-                AgentBubble { MarkdownView(draft, isBeingWritten: true) }
             }
         }
     }

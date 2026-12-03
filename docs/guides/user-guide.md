@@ -151,9 +151,9 @@ These need the gateway: offline, they're greyed out and say why.
 
 Type in the message box and press Return to send (Shift-Return for a new line). On the Mac you
 can just start typing: after you click a Bot in the sidebar or somewhere in the chat, typing goes
-into the message box. On Mac, Settings can change sending to ⌘Return, leaving Return for new lines. Replies stream in
-as the Bot writes them (turn off **Show replies as they're written** in Settings › General to see
-each message only once it's finished, with "Writing…" meanwhile), with Markdown, code blocks you can copy, and tables. While the Bot uses
+into the message box. On Mac, Settings can change sending to ⌘Return, leaving Return for new lines. A reply shows
+whole once the Bot has written it, with "Typing…" under the last message meanwhile, and has
+Markdown, code blocks you can copy, and tables. While the Bot uses
 tools, one line such as "Forge edited a file and ran a command" sums them up; click it to see each
 step. Turn off **Show what Bots do with tools** in Settings › General for a plainer chat: those
 lines, to-do lists, helpers and finished background commands go, and only messages, Bots talking

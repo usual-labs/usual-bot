@@ -92,7 +92,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   everything else. Change the spacing and compare a reply before and after.
 - **`MessageText` sizes itself with a second layout manager on the same text storage.** Measuring
   with the shown one would rewrap the view SwiftUI is drawing. Widths are cached until the text
-  changes; a streaming reply measures again on each change. It compares `MessageTextContent`, not
+  changes. It compares `MessageTextContent`, not
   the attributed string: colours are made fresh each build, so comparing strings would reset the
   text, and the selection with it, on every update.
 - **A text view's selection is the conversation's selection.** `SelectableTextView` clears its

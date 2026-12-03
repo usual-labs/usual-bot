@@ -15,7 +15,6 @@ struct TranscriptView: View, @MainActor Equatable {
     @State private var target: Int?
     /// The message the chat was marked unread from on this device, gone back to on opening it.
     @State private var returnJump: MessageJump?
-    @AppStorage(AppPreferences.streamRepliesKey) private var streamsReplies = true
     @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
 
     var body: some View {
@@ -87,8 +86,6 @@ struct TranscriptView: View, @MainActor Equatable {
     private var exchanges: [BotExchange] { BotExchange.all(in: items) }
     /// The turn running now is one for another Bot: what it does shows inside its folded line.
     private var runsForABot: Bool { thread.state.isRunning && thread.turnIsForABot }
-    /// The reply being written, as far as the chat shows it.
-    private var draft: String { streamsReplies ? thread.state.draft : "" }
     private var cardsIndex: Int { Self.cardsIndex(in: items, after: cardsAfter) }
 
     /// A part of the transcript: an item, an exchange with another Bot folded into one line, the
@@ -154,7 +151,6 @@ struct TranscriptView: View, @MainActor Equatable {
         let running = runsForABot && exchange.items.upperBound == items.count
         BotExchangeLine(
             exchange: exchange, items: items, agentName: agentName, running: running,
-            draft: running ? draft : "",
             reveals: target.map { id in items[exchange.items].contains { $0.id == id } } == true
         )
         .transition(.settle)
@@ -168,20 +164,20 @@ struct TranscriptView: View, @MainActor Equatable {
         if let date = dates[item.id] { DateLabel(text: date) }
         let isLast = index + 1 == items.count
         let shown = Self.shown(items, at: index)
-        let joins = Self.joins(items, at: index, dates: dates, showingTools: showsTools, draftBelow: !draft.isEmpty)
+        let joins = Self.joins(items, at: index, dates: dates, showingTools: showsTools)
         ItemView(
             item: shown, agentName: agentName, joinsAbove: joins.above, joinsBelow: joins.below,
             spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
             working: isLast ? working : nil
         )
-        .transition(item.arrival(streamed: streamsReplies))
+        .transition(item.arrival)
         .accessibilityElement(children: .contain)
     }
 
     /// Whether a reply joins the replies shown either side of it: a date between them parts them,
-    /// and a hidden tool line doesn't. The last one shown joins the reply being written.
+    /// and a hidden tool line doesn't.
     nonisolated static func joins(
-        _ items: [TranscriptItem], at index: Int, dates: [Int: String], showingTools: Bool, draftBelow: Bool
+        _ items: [TranscriptItem], at index: Int, dates: [Int: String], showingTools: Bool
     ) -> (above: Bool, below: Bool) {
         guard items[index].isReply else { return (false, false) }
         func shown(_ item: TranscriptItem) -> Bool { showingTools || !item.isToolActivity }
@@ -189,22 +185,13 @@ struct TranscriptView: View, @MainActor Equatable {
         let below = items[(index + 1)...].first(where: shown)
         return (
             above?.isReply == true && dates[items[index].id] == nil,
-            below.map { $0.isReply && dates[$0.id] == nil } ?? draftBelow
+            below.map { $0.isReply && dates[$0.id] == nil } ?? false
         )
     }
 
-    /// The reply being written and what the turn is doing, after the newest message.
+    /// What the turn is doing, after the newest message. A reply shows whole when it's done.
     @ViewBuilder private var live: some View {
-        if runsForABot {
-            // Shown in the exchange's line.
-        } else if !draft.isEmpty {
-            // Becomes a transcript item when it ends, so it leaves without a fade.
-            AgentBubble(joinsAbove: items.last?.isReply == true) {
-                MarkdownView(draft, isBeingWritten: true)
-            }
-            .joined(items.last?.isReply == true)
-            .transition(.asymmetric(insertion: .settle, removal: .identity))
-        }
+        // A turn for another Bot shows in the exchange's line.
         if !runsForABot {
             if showsTools { LiveCards(live: thread.state.live) }
             // With tools hidden, the activity line that would say what's happening isn't shown.
@@ -216,11 +203,11 @@ struct TranscriptView: View, @MainActor Equatable {
 
     /// What the agent is doing, shown in one row: the newest tool line, or a row of its own after
     /// the rest. One row that changes its words, so the chat doesn't grow a row and lose it again
-    /// with each tool. `nil` while a reply is shown being written, or while the agent waits for you.
+    /// with each tool. `nil` while the agent waits for you.
     private var working: WorkingRow.Words? {
         // A card with nothing after it is what the agent waits for, so it isn't thinking. Once you
         // write after the card, the agent is working on that.
-        guard draft.isEmpty, thread.state.isRunning, !hasCards || cardsIndex < items.count else { return nil }
+        guard thread.state.isRunning, !hasCards || cardsIndex < items.count else { return nil }
         return WorkingRow.words(for: thread.state)
     }
 
@@ -269,7 +256,7 @@ struct TranscriptView: View, @MainActor Equatable {
     /// Changes when something arrives at the end of the conversation.
     private var arrival: [Int] {
         [
-            thread.state.items.count, draft.isEmpty ? 0 : 1, thread.state.isRunning ? 1 : 0,
+            thread.state.items.count, thread.state.isRunning ? 1 : 0,
             thread.vaultPrompts.count, thread.approvals.count, thread.questions.count, thread.secrets.count,
             thread.connection == nil ? 0 : 1,
             thread.state.live.todos.isEmpty ? 0 : 1, thread.state.live.helpers.isEmpty ? 0 : 1,
@@ -324,12 +311,11 @@ extension TranscriptItem {
         if case .user = content { true } else { false }
     }
 
-    /// How the item comes in. A streamed reply was on screen as a draft, so it swaps in without
-    /// a move.
-    fileprivate func arrival(streamed: Bool) -> AnyTransition {
+    /// How the item comes in.
+    fileprivate var arrival: AnyTransition {
         switch content {
         case .user: .rise
-        case .assistant: streamed ? .identity : .settle
+        case .assistant: .settle
         // The running turn's lines, kept where they were.
         case .progress: .identity
         default: .settle

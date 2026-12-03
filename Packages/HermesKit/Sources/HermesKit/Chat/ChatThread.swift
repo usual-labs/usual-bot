@@ -474,6 +474,18 @@ public final class ChatThread {
         BotExchange.last(in: state.items).map { $0.items.lowerBound >= (elsewhereTurnStart ?? 0) } ?? false
     }
 
+    /// A reply's words, which the app shows whole when the reply ends, not as they stream: they
+    /// change the state without telling the views, so a reply doesn't lay the chat out again a few
+    /// words at a time, here and in every chat kept behind it. The views hear only of what they
+    /// show: the turn's thinking line giving way, or words starting (`TurnStatus`). Calls read the
+    /// words as they come by polling `state.draft`.
+    private func applyUnseen(_ event: GatewayEvent) {
+        let live = _state.live
+        let started = !_state.draft.isEmpty
+        _state.apply(event)
+        if _state.live != live || started == _state.draft.isEmpty { withMutation(keyPath: \.state) {} }
+    }
+
     func apply(_ event: GatewayEvent) {
         if let seq = event.seq {
             lastSeq = max(lastSeq, seq)
@@ -533,7 +545,11 @@ public final class ChatThread {
         let itemsBefore = state.items.count
         // A reply to another Bot goes back to it; that Bot's report to you is the news.
         let forABot = turnIsForABot
-        state.apply(event)
+        if event.type == "message.delta" {
+            applyUnseen(event)
+        } else {
+            state.apply(event)
+        }
         if event.type == "message.complete", wasRunning, !isVisible, !forABot,
             let reply = state.items[min(itemsBefore, state.items.count)...].last(where: \.isReply)
         {

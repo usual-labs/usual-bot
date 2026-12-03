@@ -136,8 +136,8 @@ struct WorkingRow: View {
         .zoomedFrame(minHeight: 28)
     }
 
-    /// Shown while a reply is written out of sight, with streaming turned off in Settings.
-    nonisolated static var writing: String { String(localized: "Writing…") }
+    /// Shown while the reply's words come in: the reply itself shows whole when it's done.
+    nonisolated static var typing: String { String(localized: "Typing…") }
 
     nonisolated static func text(for state: ThreadState) -> String { words(for: state).text }
 
@@ -145,7 +145,7 @@ struct WorkingRow: View {
     /// agent's reasoning first, then the kind of tool running, then the face and verb Hermes
     /// picked for this model call.
     nonisolated static func words(for state: ThreadState) -> Words {
-        if !state.draft.isEmpty { return Words(text: writing) }
+        if !state.draft.isEmpty { return Words(text: typing) }
         if let said = state.live.status ?? state.live.thought { return Words(text: said) }
         if case .activity(let steps) = state.items.last?.content,
             let step = steps.last(where: { $0.state == .running })

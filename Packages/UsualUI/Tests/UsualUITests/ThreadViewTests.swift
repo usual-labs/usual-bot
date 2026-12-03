@@ -308,12 +308,12 @@ struct RoutineStatusTests {
 }
 
 struct WorkingRowTests {
-    @Test func aReplyWrittenOutOfSightSaysSo() {
+    @Test func aReplyComingInSaysItsBeingTyped() {
         var state = ThreadState()
         state.sendLocally("Hi")
         #expect(WorkingRow.text(for: state) == "Thinking…")
         state.apply(GatewayEvent(type: "message.delta", sessionID: "s1", seq: nil, payload: ["text": "Hel"]))
-        #expect(WorkingRow.text(for: state) == "Writing…")
+        #expect(WorkingRow.text(for: state) == "Typing…")
     }
 
     private func event(_ type: String, _ payload: JSONValue) -> GatewayEvent {

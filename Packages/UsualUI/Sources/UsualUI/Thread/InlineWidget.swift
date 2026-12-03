@@ -14,8 +14,6 @@ extension EnvironmentValues {
 /// width is the page's first measured width.
 struct InlineWidget: View {
     let directive: WidgetDirective
-    /// The reply is still being written, so the page may be too.
-    var isBeingWritten = false
 
     @Environment(\.media) private var store
     @Environment(\.mediaProfile) private var profile
@@ -69,10 +67,9 @@ struct InlineWidget: View {
     /// `isReplaced`: a later message shows the same file (`WidgetSuccession`). A page already read
     /// keeps what it shows, and one not read says so instead of showing the later one.
     static func loadStep(
-        _ phase: Phase, runs: Bool, isBeingWritten: Bool, isOnline: Bool, isStale: Bool = false,
-        isReplaced: Bool = false
+        _ phase: Phase, runs: Bool, isOnline: Bool, isStale: Bool = false, isReplaced: Bool = false
     ) -> LoadStep {
-        guard runs, !isBeingWritten else { return .keep }
+        guard runs else { return .keep }
         if case .loaded = phase { return isStale && isOnline && !isReplaced ? .load : .keep }
         if isReplaced { return .replaced }
         return isOnline ? .load : .waitForGateway
@@ -117,12 +114,12 @@ struct InlineWidget: View {
         // when it's back; the chat's turns are too, as its agent may have rewritten the page.
         .task(
             id: LoadKey(
-                file: directive.file, profile: profile, isBeingWritten: isBeingWritten, isOnline: isOnline,
+                file: directive.file, profile: profile, isOnline: isOnline,
                 attempt: attempt, turn: chat?.turnsEnded, isRunning: isRunning, isReplaced: isReplaced)
         ) {
             let turn = chat?.turnsEnded
             switch Self.loadStep(
-                phase, runs: runs, isBeingWritten: isBeingWritten, isOnline: isOnline,
+                phase, runs: runs, isOnline: isOnline,
                 isStale: isRunning && readAfterTurn != turn, isReplaced: isReplaced)
             {
             case .load:
@@ -230,7 +227,6 @@ struct InlineWidget: View {
     private struct LoadKey: Equatable {
         let file: String
         let profile: String?
-        let isBeingWritten: Bool
         let isOnline: Bool
         let attempt: Int
         let turn: Int?

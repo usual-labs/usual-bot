@@ -347,7 +347,6 @@ private struct QuickAnswer: View {
     let contact: Contact
     let start: Int
     let agents: [Contact.ID: Contact]
-    @AppStorage(AppPreferences.streamRepliesKey) private var streamsReplies = true
     @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
 
     var body: some View {
@@ -370,7 +369,7 @@ private struct QuickAnswer: View {
 
     @ViewBuilder private func chatAnswer(_ thread: ChatThread) -> some View {
         let items = thread.state.items
-        // Another Bot's exchange folds here as in the chat, its reply being written inside it.
+        // Another Bot's exchange folds here as in the chat, what it does inside it.
         let forABot = thread.state.isRunning && thread.turnIsForABot
         let rows = TranscriptView.rows(
             of: items, cardsAt: items.count, from: min(start, items.count), folding: BotExchange.all(in: items),
@@ -384,8 +383,7 @@ private struct QuickAnswer: View {
             case .exchange(let exchange, _):
                 let running = forABot && exchange.items.upperBound == items.count
                 BotExchangeLine(
-                    exchange: exchange, items: items, agentName: contact.name, running: running,
-                    draft: running && streamsReplies ? thread.state.draft : "")
+                    exchange: exchange, items: items, agentName: contact.name, running: running)
             case .live, .cards:
                 EmptyView()
             }
@@ -393,8 +391,6 @@ private struct QuickAnswer: View {
         .environment(\.waitingAsks, thread.waitingAsks)
         if forABot {
             // Shown in the exchange's line.
-        } else if streamsReplies, !thread.state.draft.isEmpty {
-            AgentBubble { MarkdownView(thread.state.draft, isBeingWritten: true) }
         } else if thread.state.isRunning, thread.approvals.isEmpty, thread.questions.isEmpty, thread.secrets.isEmpty,
             thread.vaultPrompts.isEmpty, thread.connection == nil
         {
