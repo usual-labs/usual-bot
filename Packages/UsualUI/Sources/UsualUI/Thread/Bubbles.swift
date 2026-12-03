@@ -164,11 +164,12 @@ struct WorkingRow: View {
 struct ShimmerText: View {
     let text: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.motionPaused) private var motionPaused
 
     private static let period = 1.6
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || motionPaused)) { context in
             // The band starts and ends off the text, so the words rest between passes.
             let band = Self.band(at: context.date.timeIntervalSinceReferenceDate)
             Text(text)

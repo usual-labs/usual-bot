@@ -51,6 +51,7 @@ private struct PreferencesStyle: ViewModifier {
             // The pointing hand over buttons that pick no style; the rest wrap theirs in
             // `.clickable(_:)`.
             .buttonStyle(.clickable(.automatic))
+            .modifier(OutOfSightMotion())
     }
 
     /// On iPhone the in-app setting picks the size at the default text size, and Dynamic Type

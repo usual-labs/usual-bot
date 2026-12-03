@@ -89,9 +89,10 @@ struct StatusDot: View {
 /// A working agent squashes and stretches gently, wherever its avatar shows.
 private struct Breathing: ViewModifier {
     let isActive: Bool
+    @Environment(\.motionPaused) private var motionPaused
 
     func body(content: Content) -> some View {
-        if isActive {
+        if isActive, !motionPaused {
             // Keyframes, not a phase animator: a phase animator changes phase inside an animated
             // transaction, which also animates the avatar's position. A chat that opens with its
             // agent at work would show the avatar sliding down from the top of the transcript.

@@ -88,6 +88,7 @@ extension View {
             .accessibilityHidden(hidden)
             .zIndex(hidden ? 0 : 1)
             .environment(\.conversationShown, !hidden)
+            .transformEnvironment(\.motionPaused) { if hidden { $0 = true } }
             // A new closure on every update of the pane: a hidden chat would redraw for nothing.
             .transformEnvironment(\.showConversationDetails) { if hidden { $0 = nil } }
     }
