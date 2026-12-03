@@ -34,6 +34,11 @@ team="${DEVELOPMENT_TEAM:?Set DEVELOPMENT_TEAM to your team ID.}"
 # The bundle ID App Store Connect knows the app by.
 prefix="${BUNDLE_ID_PREFIX:-labs.usual}"
 version=$(sed -n 's/^MARKETING_VERSION = //p' Config/Shared.xcconfig)
+# After a release, main moves on to the next version, so a released number names only what shipped.
+released=$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || true)
+if [ -n "$released" ] && [ "$released" != "$(git rev-parse HEAD)" ]; then
+    echo "Warning: $version is already released (v$version), and this is a later commit. Set MARKETING_VERSION in Config/Shared.xcconfig to the next version." >&2
+fi
 # TestFlight wants a larger build number on every upload; the time gives one.
 build=$(date -u +%Y%m%d%H%M)
 out=build/TestFlight

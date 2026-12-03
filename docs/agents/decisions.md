@@ -555,6 +555,15 @@ read at Hermes `2bd378ed1b`.
   0.3.0. The entitlements say "development" and exporting for
   TestFlight makes them production, so the app reads which service it's on from its own profile
   (`PushRelay.appleEnvironment`) instead of a build setting that could disagree.
+- **Versions are SemVer and change by hand; build numbers are the upload time.** The version names
+  what `main` is working towards: a release tags it, and main moves to the next minor straight
+  after, so nightlies never carry a released number. Apple wants builds to rise on every upload,
+  and on the Mac across versions too; the UTC time does both. CalVer was passed over: there's no
+  App Store schedule for it to describe. Each upload is tagged `testflight/<build>`. The tag tells
+  the next upload what's new, wherever it runs, which a ref on one Mac didn't. What to Test is the
+  pull requests' changelog headlines (`scripts/changelog.sh --what-to-test`), not someone's summary,
+  so it's the same whoever uploads. Pull requests without an entry, such as Dependabot's, are left
+  out. Decided 2026-12-04.
 - **TestFlight builds learn about newer ones from App Store Connect, through `bot.usual.dev`.** An
   app can't ask TestFlight, and builds upload nightly, so a hand-published version file would lag or
   name builds still processing. The Worker (`Services/updates`) asks App Store Connect with an API
