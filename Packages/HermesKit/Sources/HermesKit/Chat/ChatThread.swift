@@ -64,6 +64,9 @@ public final class ChatThread {
     /// This Bot's messages to other Bots here that Hermes says are still unanswered; `nil` until
     /// it has said (`loadBotDeliveries()`).
     public internal(set) var botDeliveries: [BotDelivery]?
+    /// The messages to other Bots this chat had sent when `botDeliveries` was asked for. One sent
+    /// since can't be on that list yet, so it waits by the clock until the next read.
+    var botDeliveriesChecked: Set<String> = []
     /// Messages waiting for the running reply to end, in the order they'll go, then any held on
     /// this device (`ChatThread+Queue.swift`).
     public internal(set) var queue: [QueuedMessage] = []
@@ -492,7 +495,7 @@ public final class ChatThread {
             adoptGoalTurns(from: event.payload)
             showTurnElsewhere(from: event.payload)
             adoptQueue(from: event.payload)
-            notePromptCache(event.payload["usage"]?["cache_warm_until"])
+            notePromptCache(in: event.payload)
             return
         }
         if event.type == "session.control.update" {
@@ -514,10 +517,10 @@ public final class ChatThread {
         }
         turnTiming.observe(event, chat: contactID, runningHere: state.isRunning)
         if event.type == "message.complete", let usage = ChatUsage(event.payload["usage"]) { self.usage = usage }
-        if event.type == "message.complete" { notePromptCache(event.payload["usage"]?["cache_warm_until"]) }
+        if event.type == "message.complete" { notePromptCache(in: event.payload) }
         if event.type == "session.usage" {
             // Between replies too: Hermes's cache keep-alives say so, and so does a switch that empties it.
-            notePromptCache(event.payload["prompt_cache_warm_until"])
+            notePromptCache(in: event.payload)
             return
         }
         // Sending from here marks the turn running before the gateway says it started. A turn

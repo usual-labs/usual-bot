@@ -191,6 +191,20 @@ struct BotTalkTests {
         #expect(BotAsk.waiting(in: items, now: now) == ["a2", "a3"])
     }
 
+    @Test func aMessageSentAfterHermesListWasReadWaitsByTheClock() {
+        let now = Date()
+        let older = TranscriptItem(
+            id: 1,
+            content: .botAsk(BotAsk(id: "a1", to: ["forge"], message: "Build it", wantsReply: true, state: .done)),
+            date: now.addingTimeInterval(-120))
+        let newer = TranscriptItem(
+            id: 2,
+            content: .botAsk(BotAsk(id: "a2", to: ["forge"], message: "Ship it", wantsReply: true, state: .done)),
+            date: now.addingTimeInterval(-5))
+        // The list was read before a2 was sent, and came back empty: a1 is answered, a2 can't be in it yet.
+        #expect(BotAsk.waiting(in: [older, newer], now: now, deliveries: [], checked: ["a1"]) == ["a2"])
+    }
+
     @Test func aDeliveryRowThatFailedIsNotWaiting() {
         #expect(BotDelivery(["target": "forge", "state": "failed", "preview": "x"]) == nil)
         let row = BotDelivery(["target": "Forge", "target_handle": "forge", "state": "working", "preview": "x"])

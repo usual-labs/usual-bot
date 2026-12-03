@@ -57,6 +57,18 @@ public struct PromptCache: Equatable, Sendable {
         guard case .number(let seconds) = value, seconds >= 0 else { return nil }
         warmUntil = Date(timeIntervalSince1970: seconds)
     }
+
+    /// The cache's time left wherever Hermes put it in `payload`: a live agent's usage says
+    /// `cache_warm_until`, while a chat with no agent since a restart answers from the store, and
+    /// the keep-alive frames say, `prompt_cache_warm_until`. Hermes reads both names itself.
+    static func reported(in payload: JSONValue?) -> PromptCache? {
+        for container in [payload?["usage"], payload] {
+            for key in ["cache_warm_until", "prompt_cache_warm_until"] {
+                if let cache = PromptCache(container?[key]) { return cache }
+            }
+        }
+        return nil
+    }
 }
 
 extension ChatThread {
@@ -67,12 +79,12 @@ extension ChatThread {
             let usage = ChatUsage(result)
         else { return }
         self.usage = usage
-        notePromptCache(result["cache_warm_until"])
+        notePromptCache(in: ["usage": result])
     }
 
     /// A report that leaves the field out keeps what's known.
-    func notePromptCache(_ value: JSONValue?) {
-        if let cache = PromptCache(value) { promptCache = cache }
+    func notePromptCache(in payload: JSONValue?) {
+        if let cache = PromptCache.reported(in: payload) { promptCache = cache }
     }
 
     /// Compression works between replies, one at a time.

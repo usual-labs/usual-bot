@@ -55,13 +55,21 @@ extension ChatThread {
     /// without the method (Hermes before 0.23.3, or the dashboard) leaves it unknown, and the
     /// chat goes on guessing from its history (`BotAsk.waiting`).
     public func loadBotDeliveries() async {
+        let sent = Set(
+            state.items.compactMap { item -> String? in
+                if case .botAsk(let ask) = item.content { return ask.id }
+                return nil
+            })
         guard let channel = channel(),
             let result = try? await channel.call("bot_delivery.list", params: ["profile": .string(contactID)]),
             case .array(let rows) = result["deliveries"]
         else { return }
         botDeliveries = rows.compactMap(BotDelivery.init)
+        botDeliveriesChecked = sent
     }
 
     /// The messages to other Bots in this chat still waiting for an answer.
-    public var waitingAsks: Set<String> { BotAsk.waiting(in: state.items, deliveries: botDeliveries) }
+    public var waitingAsks: Set<String> {
+        BotAsk.waiting(in: state.items, deliveries: botDeliveries, checked: botDeliveriesChecked)
+    }
 }

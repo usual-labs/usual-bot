@@ -209,16 +209,20 @@ extension BotAsk {
     /// is matched to the earliest message waiting on that Bot, or on anyone. With what Hermes says
     /// is still unanswered (`deliveries`), a message to a Bot on this gateway waits exactly while
     /// Hermes lists it, however long that is; one to another gateway's Bot still waits at most
-    /// `answerWindow`.
+    /// `answerWindow`. `checked`: the messages already sent when `deliveries` was read; one sent
+    /// since can't be on it yet, so it waits by the clock. `nil` takes every message as checked.
     public static func waiting(
-        in items: [TranscriptItem], now: Date = .now, deliveries: [BotDelivery]? = nil
+        in items: [TranscriptItem], now: Date = .now, deliveries: [BotDelivery]? = nil,
+        checked: Set<String>? = nil
     ) -> Set<String> {
         // `listed`: Hermes's list says whether it waits, rather than its age.
         var open: [(ask: BotAsk, listed: Bool)] = []
         for item in items {
             switch item.content {
             case .botAsk(let ask) where ask.wantsReply && ask.state != .failed:
-                let listed = deliveries != nil && !ask.to.allSatisfy(BotDelivery.isRemote)
+                let listed =
+                    deliveries != nil && !ask.to.allSatisfy(BotDelivery.isRemote)
+                    && checked?.contains(ask.id) != false
                 if !listed, let date = item.date, now.timeIntervalSince(date) > answerWindow { continue }
                 open.append((ask, listed))
             case .botAnswer(let answers):
