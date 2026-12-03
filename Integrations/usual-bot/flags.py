@@ -237,7 +237,10 @@ def sync() -> bool:
     from hermes_cli.config import get_config_path, read_user_config_raw
     from hermes_cli.config_backend import write_config_key
     from hermes_constants import get_hermes_home
-    from tools.browser_session_cloud import browser_section
+    try:
+        from browser.session_cloud import browser_section
+    except ImportError:  # Hermes before 0.23.6. Later ones alias it until 0.27 at the earliest.
+        from tools.browser_session_cloud import browser_section
 
     home = Path(get_hermes_home())
     want = wanted(browser_section())

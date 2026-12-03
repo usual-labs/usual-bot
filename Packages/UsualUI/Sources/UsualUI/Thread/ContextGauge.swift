@@ -44,6 +44,7 @@ struct ContextGauge: View {
                 Spacer(minLength: 4)
                 if !thread.isCompressing { compressButton }
             }
+            if let cache = thread.promptCache { PromptCacheLine(cache: cache) }
         }
         .accessibilityElement(children: .contain)
     }
@@ -163,5 +164,33 @@ struct ThinkingControl: View {
         guard let draft else { return }
         let level = Self.levels[min(max(Int(draft.rounded()), 0), Self.levels.count - 1)]
         if level != model.reasoning { thread.setReasoning(level) }
+    }
+}
+
+/// Whether the provider still has the chat cached, so the next message reads it cheaply, counting
+/// down to when it goes cold.
+struct PromptCacheLine: View {
+    let cache: PromptCache
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { timeline in
+            Label {
+                Text(Self.words(cache, at: timeline.date))
+            } icon: {
+                Image(systemName: cache.isWarm(at: timeline.date) ? "bolt.fill" : "snowflake")
+            }
+            .zoomedFont(.caption)
+            .foregroundStyle(Theme.secondaryInk)
+            .help("While the prompt is cached, the next message costs less and starts sooner")
+        }
+    }
+
+    nonisolated static func words(_ cache: PromptCache, at now: Date) -> String {
+        guard cache.isWarm(at: now) else {
+            return String(localized: "Prompt cache cold: the next message costs full price")
+        }
+        let minutes = Int(cache.warmUntil.timeIntervalSince(now) / 60)
+        if minutes < 1 { return String(localized: "Prompt cached for under a minute more") }
+        return String(localized: "Prompt cached for \(minutes) more min")
     }
 }

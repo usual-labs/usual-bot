@@ -8,6 +8,26 @@ extension AppModel {
         let names = Dictionary(contacts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let visible = visibleContactID
         Task { await push.report(visible: visible, names: names) }
+        reportActivity()
+    }
+
+    /// Tells Hermes itself whether you're at this Mac, for the chat on screen (`client.activity`),
+    /// so its own notifications and other plugins can stay quiet too. Repeats with every roster
+    /// read, as the push report does; an unfocused window reports no chat. Only the Mac: an
+    /// iPhone showing the app is in your hand, and the push plugin already knows which chat is open.
+    func reportActivity() {
+        #if os(macOS)
+            guard reportsActivity, let channel else { return }
+            let session = isFocused ? visibleContactID.flatMap { threads[$0]?.sessionID } : nil
+            let sessions: [JSONValue] = session.map { [.string($0)] } ?? []
+            // Saying "none" again changes nothing.
+            guard !sessions.isEmpty || lastActivityHadSessions else { return }
+            lastActivityHadSessions = !sessions.isEmpty
+            let report: JSONValue = [
+                "sessions": .array(sessions), "idle_seconds": .number(UserIdle.seconds), "basis": "system",
+            ]
+            Task { _ = try? await channel.call("client.activity", params: report) }
+        #endif
     }
 
     /// Whether you're at the app, on any of its surfaces. The chat on screen doesn't notify while

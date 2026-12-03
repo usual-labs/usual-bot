@@ -15,9 +15,10 @@ enum BotChat {
         /// The stored session's ID, which plugins' hooks see: the canonical protocol's
         /// `stored_session_id`, the same as its live one, or the legacy dialect's `session_key`.
         var storedID: String? = nil
-        let history: [HistoryMessage]
+        var history: [HistoryMessage]
         let running: Bool
-        /// The history was too long for the gateway to send, so only new messages show.
+        /// The history was too long for the gateway to send, so only its newest messages
+        /// (`newestMessages`), or only new ones, show.
         let historyOmitted: Bool
         /// The turn still running when the app attached, if any.
         var inflight: InflightTurn? = nil
@@ -67,7 +68,30 @@ enum BotChat {
             result = try await channel.call("session.resume", params: params)
             omitted = true
         }
-        return try opened(from: result, omitted: omitted)
+        var opened = try opened(from: result, omitted: omitted)
+        if opened.historyOmitted, opened.history.isEmpty,
+            let newest = await newestMessages(profile: profile, sessionID: opened.sessionID, on: channel)
+        {
+            opened.history = newest
+        }
+        return opened
+    }
+
+    /// The newest messages of a chat too long to attach with its history, read without attaching
+    /// (`session.transcript`, Hermes 0.23.1 and later), so it shows those rather than nothing. `nil`
+    /// from a gateway without it.
+    static func newestMessages(
+        profile: String, sessionID: String, on channel: JSONRPCChannel
+    ) async -> [HistoryMessage]? {
+        let params: JSONValue = [
+            "profile": .string(profile), "session_id": .string(sessionID), "order": "latest", "limit": .number(200),
+        ]
+        guard let result = try? await channel.call("session.transcript", params: params),
+            case .array(let rows) = result["rows"]
+        else { return nil }
+        // Only messages: a compaction row is a summary written for the session picker.
+        let messages = rows.filter { ($0["row_kind"]?.stringValue ?? "message") == "message" }
+        return try? JSONValue.array(messages).decode([HistoryMessage].self)
     }
 
     /// Where a chat left off when the link dropped: its live session and the newest event it saw.

@@ -35,9 +35,15 @@ final class PushRegistration: NSObject {
     }
 
     /// A push that woke the app: a silent one from the gateway because you read a chat on another
-    /// device, so its notifications go, or a notification, whose chat loads. Answers whether it
+    /// device, so its notifications go, or because a prompt it told you about settled, or a
+    /// notification, whose chat loads. Answers whether it
     /// did anything.
     static func received(_ userInfo: [AnyHashable: Any]) async -> Bool {
+        if let settled = PushRelay.promptSettled(in: userInfo) {
+            Trace.event("push.received", "kind=settled")
+            await AgentNotifications.shared.withdraw(prompt: settled.prompt, on: settled.gateway)
+            return true
+        }
         let read = PushRelay.chatReadElsewhere(in: userInfo)
         Trace.event("push.received", read != nil ? "kind=read" : "kind=news")
         if let read {

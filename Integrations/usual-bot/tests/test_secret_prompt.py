@@ -104,6 +104,33 @@ class SecretPromptCase(unittest.TestCase):
         self.assertNotIn(TYPED, "".join(logs.output) + json.dumps(result))
         self.assertEqual(self.hooks[-1], ("resolved", "secret", "error"))
 
+    def test_typing_time_is_off_the_clock_on_either_hermes(self):
+        # Hermes 0.23.6 moved the window to `approval.human_wait`, with no alias at the old path.
+        for module in ("approval.human_wait", "tools.approval_human_wait"):
+            with self.subTest(module=module):
+                waits = []
+
+                @contextlib.contextmanager
+                def human_wait_window():
+                    waits.append("open")
+                    yield
+                    waits.append("closed")
+
+                fake = types.ModuleType(module)
+                fake.human_wait_window = human_wait_window
+                parent = types.ModuleType(module.split(".")[0])
+                with mock.patch.dict(sys.modules, {module.split(".")[0]: parent, module: fake}):
+                    self.call()
+                self.assertEqual(waits, ["open", "closed"])
+
+    def test_asks_through_hooks_at_their_new_home(self):
+        moved = types.ModuleType("approval.human_input_hooks")
+        moved.human_input_request = sys.modules["tools.human_input_hooks"].human_input_request
+        del sys.modules["tools.human_input_hooks"]
+        with mock.patch.dict(sys.modules, {"approval": types.ModuleType("approval"), "approval.human_input_hooks": moved}):
+            self.call()
+        self.assertEqual(self.hooks[0], ("request", "secret", "Token for @TradinghubBot"))
+
     def test_registered_as_a_tool(self):
         ctx = mock.Mock()
         plugin.register(ctx)

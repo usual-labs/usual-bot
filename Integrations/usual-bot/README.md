@@ -45,8 +45,11 @@ What it sends:
 - A reply or message from a Bot, and a room member's reply. What a Bot says on the way to its
   reply ("On it, looking now") notifies too, but only on the device you're using, or the one you
   used last.
-- When a Bot asks for approval, asks a question or wants the sudo password. Passwords and your
-  answers never reach the plugin.
+- When a Bot asks for approval, asks a question or wants the sudo password, and on Hermes 0.23.4
+  or later when it asks to unlock your password manager, for a one-time code or to save a login.
+  Passwords and your answers never reach the plugin. On Hermes 0.23.4 or later, once you've
+  answered, or the question times out or is withdrawn, the notification goes away on every device
+  that showed it, and devices still waiting their turn don't get it.
 
 Helpers, routines and other platforms stay quiet, and so does the reply to a prompt Hermes sends
 itself (a goal's next step), a Bot's reply to another Bot's message (it goes back to that Bot,

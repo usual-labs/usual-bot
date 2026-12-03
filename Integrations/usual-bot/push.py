@@ -6,6 +6,7 @@ Hooks only watch: anything going wrong here is logged and never touches an agent
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import logging
 import threading
@@ -13,7 +14,7 @@ import time
 from collections import OrderedDict
 from pathlib import Path
 
-from . import relay, store
+from . import prompts, relay, store
 from .plain import plain
 from .turns import asked_by_bot, asked_hidden, said
 
@@ -89,15 +90,19 @@ def _shorten(text: str) -> str:
 
 
 def deliver(
-    kind: str, title: str, preview: str, chat: str, speaker: str | None = None, interim: bool = False
+    kind: str, title: str, preview: str, chat: str, speaker: str | None = None, interim: bool = False,
+    prompt: str | None = None,
 ) -> None:
     """To the device you're using, or else the one you used last, and `LATER` seconds after to
     every other device that wants it, unless you've read that chat by then. Nothing goes while
     you're reading that chat on any device. `interim` is what a Bot says before its reply, which
     the app doesn't count as unread on its own: it reaches only that first device, and the others
-    hear just the reply.
+    hear just the reply. `prompt` is the question or approval it asks you to answer: once that's
+    answered or gone, the devices still waiting don't hear about it.
 
     Blocks for `LATER` when some devices wait: call it on a thread of its own."""
+    if prompt and prompts.settled(prompt):
+        return
     if store.is_open(chat):
         logger.info("usual-bot: push held chat=%s kind=%s: open on a device", tag(chat), kind)
         return
@@ -119,17 +124,21 @@ def deliver(
     logger.info(
         "usual-bot: push chat=%s kind=%s now=%s later=%s", tag(chat), kind, _tags(first), _tags(rest)
     )
-    _send(first, kind, title, preview, chat, interim)
+    _send(first, kind, title, preview, chat, interim, prompt)
     if not rest:
         return
     time.sleep(LATER)
-    if not (store.is_open(chat) or store.read_since(chat, since)):
-        _send(rest, kind, title, preview, chat, interim)
+    if prompt and prompts.settled(prompt):
+        logger.info("usual-bot: push skipped chat=%s later=%s: answered meanwhile", tag(chat), _tags(rest))
+    elif not (store.is_open(chat) or store.read_since(chat, since)):
+        _send(rest, kind, title, preview, chat, interim, prompt)
     else:
         logger.info("usual-bot: push skipped chat=%s later=%s: read meanwhile", tag(chat), _tags(rest))
 
 
-def _send(device_ids: list[str], kind: str, title: str, preview: str, chat: str, interim: bool) -> None:
+def _send(
+    device_ids: list[str], kind: str, title: str, preview: str, chat: str, interim: bool, prompt: str | None = None
+) -> None:
     # Read again: a device may have gone, or had clears owed, while the others waited.
     devices = store.devices()
     pushes = []
@@ -143,6 +152,8 @@ def _send(device_ids: list[str], kind: str, title: str, preview: str, chat: str,
         payload["sent_at"] = round(time.time(), 3)
         if interim:
             payload["interim"] = True
+        if prompt:
+            payload["prompt"] = prompt
         if read := _fitting(payload, chat, store.owed_clears(device_id)):
             payload["read"] = carried[device_id] = read
         pushes.append((device["relay"], relay.push(device_id, device, kind, payload, chat)))
@@ -162,6 +173,8 @@ def _send(device_ids: list[str], kind: str, title: str, preview: str, chat: str,
         if device_id in carried:
             store.paid_clears(device_id, carried[device_id])
     store.note_told(sent, chat)
+    if prompt and (late := prompts.sent(prompt, sent)):
+        _clear_prompt(late, chat, prompt)
 
 
 def _fitting(payload: dict, chat: str, owed: list[str]) -> list[str]:
@@ -194,6 +207,16 @@ def _clear(device_ids: list[str], chat: str) -> None:
         _forget_gone(relay.send(pushes, route="clear"))
 
 
+def _clear_prompt(device_ids: list[str], chat: str, prompt: str) -> None:
+    devices = store.devices()
+    pushes = [
+        (devices[key]["relay"], relay.settled(key, devices[key], chat, prompt)) for key in device_ids if key in devices
+    ]
+    if pushes:
+        logger.info("usual-bot: push settled chat=%s devices=%s", tag(chat), _tags(device_ids))
+        _forget_gone(relay.send(pushes, route="clear"))
+
+
 def send_test(device_id: str) -> str:
     """Answers the relay's verdict for that device, such as `sent`."""
     device = store.devices().get(device_id)
@@ -215,13 +238,15 @@ def _push(kind: str, title: str, preview: str, chat: str) -> None:
     threading.Thread(target=_safely, args=(deliver, kind, title, preview, chat), daemon=True).start()
 
 
-def _push_unless_hidden(kind: str, title: str, preview: str, chat: str, interim: bool = False) -> None:
+def _push_unless_hidden(
+    kind: str, title: str, preview: str, chat: str, interim: bool = False, prompt: str | None = None
+) -> None:
     """A Bot's own chat. A hidden Bot still speaks up in rooms, which aren't hidden."""
     home = _home()
 
     def deliver_unless_hidden() -> None:
         if not _is_hidden(home):
-            deliver(kind, title, preview, chat, interim=interim)
+            deliver(kind, title, preview, chat, interim=interim, prompt=prompt)
 
     threading.Thread(target=_safely, args=(deliver_unless_hidden,), daemon=True).start()
 
@@ -256,17 +281,37 @@ def on_turn_start(turn_id="", platform="", conversation_history=None, **_) -> No
             _LOUD_TURNS.popitem(last=False)
 
 
+def _internal() -> bool:
+    """Hermes's own work in the chat: a helper's (`delegate_task`) turn, or a detached fork's, such as
+    a background review or a side question. Hermes 0.23.6 runs neither through these hooks with a
+    chat's platform; this keeps them quiet if one ever does. An older Hermes can't say: not internal."""
+    # Imported by name: Hermes publishes these two, not the module.
+    try:
+        from hermes_cli.plugin_session import in_delegated_child
+
+        if in_delegated_child():
+            return True
+    except Exception:  # noqa: BLE001 - can't tell: the chat's own turn, as before
+        pass
+    try:
+        from hermes_cli.plugin_session import fork_origin
+
+        return bool(fork_origin())
+    except Exception:  # noqa: BLE001 - can't tell: the chat's own turn, as before
+        return False
+
+
 def on_interim(text="", surface="", turn_id="", **_) -> None:
     """What a Bot says before it's done, such as "On it, looking now". A turn `pre_llm_call` didn't
     see start, like a side question's fork, stays quiet."""
     with _LOUD_TURNS_LOCK:
         loud = bool(turn_id) and turn_id in _LOUD_TURNS
-    if loud:
+    if loud and not _internal():
         _notify(text, surface, interim=True)
 
 
 def on_reply(assistant_response="", platform="", conversation_history=None, **_) -> None:
-    if _is_loud(platform, conversation_history):
+    if _is_loud(platform, conversation_history) and not _internal():
         _notify(assistant_response, platform)
 
 
@@ -282,23 +327,92 @@ def _notify(response, platform: str, interim: bool = False) -> None:
         threading.Thread(target=_safely, args=(_deliver_room_reply, _profile(), text, interim), daemon=True).start()
 
 
+# A local session's launch label, as Hermes's `session_source()` says it, and the app it means.
+_SOURCE_SURFACE = {"tui": "tui", "gui": "desktop", "cli": "cli", "acp": "acp", "tool": "cli", "oneshot": "cli"}
+
+
 def _surface() -> str:
-    """The app a gateway chat's turn runs for: ``tui``, ``desktop``, ``cli`` or ``acp``."""
+    """The app a gateway chat's turn runs for: ``tui``, ``desktop``, ``cli`` or ``acp``. From Hermes's
+    public `session_source()` where it says; its private `session_surface()` covers the rest, such as
+    a session another gateway handed over, which is labelled ``local``."""
+    try:
+        from hermes_cli.plugin_session import session_source
+
+        if surface := _SOURCE_SURFACE.get(session_source()):
+            return surface
+    except Exception:  # noqa: BLE001 - a Hermes from before it
+        pass
     try:
         from hermes_cli.plugin_session import session_surface
 
         return session_surface()
-    except Exception:  # A Hermes without it: notify, as for any chat.
+    except Exception:  # A Hermes without either: notify, as for any chat.
         return "tui"
+
+
+_ASKS = {"approval": "Wants to run “{}”", "sudo": "Asks for the sudo password", "secret": "Asks for a secret"}
 
 
 def on_request(kind="", platform="", prompt="", **_) -> None:
     if platform == _GATEWAY_PLATFORM:
+        if kind in _PROMPT_KINDS and prompt_hooks():
+            return  # `on_prompt` tells you, and takes it down once it's answered.
         platform = _surface()
     if platform not in _CHAT_PLATFORMS:
         return
-    asks = {"approval": f"Wants to run “{prompt}”", "sudo": "Asks for the sudo password", "secret": "Asks for a secret"}.get(kind) or plain(prompt)
+    asks = _ASKS[kind].format(prompt) if kind in _ASKS else plain(prompt)
     _push_unless_hidden("needs_you", "{name} needs you", asks, _profile())
+
+
+# What `on_request` also hears in a gateway chat, and leaves to `on_prompt` where Hermes has it. The
+# password manager's prompts reach only `on_prompt`; a kind it doesn't know stays quiet.
+_PROMPT_KINDS = {"approval", "clarify", "sudo", "secret"}
+_VAULT_ASKS = {
+    "vault.unlock_prompt": "Asks to unlock your password manager",
+    "vault.code": "Asks for a one-time code",
+    "vault.save_login": "Asks to save a login",
+}
+
+
+def prompt_hooks() -> bool:
+    """Whether this Hermes has `on_session_prompt` (0.23.4 and later)."""
+    try:
+        return importlib.util.find_spec("gateway.session_prompt_hooks") is not None
+    except (ImportError, ValueError):  # Not inside Hermes.
+        return False
+
+
+def _asks(kind: str, params: dict) -> str | None:
+    if kind == "approval":
+        return _ASKS["approval"].format(params.get("command") or "a command")
+    if kind == "clarify":
+        # An event carries one question; a request frame, a list of them.
+        questions = params.get("questions")
+        if isinstance(questions, list):
+            words = "\n".join(str(q.get("question") or "") for q in questions if isinstance(q, dict))
+        else:
+            words = str(params.get("question") or "")
+        return plain(words) or "Has a question for you"
+    return _ASKS.get(kind) or _VAULT_ASKS.get(kind)
+
+
+def on_prompt(session_id="", kind="", prompt_id="", params=None, **_) -> None:
+    """A gateway chat waits for your answer. Runs on Hermes's own worker, in the profile that owns
+    the chat, so `_profile()` is that Bot's."""
+    asks = _asks(kind, params if isinstance(params, dict) else {})
+    if not asks or not prompt_id or _surface() not in _CHAT_PLATFORMS:
+        return
+    chat = _profile()
+    prompts.opened(prompt_id, chat)
+    _push_unless_hidden("needs_you", "{name} needs you", asks, chat, prompt=prompt_id)
+
+
+def on_prompt_settled(prompt_id="", **_) -> None:
+    """Answered, timed out or withdrawn, on any device or none: the devices told take it down."""
+    if (told := prompts.settle(prompt_id)) is not None:
+        chat, device_ids = told
+        if device_ids:
+            threading.Thread(target=_safely, args=(_clear_prompt, device_ids, chat, prompt_id), daemon=True).start()
 
 
 def on_room_activity(room_id="", member_id="", kind="", payload=None, **_) -> None:

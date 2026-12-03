@@ -41,6 +41,9 @@ final class NotificationService: UNNotificationServiceExtension {
                     content.subtitle = [name, content.subtitle].filter { !$0.isEmpty }.joined(separator: " · ")
                 }
             }
+            // What the app looks for to take it down once the prompt is answered elsewhere or times
+            // out (`AgentNotifications.withdraw`).
+            if let prompt = opened.prompt { content.userInfo["prompt"] = prompt }
             if opened.sound == false { content.sound = nil }
             // What a Bot says before its reply isn't unread on its own: the app counts the turn once.
             if opened.kind == "message", opened.interim != true, let count = Badge.added() {
@@ -115,6 +118,9 @@ private struct Sealed: Decodable {
     let interim: Bool?
     /// When the gateway sent it, in seconds since 1970 (plugin 0.14.0 and later).
     let sentAt: Double?
+    /// The prompt a "needs you" notification is about, so it can go once that's settled (plugin
+    /// 0.16.0 and later).
+    let prompt: String?
 
     static func open(_ text: String) -> Sealed? {
         guard let key = sealKey(), let data = Data(base64Encoded: text),

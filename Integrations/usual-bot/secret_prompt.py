@@ -74,6 +74,22 @@ def _capture_callback():
     return callback or getattr(skills_tool, "_secret_capture_callback", None)
 
 
+def _human_input_request():
+    try:
+        from approval.human_input_hooks import human_input_request
+    except ImportError:  # Hermes before 0.23.6. Later ones alias it until 0.27 at the earliest.
+        from tools.human_input_hooks import human_input_request
+    return human_input_request
+
+
+def _human_wait_window():
+    try:
+        from approval.human_wait import human_wait_window
+    except ImportError:  # Hermes before 0.23.6. Later ones have nothing here.
+        from tools.approval_human_wait import human_wait_window
+    return human_wait_window
+
+
 @contextlib.contextmanager
 def _waiting_for_person(prompt: str):
     """As Hermes's sudo prompt: hooks hear a person is needed (so push reaches a closed app) and how
@@ -82,13 +98,11 @@ def _waiting_for_person(prompt: str):
     with contextlib.ExitStack() as stack:
         human = None
         try:
-            from tools.human_input_hooks import human_input_request
-            human = stack.enter_context(human_input_request("secret", prompt=prompt))
+            human = stack.enter_context(_human_input_request()("secret", prompt=prompt))
         except Exception:  # noqa: BLE001 - another Hermes layout
             pass
         try:
-            from tools.approval_human_wait import human_wait_window
-            stack.enter_context(human_wait_window())
+            stack.enter_context(_human_wait_window()())
         except Exception:  # noqa: BLE001 - another Hermes layout
             pass
 

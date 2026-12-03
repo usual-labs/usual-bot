@@ -580,7 +580,10 @@ public struct ThreadState: Equatable, Sendable, Codable {
             items[index].content = .botAsk(ask)
             return
         }
+        var questionTimedOut = false
         withStep(payload) { step in
+            // The Webapp's `clarify.settled` doesn't say why, but the question's own result does.
+            questionTimedOut = step.name == "clarify" && payload["result"]?["outcome"]?.stringValue == "timed_out"
             let failed = Self.failed(payload["result"])
             step.state = failed ? .failed : .done
             step.summary = payload["summary"]?.stringValue?.nonBlank
@@ -589,6 +592,15 @@ public struct ThreadState: Equatable, Sendable, Codable {
             if !failed { step.readSpeech(args: payload["args"], result: payload["result"]) }
             step.readCommand(args: payload["args"], result: payload["result"])
         }
+        if questionTimedOut { addQuestionTimedOut() }
+    }
+
+    static let questionTimedOut = String(
+        localized: "Nobody answered the question in time, so the Bot went on without it.")
+
+    /// Once, whether the withdrawn card (legacy dialect) or the question's result said it first.
+    mutating func addQuestionTimedOut() {
+        if items.last?.content != .notice(Self.questionTimedOut) { addNotice(Self.questionTimedOut) }
     }
 
     /// The gateway's rule for a call the user must see failed (`_tool_result_needs_user`):

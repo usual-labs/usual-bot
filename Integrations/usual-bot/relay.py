@@ -53,8 +53,18 @@ def push(device_id: str, device: dict, kind: str, payload: dict, chat: str | Non
 def clear(device_id: str, device: dict, chat: str) -> dict:
     """A silent push that takes down what the device shows about a chat. `kind` is sealed too, so
     no one can pass a message's sealed text off as one of these."""
-    payload = _tagged(device, {"kind": "read", "chat": chat})
-    return {"device": device_id, "key": device["send_key"], "sealed": seal(device["seal_key"], payload)}
+    return _silent(device_id, device, {"kind": "read", "chat": chat})
+
+
+def settled(device_id: str, device: dict, chat: str, prompt: str) -> dict:
+    """A silent push that takes down the notification that asked you to answer `prompt`: it's been
+    answered, timed out or gone. The rest of the chat's notifications stay."""
+    return _silent(device_id, device, {"kind": "settled", "chat": chat, "prompt": prompt})
+
+
+def _silent(device_id: str, device: dict, payload: dict) -> dict:
+    """For the relay's `clear` route, which sends whatever is sealed as a silent push."""
+    return {"device": device_id, "key": device["send_key"], "sealed": seal(device["seal_key"], _tagged(device, payload))}
 
 
 def send(pushes: list[tuple[str, dict]], route: str = "send") -> dict[str, str]:

@@ -149,4 +149,20 @@ struct ThreadStateTests {
         state.apply(event("error", ["message": "compression failed"]))
         #expect(contents(state) == [.notice("compression failed")])
     }
+
+    @Test func aQuestionThatTimedOutSaysSoOnce() {
+        var state = ThreadState()
+        state.apply(event("message.start"))
+        state.apply(event("tool.start", ["tool_id": "c1", "name": "clarify"]))
+        // The legacy dialect withdraws the card with a reason first; the Webapp only has the result.
+        state.addQuestionTimedOut()
+        state.apply(event("tool.complete", ["tool_id": "c1", "result": ["responses": [], "outcome": "timed_out"]]))
+        #expect(contents(state).filter { $0 == .notice(ThreadState.questionTimedOut) }.count == 1)
+
+        var answered = ThreadState()
+        answered.apply(event("message.start"))
+        answered.apply(event("tool.start", ["tool_id": "c1", "name": "clarify"]))
+        answered.apply(event("tool.complete", ["tool_id": "c1", "result": ["responses": [], "outcome": "submitted"]]))
+        #expect(!contents(answered).contains(.notice(ThreadState.questionTimedOut)))
+    }
 }

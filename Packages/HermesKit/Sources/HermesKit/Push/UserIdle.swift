@@ -17,9 +17,16 @@ enum UserIdle {
 
     static var isAway: Bool {
         #if os(macOS)
-            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput) > after
+            seconds > after
         #else
             false
         #endif
     }
+
+    #if os(macOS)
+        /// Since your last input anywhere on this Mac, not only in the app.
+        static var seconds: TimeInterval {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        }
+    #endif
 }

@@ -43,6 +43,22 @@ public struct ChatUsage: Equatable, Sendable {
     }
 }
 
+/// Whether the provider still has this chat's prompt cached, so the next message reads it cheaply,
+/// and until when (Hermes 0.23.6 and later, `prompt_cache_warm_until`). Hermes keeps it warm with
+/// keep-alives where the provider allows and says when it goes cold.
+public struct PromptCache: Equatable, Sendable {
+    /// In the past once it's cold. Hermes says `0` when a model switch or a compaction emptied it.
+    public let warmUntil: Date
+
+    public func isWarm(at now: Date = .now) -> Bool { warmUntil > now }
+
+    /// Hermes's epoch seconds. Leaving the field out means it doesn't know, which isn't "cold".
+    init?(_ value: JSONValue?) {
+        guard case .number(let seconds) = value, seconds >= 0 else { return nil }
+        warmUntil = Date(timeIntervalSince1970: seconds)
+    }
+}
+
 extension ChatThread {
     /// Asks the gateway how full this chat's context is. Keeps what's known if it can't answer.
     public func loadUsage() async {
@@ -51,6 +67,12 @@ extension ChatThread {
             let usage = ChatUsage(result)
         else { return }
         self.usage = usage
+        notePromptCache(result["cache_warm_until"])
+    }
+
+    /// A report that leaves the field out keeps what's known.
+    func notePromptCache(_ value: JSONValue?) {
+        if let cache = PromptCache(value) { promptCache = cache }
     }
 
     /// Compression works between replies, one at a time.

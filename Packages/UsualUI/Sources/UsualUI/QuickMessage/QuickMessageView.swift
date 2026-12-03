@@ -390,7 +390,7 @@ private struct QuickAnswer: View {
                 EmptyView()
             }
         }
-        .environment(\.waitingAsks, BotAsk.waiting(in: items))
+        .environment(\.waitingAsks, thread.waitingAsks)
         if forABot {
             // Shown in the exchange's line.
         } else if streamsReplies, !thread.state.draft.isEmpty {

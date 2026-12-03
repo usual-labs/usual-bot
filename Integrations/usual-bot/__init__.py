@@ -1,6 +1,7 @@
 """usual-bot: what Usual Bot needs from your gateway, in one plugin.
 
   push.py                   tells your devices what Bots do, through Usual's push relay
+  prompts.py                which devices were asked to answer a prompt, to take it down once it's answered
   flags.py                  the Chrome flags a Bot's headless real-profile browser launches with
   context.py                tells a Bot, in the app's chats only, that it's talking through Usual Bot
   secret_prompt.py          request_secret: a Bot asks for a credential and Hermes saves it, unseen
@@ -18,7 +19,7 @@ from . import context, flags, push, secret_prompt, store
 log = logging.getLogger(__name__)
 
 # As in plugin.yaml. The app reads it to offer an update.
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 
 # Where a person talks to the agent. Leaves out helpers ("subagent"), routines ("cron") and rooms
 # ("bot_room"), whose sessions continue no chat of the app's. A gateway's own chats can say "local".
@@ -72,6 +73,9 @@ def register(ctx) -> None:
     ctx.register_hook("on_interim_message", push.on_interim)
     ctx.register_hook("on_human_input_request", push.on_request)
     ctx.register_hook("on_room_member_activity", push.on_room_activity)
+    if push.prompt_hooks():  # Hermes 0.23.4 and later. Earlier, `on_request` tells you instead.
+        ctx.register_hook("on_session_prompt", push.on_prompt)
+        ctx.register_hook("on_session_prompt_settled", push.on_prompt_settled)
     ctx.register_hook("pre_tool_call", _before_tool)
     ctx.register_hook("pre_llm_call", _before_turn)
     ctx.register_tool(
