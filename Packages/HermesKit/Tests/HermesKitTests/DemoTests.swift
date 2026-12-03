@@ -9,7 +9,7 @@ struct DemoTests {
         let model = AppModel.demo()
         #expect(model.session == .signedIn(try GatewayAddress(parsing: "https://hermes.example.com")))
         let contacts = model.sidebarContacts
-        #expect(contacts.filter { $0.kind == .agent }.count == 5)
+        #expect(contacts.filter { $0.kind == .agent }.count == 6)
         #expect(contacts.first { $0.id == "forge" }?.activity == .needsYou)
 
         let room = try #require(contacts.first { $0.kind != .agent })
@@ -41,9 +41,10 @@ struct DemoTests {
         let ops = model.thread(for: try #require(contacts.first { $0.id == "ops" }))
         #expect(!ops.isLinkUnencrypted)
         #expect(ops.state.items.contains { $0.content == .botAnswer([BotAnswer(from: "ledger", outcome: .lost)]) })
-        // Forge's chat folds what it did for Atlas.
+        // Forge's chat folds what it did for Atlas, after its long real history.
         let forge = model.thread(for: try #require(contacts.first { $0.id == "forge" }))
-        let exchange = BotExchange.all(in: forge.state.items).first
+        #expect(forge.state.items.count > 60, "\(forge.state.items.count)")
+        let exchange = BotExchange.all(in: forge.state.items).last
         #expect(exchange?.from == "Atlas")
         #expect(exchange?.steps(in: forge.state.items) == 4)
         let ledger = model.thread(for: try #require(contacts.first { $0.id == "ledger" }))
@@ -52,6 +53,7 @@ struct DemoTests {
         #expect(ledger.isLinkUnencrypted)
         let scribe = model.thread(for: try #require(contacts.first { $0.id == "scribe" }))
         #expect(scribe.questions.count == 1)
+        #expect(scribe.state.items.count > 400, "\(scribe.state.items.count)")
         #expect(scribe.connection != nil)
     }
 
@@ -61,7 +63,7 @@ struct DemoTests {
         #expect(
             activity == [
                 "Forge": .needsYou, "Atlas": .idle, "Scribe": .needsYou, "Ops": .working, "Ledger": .needsYou,
-                "Launch crew": .idle,
+                "Tutor": .idle, "Launch crew": .idle,
             ])
         #expect(contacts.first { $0.id == "atlas" }?.unreadCount == 1)
         #expect(contacts.first { $0.id == "ledger" }?.isMarkedUnread == true)
@@ -103,7 +105,7 @@ struct DemoTests {
     @Test func demoShowsUsageForEveryBotThatAgreesAcrossPeriods() async {
         let model = AppModel.demo()
         await model.usage.refresh()
-        #expect(model.usage.bots.map(\.id) == ["forge", "atlas", "ops", "scribe", "ledger"])
+        #expect(model.usage.bots.map(\.id) == ["forge", "atlas", "ops", "scribe", "tutor", "ledger"])
         let week = model.usage.combined.totalTokens
         #expect(model.usage.combined.cost != nil)
         model.usage.period = .month

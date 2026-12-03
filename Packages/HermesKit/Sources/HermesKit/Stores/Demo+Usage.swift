@@ -35,6 +35,7 @@
             "ops": Habit(
                 daily: 380_000, weekends: true, jobs: [("background_review", 0.05), ("compression", 0.03)]),
             "scribe": Habit(daily: 260_000, weekends: false, jobs: [("vision", 0.02), ("title_generation", 0.004)]),
+            "tutor": Habit(daily: 90_000, weekends: true, jobs: [("title_generation", 0.004)]),
             "ledger": Habit(daily: 110_000, weekends: false, jobs: [("compression", 0.02)]),
         ]
 
