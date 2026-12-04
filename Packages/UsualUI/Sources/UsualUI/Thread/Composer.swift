@@ -39,6 +39,10 @@ struct Composer: View {
             if !thread.backgroundTasks.isEmpty {
                 BackgroundTasksBar(tasks: thread.backgroundTasks).padding(.bottom, 6)
             }
+            if !thread.runningProcesses.isEmpty {
+                // Opened in one chat, it stays closed in the next.
+                ProcessesBar(thread: thread).id(chatID).padding(.bottom, 6)
+            }
             ForEach(thread.sideQuestions) { question in
                 SideQuestionCard(question: question) { thread.dismiss(question) }
                     .padding(.bottom, 6)
@@ -69,6 +73,7 @@ struct Composer: View {
         .transaction(value: chatID) { $0.animation = nil }
         .animation(.smooth(duration: 0.2), value: thread.sideQuestions)
         .animation(.smooth(duration: 0.2), value: thread.backgroundTasks)
+        .animation(.smooth(duration: 0.2), value: thread.runningProcesses.map(\.id))
         .animation(.smooth(duration: 0.2), value: thread.queue)
         .animation(.smooth(duration: 0.2), value: thread.goal == nil)
         .animation(.smooth(duration: 0.2), value: thread.planLimitWarning)

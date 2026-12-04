@@ -65,7 +65,11 @@
                     ], running: false))
             hermes.unreadCount = 1
             hermes.playsDemoReplies = true
-            hermes.runningProcesses = ["demo-boiler-watch"]
+            hermes.runningProcesses = [
+                BackgroundProcess(
+                    id: "demo-boiler-watch", command: "./watch-boiler.sh --until-temp 21", startedAt: ago(12),
+                    output: "00:41 living room 19.2°\n00:46 living room 19.8°\n00:51 living room 20.3°")
+            ]
             let pantry = ChatThread.sample(
                 "pantry",
                 state: ThreadState(
