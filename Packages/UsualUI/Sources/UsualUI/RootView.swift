@@ -310,7 +310,8 @@ struct ContactsSplitView<Footer: View>: View {
         @State private var showsPalette = false
         @State private var showsShortcuts = false
         /// Back and Forward through the chats you opened.
-        @State private var history = ChatHistory()
+        /// Unobserved: the menu reads it as it will be once the chat shown is visited.
+        @State private var history = Unobserved(ChatHistory())
         @AppStorage(Zoom.key) private var zoomLevel = Zoom.initialLevel(
             chatTextSize: UserDefaults.standard.integer(forKey: AppPreferences.textSizeKey))
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -432,7 +433,7 @@ struct ContactsSplitView<Footer: View>: View {
             .onChange(of: [wantedWidth, panelWidth, zoomed(Self.chatMinWidth)]) { measureRoom() }
             .focusedSceneValue(\.windowCommands, windowCommands)
             .zoomKeys($zoomLevel)
-            .onChange(of: selection, initial: true) { _, selected in history.visit(selected) }
+            .onChange(of: selection, initial: true) { _, selected in history.value.visit(selected) }
             .sheet(isPresented: $showsShortcuts) { KeyboardShortcutsSheet() }
             .tracksCommandHeld($commandHeld)
             .environment(\.messageBoxTakesTyping, !showsPalette)
@@ -577,11 +578,13 @@ struct ContactsSplitView<Footer: View>: View {
             var commands = WindowCommands(search: { showsPalette.toggle() })
             commands.showShortcuts = { showsShortcuts = true }
             let all = Set(contacts.map(\.id))
-            if history.canGoBack(among: all) {
-                commands.back = { selection = history.goBack(among: all) ?? selection }
+            var visited = history.value
+            visited.visit(selection)
+            if visited.canGoBack(among: all) {
+                commands.back = { [history] in selection = history.value.goBack(among: all) ?? selection }
             }
-            if history.canGoForward(among: all) {
-                commands.forward = { selection = history.goForward(among: all) ?? selection }
+            if visited.canGoForward(among: all) {
+                commands.forward = { [history] in selection = history.value.goForward(among: all) ?? selection }
             }
             if botEditing != nil, free {
                 commands.newBot = {

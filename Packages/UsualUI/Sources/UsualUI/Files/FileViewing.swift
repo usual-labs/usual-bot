@@ -4,7 +4,19 @@ import SwiftUI
 extension EnvironmentValues {
     /// Opens a file in the viewer beside the chat or room (`fileViewer`). `nil` where there's no
     /// viewer: an image opens full size in a sheet there, and other files are only shared.
-    @Entry var openFile: ((ViewedFile) -> Void)?
+    @Entry var openFile: FileOpener?
+}
+
+/// Opens a file, and compares by where it opens it: its closure is new on every update, and the
+/// files in every kept chat would draw again each time if it were compared.
+struct FileOpener: Equatable {
+    /// Where files open, such as the viewer beside the conversation.
+    let place: String
+    let open: (ViewedFile) -> Void
+
+    func callAsFunction(_ file: ViewedFile) { open(file) }
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.place == rhs.place }
 }
 
 extension View {
@@ -31,7 +43,8 @@ private struct FileViewing: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.openFile, open)
+            // The same for every chat: opening shows the file beside whichever is open.
+            .environment(\.openFile, FileOpener(place: "viewer", open: open))
             // A request can come with the chat it's for, and the order of these two isn't fixed.
             .onChange(of: chatID) {
                 file = nil

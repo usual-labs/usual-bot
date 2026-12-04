@@ -35,7 +35,7 @@ struct RoomPane: View {
         content
             .environment(\.messageActions, actions)
             .environment(\.showConversationDetails) { showsInfo = true }
-            .chatBars {
+            .chatBars(chat: contact.id) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
                     .accessibilityHint(Text("Shows the room's members"))
             } bottom: {
@@ -129,7 +129,7 @@ struct RoomPane: View {
         case .ready:
             // As in a chat: one room's messages mustn't animate into the next. In a stack of its
             // own, so the header and message box aren't built again with them.
-            ZStack { transcript.id(contact.id) }
+            ZStack { transcript.leavesRoomForComposer(of: contact.id).id(contact.id) }
         }
     }
 

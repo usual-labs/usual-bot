@@ -70,6 +70,7 @@ struct KeptTranscript: View, @MainActor Equatable {
             .environment(\.chatContact, chat.contact)
             .environment(\.messageActions, actions)
             .environment(\.editingFrom, editing)
+            .leavesRoomForComposer(of: chat.contact.id)
             .keptOutOfSight(!shown)
     }
 
@@ -99,3 +100,44 @@ extension EnvironmentValues {
     /// what it would announce to VoiceOver stays quiet, as when you used to leave a chat.
     @Entry var conversationShown = true
 }
+
+/// How tall a chat's message box is, drawn over the bottom of its conversation (`chatBars`).
+struct ComposerRoom: Equatable {
+    var chat: Contact.ID?
+    var height: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    @Entry var composerRoom = ComposerRoom()
+}
+
+extension View {
+    /// Leaves room under a conversation for its own chat's message box. Boxes differ in height
+    /// from chat to chat (a notice, a goal, queued messages), and the kept conversations share
+    /// one box: a conversation keeps the height its box last had, so a switch lays out again only
+    /// one whose box changed, not every kept one. Mac only: iPhone keeps none, and its box is a
+    /// bar of its own.
+    func leavesRoomForComposer(of chat: Contact.ID) -> some View {
+        #if os(macOS)
+            modifier(ComposerRoomKeeping(chat: chat))
+        #else
+            self
+        #endif
+    }
+}
+
+#if os(macOS)
+    private struct ComposerRoomKeeping: ViewModifier {
+        let chat: Contact.ID
+        @Environment(\.composerRoom) private var room
+        @State private var kept: CGFloat = 0
+
+        func body(content: Content) -> some View {
+            content
+                .safeAreaBar(edge: .bottom, spacing: 0) {
+                    Color.clear.frame(height: room.chat == chat ? room.height : kept)
+                }
+                .onChange(of: room, initial: true) { if room.chat == chat { kept = room.height } }
+        }
+    }
+#endif
