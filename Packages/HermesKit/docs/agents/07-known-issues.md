@@ -15,6 +15,15 @@ leaves the screen (`saveCacheNow`), and a refused save logs a notice and waits: 
 so the next save after unlock writes it. The protection stays, as the cache holds conversations.
 Run the HermesKit tests with the Mac unlocked.
 
+## An @Observable property's mutating call redraws even when it changes nothing (seen 2026-12-04)
+
+With Swift 6.4's `@Observable`, a plain set of an Equatable value equal to the old one tells no
+view. A mutating call on the property (`state.apply(events)`, `pending.removeAll { … }`,
+`dict[key] = …`) goes through `_modify` and always tells every view that read it. An open room's
+2-second sync redrew it each time that way, so `RoomThread.sync` skips them when nothing came.
+And one observed dictionary means one reader per key still hears every key's change: `Drafts`
+keeps an observed entry per chat, so typing redraws only that chat's message box.
+
 ## Side-agent answers can go to a torn-down session (source finding, 2026-10-24)
 
 The gateway reaps a session 20 s after its last WebSocket client leaves (`ws_orphan_reap_grace_s`,
