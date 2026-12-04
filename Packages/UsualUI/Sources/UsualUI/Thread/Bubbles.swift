@@ -169,15 +169,36 @@ struct ShimmerText: View {
     private static let period = 1.6
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || motionPaused)) { context in
-            // The band starts and ends off the text, so the words rest between passes.
-            let band = Self.band(at: context.date.timeIntervalSinceReferenceDate)
-            Text(text)
-                .scaledFont(size: 13)
-                .lineLimit(1, accessibility: 3)
-                .foregroundStyle(reduceMotion ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(Self.fill(at: band)))
-        }
+        // The words are drawn twice, once in each ink, and only the mask over the lighter copy
+        // moves: filling the text with a moving gradient drew the words again on every frame.
+        // Each frame still updates the whole window, hence 30 a second, not the display's rate.
+        words.foregroundStyle(Theme.secondaryInk)
+            .overlay {
+                if !reduceMotion, !motionPaused {
+                    words.foregroundStyle(Theme.ink)
+                        .mask {
+                            GeometryReader { proxy in
+                                TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+                                    // The band starts and ends off the text, so the words rest between passes.
+                                    let band = Self.band(at: context.date.timeIntervalSinceReferenceDate)
+                                    Self.highlight
+                                        .frame(width: proxy.size.width * 0.4)
+                                        .offset(x: proxy.size.width * (band - 0.2))
+                                }
+                            }
+                        }
+                        .accessibilityHidden(true)
+                }
+            }
     }
+
+    private var words: some View {
+        Text(text).scaledFont(size: 13).lineLimit(1, accessibility: 3)
+    }
+
+    /// The lighter band, as wide as 0.4 of the text, brightest in its middle.
+    private static let highlight = LinearGradient(
+        colors: [.clear, .white, .clear], startPoint: .leading, endPoint: .trailing)
 
     /// Where the lighter band is, from -0.4 to 1.4, `time` seconds in.
     static func band(at time: TimeInterval) -> Double {

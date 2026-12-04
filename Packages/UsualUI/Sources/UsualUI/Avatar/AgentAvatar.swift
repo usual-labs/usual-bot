@@ -87,24 +87,33 @@ struct StatusDot: View {
 }
 
 /// A working agent squashes and stretches gently, wherever its avatar shows.
+///
+/// Every frame of it updates the whole window, so it runs at 20 frames a second: at the display's
+/// rate, one working Bot in the sidebar kept an idle app at a quarter of a core. A timeline, not
+/// a phase animator: a phase animator changes phase inside an animated transaction, which also
+/// animates the avatar's position, so a chat opening with its agent at work showed the avatar
+/// sliding down from the top of the transcript.
 private struct Breathing: ViewModifier {
     let isActive: Bool
     @Environment(\.motionPaused) private var motionPaused
 
+    /// One squash and stretch, in seconds.
+    private static let period = 1.1
+
     func body(content: Content) -> some View {
         if isActive, !motionPaused {
-            // Keyframes, not a phase animator: a phase animator changes phase inside an animated
-            // transaction, which also animates the avatar's position. A chat that opens with its
-            // agent at work would show the avatar sliding down from the top of the transcript.
-            content.keyframeAnimator(initialValue: 0.0, repeating: true) { view, up in
-                view.scaleEffect(x: 0.97 + 0.08 * up, y: 1.03 - 0.08 * up, anchor: .bottom)
-            } keyframes: { _ in
-                CubicKeyframe(1, duration: 0.55)
-                CubicKeyframe(0, duration: 0.55)
+            TimelineView(.animation(minimumInterval: 1 / 20)) { context in
+                let up = Self.up(at: context.date.timeIntervalSinceReferenceDate)
+                content.scaleEffect(x: 0.97 + 0.08 * up, y: 1.03 - 0.08 * up, anchor: .bottom)
             }
         } else {
             content
         }
+    }
+
+    /// From 0 (resting) to 1 (stretched) and back, easing at both ends, `time` seconds in.
+    static func up(at time: TimeInterval) -> Double {
+        (1 - cos(2 * .pi * time / period)) / 2
     }
 }
 
