@@ -164,11 +164,20 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
     chat; drawn as an overlay, its soft scroll edge came out shorter.
 
   Together these cut the switch to about 110 ms. Without any transcript, message box, header or
-  menu commands, a switch still takes about 40 ms: the sidebar and the window. Keeping six chats
-  instead of three made a switch to a kept chat about twice as slow (about 220 ms). The content
-  inside a hidden chat's scroll view isn't laid out again on a switch, but each hidden chat's
-  outer views are laid out about ten times. The cost per kept chat isn't pinned down yet: the
-  samples point at SwiftUI's own layout and Core Animation's commit, not app code.
+  menu commands, a switch still takes about 40 ms: the sidebar and the window.
+
+  **Each kept chat costs every switch about 6–15 ms, so the limit stays at 3.** Measured on a real
+  gateway in December 2026, as main-thread time: keeping 3, a switch to one of them took about
+  80 ms and to any other about 150; keeping 10 (all nine chats), every switch took about 125 ms
+  and a first open 175. The developer chose 3. Each kept chat also holds 10–20 MB. Samples spread
+  the cost over SwiftUI's graph updates and layout in every hidden chat; these didn't change it:
+  - a fixed message box height for hidden chats (`composerRoom`);
+  - leaving the pane's own environment values off the kept transcripts;
+  - shrinking hidden chats to zero size, which made showing one again slower.
+
+  Opening a room replaces `ThreadPane`, so every kept chat goes with it. Keeping the pane built
+  and hidden under the room kept them, but made switches to and from rooms about 40 ms slower, so
+  it was left out.
 - **Opening a chat is SwiftUI building its rows, not text.** Measured in December 2026 with
   the switch bench, which counts in whole frames (about 17 ms). Opening a chat that isn't kept
   took about 200 ms; Ledger, with three rows, took 183 ms:
