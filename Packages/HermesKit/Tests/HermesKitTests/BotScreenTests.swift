@@ -60,6 +60,19 @@ struct BotScreenTests {
         #expect(screen.control == .agent)
     }
 
+    @Test func aScreenNobodyCanSeeIsDrawnWhenItCanBeSeenAgain() async throws {
+        let (screen, gateway, _) = await make()
+        screen.isSeen = false
+        screen.connect()
+        _ = try await gateway.answer(0, method: "display.observe", result: observed(viewer: "v1"))
+        try await waitUntilOnMain { screen.connection == .live }
+        #expect(screen.frame == nil)
+
+        screen.isSeen = true
+        try await waitUntilOnMain { screen.frame != nil }
+        #expect(screen.frameSize == CGSize(width: 4, height: 2))
+    }
+
     @Test func takeOverNamesThisViewerAndHandBackReturnsControl() async throws {
         let (screen, gateway, _) = await make()
         screen.connect()

@@ -111,6 +111,9 @@ actor RFBClient {
         return framebuffer
     }
 
+    /// The screen as it stands.
+    func current() -> Framebuffer { framebuffer }
+
     /// Reads until the next screen update has been applied, asks for the one after, and returns
     /// the screen.
     func nextFrame() async throws -> Framebuffer {

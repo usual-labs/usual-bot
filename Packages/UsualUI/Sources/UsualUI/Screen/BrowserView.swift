@@ -12,6 +12,7 @@ struct BrowserView: View {
 
     @Environment(\.gatewayOnline) private var isOnline
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.motionPaused) private var outOfSight
     @AppStorage(BrowserPicture.qualityKey) private var quality = BrowserPicture.Quality.standard.rawValue
     @AppStorage(BrowserPicture.densityKey) private var density = 1
 
@@ -26,6 +27,8 @@ struct BrowserView: View {
             if browser.connection == .idle { browser.connect() }
         }
         .onDisappear { browser.disconnect() }
+        // Each frame was decoded and drawn, in a window nobody could see.
+        .onChange(of: outOfSight, initial: true) { browser.isSeen = !outOfSight }
         // iOS cuts the socket in the background; come back to a live page.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, case .failed = browser.connection { browser.connect() }
@@ -222,6 +225,7 @@ public struct BotBrowserWindow: View {
     public var body: some View {
         if let contact = model.contacts.first(where: { $0.id == contactID }) {
             BrowserView(contact: contact, browser: model.browser(for: contact), thread: model.thread(for: contact))
+                .modifier(OutOfSightMotion())
                 .environment(\.gatewayOnline, model.isOnline)
                 .navigationTitle(Text("\(contact.name)'s Browser"))
                 .zoomedFrame(minWidth: 480, minHeight: 360)
