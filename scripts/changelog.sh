@@ -4,14 +4,38 @@
 # "## Changelog" section, not in the file: when every pull request added to the same list, each
 # merge left the other open ones in conflict.
 #
-# Usage: scripts/changelog.sh
+# Usage: scripts/changelog.sh [--since <commit>] [--what-to-test]
 #   Run it on the commit you're releasing. It needs `gh`, signed in. Pull requests without an
 #   entry or "None", text it didn't use, and commits without a pull request are listed on stderr
 #   to check by hand.
+#   --since         start after this commit instead of the last release tag
+#   --what-to-test  print TestFlight's What to Test instead: each entry's bold headline, in the
+#                   order the pull requests merged
 set -eu
 cd "$(dirname "$0")/.."
 
-since=$(git describe --tags --abbrev=0)
+usage() {
+    echo "Usage: scripts/changelog.sh [--since <commit>] [--what-to-test]" >&2
+    exit 2
+}
+since=""
+what_to_test=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --since)
+        [ $# -ge 2 ] || usage
+        since=$2
+        shift 2
+        ;;
+    --what-to-test)
+        what_to_test=1
+        shift
+        ;;
+    *) usage ;;
+    esac
+done
+# Release tags only: each TestFlight upload is tagged testflight/<build> too.
+[ -n "$since" ] || since=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -62,9 +86,18 @@ git log --first-parent --reverse --format=%s "$since..HEAD" | while IFS= read -r
             }
             return out line "\n"
         }
+        # The bold first words of "**Replies keep their line breaks.** A reply …", as plain text.
+        function headline(s) {
+            if (s ~ /^\*\*/ && index(substr(s, 3), "**")) s = substr(s, 3, index(substr(s, 3), "**") - 1)
+            gsub(/\]\([^)]*\)/, "", s)
+            gsub(/[`*[]/, "", s)
+            return s
+        }
         function finish_entry() {
             if (entry != "") {
                 entries[section] = entries[section] wrapped(entry, indent)
+                # Sub-entries are details of the one above.
+                if (indent == 0) print "• " headline(entry) >> (dir "/headlines")
                 kept = 1
             }
             entry = ""
@@ -119,14 +152,25 @@ git log --first-parent --reverse --format=%s "$since..HEAD" | while IFS= read -r
     '
 done
 
-for section in Added Changed Fixed; do
-    file=$work/$(printf '%s' "$section" | tr '[:upper:]' '[:lower:]')
-    if [ -s "$file" ]; then
-        printf '### %s\n\n' "$section"
-        cat "$file"
-        echo
+if [ -n "$what_to_test" ]; then
+    if [ -s "$work/headlines" ]; then
+        echo "New in this build:"
+        # TestFlight takes up to 4000 characters.
+        awk '{ total += length($0) + 1; if (total > 3900) { print "• …and more"; exit } print }' \
+            "$work/headlines"
+    else
+        echo "Bug fixes and improvements"
     fi
-done
+else
+    for section in Added Changed Fixed; do
+        file=$work/$(printf '%s' "$section" | tr '[:upper:]' '[:lower:]')
+        if [ -s "$file" ]; then
+            printf '### %s\n\n' "$section"
+            cat "$file"
+            echo
+        fi
+    done
+fi
 
 listed() { tr '\n' ' ' < "$1" | sed 's/ $//'; }
 if [ -s "$work/missing" ]; then
