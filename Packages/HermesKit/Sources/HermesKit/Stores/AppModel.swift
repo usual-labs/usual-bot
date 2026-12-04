@@ -478,7 +478,7 @@ public final class AppModel {
                     // chat that turns unread is looked at on the next read.
                     if firstRead { readSync.somethingChanged() } else { readSync.look() }
                     firstRead = false
-                    saveCache(for: auth.gateway)
+                    saveCache(for: auth.gateway, later: true)
                     reportFocus()
                     try await waitForRosterRead()
                 }
@@ -815,8 +815,10 @@ public final class AppModel {
         saveCache(for: auth.gateway)
     }
 
-    /// Writes the roster and recent messages for next launch, when they changed.
-    func saveCache(for gateway: GatewayAddress) {
+    /// Writes the roster and recent messages for next launch, when they changed. `later`: away
+    /// from the main thread, for the saves while connected; the rest are as you leave, and must
+    /// land before the device locks.
+    func saveCache(for gateway: GatewayAddress, later: Bool = false) {
         let built = Trace.begin("cache.save")
         let snapshot = OfflineCache.Snapshot(
             contacts: contacts, threads: threads.filter { $0.value.phase == .ready }.mapValues(\.cacheEntry),
@@ -824,6 +826,13 @@ public final class AppModel {
         guard snapshot != lastSaved else { return built.end(logging: false) }
         // On the main actor, every few seconds while something changes: worth seeing when it's slow.
         defer { built.end("chats=\(snapshot.threads.count)") }
+        if later {
+            lastSaved = snapshot
+            cache.saveLater(snapshot, for: gateway) { [weak self] error in
+                Task { @MainActor in self?.saveFailed(snapshot, error) }
+            }
+            return
+        }
         do {
             try cache.save(snapshot, for: gateway)
             lastSaved = snapshot
@@ -832,6 +841,16 @@ public final class AppModel {
             // the cache holds conversations; `lastSaved` stays, so the next save after unlock writes it.
             Self.log.notice("The offline cache waits for the device to unlock")
         } catch {
+            Self.log.error("Couldn't save the offline cache: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// A write `saveLater` couldn't make: the next save tries again.
+    private func saveFailed(_ snapshot: OfflineCache.Snapshot, _ error: any Error) {
+        if lastSaved == snapshot { lastSaved = nil }
+        if case CocoaError.fileWriteNoPermission = error {
+            Self.log.notice("The offline cache waits for the device to unlock")
+        } else {
             Self.log.error("Couldn't save the offline cache: \(error.localizedDescription, privacy: .public)")
         }
     }

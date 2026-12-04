@@ -322,4 +322,18 @@ struct OfflineCacheTests {
         cache.delete(for: testGateway)
         #expect(cache.load(for: testGateway) == nil)
     }
+
+    @Test func aWriteQueuedEarlierNeverLandsAfterANewerOne() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "usualbot-cache-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = OfflineCache(directory: directory)
+        func snapshot(_ name: String) -> OfflineCache.Snapshot {
+            OfflineCache.Snapshot(
+                contacts: [Contact(id: "hermes", name: name, tint: "#6E7BFF", chatID: "c1")], threads: [:])
+        }
+
+        cache.saveLater(snapshot("Older"), for: testGateway) { _ in }
+        try cache.save(snapshot("Newer"), for: testGateway)
+        #expect(cache.load(for: testGateway) == snapshot("Newer"))
+    }
 }
