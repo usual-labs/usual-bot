@@ -178,6 +178,12 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   - **The rows' own views are the cost.** With each row swapped for an empty frame, Ledger opened
     in 66 ms instead of 199. With no rows, the scroll view alone came to 50 ms. Bot replies were
     the most expensive rows.
+  - **A smaller first page is slower.** Opening with the newest 4 or 2 items instead of 12
+    (`TranscriptWindow.first`) took 181–201 ms instead of 173–176: a page that doesn't fill the
+    screen adds earlier messages in the same switch, a second layout.
+  - **What every row builds in advance is about 12 ms of an open, with no part worth taking out.**
+    The right-click menu, the pointer tracking and the VoiceOver actions together; each alone is
+    within the bench's noise. The hover bar is already built only while shown.
   - **The message box area is about 35–50 ms** of an open or a switch.
   - **Without the conversation and the box, a switch takes 33–49 ms:** the sidebar and the window.
   - **Hosting each kept chat in its own `NSHostingView` didn't help.** Tried as a prototype, with
