@@ -28,6 +28,24 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
    deploy [`Services/updates`](../../Services/updates/README.md) with an App Store Connect key. Its
    `BETA_GROUP` names the external group, so the app offers only builds that passed beta review.
 
+## Versions and builds
+
+- **The version** (`MARKETING_VERSION` in `Config/Shared.xcconfig`, such as 0.7.0) is the one `main`
+  is working towards. A release tags it (`v0.6.0`), and main moves on to the next minor version
+  straight after, so a released number names only what shipped. `scripts/testflight.sh` warns when
+  it uploads a later commit under a released number.
+- **Every release is a minor one.** Release the version `main` already has, even when a cycle held
+  only fixes. There are no patch releases: a fix goes on `main` and reaches testers in the next
+  nightly. A patch would have to come from a branch off the release tag, and since the update check
+  compares builds, not versions, testers on a newer nightly would be offered it and lose what came
+  after. Patches wait for an App Store release.
+- **The build number** is the upload time in UTC, such as 202612032330. Apple wants it higher on
+  every upload, and on the Mac higher across versions too. The time does both, and the app's update
+  check compares builds as numbers.
+- **Each upload** from the `testflight-upload` skill tags its commit `testflight/<build>`. A build
+  number a tester reports finds its commit by that tag, and the next upload's What to Test starts
+  after it.
+
 ## Making a release
 
 1. **Check CI is green** on the commit you want to ship.
@@ -38,7 +56,7 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
    scripts/changelog.sh
    ```
 
-   It prints the entries of every pull request merged since the last tag, and names the pull
+   It prints the entries of every pull request merged since the last release tag, and names the pull
    requests that have none; it needs `gh`, signed in. Put what it prints at the top of
    `CHANGELOG.md` under a heading with the version and date, for example `## 0.4.0 - 2026-11-05`,
    and read it through: order the entries by what matters most to users and write any that are
@@ -53,7 +71,8 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
 
    It archives the Mac and iPhone apps, with the current time as the build number, and uploads
    them. `--check` signs and exports into `build/TestFlight` without uploading; `mac` or `iphone`
-   does one.
+   does one. An agent can run the `testflight-upload` skill instead (`.agents/skills`), which
+   uploads the newest commit on `main`, tags it and does step 4 with the external group.
 4. **Hand it to testers.** Apple processes each build in a few minutes and sends an email. Answer
    the export compliance question if App Store Connect asks, paste the version's changelog section
    into **What to Test**, and add the builds to the test groups. An external group's first build of
@@ -69,7 +88,11 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
    ```
 
    `node scripts/beta-review.mjs` does the same from a Mac, with the key in
-   `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_KEY_PATH`.
+   `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_KEY_PATH`. For a build between releases,
+   `scripts/changelog.sh --what-to-test --since <commit>` prints What to Test from the pull requests
+   merged after that commit.
+5. **Start the next version.** In a pull request of its own, set `MARKETING_VERSION` to the next
+   minor version, such as 0.7.0 after 0.6.0. Nightly builds from then on are builds of 0.7.0.
 
 Once a build has passed beta review for the external group, the app offers it at its next update
 check, at launch and then every 6 hours (`Services/updates` caches Apple's answer for an hour); there
@@ -90,7 +113,8 @@ runs can make, change or revoke anything in the Apple account.
   variables › Actions › Variables) once a run by hand has worked. A night with nothing new on `main`
   since the last nightly does nothing. Nightly builds keep the version in `Config/Shared.xcconfig`,
   so they reach internal testers right away; external testers still wait for beta review of each
-  new version.
+  new version. From a Mac, the `testflight-upload` skill does the same and also hands the build to
+  the external group.
 
 ### Signing material
 
