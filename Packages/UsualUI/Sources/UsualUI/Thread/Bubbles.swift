@@ -110,7 +110,7 @@ extension AnyTransition {
     }
 }
 
-/// What the agent is doing, under the last message: its avatar at work, and the words shimmering.
+/// What the agent is doing, under the last message: its avatar with the working dot, and the words.
 struct WorkingRow: View {
     /// The words, and what VoiceOver reads when that differs: it leaves Hermes's faces out.
     struct Words: Equatable {
@@ -127,9 +127,9 @@ struct WorkingRow: View {
     var body: some View {
         HStack(spacing: 8) {
             if let contact {
-                AgentAvatar(contact: contact.with(activity: .working), size: 24, showsStatus: false)
+                AgentAvatar(contact: contact.with(activity: .working), size: 24)
             }
-            ShimmerText(text: words.text)
+            WorkingWords(text: words.text)
                 .accessibilityLabel(words.spoken ?? words.text)
         }
         .padding(.leading, 8)
@@ -160,57 +160,12 @@ struct WorkingRow: View {
     }
 }
 
-/// Grey words with a lighter band passing over them. Reduce Motion leaves them plain.
-struct ShimmerText: View {
+/// What a Bot is doing, in grey. Still: the dot beside it says the Bot is at work
+/// (`WorkingPulse`).
+struct WorkingWords: View {
     let text: String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.motionPaused) private var motionPaused
-
-    private static let period = 1.6
 
     var body: some View {
-        // The words are drawn twice, once in each ink, and only the mask over the lighter copy
-        // moves: filling the text with a moving gradient drew the words again on every frame.
-        // Each frame still updates the whole window, hence 30 a second, not the display's rate.
-        words.foregroundStyle(Theme.secondaryInk)
-            .overlay {
-                if !reduceMotion, !motionPaused {
-                    words.foregroundStyle(Theme.ink)
-                        .mask {
-                            GeometryReader { proxy in
-                                TimelineView(.animation(minimumInterval: 1 / 30)) { context in
-                                    // The band starts and ends off the text, so the words rest between passes.
-                                    let band = Self.band(at: context.date.timeIntervalSinceReferenceDate)
-                                    Self.highlight
-                                        .frame(width: proxy.size.width * 0.4)
-                                        .offset(x: proxy.size.width * (band - 0.2))
-                                }
-                            }
-                        }
-                        .accessibilityHidden(true)
-                }
-            }
-    }
-
-    private var words: some View {
-        Text(text).scaledFont(size: 13).lineLimit(1, accessibility: 3)
-    }
-
-    /// The lighter band, as wide as 0.4 of the text, brightest in its middle.
-    private static let highlight = LinearGradient(
-        colors: [.clear, .white, .clear], startPoint: .leading, endPoint: .trailing)
-
-    /// Where the lighter band is, from -0.4 to 1.4, `time` seconds in.
-    static func band(at time: TimeInterval) -> Double {
-        time.truncatingRemainder(dividingBy: period) / period * 1.8 - 0.4
-    }
-
-    static func fill(at band: Double) -> LinearGradient {
-        LinearGradient(
-            stops: [
-                .init(color: Theme.secondaryInk, location: band - 0.2),
-                .init(color: Theme.ink, location: band),
-                .init(color: Theme.secondaryInk, location: band + 0.2),
-            ], startPoint: .leading, endPoint: .trailing)
+        Text(text).scaledFont(size: 13).lineLimit(1, accessibility: 3).foregroundStyle(Theme.secondaryInk)
     }
 }

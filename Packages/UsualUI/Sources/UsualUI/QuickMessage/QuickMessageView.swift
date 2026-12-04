@@ -426,7 +426,7 @@ private struct QuickAnswer: View {
             UserBubble(text: message.text).opacity(0.6)
         }
         if room.isBusy {
-            ShimmerText(text: replyingLine(room))
+            WorkingWords(text: replyingLine(room))
         }
         ForEach(room.approvals) { approval in
             ApprovalCard(approval: approval.prompt, agentName: room.state.name(approval.memberID)) {

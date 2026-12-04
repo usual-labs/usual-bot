@@ -3,15 +3,14 @@ import SwiftUI
 
 /// An agent's avatar: the picture it was given in the official app, or else its character on a soft
 /// circle in the agent's colour. The main Bot, Hermes, wears the app icon in place of a character.
-/// `size` is at actual size; the Mac's zoom grows it. A working Bot breathes and wears a green
-/// dot, one that needs you an amber dot.
+/// `size` is at actual size; the Mac's zoom grows it. A working Bot wears a green dot with a ring
+/// growing out of it, one that needs you an amber dot.
 struct AgentAvatar: View {
     let contact: Contact
     var size: CGFloat = 44
     /// Off where a badge has the corner, or the row around it already says the Bot is at work.
     var showsStatus = true
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.botPictures) private var pictures
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -49,7 +48,6 @@ struct AgentAvatar: View {
         }
         .clipShape(Circle())
         .frame(width: size, height: size)
-        .modifier(Breathing(isActive: contact.activity == .working && !reduceMotion))
         .overlay(alignment: .bottomTrailing) {
             if showsStatus { StatusDot(activity: contact.activity, avatar: size) }
         }
@@ -57,8 +55,8 @@ struct AgentAvatar: View {
     }
 }
 
-/// Green while a Bot works, amber while it needs you, on its avatar's rim at the bottom right. The
-/// breathing alone was hard to see on small avatars. One dot, as a Bot is only ever one of these.
+/// Green while a Bot works, amber while it needs you, on its avatar's rim at the bottom right. One
+/// dot, as a Bot is only ever one of these. A working one sends out a ring (`WorkingPulse`).
 struct StatusDot: View {
     let activity: Contact.Activity
     /// The avatar's size as drawn.
@@ -71,6 +69,9 @@ struct StatusDot: View {
             let inward = avatar * 0.146 - diameter / 2
             Circle()
                 .fill(fill)
+                .background {
+                    if activity == .working { WorkingPulse(color: fill) }
+                }
                 .overlay(Circle().strokeBorder(Theme.window, lineWidth: avatar < 30 ? 1.5 : 2))
                 .frame(width: diameter, height: diameter)
                 .offset(x: -inward, y: -inward)
@@ -86,39 +87,8 @@ struct StatusDot: View {
     }
 }
 
-/// A working agent squashes and stretches gently, wherever its avatar shows.
-///
-/// Every frame of it updates the whole window, so it runs at 20 frames a second: at the display's
-/// rate, one working Bot in the sidebar kept an idle app at a quarter of a core. A timeline, not
-/// a phase animator: a phase animator changes phase inside an animated transaction, which also
-/// animates the avatar's position, so a chat opening with its agent at work showed the avatar
-/// sliding down from the top of the transcript.
-private struct Breathing: ViewModifier {
-    let isActive: Bool
-    @Environment(\.motionPaused) private var motionPaused
-
-    /// One squash and stretch, in seconds.
-    private static let period = 1.1
-
-    func body(content: Content) -> some View {
-        if isActive, !motionPaused {
-            TimelineView(.animation(minimumInterval: 1 / 20)) { context in
-                let up = Self.up(at: context.date.timeIntervalSinceReferenceDate)
-                content.scaleEffect(x: 0.97 + 0.08 * up, y: 1.03 - 0.08 * up, anchor: .bottom)
-            }
-        } else {
-            content
-        }
-    }
-
-    /// From 0 (resting) to 1 (stretched) and back, easing at both ends, `time` seconds in.
-    static func up(at time: TimeInterval) -> Double {
-        (1 - cos(2 * .pi * time / period)) / 2
-    }
-}
-
 /// A room's avatar: two member avatars overlapping on a diagonal, with the room's dot on the
-/// front one. The members never breathe: none of them is the one at work.
+/// front one. The members never show a working ring: none of them is the one at work.
 struct RoomAvatar: View {
     let members: [Contact]
     var size: CGFloat = 44

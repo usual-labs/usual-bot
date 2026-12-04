@@ -6,8 +6,7 @@ import SwiftUI
 
 extension EnvironmentValues {
     /// Looping motion stands still, as nobody can see it: in a chat kept out of sight, and in a Mac
-    /// window that's covered, minimized or on another Space. `ShimmerText` and a working avatar's
-    /// breathing redraw their window on every frame, which the main thread pays for either way.
+    /// window that's covered, minimized or on another Space (`WorkingPulse`).
     @Entry var motionPaused = false
 }
 

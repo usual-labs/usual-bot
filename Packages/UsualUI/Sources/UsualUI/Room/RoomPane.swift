@@ -237,7 +237,7 @@ struct RoomPane: View {
     private func replyingRow(_ text: String, @ViewBuilder avatar: () -> some View) -> some View {
         HStack(spacing: 8) {
             avatar()
-            ShimmerText(text: text)
+            WorkingWords(text: text)
         }
         .padding(.leading, 8)
     }

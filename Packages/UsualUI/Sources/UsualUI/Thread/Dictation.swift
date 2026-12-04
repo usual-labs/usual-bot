@@ -434,14 +434,31 @@ struct TranscribingTail: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
-            let band = ShimmerText.band(at: context.date.timeIntervalSinceReferenceDate)
-            let fill = reduceMotion ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(ShimmerText.fill(at: band))
+            let band = Self.band(at: context.date.timeIntervalSinceReferenceDate)
+            let fill = reduceMotion ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(Self.fill(at: band))
             (Text(text).foregroundStyle(.clear) + Text(tail).foregroundStyle(fill))
                 .scaledFont(size: fontSize)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private static let period = 1.6
+
+    /// Where the lighter band is, from -0.4 to 1.4, `time` seconds in. It starts and ends off the
+    /// words, so they rest between passes.
+    static func band(at time: TimeInterval) -> Double {
+        time.truncatingRemainder(dividingBy: period) / period * 1.8 - 0.4
+    }
+
+    static func fill(at band: Double) -> LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: Theme.secondaryInk, location: band - 0.2),
+                .init(color: Theme.ink, location: band),
+                .init(color: Theme.secondaryInk, location: band + 0.2),
+            ], startPoint: .leading, endPoint: .trailing)
     }
 
     private var tail: String {
