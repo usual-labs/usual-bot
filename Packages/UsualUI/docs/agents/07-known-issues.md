@@ -187,6 +187,12 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   - **Small fixes are under one frame.** `OpenPanelWidth`, a preference, took about 8 ms of an
     open in samples, combined across every view in the window. Replacing it with a direct report
     didn't show on the bench.
+  - **The menu bar isn't built again on a switch.** `UsualBotCommands`' body ran once in a whole
+    bench run. Making the focused menu values compare by what the menu shows changed nothing, so
+    the closures in them stay.
+  - **The sidebar is about 9 ms of a switch to a kept chat,** measured as main-thread busy time
+    (about 85 ms in all). That's its layout with the window: with its selection held fixed, so
+    rows don't follow the switch, the time didn't change.
 - **`onHover` on a message hit-tests the text inside it on every pointer move.** Crossing a long
   chat kept the app busy for up to half a second at a time. `MessageRow` follows the pointer with
   an AppKit tracking area (`PointerTracking`) instead.
