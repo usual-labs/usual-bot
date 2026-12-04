@@ -149,10 +149,13 @@ public final class RoomThread {
                 var events: [RoomEvent] = []
                 if case .array(let raw) = page["events"] { events = raw.compactMap(RoomEvent.init) }
                 newReplies += events.filter { $0.kind == "message.member" && isNew($0) }.count
-                state.apply(events)
+                // A sync with nothing new changes nothing: the room on screen was drawn again every 2 s.
+                if !events.isEmpty { state.apply(events) }
                 hasMore = page["has_more"]?.boolValue == true && !events.isEmpty
             }
-            pending.removeAll { state.seenEventIDs.contains($0.eventID) }
+            if pending.contains(where: { state.seenEventIDs.contains($0.eventID) }) {
+                pending.removeAll { state.seenEventIDs.contains($0.eventID) }
+            }
             if phase == .ready, !isVisible, newReplies > 0 {
                 unreadCount += newReplies
                 announceNewestReply()
@@ -161,7 +164,7 @@ public final class RoomThread {
             if isVisible || lastViewed == nil { markViewed() }
             try await readStatus(on: channel)
             announceRequests()
-            phase = .ready
+            update(\.phase, .ready)
         } catch {
             if phase != .ready { phase = .failed(AppModel.describe(error)) }
             Self.log.error("Room sync failed: \(AppModel.describe(error), privacy: .public)")
@@ -223,35 +226,43 @@ public final class RoomThread {
         readSettings(result)
         // The gateway leaves the status out when its room service isn't running.
         guard let status = result["driver_status"] else {
-            driverRunning = false
-            working = []
-            isBusy = false
-            approvals = []
-            retries = []
-            unretryable = []
+            update(\.driverRunning, false)
+            update(\.working, [])
+            update(\.isBusy, false)
+            update(\.approvals, [])
+            update(\.retries, [])
+            update(\.unretryable, [])
             retryMembers = [:]
             retryTasks = [:]
             lastLive = []
             return
         }
-        driverRunning = status["running"]?.boolValue ?? true
+        update(\.driverRunning, status["running"]?.boolValue ?? true)
         // Queued turns wait behind another; only running ones are replying.
         var live: Set<String> = []
         if case .array(let activity) = status["member_activity"] {
-            working = Set(
-                activity.filter { $0["status"]?.stringValue != "queued" }.compactMap { $0["member_id"]?.stringValue })
+            update(
+                \.working,
+                Set(
+                    activity.filter { $0["status"]?.stringValue != "queued" }.compactMap {
+                        $0["member_id"]?.stringValue
+                    }))
             live = Set(activity.compactMap { $0["member_id"]?.stringValue })
         } else {
-            working = []
+            update(\.working, [])
         }
-        isBusy = !working.isEmpty || status["working"]?.boolValue == true
+        update(\.isBusy, !working.isEmpty || status["working"]?.boolValue == true)
         let earlier = Set(retries)
         if case .array(let actions) = status["pending_actions"] {
-            approvals = actions.compactMap(RoomApproval.init)
+            update(\.approvals, actions.compactMap(RoomApproval.init))
             let retryActions = actions.filter { ["retry", "discard"].contains($0["kind"]?.stringValue) }
-            retries = retryActions.compactMap { $0["task_id"]?.stringValue }
-            unretryable = Set(
-                retryActions.filter { $0["kind"]?.stringValue == "discard" }.compactMap { $0["task_id"]?.stringValue })
+            update(\.retries, retryActions.compactMap { $0["task_id"]?.stringValue })
+            update(
+                \.unretryable,
+                Set(
+                    retryActions.filter { $0["kind"]?.stringValue == "discard" }.compactMap {
+                        $0["task_id"]?.stringValue
+                    }))
             retryTasks = [:]
             for action in retryActions {
                 guard let task = action["task_id"]?.stringValue, let member = action["member_id"]?.stringValue,
@@ -260,9 +271,9 @@ public final class RoomThread {
                 retryTasks[task] = (member, generation)
             }
         } else {
-            approvals = []
-            retries = []
-            unretryable = []
+            update(\.approvals, [])
+            update(\.retries, [])
+            update(\.unretryable, [])
             retryTasks = [:]
         }
         noteWhoseRetries(new: retries.filter { !earlier.contains($0) }, stopped: lastLive.subtracting(live))
@@ -437,7 +448,13 @@ public final class RoomThread {
 
     private func markViewed() {
         lastViewed = Date()
-        unreadCount = 0
+        update(\.unreadCount, 0)
+    }
+
+    /// Sets a value the room's views read only when it changed: an `@Observable` property redraws
+    /// what reads it on every set, the same value included.
+    func update<Value: Equatable>(_ property: ReferenceWritableKeyPath<RoomThread, Value>, _ value: Value) {
+        if self[keyPath: property] != value { self[keyPath: property] = value }
     }
 
     /// The gateway files a user message under `user:` + SHA-256 of the client's event ID.

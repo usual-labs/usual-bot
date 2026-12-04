@@ -569,6 +569,33 @@ struct RoomAlertTests {
         ]
     }
 
+    @Test func aSyncWithNothingNewLeavesTheRoomsViewsAlone() async throws {
+        let (room, gateway, _) = try await openRoom()
+        room.isVisible = true
+        let busy = status([["kind": "retry", "task_id": "t1"]])
+        try await sync(room, gateway, from: 0, events: [reply(1, secondsAgo: 60)], status: busy)
+        final class Flag: @unchecked Sendable { var raised = false }
+        let changed = Flag()
+        withObservationTracking {
+            _ = room.state
+            _ = room.phase
+            _ = room.working
+            _ = room.isBusy
+            _ = room.approvals
+            _ = room.retries
+            _ = room.unretryable
+            _ = room.pending
+            _ = room.unreadCount
+            _ = room.driverRunning
+            _ = room.settings
+            _ = room.routingModes
+        } onChange: {
+            changed.raised = true
+        }
+        try await sync(room, gateway, from: 2, events: [], status: busy)
+        #expect(!changed.raised)
+    }
+
     @Test func aRoomsFirstLoadIsntNewsButTheNextReplyIs() async throws {
         let (room, gateway, box) = try await openRoom()
         try await sync(room, gateway, from: 0, events: [reply(1, secondsAgo: 60)], status: status([]))

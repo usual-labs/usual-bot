@@ -6,17 +6,17 @@ extension RoomThread {
     /// Hermes 0.23 sends no context; one with a purpose and notes but no routing sends no `routing`.
     func readSettings(_ result: JSONValue) {
         guard let context = result["context"], context != .null else {
-            settings = nil
-            routingModes = []
-            maxContinues = nil
+            update(\.settings, nil)
+            update(\.routingModes, [])
+            update(\.maxContinues, nil)
             return
         }
         let read = RoomSettings(context)
-        settings = read
+        update(\.settings, read)
         let status = result["driver_status"]
-        maxContinues = status?["max_continues"]?.intValue
+        update(\.maxContinues, status?["max_continues"]?.intValue)
         guard context["routing"] != nil else {
-            routingModes = []
+            update(\.routingModes, [])
             return
         }
         // A room service that doesn't list them is one from before `auto`.
@@ -26,7 +26,7 @@ extension RoomThread {
         }
         // The room's own stays offered, as the official app keeps it.
         if !modes.contains(read.routing) { modes.append(read.routing) }
-        routingModes = modes
+        update(\.routingModes, modes)
     }
 
     /// The lead's member ID, while the lead picks who answers.
