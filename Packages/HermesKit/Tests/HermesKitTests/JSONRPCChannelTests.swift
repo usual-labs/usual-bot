@@ -42,6 +42,17 @@ struct JSONRPCChannelTests {
         #expect(try await result == ["profiles": .array([])])
     }
 
+    @Test func anAnsweredCallStopsWaitingForItsTimeout() async throws {
+        let (channel, socket) = await makeChannel()
+        async let result = channel.call("profiles.list")
+        try await waitUntil { socket.sent.count == 1 }
+        #expect(await channel.timeouts.count == 1)
+        let id = try #require(socket.sent[0]["id"]?.intValue)
+        socket.deliver(#"{"jsonrpc":"2.0","id":\#(id),"result":{}}"#)
+        _ = try await result
+        #expect(await channel.timeouts.isEmpty)
+    }
+
     @Test func rpcErrorThrows() async throws {
         let (channel, socket) = await makeChannel()
         async let result = channel.call("session.list")
