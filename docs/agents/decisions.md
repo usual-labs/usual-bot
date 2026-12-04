@@ -449,7 +449,8 @@ read at Hermes `2bd378ed1b`.
   (`tui_gateway/change_watcher.py`), so the list is also read with the roster: every 60 s, and every
   15 s while a run is live, to see it end.
 - **One dot, top right:** green working, amber needing you. A Bot is only ever one of the two, so
-  the needs-you dot's place took both. The breathing alone was hard to see on small avatars.
+  the needs-you dot's place took both. A working dot sends out a ring (`WorkingPulse`); the avatar
+  no longer breathes, which cost a quarter of a core while idle (December 2026).
 
 ## Notifications
 

@@ -75,6 +75,9 @@ public actor JSONRPCChannel {
     /// Calls that carried a secret. Kept after they finish: a late reply may still quote it.
     private var sensitiveCalls: Set<Int> = []
     private var pending: [Int: CheckedContinuation<JSONValue, any Error>] = [:]
+    /// Each waiting call's timeout, stopped when its answer comes: a room's sync every 2 s kept
+    /// dozens of them asleep, each waking the channel for nothing.
+    private(set) var timeouts: [Int: Task<Void, Never>] = [:]
     private var ready: Result<GatewayReady, any Error>?
     private var readyWaiters: [CheckedContinuation<GatewayReady, any Error>] = []
     private var lastInbound = ContinuousClock.now
@@ -144,8 +147,8 @@ public actor JSONRPCChannel {
         let frame: JSONValue = [
             "jsonrpc": "2.0", "id": .number(Double(id)), "method": .string(method), "params": params,
         ]
-        Task { [weak self] in
-            try? await Task.sleep(for: timeout)
+        timeouts[id] = Task { [weak self] in
+            guard (try? await Task.sleep(for: timeout)) != nil else { return }
             await self?.resolve(id: id, with: .failure(GatewayError.timedOut))
         }
         if dialect == .canonical, method != "gateway.ping" {
@@ -338,6 +341,7 @@ public actor JSONRPCChannel {
 
     private func resolve(id: Int, with result: Result<JSONValue, any Error>) {
         callContexts[id] = nil  // A call that timed out gets no reply to take it.
+        timeouts.removeValue(forKey: id)?.cancel()
         guard let continuation = pending.removeValue(forKey: id) else { return }
         if let timing = timings.removeValue(forKey: id) {
             let outcome: String
@@ -386,6 +390,8 @@ public actor JSONRPCChannel {
         socket.close()
         for continuation in pending.values { continuation.resume(throwing: error) }
         pending.removeAll()
+        for timeout in timeouts.values { timeout.cancel() }
+        timeouts.removeAll()
         resolveReady(.failure(error))
         eventSink.finish()
         requestSink.finish()

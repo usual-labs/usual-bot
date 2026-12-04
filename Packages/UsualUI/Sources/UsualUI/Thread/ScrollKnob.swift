@@ -39,13 +39,21 @@ extension View {
         let hidden: Bool
         let dragging: (Bool) -> Void
         @State private var knob = ScrollKnobModel()
+        /// The newest geometry, kept quietly while the conversation is out of sight: telling the
+        /// knob updates the whole window there and then, and a switch moves every kept chat's.
+        @State private var latest = Unobserved(ScrollKnobGeometry())
+        @Environment(\.conversationShown) private var shown
 
         func body(content: Content) -> some View {
             content
                 // `.never`: `.hidden` still shows the system's scroller when a mouse is connected.
                 .scrollIndicators(.never)
                 .onScrollGeometryChange(for: ScrollKnobGeometry.self, of: ScrollKnobGeometry.init) {
-                    knob.geometry = $1
+                    latest.value = $1
+                    if shown { knob.geometry = $1 }
+                }
+                .onChange(of: shown) {
+                    if shown, knob.geometry != latest.value { knob.geometry = latest.value }
                 }
                 .overlay {
                     if !hidden { ScrollKnob(model: knob, scroll: scroll(to:), dragging: dragging) }

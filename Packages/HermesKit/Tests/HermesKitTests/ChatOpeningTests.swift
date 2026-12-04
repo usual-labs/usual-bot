@@ -13,7 +13,7 @@ struct ChatOpeningTests {
             defaults: UserDefaults(suiteName: UUID().uuidString)!,
             cache: OfflineCache(directory: .temporaryDirectory.appending(path: UUID().uuidString)),
             makeSocket: { _ in FakeSocket() })
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         model.channel = channel
         model.link = .online(.legacy)

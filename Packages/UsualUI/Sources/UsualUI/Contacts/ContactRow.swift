@@ -143,7 +143,7 @@ struct ContactRow: View {
 
 /// The badge on an avatar that stands alone, in the rail and on a pinned chat: an amber dot when the
 /// agent needs you, the unread count, a green dot while it works, or a plain dot when the chat was
-/// marked unread. The count wins over working: the avatar's breathing still says that.
+/// marked unread. The count wins over working, and sends out the working ring meanwhile.
 struct AvatarBadge: View {
     let contact: Contact
 
@@ -157,6 +157,9 @@ struct AvatarBadge: View {
                 .padding(.horizontal, 4)
                 .zoomedFrame(minWidth: 18, minHeight: 18)
                 .background(Capsule().fill(Theme.primary))
+                .background {
+                    if contact.activity == .working { WorkingPulse(color: Theme.online) }
+                }
                 .overlay(Capsule().strokeBorder(Theme.window, lineWidth: 2))
         } else if contact.activity == .working {
             WorkingDot()
@@ -194,6 +197,7 @@ struct WorkingDot: View {
     var body: some View {
         Circle()
             .fill(Theme.online)
+            .background(WorkingPulse(color: Theme.online))
             .zoomedFrame(width: 12, height: 12)
             .overlay(Circle().strokeBorder(Theme.window, lineWidth: 2))
             .accessibilityElement()

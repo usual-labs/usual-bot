@@ -3,11 +3,23 @@ import SwiftUI
 
 /// The Bots on this gateway, to name the ones a message went to or came from, and to open a chat
 /// with one. `nil` outside the main window: names then come from the handles.
-struct BotDirectory {
+///
+/// Compared by the names it gives: the contacts change with every preview and the closure on
+/// every update, and each would draw the Bot lines in every kept chat again.
+struct BotDirectory: Equatable {
     let contacts: [Contact]
     let open: (Contact.ID) -> Void
+    private let names: [String]
+
+    init(contacts: [Contact], open: @escaping (Contact.ID) -> Void) {
+        self.contacts = contacts
+        self.open = open
+        names = contacts.map { "\($0.id)\u{1}\($0.name)\u{1}\($0.details?.profile ?? "")" }
+    }
 
     func name(_ handle: String) -> String { contacts.botName(handle) }
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.names == rhs.names }
 }
 
 extension EnvironmentValues {
@@ -151,8 +163,6 @@ struct BotExchangeLine: View {
     let items: [TranscriptItem]
     let agentName: String
     let running: Bool
-    /// The reply being written, shown inside while it runs.
-    var draft = ""
     /// Opens the line: a search found something in it.
     var reveals = false
     @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
@@ -171,9 +181,6 @@ struct BotExchangeLine: View {
             }
             ForEach(items[exchange.items].dropFirst().filter { showsTools || !$0.isToolActivity }) { item in
                 ItemView(item: item, agentName: agentName)
-            }
-            if running, !draft.isEmpty {
-                AgentBubble { MarkdownView(draft, isBeingWritten: true) }
             }
         }
     }

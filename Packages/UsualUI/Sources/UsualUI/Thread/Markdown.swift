@@ -24,14 +24,13 @@ enum MarkdownBlock: Equatable {
     /// `parse`, remembered: a chat's views are made again on every change to it (each word of a
     /// reply being written), and parsing every message each time made long chats slow.
     @MainActor static func blocks(of markdown: String) -> [MarkdownBlock] {
-        if let blocks = parsed[markdown] { return blocks }
+        if let blocks = parsed.value(markdown) { return blocks }
         let blocks = parse(markdown)
-        if parsed.count >= 500 { parsed.removeAll(keepingCapacity: true) }
-        parsed[markdown] = blocks
+        parsed.keep(blocks, for: markdown)
         return blocks
     }
 
-    @MainActor private static var parsed: [String: [MarkdownBlock]] = [:]
+    @MainActor private static var parsed = RecentCache<String, [MarkdownBlock]>(limit: 500)
 
     /// Splits a reply into blocks: `MEDIA:` lines (Hermes's line-level file delivery) become media
     /// blocks, `::preview` lines widgets, and everything between them is Markdown.
@@ -227,15 +226,9 @@ enum MarkdownBlock: Equatable {
 /// Renders a Markdown reply, block by block.
 struct MarkdownView: View {
     let blocks: [MarkdownBlock]
-    /// Its widgets wait for it to finish: their pages may still be being written too.
-    private let isBeingWritten: Bool
     @Environment(\.messageTextSize) private var messageSize
 
-    /// A reply still being written changes with each word, so it isn't remembered.
-    init(_ markdown: String, isBeingWritten: Bool = false) {
-        blocks = isBeingWritten ? MarkdownBlock.parse(markdown) : MarkdownBlock.blocks(of: markdown)
-        self.isBeingWritten = isBeingWritten
-    }
+    init(_ markdown: String) { blocks = MarkdownBlock.blocks(of: markdown) }
 
     var body: some View {
         // As wide as its text, for a bubble around it.
@@ -370,7 +363,7 @@ struct MarkdownView: View {
             MarkdownTableView(table: table) { styled($0, weight: $1) }
                 .tint(Theme.link)
         case .widget(let directive):
-            InlineWidget(directive: directive, isBeingWritten: isBeingWritten)
+            InlineWidget(directive: directive)
         }
     }
 

@@ -44,7 +44,8 @@ struct ThreadPane: View {
     @State private var isDropTarget = false
     @State private var showsComputer = false
     @State private var showsBrowser = false
-    @State private var recent = RecentChats()
+    /// Unobserved: the body keeps what `showing` says, which already counts the chat shown.
+    @State private var recent = Unobserved(RecentChats())
     #if os(macOS)
         /// The terminal drawer (⌘J): open for every Bot's chat until you hide it.
         @AppStorage("showsTerminal") private var showsTerminal = false
@@ -85,7 +86,7 @@ struct ThreadPane: View {
                 }
             }
             .animation(.smooth(duration: 0.25), value: calling)
-            .chatBars {
+            .chatBars(chat: contact.id) {
                 namePill
             } actions: {
                 browserButton
@@ -139,7 +140,7 @@ struct ThreadPane: View {
             #endif
             .environment(\.chatContact, contact)
             .task(id: contact.id) { open() }
-            .onChange(of: contact.id, initial: true) { recent.use(contact.id) }
+            .onChange(of: contact.id, initial: true) { recent.value.use(contact.id) }
             // Whether the agent has a computer or browser to show, asked again once the gateway is back.
             .task(id: "\(contact.id) \(isOnline)") {
                 await screen?.refresh()
@@ -387,7 +388,7 @@ struct ThreadPane: View {
 
     /// The chats to keep built, this one among them once it's ready.
     private var keptChats: [KeptChat] {
-        recent.showing(contact.id).compactMap { id in
+        recent.value.showing(contact.id).compactMap { id in
             let chat = id == contact.id ? thread.map { KeptChat(contact: contact, thread: $0) } : kept(id)
             return chat?.thread.phase == .ready ? chat : nil
         }
@@ -417,11 +418,12 @@ extension View {
     /// scrolls beneath them. On iPhone the name and actions ride in the navigation bar, which the
     /// system draws in Liquid Glass; on the Mac they float over the conversation in glass of their
     /// own.
+    /// `chat`: whose message box `bottom` is (`leavesRoomForComposer`).
     func chatBars(
-        @ViewBuilder top: () -> some View, @ViewBuilder actions: () -> some View = { EmptyView() },
+        chat: Contact.ID, @ViewBuilder top: () -> some View, @ViewBuilder actions: () -> some View = { EmptyView() },
         @ViewBuilder bottom: () -> some View
     ) -> some View {
-        modifier(ChatBars(top: top(), actions: actions(), bottom: bottom()))
+        modifier(ChatBars(chat: chat, top: top(), actions: actions(), bottom: bottom()))
     }
 
     #if os(iOS)
@@ -533,11 +535,14 @@ struct NamePill: View {
 }
 
 private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
+    let chat: Contact.ID
     let top: Top
     let actions: Actions
     let bottom: Bottom
     /// Counts clicks and taps on the conversation, so the message box can close its menu.
     @State private var outsideTaps = 0
+    /// Mac: how tall the message box is, with the chat it's for.
+    @State private var composer = ComposerRoom()
     /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
     @State private var bottomInset: CGFloat = 0
     /// iPhone: the window's own bottom safe area, the home indicator's alone (0 without one).
@@ -579,8 +584,15 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
         /// message box. The header sits on `HeaderGlass`, as the sidebar's top does; the message
         /// box's own glass blurs at the bottom. Not window toolbar items: those centre on the window, not the chat beside
         /// the sidebar (see known issues).
+        ///
+        /// The message box is drawn over the conversation, and only its height reaches it: as a bar
+        /// it was measured again on every switch, and its height changes from chat to chat, which
+        /// laid out every kept chat beneath it again too. Each conversation leaves room for its own
+        /// chat's box (`leavesRoomForComposer`). The header keeps its bar: it's as tall in every
+        /// chat, and its soft edge is the bar's.
         private func macBars(_ conversation: some View, @ViewBuilder bottom: () -> some View) -> some View {
             conversation
+                .environment(\.composerRoom, composer)
                 .safeAreaBar(edge: .top, spacing: 0) {
                     top.frame(maxWidth: .infinity)
                         // In a row: an overlay alone would stack the actions on top of each other.
@@ -592,7 +604,11 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                         .padding(.bottom, 8)
                         .background { HeaderGlass(ground: Theme.pane).padding(.bottom, -HeaderGlass.fade) }
                 }
-                .safeAreaBar(edge: .bottom, spacing: 0, content: bottom)
+                .overlay(alignment: .bottom) {
+                    bottom().onGeometryChange(for: CGFloat.self, of: \.size.height) { [chat] height in
+                        composer = ComposerRoom(chat: chat, height: height)
+                    }
+                }
                 .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
         }
     #endif

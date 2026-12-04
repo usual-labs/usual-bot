@@ -382,7 +382,6 @@ public struct SettingsView: View {
 private struct GeneralSettings: View {
     @AppStorage(AppPreferences.appearanceKey) private var appearance = "system"
     @AppStorage(AppPreferences.textSizeKey) private var textSize = 0
-    @AppStorage(AppPreferences.streamRepliesKey) private var streamsReplies = true
     @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
     @AppStorage(AppPreferences.showRoutineResultsKey) private var showsRoutineResults = true
     #if os(macOS)
@@ -430,8 +429,6 @@ private struct GeneralSettings: View {
             #endif
         }
         Section {
-            Toggle("Show replies as they’re written", isOn: $streamsReplies)
-                .toggleStyle(.systemSwitch)
             Toggle("Show what Bots do with tools", isOn: $showsTools)
                 .toggleStyle(.systemSwitch)
             Toggle("Show routine results in full", isOn: $showsRoutineResults)

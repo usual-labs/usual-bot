@@ -110,7 +110,7 @@ extension AnyTransition {
     }
 }
 
-/// What the agent is doing, under the last message: its avatar at work, and the words shimmering.
+/// What the agent is doing, under the last message: its avatar with the working dot, and the words.
 struct WorkingRow: View {
     /// The words, and what VoiceOver reads when that differs: it leaves Hermes's faces out.
     struct Words: Equatable {
@@ -127,17 +127,17 @@ struct WorkingRow: View {
     var body: some View {
         HStack(spacing: 8) {
             if let contact {
-                AgentAvatar(contact: contact.with(activity: .working), size: 24, showsStatus: false)
+                AgentAvatar(contact: contact.with(activity: .working), size: 24)
             }
-            ShimmerText(text: words.text)
+            WorkingWords(text: words.text)
                 .accessibilityLabel(words.spoken ?? words.text)
         }
         .padding(.leading, 8)
         .zoomedFrame(minHeight: 28)
     }
 
-    /// Shown while a reply is written out of sight, with streaming turned off in Settings.
-    nonisolated static var writing: String { String(localized: "Writing…") }
+    /// Shown while the reply's words come in: the reply itself shows whole when it's done.
+    nonisolated static var typing: String { String(localized: "Typing…") }
 
     nonisolated static func text(for state: ThreadState) -> String { words(for: state).text }
 
@@ -145,7 +145,7 @@ struct WorkingRow: View {
     /// agent's reasoning first, then the kind of tool running, then the face and verb Hermes
     /// picked for this model call.
     nonisolated static func words(for state: ThreadState) -> Words {
-        if !state.draft.isEmpty { return Words(text: writing) }
+        if !state.draft.isEmpty { return Words(text: typing) }
         if let said = state.live.status ?? state.live.thought { return Words(text: said) }
         if case .activity(let steps) = state.items.last?.content,
             let step = steps.last(where: { $0.state == .running })
@@ -160,35 +160,12 @@ struct WorkingRow: View {
     }
 }
 
-/// Grey words with a lighter band passing over them. Reduce Motion leaves them plain.
-struct ShimmerText: View {
+/// What a Bot is doing, in grey. Still: the dot beside it says the Bot is at work
+/// (`WorkingPulse`).
+struct WorkingWords: View {
     let text: String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let period = 1.6
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
-            // The band starts and ends off the text, so the words rest between passes.
-            let band = Self.band(at: context.date.timeIntervalSinceReferenceDate)
-            Text(text)
-                .scaledFont(size: 13)
-                .lineLimit(1, accessibility: 3)
-                .foregroundStyle(reduceMotion ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(Self.fill(at: band)))
-        }
-    }
-
-    /// Where the lighter band is, from -0.4 to 1.4, `time` seconds in.
-    static func band(at time: TimeInterval) -> Double {
-        time.truncatingRemainder(dividingBy: period) / period * 1.8 - 0.4
-    }
-
-    static func fill(at band: Double) -> LinearGradient {
-        LinearGradient(
-            stops: [
-                .init(color: Theme.secondaryInk, location: band - 0.2),
-                .init(color: Theme.ink, location: band),
-                .init(color: Theme.secondaryInk, location: band + 0.2),
-            ], startPoint: .leading, endPoint: .trailing)
+        Text(text).scaledFont(size: 13).lineLimit(1, accessibility: 3).foregroundStyle(Theme.secondaryInk)
     }
 }

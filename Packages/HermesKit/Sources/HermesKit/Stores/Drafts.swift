@@ -24,15 +24,21 @@ public struct DraftQuote: Codable, Hashable, Sendable {
 /// other devices don't have it. On disk it lives in Application Support, because the system may
 /// empty Caches; it's left out of backups, and deleted on sign-out.
 @MainActor
-@Observable
 public final class Drafts {
-    private var texts: [Contact.ID: String] = [:]
-    private var quotes: [Contact.ID: [DraftQuote]] = [:]
+    /// One chat's draft, watched on its own: typing in one chat used to redraw the message box of
+    /// every chat kept built, since they all read one dictionary.
+    @MainActor @Observable final class Entry {
+        var text = ""
+        var quotes: [DraftQuote] = []
+    }
+
+    /// Made on first read, so a message box watches its entry before anything is typed in it.
+    private var entries: [Contact.ID: Entry] = [:]
     /// `nil` keeps drafts only while the app runs, as the demo does.
-    @ObservationIgnored private let directory: URL?
-    @ObservationIgnored private var gateway: GatewayAddress?
+    private let directory: URL?
+    private var gateway: GatewayAddress?
     /// A change waiting to be written.
-    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    private var pendingSave: Task<Void, Never>?
 
     private static let log = Logger(subsystem: "UsualBot", category: "drafts")
 
@@ -46,21 +52,37 @@ public final class Drafts {
 
     /// The text in `id`'s message box; empty when there is none.
     public subscript(id: Contact.ID) -> String {
-        get { texts[id] ?? "" }
+        get { entry(id).text }
         set {
             guard newValue != self[id] else { return }
-            texts[id] = newValue.isEmpty ? nil : newValue
+            entry(id).text = newValue
             saveSoon()
         }
     }
 
     /// The quotes waiting above `id`'s message box, oldest first.
     public subscript(quotes id: Contact.ID) -> [DraftQuote] {
-        get { quotes[id] ?? [] }
+        get { entry(id).quotes }
         set {
             guard newValue != self[quotes: id] else { return }
-            quotes[id] = newValue.isEmpty ? nil : newValue
+            entry(id).quotes = newValue
             saveSoon()
+        }
+    }
+
+    private func entry(_ id: Contact.ID) -> Entry {
+        if let entry = entries[id] { return entry }
+        let entry = Entry()
+        entries[id] = entry
+        return entry
+    }
+
+    /// Puts these drafts in place of all the others, telling only the message boxes whose draft changed.
+    private func show(texts: [Contact.ID: String], quotes: [Contact.ID: [DraftQuote]]) {
+        for id in Set(entries.keys).union(texts.keys).union(quotes.keys) {
+            let entry = entry(id)
+            entry.text = texts[id] ?? ""
+            entry.quotes = quotes[id] ?? []
         }
     }
 
@@ -78,7 +100,9 @@ public final class Drafts {
         pendingSave = nil
         guard let url = fileURL, var directory else { return }
         // Spaces and line breaks alone aren't a draft worth keeping.
-        let kept = Stored(texts: texts.filter { $0.value.nonBlank != nil }, quotes: quotes)
+        let kept = Stored(
+            texts: entries.compactMapValues { $0.text.nonBlank != nil ? $0.text : nil },
+            quotes: entries.compactMapValues { $0.quotes.isEmpty ? nil : $0.quotes })
         do {
             guard !kept.texts.isEmpty || !kept.quotes.isEmpty else {
                 if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
@@ -101,11 +125,11 @@ public final class Drafts {
         guard let url = fileURL else { return }
         let data = try? Data(contentsOf: url)
         if let data, let stored = try? JSONDecoder().decode(Stored.self, from: data) {
-            texts = stored.texts
-            quotes = stored.quotes
+            show(texts: stored.texts, quotes: stored.quotes)
         } else {
-            texts = data.flatMap { try? JSONDecoder().decode([Contact.ID: String].self, from: $0) } ?? [:]
-            quotes = [:]
+            show(
+                texts: data.flatMap { try? JSONDecoder().decode([Contact.ID: String].self, from: $0) } ?? [:],
+                quotes: [:])
         }
     }
 
@@ -114,34 +138,34 @@ public final class Drafts {
         pendingSave?.cancel()
         pendingSave = nil
         if let url = fileURL { try? FileManager.default.removeItem(at: url) }
-        texts = [:]
-        quotes = [:]
+        show(texts: [:], quotes: [:])
         gateway = nil
     }
 
     /// Lets go of this gateway's, saved for coming back to it.
     func unload() {
         save()
-        texts = [:]
-        quotes = [:]
+        show(texts: [:], quotes: [:])
         gateway = nil
     }
 
     /// A Bot renamed on the gateway keeps its draft.
     func move(from old: Contact.ID, to new: Contact.ID) {
-        let text = texts.removeValue(forKey: old)
-        let quoted = quotes.removeValue(forKey: old)
-        guard text != nil || quoted != nil else { return }
-        if texts[new] == nil { texts[new] = text }
-        if quotes[new] == nil { quotes[new] = quoted }
+        guard let from = entries[old], !from.text.isEmpty || !from.quotes.isEmpty else { return }
+        let to = entry(new)
+        if to.text.isEmpty { to.text = from.text }
+        if to.quotes.isEmpty { to.quotes = from.quotes }
+        from.text = ""
+        from.quotes = []
         saveSoon()
     }
 
     /// Drops the draft of a Bot or room that's gone.
     func forget(_ id: Contact.ID) {
-        let text = texts.removeValue(forKey: id)
-        let quoted = quotes.removeValue(forKey: id)
-        if text != nil || quoted != nil { saveSoon() }
+        guard let entry = entries[id], !entry.text.isEmpty || !entry.quotes.isEmpty else { return }
+        entry.text = ""
+        entry.quotes = []
+        saveSoon()
     }
 
     /// Typing writes at most twice a second, so a quit that isn't a clean one loses half a

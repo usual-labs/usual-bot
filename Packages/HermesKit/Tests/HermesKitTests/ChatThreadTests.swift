@@ -18,7 +18,7 @@ struct ChatThreadTests {
         async throws -> (ChatThread, ScriptedGateway)
     {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "hermes", cached: cached, channel: { channel })
         thread.isVisible = visible
@@ -273,7 +273,7 @@ struct ChatThreadTests {
 struct ServerRequestTests {
     @Test func channelSurfacesRequestsAndAnswersThemByID() async throws {
         let socket = FakeSocket()
-        let channel = JSONRPCChannel(socket: socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         socket.deliver(#"{"jsonrpc":"2.0","id":"srq-9","method":"clarify","params":{"session_id":"s","questions":[]}}"#)
         var requests = channel.requests.makeAsyncIterator()
@@ -321,5 +321,19 @@ struct OfflineCacheTests {
 
         cache.delete(for: testGateway)
         #expect(cache.load(for: testGateway) == nil)
+    }
+
+    @Test func aWriteQueuedEarlierNeverLandsAfterANewerOne() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "usualbot-cache-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = OfflineCache(directory: directory)
+        func snapshot(_ name: String) -> OfflineCache.Snapshot {
+            OfflineCache.Snapshot(
+                contacts: [Contact(id: "hermes", name: name, tint: "#6E7BFF", chatID: "c1")], threads: [:])
+        }
+
+        cache.saveLater(snapshot("Older"), for: testGateway) { _ in }
+        try cache.save(snapshot("Newer"), for: testGateway)
+        #expect(cache.load(for: testGateway) == snapshot("Newer"))
     }
 }

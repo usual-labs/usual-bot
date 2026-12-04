@@ -47,6 +47,24 @@ public final class BotBrowser {
     @ObservationIgnored private var socket: (any ScreenSocket)?
     @ObservationIgnored private var stream: Task<Void, Never>?
     @ObservationIgnored private var staleTickets = 0
+    /// Whether the page can be seen. While it can't (a covered or minimized window), frames still
+    /// arrive but aren't decoded or drawn; the newest is when it can be seen again.
+    @ObservationIgnored public var isSeen = true {
+        didSet {
+            guard isSeen, !oldValue, let missed = missedFrame else { return }
+            missedFrame = nil
+            let shown = framesShown
+            Task { [weak self] in
+                // Unless a newer frame came in the meantime, or the page went away.
+                guard let image = await Self.decode(missed), let self, self.framesShown == shown,
+                    self.connection == .live
+                else { return }
+                self.showFrame(image)
+            }
+        }
+    }
+    @ObservationIgnored private var missedFrame: Data?
+    @ObservationIgnored private var framesShown = 0
     @ObservationIgnored var isDemo = false
 
     /// Where the plugin answers: `usual-bot`'s routes, or `usual-browser`'s on a gateway that has
@@ -110,6 +128,7 @@ public final class BotBrowser {
     private func stopStream() {
         stream?.cancel()
         stream = nil
+        missedFrame = nil
         socket?.close()
         socket = nil
     }
@@ -129,17 +148,25 @@ public final class BotBrowser {
                 if Self.isText(message) {
                     staleTickets = 0
                     read(message)
+                } else if !isSeen {
+                    missedFrame = message
+                    connection = .live
                 } else if let image = await Self.decode(message) {
                     try Task.checkCancellation()
-                    frame = image
-                    frameSize = CGSize(width: image.width, height: image.height)
-                    connection = .live
+                    showFrame(image)
                 }
             }
         } catch {
             guard !Task.isCancelled else { return }
             ended(by: error)
         }
+    }
+
+    private func showFrame(_ image: CGImage) {
+        framesShown += 1
+        frame = image
+        frameSize = CGSize(width: image.width, height: image.height)
+        connection = .live
     }
 
     /// The feed's text messages are JSON objects; frames are JPEG or PNG, which never start with `{`.
@@ -160,6 +187,8 @@ public final class BotBrowser {
             if message.state == "waiting" {
                 connection = .waiting
                 frame = nil
+                missedFrame = nil
+                framesShown += 1
                 frameSize = .zero
                 page = nil
             } else if connection != .live {

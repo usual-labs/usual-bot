@@ -14,7 +14,11 @@ public final class ChatThread {
     }
 
     public let contactID: Contact.ID
-    public internal(set) var state = ThreadState()
+    public internal(set) var state = ThreadState() {
+        didSet { summarize() }
+    }
+    /// What the sidebar shows of this chat. It changes only when that does.
+    public private(set) var sidebar = SidebarSummary()
     public private(set) var phase: Phase = .loading
     /// Shown above the transcript, e.g. when older history couldn't be loaded.
     public private(set) var banner: String?
@@ -119,7 +123,9 @@ public final class ChatThread {
     var recovery: Task<Void, Never>?
     /// Where the running turn began, when another device started it and this one hasn't seen
     /// what was asked.
-    var elsewhereTurnStart: Int?
+    var elsewhereTurnStart: Int? {
+        didSet { summarize() }
+    }
     /// That turn's message, shown from the gateway's queue before its stored row could be read.
     var elsewherePrompt: (itemID: Int, text: String)?
     var turnTiming = TurnTiming()
@@ -230,6 +236,8 @@ public final class ChatThread {
             queue = cached.heldMessages ?? []
             goal = cached.goal
             phase = .ready
+            // An initializer doesn't run `state`'s `didSet`.
+            summarize()
         }
     }
 
@@ -247,10 +255,10 @@ public final class ChatThread {
     /// Anything the Bot is doing in this chat, in the foreground or not.
     var isBusy: Bool {
         // Between a goal's replies the Bot is still at work on it.
-        state.isRunning || goalPhase == .working || isCompressing || !backgroundTasks.isEmpty
+        // From the summary, so the sidebar, which asks for every chat, doesn't read their states.
+        sidebar.isRunning || goalPhase == .working || isCompressing || !backgroundTasks.isEmpty
             || !runningProcesses.isEmpty || sideQuestions.contains { $0.answer == .waiting }
-            // A helper can outlive its turn (`delegate_task` in the background).
-            || state.live.helpers.contains { $0.status == .running }
+            || sidebar.helperRunning
     }
 
     // MARK: - Attaching
@@ -474,6 +482,23 @@ public final class ChatThread {
         BotExchange.last(in: state.items).map { $0.items.lowerBound >= (elsewhereTurnStart ?? 0) } ?? false
     }
 
+    /// A reply's words, which the app shows whole when the reply ends, not as they stream: they
+    /// change the state without telling the views, so a reply doesn't lay the chat out again a few
+    /// words at a time, here and in every chat kept behind it. The views hear only of what they
+    /// show: the turn's thinking line giving way, or words starting (`TurnStatus`). Calls read the
+    /// words as they come by polling `state.draft`.
+    private func summarize() {
+        let summary = SidebarSummary(state, forABot: turnIsForABot)
+        if summary != sidebar { sidebar = summary }
+    }
+
+    private func applyUnseen(_ event: GatewayEvent) {
+        let live = _state.live
+        let started = _state.showsWords
+        _state.apply(event)
+        if _state.live != live || _state.showsWords != started { withMutation(keyPath: \.state) {} }
+    }
+
     func apply(_ event: GatewayEvent) {
         if let seq = event.seq {
             lastSeq = max(lastSeq, seq)
@@ -533,7 +558,11 @@ public final class ChatThread {
         let itemsBefore = state.items.count
         // A reply to another Bot goes back to it; that Bot's report to you is the news.
         let forABot = turnIsForABot
-        state.apply(event)
+        if event.type == "message.delta" {
+            applyUnseen(event)
+        } else {
+            state.apply(event)
+        }
         if event.type == "message.complete", wasRunning, !isVisible, !forABot,
             let reply = state.items[min(itemsBefore, state.items.count)...].last(where: \.isReply)
         {

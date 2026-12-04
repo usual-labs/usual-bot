@@ -85,6 +85,19 @@ public final class BotScreen {
     @ObservationIgnored private let makeSocket: ScreenSocketFactory
     @ObservationIgnored private var viewerID: String?
     @ObservationIgnored private var client: RFBClient?
+    /// Whether the picture can be seen. While it can't (a covered or minimized window), frames
+    /// still arrive but aren't drawn, and the newest is drawn when it can be seen again.
+    @ObservationIgnored public var isSeen = true {
+        didSet {
+            guard isSeen, !oldValue, missedFrame, let client else { return }
+            missedFrame = false
+            Task { [weak self] in
+                let framebuffer = await client.current()
+                if self?.client === client { self?.show(framebuffer) }
+            }
+        }
+    }
+    @ObservationIgnored private var missedFrame = false
     @ObservationIgnored private var socket: (any ScreenSocket)?
     @ObservationIgnored private var stream: Task<Void, Never>?
     @ObservationIgnored private var staleTickets = 0
@@ -186,6 +199,7 @@ public final class BotScreen {
     private func stopStream() {
         stream?.cancel()
         stream = nil
+        missedFrame = false
         socket?.close()
         socket = nil
         client = nil
@@ -227,6 +241,10 @@ public final class BotScreen {
     }
 
     private func show(_ framebuffer: Framebuffer) {
+        guard isSeen else {
+            missedFrame = true
+            return
+        }
         frame = framebuffer.image()
         frameSize = CGSize(width: framebuffer.width, height: framebuffer.height)
     }

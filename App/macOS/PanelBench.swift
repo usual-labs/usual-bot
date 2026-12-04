@@ -62,6 +62,7 @@
                 window.setFrame(frame, display: true)
             }
             UserDefaults.standard.set(false, forKey: Self.profileKey)
+            if let window = view.window { BenchWindow.prepare(window) }
             link = view.displayLink(target: self, selector: #selector(frame(_:)))
             link?.add(to: .main, forMode: .common)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.next() }
@@ -69,7 +70,9 @@
 
         private func next() {
             guard step < Self.toggles else {
-                try? (lines.joined(separator: "\n") + "\n").write(toFile: path, atomically: true, encoding: .utf8)
+                try?
+                    (([BenchWindow.note(NSApp.windows.first(where: \.isVisible))] + lines).joined(separator: "\n")
+                    + "\n").write(toFile: path, atomically: true, encoding: .utf8)
                 exit(0)
             }
             let opening = step % 2 == 0

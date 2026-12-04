@@ -113,8 +113,8 @@ The film and all screenshots come from the built-in demo, with made-up Bots.
 
 **Chatting**
 
-- **One chat per Bot.** Each Bot's ongoing Bot Chat from Hermes Bot Mode, with streaming
-  replies, Markdown, and tool calls folded into one line you can open.
+- **One chat per Bot.** Each Bot's ongoing Bot Chat from Hermes Bot Mode, with
+  Markdown and tool calls folded into one line you can open.
 - **Images and files both ways.** Attach photos, PDFs and other files. Images a Bot makes or
   finds show inline, open full size, and can be shared or saved.
 - **React, reply and copy.** Hover a message (long-press on iPhone) to react, quote it in a reply,

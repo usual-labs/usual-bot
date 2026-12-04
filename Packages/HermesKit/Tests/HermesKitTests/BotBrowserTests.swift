@@ -154,6 +154,24 @@ struct BotBrowserTests {
         #expect(browser.connection == .idle)
     }
 
+    @Test func aPageNobodyCanSeeIsDrawnWhenItCanBeSeenAgain() async throws {
+        let (browser, _, sockets) = make()
+        browser.isSeen = false
+        browser.connect()
+        let socket = try await socket(sockets)
+        socket.deliver(Self.png(), frame: .max)
+        // Read after the frame: once the tab shows, the frame has been taken in.
+        socket.deliver(Self.text(#"{"type": "tab", "url": "https://example.com/", "title": "Example"}"#), frame: .max)
+        try await waitUntilOnMain { browser.page != nil }
+        #expect(browser.frame == nil)
+        #expect(browser.connection == .live)
+
+        browser.isSeen = true
+        try await waitUntilOnMain { browser.frame != nil }
+        #expect(browser.frameSize == CGSize(width: 3, height: 2))
+        browser.disconnect()
+    }
+
     @Test func aStaleTicketTriesAgainWithAFreshOne() async throws {
         let (browser, _, sockets) = make()
         browser.connect()

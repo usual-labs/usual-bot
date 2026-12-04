@@ -17,7 +17,7 @@ struct QueueTests {
         -> (ChatThread, ScriptedGateway, Task<Void, Never>)
     {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         try gateway.socket.deliver(Self.ready)
         #expect(try await channel.waitUntilReady().dialect == .canonical)
@@ -194,7 +194,7 @@ struct QueueTests {
 
     @Test func theDashboardHasNoQueueSoAMessageSteers() async throws {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "scout", channel: { channel })
         thread.open(knownID: "stored-1", dialect: .legacy)

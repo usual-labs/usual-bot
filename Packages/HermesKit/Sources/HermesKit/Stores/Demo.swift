@@ -192,6 +192,9 @@
                     about: "Watches servers, backups and costs, and reports each morning.",
                     section: Self.backOffice),
                 agent(
+                    "tutor", "Tutor", preview: Self.tutorReply, minutesAgo: 18 * 60,
+                    about: "Teaches Dutch in short daily lessons, with a review every week."),
+                agent(
                     "ledger", "Ledger", preview: "October invoices are drafted for review", minutesAgo: 26 * 60,
                     about: "Keeps the books: invoices, receipts and the monthly close.",
                     section: Self.backOffice),
@@ -203,6 +206,8 @@
                 "courier", "Courier", preview: "The weekly newsletter went out", minutesAgo: 3 * 1440,
                 about: "Sends the weekly newsletter and answers replies to it.")
         }
+
+        static let tutorReply = "Tomorrow's lesson is ready: ordering at a café, 10 minutes."
 
         private static let product = ContactSection(id: "demo-product", name: "Product")
         private static let backOffice = ContactSection(id: "demo-back-office", name: "Back office")
@@ -232,7 +237,7 @@
                 "forge": ChatThread.sample(
                     "forge",
                     state: ThreadState(
-                        history: dated(olderHistory, from: ago(4 * 1440), to: ago(2 * 1440))
+                        history: DemoChats.history(DemoChats.forge, endingAt: ago(2 * 1440))
                             + dated(forgeChat, from: ago(6), to: ago(2)),
                         running: false)),
             ]
@@ -253,7 +258,8 @@
             threads["ops"] = ChatThread.sample(
                 "ops",
                 state: ThreadState(
-                    history: dated(opsChat, from: ago(6 * 60 + 4), to: ago(6 * 60))
+                    history: DemoChats.history(DemoChats.ops, endingAt: ago(20 * 60))
+                        + dated(opsChat, from: ago(6 * 60 + 4), to: ago(6 * 60))
                         + dated(DemoWidget.diskTurn, from: ago(3 * 60 + 2), to: ago(3 * 60))
                         + dated(DemoMedia.voiceMemoTurn, from: ago(5), to: ago(4)), running: false))
             threads["ops"]?.state.addBackgroundResult(
@@ -305,15 +311,20 @@
                 let warmUntil = now.addingTimeInterval(thread.contactID == "ops" ? 42 * 60 : -600)
                 thread.promptCache = PromptCache(.number(warmUntil.timeIntervalSince1970))
             }
+            // Scribe's and Tutor's chats are long real ones, anonymized.
+            let earlier = ["scribe": DemoChats.scribe, "tutor": DemoChats.tutor]
             for (id, text, minutesAgo) in [
                 ("scribe", "Two headline options for the launch post", 95.0),
                 ("ledger", DemoDocuments.ledgerReply, 26.0 * 60),
+                ("tutor", Self.tutorReply, 18.0 * 60),
             ] {
                 let message = HistoryMessage(role: "assistant", text: text)
+                let before = earlier[id].map { DemoChats.history($0, endingAt: ago(minutesAgo + 5)) } ?? []
                 threads[id] = ChatThread.sample(
                     id,
                     state: ThreadState(
-                        history: dated([message], from: ago(minutesAgo), to: ago(minutesAgo)), running: false))
+                        history: before + dated([message], from: ago(minutesAgo), to: ago(minutesAgo)),
+                        running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
             threads["scribe"]?.receive(

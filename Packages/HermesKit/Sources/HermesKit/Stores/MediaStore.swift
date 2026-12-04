@@ -159,8 +159,9 @@ public final class MediaStore {
     }
 
     /// `GET /api/fs/read-data-url`: what the official app reads remote media with. (`/api/media`
-    /// only serves the default profile's image folders.)
-    private static func fetch(_ query: String, auth: AuthSession) async throws -> Data {
+    /// only serves the default profile's image folders.) Off the main thread: a file comes as
+    /// base64 in JSON, up to about 21 MB of text to decode.
+    nonisolated private static func fetch(_ query: String, auth: AuthSession) async throws -> Data {
         struct Reply: Decodable { let dataUrl: String }
         let reply = try await auth.json(Reply.self, path: "/api/fs/read-data-url?\(query)")
         guard let data = decode(dataURL: reply.dataUrl) else { throw GatewayError.invalidResponse }
@@ -178,7 +179,7 @@ public final class MediaStore {
     }
 
     /// The bytes of a `data:<type>;base64,<payload>` URL.
-    static func decode(dataURL: String) -> Data? {
+    nonisolated static func decode(dataURL: String) -> Data? {
         guard dataURL.hasPrefix("data:"), let comma = dataURL.firstIndex(of: ","),
             dataURL[..<comma].hasSuffix(";base64")
         else { return nil }

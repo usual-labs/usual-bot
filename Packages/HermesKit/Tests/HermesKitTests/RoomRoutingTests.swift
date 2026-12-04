@@ -208,7 +208,7 @@ struct RoomPauseTests {
 struct RoomSettingsTests {
     private func open() async throws -> (RoomThread, ScriptedGateway, JSONRPCChannel) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         let room = RoomThread(summary: try #require(RoomSummary(launchRoom)), channel: { channel })
         return (room, gateway, channel)
@@ -372,7 +372,7 @@ struct NewRoomRoutingTests {
             cache: OfflineCache(directory: .temporaryDirectory.appending(path: UUID().uuidString)),
             makeSocket: { _ in FakeSocket() })
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         model.channel = channel
         return (model, gateway)

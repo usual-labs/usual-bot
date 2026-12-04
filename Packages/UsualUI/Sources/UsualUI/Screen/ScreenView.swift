@@ -12,6 +12,7 @@ struct ScreenView: View {
 
     @Environment(\.gatewayOnline) private var isOnline
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.motionPaused) private var outOfSight
     @State private var showsKeyboard = false
 
     var body: some View {
@@ -26,6 +27,8 @@ struct ScreenView: View {
             if screen.status?.running == true, screen.connection == .idle { screen.connect() }
         }
         .onDisappear { screen.disconnect() }
+        // Each frame was made into a picture and drawn, in a window nobody could see.
+        .onChange(of: outOfSight, initial: true) { screen.isSeen = !outOfSight }
         // iOS cuts the socket in the background; come back to a live picture.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, case .failed = screen.connection { screen.connect() }
@@ -247,6 +250,7 @@ public struct BotScreenWindow: View {
     public var body: some View {
         if let contact = model.contacts.first(where: { $0.id == contactID }) {
             ScreenView(contact: contact, screen: model.screen(for: contact), thread: model.thread(for: contact))
+                .modifier(OutOfSightMotion())
                 .environment(\.gatewayOnline, model.isOnline)
                 .navigationTitle(Text("\(contact.name)'s Computer"))
                 .zoomedFrame(minWidth: 480, minHeight: 360)

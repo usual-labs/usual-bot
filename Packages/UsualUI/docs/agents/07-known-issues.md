@@ -92,7 +92,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   everything else. Change the spacing and compare a reply before and after.
 - **`MessageText` sizes itself with a second layout manager on the same text storage.** Measuring
   with the shown one would rewrap the view SwiftUI is drawing. Widths are cached until the text
-  changes; a streaming reply measures again on each change. It compares `MessageTextContent`, not
+  changes. It compares `MessageTextContent`, not
   the attributed string: colours are made fresh each build, so comparing strings would reset the
   text, and the selection with it, on every update.
 - **A text view's selection is the conversation's selection.** `SelectableTextView` clears its
@@ -149,6 +149,65 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   you'd scrolled to. Rooms aren't kept: their transcript is built from `RoomPane`'s state for one
   room. Not measured: memory, resizing the window with chats kept, and a reply running in a
   hidden chat.
+- **What reaches every kept chat on a switch costs once per kept chat.** Found in December 2026
+  with the demo's long chats (optimized build, visible window), where going back to a kept chat
+  took 142 ms:
+  - The open-file action and the Bot directory went into the environment as closures, which
+    never compare equal. `FileOpener` and `BotDirectory` now compare by what they mean.
+  - History, recent chats and the scroll knob were `@State` changed in `onChange`. Each change ran the
+    body a second time, with nothing new to draw. They're `Unobserved` now, and the body reads the
+    next value itself.
+  - The Mac message box was a `safeAreaBar` over the whole stack, and its height differs from chat
+    to chat (a notice, a goal, queued messages). So each switch gave every kept chat a new safe
+    area. The box is now an overlay, and each conversation keeps the room its own chat's box last
+    needed (`leavesRoomForComposer`). The header kept its bar, because it's equally tall in every
+    chat; drawn as an overlay, its soft scroll edge came out shorter.
+
+  Together these cut the switch to about 110 ms. Without any transcript, message box, header or
+  menu commands, a switch still takes about 40 ms: the sidebar and the window.
+
+  **Each kept chat costs every switch about 6–15 ms, so the limit stays at 3.** Measured on a real
+  gateway in December 2026, as main-thread time: keeping 3, a switch to one of them took about
+  80 ms and to any other about 150; keeping 10 (all nine chats), every switch took about 125 ms
+  and a first open 175. The developer chose 3. Each kept chat also holds 10–20 MB. Samples spread
+  the cost over SwiftUI's graph updates and layout in every hidden chat; these didn't change it:
+  - a fixed message box height for hidden chats (`composerRoom`);
+  - leaving the pane's own environment values off the kept transcripts;
+  - shrinking hidden chats to zero size, which made showing one again slower.
+
+  Opening a room replaces `ThreadPane`, so every kept chat goes with it. Keeping the pane built
+  and hidden under the room kept them, but made switches to and from rooms about 40 ms slower, so
+  it was left out.
+- **Opening a chat is SwiftUI building its rows, not text.** Measured in December 2026 with
+  the switch bench, which counts in whole frames (about 17 ms). Opening a chat that isn't kept
+  took about 200 ms; Ledger, with three rows, took 183 ms:
+  - **Text is small.** Making, filling and measuring the AppKit text views was 1–21 ms of an open.
+    Markdown is cached after the first open. Drawing replies with SwiftUI's `Text` timed the same,
+    so a different text renderer, web view included, wouldn't help.
+  - **The rows' own views are the cost.** With each row swapped for an empty frame, Ledger opened
+    in 66 ms instead of 199. With no rows, the scroll view alone came to 50 ms. Bot replies were
+    the most expensive rows.
+  - **A smaller first page is slower.** Opening with the newest 4 or 2 items instead of 12
+    (`TranscriptWindow.first`) took 181–201 ms instead of 173–176: a page that doesn't fill the
+    screen adds earlier messages in the same switch, a second layout.
+  - **What every row builds in advance is about 12 ms of an open, with no part worth taking out.**
+    The right-click menu, the pointer tracking and the VoiceOver actions together; each alone is
+    within the bench's noise. The hover bar is already built only while shown.
+  - **The message box area is about 35–50 ms** of an open or a switch.
+  - **Without the conversation and the box, a switch takes 33–49 ms:** the sidebar and the window.
+  - **Hosting each kept chat in its own `NSHostingView` didn't help.** Tried as a prototype, with
+    AppKit showing one and hiding the others. A switch to a kept chat stayed at about 100 ms, and
+    with eight kept, a switch to any of them stayed at 183–220 ms: a hidden hosting view still
+    pays to show its content again.
+  - **Small fixes are under one frame.** `OpenPanelWidth`, a preference, took about 8 ms of an
+    open in samples, combined across every view in the window. Replacing it with a direct report
+    didn't show on the bench.
+  - **The menu bar isn't built again on a switch.** `UsualBotCommands`' body ran once in a whole
+    bench run. Making the focused menu values compare by what the menu shows changed nothing, so
+    the closures in them stay.
+  - **The sidebar is about 9 ms of a switch to a kept chat,** measured as main-thread busy time
+    (about 85 ms in all). That's its layout with the window: with its selection held fixed, so
+    rows don't follow the switch, the time didn't change.
 - **`onHover` on a message hit-tests the text inside it on every pointer move.** Crossing a long
   chat kept the app busy for up to half a second at a time. `MessageRow` follows the pointer with
   an AppKit tracking area (`PointerTracking`) instead.

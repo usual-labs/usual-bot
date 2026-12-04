@@ -149,10 +149,14 @@ public final class RoomThread {
                 var events: [RoomEvent] = []
                 if case .array(let raw) = page["events"] { events = raw.compactMap(RoomEvent.init) }
                 newReplies += events.filter { $0.kind == "message.member" && isNew($0) }.count
-                state.apply(events)
+                // A mutating call on an @Observable property notifies even when it changes nothing
+                // (only a plain set compares), so an empty sync redrew the open room every 2 s.
+                if !events.isEmpty { state.apply(events) }
                 hasMore = page["has_more"]?.boolValue == true && !events.isEmpty
             }
-            pending.removeAll { state.seenEventIDs.contains($0.eventID) }
+            if pending.contains(where: { state.seenEventIDs.contains($0.eventID) }) {
+                pending.removeAll { state.seenEventIDs.contains($0.eventID) }
+            }
             if phase == .ready, !isVisible, newReplies > 0 {
                 unreadCount += newReplies
                 announceNewestReply()

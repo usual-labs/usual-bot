@@ -31,7 +31,7 @@ struct BotScreenTests {
 
     private func make() async -> (BotScreen, ScriptedGateway, Sockets) {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         let sockets = Sockets()
         let screen = BotScreen(
@@ -58,6 +58,19 @@ struct BotScreenTests {
         #expect(screen.frameSize == CGSize(width: 4, height: 2))
         #expect(screen.hasScreen)
         #expect(screen.control == .agent)
+    }
+
+    @Test func aScreenNobodyCanSeeIsDrawnWhenItCanBeSeenAgain() async throws {
+        let (screen, gateway, _) = await make()
+        screen.isSeen = false
+        screen.connect()
+        _ = try await gateway.answer(0, method: "display.observe", result: observed(viewer: "v1"))
+        try await waitUntilOnMain { screen.connection == .live }
+        #expect(screen.frame == nil)
+
+        screen.isSeen = true
+        try await waitUntilOnMain { screen.frame != nil }
+        #expect(screen.frameSize == CGSize(width: 4, height: 2))
     }
 
     @Test func takeOverNamesThisViewerAndHandBackReturnsControl() async throws {

@@ -64,7 +64,7 @@ struct WorkingTests {
                 ["session_id": "proc_0", "command": "ls", "status": "exited", "exit_code": 0],
             ]
         }
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "forge", channel: { channel })
         thread.open(knownID: "stored-1", dialect: .legacy)
@@ -85,7 +85,7 @@ struct WorkingTests {
 
     @Test func aGatewayWithoutProcessesLeavesTheChatIdle() async throws {
         let gateway = ScriptedGateway()
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "forge", channel: { channel })
         thread.open(knownID: "stored-1", dialect: .legacy)
