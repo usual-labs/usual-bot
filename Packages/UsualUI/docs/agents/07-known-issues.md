@@ -149,6 +149,26 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   you'd scrolled to. Rooms aren't kept: their transcript is built from `RoomPane`'s state for one
   room. Not measured: memory, resizing the window with chats kept, and a reply running in a
   hidden chat.
+- **What reaches every kept chat on a switch costs once per kept chat.** Found in December 2026
+  with the demo's long chats (optimized build, visible window), where going back to a kept chat
+  took 142 ms:
+  - The open-file action and the Bot directory went into the environment as closures, which
+    never compare equal. `FileOpener` and `BotDirectory` now compare by what they mean.
+  - History, recent chats and the scroll knob were `@State` changed in `onChange`. Each change ran the
+    body a second time, with nothing new to draw. They're `Unobserved` now, and the body reads the
+    next value itself.
+  - The Mac message box was a `safeAreaBar` over the whole stack, and its height differs from chat
+    to chat (a notice, a goal, queued messages). So each switch gave every kept chat a new safe
+    area. The box is now an overlay, and each conversation keeps the room its own chat's box last
+    needed (`leavesRoomForComposer`). The header kept its bar, because it's equally tall in every
+    chat; drawn as an overlay, its soft scroll edge came out shorter.
+
+  Together these cut the switch to about 110 ms. Without any transcript, message box, header or
+  menu commands, a switch still takes about 40 ms: the sidebar and the window. Keeping six chats
+  instead of three made a switch to a kept chat about twice as slow (about 220 ms). The content
+  inside a hidden chat's scroll view isn't laid out again on a switch, but each hidden chat's
+  outer views are laid out about ten times. The cost per kept chat isn't pinned down yet: the
+  samples point at SwiftUI's own layout and Core Animation's commit, not app code.
 - **`onHover` on a message hit-tests the text inside it on every pointer move.** Crossing a long
   chat kept the app busy for up to half a second at a time. `MessageRow` follows the pointer with
   an AppKit tracking area (`PointerTracking`) instead.
