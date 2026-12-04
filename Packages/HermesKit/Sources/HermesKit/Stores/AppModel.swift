@@ -531,6 +531,13 @@ public final class AppModel {
                     contact.preview = newest.text
                     contact.lastActive = newest.date
                 }
+                // Between replies, the row names what's left running, unless that would hide a reply
+                // you haven't read.
+                if let running = BackgroundProcess.summary(thread.runningProcesses), contact.activity == .working,
+                    !thread.state.isRunning, thread.unreadCount == 0, !thread.isMarkedUnread
+                {
+                    contact.preview = running
+                }
             } else if let room = rooms[contact.id] {
                 contact.activity = room.activity
                 contact.unreadCount = room.unreadCount
