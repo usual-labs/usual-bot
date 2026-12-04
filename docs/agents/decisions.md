@@ -443,6 +443,13 @@ read at Hermes `2bd378ed1b`.
   announces a process starting or ending, so the chat reads the list when it attaches, after each
   reply, and every 20 s while one runs. A process ending makes Hermes start a turn, which reads it
   again.
+- **A running process shows above the message box, and its end shows in the chat.** Only the
+  sidebar's dot said one was running, and Settings' tool activity switch hid the line for its end,
+  so a watcher that ran for hours came and went unseen. The bar names the command, its run time and
+  its output's last lines, with a Stop per process (`process.kill`, which accepts `profile` like
+  `process.list`). A process ending is not tool activity; helpers finishing still are. The sidebar
+  names the command between replies, but not over a reply you haven't read. Not run against a real
+  gateway: Stop, and the Webapp's `started_epoch` and `output_tail` fields (read from its source).
 - **Routines come from `live_execution` in `/api/cron/jobs?profile=all`,** one call for every Bot,
   filled while a run holds its claim (Hermes 0.23.0 on). A run's session has no live owner, so no
   event reaches the app. `cron.changed` only follows the launch profile's `jobs.json`

@@ -32,7 +32,7 @@ struct WorkingTests {
         #expect(thread.activity == .working)
         thread.isCompressing = false
 
-        thread.runningProcesses = ["proc_1"]
+        thread.runningProcesses = [BackgroundProcess(id: "proc_1", command: "make", startedAt: .now)]
         #expect(thread.activity == .working)
     }
 
@@ -50,7 +50,7 @@ struct WorkingTests {
 
     @Test func needingYouWinsOverWorking() {
         let thread = idleThread()
-        thread.runningProcesses = ["proc_1"]
+        thread.runningProcesses = [BackgroundProcess(id: "proc_1", command: "make", startedAt: .now)]
         thread.receive(
             ApprovalPrompt(id: "a1", sessionID: "sample", command: "git push", description: "push", choices: []))
         #expect(thread.activity == .needsYou)
@@ -70,7 +70,7 @@ struct WorkingTests {
         thread.open(knownID: "stored-1", dialect: .legacy)
         _ = try await gateway.answer(
             0, method: "session.resume", result: ["session_id": "live-1", "running": false, "messages": .array([])])
-        try await waitUntilOnMain { thread.runningProcesses == ["proc_1"] }
+        try await waitUntilOnMain { thread.runningProcesses.map(\.id) == ["proc_1"] }
         #expect(thread.activity == .working)
 
         // The process ends and Hermes tells the agent, which replies.
@@ -97,10 +97,99 @@ struct WorkingTests {
         #expect(thread.activity == .idle)
     }
 
-    @Test func theProcessListGoesToTheBotsProfile() {
+    @Test func theProcessListAndStopGoToTheBotsProfile() {
         var canonical = CanonicalProtocol()
         canonical.update("local-1") { $0.profile = "forge" }
         #expect(canonical.routed("process.list", ["session_id": "local-1"])["profile"] == "forge")
+        #expect(canonical.routed("process.kill", ["session_id": "local-1", "process_id": "p"])["profile"] == "forge")
+    }
+
+    @Test func aProcessSaysWhatItRunsSinceWhenAndWhatItPrintedLast() {
+        let thread = idleThread()
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        // The Webapp's shape: when it started, and the tail of its output.
+        thread.adoptProcesses(
+            [
+                [
+                    "session_id": "proc_1", "command": "gh pr checks 92 --watch\necho done", "status": "running",
+                    "started_epoch": 999_760, "output_tail": "build pending\nlint pass\n",
+                ],
+                ["session_id": "proc_0", "command": "ls", "status": "exited", "exit_code": 0],
+            ], now: now)
+        #expect(
+            thread.runningProcesses == [
+                BackgroundProcess(
+                    id: "proc_1", command: "gh pr checks 92 --watch\necho done",
+                    startedAt: Date(timeIntervalSince1970: 999_760), output: "build pending\nlint pass\n")
+            ])
+        #expect(thread.runningProcesses[0].title == "gh pr checks 92 --watch")
+        #expect(BackgroundProcess.summary(thread.runningProcesses) == "Running gh pr checks 92 --watch")
+    }
+
+    @Test func aLegacyProcessKeepsTheStartItWasFirstSeenWith() {
+        let thread = idleThread()
+        func row(uptime: Double) -> JSONValue {
+            [
+                "session_id": "proc_1", "command": "make", "status": "running", "uptime_seconds": .number(uptime),
+                "output_preview": "ok",
+            ]
+        }
+        let first = Date(timeIntervalSince1970: 1_000_000)
+        thread.adoptProcesses([row(uptime: 60)], now: first)
+        // Read again 20 s later with the uptime a second short of that: the start stays put.
+        thread.adoptProcesses([row(uptime: 79)], now: first.addingTimeInterval(20))
+        #expect(thread.runningProcesses.map(\.startedAt) == [first.addingTimeInterval(-60)])
+        #expect(thread.runningProcesses.map(\.output) == ["ok"])
+    }
+
+    @Test func twoProcessesAreCounted() {
+        let processes = ["a", "b"].map { BackgroundProcess(id: $0, command: $0, startedAt: .now) }
+        #expect(BackgroundProcess.summary(processes) == "2 commands running in the background")
+        #expect(BackgroundProcess.summary([]) == nil)
+    }
+
+    @Test func stopEndsOnlyThatProcessAndReadsTheListAgain() async throws {
+        let gateway = ScriptedGateway()
+        gateway.socket.processes.withLock {
+            $0 = [["session_id": "proc_1", "command": "gh pr checks --watch", "status": "running"]]
+        }
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        await channel.start()
+        let thread = ChatThread(contactID: "forge", channel: { channel })
+        thread.open(knownID: "stored-1", dialect: .legacy)
+        _ = try await gateway.answer(
+            0, method: "session.resume", result: ["session_id": "live-1", "running": false, "messages": .array([])])
+        try await waitUntilOnMain { thread.runningProcesses.map(\.id) == ["proc_1"] }
+
+        thread.stopProcess("proc_1")
+        #expect(thread.stoppingProcesses == ["proc_1"])
+        gateway.socket.processes.withLock { $0 = [] }
+        let kill = try await gateway.answer(1, method: "process.kill", result: ["killed": true])
+        #expect(kill["process_id"]?.stringValue == "proc_1")
+        #expect(kill["session_id"]?.stringValue == "live-1")
+        try await waitUntilOnMain { thread.runningProcesses.isEmpty && thread.stoppingProcesses.isEmpty }
+    }
+
+    @Test func aStopTheGatewayRefusesSaysSo() async throws {
+        let gateway = ScriptedGateway()
+        gateway.socket.processes.withLock {
+            $0 = [["session_id": "proc_1", "command": "make", "status": "running"]]
+        }
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        await channel.start()
+        let thread = ChatThread(contactID: "forge", channel: { channel })
+        thread.open(knownID: "stored-1", dialect: .legacy)
+        _ = try await gateway.answer(
+            0, method: "session.resume", result: ["session_id": "live-1", "running": false, "messages": .array([])])
+        try await waitUntilOnMain { !thread.runningProcesses.isEmpty }
+
+        thread.stopProcess("proc_1")
+        _ = try await gateway.answer(1, method: "process.kill", error: (4044, "no such process: proc_1"))
+        try await waitUntilOnMain { thread.stoppingProcesses.isEmpty }
+        #expect(
+            thread.state.items.contains {
+                if case .notice(let text) = $0.content { text.hasPrefix("Couldn't stop make") } else { false }
+            })
     }
 }
 

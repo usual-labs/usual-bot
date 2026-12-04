@@ -241,6 +241,22 @@
                     id: "demo-approval", sessionID: "sample",
                     command: "psql \"$STAGING_DATABASE_URL\" -f migrations/0042_search_index.sql",
                     description: "Runs a database migration on staging", choices: [.once, .session, .always]))
+            // Forge left a command watching its pull request's checks, so the bar above the message
+            // box shows a background command and its output.
+            threads["forge"]?.runningProcesses = [
+                BackgroundProcess(
+                    id: "demo-checks", command: "gh pr checks 214 --watch --interval 30", startedAt: ago(4),
+                    output: """
+                        Some checks are still pending
+                        0 failing, 3 successful, 0 skipped, and 2 pending checks
+
+                        ✓  lint            41s
+                        ✓  unit-tests      2m10s
+                        ✓  typecheck       58s
+                        *  e2e (chromium)  pending
+                        *  e2e (webkit)    pending
+                        """)
+            ]
             threads["atlas"]?.sideQuestions = [
                 SideQuestion(
                     id: "demo-btw", question: "How many pages does docs search hold today?",
