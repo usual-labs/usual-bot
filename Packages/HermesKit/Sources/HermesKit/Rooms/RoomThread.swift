@@ -48,9 +48,13 @@ public final class RoomThread {
     /// Members with a turn running or queued at the last read.
     private var lastLive: Set<String> = []
     /// Your messages sent but not yet back in the log.
-    public private(set) var pending: [PendingMessage] = []
+    public internal(set) var pending: [PendingMessage] = []
     /// A message that didn't send, for the message box to take back so its text isn't lost.
     public var unsent: String?
+    /// What was written while the room couldn't be reached (`RoomThread+Outbox.swift`); set by the app.
+    @ObservationIgnored var outbox: Outbox?
+    /// Messages from the outbox are being sent, one at a time.
+    @ObservationIgnored var isSendingOutbox = false
     /// Member replies since you last had the room on screen.
     public private(set) var unreadCount = 0
     /// Whether the gateway's room service is running; rooms can't be used without it.
@@ -162,6 +166,7 @@ public final class RoomThread {
             try await readStatus(on: channel)
             announceRequests()
             phase = .ready
+            sendOutboxSoon()
         } catch {
             if phase != .ready { phase = .failed(AppModel.describe(error)) }
             Self.log.error("Room sync failed: \(AppModel.describe(error), privacy: .public)")
@@ -290,6 +295,8 @@ public final class RoomThread {
     /// those named.
     public func send(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Away from the gateway, or behind messages still waiting to go: it waits its turn.
+        if canHold, !text.isEmpty { return hold(text) }
         guard canSend, !text.isEmpty, let channel = channel() else { return }
         let clientID = UUID().uuidString.lowercased()
         let message = PendingMessage(id: clientID, text: text, eventID: Self.userEventID(clientID))

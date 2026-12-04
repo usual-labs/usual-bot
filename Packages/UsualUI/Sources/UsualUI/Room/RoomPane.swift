@@ -49,10 +49,16 @@ struct RoomPane: View {
                                     warning: limit.warning,
                                     text: limit.warning.roomText(members: limit.members.map(\.name)))
                             }
+                            if !room.outgoing.isEmpty {
+                                OutboxMessages(
+                                    messages: room.outgoing, canSend: room.canSend, edit: room.edit,
+                                    remove: room.remove, retry: room.retry)
+                            }
                             MessageBox(
                                 conversation: contact.id,
                                 text: Binding(get: { drafts?[contact.id] ?? "" }, set: { drafts?[contact.id] = $0 }),
                                 placeholder: placeholder, isRunning: !room.working.isEmpty, canSend: room.canSend,
+                                holdsOffline: room.canHold,
                                 stopLabel: String(localized: "Stop everyone in \(contact.name)"), mentions: mentions,
                                 quotes: Binding(get: { quotes }, set: { quotes = $0 }), commands: roomSkills,
                                 unsent: Binding(get: { room.unsent }, set: { room.unsent = $0 }), send: room.send,
@@ -298,7 +304,8 @@ struct RoomPane: View {
     }
 
     private var placeholder: String {
-        switch room.settings?.routing ?? .everyone {
+        if room.canHold, !room.canSend { return String(localized: "Sends when you're back online") }
+        return switch room.settings?.routing ?? .everyone {
         case .everyone: String(localized: "Ask everyone, or @ one Bot")
         case .lead, .auto: String(localized: "Ask the room, or @ one Bot")
         }

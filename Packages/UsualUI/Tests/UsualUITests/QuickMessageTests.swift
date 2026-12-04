@@ -52,4 +52,11 @@ struct QuickMessageTests {
             QuickSend.readiness(canSend: false, link: .online(.legacy), failure: nil, roomServiceStopped: true)
                 == .blocked("The gateway's room service isn't running, so Bots won't answer."))
     }
+
+    /// What's sent from the panel would only join the wait, with nothing to show for it there.
+    @Test func aChatHeldUpByAMessageThatWasNotSentSendsYouToIt() {
+        #expect(
+            QuickSend.readiness(canSend: true, link: .online(.legacy), failure: nil, isHeldUp: true)
+                == .blocked("An earlier message here wasn't sent. Open the chat to try it again or remove it."))
+    }
 }

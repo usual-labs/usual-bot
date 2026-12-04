@@ -79,6 +79,40 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   no app attached, which is the point on an iPhone that gets locked. So there's no queue on the
   dashboard, whose queue can't be listed or taken back: the button is hidden there, not faked.
   Attachments aren't queued (uploads are staged for the next message, not a later one).
+- **A message written offline waits on the device, in an outbox apart from the queue.** The queue
+  is the gateway's and can't hold what the gateway hasn't got; the outbox (`Outbox`) is this
+  device's, per gateway and chat or room, in Application Support beside the drafts (Caches can be
+  emptied, and these are your words). The file is readable after the first unlock rather than only
+  while unlocked, unlike the drafts: a send that ends with the phone locked must still record that
+  it went, or the next launch sends it again. Text only: files upload to a live session first, so
+  they're not kept. Slash commands and approvals aren't held, as they need the live gateway; the
+  ⌥Space panel doesn't hold either, and says it can't reach the gateway as before. In a chat or
+  room held up by a message that wasn't sent, the panel sends you there rather than adding to the
+  wait out of sight.
+  - **Exactly once rests on the message's own ID.** The outbox ID is the `submission_id` (chat) or
+    `event_id` (room), minted once when you write it and sent unchanged on every try. It's
+    recorded as sending before the call and removed only once the gateway answered, so an app that
+    ends in between sends it again under the same ID. A chat's gateway answers that with the first
+    receipt (`canonical-protocol.md`) and keeps it in its database, so a restart doesn't forget
+    it (`persistence/authority/admissions.py`). A room's `groups.send` appends idempotently on the
+    ID (`tui_gateway/methods_groups.py`), and its log, read before a room's waiting messages are
+    sent after a reconnect, has the message under `user:` + a hash of it, so one already there is
+    dropped without asking.
+  - **The dashboard has no ID to dedupe by,** so a try there that ended without an answer isn't
+    resent: the message stays as "may have been sent", with Try Again and Remove, and the ones
+    behind it wait.
+  - **Only a refusal of the message stops the line.** One about the moment (Hermes restarting,
+    busy, a full queue, storage or the room worker not there) leaves it waiting, and each roster
+    read tries again (`GatewayError.turnsDownMessage`). The read is the retry timer, so there's no
+    second one to keep.
+  - **Order is kept by sending one at a time through the same path a queued message takes.** On
+    the gateway's own listener a message goes in as a queued one, so a reply that's running keeps
+    it waiting behind that reply as usual, and it shows in the queue list once the gateway has it.
+    A message written after reconnecting joins the outbox while any wait, rather than passing them.
+    What you ask to go now doesn't: an answer to the agent's question, Send Now, and a replaced
+    message. Nor does a message with files, which can't be held.
+  - **A sign-in that ended on its own keeps the outbox; signing out deletes it.** The first is
+    the gateway's decision and the messages are still yours to send once you sign in again.
 - **Stop holds the queue.** Hermes starts the next queued message the moment a reply is
   interrupted, which reads as Stop not working (the official app parks its queue for the same
   reason). The app takes the queued messages back first and keeps them on the device, in the
@@ -1125,6 +1159,11 @@ read at Hermes `2bd378ed1b`.
   isn't public.
 
 ## Not verified
+
+- The outbox ran against fakes (a scripted gateway and a scripted room) and in the demo's
+  `--demo-link-down`. That a repeated `submission_id` or room `event_id` makes no second message
+  after a restart, and which refusals pass, are read from Hermes's source, not run against a real
+  gateway.
 
 - A bad network ran against fakes (a scripted gateway on the recorded chat turn) and in the demo
   (`--demo-link-down`, `--demo-no-network`). `session.events.since`, `omit_messages` and the ping

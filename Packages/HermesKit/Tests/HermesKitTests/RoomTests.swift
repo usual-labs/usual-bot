@@ -607,3 +607,150 @@ struct RoomAlertTests {
         #expect(RoomThread.readable("MEDIA:/home/hermes/.hermes/cache/video/teaser.mp4") == "Sent a file")
     }
 }
+
+/// Messages written to a room while the gateway can't be reached (`RoomThread+Outbox.swift`).
+@MainActor
+struct RoomOutboxTests {
+    /// The room's link, taken away and given back by the test.
+    private final class Link {
+        var channel: JSONRPCChannel?
+    }
+
+    private let idle: JSONValue = ["room": launchRoom, "driver_status": ["running": true]]
+    private let roomID = RoomSummary.contactID("r1")
+
+    /// A room that has been read once, so it's showing, and whose link is then taken away.
+    private func offlineRoom(_ outbox: Outbox) async throws -> (RoomThread, ScriptedGateway, Link, JSONRPCChannel) {
+        let gateway = ScriptedGateway()
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        await channel.start()
+        let link = Link()
+        link.channel = channel
+        let room = RoomThread(summary: try #require(RoomSummary(launchRoom)), channel: { link.channel })
+        room.outbox = outbox
+        async let synced: Void = room.sync()
+        try await readLog(gateway, at: 0)
+        await synced
+        link.channel = nil
+        return (room, gateway, link, channel)
+    }
+
+    private func readLog(_ gateway: ScriptedGateway, at index: Int, events: [JSONValue] = []) async throws {
+        let log: JSONValue = ["events": .array(events), "has_more": false]
+        _ = try await gateway.answer(index, method: "groups.log", result: log)
+        _ = try await gateway.answer(index + 1, method: "groups.state", result: idle)
+    }
+
+    private func userEvent(_ message: OutboxMessage) -> JSONValue {
+        event(
+            1, "message.user", actor: user, payload: ["text": .string(message.text), "thread_id": .string(message.id)],
+            id: RoomThread.userEventID(message.id))
+    }
+
+    @Test func aMessageWrittenOfflineWaitsHere() async throws {
+        let outbox = Outbox()
+        let (room, gateway, _, _) = try await offlineRoom(outbox)
+        #expect(room.canHold && !room.canSend)
+        room.send("  @writer go  ")
+        #expect(room.outgoing.map(\.text) == ["@writer go"])
+        #expect(room.pending.isEmpty)
+        #expect(gateway.socket.sent.count == 2)
+    }
+
+    @Test func itIsSentWhenTheRoomIsReachableAgainUnderTheIDItWasWrittenWith() async throws {
+        let outbox = Outbox()
+        let (room, gateway, link, channel) = try await offlineRoom(outbox)
+        room.send("@writer go")
+        room.send("then summarise")
+        let first = try #require(room.outgoing.first)
+        link.channel = channel
+        async let synced: Void = room.sync()
+        try await readLog(gateway, at: 2)
+        await synced
+        // One at a time, in the order written, each under the ID it was written with.
+        let sent = try await gateway.answer(4, method: "groups.send", result: ["accepted": true])
+        #expect(sent["event_id"] == .string(first.id))
+        #expect(sent["payload"] == ["text": "@writer go", "thread_id": .string(first.id)])
+        try await readLog(gateway, at: 5, events: [userEvent(first)])
+        let next = try await gateway.answer(7, method: "groups.send", result: ["accepted": true])
+        #expect(next["payload"]?["text"] == "then summarise")
+        try await waitUntilOnMain { room.outgoing.isEmpty && outbox[roomID].count == 1 }
+    }
+
+    @Test func aMessageTheLogAlreadyHasIsNotSentAgain() async throws {
+        let outbox = Outbox()
+        let (room, gateway, link, channel) = try await offlineRoom(outbox)
+        // An earlier run sent it and ended before the answer: the file says it was tried.
+        let tried = OutboxMessage(text: "@writer go")
+        outbox.append(tried, to: roomID)
+        outbox.setStatus(.sending, of: tried.id, in: roomID)
+        link.channel = channel
+        async let synced: Void = room.sync()
+        try await readLog(gateway, at: 2, events: [userEvent(tried)])
+        await synced
+        try await waitUntilOnMain { outbox[roomID].isEmpty }
+        #expect(!gateway.socket.sent.contains { $0["method"]?.stringValue == "groups.send" })
+    }
+
+    @Test func aRefusedMessageStaysAndHoldsUpTheOnesBehindIt() async throws {
+        let outbox = Outbox()
+        let (room, gateway, link, channel) = try await offlineRoom(outbox)
+        room.send("first")
+        room.send("second")
+        link.channel = channel
+        async let synced: Void = room.sync()
+        try await readLog(gateway, at: 2)
+        await synced
+        _ = try await gateway.answer(4, method: "groups.send", error: (4111, "unknown room"))
+        try await waitUntilOnMain { room.outgoing.first?.blocksTheRest == true }
+        #expect(room.outgoing.map(\.text) == ["first", "second"])
+        #expect(room.pending.isEmpty)
+        room.edit(room.outgoing[0])
+        #expect(room.unsent == "first")
+    }
+
+    /// After a reconnect a room with nothing new to read still has to be asked to send.
+    @Test func aRosterReadSendsWhatWaitsInARoomWithNothingNew() async throws {
+        let model = AppModel(
+            tokenStore: MemoryTokenStore(), http: ScriptedHTTP { _ in (200, "{}") },
+            defaults: UserDefaults(suiteName: UUID().uuidString)!,
+            cache: OfflineCache(directory: .temporaryDirectory.appending(path: UUID().uuidString)),
+            makeSocket: { _ in FakeSocket() })
+        let gateway = ScriptedGateway()
+        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        await channel.start()
+        model.channel = channel
+        var listed = launchRoom
+        if case .object(var fields) = listed {
+            fields["latest_seq"] = 0
+            listed = .object(fields)
+        }
+        let rooms: JSONValue = ["rooms": [listed]]
+        async let first = model.refreshRooms(on: channel)
+        try await gateway.reply(to: "groups.list", result: rooms)
+        _ = await first
+        try await gateway.reply(to: "groups.log", result: ["events": [], "has_more": false])
+        try await gateway.reply(to: "groups.state", result: idle)
+        let room = try #require(model.rooms[roomID])
+        try await waitUntilOnMain { room.phase == .ready }
+
+        model.channel = nil
+        room.send("@writer go")
+        model.channel = channel
+        async let synced: Void = room.sync()
+        try await gateway.reply(to: "groups.log", number: 1, result: ["events": [], "has_more": false])
+        try await gateway.reply(to: "groups.state", number: 1, result: idle)
+        await synced
+        // The gateway's room worker isn't up yet: the message waits rather than being turned down.
+        let sent = try await gateway.reply(to: "groups.send", error: (4123, "Group Chat worker is unavailable."))
+        try await waitUntilOnMain { room.outgoing.first?.status == .waiting }
+
+        async let second = model.refreshRooms(on: channel)
+        try await gateway.reply(to: "groups.list", number: 1, result: rooms)
+        _ = await second
+        try await gateway.reply(to: "groups.log", number: 2, result: ["events": [], "has_more": false])
+        try await gateway.reply(to: "groups.state", number: 2, result: idle)
+        let again = try await gateway.reply(to: "groups.send", number: 1, result: ["accepted": true])
+        #expect(again["event_id"] == sent["event_id"])
+    }
+}

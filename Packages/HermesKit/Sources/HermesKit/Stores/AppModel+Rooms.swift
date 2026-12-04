@@ -15,12 +15,18 @@ extension AppModel {
             let room = roomThread(for: summary)
             listed[RoomSummary.contactID(summary.id)] = room
             // A room asking for approval writes no event, so one at work is read until it's done.
-            if summary.latestSeq > room.cursor || room.phase != .ready || room.activity != .idle {
+            // One with a message waiting is read too: reading is what sends it.
+            if summary.latestSeq > room.cursor || room.phase != .ready || room.activity != .idle
+                || room.hasMessageToSend
+            {
                 Task { await room.sync() }
             }
         }
         // A room deleted elsewhere takes its draft with it.
-        for room in contacts where room.kind != .agent && listed[room.id] == nil { drafts.forget(room.id) }
+        for room in contacts where room.kind != .agent && listed[room.id] == nil {
+            drafts.forget(room.id)
+            outbox.forget(room.id)
+        }
         rooms = listed
         return summaries.map(Contact.init(room:))
     }
@@ -36,6 +42,7 @@ extension AppModel {
 
     private func makeRoom(_ summary: RoomSummary, id: Contact.ID) -> RoomThread {
         let room = RoomThread(summary: summary, channel: { [weak self] in self?.channel })
+        room.outbox = outbox
         wireAlerts(of: room, id: id)
         return room
     }
@@ -139,6 +146,7 @@ extension AppModel {
         roomEdits += 1
         rooms[contact.id] = nil
         drafts.forget(contact.id)
+        outbox.forget(contact.id)
         contacts.removeAll { $0.id == contact.id }
         sections.move(contact, to: nil)
         sections.setPinned(false, contact)

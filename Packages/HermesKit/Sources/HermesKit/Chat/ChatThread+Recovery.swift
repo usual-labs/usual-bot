@@ -17,6 +17,9 @@ extension ChatThread {
         recovery = Task { [weak self] in
             guard let self else { return }
             if !replayed, !(rejoined ? await replay() : false) { loseUnansweredWork(unanswered) }
+            // Caught up: what was written meanwhile goes now, in its own task so a second attach
+            // can't cut a send in half.
+            sendOutboxSoon()
             await checkBackgroundTasks()
         }
     }

@@ -153,13 +153,13 @@ extension ChatThread {
                 prefill = text
                 return
             }
-            send(text)
+            sendPastOutbox(text)
             return
         }
         #if DEBUG
             if playsDemoReplies, channel() == nil {
                 state.rewind(from: item.id)
-                send(text)
+                sendPastOutbox(text)
                 return
             }
         #endif

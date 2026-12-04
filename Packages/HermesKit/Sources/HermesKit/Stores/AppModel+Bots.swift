@@ -242,6 +242,7 @@ extension AppModel {
         pictures.move(old, to: new)
         sections.renameAgent(from: old, to: new)
         drafts.move(from: old, to: new)
+        outbox.move(from: old, to: new)
         if let index = contacts.firstIndex(where: { $0.id == old }) {
             contacts[index] = contacts[index].renamed(to: new)
         }
@@ -257,6 +258,7 @@ extension AppModel {
         pictures.forget(id)
         sections.forget(id)
         drafts.forget(id)
+        outbox.forget(id)
         alertsCleared?(id)
         if visibleContactID == id { visibleContactID = nil }
     }
