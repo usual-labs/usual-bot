@@ -46,6 +46,7 @@
                 try? "no window or no chats\n".write(toFile: path, atomically: true, encoding: .utf8)
                 return
             }
+            if let window = view.window { BenchWindow.prepare(window) }
             link = view.displayLink(target: self, selector: #selector(frame(_:)))
             link?.add(to: .main, forMode: .common)
             next()
@@ -54,7 +55,9 @@
         private func next() {
             let cycle = ids.count * Self.rounds
             guard step < cycle + Self.recentSwitches else {
-                try? (lines.joined(separator: "\n") + "\n").write(toFile: path, atomically: true, encoding: .utf8)
+                try?
+                    (([BenchWindow.note(NSApp.windows.first(where: \.isVisible))] + lines).joined(separator: "\n")
+                    + "\n").write(toFile: path, atomically: true, encoding: .utf8)
                 exit(0)
             }
             let recent = step >= cycle

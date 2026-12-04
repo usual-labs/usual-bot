@@ -68,13 +68,16 @@
                 try? "no window\n".write(toFile: path, atomically: true, encoding: .utf8)
                 exit(1)
             }
+            if let window = view.window { BenchWindow.prepare(window) }
             link = view.displayLink(target: self, selector: #selector(frame(_:)))
             link?.add(to: .main, forMode: .common)
             Task {
                 for round in 1...Self.rounds {
                     for run in runs { await measure("\(run.name) \(round)", run.threads) }
                 }
-                try? (lines.joined(separator: "\n") + "\n").write(toFile: path, atomically: true, encoding: .utf8)
+                try?
+                    (([BenchWindow.note(NSApp.windows.first(where: \.isVisible))] + lines).joined(separator: "\n")
+                    + "\n").write(toFile: path, atomically: true, encoding: .utf8)
                 exit(0)
             }
         }
