@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import Synchronization
 import Testing
 
 @testable import HermesKit
@@ -153,5 +155,27 @@ struct DraftsTests {
         #expect(model.drafts[quotes: "finder"] == [quote])
         #expect(model.drafts[quotes: "scout"].isEmpty)
         #expect(model.drafts[quotes: "ops"].isEmpty)
+    }
+
+    @Test func typingInOneChatLeavesTheOthersMessageBoxesAlone() throws {
+        let drafts = model().drafts
+        /// Whether `change` tells a message box showing `id`'s draft to draw again.
+        func redraws(_ id: Contact.ID, _ change: () -> Void) -> Bool {
+            let changed = Mutex(false)
+            withObservationTracking {
+                _ = drafts[id]
+                _ = drafts[quotes: id]
+            } onChange: {
+                changed.withLock { $0 = true }
+            }
+            change()
+            return changed.withLock { $0 }
+        }
+        #expect(!redraws("ops") { drafts["scout"] = "Find the" })
+        #expect(redraws("scout") { drafts["scout"] = "Find the rest" })
+        #expect(!redraws("ops") { drafts.forget("forge") })
+        // Reading another gateway's drafts reaches every box.
+        #expect(redraws("scout") { drafts.clear() })
+        #expect(drafts["scout"].isEmpty)
     }
 }
