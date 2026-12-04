@@ -12,7 +12,7 @@ struct AudioMessage: View {
     @Environment(\.media) private var store
     @Environment(\.mediaProfile) private var profile
     @Environment(\.playbackScope) private var scope
-    @State private var phase = PlayablePhase<AudioSummary>.loading
+    @State private var loaded = PlayablePhase<AudioSummary>.loading
     @State private var showsTranscript = false
     @State private var speed: Float = 1
 
@@ -20,6 +20,12 @@ struct AudioMessage: View {
     private var name: String { (path as NSString).lastPathComponent }
     private var key: String { MediaPlayback.key(scope: scope, profile: profile, path: path) }
     private var isCurrent: Bool { playback.isCurrent(key) }
+
+    /// What's shown: a memo read before shows ready at once (`KnownAudio`).
+    private var phase: PlayablePhase<AudioSummary> {
+        if case .loading = loaded, let known = KnownAudio.phase(key) { return known }
+        return loaded
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -179,18 +185,24 @@ struct AudioMessage: View {
     // MARK: - Actions
 
     private func load() async {
-        if phase.url == nil { phase = .loading }
+        // Read before: its file and levels are kept, and reading them again changed the row twice.
+        // One that failed shows so while it's tried again, rather than a spinner first.
+        let known = KnownAudio.phase(key)
+        if case .loading = loaded, known?.url != nil { return }
+        if phase.url == nil, known == nil { loaded = .loading }
         do {
             guard let store, let profile else { throw GatewayError.disconnected }
             let url = try await store.localFile(at: path, profile: profile)
             if let summary = await AudioSummary.make(url) {
-                phase = .ready(url, summary)
+                loaded = .ready(url, summary)
             } else {
-                phase = .unplayable(url)
+                loaded = .unplayable(url)
             }
+            KnownAudio.keep(loaded, for: key)
         } catch is CancellationError {
         } catch {
-            phase = .failed(PlayableText.problem(error))
+            loaded = .failed(PlayableText.problem(error))
+            KnownAudio.keep(loaded, for: key)
         }
     }
 
@@ -235,12 +247,16 @@ struct Waveform: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let count = max(1, Int((geometry.size.width + 2) / 4))
-            HStack(alignment: .center, spacing: 2) {
-                ForEach(0..<count, id: \.self) { index in
-                    Capsule()
-                        .fill(Double(index) / Double(count) < progress ? Theme.ink : Theme.secondaryInk.opacity(0.35))
-                        .frame(width: 2, height: max(3, geometry.size.height * CGFloat(level(index, of: count))))
+            // One canvas, not a view per bar: a chat of voice memos had thousands of bars to build
+            // and lay out each time it opened.
+            Canvas { context, size in
+                let count = max(1, Int((size.width + 2) / 4))
+                for index in 0..<count {
+                    let height = max(3, size.height * CGFloat(level(index, of: count)))
+                    let bar = CGRect(x: CGFloat(index) * 4, y: (size.height - height) / 2, width: 2, height: height)
+                    let played = Double(index) / Double(count) < progress
+                    context.fill(
+                        Capsule().path(in: bar), with: .color(played ? Theme.ink : Theme.secondaryInk.opacity(0.35)))
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
@@ -262,5 +278,21 @@ struct Waveform: View {
 
     private func fraction(_ x: CGFloat, _ width: CGFloat) -> Double {
         width > 0 ? min(1, max(0, Double(x / width))) : 0
+    }
+}
+
+/// Voice memos and audio already read this session, by `MediaPlayback.key`: the local file, its
+/// length and its levels, or why it couldn't be read. Read again on each open, every memo showed a spinner and a flat line
+/// and then changed, which laid the chat out again.
+@MainActor enum KnownAudio {
+    private static var phases: [String: PlayablePhase<AudioSummary>] = [:]
+    /// Levels are 64 numbers each; this many memos is well under a megabyte.
+    private static let limit = 2000
+
+    static func phase(_ key: String) -> PlayablePhase<AudioSummary>? { phases[key] }
+
+    static func keep(_ phase: PlayablePhase<AudioSummary>, for key: String) {
+        if phases.count >= limit { phases.removeAll(keepingCapacity: true) }
+        phases[key] = phase
     }
 }

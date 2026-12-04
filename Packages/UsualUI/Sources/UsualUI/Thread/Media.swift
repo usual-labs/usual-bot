@@ -152,9 +152,22 @@ struct ReplyImage: View {
         case failed(String)
     }
 
+    /// Decoded at most this big, for showing in a reply.
+    private static let maxPixels = 1400
+
+    private var cacheKey: String { DecodedImages.key(source, profile: profile, maxPixels: Self.maxPixels) }
+
+    /// What's shown: an image decoded before draws at once, while `load` confirms it.
+    private var shown: Phase {
+        if case .loading = phase, let cached = DecodedImages.shared.entry(cacheKey) {
+            return .loaded(cached.data, cached.image, cached.pixels)
+        }
+        return phase
+    }
+
     var body: some View {
         Group {
-            switch phase {
+            switch shown {
             case .loading:
                 RoundedRectangle(cornerRadius: 14)
                     .fill(Theme.selection)
@@ -184,7 +197,7 @@ struct ReplyImage: View {
         .accessibilityLabel(Text("Image \(name)"))
         .task(id: source) { await load() }
         .sheet(isPresented: $viewing) {
-            if case .loaded(let data, _, _) = phase { MediaViewer(data: data, name: name) }
+            if case .loaded(let data, _, _) = shown { MediaViewer(data: data, name: name) }
         }
     }
 
@@ -193,17 +206,21 @@ struct ReplyImage: View {
             viewing = true
             return
         }
-        guard case .loaded(let data, _, _) = phase else { return }
+        guard case .loaded(let data, _, _) = shown else { return }
         openFile(ViewedFile(source: source, name: name, profile: profile, kind: .image, data: data))
     }
 
     private func load() async {
+        let key = cacheKey
+        // Already showing from the cache: nothing to read, and no second layout.
+        if DecodedImages.shared.entry(key) != nil { return }
         do {
             let data = try await MediaLoading.data(source, store: store, profile: profile)
-            guard let decoded = await MediaLoading.decodedAway(data, maxPixels: 1400) else {
+            guard let decoded = await MediaLoading.decodedAway(data, maxPixels: Self.maxPixels) else {
                 phase = .failed(String(localized: "This isn't an image Usual Bot can show."))
                 return
             }
+            DecodedImages.shared.keep(.init(data: data, image: decoded.image, pixels: decoded.pixels), as: key)
             phase = .loaded(data, decoded.image, decoded.pixels)
         } catch {
             phase = .failed(AppModel.describe(error))

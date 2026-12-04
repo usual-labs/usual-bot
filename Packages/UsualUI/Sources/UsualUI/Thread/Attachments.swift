@@ -244,7 +244,16 @@ struct AttachmentTile: View {
     @State private var viewing = false
     @ScaledSize(relativeTo: .footnote) private var nameWidth: CGFloat = 180
 
-    private var data: Data? { imageData ?? loaded }
+    private var data: Data? { imageData ?? loaded ?? cached?.data }
+
+    private static let thumbnailPixels = 400
+
+    /// A gateway image's thumbnail made before, shown at once (`DecodedImages`).
+    private var cached: DecodedImages.Entry? {
+        guard imageData == nil, let gatewayPath else { return nil }
+        return DecodedImages.shared.entry(
+            DecodedImages.key(.gateway(gatewayPath), profile: profile, maxPixels: Self.thumbnailPixels))
+    }
 
     var body: some View {
         Group {
@@ -254,7 +263,7 @@ struct AttachmentTile: View {
                 } label: {
                     ZStack {
                         RoundedRectangle(cornerRadius: 12).fill(Theme.selection)
-                        thumbnail?.resizable().scaledToFill()
+                        (thumbnail ?? cached?.image)?.resizable().scaledToFill()
                     }
                     .zoomedFrame(width: 64, height: 64)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -328,10 +337,18 @@ struct AttachmentTile: View {
     /// sent from another device, or before a relaunch, load from the gateway; one that can't
     /// shows by name.
     private func show() async {
+        if cached != nil { return }
         if data == nil, let gatewayPath {
             loaded = try? await MediaLoading.data(.gateway(gatewayPath), store: store, profile: profile)
         }
-        thumbnail = if let data { await MediaLoading.image(data, maxPixels: 400) } else { nil }
+        var decoded: (image: Image, pixels: CGSize)?
+        if let data { decoded = await MediaLoading.decodedAway(data, maxPixels: Self.thumbnailPixels) }
+        if let decoded, imageData == nil, let gatewayPath, let data {
+            DecodedImages.shared.keep(
+                .init(data: data, image: decoded.image, pixels: decoded.pixels),
+                as: DecodedImages.key(.gateway(gatewayPath), profile: profile, maxPixels: Self.thumbnailPixels))
+        }
+        thumbnail = decoded?.image
         failed = thumbnail == nil
     }
 }
