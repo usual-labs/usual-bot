@@ -169,6 +169,24 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   inside a hidden chat's scroll view isn't laid out again on a switch, but each hidden chat's
   outer views are laid out about ten times. The cost per kept chat isn't pinned down yet: the
   samples point at SwiftUI's own layout and Core Animation's commit, not app code.
+- **Opening a chat is SwiftUI building its rows, not text.** Measured in December 2026 with
+  the switch bench, which counts in whole frames (about 17 ms). Opening a chat that isn't kept
+  took about 200 ms; Ledger, with three rows, took 183 ms:
+  - **Text is small.** Making, filling and measuring the AppKit text views was 1–21 ms of an open.
+    Markdown is cached after the first open. Drawing replies with SwiftUI's `Text` timed the same,
+    so a different text renderer, web view included, wouldn't help.
+  - **The rows' own views are the cost.** With each row swapped for an empty frame, Ledger opened
+    in 66 ms instead of 199. With no rows, the scroll view alone came to 50 ms. Bot replies were
+    the most expensive rows.
+  - **The message box area is about 35–50 ms** of an open or a switch.
+  - **Without the conversation and the box, a switch takes 33–49 ms:** the sidebar and the window.
+  - **Hosting each kept chat in its own `NSHostingView` didn't help.** Tried as a prototype, with
+    AppKit showing one and hiding the others. A switch to a kept chat stayed at about 100 ms, and
+    with eight kept, a switch to any of them stayed at 183–220 ms: a hidden hosting view still
+    pays to show its content again.
+  - **Small fixes are under one frame.** `OpenPanelWidth`, a preference, took about 8 ms of an
+    open in samples, combined across every view in the window. Replacing it with a direct report
+    didn't show on the bench.
 - **`onHover` on a message hit-tests the text inside it on every pointer move.** Crossing a long
   chat kept the app busy for up to half a second at a time. `MessageRow` follows the pointer with
   an AppKit tracking area (`PointerTracking`) instead.
