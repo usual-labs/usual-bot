@@ -285,14 +285,10 @@ struct Waveform: View {
 /// length and its levels, or why it couldn't be read. Read again on each open, every memo showed a spinner and a flat line
 /// and then changed, which laid the chat out again.
 @MainActor enum KnownAudio {
-    private static var phases: [String: PlayablePhase<AudioSummary>] = [:]
     /// Levels are 64 numbers each; this many memos is well under a megabyte.
-    private static let limit = 2000
+    private static var phases = RecentCache<String, PlayablePhase<AudioSummary>>(limit: 1000)
 
-    static func phase(_ key: String) -> PlayablePhase<AudioSummary>? { phases[key] }
+    static func phase(_ key: String) -> PlayablePhase<AudioSummary>? { phases.value(key) }
 
-    static func keep(_ phase: PlayablePhase<AudioSummary>, for key: String) {
-        if phases.count >= limit { phases.removeAll(keepingCapacity: true) }
-        phases[key] = phase
-    }
+    static func keep(_ phase: PlayablePhase<AudioSummary>, for key: String) { phases.keep(phase, for: key) }
 }
