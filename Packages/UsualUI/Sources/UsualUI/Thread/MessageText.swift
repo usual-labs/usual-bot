@@ -105,7 +105,7 @@
             .buttonStyle(.clickable)
             .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
             .fixedSize()
-            .help("Reply to the selected words")
+            .tip("Reply to the selected words")
             .accessibilityLabel(Text("Reply"))
         }
     }
@@ -181,7 +181,36 @@
             isHorizontallyResizable = false
             focusRingType = .none
             delegate = self
+            // A view that doesn't clip counts as in sight wherever it is, and one that draws
+            // itself is drawn again for it: every message's words, on every frame of a scroll.
+            clipsToBounds = true
         }
+
+        /// AppKit draws the part of a view it counts as visible and keeps the drawing in a layer
+        /// of that size: the rest is drawn as it scrolls into sight, and the layer goes as it
+        /// leaves. The screen isn't always where a conversation's scroll view is, though: what's
+        /// drawn trails a wheel's turn, and AppKit goes on with a trackpad's scroll while the
+        /// main thread is busy. There the bubbles showed with no words in them. So the words
+        /// count as visible wherever the screen may be (`TranscriptScrollView.shownRect`), and
+        /// all of them at once: a message's words are drawn one time, as they come near.
+        override var visibleRect: NSRect {
+            let seen = super.visibleRect
+            guard !asksSeen, let scroll = enclosingScrollView as? TranscriptScrollView, scroll.isShown else {
+                return seen
+            }
+            let near = convert(scroll.shownRect, from: scroll.contentView)
+            guard near.intersects(bounds) else { return seen }
+            return bounds.height <= Self.whole ? bounds : bounds.intersection(near)
+        }
+
+        /// The tallest text drawn whole. A taller one is drawn where the screen may be, as AppKit
+        /// would: its layer would be larger than a graphics card takes.
+        private static let whole: CGFloat = 4000
+        /// What's on screen is being asked for, not what's drawn.
+        private var asksSeen = false
+
+        /// What the scroll view shows of the text.
+        private var seenRect: NSRect { super.visibleRect }
 
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -395,7 +424,7 @@
         /// With Reply or a `HandArea` over the text, the pointing hand there and the I-beam
         /// around it; `nil` without, when the text view's own I-beam is right.
         func pointerRects() -> [(rect: NSRect, cursor: NSCursor)]? {
-            let text = visibleRect
+            let text = seenRect
             let hands = handRects().map { $0.intersection(text) }.filter { !$0.isEmpty }
             guard !hands.isEmpty else { return nil }
             let beams = hands.reduce([text]) { rects, hand in rects.flatMap { Self.remove(hand, from: $0) } }
@@ -421,8 +450,18 @@
         }
 
         override func resetCursorRects() {
+            // The I-beam only over what the scroll view shows: cursor rectangles aren't clipped.
+            asksSeen = true
+            defer { asksSeen = false }
             guard let rects = pointerRects() else { return super.resetCursorRects() }
             for (rect, cursor) in rects { addCursorRect(rect, cursor: cursor) }
+        }
+
+        /// VoiceOver is told what the scroll view shows.
+        override func accessibilityVisibleCharacterRange() -> NSRange {
+            asksSeen = true
+            defer { asksSeen = false }
+            return super.accessibilityVisibleCharacterRange()
         }
 
         override func mouseMoved(with event: NSEvent) {

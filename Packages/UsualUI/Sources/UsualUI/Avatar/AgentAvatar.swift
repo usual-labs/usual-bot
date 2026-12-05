@@ -142,6 +142,21 @@ extension Contact {
     /// Member avatars inside a room never show their own activity.
     fileprivate var settled: Contact { with(activity: .idle) }
 
+    /// Who the agent is and how it looks, as its own conversation needs (`chatContact`), without
+    /// what changes as it works: its preview, when it was last active, what's unread and what
+    /// it's doing. Each of those changes several times a reply and again as the chat is opened,
+    /// and every message reads the contact: handed the whole of it, the conversation drew every
+    /// message again each time.
+    var inItsConversation: Contact {
+        var copy = self
+        copy.preview = nil
+        copy.lastActive = nil
+        copy.unreadCount = 0
+        copy.isMarkedUnread = false
+        copy.activity = .idle
+        return copy
+    }
+
     func with(activity: Activity) -> Contact {
         var copy = self
         copy.activity = activity

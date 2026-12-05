@@ -9,7 +9,8 @@ struct ReplyHaptic: ViewModifier {
     let replies: Int
     /// A reloaded transcript counts afresh: its messages aren't arriving.
     var load = 0
-    @Environment(\.conversationShown) private var shown
+    @Environment(\.conversationSight) private var sight
+    private var shown: Bool { sight.isShown }
 
     func body(content: Content) -> some View {
         #if os(iOS)

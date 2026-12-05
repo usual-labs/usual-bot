@@ -11,107 +11,179 @@ struct ConversationScroll<Content: View>: View {
     /// Told the jump was taken, so it isn't taken again.
     var jumped: () -> Void = {}
     /// Adds earlier messages above as the reader nears the top; `false` when there are no more.
-    var earlier: () -> Bool = { false }
+    var earlier: (Int) -> Bool = { _ in false }
+    /// Whether there are earlier messages to add, asked before the work of adding them starts.
+    var hasEarlier: () -> Bool = { false }
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var settledReload = 0
-    @State private var position = ScrollPosition()
     /// Out of SwiftUI's sight, as the offset in it changes on every frame of a scroll; `chrome` is
     /// the part that's drawn.
     @State private var tracker = ScrollTracker()
     @State private var chrome = ConversationChrome()
-    /// Waiting for the first layout, which a jump into a chat just opened must follow.
-    @State private var pendingJump: Int?
     @State private var highlighted: Int?
-    /// A message just jumped to, shown again after the next layout: a move to the end that the
-    /// same update queued (history arriving with the jump) lands after `scrollTo` and would win.
-    @State private var jumpShown: Int?
     #if os(iOS)
+        @State private var position = ScrollPosition()
         /// A message's words, shown to select part of.
         @State private var selecting: SelectingText?
         @State private var reveal = TimeReveal()
         @ScaledSize(relativeTo: .caption) private var revealWidth: CGFloat = 64
         @Environment(\.showConversationDetails) private var showDetails
+    #else
+        @Environment(\.conversationClicks) private var clicks
+        @Environment(\.displayScale) private var displayScale
     #endif
 
     var body: some View {
-        // `ScrollPosition.scrollTo(id:anchor:)` ignores the anchor on iOS 18 and leaves the message
-        // at the top, under the bar; the reader centres it on both platforms.
         TakesOfferedSize {
-            scrollView
+            #if os(macOS)
+                macScroll
+            #else
+                // `ScrollPosition.scrollTo(id:anchor:)` ignores the anchor on iOS 18 and leaves the
+                // message at the top, under the bar; the reader centres it.
+                ScrollViewReader { proxy in phoneScroll(proxy) }
+            #endif
         }
     }
 
-    private var scrollView: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                GrowsOnly(release: chrome.releases, end: arrival) {
-                    // Lazy row-height estimates can leave a long transcript parked in blank space.
-                    // Measure the loaded messages together so the scroll bounds are real at every offset.
-                    VStack(alignment: .leading, spacing: 12) {
-                        content
-                    }
-                    .environment(\.highlightedItem, highlighted)
-                    .animation(
-                        reduceMotion || reload != settledReload ? nil : .spring(duration: 0.32, bounce: 0.12),
-                        value: arrival
-                    )
-                    .padding(.vertical, 16)
-                    .zoomedFrame(maxWidth: Theme.columnWidth)
-                    .padding(.horizontal, ThreadPane.contentMargin)
-                    .frame(maxWidth: .infinity)
-                    #if os(iOS)
-                        .environment(reveal)
-                        .modifier(RevealShift(reveal: reveal))
-                    #endif
-                }
-            }
-            #if os(iOS)
-                .gesture(timesSwipe)
-            #endif
-            .scrollPosition($position)
-            #if os(macOS)
-                .scrollKnob($position) { byHand in apply { $0.scrollingByHand(byHand) } }
-            #endif
-            .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(.bottom, for: .initialOffset)
-            // No size-change anchor: only this policy moves the viewport as the content changes.
-            .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
-                ConversationViewport(
-                    contentHeight: geometry.contentSize.height, height: geometry.containerSize.height,
-                    offset: geometry.contentOffset.y + geometry.contentInsets.top)
-            } action: { _, viewport in
-                apply { $0.update(viewport) }
-                if scroll.nearsTop { addEarlier() }
-                if let pendingJump {
-                    show(pendingJump, with: proxy)
-                } else if let shown = jumpShown {
-                    jumpShown = nil
-                    if !scroll.isScrollingByHand { scrollTo(shown, with: proxy) }
-                }
-            }
-            .onScrollPhaseChange { _, phase in
-                let byHand = phase == .tracking || phase == .interacting || phase == .decelerating
-                #if os(iOS)
-                    // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
-                    let touching = phase == .tracking || phase == .interacting
-                #else
-                    let touching = false
+    /// The messages, in the column they're read in.
+    private var messages: some View {
+        GrowsOnly(release: chrome.releases, end: arrival) {
+            // Lazy row-height estimates can leave a long transcript parked in blank space.
+            // Measure the loaded messages together so the scroll bounds are real at every offset.
+            rows
+                .environment(\.highlightedItem, highlighted)
+                #if os(macOS)
+                    // The found message's highlight fades out. Said here: the messages have a
+                    // hosting view of their own, which an animation started outside it doesn't reach.
+                    .animation(highlighted == nil ? .easeOut(duration: 0.6) : nil, value: highlighted)
                 #endif
-                let lifted = scroll.isTouching && !touching
-                apply { $0.scrollingByHand(byHand, touching: touching) }
-                // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
-                // Only then: when coasting stops, the last geometry can be from before a move.
-                if lifted, scroll.nearsTop { addEarlier() }
+                .animation(
+                    reduceMotion || reload != settledReload ? nil : .spring(duration: 0.32, bounce: 0.12),
+                    value: arrival
+                )
+                #if os(iOS)
+                    .padding(.vertical, 16)
+                #endif
+                .zoomedFrame(maxWidth: Theme.columnWidth)
+                .padding(.horizontal, ThreadPane.contentMargin)
+                .frame(maxWidth: .infinity)
+                #if os(iOS)
+                    .environment(reveal)
+                    .modifier(RevealShift(reveal: reveal))
+                #endif
+        }
+    }
+
+    /// One under the next. On the Mac each takes whole pixels and stays where it is when
+    /// earlier ones come in above (`WholePixelStack`), with the room above and below them part
+    /// of the stack, which tells the scroll view how much of its space they take up.
+    @ViewBuilder private var rows: some View {
+        #if os(macOS)
+            WholePixelStack(spacing: 12, scale: displayScale, padding: 16, anchor: tracker.link.anchor) {
+                Color.clear
+                    .onGeometryChange(for: CGRect.self) {
+                        $0.frame(in: .named(ConversationPointer.space))
+                    } action: { [link = tracker.link] in
+                        link.used($0)
+                    }
+                    .usedSpace()
+                content
             }
+        #else
+            VStack(alignment: .leading, spacing: 12) { content }
+        #endif
+    }
+
+    #if os(macOS)
+        /// AppKit's scroll view (`TranscriptScroller`). It reaches under the bars pinned over the
+        /// conversation, which are its insets: read here, where the conversation stops at them,
+        /// as the way back does.
+        private var macScroll: some View {
+            following(
+                GeometryReader { proxy in
+                    TranscriptScroller(
+                        link: tracker.link, insets: proxy.safeAreaInsets,
+                        changed: { viewportChanged($0, reach: tracker.link.show(item:)) },
+                        scrollingByHand: { byHand in
+                            apply { $0.scrollingByHand(byHand) }
+                            // A scroll that has paused is when the rest are built.
+                            if scroll.nearsTop { addEarlier() }
+                        },
+                        marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
+                        clicked: { clicks?.count += 1 }
+                    ) {
+                        messages
+                    }
+                    .handsOnEnvironment()
+                    .ignoresSafeArea(.container, edges: .vertical)
+                },
+                reach: tracker.link.show(item:))
+        }
+    #else
+        private func phoneScroll(_ proxy: ScrollViewProxy) -> some View {
+            following(
+                ScrollView { messages }
+                    .gesture(timesSwipe)
+                    .scrollPosition($position)
+                    .scrollDismissesKeyboard(.interactively)
+                    .defaultScrollAnchor(.bottom, for: .initialOffset)
+                    // No size-change anchor: only this policy moves the viewport as the content changes.
+                    .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
+                        ConversationViewport(
+                            contentHeight: geometry.contentSize.height, height: geometry.containerSize.height,
+                            offset: geometry.contentOffset.y + geometry.contentInsets.top)
+                    } action: { _, viewport in
+                        viewportChanged(viewport) { scrollTo($0, with: proxy) }
+                    }
+                    .onScrollPhaseChange { _, phase in
+                        let byHand = phase == .tracking || phase == .interacting || phase == .decelerating
+                        // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
+                        let touching = phase == .tracking || phase == .interacting
+                        let lifted = scroll.isTouching && !touching
+                        apply { $0.scrollingByHand(byHand, touching: touching) }
+                        // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
+                        // Only then: when coasting stops, the last geometry can be from before a move.
+                        if lifted, scroll.nearsTop { addEarlier() }
+                    },
+                reach: { scrollTo($0, with: proxy) }
+            )
+            .environment(\.selectText) { selecting = SelectingText(text: $0, quote: $1) }
+            .sheet(item: $selecting) { SelectTextSheet(text: $0.text, quote: $0.quote) }
+        }
+
+        /// Pulled left, the conversation shows when each message was sent; flicked left, it opens
+        /// the Bot's page or the room's details, as in Grok's app.
+        private var timesSwipe: SidewaysPan {
+            SidewaysPan(direction: .left) { x in
+                reveal.width = revealWidth
+                reveal.offset = resisted(-x, limit: revealWidth)
+            } ended: { x, velocity in
+                if velocity < -700, x < -24 { showDetails?() }
+                withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0.15)) {
+                    reveal.offset = 0
+                }
+            }
+        }
+    #endif
+
+    /// What the conversation does as it changes, whichever scroll view shows it. `reach` brings a
+    /// message to the middle, and says `false` while it can't.
+    private func following(_ scrollView: some View, reach: @escaping (Int) -> Bool) -> some View {
+        scrollView
             .onChange(of: reload) {
                 settledReload = reload
                 apply { $0.reload(reload) }
-                if let pendingJump { show(pendingJump, with: proxy) }
+                if let pending = tracker.pendingJump { show(pending, reach) }
             }
             .onAppear { settledReload = reload }
-            .onDisappear { tracker.earlierSoon?.cancel() }
+            .onDisappear {
+                tracker.earlierSoon?.cancel()
+                #if os(macOS)
+                    tracker.addedSoon?.cancel()
+                #endif
+            }
             .onChange(of: jump, initial: true) { _, jump in
                 guard let jump else { return }
                 jumped()
@@ -122,9 +194,9 @@ struct ConversationScroll<Content: View>: View {
                 highlighted = jump.itemID
                 // A message in history just loaded waits for that load's layout.
                 if scroll.viewport == nil || reload != settledReload {
-                    pendingJump = jump.itemID
+                    tracker.pendingJump = jump.itemID
                 } else {
-                    show(jump.itemID, with: proxy)
+                    show(jump.itemID, reach)
                 }
                 Task {
                     try? await Task.sleep(for: .seconds(2.5))
@@ -142,94 +214,160 @@ struct ConversationScroll<Content: View>: View {
             }
             .onChange(of: sent, initial: true) { apply { $0.sent(sent) } }
             // Over the scroll view, so it sits above the message box and stays put as you scroll.
+            // Not for a conversation kept out of sight, which is under the one shown.
             .overlay(alignment: .bottom) {
-                ZStack {
-                    if chrome.isAwayFromEnd {
-                        JumpToLatestButton(hasNew: chrome.hasNewBelow) { apply { $0.jumpToEnd() } }
-                            .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+                WhileShown {
+                    ZStack {
+                        if chrome.isAwayFromEnd {
+                            JumpToLatestButton(hasNew: chrome.hasNewBelow) { apply { $0.jumpToEnd() } }
+                                .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+                        }
                     }
+                    .padding(.bottom, 12)
+                    .animation(.easeOut(duration: 0.18), value: chrome.isAwayFromEnd)
                 }
-                .padding(.bottom, 12)
-                .animation(.easeOut(duration: 0.18), value: chrome.isAwayFromEnd)
             }
-            #if os(iOS)
-                .environment(\.selectText) { selecting = SelectingText(text: $0, quote: $1) }
-                .sheet(item: $selecting) { SelectTextSheet(text: $0.text, quote: $0.quote) }
-            #endif
-        }
     }
 
-    #if os(iOS)
-        /// Pulled left, the conversation shows when each message was sent; flicked left, it opens
-        /// the Bot's page or the room's details, as in Grok's app.
-        private var timesSwipe: SidewaysPan {
-            SidewaysPan(direction: .left) { x in
-                reveal.width = revealWidth
-                reveal.offset = resisted(-x, limit: revealWidth)
-            } ended: { x, velocity in
-                if velocity < -700, x < -24 { showDetails?() }
-                withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0.15)) {
-                    reveal.offset = 0
-                }
-            }
-        }
-    #endif
-
     private var scroll: ConversationScrollState { tracker.state }
+
+    /// The scroll view moved or changed size.
+    private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
+        apply { $0.update(viewport) }
+        if scroll.nearsTop { addEarlier() }
+        // The Mac's scroll view says it moved as it moves, so also from inside `show`.
+        guard !tracker.isShowing else { return }
+        if let pending = tracker.pendingJump {
+            show(pending, reach)
+        } else if let shown = tracker.jumpShown {
+            tracker.jumpShown = nil
+            if !scroll.isScrollingByHand { show(shown, reach, again: false) }
+        }
+    }
 
     /// Changes the scroll state, redraws only when what's drawn changed, and makes the correction
     /// the change asks for.
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         let offset = change(&tracker.state)
-        if tracker.state.chrome != chrome { chrome = tracker.state.chrome }
+        drawChrome()
         move(to: offset)
     }
 
-    /// Adds a page of earlier messages. One the screen doesn't need yet comes a moment after the chat
-    /// is drawn: building it first held every chat switch for as long again, and a chat left before
-    /// then never builds it.
+    private func drawChrome() {
+        guard tracker.state.chrome != chrome else { return }
+        #if os(macOS)
+            // AppKit says its scroll view changed while SwiftUI is still updating, when SwiftUI's
+            // state mustn't change: drawn once that's over.
+            tracker.later(\.chromeQueued) {
+                if tracker.state.chrome != chrome { chrome = tracker.state.chrome }
+            }
+        #else
+            chrome = tracker.state.chrome
+        #endif
+    }
+
+    /// Adds earlier messages. Those the screen doesn't need yet come a moment after the chat is
+    /// drawn: building them first held every chat switch for as long again.
     private func addEarlier() {
-        guard scroll.earlierCanWait else {
-            tracker.earlierSoon?.cancel()
-            tracker.earlierSoon = nil
-            if earlier() { tracker.state.addingAbove() }
+        #if os(macOS)
+            if scroll.earlierCanWait, !tracker.hasDrawn {
+                guard tracker.earlierSoon == nil else { return }
+                tracker.earlierSoon = Task {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    guard !Task.isCancelled else { return }
+                    tracker.earlierSoon = nil
+                    tracker.hasDrawn = true
+                    if scroll.nearsTop { addEarlier() }
+                }
+                return
+            }
+            // A few at a time and one lot a pass, so each is drawn before the next is built:
+            // what a lot costs is time a scroll under way can't be drawn in. They're the
+            // transcript's state, so they wait for the pass to end as `drawChrome` does.
+            // Those wanted only to have more ready wait for a quiet moment (`spareWait`).
+            tracker.later(\.earlierQueued) {
+                guard tracker.link.isShown, scroll.nearsTop, hasEarlier() else { return }
+                if scroll.earlierIsSpare {
+                    guard tracker.earlierSoon == nil else { return }
+                    if let wait = tracker.spareWait() {
+                        tracker.earlierSoon = Task {
+                            try? await Task.sleep(for: .seconds(wait))
+                            guard !Task.isCancelled else { return }
+                            tracker.earlierSoon = nil
+                            if scroll.nearsTop { addEarlier() }
+                        }
+                        return
+                    }
+                }
+                // Before the messages are built: a wheel being turned goes on through that.
+                tracker.link.carryOn()
+                tracker.built = ProcessInfo.processInfo.systemUptime
+                guard earlier(scroll.earlierLot) else { return }
+                // The next lot is asked for as these come in, which is after whatever turned up
+                // while they were built: a wheel's events, a click, the display's next refresh.
+                // Asked for now, it would go ahead of all of those.
+                tracker.state.addingAbove(keepsPlace: true)
+                tracker.addedSoon?.cancel()
+                tracker.addedSoon = Task {
+                    // Rows that show nothing (tool lines, when those are hidden) change no
+                    // height, so nothing says they came in.
+                    try? await Task.sleep(for: .milliseconds(100))
+                    guard !Task.isCancelled else { return }
+                    if tracker.state.addedAbove(), scroll.nearsTop { addEarlier() }
+                }
+            }
+        #else
+            guard scroll.earlierCanWait else {
+                tracker.earlierSoon?.cancel()
+                tracker.earlierSoon = nil
+                if earlier(TranscriptWindow.page) { tracker.state.addingAbove() }
+                return
+            }
+            guard tracker.earlierSoon == nil else { return }
+            tracker.earlierSoon = Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                tracker.earlierSoon = nil
+                if scroll.nearsTop, earlier(TranscriptWindow.page) { tracker.state.addingAbove() }
+            }
+        #endif
+    }
+
+    /// Brings a message to the middle, now or once it's laid out, and `again` after the next
+    /// layout: a move to the end that the same update queued (history arriving with the jump)
+    /// lands after this one and would win.
+    private func show(_ itemID: Int, _ reach: (Int) -> Bool, again: Bool = true) {
+        tracker.isShowing = true
+        defer { tracker.isShowing = false }
+        guard reach(itemID) else {
+            tracker.pendingJump = itemID
             return
         }
-        guard tracker.earlierSoon == nil else { return }
-        tracker.earlierSoon = Task {
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
-            tracker.earlierSoon = nil
-            if scroll.nearsTop, earlier() { tracker.state.addingAbove() }
+        guard again else { return }
+        tracker.pendingJump = nil
+        tracker.jumpShown = itemID
+    }
+
+    #if os(iOS)
+        private func scrollTo(_ itemID: Int, with proxy: ScrollViewProxy) -> Bool {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { proxy.scrollTo(itemID, anchor: .center) }
+            return true
         }
-    }
-
-    private func show(_ itemID: Int, with proxy: ScrollViewProxy) {
-        pendingJump = nil
-        jumpShown = itemID
-        scrollTo(itemID, with: proxy)
-    }
-
-    private func scrollTo(_ itemID: Int, with proxy: ScrollViewProxy) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { proxy.scrollTo(itemID, anchor: .center) }
-    }
+    #endif
 
     private func move(to offset: CGFloat?) {
         guard let offset else { return }
-        // Correcting layout must not become another scroll animation or inherit a row transition.
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { position.scrollTo(y: offset) }
+        #if os(macOS)
+            tracker.link.scroll(to: offset)
+        #else
+            // Correcting layout must not become another scroll animation or inherit a row transition.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { position.scrollTo(y: offset) }
+        #endif
     }
-}
-
-/// Holds a conversation's scroll state where SwiftUI doesn't watch it.
-@MainActor private final class ScrollTracker {
-    var state = ConversationScrollState()
-    /// Earlier messages to add once the chat has been drawn (`addEarlier`).
-    var earlierSoon: Task<Void, Never>?
 }
 
 /// A conversation never gets shorter at its end: what leaves it, such as a card you answered,

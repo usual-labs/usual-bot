@@ -42,7 +42,8 @@ extension View {
         /// The newest geometry, kept quietly while the conversation is out of sight: telling the
         /// knob updates the whole window there and then, and a switch moves every kept chat's.
         @State private var latest = Unobserved(ScrollKnobGeometry())
-        @Environment(\.conversationShown) private var shown
+        @Environment(\.conversationSight) private var sight
+        private var shown: Bool { sight.isShown }
 
         func body(content: Content) -> some View {
             content
@@ -88,6 +89,13 @@ extension View {
             contentHeight = geometry.contentSize.height
             visibleHeight = geometry.containerSize.height
             offset = geometry.contentOffset.y + geometry.contentInsets.top
+        }
+
+        /// A conversation's, which AppKit scrolls (`TranscriptScroller`).
+        init(_ viewport: ConversationViewport) {
+            contentHeight = viewport.contentHeight
+            visibleHeight = viewport.height
+            offset = viewport.offset
         }
 
         var maxOffset: CGFloat { max(contentHeight - visibleHeight, 0) }

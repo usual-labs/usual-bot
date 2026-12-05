@@ -37,47 +37,175 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   to the end until it ends. Not tried with a real trackpad, a Magic Mouse or a flick on a phone.
 - **The non-lazy transcript costs every built message on every layout.** A 165-message demo chat
   took about 800 ms to open and 37 ms per resize step even in Release. `TranscriptWindow` builds the
-  newest page and adds a page when the reader nears the top; `ConversationScrollState` then moves
-  the offset by the growth, even mid-gesture, so the same message stays put. A search jump keeps
-  its target in the window. The offscreen harness that measured this hosted `TranscriptView` in an
+  newest page and adds earlier messages as the reader nears the top. A search jump keeps its
+  target in the window. The offscreen harness that measured this hosted `TranscriptView` in an
   `NSHostingView` and timed `layoutSubtreeIfNeeded()`. Following the end, a chat under two screens
   tall counts as near the top, so on a tall window nearly every chat added a page as it opened:
   42 messages built before the first frame instead of 12, about 100 ms of a 233 ms switch on a real
   gateway (2,500 pt window, November 2026). A page the screen doesn't need yet now comes 500 ms
   after the chat is drawn (`earlierCanWait`), and not at all if you've moved on. A chat too short to
   fill the screen still adds it at once, so those chats still open at the old speed.
-- **Geometry after a move can still carry the old offset.** `position.scrollTo` lands a layout
+- **Earlier messages come in differently on each platform.** iPhone adds a page of 30 and
+  `ConversationScrollState` moves the offset by the growth, so the same message stays put. The Mac
+  moves nothing: its rows stay where they were put and new ones go above them (`WholePixelStack`,
+  below), so a lot's own rows are all there is to build and the Mac adds few at a time
+  (`earlierLot`). A scroll by hand takes 6: each lot is a commit the scroll has to get past, so
+  not fewer, and a wheel being turned is carried through one lot only, so not more. While
+  nothing scrolls it builds 2 at a time, up to three screens ahead, each lot after a pause in
+  input and after the last lot (`ScrollTracker.spareWait`): a click that comes in meanwhile waits
+  for the lot. While the newest messages don't fill the screen it takes a first page's worth: 2
+  at a time moved what was showing down in steps. A lot that changes no height (tool lines while
+  those are hidden, items inside a folded exchange) is noticed after 100 ms; rare enough to leave.
+- **On iPhone, geometry after a move can still carry the old offset.** `position.scrollTo` lands a layout
   later, so the next `onScrollGeometryChange` may report the new height with the offset from
   before the move. A page added on that stale offset still looked near the top, so the next page
   came at once and its move, measured from the stale offset, replaced the first: scrolling up from
   the newest messages jumped about 6,800 pt in the long demo and loaded all of history in one
-  400 ms stall. The next page now waits until the move is reported (`movingAbove`).
-  `USUALBOT_SCROLL_BENCH` follows a piece of text on screen and reports jumps, so check a change
-  to the paging there; it can't see a jump on iPhone, which shares the policy.
+  400 ms stall (seen on the Mac, when it moved too). The next page now waits until the move is
+  reported (`movingAbove`). The Mac makes no move for a lot, so it has nothing to wait for.
+  No bench looks for that jump on iPhone: `USUALBOT_SCROLL_BENCH` is the Mac's.
 - **On iPhone a move made under a finger doesn't hold.** The drag puts its own offset back on the
   next frame, so the move for a page added mid-drag landed and was undone: the reader jumped a page
   up, looked near the top again, and the next page came at once. On the developer's iPhone each
   page froze the chat for a second or more (November 2026). Earlier messages now wait while a
-  finger is down (`isTouching`) and come as it lifts; a move while coasting holds. The Mac's
-  trackpad reports `interacting` too, but a move mid-gesture holds there, so it isn't held back.
-  Seen in the Simulator with a scroll log; not yet on a device.
+  finger is down (`isTouching`) and come as it lifts; a move while coasting holds. Seen in the
+  Simulator with a scroll log; not yet on a device.
 - **Nothing that changes every frame of a scroll may reach a view's body.** `ConversationScroll`
   kept its whole `ConversationScrollState`, offset included, in `@State`, so its body ran once a
   frame (1,884 times in a 30 s trace) and redid the jump button, toolbar preferences and command
   handlers each time. The state now lives in an object SwiftUI doesn't watch, and the body reads
   only `ConversationChrome`, which changes when the way back, its dot or the kept space do. Total
   SwiftUI update time while scrolling the long demo fell by about a third. Check a change here
-  with the SwiftUI template in Instruments and `USUALBOT_SCROLL_BENCH`. Not explained yet: the
-  developer's own chats scrolled at 17–30 fps in a screen recording, while the demo, in Debug or
-  optimised, stays near 60 before and after; only a trace of a real chat can say what it lacks.
-  Adding a page of 30 older messages still stalls 400–600 ms, nearly all of it SwiftUI making and
-  laying out the rows (`NSTextView` creation about 9%, building the attributed string under 3%).
+  with the SwiftUI template in Instruments. The developer's own chats still scrolled at 17–30 fps
+  in a screen recording while the demo stayed near 60: what a real chat's rows cost on every
+  frame, which is why the Mac's conversation left SwiftUI's scroll view (below). Adding a page of
+  30 older messages stalls 400–600 ms, nearly all of it SwiftUI making and laying out the rows
+  (`NSTextView` creation about 9%, building the attributed string under 3%).
 - **The Mac's grouped `Form` builds every row.** 120 switch rows took about 450 ms, against 60 ms in
   a `LazyVStack` inside the section, so the Skills page lays its rows out itself on the Mac.
   iPhone's form is lazy already.
 - **Judge speed on a Release build.** A Debug app (`-Onone`, the previews debug dylib) used 25–38%
   CPU to animate one working avatar that Release draws for nothing, and resized about six times
   slower. Profile and dogfood Release.
+- **The Mac's conversation scrolls in AppKit's scroll view, not SwiftUI's** (`TranscriptScroller`,
+  December 2026). SwiftUI's `ScrollView` moves its content from the main thread, between whatever
+  else the window is doing. Scrolling the developer's own chats on a 60 Hz display, 22–30% of
+  frames came late at 61–85% of a core; an Electron chat app, measured the same way as the
+  yardstick, missed 0–0.2% at 36–40%, and a bare AppKit text view 0–2% at 13–19%. AppKit moves
+  its scroll view from a thread of its own, which keeps time while the main thread is busy. The
+  messages are still SwiftUI, in a hosting view inside it. Prototypes with 300 rows said where the
+  cost was. A SwiftUI `ScrollView` over a `VStack` of plain text missed no frame; with the app's
+  rows it missed 63–91%. `LazyVStack` missed 6%, `List` 25%, and an `NSTableView` hosting each
+  row 19–28%, so laziness and cell reuse cost more here than they save. Added to plain rows one
+  at a time, a text view in each row missed 4.6% of frames, `onHover` 6.8%, `contextMenu` 15.6%,
+  and an AppKit tracking area 0.2%.
+- **Whatever makes AppKit ask the main thread stops the scrolling thread for it.** Each of these
+  took the conversation back to main-thread scrolling or cost every frame of a scroll, and none
+  shows as an error:
+  - A hosting view as the scroll view's document. It sits inside a plain document view.
+  - The hosting view's safe area, which it works out on every frame (`safeAreaRegions = []`).
+  - What AppKit counts as drawn. It prepares a stretch around what's shown and stops the
+    scrolling thread to ask for more: scrolling 2,400 pt a second, 4.8% of frames came late with
+    its own stretch, 2.4% with half a screen each way, 0.5% with two screens and none with the
+    whole conversation (`TranscriptDocument.prepareContent`). That stretch doesn't grow with the
+    document, so it's set again with the document's frame.
+  - Cursors. On every frame of a scroll the window asks every view under the pointer which
+    cursor to show, through all of SwiftUI's: a fifth of a core. They're off while a scroll runs.
+  - `help` and `onHover` on anything inside. `help` alone took scrolling 300 short messages from
+    8% of a core to 30%. Messages use `tip` and `onPointer`, and the knob is AppKit's
+    (`TranscriptKnob`).
+  - The number of AppKit views. AppKit goes through every one inside on every frame, about 3 µs
+    each, so a message keeps to as few as it can.
+  - Views that draw themselves and don't clip. Since macOS 14 a view isn't clipped to its bounds
+    unless it says so, and every `SelectableTextView` in the conversation was asked to draw on
+    each pass: about 34,000 times a pass against 131 with `clipsToBounds`, and 57–60% of a core
+    against 39–44%.
+  - A scroll view that takes scroll events itself, unless it says
+    `isCompatibleWithResponsiveScrolling`.
+  - Not tried: the window's `.windowBackgroundDragBehavior`. AppKit's walk for the regions a
+    window drags by was about 12% of main-thread time while history loaded.
+- **The messages' hosting view is a SwiftUI of its own, and these don't cross into it:**
+  - The environment. It takes over the conversation's whole environment as one value
+    (`handsOnEnvironment`), which is new whenever anything in it is. Two other ways failed. A
+    representable's `context.environment` is new on every update, so every view inside that
+    reads the environment checked it again: 33 ms of a 48 ms update. A copy from
+    `@Environment(\.self)` is new only when a value its own view read has changed, and the views
+    that read this one are in the other hosting view, where SwiftUI doesn't count their reading.
+    It kept up with some changes (the zoom level) and not others: a chat built before VoiceOver
+    or another accessibility client connected never heard that one had, and SwiftUI makes no
+    accessibility elements where the environment says none is on, so its messages were missing
+    for VoiceOver. `TranscriptScrollerTests` holds that. Values the inner hosting view sets for
+    itself are replaced by the window's; none has been seen to matter.
+  - Size. The hosting view doesn't size itself (`sizingOptions = []`): its root measures the
+    messages at the width it has and tells the scroll view, which sets the frames. The clip view
+    says when it moves and not when it's resized, so a new width is taken in `tile()`; without
+    that the messages kept the old width after the window was resized and no longer followed
+    the end. A chat kept out of sight takes a new width when it's next shown, or every kept
+    chat would wrap its messages again on each frame of a resize.
+  - Animations started outside it. The found message's highlight is animated inside.
+  - Clicks. The messages take their own, so the conversation hears of one through an event
+    monitor.
+  - `onScrollVisibilityChange`. It looks for a SwiftUI scroll view, finds the hosting view, which
+    is as tall as the conversation, and says once that everything is in sight: widgets scrolled
+    away never stopped. `onInSight` asks the conversation instead (`ConversationInSight`).
+  - State written during layout. The scroll view says what it shows while SwiftUI lays out, so
+    what it tells the messages (where the pointer is, what's in sight) goes a run-loop turn later.
+- **A message's words are drawn near the screen, not wherever AppKit counts as prepared.** With
+  the whole conversation counted as drawn, every text view would draw all its words at once.
+  `SelectableTextView.visibleRect` answers with the part of it near what's shown
+  (`TranscriptScrollView.shownRect`): the screen, 800 pt each way for a trackpad scroll AppKit
+  carries on with while the main thread is busy, and as far back as a wheel's glide still shows.
+  About 20 MB more than before, 5% of what the app holds.
+- **A mouse's wheel is scrolled by the app, on the main thread** (`TranscriptWheel`). A wheel sends
+  lines with no phases, which AppKit scrolls from the main thread in jumps. The conversation
+  eases each move over the next refreshes (`WheelGlide`), handed to Core Animation so a late main
+  thread doesn't show, and carries a steady turn on for a fifth of a second while earlier
+  messages are built (`carryOn`). A trackpad's scrolls have phases and stay AppKit's. A display
+  link's callback came late one time in eight while history loaded, by up to half a refresh, and
+  a move shown from such a time landed a refresh early or late: a doubled or a frozen frame. A
+  callback's times now count only when they fit the refreshes heard so far (`RefreshClock`). All
+  of it was measured with made-up wheel events: no real mouse was tried,
+  and one whose driver smooths its wheel may send something else.
+- **A trackpad scroll still stands still for a frame now and then while history is built.**
+  AppKit's scrolling thread waits out a main-thread commit that changes the document. Scrolling
+  up through history for 8 s on a real gateway showed 2–4 single frozen frames in about 470
+  (0.4–0.9%), and 5 in 220 further back than a wheel had already been; the demo showed 1–7, at
+  any speed and with any content, and a wheel none. Smaller lots make more commits and bigger
+  ones longer commits (`TranscriptWindow.page`). Not solved.
+- **Rows stay where they were put, and earlier ones go above them** (`WholePixelStack`,
+  `RowAnchor`). A stack that starts at its top moves every row down for a row added above, and
+  the scroll view moves as far back. Nothing changes on screen, but every message's views and
+  layers are placed and sent to the window server again, so scrolling up stopped for longer at
+  each page the more of a chat was built. The stack starts a million points down its own space
+  and holds the row at the top of what's in sight. Each row takes whole pixels of height:
+  without that, rows under a picture sat a fraction of a pixel off and moved against each other
+  when more came in. The hosting view's accessibility frame is a million points tall for it,
+  which nothing has been seen to mind.
+- **Speed on the Mac against the Electron app** (December 2026, signed Release build on the
+  developer's gateway, one 60 Hz display, made-up events). From the mouse going down to the chat
+  drawn, with the button held 100 ms as a hand holds it: 112–116 ms against 212–220, because a
+  chat opens as the button goes down (`OpensOnPress`). With no hold: 120 ms against 110–113. A
+  wheel scroll showed no frozen or doubled frame, and a trackpad scroll 2–4 in about 470 while
+  history was built (the entry above) and none after, against 1. Scrolling took 16–18% of a
+  core, 32–43% while history loaded. Not checked: a real mouse or trackpad, a 120 Hz display,
+  VoiceOver itself (its tree was read through the accessibility API), Reduce Motion, and a file
+  dropped on the conversation.
+- **Measuring changes what's measured.** Three ways it did:
+  - Recording the window, which the switch timings above are made from, sets
+    `isWindowSharingIndicatorVisible` in the environment, and every hosting view in the window
+    then does more when focus moves, as it does on each switch. Six chats kept, a switch took
+    62–67 ms of main thread while recorded and 56 ms when not. While the messages had a stale
+    copy of the environment (`handsOnEnvironment`) they never heard of the recording, which made
+    that build look 8 ms faster on a held click (104–108 ms) and no different unrecorded.
+    Compare builds under the same recording, and take small differences from the main thread's
+    own time.
+  - A harness that moves the window through System Events connects an accessibility client,
+    and SwiftUI then keeps accessibility elements for everything: in the demo, bringing the
+    window to the front took about 88 ms of main thread with one connected and 68 without.
+  - `USUALBOT_SCROLL_BENCH` counts the main thread's frames, which stopped being what the screen
+    shows when AppKit took over the scrolling. It turns a wheel only: AppKit reads a trackpad's
+    gesture from its own events, and ones handed to the scroll view move nothing. In the demo's
+    long chat the main thread missed 5% of frames while history was built and 1% after.
 - **Selectable text costs an AppKit view per `Text` on the Mac,** and SwiftUI hit-tests them on
   every pointer move: about half that work in a long chat. On the Mac, `MarkdownView` puts a
   reply's paragraphs, headings, list items and quotes in a row into one `NSTextView`
@@ -127,9 +255,9 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   `USUALBOT_SWITCH_BENCH` measures switching. Most of what's left is laying out the new chat's
   messages, whose stack isn't lazy (above). `ThreadPane` now gives each transcript its identity
   through the `ForEach` of kept chats (below); `RoomPane` still uses the `.id`.
-- **Kept chats must compare equal when nothing they show changed.** The Mac keeps the last three
-  chats' transcripts built in a `ZStack`, the hidden ones at opacity 0 (`RecentChats`), so going
-  back to one shows it instead of building and laying out its messages again. The first try
+- **Kept chats must compare equal when nothing they show changed.** The Mac keeps the last eight
+  chats' transcripts built (`RecentChats`), so going back to one shows it instead of building and
+  laying out its messages again. The first try
   saved only 17 ms of a 250 ms switch: anything handed down as a closure compares unequal on
   every update, so SwiftUI ran the body again. `jumped` re-ran every kept `TranscriptView` and laid
   its messages out again; `quoteSelection`, a closure in the environment, re-ran every paragraph's
@@ -140,15 +268,31 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   handing a kept chat something new, check a switch with `Self._printChanges()` and the bench's
   `recent` lines. On the developer's gateway (November 2026, 1,520 × 900 pt window), going back to
   one of three chats took 117–133 ms instead of 233; opening one that wasn't kept took about as
-  long as before. Each chat kept makes that slower: adding or removing one places every child of
-  the stack again, and with four kept it was 20–35 ms slower than before. A layout around a scroll
-  view needs its own `explicitAlignment` answers (`TakesOfferedSize`): the default placed the
-  scroll view to find them, which measured every message of every kept chat. The hidden chats
-  still lay out and update: their widgets stop (`conversationShown`), a secret typed into a card
-  goes, and VoiceOver neither reads them nor hears their cards. A chat you go back to stays where
-  you'd scrolled to. Rooms aren't kept: their transcript is built from `RoomPane`'s state for one
-  room. Not measured: memory, resizing the window with chats kept, and a reply running in a
+  long as before. A layout around a scroll view needs its own `explicitAlignment` answers
+  (`TakesOfferedSize`): the default placed the scroll view to find them, which measured every
+  message of every kept chat. The hidden chats still update: their widgets stop
+  (`conversationSight`), a secret typed into a card goes, and VoiceOver neither reads them nor
+  hears their cards. A chat you go back to stays where you'd scrolled to. Rooms aren't kept: their
+  transcript is built from `RoomPane`'s state for one room. Not measured: a reply running in a
   hidden chat.
+- **A kept chat is hidden by AppKit, and a switch changes nothing SwiftUI would tell it about.**
+  Hidden by SwiftUI, with its opacity or its place in a `ZStack`, a switch put both chats' scroll
+  views into the window again (11 ms) and reached every message, and each chat kept cost every
+  switch 6–15 ms, so three were kept. Now each conversation's scroll view hides itself when its
+  `ConversationSight` says so, and a switch updates neither chat's messages. Each kept chat's
+  hosting view is still laid out on every switch, as SwiftUI lays out every hosting view in a
+  window when focus moves: under a tenth of a millisecond each on the developer's gateway. In the demo
+  (December 2026, optimized build) a switch's main-thread time went from 114 ms to 73, and from
+  218 to 98 with the chats' history loaded; each chat kept now costs a switch a millisecond or
+  two, so eight are kept, at 10–20 MB each. Count `updateNSView` on a switch before handing a
+  kept chat something new. What had made it fire on every switch:
+  - environment values that hold closures (`roomEditing`, `readMarking`, `botEditing`), which
+    never compare equal; they compare by what they mean now;
+  - `.scrollEdgeEffectStyle`, which is new on every update and which a code block's scroll view
+    inside the messages reads;
+  - the chat's contact, whose preview, unread count and activity change as it works
+    (`Contact.inItsConversation` leaves them out);
+  - rows compared by closures (`ItemView` is `Equatable`).
 - **What reaches every kept chat on a switch costs once per kept chat.** Found in December 2026
   with the demo's long chats (optimized build, visible window), where going back to a kept chat
   took 142 ms:
@@ -166,11 +310,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Together these cut the switch to about 110 ms. Without any transcript, message box, header or
   menu commands, a switch still takes about 40 ms: the sidebar and the window.
 
-  **Each kept chat costs every switch about 6–15 ms, so the limit stays at 3.** Measured on a real
-  gateway in December 2026, as main-thread time: keeping 3, a switch to one of them took about
-  80 ms and to any other about 150; keeping 10 (all nine chats), every switch took about 125 ms
-  and a first open 175. The developer chose 3. Each kept chat also holds 10–20 MB. Samples spread
-  the cost over SwiftUI's graph updates and layout in every hidden chat; these didn't change it:
+  While SwiftUI hid the kept chats, each cost every switch 6–15 ms (see the entry above for what
+  ended that), and these didn't change it:
   - a fixed message box height for hidden chats (`composerRoom`);
   - leaving the pane's own environment values off the kept transcripts;
   - shrinking hidden chats to zero size, which made showing one again slower.
@@ -195,10 +336,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
     within the bench's noise. The hover bar is already built only while shown.
   - **The message box area is about 35–50 ms** of an open or a switch.
   - **Without the conversation and the box, a switch takes 33–49 ms:** the sidebar and the window.
-  - **Hosting each kept chat in its own `NSHostingView` didn't help.** Tried as a prototype, with
-    AppKit showing one and hiding the others. A switch to a kept chat stayed at about 100 ms, and
-    with eight kept, a switch to any of them stayed at 183–220 ms: a hidden hosting view still
-    pays to show its content again.
+  - **Hosting each kept chat in its own `NSHostingView` didn't help by itself.** A prototype with
+    AppKit showing one and hiding the others left a switch to a kept chat at about 100 ms, and
+    183–220 ms with eight kept: SwiftUI still told every chat about the switch. What helped
+    was a switch that reaches no chat's views at all (the kept chats above).
   - **Small fixes are under one frame.** `OpenPanelWidth`, a preference, took about 8 ms of an
     open in samples, combined across every view in the window. Replacing it with a direct report
     didn't show on the bench.
@@ -209,14 +350,18 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
     (about 85 ms in all). That's its layout with the window: with its selection held fixed, so
     rows don't follow the switch, the time didn't change.
 - **`onHover` on a message hit-tests the text inside it on every pointer move.** Crossing a long
-  chat kept the app busy for up to half a second at a time. `MessageRow` follows the pointer with
-  an AppKit tracking area (`PointerTracking`) instead.
+  chat kept the app busy for up to half a second at a time, and a scroll checked every message on
+  every frame. The Mac's conversation has one tracking area, on its scroll view, and tells each
+  message whether the pointer is over it from where SwiftUI laid it out (`onPointer`,
+  `ConversationPointer`). Not during a scroll: the message the pointer was over keeps its bar
+  until the scroll ends, where each message passing under the pointer would show its own.
 - **Build `NSRegularExpression`s once.** Compiling the image-path pattern per paragraph was most of
   the Markdown parsing cost.
 
 - **`ScrollPosition.scrollTo(id:anchor:)` left a search jump at the top on iOS 18.4** (Simulator),
-  under the navigation bar, whatever the anchor. `ConversationScroll` jumps with a
-  `ScrollViewReader`, which centres on both platforms; the scroll policy stays on `ScrollPosition`.
+  under the navigation bar, whatever the anchor. On iPhone `ConversationScroll` jumps with a
+  `ScrollViewReader`, which centres, and the scroll policy stays on `ScrollPosition`. The Mac's
+  scroll view centres the found message itself, once its marker is laid out (`JumpMarker`).
 - **The two owners race when history and a jump arrive together** (a result found on the
   gateway). The taller content reaches `onScrollGeometryChange` before the jump, so the policy
   queues a move to the end, and on iOS 27 that move landed after the reader's `scrollTo` and won.
@@ -259,10 +404,11 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **Trailing toolbar items land on the leading side.** `.primaryAction` is the leading edge on macOS. On macOS 26, put `ToolbarSpacer(.flexible)` before a plain `ToolbarItem`.
 
 - **The Mac's profile and room panels aren't `.inspector`s.** A Mac inspector is an AppKit split view: it slides on its own even-speed curve, which an app can't change, lays the chat out again on every frame, and in a long chat froze for about 100 ms mid-slide. `sidePanel` puts the panel in an `HStack` beside the chat and slides it in with a SwiftUI animation. Keep that animation on the panel's transition, not on the stack: on the stack it animated the chat's width too, and every frame of the slide laid the conversation out again, rewrapped it and scrolled it back to its end (about 30 layouts a toggle). Opening and closing the profile in the demo's long chat in a 1500 pt window, optimized build, `USUALBOT_PANEL_BENCH`: about 630 ms of main-thread time a toggle with the chat animating, about 390 ms with it taking its width at once (December 2026). The first frame still takes about 130 ms (the profile is built and the chat laid out at its new width), so the panel starts a moment after the click. The rest is SwiftUI and AppKit laying out the window, about the same with an empty panel or no slide at all; where it goes isn't known. A window too narrow for the sidebar, chat and panel still animates the chat as the sidebar folds to the rail (`showsRail`'s animation in `RootView`), and costs as much as before.
-- **Every vertical scroll view on the Mac draws our own thin knob, not the system's scroller.** The conversation and the sidebar take `.scrollKnob` with the position they already drive; everything else (grouped forms through `SheetForm`, `ProfileForm`, the Settings pages and `ConnectView`, and the plain `ScrollView`s in menus, popovers and cards) takes `.thinScroller()`, which owns a `ScrollPosition` of its own. A new grouped form outside those wrappers needs `.thinScroller()` too, or it shows the wide scroller. With a mouse connected, macOS shows the wide, bright legacy scroller, and SwiftUI can't restyle it. `.scrollIndicators(.hidden)` still shows it then; `.never` hides it. The scroll view's frame already stops at the bars pinned over the chat, so its `containerSize` is the visible height and the knob's track is the whole frame: subtracting `contentInsets` as well shortened the track by both bars. Clicking the track to page and the system's scroll-bar setting aren't honoured. A grouped `Form` reports its scroll geometry (logged in the demo's Plugins sheet, November 2026), so the knob draws there; dragging it in a form and the knob's look in each place haven't been seen on screen. Horizontal scroll views and `TextEditor` keep the system's. The rail shows none. The message box's field isn't a scroll view; see Message box.
+- **Every vertical scroll view on the Mac draws our own thin knob, not the system's scroller.** The sidebar takes `.scrollKnob` with the position it already drives, and the conversation draws the same knob in AppKit (`TranscriptKnob`), as a SwiftUI one asked what's under the pointer on every frame of a scroll; everything else (grouped forms through `SheetForm`, `ProfileForm`, the Settings pages and `ConnectView`, and the plain `ScrollView`s in menus, popovers and cards) takes `.thinScroller()`, which owns a `ScrollPosition` of its own. A new grouped form outside those wrappers needs `.thinScroller()` too, or it shows the wide scroller. With a mouse connected, macOS shows the wide, bright legacy scroller, and SwiftUI can't restyle it. `.scrollIndicators(.hidden)` still shows it then; `.never` hides it. The scroll view's frame already stops at the bars pinned over the chat, so its `containerSize` is the visible height and the knob's track is the whole frame: subtracting `contentInsets` as well shortened the track by both bars. Clicking the track to page and the system's scroll-bar setting aren't honoured. A grouped `Form` reports its scroll geometry (logged in the demo's Plugins sheet, November 2026), so the knob draws there; dragging it in a form and the knob's look in each place haven't been seen on screen. Horizontal scroll views and `TextEditor` keep the system's. The rail shows none. The message box's field isn't a scroll view; see Message box.
 - **A Mac button that moves itself must act after the click.** The chat's name pill opens the side panel, which moves the pill. Toggled in the button's action, the pill jumped to its new place while the rest of the chat slid: the release of the press lands in the same update and turns animation off for the button's label. Plain glass instead of interactive glass didn't help. `NamePill` toggles on the next run-loop turn instead. A press over accessibility never set the pressed state and slid either way, so only a real mouse click shows this. The chat no longer slides as a panel opens, so the pill now moves at once with it; the deferral is kept for that click, which hasn't been tried without it.
 - **Keep the window wide enough for the open panel.** Opened in a narrow window, an inspector pushed the sidebar and the chat off both sides. `OpenPanelWidth` carries the open panel's width up to `RootView`, which counts it in the window's minimum width and folds the sidebar to the rail first. A profile kept 390 pt from when it had five tabs, which were that wide at the least (narrower, the form spilled over the chat at 320 or was cut off at both sides at 370). Its rows would fit narrower; that hasn't been tried.
 - **The chat can need more than its 360 pt.** In the demo, Forge's approval card holds the chat at about 428 pt, so a window at its minimum still spills that chat off both sides. Your bubbles do too below about 420 pt: each keeps 240 pt on its left (70 pt plus the 170 pt action bar slot in `MessageRow`), so with a profile or file panel open in a 900 pt window, a short message wraps and spills past the panel's edge (measured November 2026; the same with either panel). Not fixed. Don't make a side panel's starting width wider than the profile's.
+- **A chat opens as the mouse button goes down on its row or tile, not as it comes up** (`OpensOnPress`). A click holds the button about a tenth of a second, which a `Button` waits out. So a row pressed and then dragged, or pressed and let go elsewhere, has opened its chat too. The button's own action still runs on release, for the keyboard and VoiceOver.
 - **With no chat selected, the Mac sidebar sits about 200 pt in from the window's left edge,** leaving a blank strip. Seen right after sign-in and in the demo with an unknown `-selectedContact`; selecting a chat puts it back. Cause not looked into.
 - **A Mac sheet's bar draws no `.navigation` item.** `SheetForm` put Back there: it was invisible, and its Esc with it, so a routine's run had no way out. Back now takes the bottom-left slot (`.destructiveAction`); a sheet using `extra` and `back` together would share it.
 - **SwiftUI won't quit while a window shows a sheet,** and the app delegate's `applicationShouldTerminate` isn't asked. Closing the sheet's `NSWindow` doesn't help: SwiftUI puts it back while its state says it's open. `UsualBotCommands.quit()` closes the sheets, calls `terminate`, and exits half a second later if that was refused. Quitting from the Dock or at logout still goes through `terminate` alone and is unverified with a sheet open.

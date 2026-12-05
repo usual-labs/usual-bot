@@ -13,6 +13,8 @@ struct UsualBotApp: App {
     #if os(macOS)
         @State private var presenter = BrowserSignInPresenter()
         @State private var quickPanel: QuickPanelController
+        /// Keeps the quick panel and the app within reach after the window is closed.
+        @State private var menuBarItem: MenuBarItem
     #else
         /// The app's own Tailscale device, which gateway traffic takes while it's on.
         @State private var tailscale: BuiltInTailscale
@@ -73,6 +75,7 @@ struct UsualBotApp: App {
             #endif
             let quickPanel = QuickPanelController(model: model)
             _quickPanel = State(initialValue: quickPanel)
+            _menuBarItem = State(initialValue: MenuBarItem(controller: quickPanel))
             AgentNotifications.shared.watch(model, showApp: { quickPanel.showMainWindow() })
             // The window has no title bar for tabs to sit under; this also removes the tab menu items.
             NSWindow.allowsAutomaticWindowTabbing = false
@@ -160,15 +163,6 @@ struct UsualBotApp: App {
 
             Settings {
                 SettingsView(model: model, desktopControls: AnyView(DesktopSettings(controller: quickPanel)))
-            }
-
-            // Keeps the quick panel and the app within reach after the window is closed.
-            MenuBarExtra {
-                QuickPanelMenu(controller: quickPanel)
-            } label: {
-                // Named, or VoiceOver reads the symbol's name, "Conversation".
-                Image(systemName: "bubble.left.and.bubble.right")
-                    .accessibilityLabel(Text("Usual Bot"))
             }
         #endif
     }

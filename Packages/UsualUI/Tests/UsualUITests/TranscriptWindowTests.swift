@@ -24,22 +24,34 @@ struct TranscriptWindowTests {
 
     @Test func scrollingUpAddsPagesUntilTheFirstMessage() {
         let page = TranscriptWindow.page
-        let items = items(0..<(TranscriptWindow.first + page + 10))
+        let items = items(0..<(TranscriptWindow.first + page + 3))
         var window = TranscriptWindow()
         window.reset(items)
-        #expect(window.start(in: items) == page + 10)
-        #expect(window.showEarlier(in: items) == true)
-        #expect(window.start(in: items) == 10)
-        #expect(window.showEarlier(in: items) == true)
+        #expect(window.start(in: items) == page + 3)
+        #expect(window.showEarlier(page, in: items) == true)
+        #expect(window.start(in: items) == 3)
+        #expect(window.showEarlier(page, in: items) == true)
         #expect(window.start(in: items) == 0)
-        #expect(window.showEarlier(in: items) == false)
+        #expect(window.showEarlier(page, in: items) == false)
+    }
+
+    /// A scroll under way gets more at a time than what's built while nothing scrolls.
+    @Test func earlierMessagesComeAsManyAtATimeAsAskedFor() {
+        let items = items(0..<100)
+        var window = TranscriptWindow()
+        window.reset(items)
+        let newest = 100 - TranscriptWindow.first
+        #expect(window.showEarlier(2, in: items) == true)
+        #expect(window.start(in: items) == newest - 2)
+        #expect(window.showEarlier(6, in: items) == true)
+        #expect(window.start(in: items) == newest - 8)
     }
 
     @Test func aPageAddedBeforeTheChatFinishedOpeningStays() {
         let items = items(0..<100)
         var window = TranscriptWindow()
         // A short newest page asks for more in its first layout, before the view's own setup runs.
-        #expect(window.showEarlier(in: items) == true)
+        #expect(window.showEarlier(TranscriptWindow.page, in: items) == true)
         let start = window.start(in: items)
         window.hold(items)
         #expect(window.start(in: items) == start)
@@ -54,8 +66,8 @@ struct TranscriptWindowTests {
         var window = TranscriptWindow()
         window.reset(items)
         #expect(window.start(in: items, including: 12) == 12)
-        #expect(window.showEarlier(in: items, including: 12) == true)
-        #expect(window.start(in: items, including: 12) == 0)
+        #expect(window.showEarlier(TranscriptWindow.page, in: items, including: 12) == true)
+        #expect(window.start(in: items, including: 12) == max(12 - TranscriptWindow.page, 0))
     }
 
     @Test func undoingTheFirstMessageShownStartsAtTheNextOne() {

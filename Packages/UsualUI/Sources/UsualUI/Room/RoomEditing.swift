@@ -2,13 +2,17 @@ import HermesKit
 import SwiftUI
 
 /// What can be done to a room as a whole, for the menus and panels that offer it.
-struct RoomEditing {
+///
+/// Compared by `unavailable` and not by its closures, for the reason `ReadMarking` is.
+struct RoomEditing: Equatable {
     /// Why nothing can be changed right now, such as being offline; `nil` when it can.
     var unavailable: String? = nil
     let rename: (Contact, String) async throws -> Void
     let delete: (Contact) async throws -> Void
     /// Saves who answers in a room, its purpose and its notes.
     var saveSettings: (Contact, RoomSettings) async throws -> Void = { _, _ in }
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.unavailable == rhs.unavailable }
 }
 
 extension EnvironmentValues {

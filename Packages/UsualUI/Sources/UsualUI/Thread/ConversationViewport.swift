@@ -24,6 +24,8 @@ struct ConversationChrome: Equatable {
 
 /// Scroll intent is separate from geometry: changing a row's height isn't a user's scroll.
 struct ConversationScrollState {
+    /// How many screens of earlier messages are kept ready above what's shown.
+    var reach: CGFloat = 1
     private(set) var followsEnd = true {
         didSet { if followsEnd { hasNewBelow = false } }
     }
@@ -41,6 +43,9 @@ struct ConversationScrollState {
     private var lastSent: SentMessages?
     /// The content's height when earlier messages were added above it, until they're measured.
     private var heightBeforeAbove: CGFloat?
+    /// The scroll view leaves what's shown where it is as they come in (the Mac's), so there's
+    /// no move to make for them.
+    private var aboveKeepsPlace = false
     /// The move that keeps the reader in place over those messages, from where and to where, until
     /// the scroll view reports it. Geometry before then still has the old offset, so it still looks
     /// near the top: another page added then was measured from there, and its move undid this one's.
@@ -72,7 +77,7 @@ struct ConversationScrollState {
         if let before = heightBeforeAbove, viewport.contentHeight != before {
             heightBeforeAbove = nil
             // Even mid-gesture: what grew is above the reader, so this keeps them where they were.
-            if !followsEnd {
+            if !followsEnd, !aboveKeepsPlace {
                 let offset = viewport.offset + viewport.contentHeight - before
                 movingAbove = (viewport.offset, offset)
                 return offset
@@ -81,12 +86,39 @@ struct ConversationScrollState {
         return correction
     }
 
-    /// Within a screen of the top, where earlier messages should be ready. Following the end,
-    /// that's a conversation too short to fill two screens.
-    var nearsTop: Bool {
-        guard let viewport, heightBeforeAbove == nil, movingAbove == nil, !isTouching else { return false }
-        return (followsEnd ? viewport.end : viewport.offset) < viewport.height
+    /// How much of the conversation is built above what's shown.
+    private var above: CGFloat? {
+        viewport.map { followsEnd ? $0.end : $0.offset }
     }
+
+    /// Fewer than `reach` screens of earlier messages are ready above, so more should be built.
+    /// A scroll under way gets them only once it's within a screen of the top: building holds
+    /// the main thread, which a mouse's wheel is scrolled from, so the rest wait for the scroll
+    /// to pause.
+    var nearsTop: Bool {
+        guard let viewport, let above, heightBeforeAbove == nil, movingAbove == nil, !isTouching else { return false }
+        return above < viewport.height * (isScrollingByHand ? min(reach, 1) : reach)
+    }
+
+    /// Earlier messages are wanted only to have more ready: a screen of them is above already,
+    /// so they can be built whenever suits (`ScrollTracker.spareWait`).
+    var earlierIsSpare: Bool {
+        guard let viewport, let above else { return false }
+        return above >= viewport.height
+    }
+
+    #if os(macOS)
+        /// How many earlier messages to add at once. A scroll by hand takes a page: each lot holds
+        /// it a moment, so fewer is better. A screen the messages don't fill yet takes as many as
+        /// a chat opens with: a few at a time, each lot moved what was showing down again. The
+        /// rest are spare and come a few at a time, so a scroll that starts meanwhile waits for
+        /// no more than those.
+        var earlierLot: Int {
+            if isScrollingByHand { return TranscriptWindow.page }
+            if let viewport, viewport.end <= 0 { return TranscriptWindow.first }
+            return TranscriptWindow.spare
+        }
+    #endif
 
     /// Earlier messages are wanted but nothing on screen is missing: following the end over a full
     /// screen. Building them can wait, so opening a chat draws its newest page first.
@@ -95,9 +127,19 @@ struct ConversationScrollState {
         return followsEnd && viewport.end > 0
     }
 
-    /// Earlier messages are being added above what's shown.
-    mutating func addingAbove() {
+    /// Earlier messages are being added above what's shown. No more are wanted until these
+    /// are measured (`nearsTop`). `keepsPlace` when the scroll view leaves what's shown where it
+    /// is as they come in, so there's no move to make for them.
+    mutating func addingAbove(keepsPlace: Bool = false) {
         heightBeforeAbove = viewport?.contentHeight
+        aboveKeepsPlace = keepsPlace
+    }
+
+    /// The messages being added above changed no height, as rows that show nothing don't: stop
+    /// waiting for them. `false` when they were measured already.
+    mutating func addedAbove() -> Bool {
+        defer { heightBeforeAbove = nil }
+        return heightBeforeAbove != nil
     }
 
     mutating func scrollingByHand(_ scrolling: Bool, touching: Bool = false) -> CGFloat? {

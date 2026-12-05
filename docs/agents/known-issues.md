@@ -89,6 +89,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **A `WindowGroup` gets AppKit's automatic window tabbing** unless the app turns it off
   (`NSWindow.allowsAutomaticWindowTabbing = false` in `UsualBotApp.init`). Windows already tabbed when
   the app relaunches weren't tested.
+- **The menu bar item is AppKit's, not a `MenuBarExtra`** (`MenuBarItem`). SwiftUI's drew itself
+  again after every update anywhere in the app, 4–5% of a core while a chat scrolled, and each
+  time inside the commit the scroll was waiting for. With the status item, none of about 12,000
+  main-thread samples of a scroll was in it (December 2026). macOS remembers an item the user
+  dragged out of the menu bar and brings the next one back hidden; the app has no setting that
+  would show it again, so it sets the item visible at every launch. The menu bar takes items only
+  once the app has launched, which is after the app's own `init`.
 - **The menu bar's File, View and Go items follow the window in front** (`UsualBotCommands`, through
   `focusedSceneValue`). They're disabled while the app is in the background or has no main window,
   so a demo run in the background shows them all disabled; check what they do with the app active.

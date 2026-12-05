@@ -3,15 +3,16 @@ import SwiftUI
 
 /// A ring that grows out of a working Bot's dot and fades, again and again. Core Animation runs
 /// it in the render server: looping motion in SwiftUI updated the whole window on every frame, and
-/// a breathing avatar kept an idle Mac app at a quarter of a core. Reduce Motion and a window
-/// nobody can see (`motionPaused`) leave the dot still.
+/// a breathing avatar kept an idle Mac app at a quarter of a core. Reduce Motion, a window nobody
+/// can see (`motionPaused`) and a conversation kept out of sight leave the dot still.
 struct WorkingPulse: View {
     let color: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.motionPaused) private var motionPaused
+    @Environment(\.conversationSight) private var sight
 
     var body: some View {
-        if !reduceMotion, !motionPaused {
+        if !reduceMotion, !motionPaused, sight.isShown {
             // As big as the ring grows: SwiftUI clips the view to its frame.
             GeometryReader { proxy in
                 PulseLayerView(color: color)

@@ -5,7 +5,8 @@ import SwiftUI
 /// page, and Hermes moves the row when the vendor says you're done. The agent's reply waits until
 /// every app is connected or skipped, or five minutes pass.
 struct ConnectCard: View {
-    @Environment(\.conversationShown) private var shown
+    @Environment(\.conversationSight) private var sight
+    private var shown: Bool { sight.isShown }
     let thread: ChatThread
     let card: ConnectionCard
     let agentName: String

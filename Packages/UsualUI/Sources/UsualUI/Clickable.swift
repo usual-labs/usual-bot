@@ -99,3 +99,20 @@ extension PrimitiveButtonStyle {
         ClickableButtonStyle(base: base)
     }
 }
+
+#if os(macOS)
+    /// A chat's row or tile in the sidebar: it opens as the button goes down, as the Mac's own
+    /// lists select, not when it comes back up. A click holds the button for about a tenth of a
+    /// second, which a `Button` waits out before it acts; the button's own action still runs on
+    /// release (and for the keyboard and VoiceOver), where opening the chat already open changes
+    /// nothing. Plain otherwise: the row shows its own selection.
+    struct OpensOnPress: ButtonStyle {
+        let open: () -> Void
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .onChange(of: configuration.isPressed) { _, pressed in if pressed { open() } }
+                .clickable()
+        }
+    }
+#endif

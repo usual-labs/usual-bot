@@ -27,7 +27,8 @@ struct TranscriptView: View, @MainActor Equatable {
             jumped: {
                 if jump == nil { returnJump = nil } else { jumped() }
             },
-            earlier: { window.showEarlier(in: items, including: target) }
+            earlier: { window.showEarlier($0, in: items, including: target) },
+            hasEarlier: { window.start(in: items, including: target) > 0 }
         ) {
             if let banner = thread.banner {
                 NoticeLine(text: banner)
@@ -41,17 +42,22 @@ struct TranscriptView: View, @MainActor Equatable {
             let dates = DateLabels.labels(for: showsTools ? items : items.filter { !$0.isToolActivity })
             // One ForEach, so an item or card keeps its view (and what you typed in a card) as the
             // cards move.
-            let start = window.start(in: items, including: target ?? newLineID)
+            // Found once: every row asks whether the line goes above it.
+            let newLine = newLineID
+            let start = window.start(in: items, including: target ?? newLine)
             ForEach(
                 Self.rows(of: items, cardsAt: cardsIndex, from: start, folding: exchanges, showingTools: showsTools),
                 id: \.id
             ) { row in
-                switch row {
-                case .item(let index, _): self.row(items[index], at: index, in: items, dates: dates)
-                case .exchange(let exchange, _): self.row(exchange, in: items, dates: dates)
-                case .live: live
-                case .cards: cards
+                Group {
+                    switch row {
+                    case .item(let index, _): self.row(at: index, in: items, dates: dates, newLine: newLine)
+                    case .exchange(let exchange, _): self.row(exchange, in: items, dates: dates, newLine: newLine)
+                    case .live: live
+                    case .cards: cards
+                    }
                 }
+                .row(of: row.id)
             }
         }
         .environment(\.waitingAsks, thread.waitingAsks)
@@ -142,11 +148,11 @@ struct TranscriptView: View, @MainActor Equatable {
         return (Array(rows[..<cut]) + tail).filter { ($0.items?.upperBound ?? .max) > start }
     }
 
-    @ViewBuilder private func row(_ exchange: BotExchange, in items: [TranscriptItem], dates: [Int: String])
-        -> some View
-    {
+    @ViewBuilder private func row(
+        _ exchange: BotExchange, in items: [TranscriptItem], dates: [Int: String], newLine: Int?
+    ) -> some View {
         let first = items[exchange.items.lowerBound]
-        if let newLineID, items[exchange.items].contains(where: { $0.id == newLineID }) { NewMessagesLine() }
+        if let newLine, items[exchange.items].contains(where: { $0.id == newLine }) { NewMessagesLine() }
         if let date = dates[first.id] { DateLabel(text: date) }
         let running = runsForABot && exchange.items.upperBound == items.count
         BotExchangeLine(
@@ -157,10 +163,14 @@ struct TranscriptView: View, @MainActor Equatable {
         .accessibilityElement(children: .contain)
     }
 
+    /// A message's row. This runs for every row on each change to the chat, a word of a reply
+    /// included, so it only gathers what the message shows: `ItemView` is built again when that
+    /// differs.
     @ViewBuilder private func row(
-        _ item: TranscriptItem, at index: Int, in items: [TranscriptItem], dates: [Int: String]
+        at index: Int, in items: [TranscriptItem], dates: [Int: String], newLine: Int?
     ) -> some View {
-        if item.id == newLineID { NewMessagesLine() }
+        let item = items[index]
+        if item.id == newLine { NewMessagesLine() }
         if let date = dates[item.id] { DateLabel(text: date) }
         let isLast = index + 1 == items.count
         let shown = Self.shown(items, at: index)
@@ -170,6 +180,7 @@ struct TranscriptView: View, @MainActor Equatable {
             spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
             working: isLast ? working : nil
         )
+        .equatable()
         .transition(item.arrival)
         .accessibilityElement(children: .contain)
     }
@@ -273,16 +284,15 @@ struct TranscriptView: View, @MainActor Equatable {
     }
 
     /// The voice memo transcripts for a reply's audio; empty for the rest.
-    nonisolated static func spokenTexts(in items: [TranscriptItem], at index: Int) -> [String: String] {
+    static func spokenTexts(in items: [TranscriptItem], at index: Int) -> [String: String] {
         spokenTexts(of: shown(items, at: index), in: items, at: index)
     }
 
     /// `spokenTexts(in:at:)` for the item as already `shown`.
-    nonisolated static func spokenTexts(
-        of shown: TranscriptItem, in items: [TranscriptItem], at index: Int
-    ) -> [String: String] {
-        guard case .assistant(let text) = shown.content, text.contains("MEDIA:") else { return [:] }
-        let audio = MarkdownBlock.parse(text).compactMap { block -> String? in
+    static func spokenTexts(of shown: TranscriptItem, in items: [TranscriptItem], at index: Int) -> [String: String] {
+        guard case .assistant(let text) = shown.content, text.hasBytes(of: "MEDIA:") else { return [:] }
+        // The blocks its bubble shows, parsed once for both.
+        let audio = MarkdownBlock.blocks(of: text).compactMap { block -> String? in
             guard case .media(let path, _) = block, MediaLoading.kind(of: path) == .audio else { return nil }
             return path
         }
@@ -295,12 +305,17 @@ struct TranscriptView: View, @MainActor Equatable {
 }
 
 /// Who wrote a room reply: the name and the agent contact behind the avatar.
-struct MemberAuthor {
+struct MemberAuthor: Equatable {
     let name: String
     let contact: Contact
 }
 
 extension TranscriptItem {
+    /// The room member who wrote it; `nil` for the rest.
+    var memberID: String? {
+        if case .member(let id, _) = content { id } else { nil }
+    }
+
     /// An agent's message, which joins up with those beside it.
     fileprivate var isReply: Bool {
         if case .assistant = content { true } else { false }
@@ -330,7 +345,13 @@ extension View {
     }
 }
 
-struct ItemView: View {
+/// A message as a conversation shows it.
+///
+/// Told apart by what it shows, and used with `equatable()` in a conversation: its rows are all
+/// made again on each change there, a word of a reply included, and a row that shows what it did
+/// is then left alone. Without that SwiftUI still looked into each one, which with a few hundred
+/// built took longer than a frame.
+struct ItemView: View, Equatable {
     let item: TranscriptItem
     let agentName: String
     var joinsAbove = false
@@ -339,19 +360,22 @@ struct ItemView: View {
     var spokenTexts: [String: String] = [:]
     /// What the agent is doing now, for the newest tool line to say.
     var working: WorkingRow.Words? = nil
-    /// Rooms only: resolves a member ID to its author.
-    var author: (String) -> MemberAuthor? = { _ in nil }
+    /// Rooms only: who wrote a member's reply. A value, not a way to look one up, so two rows
+    /// can be compared.
+    var author: MemberAuthor? = nil
     @Environment(\.highlightedItem) private var highlighted
     @Environment(\.editingFrom) private var editingFrom
     @Environment(\.waitingAsks) private var waitingAsks
 
-    private var memberID: String? {
-        if case .member(let id, _) = item.content { id } else { nil }
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.item == rhs.item && lhs.agentName == rhs.agentName && lhs.joinsAbove == rhs.joinsAbove
+            && lhs.joinsBelow == rhs.joinsBelow && lhs.spokenTexts == rhs.spokenTexts && lhs.working == rhs.working
+            && lhs.author == rhs.author
     }
 
     var body: some View {
         content
-            .environment(\.widgetPlace, WidgetPlace(item: item.id, author: memberID))
+            .environment(\.widgetPlace, WidgetPlace(item: item.id, author: item.memberID))
             // Sending the edit removes what follows the message being edited.
             .opacity(editingFrom.map { item.id > $0 } == true ? 0.4 : 1)
             .animation(.easeOut(duration: 0.15), value: editingFrom)
@@ -361,6 +385,9 @@ struct ItemView: View {
                     RoundedRectangle(cornerRadius: 14)
                         .fill(Theme.foundFill)
                         .strokeBorder(Theme.foundBorder, lineWidth: 2)
+                        #if os(macOS)
+                            .background { JumpMarker(item: item.id) }
+                        #endif
                         .padding(-6)
                         .transition(.opacity)
                 }
@@ -388,7 +415,6 @@ struct ItemView: View {
             }
             .joined(joinsAbove)
         case .member(let id, let text):
-            let author = author(id)
             MessageRow(
                 item: item, text: text, author: author?.name ?? id, agentName: agentName, isMine: false,
                 readsAloud: true, bubbleInset: author == nil ? 0 : 38
@@ -633,9 +659,10 @@ private struct WhenShown: ViewModifier {
     let waiting: WaitingCards
     let agentName: String
     let opened: () -> Void
-    @Environment(\.conversationShown) private var shown
+    @Environment(\.conversationSight) private var sight
 
     func body(content: Content) -> some View {
+        let shown = sight.isShown
         content
             .onAppear { if shown { opened() } }
             .onChange(of: shown) { if shown { opened() } }

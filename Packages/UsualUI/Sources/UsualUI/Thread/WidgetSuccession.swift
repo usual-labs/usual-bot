@@ -37,7 +37,7 @@ struct WidgetSuccession: Equatable {
             default: continue
             }
             // Most messages have none; this runs as each word of a reply arrives.
-            guard text.contains(WidgetDirective.opening) else { continue }
+            guard text.hasBytes(of: WidgetDirective.opening) else { continue }
             for case .widget(let directive) in MarkdownBlock.blocks(of: text) {
                 newest[Key(author: author, file: directive.file)] = item.id
             }

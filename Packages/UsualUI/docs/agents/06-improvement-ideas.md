@@ -4,5 +4,23 @@
 
 Add only actionable observations with impact, rough effort, affected area and status (open/in-progress/done); prune or mark shipped items.
 
+- **A trackpad scroll that never stands still while history is built** (open, large). AppKit's
+  scrolling thread waits out each commit that changes the conversation's document, which shows as
+  a single frozen frame now and then while earlier messages come in. See "A trackpad scroll
+  still stands still" in the known issues for how often. Untried: building a lot's rows in a
+  second hosting view off screen and adding the finished view in one cheap commit.
+- **A switch to a kept chat that costs the window nothing** (open, medium). About 70 ms of main
+  thread is left in a switch between kept chats on the Mac, none of it in the messages: the
+  sidebar, the header, the message box and the window. With a click that isn't held, the
+  Electron app the Mac is measured against is still about 10 ms ahead.
+- **Opening a chat with a first batch of earlier messages in the same half second** (open,
+  small). In the demo, opening a chat whose newest messages don't fill the screen held the main
+  thread for about 150 ms shortly after it was drawn (December 2026, one sampled run each of two
+  chats; SwiftUI laying out the added rows). Not looked into further.
+- **Rooms kept built like chats** (open, medium). Opening a room replaces `ThreadPane`, so every
+  kept chat goes, and a room is built again each time it's opened.
+- **The window's drag regions while history loads** (open, small). AppKit's walk for them was
+  about 12% of main-thread time in one trace. Try the window without
+  `.windowBackgroundDragBehavior(.enabled)`.
 - **One reply as several bubbles** (open, small). A long reply is one bubble. Splitting it at block boundaries would read better.
 - **Reaction pills are 26 pt tall on iPhone** (open, small). `MessageRow.reactionPills` sits close under the bubble, so a larger hit area there would overlap the next message; it needs spacing decided with the transcript layout.

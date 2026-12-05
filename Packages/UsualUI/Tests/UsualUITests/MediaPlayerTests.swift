@@ -14,7 +14,7 @@ struct MediaPlayerTests {
         #expect(MediaLoading.kind(of: "/c/README") == .file)
     }
 
-    @Test func aRepliesVoiceMemoGetsTheTextItsCallSpoke() {
+    @MainActor @Test func aRepliesVoiceMemoGetsTheTextItsCallSpoke() {
         let history = [
             HistoryMessage(role: "user", text: "Read it to me"),
             HistoryMessage(role: "tool", name: "text_to_speech", toolCallId: "a", args: ["text": "All clear."]),

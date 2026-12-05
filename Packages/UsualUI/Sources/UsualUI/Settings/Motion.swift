@@ -5,8 +5,8 @@ import SwiftUI
 #endif
 
 extension EnvironmentValues {
-    /// Looping motion stands still, as nobody can see it: in a chat kept out of sight, and in a Mac
-    /// window that's covered, minimized or on another Space (`WorkingPulse`).
+    /// Looping motion stands still, as nobody can see it: in a Mac window that's covered,
+    /// minimized or on another Space (`WorkingPulse`).
     @Entry var motionPaused = false
 }
 

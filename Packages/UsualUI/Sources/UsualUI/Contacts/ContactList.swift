@@ -437,7 +437,7 @@ struct ContactList: View {
                     .hoverHighlight(in: RoundedRectangle(cornerRadius: 12))
                     .contentShape(RoundedRectangle(cornerRadius: 12))
             }
-            .buttonStyle(.clickable)
+            .buttonStyle(OpensOnPress { selection = contact.id })
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .contextMenu { rowMenu(contact) }
             .overlay {

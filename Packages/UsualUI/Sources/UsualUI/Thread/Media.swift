@@ -187,10 +187,10 @@ struct ReplyImage: View {
                         .frame(maxWidth: size.width)
                 }
                 .buttonStyle(.clickable)
-                .help("Open \(name)")
+                .tip("Open \(name)")
             case .failed(let reason):
                 AttachmentTile(kind: .image, name: name)
-                    .help(reason)
+                    .tip(reason)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -247,13 +247,13 @@ struct MediaFile: View {
                 ShareLink(item: file) { Image(systemName: "square.and.arrow.up") }
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(.secondary)
-                    .help("Share \(name)")
+                    .tip("Share \(name)")
             } else {
                 Button("Get File", systemImage: "arrow.down.circle") { Task { await fetch() } }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(.secondary)
-                    .help(problem ?? String(localized: "Get \(name) from the gateway"))
+                    .tip(problem ?? String(localized: "Get \(name) from the gateway"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
