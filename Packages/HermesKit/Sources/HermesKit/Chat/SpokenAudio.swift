@@ -50,7 +50,7 @@ public enum SpokenAudio {
     public static func delivered(_ text: String, in items: [TranscriptItem], replyAt index: Int) -> String {
         // Most replies name no speech file and end no turn that made one: they stay as they are.
         // The chat asks for every reply it shows on each update, so this skips reading each line.
-        if !text.contains("tts_"), !isLastReplyOfTurn(items, index) || turnFiles(items, before: index).isEmpty {
+        if !text.hasBytes(of: "tts_"), !isLastReplyOfTurn(items, index) || turnFiles(items, before: index).isEmpty {
             return text
         }
         var lines: [String] = []

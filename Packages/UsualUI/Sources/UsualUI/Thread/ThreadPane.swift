@@ -46,6 +46,8 @@ struct ThreadPane: View {
     @State private var showsBrowser = false
     /// Unobserved: the body keeps what `showing` says, which already counts the chat shown.
     @State private var recent = Unobserved(RecentChats())
+    /// Which of the kept chats is on screen.
+    @State private var sights = KeptSights()
     #if os(macOS)
         /// The terminal drawer (⌘J): open for every Bot's chat until you hide it.
         @AppStorage("showsTerminal") private var showsTerminal = false
@@ -60,12 +62,14 @@ struct ThreadPane: View {
     #endif
 
     var body: some View {
+        // Nothing in the environment here that changes from chat to chat: it would reach every
+        // kept conversation and each of its messages on every switch. A conversation gets what
+        // is its own chat's from `KeptTranscript`, and the message box below gets its contact.
         content
-            .environment(\.sentImages, thread?.sentImages ?? [:])
-            .environment(\.mediaProfile, contact.details?.profile ?? contact.id)
-            .environment(\.messageActions, thread.map { actions(contact: contact, thread: $0) })
-            .environment(\.editingFrom, editing)
-            .environment(\.showConversationDetails, toggleProfile)
+            #if os(iOS)
+                // Flicked left, the conversation opens the profile (`ConversationScroll`).
+                .environment(\.showConversationDetails, toggleProfile)
+            #endif
             .rewindConfirmation($rewindRequest, agentName: contact.name) { request in
                 guard let thread else { return }
                 switch request.kind {
@@ -105,6 +109,7 @@ struct ThreadPane: View {
                         editing: $editing, confirm: { rewindRequest = $0 },
                         inCall: calling, startCall: { calling = true }
                     )
+                    .environment(\.chatContact, contact)
                     .zoomedFrame(maxWidth: Theme.columnWidth)
                     // On the Mac, the context meter's row and gaps below the box add up to this margin too.
                     .padding(.horizontal, Self.composerMargin)
@@ -138,9 +143,11 @@ struct ThreadPane: View {
                     }
                 }
             #endif
-            .environment(\.chatContact, contact)
             .task(id: contact.id) { open() }
-            .onChange(of: contact.id, initial: true) { recent.value.use(contact.id) }
+            .onChange(of: contact.id, initial: true) {
+                recent.value.use(contact.id)
+                sights.show(contact.id, of: recent.value.ids)
+            }
             // Whether the agent has a computer or browser to show, asked again once the gateway is back.
             .task(id: "\(contact.id) \(isOnline)") {
                 await screen?.refresh()
@@ -376,7 +383,7 @@ struct ThreadPane: View {
         ForEach(keptChats, id: \.contact.id) { chat in
             let shown = chat.contact.id == contact.id
             KeptTranscript(
-                chat: chat, shown: shown, jump: shown ? jump : nil,
+                chat: chat, sight: sights.sight(of: chat.contact.id, shown: shown), jump: shown ? jump : nil,
                 actions: actions(contact: chat.contact, thread: chat.thread),
                 editing: shown ? editing : nil, jumped: jumped
             )
@@ -540,8 +547,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     let actions: Actions
     let bottom: Bottom
     /// Counts clicks and taps on the conversation, so the message box can close its menu.
-    @State private var outsideTaps = 0
-    /// Mac: how tall the message box is, with the chat it's for.
+    @State private var taps = ConversationTaps()
+    /// Mac: how tall the message box is, and the chat it's for.
     @State private var composer = ComposerRoom()
     /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
     @State private var bottomInset: CGFloat = 0
@@ -549,8 +556,11 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     @State private var homeIndicator: CGFloat = 0
 
     func body(content: Content) -> some View {
-        let conversation = content.simultaneousGesture(TapGesture().onEnded { outsideTaps += 1 })
-        let bottom = bottom.environment(\.conversationTaps, outsideTaps)
+        let conversation = content.simultaneousGesture(TapGesture().onEnded { taps.count += 1 })
+            // The Mac's messages take their clicks in AppKit's scroll view, where the gesture
+            // above doesn't see them.
+            .environment(\.conversationClicks, taps)
+        let bottom = bottom.environment(\.conversationTaps, taps.count)
         #if os(macOS)
             // The message box sits as far from the bottom edge as the header from the top, level
             // with the sidebar's footer.
@@ -605,10 +615,10 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                         .background { HeaderGlass(ground: Theme.pane).padding(.bottom, -HeaderGlass.fade) }
                 }
                 .overlay(alignment: .bottom) {
-                    bottom().onGeometryChange(for: CGFloat.self, of: \.size.height) { [chat] height in
-                        composer = ComposerRoom(chat: chat, height: height)
-                    }
+                    bottom().onGeometryChange(for: CGFloat.self, of: \.size.height) { composer.height = $0 }
                 }
+                // The box is the new chat's from the switch on, whether or not its height changed.
+                .onChange(of: chat, initial: true) { composer.chat = chat }
                 .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
         }
     #endif
@@ -646,9 +656,18 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     #endif
 }
 
+/// Counts the clicks and taps on a conversation. An object, so counting one redraws only what
+/// reads the count: handed down as a closure it would change on every update of the pane, and
+/// every kept conversation would be drawn again.
+@MainActor @Observable final class ConversationTaps {
+    var count = 0
+}
+
 extension EnvironmentValues {
     /// Goes up with each click or tap on the conversation above the message box.
     @Entry var conversationTaps = 0
+    /// Where a conversation counts the clicks its own views take.
+    @Entry var conversationClicks: ConversationTaps? = nil
     /// The round buttons in the message box: 28 pt on the Mac, larger on iPhone.
     @Entry var composerButtonSize: CGFloat = 28
     /// iPhone: the keyboard is up under the message box. It changes as the keyboard starts to move,

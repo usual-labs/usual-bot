@@ -19,10 +19,16 @@
             guard let path = ProcessInfo.processInfo.environment["USUALBOT_PANEL_BENCH"], !path.isEmpty else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
                 let defaults = UserDefaults.standard
-                let shown = defaults.string(forKey: AppModel.selectedContactKey)
-                let others = model.contacts.filter { $0.kind == .agent && $0.id != shown }.prefix(2).map(\.id)
+                let agents = model.contacts.filter { $0.kind == .agent }.map(\.id)
+                // With no chat open the name isn't there to click, and every toggle measures nothing.
+                let stored = defaults.string(forKey: AppModel.selectedContactKey)
+                guard let shown = agents.first(where: { $0 == stored }) ?? agents.first else {
+                    try? "no chat to open\n".write(toFile: path, atomically: true, encoding: .utf8)
+                    return
+                }
+                let others = agents.filter { $0 != shown }.prefix(2)
                 // Each chat gets time to open; then back to the one you started in.
-                for (index, id) in (others + [shown].compactMap { $0 }).enumerated() {
+                for (index, id) in (others + [shown]).enumerated() {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2 * Double(index)) {
                         defaults.set(id, forKey: AppModel.selectedContactKey)
                     }

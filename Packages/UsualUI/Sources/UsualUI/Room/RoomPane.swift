@@ -144,7 +144,8 @@ struct RoomPane: View {
             // A message stays the same count from sending to the room confirming it.
             sent: SentMessages(count: room.state.items.count(where: \.isYours) + room.pending.count),
             jump: jump, jumped: jumped,
-            earlier: { window.showEarlier(in: room.state.items, including: target) }
+            earlier: { window.showEarlier($0, in: room.state.items, including: target) },
+            hasEarlier: { window.start(in: room.state.items, including: target) > 0 }
         ) {
             if !room.driverRunning {
                 NoticeLine(
@@ -159,11 +160,15 @@ struct RoomPane: View {
             let newLineID = room.newLine?.itemID(in: room.state.items)
             let start = window.start(in: room.state.items, including: target ?? newLineID)
             ForEach(room.state.items[start...].filter { showsTools || !$0.isToolActivity }) { item in
-                if item.id == newLineID { NewMessagesLine() }
-                if let date = dates[item.id] { DateLabel(text: date) }
-                ItemView(item: item, agentName: contact.name, author: author)
-                    .transition(.settle)
-                    .accessibilityElement(children: .contain)
+                Group {
+                    if item.id == newLineID { NewMessagesLine() }
+                    if let date = dates[item.id] { DateLabel(text: date) }
+                    ItemView(item: item, agentName: contact.name, author: item.memberID.flatMap(author))
+                        .equatable()
+                        .transition(.settle)
+                        .accessibilityElement(children: .contain)
+                }
+                .row(of: item.id)
             }
             ForEach(room.pending) { message in
                 UserBubble(text: message.text)

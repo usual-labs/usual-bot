@@ -41,7 +41,7 @@ struct QuestionCard: View {
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(.secondary)
                     .accessibilityLabel(Text("Skip the question"))
-                    .help("Skip")
+                    .tip("Skip")
                 }
                 ForEach(Array(question.choices.enumerated()), id: \.element) { index, choice in
                     choiceButton(index, choice, isPicked: false) { answer([question.id: [choice]]) }

@@ -283,7 +283,7 @@ struct AttachmentTile: View {
                     named
                 }
                 .buttonStyle(.clickable)
-                .help("Open \(name)")
+                .tip("Open \(name)", hint: false)
                 .accessibilityHint(Text("Opens it in the viewer"))
             } else {
                 named

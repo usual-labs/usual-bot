@@ -64,6 +64,85 @@ struct ConversationScrollTests {
         #expect(state.nearsTop)
     }
 
+    /// The Mac keeps three screens ready above. Building them holds the main thread, which a
+    /// mouse's wheel is scrolled from, so a scroll under way gets them only when it needs them.
+    @Test func aScrollUnderWayGetsEarlierMessagesOnlyWithinAScreenOfTheTop() {
+        var state = ConversationScrollState(reach: 3)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 1_400))
+        #expect(!state.nearsTop)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 600))
+        #expect(state.nearsTop)
+        #expect(!state.earlierIsSpare)
+        // The scroll stops two screens from the top: more are built, to have three ready.
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 1_400))
+        _ = state.scrollingByHand(false)
+        #expect(state.nearsTop)
+        #expect(state.earlierIsSpare)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_200))
+        #expect(!state.nearsTop)
+    }
+
+    /// The scroll view leaves what's shown where it is as messages come in above, so there's
+    /// no move to wait for: only their layout.
+    @Test func messagesAddedWhereNothingMovesAreWaitedForOnlyUntilTheyAreMeasured() {
+        var state = ConversationScrollState(reach: 3)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 600))
+        state.addingAbove(keepsPlace: true)
+        #expect(!state.nearsTop)
+        // Measured: the offset grew with the content, and nothing is asked to move.
+        #expect(state.update(.init(contentHeight: 5_400, height: 700, offset: 1_000)) == nil)
+        #expect(!state.nearsTop)
+        _ = state.update(.init(contentHeight: 5_400, height: 700, offset: 500))
+        #expect(state.nearsTop)
+    }
+
+    /// Rows that show nothing change no height, so nothing says they came in.
+    @Test func messagesThatChangedNoHeightStopBeingWaitedFor() {
+        var state = ConversationScrollState(reach: 3)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 600))
+        state.addingAbove(keepsPlace: true)
+        #expect(!state.nearsTop)
+        #expect(state.addedAbove() == true)
+        #expect(state.nearsTop)
+        #expect(state.addedAbove() == false)
+    }
+
+    #if os(macOS)
+        @Test func spareMessagesWaitForTheKeyboardAndMouseToRestAndForEachOther() throws {
+            #expect(ScrollTracker.spareWait(sinceInput: 1, sinceBuilt: 1) == nil)
+            let afterInput = try #require(ScrollTracker.spareWait(sinceInput: 0.1, sinceBuilt: 1))
+            #expect(abs(afterInput - (ScrollTracker.inputPause - 0.1)) < 1e-9)
+            let afterBuilding = try #require(ScrollTracker.spareWait(sinceInput: 1, sinceBuilt: 0.04))
+            #expect(abs(afterBuilding - (ScrollTracker.buildPause - 0.04)) < 1e-9)
+            // Whichever is longer.
+            let both = try #require(ScrollTracker.spareWait(sinceInput: 0.05, sinceBuilt: 0.04))
+            #expect(abs(both - (ScrollTracker.inputPause - 0.05)) < 1e-9)
+        }
+    #endif
+
+    #if os(macOS)
+        @Test func earlierMessagesComeInLotsTheSizeTheMomentAllows() {
+            var state = ConversationScrollState(reach: 3)
+            // The newest messages don't fill the screen: a chat's first page again, in one go.
+            _ = state.update(.init(contentHeight: 500, height: 700, offset: 0))
+            #expect(state.earlierLot == TranscriptWindow.first)
+            // The screen is full: the rest are spare, a few at a time.
+            _ = state.update(.init(contentHeight: 1_000, height: 700, offset: 300))
+            #expect(state.earlierLot == TranscriptWindow.spare)
+            // A scroll by hand takes a page.
+            _ = state.scrollingByHand(true)
+            #expect(state.earlierLot == TranscriptWindow.page)
+            _ = state.scrollingByHand(false)
+            #expect(state.earlierLot == TranscriptWindow.spare)
+        }
+    #endif
+
     @Test func earlierMessagesWaitOnlyWhileTheScreenIsFull() {
         var state = ConversationScrollState()
         // Following the end over a full screen: nothing above is missing yet.

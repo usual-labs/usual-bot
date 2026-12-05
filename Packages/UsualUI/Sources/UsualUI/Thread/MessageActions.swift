@@ -136,8 +136,9 @@ struct MessageRow<Content: View>: View {
                 // the other side. Not above or below, where it would reach the next message and
                 // show two bars at once.
                 .background {
-                    PointerTracking(changed: hoverMessage)
+                    Color.clear
                         .padding(isMine ? .trailing : .leading, -Self.nearMargin)
+                        .onPointer(hoverMessage)
                 }
                 .padding(isMine ? .leading : .trailing, isMine ? 70 : 6)
                 .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
@@ -239,7 +240,7 @@ struct MessageRow<Content: View>: View {
         .buttonBorderShape(.capsule)
         .controlSize(.small)
         .tint(Theme.ink)
-        .help("Stop reading this message aloud")
+        .tip("Stop reading this message aloud")
         .transition(.opacity)
     }
 
@@ -259,7 +260,7 @@ struct MessageRow<Content: View>: View {
                 .controlSize(.small)
                 .tint(reaction.byAgent ? Theme.ink : chatContact?.accent ?? Theme.ink)
                 .disabled(actions.map { !$0.canReact(item) } ?? true)
-                .help(reaction.byAgent ? String(localized: "From \(agentName)") : String(localized: "Your reaction"))
+                .tip(reaction.byAgent ? String(localized: "From \(agentName)") : String(localized: "Your reaction"))
                 .accessibilityLabel(
                     Text(reaction.byAgent ? "\(agentName) reacted \(reaction.emoji)" : "You reacted \(reaction.emoji)"))
             }
@@ -283,7 +284,7 @@ struct MessageRow<Content: View>: View {
                     // opening a long chat.
                     if shown {
                         bar(actions)
-                            .onHover { overBar = $0 }
+                            .onPointer { overBar = $0 }
                             .transition(.opacity)
                     }
                 }
@@ -331,7 +332,7 @@ struct MessageRow<Content: View>: View {
                 .buttonStyle(.bare)
                 .clickable()
                 .menuIndicator(.hidden)
-                .help("More")
+                .tip("More")
                 if !isMine, let date = item.date { sentTime(date) }
             }
             .scaledFont(size: 13, weight: .medium)
@@ -345,7 +346,7 @@ struct MessageRow<Content: View>: View {
                 .monospacedDigit()
                 .fixedSize()
                 .padding(.horizontal, 4)
-                .help(date.formatted(date: .complete, time: .shortened))
+                .tip(date.formatted(date: .complete, time: .shortened))
         }
 
         private func barButton(_ systemImage: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -353,7 +354,7 @@ struct MessageRow<Content: View>: View {
                 Image(systemName: systemImage).zoomedFrame(width: 28, height: 28)
             }
             .buttonStyle(.bare)
-            .help(label)
+            .tip(label)
             .accessibilityLabel(Text(label))
         }
 
@@ -564,7 +565,7 @@ private struct ReactionPicker: View {
                 }
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(.secondary)
-                .help(showsMore ? "Fewer" : "More reactions")
+                .tip(showsMore ? "Fewer" : "More reactions")
                 .accessibilityLabel(Text(showsMore ? "Fewer reactions" : "More reactions"))
             }
             if showsMore {

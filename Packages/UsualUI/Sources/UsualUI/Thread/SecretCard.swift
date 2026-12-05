@@ -4,7 +4,8 @@ import SwiftUI
 /// The gateway asking for a secret or a sudo password, typed into a masked field in the chat.
 /// Everything it sends shows as plain text, and what you type stays only until you answer.
 struct SecretCard: View {
-    @Environment(\.conversationShown) private var shown
+    @Environment(\.conversationSight) private var sight
+    private var shown: Bool { sight.isShown }
     let prompt: SecretPrompt
     let agentName: String
     /// The gateway is on plain http off this device, so the answer can be read on the network.

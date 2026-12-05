@@ -22,7 +22,8 @@ struct InlineWidget: View {
     @Environment(\.widgetChat) private var chat
     @Environment(\.widgetSuccession) private var succession
     @Environment(\.widgetPlace) private var place
-    @Environment(\.conversationShown) private var shown
+    @Environment(\.conversationSight) private var sight
+    private var shown: Bool { sight.isShown }
     @Environment(\.messageTextSize) private var textSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.self) private var environment
@@ -152,7 +153,7 @@ struct InlineWidget: View {
         .frame(maxWidth: pageWidth ?? .infinity)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { frameWidth = $0 }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onScrollVisibilityChange(threshold: 0.01) { isVisible = $0 }
+        .onInSight { isVisible = $0 }
         // A chat kept out of sight still lays its widgets out where they'd be seen.
         .task(id: isVisible && shown) {
             if isVisible && shown {

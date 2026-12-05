@@ -15,6 +15,8 @@
         @ObservationIgnored private var hosting: NSHostingController<QuickMessageView>?
         /// Opens the main window when it was closed; set by the main window.
         @ObservationIgnored var openMainWindow: () -> Void = {}
+        /// Opens Settings, for the menu bar item; set by the main window.
+        @ObservationIgnored var openSettings: () -> Void = {}
 
         let keyboardShortcut = QuickMessageShortcut()
         /// The shortcut macOS accepted, as the menu bar shows it.
@@ -144,25 +146,6 @@
         }
     }
 
-    /// The menu bar item: the panel, the main window, and Quit, while the app runs without a window.
-    struct QuickPanelMenu: View {
-        let controller: QuickPanelController
-
-        var body: some View {
-            Button(
-                controller.shortcut.map { String(localized: "Quick Message (\($0))") }
-                    ?? String(localized: "Quick Message")
-            ) {
-                controller.show()
-            }
-            Button("Open Usual Bot") { controller.showMainWindow() }
-            SettingsLink { Text("Settings…") }
-            Divider()
-            Button("Quit Usual Bot") { NSApp.terminate(nil) }
-                .keyboardShortcut("q")
-        }
-    }
-
     extension View {
         /// Lets the quick panel reopen the main window after it was closed.
         func providesMainWindow(to controller: QuickPanelController) -> some View {
@@ -173,11 +156,14 @@
     private struct ProvidesMainWindow: ViewModifier {
         let controller: QuickPanelController
         @Environment(\.openWindow) private var openWindow
+        @Environment(\.openSettings) private var openSettings
 
         func body(content: Content) -> some View {
             content.onAppear {
                 let openWindow = openWindow
                 controller.openMainWindow = { openWindow(id: "main") }
+                let openSettings = openSettings
+                controller.openSettings = { openSettings() }
                 #if DEBUG
                     // USUALBOT_WINDOW_WIDTH=560 opens the window that wide, for screenshots of the
                     // narrow layout.

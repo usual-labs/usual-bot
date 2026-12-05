@@ -135,7 +135,11 @@ private struct PinnedTile: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: SidebarSpeech.row(contact, preview: "", stamp: nil)))
         }
-        .buttonStyle(.clickable)
+        #if os(macOS)
+            .buttonStyle(OpensOnPress(open: open))
+        #else
+            .buttonStyle(.clickable)
+        #endif
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .help(contact.name)
     }

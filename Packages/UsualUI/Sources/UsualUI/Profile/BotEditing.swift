@@ -2,7 +2,9 @@ import HermesKit
 import SwiftUI
 
 /// What can be done to a Bot as a whole, for the menus and panels that offer it.
-struct BotEditing {
+///
+/// Compared by what it says and not by its closures, for the reason `ReadMarking` is.
+struct BotEditing: Equatable {
     /// Why nothing can be changed right now, such as being offline; `nil` when it can.
     let unavailable: String?
     let takenNames: Set<String>
@@ -15,6 +17,10 @@ struct BotEditing {
     let canDelete: (Contact) -> Bool
     /// The rooms a Bot is in, to say what deleting it does to them.
     let rooms: (Contact) -> [Contact]
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.unavailable == rhs.unavailable && lhs.takenNames == rhs.takenNames
+    }
 }
 
 extension BotEditing {

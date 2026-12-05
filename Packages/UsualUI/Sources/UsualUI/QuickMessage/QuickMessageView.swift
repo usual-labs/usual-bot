@@ -420,7 +420,7 @@ private struct QuickAnswer: View {
         ForEach(
             room.state.items.dropFirst(min(start, room.state.items.count)).filter { showsTools || !$0.isToolActivity }
         ) { item in
-            ItemView(item: item, agentName: contact.name) { author(in: room, $0) }
+            ItemView(item: item, agentName: contact.name, author: item.memberID.flatMap { author(in: room, $0) })
         }
         ForEach(room.pending) { message in
             UserBubble(text: message.text).opacity(0.6)

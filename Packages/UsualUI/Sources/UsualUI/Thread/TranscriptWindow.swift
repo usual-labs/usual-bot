@@ -1,3 +1,4 @@
+import Foundation
 import HermesKit
 
 /// The part of a long conversation that's built. The transcript's stack isn't lazy (see the
@@ -8,8 +9,21 @@ struct TranscriptWindow: Equatable {
     /// What a conversation opens with: enough to fill a tall window with short messages, few
     /// enough that switching chats stays quick. A short page fills up from the next ones.
     static let first = 12
-    /// What scrolling up adds each time.
-    static let page = 30
+    /// What scrolling up adds each time. Few on the Mac, where the rest stay where they are
+    /// (`WholePixelStack`) and what's added is all there is to build; iPhone's scroll view
+    /// moves for each lot, so it takes more at once.
+    #if os(macOS)
+        /// Not fewer: each lot is one more commit for a scroll under way to get past, and the
+        /// trackpad's scrolling, which AppKit draws from a thread of its own, stands still for
+        /// a refresh when the two meet. Not more: a wheel being turned is carried through one
+        /// lot for a fifth of a second (`TranscriptWheel.carryOn`).
+        static let page = 6
+        /// What's added while nothing scrolls, to have more ready: a click or a key that comes
+        /// in meanwhile waits for a lot to be built, so these are small.
+        static let spare = 2
+    #else
+        static let page = 30
+    #endif
     /// The earliest item shown; `nil` shows the newest page.
     private(set) var firstID: Int?
 
@@ -38,11 +52,11 @@ struct TranscriptWindow: Equatable {
         if firstID == nil { reset(items) }
     }
 
-    /// Adds a page of earlier items; `false` when there are none left to add.
-    mutating func showEarlier(in items: [TranscriptItem], including target: Int? = nil) -> Bool {
+    /// Adds `count` earlier items; `false` when there are none left to add.
+    mutating func showEarlier(_ count: Int, in items: [TranscriptItem], including target: Int? = nil) -> Bool {
         let start = start(in: items, including: target)
         guard start > 0 else { return false }
-        firstID = items[max(start - Self.page, 0)].id
+        firstID = items[max(start - count, 0)].id
         return true
     }
 }

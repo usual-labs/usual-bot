@@ -45,7 +45,7 @@ struct ReplyField: View {
                 Button(action: submit) { icon("return") }
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(.secondary)
-                    .help("Keep this quote and your reply")
+                    .tip("Keep this quote and your reply")
                     .accessibilityLabel(Text("Add Reply"))
             }
         }

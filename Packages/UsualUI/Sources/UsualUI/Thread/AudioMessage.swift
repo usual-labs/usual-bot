@@ -99,7 +99,7 @@ struct AudioMessage: View {
         .buttonBorderShape(.circle)
         .disabled(phase == .loading || phase.isUnplayable)
         .accessibilityLabel(Text(playLabel))
-        .help(playLabel)
+        .tip(playLabel)
     }
 
     private var playLabel: String {
@@ -127,7 +127,7 @@ struct AudioMessage: View {
         .buttonBorderShape(.capsule)
         .controlSize(.mini)
         .accessibilityLabel(Text("Playback speed \(speedText)"))
-        .help("Playback speed")
+        .tip("Playback speed")
     }
 
     private var speedText: String { speed == 1.5 ? "1.5×" : "\(Int(speed))×" }

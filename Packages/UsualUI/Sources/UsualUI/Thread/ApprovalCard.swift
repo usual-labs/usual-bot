@@ -66,8 +66,7 @@ struct ApprovalCard: View {
                 Text(title(choice)).frame(maxWidth: fill ? .infinity : nil)
             }
             .cardButton(prominent: choice == .once, fill: fill)
-            .help(explanation(choice))
-            .accessibilityHint(Text(explanation(choice)))
+            .tip(explanation(choice))
         }
     }
 
