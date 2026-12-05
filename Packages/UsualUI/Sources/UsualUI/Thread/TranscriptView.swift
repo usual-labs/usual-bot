@@ -22,7 +22,8 @@ struct TranscriptView: View, @MainActor Equatable {
         // point at an older message: start over at the newest one.
         ConversationScroll(
             reload: thread.transcriptLoad, arrival: arrival,
-            sent: SentMessages(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isYours)),
+            sent: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isYours)),
+            received: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isFromOthers)),
             jump: jump ?? returnJump,
             jumped: {
                 if jump == nil { returnJump = nil } else { jumped() }
@@ -324,6 +325,14 @@ extension TranscriptItem {
     /// A message you wrote.
     var isYours: Bool {
         if case .user = content { true } else { false }
+    }
+
+    /// A message someone else wrote, which the pill over a chat counts while you read further up.
+    var isFromOthers: Bool {
+        switch content {
+        case .assistant, .member, .routine, .botMessage: true
+        default: false
+        }
     }
 
     /// How the item comes in.
