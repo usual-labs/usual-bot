@@ -22,5 +22,7 @@ Add only actionable observations with impact, rough effort, affected area and st
 - **The window's drag regions while history loads** (open, small). AppKit's walk for them was
   about 12% of main-thread time in one trace. Try the window without
   `.windowBackgroundDragBehavior(.enabled)`.
+- **A side panel that starts to open on the click** (open, medium). Opening the profile holds the main thread for about 150 ms before the slide's first frame, building the profile and laying the chat out at its new width, and each frame of the slide costs it 6–8 ms more. Untried: keeping the profile built, as chats are kept.
+- **Reduce Motion for the Mac's side panels and terminal drawer** (open, small). Both slide whatever the setting. A fade, or no animation, would suit it better.
 - **One reply as several bubbles** (open, small). A long reply is one bubble. Splitting it at block boundaries would read better.
 - **Reaction pills are 26 pt tall on iPhone** (open, small). `MessageRow.reactionPills` sits close under the bubble, so a larger hit area there would overlap the next message; it needs spacing decided with the transcript layout.
