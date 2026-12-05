@@ -142,7 +142,8 @@ struct RoomPane: View {
                 shownPause == nil ? 0 : 1,
             ],
             // A message stays the same count from sending to the room confirming it.
-            sent: SentMessages(count: room.state.items.count(where: \.isYours) + room.pending.count),
+            sent: MessageCount(count: room.state.items.count(where: \.isYours) + room.pending.count),
+            received: MessageCount(count: room.state.items.count(where: \.isFromOthers)),
             jump: jump, jumped: jumped,
             earlier: { window.showEarlier($0, in: room.state.items, including: target) },
             hasEarlier: { window.start(in: room.state.items, including: target) > 0 }

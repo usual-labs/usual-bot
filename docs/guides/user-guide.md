@@ -169,7 +169,8 @@ to the left to see every message's time beside it, or long-press a message.
 A chat opens at its newest message and follows new replies while you’re at the end. Scroll up to
 read older messages without being pulled back down. The round arrow button above the message box
 takes you back to the newest message and follows replies again; it has a dot when something new
-came in while you were away. Scrolling to the end, or sending a message, does the same. On iPhone,
+came in while you were away. When a Bot or someone in a room sent messages meanwhile, a blue pill
+says how many instead: click it to go down to them, or click its × to keep reading where you are. Scrolling to the end, or sending a message, does the same. On iPhone,
 sending also puts the keyboard away; tap the message box to write again.
 
 - **Drafts.** What you type and don't send stays in that chat's message box, with the messages
