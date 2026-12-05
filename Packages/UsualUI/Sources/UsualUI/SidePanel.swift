@@ -38,6 +38,9 @@
         func body(content: Content) -> some View {
             HStack(spacing: 0) {
                 content
+                    // The chat takes its new width at once. Animated, the whole conversation was
+                    // laid out again and scrolled back to its end on every frame of the slide.
+                    .animation(nil, value: isPresented)
                 if isPresented {
                     panel
                         .frame(width: shownWidth)
@@ -48,12 +51,17 @@
                         .background { Theme.window.ignoresSafeArea() }
                         .overlay(alignment: .leading) { edge }
                         .overlay(alignment: .topTrailing) { closeButton }
-                        // The animation rides on the panel's transition, not on the stack: there it
-                        // also animated the chat's width, which laid the whole conversation out
-                        // again and scrolled it back to its end on every frame of the slide.
-                        .transition(.move(edge: .trailing).animation(Self.motion))
+                        .transition(.move(edge: .trailing))
+                        // Over the chat on its way out too. A view being removed goes beneath
+                        // the others, and the chat is as wide as the window by then.
+                        .zIndex(1)
                 }
             }
+            // On the stack: attached to the transition alone, the animation never ran, and the
+            // panel appeared and went at once.
+            .animation(Self.motion, value: isPresented)
+            // The panel slides in over the chat's ground, not the window's own lighter grey.
+            .background { Theme.pane.ignoresSafeArea() }
             // Combined, not set: a chat has its file panel inside its profile panel, and the
             // closed one's 0 would hide the open one's width.
             .transformPreference(OpenPanelWidth.self) { $0 = max($0, isPresented ? shownWidth : 0) }
