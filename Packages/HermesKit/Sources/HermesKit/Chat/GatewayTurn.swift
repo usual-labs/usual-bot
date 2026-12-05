@@ -102,7 +102,7 @@ enum GatewayTurn {
     /// What the sidebar says when one of these is the chat's newest message. The gateway's preview
     /// comes without its kind, and cut short.
     static func preview(of text: String) -> String? {
-        if text.hasPrefix(processPrefix) { return String(localized: "Background process finished") }
+        if text.hasPrefix(processPrefix) { return String(localized: "Background command finished") }
         if text.hasPrefix(delegationPrefix) { return agentWorkFinished }
         if let (routine, _) = routineResult(text) { return fromRoutine(routine) }
         if let (bot, _) = botMessage(text) { return String(localized: "Message from \(bot)") }
