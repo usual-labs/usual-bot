@@ -88,24 +88,42 @@ final class RowAnchor: Sendable {
         var shift: CGFloat = 0
         /// The top of what's in sight, in the stack's space.
         var sight: CGFloat?
+        /// The stack has been asked its size since its rows were last placed.
+        var isMeasured = false
+        /// Where the conversation has moved to since (`see`).
+        var seen: CGFloat?
     }
 
     private let placed = Mutex(Placed())
 
     /// The scroll view says where the top of what's in sight is, in the stack's space. The row
     /// there is the one the next layout holds.
+    ///
+    /// The next, not one under way. SwiftUI asks the stack its size and places its rows later,
+    /// as it draws, and a conversation following its end moves in between, as soon as it hears
+    /// the new height. Rows placed for the row then at the top, where a row between the two had
+    /// changed height, landed off the space SwiftUI had measured for them, which it doesn't
+    /// measure again: the conversation's end sat under the message box until something else
+    /// changed. So a move made since the stack was measured counts once its rows are placed.
     func see(_ sight: CGFloat) {
         placed.withLock {
-            guard $0.sight != sight else { return }
-            $0.sight = sight
-            $0.held = nil
+            if $0.isMeasured { $0.seen = sight } else { Self.look(at: sight, in: &$0) }
         }
+    }
+
+    private static func look(at sight: CGFloat, in placed: inout Placed) {
+        guard placed.sight != sight else { return }
+        placed.sight = sight
+        placed.held = nil
     }
 
     /// Where the first of these rows goes, given how far below it each one is. Rows are told
     /// apart by `rows`, `nil` for one that's never the row held.
     func top(of rows: [Int?], at offsets: [CGFloat], padding: CGFloat) -> CGFloat {
-        placed.withLock { Self.resolve(rows, offsets, padding: padding, in: $0).top }
+        placed.withLock {
+            $0.isMeasured = true
+            return Self.resolve(rows, offsets, padding: padding, in: $0).top
+        }
     }
 
     /// The same, remembered: the rows are being placed.
@@ -119,6 +137,11 @@ final class RowAnchor: Sendable {
             for (index, row) in rows.enumerated() {
                 guard let row, index == 0 || rows[index - 1] != row else { continue }
                 placed.tops[row] = resolved.top + offsets[index]
+            }
+            placed.isMeasured = false
+            if let seen = placed.seen {
+                placed.seen = nil
+                Self.look(at: seen, in: &placed)
             }
             return resolved.top
         }

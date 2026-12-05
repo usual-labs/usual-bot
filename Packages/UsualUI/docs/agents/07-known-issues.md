@@ -181,6 +181,15 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   without that, rows under a picture sat a fraction of a pixel off and moved against each other
   when more came in. The hosting view's accessibility frame is a million points tall for it,
   which nothing has been seen to mind.
+- **The row stack is measured and placed at different moments, and must answer the same at
+  both** (`RowAnchor`). SwiftUI asks `WholePixelStack` its size, keeps the answer, and places the
+  rows later, as it draws. Where the first row goes depends on which row is held still, which
+  changes as the conversation moves. Held for one row when measured and another when placed, with
+  a row between the two changed in height, the rows land off the space SwiftUI kept for them, and
+  SwiftUI doesn't measure again. A move made after the stack is measured now counts once its rows
+  are placed (`RowAnchorTests`). What led there: one opening of the demo in about 130 showed the
+  chat's last 115 pt under the message box, with the knob at its end, and it stayed so. That
+  opening wasn't caught again, so it isn't shown that this was its cause.
 - **Speed on the Mac against the Electron app** (December 2026, signed Release build on the
   developer's gateway, one 60 Hz display, made-up events). From the mouse going down to the chat
   drawn, with the button held 100 ms as a hand holds it: 112–116 ms against 212–220, because a
