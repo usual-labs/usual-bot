@@ -529,7 +529,7 @@ public final class AppModel {
                 // Between replies, the row names what's left running, unless that would hide a reply
                 // you haven't read.
                 if let running = BackgroundProcess.summary(thread.runningProcesses), contact.activity == .working,
-                    !thread.state.isRunning, thread.unreadCount == 0, !thread.isMarkedUnread
+                    !summary.isRunning, thread.unreadCount == 0, !thread.isMarkedUnread
                 {
                     contact.preview = running
                 }

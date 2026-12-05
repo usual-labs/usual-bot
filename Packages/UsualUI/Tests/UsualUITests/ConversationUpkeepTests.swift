@@ -12,7 +12,8 @@ struct ConversationUpkeepTests {
     private static let helpOutsideMessages = [
         "Attachments.swift": 1, "ContextGauge.swift": 4, "ConversationScroll.swift": 1, "Dictation.swift": 1,
         "DictationControls.swift": 2, "GoalBar.swift": 1, "Media.swift": 1, "MessageBox.swift": 1,
-        "ModelPicker.swift": 2, "QueuedMessages.swift": 1, "SideCards.swift": 1, "ThreadPane.swift": 3,
+        "ModelPicker.swift": 2, "ProcessesBar.swift": 1, "QueuedMessages.swift": 1, "SideCards.swift": 1,
+        "ThreadPane.swift": 3,
     ]
     /// The same for `onHover`: the sidebar's rows, other scroll views' knobs, the slash menu.
     private static let hoverOutsideMessages = ["Bubbles.swift": 1, "ScrollKnob.swift": 1, "SlashMenu.swift": 1]

@@ -176,24 +176,13 @@ private struct RunTime: View {
     }
 }
 
-/// The sidebar's working dot, breathing, so the bar reads as the same thing still going on.
+/// The sidebar's working dot and its ring, so the bar reads as the same thing still going on.
 private struct PulsingDot: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isOut = false
-
     var body: some View {
         Circle()
             .fill(Theme.online)
             .frame(width: 8, height: 8)
-            .background(
-                Circle()
-                    .fill(Theme.online.opacity(isOut ? 0 : 0.5))
-                    .scaleEffect(isOut ? 2.4 : 1)
-            )
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { isOut = true }
-            }
+            .background(WorkingPulse(color: Theme.online))
             .accessibilityHidden(true)
     }
 }
