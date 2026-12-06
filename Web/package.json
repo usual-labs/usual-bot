@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "concurrently -k -n server,page \"pnpm dev:server\" \"vite\"",
-    "dev:server": "tsx watch server/node.ts",
+    "dev:server": "PORT=${USUALBOT_API_PORT:-8788} tsx watch server/node.ts",
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "node dist-server/server/node.js",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.server.json --noEmit",

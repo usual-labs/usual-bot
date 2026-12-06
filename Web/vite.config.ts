@@ -21,7 +21,8 @@ export default defineConfig({
     }
   },
   server: {
-    port: 5173,
+    port: Number(process.env.USUALBOT_PAGE_PORT ?? 5173),
+    strictPort: true,
     // The page talks only to our server; in development Vite hands it /api and its sockets.
     proxy: { '/api': { target: api, ws: true, changeOrigin: false } },
     fs: { allow: ['..'] }
