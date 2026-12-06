@@ -47,11 +47,18 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
   `*.ts.net` name or one listed in `USUALBOT_HOSTS` (against DNS rebinding), and the browser's
   `Sec-Fetch-Site` and `Origin` must say the request came from our own page.
   `USUALBOT_ALLOWED_GATEWAYS` limits which gateway addresses can be added.
-- **Storage:** the server keeps one JSON file on its volume (gateways, sign-ins, sidebar sections,
-  pinned chats), written atomically with mode 0600 and no extra encryption: the volume is the
-  deployer's. Everything else is per browser: appearance, sidebar width, dictation choice, drafts,
-  the offline copy of chats (IndexedDB, wiped when the gateway signs out), notification and mute
-  choices.
+- **Storage:** the server keeps one JSON file on its volume (gateways, sign-ins, and what Hermes
+  has no place for: the list and order of sidebar sections, the order of pinned chats, a room's
+  section and pin), written atomically with mode 0600 and no extra encryption: the volume is the
+  deployer's. A Bot's own section and pin stay on the Bot (`ui_meta['hermes-bots']`), as on the Mac,
+  so the official app sees them. Everything else is per browser: the gateway in use and the chat
+  open on each, folded sections, appearance, sidebar width, dictation choice, drafts, the offline
+  copy of chats (IndexedDB), notification and mute choices.
+- **Signing out** signs the deployment out and takes the gateway off the list, as Sign Out on the Mac
+  does. A sign-in that ended (the relay closes with 4401) keeps the gateway listed, signed out, so
+  signing in again is one step. Each browser deletes what it kept for a gateway that isn't signed
+  in any more, also when another browser signed it out. A refused socket ticket (`gateway answered
+  401` on the upgrade) is retried, not taken for a sign-in that ended.
 - **Notifications:** each browser registers with the usual-bot plugin as a device and joins the
   staggered notifications (the device in use hears first, the others 20 s later unless read). The
   plugin sends Web Push itself (VAPID and `aes128gcm` with `cryptography`, already a Hermes
@@ -75,6 +82,8 @@ shortcut sheet lists the web's.
 
 ## Not verified
 
+- The page's app model (roster, rooms list, read times, sections, pins) against a live gateway: so
+  far only the recorded roster fixture, fakes and demo mode.
 - The Tailscale sidecar end to end on a real tailnet (`Web/compose.yaml`).
 - Web Push on Safari for iOS (needs a Home Screen app on a device).
 - The plugin's Web Push against a real push service (FCM, Mozilla's, Apple's). Its encryption

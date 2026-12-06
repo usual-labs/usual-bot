@@ -1,9 +1,16 @@
+/**
+ * Port of HermesKit/Stores/AppModel.swift's `stayConnected` and AppModel+Link.swift's network
+ * handling, on Hermes's own TypeScript client.
+ */
 import type { CanonicalClientIdentity } from '@vendor/hermes/gateway-contract.generated'
+import type { GatewayEvent } from '@vendor/hermes/gateway-events'
+import type { ServerRequestHandler } from '@vendor/hermes/json-rpc-channel'
 import { type ConnectionState, JsonRpcGatewayClient } from '@vendor/hermes/json-rpc-gateway'
 import { reconnectBackoffDelayMs, isStableOpen } from '@vendor/hermes/reconnect-backoff'
 import { socketURL } from '@/api'
+import { describeClose, errorWords, type NamedGateway } from '@/gateway/errors'
+import type { RPC } from '@/gateway/rpc'
 import { Observable } from '@/model/observable'
-
 
 /**
  * Hermes's own TypeScript client (vendored), announcing itself as Usual Bot's web app. Hermes
@@ -18,25 +25,77 @@ class UsualGatewayClient extends JsonRpcGatewayClient {
 export type LinkStatus = 'connecting' | 'online' | 'reconnecting' | 'offline' | 'signedOut'
 
 /**
+ * What the model needs of a link: `GatewayLink`, or a fake in tests. Chats and rooms reach it
+ * through their context, and only while it's online.
+ */
+export interface Link extends RPC {
+  readonly gatewayId: string
+  readonly status: LinkStatus
+  readonly problem: string | null
+  readonly offlineSince: number | null
+  readonly hasNetwork: boolean
+  readonly isOnline: boolean
+  /** The gateway keeps `client.activity` reports. */
+  readonly reportsActivity: boolean
+  start(): void
+  stop(): void
+  reconnect(): void
+  subscribe(listener: () => void): () => void
+  /** Every event the gateway sends on this link. Returns the way to stop listening. */
+  onEvent(handler: (event: GatewayEvent) => void): () => void
+  /**
+   * The gateway's requests (approvals, questions, secrets). A handler that returns anything but
+   * `false` has taken it; one nobody takes is answered "can't" (-32601), which on the canonical
+   * protocol settles it for every app, so the model's handler takes them all.
+   */
+  onRequest(handler: ServerRequestHandler): () => void
+}
+
+/**
+ * A silent socket is found in seconds, not 45 (decisions.md › A bad network): a ping every 5 s,
+ * and 15 s without an answer closes it. Not 4 s: with a build running on the gateway's machine
+ * pings took up to 11 s, and a shorter limit closed healthy sockets.
+ */
+const heartbeatIntervalMs = 5_000
+const heartbeatDeadlineMs = 15_000
+/** A probe after the network moved keeps 4 s: the old route's socket is the likely dead one. */
+const probeTimeoutMs = 4_000
+
+const hasWindow = typeof window !== 'undefined'
+
+/**
  * One gateway's live connection through our server's relay, kept up like the Mac's link
  * (decisions.md › A bad network): jittered backoff, reconnect when the network comes back or the
  * tab returns, and a sign-in that ended (close code 4401) stops retrying until the user signs in.
  */
-export class GatewayLink extends Observable {
+export class GatewayLink extends Observable implements Link {
   readonly client: UsualGatewayClient
   status: LinkStatus = 'connecting'
   /** Why the last attempt failed, in words for the strip above the message box. */
   problem: string | null = null
+  /** When the link last stopped being online; `null` while it is. */
+  offlineSince: number | null = Date.now()
+  /** The browser says it has a network (`navigator.onLine`). */
+  hasNetwork = hasWindow ? navigator.onLine : true
   private attempt = 0
   private openedAt: number | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
-  private stopped = false
+  private stopped = true
   private lastClose: { code: number; reason: string } | null = null
 
-  constructor(readonly gatewayId: string) {
+  /** `gateway` names the gateway in the words a failure shows. */
+  constructor(
+    readonly gatewayId: string,
+    private readonly gateway: () => NamedGateway
+  ) {
     super()
     this.client = new UsualGatewayClient({
       requestIdPrefix: 'w',
+      heartbeatIntervalMs,
+      heartbeatDeadlineMs,
+      closedErrorMessage: errorWords.disconnected,
+      notConnectedErrorMessage: errorWords.notConnected,
+      connectErrorMessage: errorWords.serverUnreachable,
       // Keeps the relay's close code: 4401 means the gateway sign-in ended, 4502 it's unreachable.
       socketFactory: (url) => {
         const socket = new WebSocket(url)
@@ -45,29 +104,83 @@ export class GatewayLink extends Observable {
       }
     })
     this.client.onState((state) => this.onState(state))
-    window.addEventListener('online', this.retryNow)
-    document.addEventListener('visibilitychange', this.onVisibility)
   }
 
   start() {
+    if (!this.stopped) return
     this.stopped = false
+    if (hasWindow) {
+      window.addEventListener('online', this.networkChanged)
+      window.addEventListener('offline', this.networkChanged)
+      document.addEventListener('visibilitychange', this.onVisibility)
+    }
+    this.set('connecting', null)
     void this.open()
   }
 
   stop() {
+    if (this.stopped) return
     this.stopped = true
     if (this.timer) clearTimeout(this.timer)
-    window.removeEventListener('online', this.retryNow)
-    document.removeEventListener('visibilitychange', this.onVisibility)
+    this.timer = null
+    if (hasWindow) {
+      window.removeEventListener('online', this.networkChanged)
+      window.removeEventListener('offline', this.networkChanged)
+      document.removeEventListener('visibilitychange', this.onVisibility)
+    }
     this.client.close()
+    this.set('connecting', null)
   }
 
   get isOnline() {
     return this.status === 'online'
   }
 
+  get isStopped() {
+    return this.stopped
+  }
+
+  /** The gateway keeps `client.activity` reports (`client.capabilities`); send none otherwise. */
+  get reportsActivity() {
+    return this.client.clientActivity
+  }
+
   request<T>(method: string, params: Record<string, unknown> = {}, timeoutMs?: number): Promise<T> {
     return this.client.request<T>(method, params, timeoutMs)
+  }
+
+  onEvent(handler: (event: GatewayEvent) => void): () => void {
+    return this.client.onEvent(handler)
+  }
+
+  onRequest(handler: ServerRequestHandler): () => void {
+    return this.client.onRequest(handler)
+  }
+
+  /** Drops the socket and connects again at once: Try Again, or the route to the gateway changed. */
+  reconnect() {
+    if (this.stopped || this.status === 'signedOut') return
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+    this.attempt = 0
+    if (this.client.connectionState === 'open') {
+      // Ours: the close that follows needs no words.
+      this.lastClose = { code: 1000, reason: '' }
+      this.client.close()
+    } else void this.open()
+  }
+
+  /**
+   * The socket may have gone with the old network, and would take the heartbeat's 15 s to say so:
+   * a ping that hears nothing in 4 s reconnects now.
+   */
+  async probe() {
+    if (!this.isOnline) return
+    try {
+      await this.client.request('gateway.ping', {}, probeTimeoutMs)
+    } catch {
+      if (this.isOnline) this.reconnect()
+    }
   }
 
   private async open() {
@@ -81,6 +194,7 @@ export class GatewayLink extends Observable {
   }
 
   private onState(state: ConnectionState) {
+    if (this.stopped) return
     if (state === 'open') {
       this.openedAt = Date.now()
       this.attempt = 0
@@ -88,17 +202,24 @@ export class GatewayLink extends Observable {
       return
     }
     if (state === 'connecting') {
-      if (this.status !== 'online') this.set(this.attempt === 0 ? 'connecting' : 'reconnecting', this.problem)
+      if (this.status !== 'online') this.set(this.attempt === 0 && this.status === 'connecting' ? 'connecting' : 'reconnecting', this.problem)
       return
     }
     if (state === 'closed' || state === 'error') {
-      if (this.lastClose?.code === 4401) {
-        this.set('signedOut', 'Sign in to this gateway again: its sign-in ended.')
-        return
+      let close = this.lastClose ?? { code: 1006, reason: '' }
+      if (close.code === 4401) {
+        // The gateway refusing a ticket on the upgrade (`gateway answered 401`) isn't the sign-in
+        // ending: the next attempt gets a fresh one, and one our server can't get closes 4401 again.
+        if (!/gateway answered/.test(close.reason)) {
+          this.set('signedOut', errorWords.signInRequired)
+          return
+        }
+        close = { code: 4502, reason: close.reason }
       }
       if (isStableOpen(this.openedAt)) this.attempt = 0
       this.openedAt = null
-      this.set(navigator.onLine ? 'reconnecting' : 'offline', this.lastClose?.reason || null)
+      const problem = describeClose(close.code, close.reason, this.gateway(), this.hasNetwork)
+      this.set(this.hasNetwork ? 'reconnecting' : 'offline', problem)
       this.schedule()
     }
   }
@@ -117,20 +238,30 @@ export class GatewayLink extends Observable {
     }, delay)
   }
 
-  private retryNow = () => {
-    if (this.stopped || this.status === 'online' || this.status === 'signedOut') return
-    if (this.timer) clearTimeout(this.timer)
-    this.timer = null
-    this.attempt = 0
-    void this.open()
+  /**
+   * The browser's network: back, or gone. Back reconnects at once rather than at the next backoff;
+   * while online, a change probes the socket, which may have died with the old route.
+   */
+  private networkChanged = () => {
+    const had = this.hasNetwork
+    this.hasNetwork = navigator.onLine
+    if (had !== this.hasNetwork) this.changed()
+    if (!this.hasNetwork || this.stopped || this.status === 'signedOut') return
+    if (this.isOnline) void this.probe()
+    else this.reconnect()
   }
 
   private onVisibility = () => {
-    if (document.visibilityState === 'visible') this.retryNow()
+    if (document.visibilityState !== 'visible' || this.stopped || this.status === 'signedOut') return
+    // Back in the tab: a link that's down tries now, one that's up is checked.
+    if (this.isOnline) void this.probe()
+    else this.reconnect()
   }
 
   private set(status: LinkStatus, problem: string | null) {
     if (this.status === status && this.problem === problem) return
+    if (status === 'online') this.offlineSince = null
+    else if (this.offlineSince === null) this.offlineSince = Date.now()
     this.status = status
     this.problem = problem
     this.changed()

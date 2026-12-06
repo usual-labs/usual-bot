@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+/** Port of HermesKitTests/DraftsTests.swift: drafts kept in this browser, per gateway. */
+import { beforeEach, describe, expect, it } from 'vitest'
+import { Drafts, draftsKey } from '@/model/drafts'
+
+const quote = { author: 'Atlas', excerpt: 'Turbopuffer fits best', lines: ['Turbopuffer fits best'], note: '' }
+
+beforeEach(() => {
+  window.localStorage.clear()
+})
+
+describe('drafts', () => {
+  it('keeps each chat’s own draft across visits', () => {
+    const drafts = new Drafts('gw')
+    drafts.setText('atlas', 'Compare it with pgvector')
+    drafts.setText('forge', 'Ship it')
+    drafts.save()
+    const again = new Drafts('gw')
+    expect(again.text('atlas')).toBe('Compare it with pgvector')
+    expect(again.text('forge')).toBe('Ship it')
+    expect(new Drafts('other').text('atlas')).toBe('')
+  })
+
+  it('keeps the replies waiting above the box with the draft', () => {
+    const drafts = new Drafts('gw')
+    drafts.setQuotes('atlas', [quote])
+    drafts.save()
+    expect(new Drafts('gw').quotes('atlas')).toEqual([quote])
+  })
+
+  it('drops a draft once it’s sent or cleared, and spaces aren’t one', () => {
+    const drafts = new Drafts('gw')
+    drafts.setText('atlas', 'Hello')
+    drafts.save()
+    drafts.setText('atlas', '   ')
+    drafts.save()
+    expect(window.localStorage.getItem(`usualbot.${draftsKey('gw')}`)).toBeNull()
+  })
+
+  it('deletes them on signing out', () => {
+    const drafts = new Drafts('gw')
+    drafts.setText('atlas', 'Hello')
+    drafts.save()
+    drafts.clear()
+    expect(drafts.text('atlas')).toBe('')
+    expect(new Drafts('gw').text('atlas')).toBe('')
+  })
+
+  it('follows a renamed Bot and goes with a deleted one', () => {
+    const drafts = new Drafts('gw')
+    drafts.setText('scout', 'Look into it')
+    drafts.move('scout', 'finder')
+    expect(drafts.text('finder')).toBe('Look into it')
+    expect(drafts.text('scout')).toBe('')
+    drafts.forget('finder')
+    expect(drafts.text('finder')).toBe('')
+  })
+
+  it('leaves the other chats’ message boxes alone as you type', () => {
+    const drafts = new Drafts('gw')
+    let redrawn = 0
+    drafts.entry('forge').subscribe(() => redrawn++)
+    drafts.setText('atlas', 'a')
+    drafts.setText('atlas', 'ab')
+    expect(redrawn).toBe(0)
+  })
+
+  it('keeps the demo’s only while the page is open', () => {
+    const drafts = new Drafts(null)
+    drafts.setText('atlas', 'Hello')
+    drafts.save()
+    expect(window.localStorage.length).toBe(0)
+  })
+})

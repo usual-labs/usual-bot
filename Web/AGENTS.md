@@ -53,10 +53,20 @@ surface. Why it's built this way is in [docs/agents/web.md](../docs/agents/web.m
 
 ## Storage
 
-- On the server (`/api/gateways/:id/shared`), shared by every browser: sidebar sections, pinned
-  chats. Gateways and sign-ins are the server's own.
-- Per browser (`src/lib/storage.ts`, IndexedDB for the offline copy): appearance, sidebar width,
-  dictation choice, drafts, offline copy, notification and mute choices.
+- On the server (`/api/gateways/:id/shared`, `SharedSidebar`), shared by every browser: the list
+  and order of sidebar sections, the order of pinned chats, a room's section and pin. A Bot's own
+  section and pin are saved on the Bot (`BotMetaWrite`). Gateways and sign-ins are the server's own.
+- Per browser (`src/lib/storage.ts`; IndexedDB for the offline copy, `src/model/offline/`): the
+  gateway in use, the last chat on each, folded sections, appearance, sidebar width, dictation
+  choice, drafts, offline copy, notification and mute choices. `GatewayStore.wipe` deletes a
+  gateway's when it's signed out, here or in another browser; add a new per-gateway key there.
+
+## The model
+
+- `AppModel` holds the gateways and the one in use; it makes one `GatewayModel` for that gateway and
+  lets it go on switching. Views get them from `src/model/react.tsx` (`useApp`, `useActiveGateway`,
+  `useThread`…). In development the page also sets `window.usualBot` to the app model.
+- Feature state for the demo goes through `registerDemo` in `src/demo/registry.ts`.
 
 ## Working here
 

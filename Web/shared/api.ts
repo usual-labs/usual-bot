@@ -67,11 +67,34 @@ export interface BrowserSignInFinish {
   url: string
 }
 
-/** Settings every browser shares, per gateway: sidebar sections and pinned chats. */
-export interface SharedSettings {
-  sections?: unknown
-  pinned?: string[]
+/**
+ * The sidebar's arrangement that isn't saved on the Bots themselves. A Bot's own section and pin
+ * live in Hermes (`ui_meta['hermes-bots']`), so the official app sees them too; Hermes keeps no
+ * list of sections, no order of pins and nothing for rooms, so the deployment keeps those here.
+ */
+export interface SharedSidebar {
+  /** The sidebar's sections, in order, including empty ones. */
+  sections?: Array<{ id: string; name: string }>
+  /** Each room's section, by the room's contact ID (`room:<room_id>`). */
+  roomSections?: Record<string, string>
+  /** Pinned rooms, by contact ID. */
+  pinnedRooms?: string[]
+  /** Every pinned chat, Bots and rooms, in the order the user put them. */
+  pinOrder?: string[]
+}
+
+/**
+ * Settings every browser shares, per gateway. A PUT merges its top-level keys into what's kept,
+ * so each part can be saved on its own.
+ */
+export interface SharedSettings extends SharedSidebar {
   [key: string]: unknown
+}
+
+/** Who the gateway says you're signed in as (`GET /api/auth/me`). */
+export interface AccountInfo {
+  displayName?: string
+  email?: string
 }
 
 export interface ApiError {

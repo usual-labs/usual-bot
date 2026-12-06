@@ -9,9 +9,22 @@ import hermesMark from '@artwork/hermes-mark.png'
 /**
  * Sign-in, as the Mac's ConnectView: the gateway's address, then its sign-in. With a password the
  * server signs in by itself. Other providers open the gateway's own page, which ends on a
- * 127.0.0.1 address that doesn't load; pasting that address here finishes the sign-in.
+ * 127.0.0.1 address that doesn't load; pasting that address here finishes the sign-in. `notice`
+ * says why it's asking (a sign-in that ended); `onCancel` goes back to the gateway in use.
  */
-export function ConnectView({ info, onChange, gateway: given }: { info: AppInfo; onChange: () => void; gateway?: GatewaySummary }) {
+export function ConnectView({
+  info,
+  onChange,
+  gateway: given,
+  notice,
+  onCancel
+}: {
+  info: AppInfo
+  onChange: () => void
+  gateway?: GatewaySummary
+  notice?: string | null
+  onCancel?: () => void
+}) {
   const [gateway, setGateway] = useState<GatewaySummary | undefined>(given ?? info.gateways.find((item) => !item.signedIn))
   const [address, setAddress] = useState(info.allowedGateways[0] ?? '')
   const [providers, setProviders] = useState<SignInProvider[] | null>(null)
@@ -49,6 +62,7 @@ export function ConnectView({ info, onChange, gateway: given }: { info: AppInfo;
         <h1 className="mb-1 text-center text-xl font-medium">Usual Bot</h1>
         <p className="mb-8 text-center text-[13px] text-secondary-ink">A messenger for your Hermes Bots.</p>
 
+        {notice && <p className="mb-3 text-center text-[13px] text-danger">{notice}</p>}
         <div className="rounded-card bg-surface p-5 shadow-float">
           {!gateway ? (
             <form
@@ -150,6 +164,13 @@ export function ConnectView({ info, onChange, gateway: given }: { info: AppInfo;
           )}
           {problem && <p className="mt-3 text-[13px] text-danger">{problem}</p>}
         </div>
+        {onCancel && (
+          <div className="mt-3 text-center">
+            <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
+        )}
 
         <p className="mt-8 text-center text-[12px] text-secondary-ink">
           Usual Bot isn’t affiliated with Nous Research. Your sign-in stays on this server and your gateway.

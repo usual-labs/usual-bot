@@ -1,49 +1,73 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { AppInfo } from '@shared/api'
+import { useEffect, useState } from 'react'
 import { api, ApiFailure } from '@/api'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { createDemoApp } from '@/demo'
 import { ConnectView } from '@/features/connect/ConnectView'
 import { Shell } from '@/features/shell/Shell'
+import { AppModel } from '@/model/AppModel'
+import { useModel } from '@/model/observable'
+import { AppProvider } from '@/model/react'
 
 /**
- * Loads what the server knows (gateways, build, update), then shows sign-in until a gateway is
- * signed in, and the app after that. Demo mode (`USUALBOT_DEMO=1`) never connects.
+ * Loads what the server knows (gateways, build, update) into the app model, then shows sign-in
+ * until a gateway is signed in, and the app after that. Demo mode (`USUALBOT_DEMO=1`) never connects.
  */
 export function App() {
-  const [info, setInfo] = useState<AppInfo | null>(null)
+  const [app, setApp] = useState<AppModel | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
-  const reload = useCallback(async () => {
-    try {
-      setInfo(await api.app())
-      setProblem(null)
-    } catch (error) {
-      setProblem(error instanceof ApiFailure ? error.message : 'Can’t reach the Usual Bot server.')
+  useEffect(() => {
+    let made: AppModel | null = null
+    let cancelled = false
+    api.app().then(
+      (info) => {
+        if (cancelled) return
+        made = info.demo ? createDemoApp(info) : new AppModel(info)
+        made.start()
+        // For looking at the model from a headless browser while developing.
+        if (import.meta.env.DEV) (window as { usualBot?: AppModel }).usualBot = made
+        setApp(made)
+      },
+      (error: unknown) => {
+        if (!cancelled) setProblem(error instanceof ApiFailure ? error.message : 'Can’t reach the Usual Bot server.')
+      }
+    )
+    return () => {
+      cancelled = true
+      made?.stop()
     }
   }, [])
 
-  useEffect(() => {
-    void reload()
-  }, [reload])
-
-  let content: React.ReactNode
-  if (!info) {
-    content = (
-      <div className="grid h-full place-items-center text-secondary-ink">
-        {problem ? <p className="max-w-sm text-center">{problem}</p> : null}
-      </div>
-    )
-  } else if (!info.demo && !info.gateways.some((gateway) => gateway.signedIn)) {
-    content = <ConnectView info={info} onChange={reload} />
-  } else {
-    content = <Shell info={info} onChange={reload} />
-  }
-
   return (
     <TooltipProvider delayDuration={500}>
-      {content}
+      {app ? (
+        <AppProvider app={app}>
+          <Screen app={app} />
+        </AppProvider>
+      ) : (
+        <div className="grid h-full place-items-center text-secondary-ink">{problem ? <p className="max-w-sm text-center">{problem}</p> : null}</div>
+      )}
       <Toaster />
     </TooltipProvider>
   )
+}
+
+/** Sign-in while the app asks for it (nothing signed in, Add Gateway, a sign-in that ended), the app otherwise. */
+function Screen({ app }: { app: AppModel }) {
+  useModel(app)
+  const reload = () => void app.reload()
+  const info = { ...app.info, gateways: app.gateways }
+  if (app.showsConnect) {
+    return (
+      <ConnectView
+        key={`${app.connect?.gatewayId ?? 'new'}:${app.connect?.problem ?? ''}`}
+        info={info}
+        onChange={reload}
+        notice={app.connect?.problem ?? null}
+        onCancel={app.returnGatewayId ? () => app.cancelAddingGateway() : undefined}
+      />
+    )
+  }
+  return <Shell info={info} onChange={reload} />
 }

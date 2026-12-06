@@ -1,4 +1,5 @@
 import type {
+  AccountInfo,
   AddGatewayRequest,
   ApiError,
   AppInfo,
@@ -54,7 +55,8 @@ export const api = {
   signOut: (id: string) => call<void>(`/api/gateways/${id}/sign-out`, { method: 'POST' }),
   shared: (id: string) => call<SharedSettings>(`/api/gateways/${id}/shared`),
   saveShared: (id: string, settings: SharedSettings) =>
-    call<void>(`/api/gateways/${id}/shared`, { method: 'PUT', ...json(settings) })
+    call<void>(`/api/gateways/${id}/shared`, { method: 'PUT', ...json(settings) }),
+  account: (id: string) => call<AccountInfo>(`/api/gateways/${id}/account`)
 }
 
 /** The gateway's own HTTP API through our server, which adds the sign-in. `path` starts with /api/. */

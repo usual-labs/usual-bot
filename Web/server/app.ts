@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Hono, type Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import {
+  type AccountInfo,
   type AddGatewayRequest,
   type AppInfo,
   type BrowserSignInFinish,
@@ -147,13 +148,26 @@ export function createApp(store: StateStore) {
   app.get('/api/gateways/:id/shared', async (c) => c.json((await session(c.req.param('id')).saved()).shared ?? {}))
 
   app.put('/api/gateways/:id/shared', async (c) => {
-    const body = await c.req.json<SharedSettings>()
+    const body = await c.req.json<SharedSettings>().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body) || JSON.stringify(body).length > 256_000) {
+      return c.json({ error: 'bad_settings', message: 'Those settings aren’t in a form this server keeps. Reload the page and try again.' }, 400)
+    }
     const id = c.req.param('id')
     await store.update((state) => {
       const gateway = state.gateways.find((item) => item.id === id)
       if (gateway) gateway.shared = { ...gateway.shared, ...body }
     })
     return c.body(null, 204)
+  })
+
+  // Who the gateway says you're signed in as, for Settings › Connection. Its /api/auth/ routes
+  // never pass through the relay, so this one answer is read here. Empty when it doesn't say.
+  app.get('/api/gateways/:id/account', async (c) => {
+    const response = await session(c.req.param('id')).fetch('/api/auth/me')
+    const body = response.ok ? ((await response.json().catch(() => ({}))) as Record<string, unknown>) : {}
+    const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
+    const account: AccountInfo = { displayName: text(body.display_name ?? body.displayName), email: text(body.email) }
+    return c.json(account)
   })
 
   // The gateway's own HTTP API, with the sign-in attached. Only /api/ paths, never its sign-in.

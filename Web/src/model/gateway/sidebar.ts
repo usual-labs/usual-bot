@@ -1,0 +1,46 @@
+/**
+ * Port of HermesKit/Stores/AppModel.swift's `sidebarContacts`.
+ *
+ * Contacts as the sidebar shows them: the roster plus each chat's live activity and unread count.
+ * A chat's newest message stands in for the roster's preview and time when it's newer, so the row
+ * moves as soon as you send and when the reply comes, not at the next roster read.
+ */
+import { steerPreview } from '@/model/chat/gatewayTurn'
+import { isHiddenPreview } from '@/model/chat/sidebarSummary'
+import { type Contact, profileOf } from '@/model/contact'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+
+export function sidebarContacts(model: GatewayModel): Contact[] {
+  const routinesRunning = model.runningRoutineProfiles
+  return model.contacts.map((listed) => {
+    const contact = { ...model.sections.placed(listed) }
+    const thread = model.threads.get(contact.id)
+    const room = thread ? undefined : model.rooms.get(contact.id)
+    if (thread) {
+      contact.activity = thread.activity
+      contact.unreadCount = thread.unreadCount
+      contact.isMarkedUnread = thread.isMarkedUnread
+      const summary = thread.sidebar
+      const line = summary.line
+      const lastActive = contact.lastActive ?? -Infinity
+      if (summary.isExchange && line) {
+        contact.preview = line.text
+        if (line.date !== null && line.date > lastActive) contact.lastActive = line.date
+      } else if (
+        line &&
+        line.date !== null &&
+        (line.date > lastActive || (contact.preview !== undefined && isHiddenPreview(summary, contact.preview)) || contact.preview === steerPreview)
+      ) {
+        contact.preview = line.text
+        contact.lastActive = line.date
+      }
+    } else if (room) {
+      contact.activity = room.activity
+      contact.unreadCount = room.unreadCount
+      contact.preview = room.preview ?? contact.preview
+    }
+    // A routine runs in a session of its own, which no chat here follows.
+    if (contact.kind === 'agent' && contact.activity === 'idle' && routinesRunning.has(profileOf(contact))) contact.activity = 'working'
+    return contact
+  })
+}
