@@ -39,6 +39,9 @@ describe('Return', () => {
 
   it('leaves an input method’s Return to it', () => {
     expect(boxKeyDecision(press('Enter', { isComposing: true }), box, mac)).toEqual({ kind: 'ignore' })
+    // Safari ends the composition before the Return that picks a candidate, which then says 229.
+    expect(boxKeyDecision(press('Enter', { keyCode: 229 }), box, mac)).toEqual({ kind: 'ignore' })
+    expect(replyFieldSubmits(press('Enter', { keyCode: 229 }), false, false, mac)).toBe(false)
   })
 })
 

@@ -16,7 +16,11 @@ export interface KeyPress {
   ctrlKey: boolean
   /** An input method is composing (Japanese, Chinese…): its Return is the method's own. */
   isComposing: boolean
+  /** 229 while an input method has the key, also on the Return that picks a candidate in Safari, which ends the composition first. */
+  keyCode?: number
 }
+
+const composing = (press: KeyPress) => press.isComposing || press.keyCode === 229
 
 export interface BoxKeyState {
   /** Rows in the `/` or `@` menu. */
@@ -51,7 +55,7 @@ function hasCommand(press: KeyPress, apple: boolean): boolean {
 }
 
 export function boxKeyDecision(press: KeyPress, state: BoxKeyState, apple: boolean): KeyDecision {
-  if (press.isComposing) return ignore
+  if (composing(press)) return ignore
   const menu = state.menuCount > 0
   switch (press.key) {
     case 'Enter': {
@@ -84,7 +88,7 @@ export function boxKeyDecision(press: KeyPress, state: BoxKeyState, apple: boole
 
 /** The reply field beside a quote: Return keeps the reply (⌘Return when that's how you send), Shift-Return starts a line. */
 export function replyFieldSubmits(press: KeyPress, commandReturn: boolean, touch: boolean, apple: boolean): boolean {
-  if (press.key !== 'Enter' || press.isComposing || press.shiftKey) return false
+  if (press.key !== 'Enter' || composing(press) || press.shiftKey) return false
   if (touch) return hasCommand(press, apple)
   return !commandReturn || hasCommand(press, apple)
 }

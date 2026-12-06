@@ -352,7 +352,12 @@ export class GatewayModel extends Observable {
     this.visibleContactId = id
     if (id !== null && !this.isDemo) local.set(GatewayStore.lastChatKey(this.id), id)
     const contact = id === null ? null : this.contact(id)
-    if (contact?.kind === 'agent') this.openThread(contact)
+    if (contact?.kind === 'agent') {
+      // Made even while offline: a Bot with no Bot Chat yet is then kept, and opened when the link
+      // comes back (`attachChats`), as the Mac's view makes it on screen.
+      this.thread(contact)
+      this.openThread(contact)
+    }
     this.showVisibleChat()
     if (id !== null) this.events.emit('alertsCleared', id)
     // A room reads its messages with the roster, which comes often while one is on screen.

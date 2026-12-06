@@ -151,6 +151,18 @@ describe('the gateway model', () => {
     expect(model.botEditingUnavailable).toMatch(/offline/)
   })
 
+  it('opens a new Bot’s chat when the link comes back, if you went to it while offline', async () => {
+    const { model, link } = setUp([profile('default'), profile('fresh', { canonical_session: null })])
+    await online(model, link)
+    expect(model.contact('fresh')?.chatId).toBeUndefined()
+    link.set('connecting', null)
+    model.setVisibleContact('fresh')
+    const reads = model.rosterReads
+    link.set('online', null)
+    await vi.waitFor(() => expect(model.rosterReads).toBeGreaterThan(reads))
+    expect(thread(model, 'fresh')?.opens).toBe(1)
+  })
+
   it('tells the plugin a chat opened in this app', async () => {
     const { model, link, http } = setUp()
     await online(model, link)
