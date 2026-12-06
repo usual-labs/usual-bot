@@ -261,6 +261,17 @@ describe('PushDevice', () => {
     expect(device.status).toBe('connected')
   })
 
+  it('takes this browser off when turned off right after signing up, before the plugin is read again', async () => {
+    const { server, platform, device } = await setUp()
+    await device.refresh()
+    // The plugin's list, read before this browser signed up, doesn't have it.
+    server.sent.length = 0
+    await device.turnOff()
+    expect(device.status).toBe('off')
+    expect(server.sent.map((call) => call.key)).toEqual([`DELETE ${base}/devices/${device.deviceId}`])
+    expect(platform.calls.at(-1)).toBe('unsubscribe gw')
+  })
+
   it('signs up again when the test finds the gateway forgot this browser', async () => {
     const { server, device } = await setUp('0.17.0', {
       [`POST ${base}/test`]: () => {

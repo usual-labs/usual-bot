@@ -101,12 +101,16 @@ async function onPush(event) {
         return shown && shown.chat === payload.chat && (!gateway || shown.gateway === gateway)
       })
     : null
-  if (reading) {
-    reading.postMessage({ type: 'usualbot:push', gateway, chat: payload.chat })
-    return
-  }
   const state = await readState()
   const { title, options } = notificationFor(payload, gateway, state.names)
+  if (reading) {
+    reading.postMessage({ type: 'usualbot:push', gateway, chat: payload.chat })
+    // Safari ends a subscription after three pushes that show nothing: this one shows, silent, and goes at once.
+    const tag = options.tag || 'usualbot-reading'
+    await self.registration.showNotification(title, { ...options, tag, renotify: false, silent: true })
+    for (const shown of await self.registration.getNotifications({ tag })) shown.close()
+    return
+  }
   await self.registration.showNotification(title, options)
   if (payload.kind === 'message' && !payload.interim && !windows.some((client) => client.visibilityState === 'visible')) await bumpBadge(state)
   // Open pages look again at which gateways have news (the switcher's dot).

@@ -72,6 +72,17 @@ def heard(device_ids: list[str], devices: dict[str, dict], in_use: set[str]) -> 
     ]
 
 
+def forgotten(changes: dict, known: dict | None) -> bool:
+    """A browser's update for a device this gateway doesn't have: the service worker renewing a
+    subscription (no `gateway`), or the page saving a choice (`always`, a browser's own). Only the
+    page has the browser's name and choices, so it's told to sign up again instead (404)."""
+    if known is not None:
+        return False
+    if "subscription" in changes:
+        return "gateway" not in changes
+    return ALWAYS in changes
+
+
 def check(subscription: dict) -> str | None:
     """What's wrong with a browser's push subscription, said for the person, or None."""
     endpoint = subscription.get("endpoint") or ""

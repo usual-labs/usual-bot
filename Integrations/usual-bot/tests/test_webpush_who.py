@@ -244,5 +244,26 @@ class PushServiceAnswerTests(unittest.TestCase):
         self.assertIn("web", store.devices())
 
 
+
+class ForgottenBrowserTests(unittest.TestCase):
+    """Only the page has a browser's name and choices, so only it brings back a browser this gateway
+    forgot; the service worker's renewal and a choice saved meanwhile are told to sign up again."""
+
+    SUBSCRIPTION = {"endpoint": "https://push.example.com/send/abc", "keys": {"p256dh": "P", "auth": "A"}}
+
+    def test_the_page_signs_a_new_browser_up(self):
+        self.assertFalse(webpush.forgotten({"subscription": self.SUBSCRIPTION, "gateway": "gw"}, None))
+
+    def test_the_workers_renewal_doesnt_bring_back_a_forgotten_browser(self):
+        self.assertTrue(webpush.forgotten({"subscription": self.SUBSCRIPTION}, None))
+        self.assertFalse(webpush.forgotten({"subscription": self.SUBSCRIPTION}, {"platform": "web"}))
+
+    def test_choices_for_a_forgotten_browser_ask_for_the_page(self):
+        self.assertTrue(webpush.forgotten({"previews": False, "always": False}, None))
+        self.assertFalse(webpush.forgotten({"previews": False, "always": False}, {"platform": "web"}))
+
+    def test_a_mac_or_iphone_is_left_to_the_relay_rules(self):
+        self.assertFalse(webpush.forgotten({"relay": "https://push.example.com", "previews": True}, None))
+
 if __name__ == "__main__":
     unittest.main()

@@ -47,7 +47,7 @@ interface WorkerAPI {
 }
 
 function worker({ scope = 'https://bot.example.com/push/gw/device-1/', windows = [] as FakeWindow[], state = { badge: 0, names: { gw: 'Work' } } } = {}) {
-  const shown: Array<{ title: string; options: Record<string, unknown> }> = []
+  const shown: Array<{ title: string; options: Record<string, unknown>; closed?: boolean }> = []
   const opened: string[] = []
   const badges: number[] = []
   const fetched: Array<{ url: string; init?: RequestInit }> = []
@@ -75,6 +75,8 @@ function worker({ scope = 'https://bot.example.com/push/gw/device-1/', windows =
     registration: {
       scope,
       showNotification: async (title: string, options: Record<string, unknown>) => void shown.push({ title, options }),
+      getNotifications: async ({ tag }: { tag?: string } = {}) =>
+        shown.filter((item) => !item.closed && (tag === undefined || item.options.tag === tag)).map((item) => ({ close: () => void (item.closed = true) })),
       pushManager: {
         subscribe: async (options: unknown) => {
           subscribedWith.push(options)
@@ -149,7 +151,9 @@ describe('onPush', () => {
     const reading = window('https://bot.example.com/g/gw/c/forge', { focused: true, visibilityState: 'visible' })
     const { api, shown } = worker({ windows: [reading] })
     await api.onPush(push({ title: 'Forge', body: 'Done.', chat: 'forge', kind: 'message' }))
-    expect(shown).toEqual([])
+    // Safari ends a subscription after three pushes that show nothing: one shows, silent, and goes at once.
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toMatchObject({ closed: true, options: { silent: true } })
     expect(reading.messages).toEqual([{ type: 'usualbot:push', gateway: 'gw', chat: 'forge' }])
   })
 

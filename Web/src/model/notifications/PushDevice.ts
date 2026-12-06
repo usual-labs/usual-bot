@@ -86,6 +86,8 @@ export class PushDevice extends Observable {
   private refreshAgain = false
   /** The device ID last taken off the gateway, so a second look before the plugin is read again doesn't send it twice. */
   private removedId: string | null = null
+  /** The device ID this page signed up, which the plugin's list, read before, doesn't have yet. */
+  private addedId: string | null = null
   /** The choices last sent, so a change to another gateway's mutes doesn't send these again. */
   private sentChoices: string | null = null
 
@@ -156,7 +158,8 @@ export class PushDevice extends Observable {
     if (!this.choices.notifies(this.gatewayId)) {
       // Turned off here: a device the gateway still has (a failed removal) goes now.
       const known = this.choices.knownDeviceId(this.gatewayId)
-      const listed = known !== null && known !== this.removedId && plugin.settings?.devices.some((device) => device.id === known)
+      const listed =
+        known !== null && known !== this.removedId && (known === this.addedId || plugin.settings?.devices.some((device) => device.id === known) === true)
       this.set(listed ? 'checking' : 'off')
       if (listed) await this.remove()
       return this.set('off')
@@ -217,6 +220,7 @@ export class PushDevice extends Observable {
       this.saved = saved ?? null
       this.sentChoices = JSON.stringify(choices)
       this.removedId = null
+      this.addedId = this.deviceId
       this.signedUpAt = Date.now()
       this.set('connected')
     } catch (error) {
@@ -286,7 +290,10 @@ export class PushDevice extends Observable {
       () => true,
       () => false
     )
-    if (removed) this.removedId = known
+    if (removed) {
+      this.removedId = known
+      this.addedId = null
+    }
     this.saved = null
     this.sentChoices = null
     await this.platform.unsubscribe(this.gatewayId).catch(() => undefined)

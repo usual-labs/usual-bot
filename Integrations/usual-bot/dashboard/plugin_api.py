@@ -109,6 +109,8 @@ _RELAYED = ("relay", "send_key", "seal_key")
 def put_device(device_id: str, new: Device) -> dict:
     changes = new.model_dump(exclude_none=True)
     known = store.devices().get(device_id)
+    if webpush.forgotten(changes, known):
+        raise HTTPException(status_code=404, detail="This browser isn’t signed up here any more. Open Usual Bot to sign it up again.")
     if "subscription" in changes or (known is not None and webpush.is_web(known)):
         return _put_browser(device_id, changes, known)
     if known is None and not all(changes.get(key) for key in _RELAYED):
