@@ -1,0 +1,42 @@
+# Usual Bot for the web, reachable only on your tailnet, over https, at
+# https://usual-bot.<your-tailnet>.ts.net. Whoever can open the page controls your gateways, so keep
+# it on the tailnet unless you put your own login in front (docs/guides/web.md).
+#
+#   TS_AUTHKEY=tskey-auth-… docker compose up -d
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    hostname: usual-bot
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY to a Tailscale auth key}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      # Kernel networking, so the app can dial 100.x addresses on the tailnet.
+      TS_USERSPACE: "false"
+      TS_ACCEPT_DNS: "true"
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+
+  usual-bot:
+    image: ghcr.io/usual-labs/usual-bot-web:latest
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+    environment:
+      HOST: 127.0.0.1
+      # Optional: allow only these gateway addresses to be added.
+      # USUALBOT_ALLOWED_GATEWAYS: http://100.101.102.103:9119
+    volumes:
+      # Holds your gateway sign-ins: treat it like a password store.
+      - usual-bot-data:/data
+    restart: unless-stopped
+
+volumes:
+  tailscale-state:
+  usual-bot-data:
