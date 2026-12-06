@@ -285,6 +285,54 @@ struct ConversationScrollTests {
         #expect(!state.isAwayFromEnd)
     }
 
+    @Test func thePillCountsMessagesFromOthersThatCameWhileYouReadAbove() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        state.received(.init(load: 1, count: 4))
+        // Following the end, what arrives is in sight.
+        state.received(.init(load: 1, count: 5))
+        #expect(state.newMessagesBelow == 0)
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 1_500))
+        _ = state.scrollingByHand(false)
+        state.received(.init(load: 1, count: 6))
+        state.received(.init(load: 1, count: 7))
+        #expect(state.newMessagesBelow == 2)
+        #expect(state.chrome.newMessagesBelow == 2)
+        // A reload holds other messages: none of them is news.
+        state.leaveEnd(atReload: 2)
+        state.received(.init(load: 2, count: 30))
+        #expect(state.newMessagesBelow == 2)
+        state.received(.init(load: 2, count: 31))
+        #expect(state.newMessagesBelow == 1)
+        // Back at the end, they've been seen; the next one away counts from there.
+        _ = state.jumpToEnd()
+        #expect(state.newMessagesBelow == 0)
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 1_500))
+        _ = state.scrollingByHand(false)
+        state.received(.init(load: 2, count: 32))
+        #expect(state.newMessagesBelow == 1)
+    }
+
+    @Test func dismissingThePillKeepsTheReaderWhereTheyAre() {
+        var state = ConversationScrollState()
+        state.received(.init(load: 0, count: 3))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 1_500))
+        _ = state.scrollingByHand(false)
+        state.arrived(atReload: 0)
+        state.arrived(atReload: 0)
+        state.received(.init(load: 0, count: 5))
+        #expect(state.newMessagesBelow == 2)
+        state.dismissNew()
+        #expect(state.newMessagesBelow == 0)
+        #expect(!state.hasNewBelow)
+        #expect(state.isAwayFromEnd)
+        state.received(.init(load: 0, count: 6))
+        #expect(state.newMessagesBelow == 1)
+    }
+
     @Test func scrollingThroughTheMiddleLeavesWhatTheChatDrawsAlone() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
@@ -399,11 +447,11 @@ struct KeptSpaceTests {
 
     @Test func aReloadOrAnUndoLetsTheSpaceGo() {
         var state = ConversationScrollState()
-        _ = state.sent(SentMessages(load: 1, count: 3))
+        _ = state.sent(MessageCount(load: 1, count: 3))
         let start = state.releases
-        _ = state.sent(SentMessages(load: 1, count: 4))
+        _ = state.sent(MessageCount(load: 1, count: 4))
         #expect(state.releases == start)
-        _ = state.sent(SentMessages(load: 1, count: 3))
+        _ = state.sent(MessageCount(load: 1, count: 3))
         #expect(state.releases == start + 1)
         _ = state.reload(2)
         #expect(state.releases == start + 2)
