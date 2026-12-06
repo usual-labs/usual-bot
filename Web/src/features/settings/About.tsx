@@ -82,7 +82,7 @@ const parts: Array<[string, string]> = [
   ['Lucide icons', 'ISC'],
   ['cmdk', 'MIT'],
   ['Sonner', 'MIT'],
-  ['Streamdown and its code and math plugins', 'Apache-2.0'],
+  ['Streamdown and its math plugin', 'Apache-2.0'],
   ['Shiki', 'MIT'],
   ['KaTeX', 'MIT'],
   ['use-stick-to-bottom', 'MIT'],
@@ -91,7 +91,7 @@ const parts: Array<[string, string]> = [
   ['xterm.js', 'MIT'],
   ['noVNC', 'MPL-2.0'],
   ['idb', 'ISC'],
-  ['Hono (the server)', 'MIT']
+  ['Hono and ws (the server)', 'MIT']
 ]
 
 function LicencesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
