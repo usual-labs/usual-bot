@@ -137,6 +137,10 @@ public final class ChatThread {
     var sentDirectly: Set<String> = []
     /// Queued messages taken back, or on their way back: the gateway's lists may still have them.
     var takenBack: Set<String> = []
+    /// What was written while this chat couldn't be sent to (`ChatThread+Outbox.swift`); set by the app.
+    @ObservationIgnored var outbox: Outbox?
+    /// Messages from the outbox are being sent, one at a time.
+    @ObservationIgnored var isSendingOutbox = false
 
     /// Goes up each time a turn ends, when an inline widget reads its page again: its agent may
     /// have rewritten it (`ChatThread+Widgets.swift`).
@@ -573,6 +577,7 @@ public final class ChatThread {
         if event.type == "message.complete", event.payload["status"] != nil || event.payload["outcome"] != "cancelled" {
             widgetTurnRunning = false
             turnsEnded += 1
+            sendOutboxSoon()
         }
         if event.type == "message.start" { isCheckingGoal = false }
         if event.type == "message.complete" {
@@ -628,6 +633,20 @@ public final class ChatThread {
     /// Sends a message. While the agent works, the message steers the running turn instead.
     public func send(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Away from the gateway, or behind messages still waiting to go: it waits its turn. An
+        // answer to a question the agent is asking now doesn't.
+        if canHold, questionTheBoxAnswers == nil, !text.isEmpty, !text.hasPrefix("/") { return hold(text) }
+        sendAtOnce(text)
+    }
+
+    /// For what you asked to go now (Send Now, a replaced message): past any messages written
+    /// offline that still wait, unless the chat is out of reach.
+    func sendPastOutbox(_ text: String) {
+        guard isAttached else { return send(text) }
+        sendAtOnce(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private func sendAtOnce(_ text: String) {
         if canSend, let notice = Self.leftOutNotice(for: text) {
             state.addNotice(notice)
             return

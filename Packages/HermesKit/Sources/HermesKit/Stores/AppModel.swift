@@ -186,6 +186,8 @@ public final class AppModel {
     @ObservationIgnored public let sections: SidebarSections
     /// What's typed and not sent in each chat and room, on this device only.
     @ObservationIgnored public let drafts: Drafts
+    /// What was written while the gateway couldn't be reached, and goes out once it can again.
+    @ObservationIgnored public let outbox: Outbox
     /// What you shared from other apps, waiting for you to choose a chat for it.
     @ObservationIgnored public let shared: SharedInbox
     /// How far each Bot Chat was read, shared with your other devices through the gateway.
@@ -209,8 +211,8 @@ public final class AppModel {
     public convenience init() {
         self.init(
             tokenStore: KeychainTokenStore.forApp(), http: URLSession.shared, defaults: .standard,
-            cache: OfflineCache(), draftsDirectory: Drafts.deviceDirectory, share: .appGroup(),
-            selectionDefaults: .standard)
+            cache: OfflineCache(), draftsDirectory: Drafts.deviceDirectory,
+            outboxDirectory: Outbox.deviceDirectory, share: .appGroup(), selectionDefaults: .standard)
     }
 
     /// Sends all gateway traffic, requests and the socket alike, through the session `session`
@@ -218,14 +220,16 @@ public final class AppModel {
     public convenience init(session: @escaping @Sendable () async throws -> URLSession) {
         self.init(
             tokenStore: KeychainTokenStore.forApp(), http: SessionTransport(session: session), defaults: .standard,
-            cache: OfflineCache(), draftsDirectory: Drafts.deviceDirectory, share: .appGroup(),
+            cache: OfflineCache(), draftsDirectory: Drafts.deviceDirectory,
+            outboxDirectory: Outbox.deviceDirectory, share: .appGroup(),
             selectionDefaults: .standard, makeSocket: { URLSessionWebSocket(url: $0, session: try await session()) },
             makeScreenSocket: { URLSessionScreenSocket(url: $0, session: try await session()) })
     }
 
     init(
         tokenStore: any TokenStore, http: any HTTPTransport, defaults: UserDefaults, cache: OfflineCache,
-        draftsDirectory: URL? = nil, share: ShareContainer? = nil, selectionDefaults: UserDefaults? = nil,
+        draftsDirectory: URL? = nil, outboxDirectory: URL? = nil, share: ShareContainer? = nil,
+        selectionDefaults: UserDefaults? = nil,
         makeSocket: @escaping GatewayConnector.SocketFactory = { URLSessionWebSocket(url: $0) },
         makeScreenSocket: @escaping ScreenSocketFactory = { URLSessionScreenSocket(url: $0) }
     ) {
@@ -240,6 +244,7 @@ public final class AppModel {
         self.makeSocket = makeSocket
         sections = SidebarSections(defaults: defaults)
         drafts = Drafts(directory: draftsDirectory)
+        outbox = Outbox(directory: outboxDirectory)
         shared = SharedInbox(container: share)
         let active = list.activeAddress
         gatewayInput = active?.baseURL.absoluteString ?? ""
@@ -357,7 +362,10 @@ public final class AppModel {
             self.contacts = contacts
             self.threads = threads
             self.rooms = rooms
-            for (id, thread) in threads { wireAlerts(of: thread, id: id) }
+            for (id, thread) in threads {
+                thread.outbox = outbox
+                wireAlerts(of: thread, id: id)
+            }
             for (id, room) in rooms { wireAlerts(of: room, id: id) }
             routineLists = routines
             skillLists = skills
@@ -378,6 +386,7 @@ public final class AppModel {
         sections.load(for: auth.gateway)
         sections.reconcile(contacts)
         drafts.load(for: auth.gateway)
+        outbox.load(for: auth.gateway)
         connect(auth)
     }
 
@@ -557,6 +566,7 @@ public final class AppModel {
     func makeThread(_ id: Contact.ID, cached: CachedThread?) -> ChatThread {
         let thread = ChatThread(contactID: id, cached: cached, channel: { [weak self] in self?.channel })
         thread.isVisible = isShown(id)
+        thread.outbox = outbox
         wireAlerts(of: thread, id: id)
         thread.storedAnswer = { [weak self] taskID in await self?.storedAnswer(taskID: taskID, profile: id) }
         thread.gateway = { [weak self] in self?.auth?.gateway }
@@ -882,5 +892,7 @@ public final class AppModel {
         sections.reconcile(contacts)
         rosterReads += 1
         lastRosterRead = .now
+        // A chat's waiting message the gateway couldn't take a moment ago gets another try.
+        for thread in threads.values { thread.sendOutboxSoon() }
     }
 }

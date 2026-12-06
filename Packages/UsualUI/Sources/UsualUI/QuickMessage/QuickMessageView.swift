@@ -286,10 +286,11 @@ public struct QuickMessageView: View {
         if let room = model.room(for: contact) {
             return QuickSend.readiness(
                 canSend: room.canSend, link: model.link, failure: room.phase.failure,
-                roomServiceStopped: !room.driverRunning)
+                roomServiceStopped: !room.driverRunning, isHeldUp: room.isHeldUp)
         }
         let thread = model.thread(for: contact)
-        return QuickSend.readiness(canSend: thread.canSend, link: model.link, failure: thread.phase.failure)
+        return QuickSend.readiness(
+            canSend: thread.canSend, link: model.link, failure: thread.phase.failure, isHeldUp: thread.isHeldUp)
     }
 
     private var queuedContact: Contact? {

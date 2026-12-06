@@ -104,6 +104,7 @@ extension AppModel {
         sections.load(for: gateway)
         sections.reconcile(contacts)
         drafts.load(for: gateway)
+        outbox.load(for: gateway)
         let store = tokenStore
         signInTask = Task {
             let tokens = await Task.detached { try? store.load(for: gateway) }.value
@@ -118,7 +119,8 @@ extension AppModel {
     func signInEnded(on gateway: GatewayAddress) {
         let other = gateways.first { $0.address != gateway }
         alertsCleared?(nil)
-        leave(forgetting: true)
+        // What you wrote while offline stays for when you've signed in again.
+        leave(forgetting: true, keepingOutbox: true)
         gateways.removeAll { $0.address == gateway }
         gatewayList.save(gateways)
         gatewayList.activeAddress = other?.address
@@ -142,7 +144,8 @@ extension AppModel {
 
     /// Lets go of the gateway in use: disconnects and empties what's shown. `forgetting` also
     /// deletes what this device kept for it and signs out; otherwise it's saved for coming back.
-    func leave(forgetting: Bool) {
+    /// `keepingOutbox`: messages waiting to be sent stay, for a sign-in that ended on its own.
+    func leave(forgetting: Bool, keepingOutbox: Bool = false) {
         linkTask?.cancel()
         linkTask = nil
         signInTask?.cancel()
@@ -180,10 +183,12 @@ extension AppModel {
         if forgetting {
             sections.clear()
             drafts.clear()
+            if keepingOutbox { outbox.unload() } else { outbox.clear() }
             shared.clear()
         } else {
             sections.unload()
             drafts.unload()
+            outbox.unload()
         }
         push.clear()
         usage.clear()

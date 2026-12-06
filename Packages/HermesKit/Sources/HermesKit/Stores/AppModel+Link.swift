@@ -62,6 +62,24 @@ extension AppModel {
         /// network shows without one.
         public func showDemoLinkDown(hasNetwork: Bool) {
             showsDemoLink = true
+            // Chats and rooms are out of reach, so what you write in them waits (`Outbox`).
+            for thread in threads.values { thread.detach() }
+            for room in rooms.values { room.outbox = outbox }
+            // As if written a few minutes ago, and a while ago, with the link already down.
+            let now = Date.now
+            for id in threads.keys.contains("forge") ? ["forge"] : [] {
+                outbox.append(
+                    OutboxMessage(text: "Can you run the nightly build again?", written: now.addingTimeInterval(-240)),
+                    to: id)
+                outbox.append(
+                    OutboxMessage(text: "And post the summary in the team room", written: now.addingTimeInterval(-90)),
+                    to: id)
+            }
+            if let room = rooms.keys.sorted().first {
+                outbox.append(
+                    OutboxMessage(text: "@forge are the invoices ready?", written: now.addingTimeInterval(-3 * 86400)),
+                    to: room)
+            }
             link = .offline(GatewayError.timedOut.localizedDescription)
             offlineSince = .now.addingTimeInterval(-60)
             self.hasNetwork = hasNetwork

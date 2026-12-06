@@ -81,7 +81,8 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   the back of the queue anyway and can lose a race with the turn starting.
 - **A queued message is retried under its own ID.** The gateway answers a second `prompt.submit`
   with the same `submission_id` and text with the first one's receipt, so a message it couldn't
-  confirm is held and sent again without doubling. One taken back with `prompt.cancel` gets a new
+  confirm is held and sent again without doubling. A message written offline is sent the same way
+  (`Outbox`, `decisions.md`). One taken back with `prompt.cancel` gets a new
   ID, because the old one answers `cancelled` for good.
 - **A goal is read with `session.control.read` on every attach**, because the attach snapshot
   doesn't carry it, and followed with `session.control.update`. The judge runs before
