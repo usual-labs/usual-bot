@@ -7,7 +7,9 @@ import { isIP } from 'node:net'
 export function normalizeAddress(input: string): string {
   const raw = input.trim().replace(/\/+$/, '')
   if (!raw) throw new Error('Enter the gateway’s address.')
-  const url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `http://${raw}`)
+  // Without a scheme, private and tailnet addresses get http and the rest https, as on the Mac.
+  let url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `http://${raw}`)
+  if (!/^[a-z]+:\/\//i.test(raw) && !isPrivateHost(url.hostname)) url = new URL(`https://${raw}`)
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Use an http or https address.')
   if (url.username || url.password || url.search || url.hash || (url.pathname && url.pathname !== '/')) {
     throw new Error('Enter only the gateway’s address and port, like http://100.101.102.103:9119.')
