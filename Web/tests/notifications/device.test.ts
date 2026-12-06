@@ -110,6 +110,19 @@ describe('NotificationChoices', () => {
 })
 
 describe('PushDevice', () => {
+  it('counts on push only when the plugin would push here: in use, no Mac or iPhone, or Always', async () => {
+    const { server, plugin, choices, device } = await setUp()
+    await device.refresh()
+    expect(device.pushesNow(false)).toBe(true)
+    server.devices.push({ id: 'iphone', platform: 'ios' })
+    await plugin.refresh(server.http)
+    expect(device.pushesNow(true)).toBe(true)
+    // An open tab you aren't using: the plugin pushes to the iPhone only, so the page alerts itself.
+    expect(device.pushesNow(false)).toBe(false)
+    choices.set('always', true)
+    expect(device.pushesNow(false)).toBe(true)
+  })
+
   it('signs this browser up with its subscription, name, gateway and choices', async () => {
     const { server, choices, platform, device } = await setUp()
     choices.setMuted('gw', 'forge', true)

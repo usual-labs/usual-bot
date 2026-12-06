@@ -110,6 +110,17 @@ export class PushDevice extends Observable {
     return this.status === 'connected'
   }
 
+  /**
+   * Whether the plugin pushes a message to this browser now (`webpush.heard`): while you're using
+   * it, when no Mac or iPhone is signed up, or when it hears always. Otherwise the page alerts by
+   * itself, or a tab left open while you use your phone would hear nothing.
+   */
+  pushesNow(inUse: boolean): boolean {
+    if (!this.isActive) return false
+    if (inUse || this.choices.get('always')) return true
+    return !(this.plugin.settings?.devices ?? []).some((device) => device.platform !== 'web')
+  }
+
   /** Where the plugin answers: `usual-bot`'s routes (an old `usual-push` has no Web Push). */
   private get path(): string {
     return this.plugin.path

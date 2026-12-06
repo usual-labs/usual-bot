@@ -220,7 +220,10 @@ export class NotificationCenter extends Observable {
       wanted: this.choices.isWanted(alert.kind),
       notifies: this.choices.notifies(gatewayId),
       muted: this.choices.muted(gatewayId).has(contact.id),
-      pushActive: this.device?.gatewayId === gatewayId && this.device.isActive && !this.device.isDemo,
+      pushActive:
+        this.device?.gatewayId === gatewayId &&
+        !this.device.isDemo &&
+        this.device.pushesNow(presenceOf({ visible: null, focused: this.model?.isFocused ?? false, idleSeconds: idleSeconds() }).active),
       pageVisible: typeof document === 'undefined' || document.visibilityState === 'visible',
       canNotify: this.platform.permission() === 'granted'
     })

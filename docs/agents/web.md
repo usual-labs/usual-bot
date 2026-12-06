@@ -76,9 +76,11 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
   the last minute): `client.activity` to Hermes, which its own notifications read, and the plugin's
   `PUT /presence`, which is all the plugin reads. On `pagehide` it's a `keepalive` fetch, since
   `sendBeacon` can't PUT.
-- **The page's own alerts** follow the Mac's: once the gateway pushes to this browser, they cover
+- **The page's own alerts** follow the Mac's: while the gateway pushes to this browser, they cover
   only background tasks and goals; without push, a toast while the tab shows and the browser's
-  notification while it's hidden. Muting is per browser and covers rooms too. The tab's title
+  notification while it's hidden. With a Mac or iPhone signed up and Always off, the plugin pushes
+  to a browser only while it's in use, so an open tab you aren't using alerts by itself
+  (`PushDevice.pushesNow`). Muting is per browser and covers rooms too. The tab's title
   carries the unread count and a Bot that needs you; an installed app also gets the icon badge.
 - **Starting offline:** `sw.js` keeps the page and its build files, and the page keeps the
   server's last list of gateways, so a page opened while the server is down shows the offline copy.
