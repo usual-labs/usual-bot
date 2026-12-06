@@ -14,13 +14,14 @@ struct ChatThreadTests {
     ]
 
     /// Opens a thread against a scripted gateway; `resume` is the `session.resume` result.
-    private func openThread(resume: JSONValue, cached: CachedThread? = nil, visible: Bool = false)
-        async throws -> (ChatThread, ScriptedGateway)
-    {
+    private func openThread(
+        resume: JSONValue, cached: CachedThread? = nil, visible: Bool = false, wasRead: (() -> Void)? = nil
+    ) async throws -> (ChatThread, ScriptedGateway) {
         let gateway = ScriptedGateway()
         let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "hermes", cached: cached, channel: { channel })
+        thread.wasRead = wasRead
         thread.isVisible = visible
         thread.open(knownID: "stored-1", dialect: .legacy)
         _ = try await gateway.answer(0, method: "session.resume", result: resume)
@@ -129,6 +130,22 @@ struct ChatThreadTests {
             "messages": .array([["role": "assistant", "text": "Hi", "timestamp": 1_200]]),
         ])
         #expect(thread.unreadCount == 0)
+    }
+
+    @Test func firstSightOffScreenIsntReadOnTheGateway() async throws {
+        // A new device keeps every Bot's chat attached: telling the gateway would clear what's
+        // unread on your other devices for chats nobody looked at.
+        final class Reads { var count = 0 }
+        let reads = Reads()
+        let (thread, _) = try await openThread(
+            resume: [
+                "session_id": "live-1", "running": false,
+                "messages": .array([["role": "assistant", "text": "Hi", "timestamp": 1_200]]),
+            ], wasRead: { reads.count += 1 })
+        #expect(thread.lastViewed != nil)
+        #expect(reads.count == 0)
+        thread.isVisible = true
+        #expect(reads.count == 1)
     }
 
     /// Shaped like the clarify requests a real gateway sent (one question, two choices).

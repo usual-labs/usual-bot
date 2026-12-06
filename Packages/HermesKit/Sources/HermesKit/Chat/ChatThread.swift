@@ -425,8 +425,10 @@ public final class ChatThread {
                 announceReply(in: news)
             }
         } else {
-            // First time this device sees the chat: nothing is new yet.
-            markViewed()
+            // First time this device sees the chat: nothing is new here yet. Nobody looked at it, so
+            // the gateway isn't told it was read: that would clear it on your other devices.
+            lastViewed = Date()
+            unreadCount = 0
         }
         phase = .ready
         // What came while the chat attached, after its snapshot: a reply can end then. Without the

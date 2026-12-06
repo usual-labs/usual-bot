@@ -1,0 +1,9 @@
+**/node_modules
+**/.build
+**/DerivedData
+Web/dist
+Web/dist-server
+Web/data
+Web/test-results
+Web/playwright-report
+.git

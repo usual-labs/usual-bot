@@ -1,0 +1,131 @@
+/**
+ * The shell in demo mode: the Work gateway's Bots in the sidebar, a chat by click and by address,
+ * the other gateway, dark mode, ⌘K and the shortcut sheet, and the phone's list and Back.
+ */
+import { expect, type Page, test } from '@playwright/test'
+
+const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Chats' })
+const row = (page: Page, name: string) => sidebar(page).getByRole('button', { name: new RegExp(`^${name}\\b`) }).first()
+// Chromium on Linux and Windows takes Ctrl where a Mac takes ⌘.
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+
+test.describe('wide page', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('lists the Work gateway’s Bots and opens a chat', async ({ page }) => {
+    await page.goto('/')
+    await expect(row(page, 'Forge')).toBeVisible()
+    for (const name of ['Atlas', 'Scribe', 'Ops', 'Tutor', 'Ledger', 'Launch crew']) await expect(row(page, name)).toBeVisible()
+    // Hidden Bots stay out of the list.
+    await expect(row(page, 'Courier')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Product' })).toBeVisible()
+
+    await row(page, 'Ops').click()
+    await expect(page).toHaveURL(/\/g\/demo-work\/c\/ops$/)
+    await expect(page.getByRole('main', { name: 'Ops' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Ops' })).toBeVisible()
+
+    // The name opens the profile beside the chat, and the address keeps it.
+    await page.getByRole('main', { name: 'Ops' }).getByRole('button', { name: 'Ops', exact: true }).click()
+    await expect(page).toHaveURL(/\/c\/ops\/profile$/)
+    await expect(page.getByRole('complementary', { name: 'Ops’s Profile' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('complementary', { name: 'Ops’s Profile' })).toBeVisible()
+    await page.getByRole('button', { name: 'Close Profile' }).click()
+    await expect(page).toHaveURL(/\/c\/ops$/)
+
+    // A room opens at its own address.
+    await row(page, 'Launch crew').click()
+    await expect(page).toHaveURL(/\/g\/demo-work\/r\/launch$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/c\/ops$/)
+  })
+
+  test('switches to the Home gateway and back', async ({ page }) => {
+    await page.goto('/g/demo-work')
+    await expect(row(page, 'Forge')).toBeVisible()
+    await page.getByRole('button', { name: /^Gateway Work/ }).click()
+    await page.getByRole('menuitem', { name: /Home/ }).click()
+    await expect(page).toHaveURL(/\/g\/demo-home/)
+    await expect(row(page, 'Pantry')).toBeVisible()
+    await expect(row(page, 'Forge')).toHaveCount(0)
+    await page.goBack()
+    await expect(row(page, 'Forge')).toBeVisible()
+  })
+
+  test('turns dark, and finds things with ⌘K and the shortcut sheet', async ({ page }) => {
+    await page.goto('/g/demo-work/c/forge')
+    await expect(row(page, 'Forge')).toBeVisible()
+
+    await page.keyboard.press(`${mod}+k`)
+    const palette = page.getByRole('dialog', { name: 'Search' })
+    await expect(palette).toBeVisible()
+    await page.keyboard.type('dark')
+    await palette.getByRole('option', { name: /Theme: Dark/ }).click()
+    await expect(palette).toBeHidden()
+    await expect(page.locator('html')).toHaveClass(/dark/)
+
+    // Chats come newest first: Launch crew's last message is Scribe's, so it matches too. Messages follow.
+    await page.keyboard.press(`${mod}+k`)
+    await page.keyboard.type('scri')
+    await expect(palette.getByRole('group', { name: 'Chats' }).getByRole('option')).toHaveCount(2)
+    await expect(palette.getByRole('group', { name: 'Messages' })).toBeVisible()
+    await palette.getByRole('group', { name: 'Chats' }).getByRole('option', { name: /^Scribe/ }).click()
+    await expect(page).toHaveURL(/\/c\/scribe$/)
+
+    await page.locator('body').click({ position: { x: 640, y: 400 } })
+    await page.keyboard.press('Shift+?')
+    const sheet = page.getByRole('dialog', { name: 'Keyboard Shortcuts' })
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByText('Previous chat')).toBeVisible()
+    await sheet.getByRole('button', { name: 'Done' }).click()
+    await expect(sheet).toBeHidden()
+
+    // Back to light for the next run's screenshots.
+    await page.keyboard.press(`${mod}+k`)
+    await page.keyboard.type('theme: light')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('html')).not.toHaveClass(/dark/)
+  })
+
+  test('collapses the sidebar to the rail, and goes from chat to chat by key', async ({ page }) => {
+    const appKey = mod === 'Meta' ? 'Control+Meta' : 'Control+Alt'
+    await page.goto('/g/demo-work/c/forge')
+    await expect(row(page, 'Forge')).toBeVisible()
+    await page.keyboard.press(`${appKey}+s`)
+    await expect(sidebar(page)).toHaveCSS('width', '88px')
+    // Pinned first, then each section in order: Atlas, Scribe, Forge, Ops…
+    await page.keyboard.press('Alt+ArrowDown')
+    await expect(page).toHaveURL(/\/c\/ops$/)
+    await page.keyboard.press('Alt+Digit1')
+    await expect(page).toHaveURL(/\/c\/atlas$/)
+    await page.keyboard.press('Alt+ArrowUp')
+    await expect(page).toHaveURL(/\/c\/tutor$/)
+    await page.keyboard.press(`${appKey}+s`)
+    await expect(sidebar(page)).toHaveCSS('width', '280px')
+  })
+
+  test('opens Settings over the chat and closes it with Esc', async ({ page }) => {
+    await page.goto('/g/demo-work/c/forge')
+    await page.getByRole('button', { name: 'Settings' }).first().click()
+    await expect(page).toHaveURL(/\/settings$/)
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page).toHaveURL(/\/c\/forge$/)
+  })
+})
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('shows the list, then a chat with Back', async ({ page }) => {
+    await page.goto('/g/demo-work')
+    await expect(page.getByRole('navigation', { name: 'Chat list' })).toBeVisible()
+    await page.getByRole('navigation', { name: 'Chat list' }).getByRole('button', { name: /^Ops\b/ }).click()
+    await expect(page).toHaveURL(/\/c\/ops$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Ops' })).toBeVisible()
+    await page.getByRole('button', { name: 'Chats' }).click()
+    await expect(page).toHaveURL(/\/g\/demo-work$/)
+    await expect(page.getByRole('navigation', { name: 'Chat list' })).toBeVisible()
+  })
+})

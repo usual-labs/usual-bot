@@ -1,0 +1,174 @@
+/**
+ * Port of UsualUI/Thread/MessageText.swift, Markdown.swift's `MarkdownView`, RichText.swift,
+ * MarkdownTable.swift and Links.swift: a message's words as they read.
+ *
+ * A reply's Markdown goes to Streamdown, drawn with the app's own pieces (no copy bars, the page's
+ * colours); its files and widgets show between the words where the reply put them, and files named
+ * in its words show under them. Your own messages are plain text with their links.
+ */
+import 'katex/dist/katex.min.css'
+import { createMathPlugin } from '@streamdown/math'
+import { ExternalLink } from 'lucide-react'
+import { type ComponentProps, Fragment, memo, type ReactNode } from 'react'
+import { Streamdown } from 'streamdown'
+import { CodeBlock } from '@/features/thread/CodeBlock'
+import { InlineWidget } from '@/features/thread/InlineWidget'
+import { MediaView } from '@/features/thread/Media'
+import { messageBlocks, namedFiles } from '@/features/thread/markdownBlocks'
+import { cn } from '@/lib/utils'
+
+// Single dollars stay money: "$5 to $10" is a price far more often than maths in a chat.
+const math = createMathPlugin({ singleDollarTextMath: false })
+
+/** Only these open, in a new tab; anything else stays words. */
+export function safeLink(href: string | undefined): string | null {
+  if (!href) return null
+  try {
+    const url = new URL(href, 'https://invalid.example/')
+    if (url.origin === 'https://invalid.example') return null
+    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.href : null
+  } catch {
+    return null
+  }
+}
+
+function Link({ href, children }: ComponentProps<'a'>) {
+  const safe = safeLink(href)
+  if (!safe) return <span>{children}</span>
+  return (
+    <a href={safe} target="_blank" rel="noopener noreferrer" className="text-ink">
+      {children}
+    </a>
+  )
+}
+
+/**
+ * A Markdown picture: one on the gateway (an absolute path) shows from it; one from the web shows
+ * as a link to open, as the page doesn't load other sites' pictures (its Content-Security-Policy
+ * keeps a reply from telling a website you read it).
+ */
+/** A picture's path as written, decoded where it can be: `50%off.png` isn't an escape, and mustn't throw. */
+export function decodedPath(source: string): string {
+  try {
+    return decodeURI(source)
+  } catch {
+    return source
+  }
+}
+
+function Picture({ src, alt }: ComponentProps<'img'>) {
+  const source = typeof src === 'string' ? src : ''
+  if (source.startsWith('/')) return <MediaView path={decodedPath(source)} />
+  const safe = safeLink(source)
+  if (!safe) return <span>{alt}</span>
+  return (
+    <a href={safe} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-ink">
+      <ExternalLink className="size-3.5" aria-hidden="true" />
+      {alt || 'Image'}
+    </a>
+  )
+}
+
+function Code(props: ComponentProps<'code'> & { 'data-block'?: unknown; node?: unknown }) {
+  const { className, children } = props
+  if (!('data-block' in props)) return <code>{children}</code>
+  const language = /language-([\w+#.-]+)/.exec(className ?? '')?.[1] ?? null
+  return <CodeBlock code={String(children ?? '').replace(/\n+$/, '')} language={language} />
+}
+
+function Table({ children }: ComponentProps<'table'>) {
+  return (
+    <div className="thin-scroll max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
+      <table>{children}</table>
+    </div>
+  )
+}
+
+const components = {
+  a: Link,
+  img: Picture,
+  code: Code,
+  inlineCode: ({ children }: ComponentProps<'code'>) => <code>{children}</code>,
+  table: Table
+}
+
+/** Markdown alone, as a side answer or a reply's text shows it. */
+export const MessageMarkdown = memo(function MessageMarkdown({ text, className }: { text: string; className?: string }) {
+  return (
+    <Streamdown mode="static" controls={false} plugins={{ math }} components={components} className={cn('message-markdown message-text text-ink', className)} parseIncompleteMarkdown={false}>
+      {text}
+    </Streamdown>
+  )
+})
+
+/** Where a message's widgets belong: its item, and the room member who wrote it (`null` for the chat's Bot). */
+export interface WidgetPlace {
+  item: number
+  author: string | null
+}
+
+/**
+ * A reply as its blocks: Markdown, then each file and widget where the reply put it, and the
+ * images and documents its words name under them, each once.
+ */
+export const MessageBody = memo(function MessageBody({ text, place, spokenTexts }: { text: string; place: WidgetPlace | null; spokenTexts?: Record<string, string> }) {
+  const blocks = messageBlocks(text)
+  const shown = new Set(blocks.flatMap((block) => (block.kind === 'media' ? [block.path] : [])))
+  const parts: ReactNode[] = []
+  blocks.forEach((block, index) => {
+    if (block.kind === 'markdown') {
+      parts.push(<MessageMarkdown key={`m${index}`} text={block.text} />)
+      for (const path of namedFiles(block.text)) {
+        if (shown.has(path)) continue
+        shown.add(path)
+        parts.push(<MediaView key={`n${index}${path}`} path={path} />)
+      }
+    } else if (block.kind === 'media') {
+      parts.push(<MediaView key={`f${index}${block.path}`} path={block.path} voice={block.voice} transcript={spokenTexts?.[block.path]} />)
+    } else {
+      parts.push(<InlineWidget key={`w${index}${block.directive.file}`} directive={block.directive} place={place} />)
+    }
+  })
+  return <div className="flex min-w-0 flex-col gap-2">{parts.length > 0 ? parts : <Fragment />}</div>
+})
+
+/**
+ * Port of Links.swift's `detect`: only what reads as an address, `https://…`, `www.…` or
+ * `name@host`. A file name such as `README.md` isn't a web site (`.md` is a country's domain).
+ */
+const linkPattern = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+[^\s<>"'`.,;:!?)\]}]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/gi
+
+export type TextPart = { kind: 'text'; text: string } | { kind: 'link'; text: string; href: string }
+
+/** `text` split into words and the addresses in them, each with where it opens. */
+export function linkParts(text: string): TextPart[] {
+  const parts: TextPart[] = []
+  let last = 0
+  for (const match of text.matchAll(linkPattern)) {
+    const at = match.index ?? 0
+    if (at > last) parts.push({ kind: 'text', text: text.slice(last, at) })
+    const words = match[0]
+    const href = words.includes('@') && !words.includes('/') ? `mailto:${words}` : words.startsWith('www.') ? `https://${words}` : words
+    parts.push({ kind: 'link', text: words, href })
+    last = at + words.length
+  }
+  if (last < text.length) parts.push({ kind: 'text', text: text.slice(last) })
+  return parts
+}
+
+/** Your own words: plain, with the addresses in them as links. */
+export function PlainText({ text }: { text: string }) {
+  return (
+    <span className="whitespace-pre-wrap">
+      {linkParts(text).map((part, index) =>
+        part.kind === 'text' ? (
+          part.text
+        ) : (
+          <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+            {part.text}
+          </a>
+        )
+      )}
+    </span>
+  )
+}
