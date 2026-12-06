@@ -77,3 +77,7 @@ shortcut sheet lists the web's.
 
 - The Tailscale sidecar end to end on a real tailnet (`Web/compose.yaml`).
 - Web Push on Safari for iOS (needs a Home Screen app on a device).
+- The plugin's Web Push against a real push service (FCM, Mozilla's, Apple's). Its encryption
+  matches RFC 8291's example byte for byte, and a fake service on 127.0.0.1 opened what a Hermes
+  0.23.6 gateway sent; no real browser has received one yet. Apple's service is the strictest about
+  the VAPID `sub`, which is the repository's https URL so it names no one.

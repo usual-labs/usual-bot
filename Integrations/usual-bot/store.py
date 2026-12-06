@@ -24,8 +24,9 @@ TOLD_LIMIT = 200
 
 # A device's choices. Everything is on until its owner turns it off on that device.
 CHOICES = {"message": True, "needs_you": True, "previews": True, "sound": True}
-# Kept here, never shown back: the relay's key to push to the device, and the key that seals for it.
-SECRETS = ("send_key", "seal_key")
+# Kept here, never shown back: the relay's key to push to the device, and the key that seals for it;
+# for a browser, its push subscription, whose address and keys let anyone with them push to it.
+SECRETS = ("send_key", "seal_key", "subscription")
 
 # A chat the app hasn't opened, nor a Bot used, in this long is forgotten: it gets no chat context.
 CHAT_LIFETIME = 30 * 24 * 3600
@@ -86,6 +87,18 @@ def remove_device(device_id: str) -> None:
                 _write(name, entries)
 
 
+def vapid_key(make) -> dict:
+    """The gateway's key pair for Web Push, made once by `make`. Browsers subscribe with its public
+    half, so a new one would silence every browser until it subscribed again: the lock keeps the
+    gateway and the dashboard from each making their own."""
+    with _shared("vapid"):
+        if known := _read("vapid.json"):
+            return known
+        made = make()
+        _write("vapid.json", made)
+        return made
+
+
 def set_names(names: dict[str, str]) -> None:
     with _lock:
         _write("settings.json", settings() | {"names": names})
@@ -136,17 +149,27 @@ def set_open(device_id: str, chat: str | None, active: bool | None = None) -> No
         _write("seen.json", {"devices": used, "chats": dict(list(read.items())[-TOLD_LIMIT:])})
 
 
+def _used(device_ids: list[str]) -> dict[str, float]:
+    used = _read("seen.json").get("devices", {})
+    return {key: used[key] for key in device_ids if isinstance(used.get(key), (int, float))}
+
+
+def in_use_now(device_ids: list[str]) -> set[str]:
+    """Of these devices, the ones you're using now."""
+    now = time.time()
+    return {key for key, at in _used(device_ids).items() if now - at < PRESENCE_LIFETIME}
+
+
 def first_to_hear(device_ids: list[str]) -> list[str]:
     """Of these devices, the ones a notification goes to straight away: those you're using, or else
     the one you used last. The others hear later, if you haven't read it by then. With no device
     ever seen in use, as with apps from before this, all of them hear at once."""
-    used = _read("seen.json").get("devices", {})
-    known = {key: used[key] for key in device_ids if isinstance(used.get(key), (int, float))}
+    known = _used(device_ids)
     if not known:
         return list(device_ids)
     now = time.time()
-    in_use = [key for key, at in known.items() if now - at < PRESENCE_LIFETIME]
-    return in_use or [max(known, key=known.get)]
+    using = [key for key, at in known.items() if now - at < PRESENCE_LIFETIME]
+    return using or [max(known, key=known.get)]
 
 
 def read_since(chat: str, since: float) -> bool:

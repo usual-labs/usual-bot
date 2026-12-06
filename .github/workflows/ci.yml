@@ -116,6 +116,15 @@ jobs:
       - name: Docker image
         run: scripts/check.sh image
 
+      # The plugin's Web Push tests need cryptography, which Hermes has and the macOS job's Python
+      # doesn't, so the plugin's tests run here as well, with it.
+      - name: Plugin tests with cryptography
+        run: |
+          python3 -m venv "$RUNNER_TEMP/plugin"
+          "$RUNNER_TEMP/plugin/bin/pip" install --require-hashes --only-binary :all: \
+            -r Integrations/usual-bot/tests/requirements.txt
+          "$RUNNER_TEMP/plugin/bin/python" -m unittest discover -s Integrations/usual-bot/tests
+
   build:
     # The name is the required status check on main.
     name: build

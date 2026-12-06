@@ -1,6 +1,7 @@
 """usual-bot: what Usual Bot needs from your gateway, in one plugin.
 
   push.py                   tells your devices what Bots do, through Usual's push relay
+  webpush.py                and browsers, through their own push services (Web Push)
   prompts.py                which devices were asked to answer a prompt, to take it down once it's answered
   flags.py                  the Chrome flags a Bot's headless real-profile browser launches with
   context.py                tells a Bot, in the app's chats only, that it's talking through Usual Bot
@@ -14,12 +15,12 @@ from __future__ import annotations
 
 import logging
 
-from . import context, flags, push, secret_prompt, store
+from . import context, flags, push, secret_prompt, store, webpush
 
 log = logging.getLogger(__name__)
 
 # As in plugin.yaml. The app reads it to offer an update.
-VERSION = "0.16.0"
+VERSION = "0.17.0"
 
 # Where a person talks to the agent. Leaves out helpers ("subagent"), routines ("cron") and rooms
 # ("bot_room"), whose sessions continue no chat of the app's. A gateway's own chats can say "local".
