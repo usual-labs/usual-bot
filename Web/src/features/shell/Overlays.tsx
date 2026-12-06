@@ -1,0 +1,72 @@
+/**
+ * What the Mac opens in windows of their own, over the page: Settings (UsualUI/Settings) and a Bot's
+ * computer or browser (UsualUI/Screen). Each has an address, so Back closes it and a reload keeps it.
+ * On a phone they take the whole page, as iPhone's sheets and full-screen covers do.
+ */
+import { Dialog as DialogPrimitive } from 'radix-ui'
+import { X } from 'lucide-react'
+import { type ReactNode, useRef } from 'react'
+import { IconButton } from '@/components/IconButton'
+import { useShellNavigation } from '@/features/shell/navigation'
+import type { ShellRoute } from '@/features/shell/routes'
+import { useShell } from '@/features/shell/ShellContext'
+import { ScreenView } from '@/features/screen/ScreenView'
+import { SettingsView } from '@/features/settings/SettingsView'
+import { cn } from '@/lib/utils'
+
+function Overlay({ title, closeLabel, onClose, full, escapeCloses = true, children }: { title: string; closeLabel: string; onClose: () => void; full: boolean; escapeCloses?: boolean; children: ReactNode }) {
+  const content = useRef<HTMLDivElement>(null)
+  return (
+    <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
+      <DialogPrimitive.Portal>
+        {!full && <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/40" />}
+        <DialogPrimitive.Content
+          ref={content}
+          aria-describedby={undefined}
+          // Focus the overlay, not its close button: a focused button shows its tooltip, and the
+          // first Esc would only close that.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            content.current?.focus()
+          }}
+          onEscapeKeyDown={(event) => !escapeCloses && event.preventDefault()}
+          className={cn(
+            'overlay-in fixed z-40 flex flex-col overflow-hidden bg-window outline-none',
+            full ? 'inset-0' : 'top-1/2 left-1/2 h-[min(720px,calc(100%-48px))] w-[min(820px,calc(100%-48px))] -translate-x-1/2 -translate-y-1/2 rounded-card border border-border shadow-float'
+          )}
+        >
+          <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
+          <div className="min-h-0 flex-1">{children}</div>
+          <div className="absolute top-[9px] right-2 z-10">
+            <IconButton label={closeLabel} icon={X} size={full ? 44 : 36} onClick={onClose} />
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  )
+}
+
+/** Settings and a Bot's screen, when the address has them. */
+export function ShellOverlays({ route, gatewayId }: { route: ShellRoute; gatewayId: string | null }) {
+  const shell = useShell()
+  const navigation = useShellNavigation()
+  if (route.kind === 'settings') {
+    return (
+      <Overlay title="Settings" closeLabel="Close Settings" onClose={() => navigation.closeSettings()} full={shell.isPhone}>
+        <div className="thin-scroll h-full overflow-y-auto">
+          <SettingsView />
+        </div>
+      </Overlay>
+    )
+  }
+  if (route.kind === 'chat' && route.screen && gatewayId === route.gatewayId) {
+    const kind = route.screen
+    return (
+      // Esc belongs to the Bot's computer while you use it.
+      <Overlay title={kind === 'computer' ? 'Computer' : 'Browser'} closeLabel={kind === 'computer' ? 'Close Computer' : 'Close Browser'} onClose={() => navigation.closeScreen()} full escapeCloses={false}>
+        <ScreenView gatewayId={route.gatewayId} contactId={route.contactId} kind={kind} onClose={() => navigation.closeScreen()} />
+      </Overlay>
+    )
+  }
+  return null
+}

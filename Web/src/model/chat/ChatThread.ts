@@ -1,66 +1,65 @@
 /**
- * Port of HermesKit/Chat/ChatThread.swift (what the app model and the sidebar read) and
- * ChatThread+ReadState.swift (Mark as Unread, Mark as Read, reads from other devices).
+ * Port of HermesKit/Chat/ChatThread.swift (its state and what the app model and the sidebar read)
+ * and ChatThread+ReadState.swift (Mark as Unread, Mark as Read, reads from other devices).
  *
- * One Bot's chat. The app model makes one per Bot that has a chat (`GatewayModel.thread`), keeps
- * it across roster reads like the Mac's thread cache, opens it while the link is up, routes the
- * gateway's events and requests to it, and saves `cacheEntry()` in the offline copy.
+ * One Bot's chat: its transcript, whether a turn is running, what it needs from you, and the actions
+ * you can take. The app model makes one per Bot that has a chat (`GatewayModel.thread`), keeps it
+ * across roster reads, opens it while the link is up, routes the gateway's events and requests to
+ * it, and saves `cacheEntry()` in the offline copy.
  *
- * This is the seam the chat port builds on: it fills in the transcript, opening, sending and the
- * rest, and may change anything private, but keeps every public member below and calls
- * `summaryChanged` / `sidebarChanged` when what the sidebar shows changes.
+ * The Swift's extensions are mixins here, one file each (`threadOpening.ts`, `threadEvents.ts`,
+ * `threadSending.ts`, `threadQueue.ts`, `threadEdit.ts`, `threadGoal.ts`, `threadSideWork.ts`,
+ * `threadCommands.ts`, `threadPrompts.ts`, `threadConnections.ts`, `threadDemo.ts`), merged into
+ * this class below. Their methods take `this: ChatThread`, so what they share is public here.
+ *
+ * Views read `state` (the transcript, `ThreadState`) and the lists beside it, and re-render on
+ * `subscribe`. A reply's words don't tell the views: they change `state.draft` and ping `streaming`,
+ * so a reply doesn't lay the chat out again a few words at a time (Swift's `applyUnseen`).
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ServerRequest } from '@vendor/hermes/json-rpc-channel'
-import type { Link } from '@/gateway/link'
-import type { Activity } from '@/model/contact'
-import type { AgentAlert, CachedThread } from '@/model/chat/cachedThread'
+import type { Attachment } from '@/model/chat/attachment'
+import type { BotDelivery } from '@/model/chat/botTalk'
+import { type CachedThread, cachedItemLimit } from '@/model/chat/cachedThread'
+import type { ChatModel, ChatModelProvider, ChatUsage, PromptCache } from '@/model/chat/chatModel'
+import type { ConnectionCard } from '@/model/chat/connectionRequest'
+import type { Goal } from '@/model/chat/goal'
+import type { ApprovalPrompt, ClarifyPrompt, SecretPrompt, VaultPrompt } from '@/model/chat/prompts'
+import { type BackgroundTask, cachedQueued, type QueuedMessage, type SideQuestion } from '@/model/chat/queuedMessage'
 import { findReturnPoint, type NewLine, NewLineKeeper, type ReadableItem, type ReturnPoint, returnPointFor } from '@/model/chat/readState'
 import { emptySummary, sameSummary, type SidebarSummary } from '@/model/chat/sidebarSummary'
+import type { SlashCommand } from '@/model/chat/slashCommand'
+import { summarizeState } from '@/model/chat/summary'
+import { ThreadCommands } from '@/model/chat/threadCommands'
+import { ThreadConnections } from '@/model/chat/threadConnections'
+import { ThreadDemo } from '@/model/chat/threadDemo'
+import { ThreadEdit } from '@/model/chat/threadEdit'
+import { ThreadEvents } from '@/model/chat/threadEvents'
+import { ThreadGoal } from '@/model/chat/threadGoal'
+import { ThreadOpening } from '@/model/chat/threadOpening'
+import { ThreadPrompts } from '@/model/chat/threadPrompts'
+import { ThreadQueue } from '@/model/chat/threadQueue'
+import { ThreadSending } from '@/model/chat/threadSending'
+import { ThreadSideWork } from '@/model/chat/threadSideWork'
+import { applyMixins, type DemoThreadState, StreamSignal, type ThreadContext, type ThreadPhase } from '@/model/chat/threadContext'
+import { type BackgroundResult, ThreadState } from '@/model/chat/threadState'
+import { type HistoryMessage, itemText } from '@/model/chat/transcriptItem'
+import type { Activity } from '@/model/contact'
 import { Observable } from '@/model/observable'
 
-/** What a chat gets from its gateway's model. Made by `GatewayModel`; tests make their own. */
-export interface ThreadContext {
-  readonly gatewayId: string
-  /** The demo never connects: a chat there answers with a scripted reply. */
-  readonly isDemo: boolean
-  /** The socket while the gateway is online, else `null`. Every call about the chat carries `profile()`. */
-  link(): Link | null
-  /** The Bot's profile name. */
-  profile(): string
-  /** You've just seen this chat's replies so far, so the gateway can hear of it (`ReadSync.markRead`). */
-  wasRead(): void
-  /** An open finished, either way, so another chat can start opening. */
-  openEnded(): void
-  /** Takes the events for a session that came before this chat attached to it. */
-  earlyEvents(sessionId: string): GatewayEvent[]
-  /** What the sidebar shows of this chat changed: summary, unread count, mark or activity. */
-  sidebarChanged(): void
-  /** A reply or a request you aren't looking at, for notifications. */
-  alert(alert: AgentAlert): void
-  /** A request alerted about is over, by its alert's ID. */
-  alertWithdrawn(id: string): void
-  /** The chat is open under this stored session ID: the plugin hears it's one of Usual Bot's (`UsualPlugin.noteChat`). */
-  chatOpened(sessionId: string): void
-}
+export { type DemoThreadState, StreamSignal, type ThreadContext, type ThreadPhase } from '@/model/chat/threadContext'
 
-export type ThreadPhase = 'loading' | 'ready' | 'failed'
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface ChatThread
+  extends ThreadOpening, ThreadEvents, ThreadSending, ThreadQueue, ThreadEdit, ThreadGoal, ThreadSideWork, ThreadCommands, ThreadPrompts, ThreadConnections, ThreadDemo {}
 
-/** What the demo shows without a transcript: the sidebar's states. */
-export interface DemoThreadState {
-  unreadCount?: number
-  needsYou?: boolean
-  working?: boolean
-  markedUnread?: boolean
-  summary?: Partial<SidebarSummary>
-}
-
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ChatThread extends Observable {
   readonly contactId: string
   phase: ThreadPhase = 'loading'
   /** Why the chat couldn't load, while `phase` is `failed`. */
   failure: string | null = null
-  /** What the sidebar shows of this chat. It changes only when that does (`summaryChanged`). */
+  /** What the sidebar shows of this chat. It changes only when that does. */
   sidebar: SidebarSummary = emptySummary
   /** Replies since you last had this chat on screen. */
   unreadCount = 0
@@ -76,10 +75,111 @@ export class ChatThread extends Observable {
   returnPoint: ReturnPoint | null = null
   /** The live session the gateway routes this chat's events to; `null` while offline or not open yet. */
   sessionId: string | null = null
+
+  /** The transcript. Replaced, or changed and followed by `update()`. */
+  state = new ThreadState()
+  /** Pinged as a reply's words arrive (`state.draft`). */
+  readonly streaming = new StreamSignal()
+  /** Shown above the transcript, e.g. when older history couldn't be loaded. */
+  banner: string | null = null
+  /** Vault prompts waiting for you: unlock a password manager, save a login, enter a code. */
+  vaultPrompts: VaultPrompt[] = []
+  /** Commands waiting for your decision, oldest first. */
+  approvals: ApprovalPrompt[] = []
+  /** Questions the Bot asked through its clarify tool, waiting for your answers. */
+  questions: ClarifyPrompt[] = []
+  /** Secrets and sudo passwords the gateway is waiting for. Never cached. */
+  secrets: SecretPrompt[] = []
+  /** Apps the Bot asked to connect, while Hermes waits on them. Kept while offline, as a sign-in may be under way. */
+  connection: ConnectionCard | null = null
+  /** Goes up each time the gateway's copy of the transcript replaces the one on screen. Item IDs count from the start of each copy, so a view keyed by them starts over with it. */
+  transcriptLoad = 0
+  /** Attachments are on their way to the gateway; the message goes out once they're there. */
+  isUploading = false
+  /** Images sent from this page, by their path on the gateway, so your messages can show them. Not cached. */
+  sentImages = new Map<string, Blob>()
+  /** Skills and commands this chat's `/` menu offers; loaded by `loadCommands()`. */
+  commands: SlashCommand[] = []
+  /** Text a command put back for you to edit and send (`/retry`, Edit); the message box takes it and sets this back to `null`. */
+  prefill: string | null = null
+  /** Files a queued message you're editing put back; the message box takes them and empties this. */
+  returnedAttachments: Attachment[] = []
+  /** The model this chat runs on; `null` until the gateway says. */
+  model: ChatModel | null = null
+  /** The models this chat can switch to; loaded by `loadModels()`. */
+  modelProviders: ChatModelProvider[] = []
+  modelsLoadedAt: number | null = null
+  /** Your last message is being taken back (`undo()`, `editMessage()`). */
+  isRewinding = false
+  /** Questions asked on the side (`/btw`), oldest first, until you dismiss them. */
+  sideQuestions: SideQuestion[] = []
+  /** Tasks running on fresh Bots in the background (`/bg`), oldest first. */
+  backgroundTasks: BackgroundTask[] = []
+  /** How full the context is and the tokens used; from `loadUsage()` and every reply. */
+  usage: ChatUsage | null = null
+  /** How long the provider keeps this chat's prompt cached, as Hermes last said. */
+  promptCache: PromptCache | null = null
+  /** This Bot's messages to other Bots that Hermes says are still unanswered; `null` until it has said (`loadBotDeliveries()`). */
+  botDeliveries: BotDelivery[] | null = null
+  /** The messages to other Bots this chat had sent when `botDeliveries` was asked for. */
+  botDeliveriesChecked = new Set<string>()
+  /** Messages waiting for the running reply to end, in the order they'll go, then any held in this browser. */
+  queue: QueuedMessage[] = []
+  /** The goal the Bot is working toward by itself, as the gateway last reported it. `null` with none. */
+  goal: Goal | null = null
+  /** Stop, Continue or Clear is on its way to the gateway. */
+  isChangingGoal = false
+  /** `compress()` is running. */
+  isCompressing = false
+  /** Background processes the Bot started from this chat that are still running, as `process.list` last said. */
+  runningProcesses: string[] = []
+  /** Goes up each time a turn ends, when an inline widget reads its page again: its Bot may have rewritten it. */
+  turnsEnded = 0
+  /** When this chat started loading with nothing to show, while it still is (ms). */
+  loadingSince: number | null = null
+  /** When this chat last let go of its live session: what it shows is the chat as of then (ms). */
+  detachedAt: number | null = null
+  /** The transcript holds the whole chat as the gateway last sent it, not the offline copy's last messages or an attach without the history. */
+  hasFullHistory = false
+  /** The gateway attached without the history, as it was over its size limit. */
+  historyOmitted = false
+
+  // What the mixins keep. Not for views.
+  /** @internal */ processTimer: ReturnType<typeof setTimeout> | null = null
+  /** @internal */ processGeneration = 0
+  /** @internal */ announcedRequests = new Set<string>()
+  /** @internal Background tasks' answers, kept apart: the gateway's copy of the chat lacks them. Newest last. */ backgroundResults: BackgroundResult[] = []
+  /** @internal The newest event seen from the live session, and the numbering it belongs to. */ lastSeq = 0
+  /** @internal */ seqEpoch: string | null = null
+  /** @internal `lastSeq` is a place in `seqEpoch`'s numbering, 0 included. */ seqKnown = false
+  /** @internal The live session before the last drop. */ lastSessionId: string | null = null
+  /** @internal */ recoveryGeneration = 0
+  /** @internal Where the running turn began, when another device started it. */ elsewhereTurnStart: number | null = null
+  /** @internal That turn's message, shown from the gateway's queue before its stored row could be read. */ elsewherePrompt: { itemId: number; text: string } | null = null
+  /** @internal Submission IDs of messages sent as turns, not queued. */ sentDirectly = new Set<string>()
+  /** @internal Queued messages taken back, or on their way back: the gateway's lists may still have them. */ takenBack = new Set<string>()
+  /** @internal The running turn is a widget's prompt: its reply doesn't alert. */ widgetTurnRunning = false
+  /** @internal Turns Hermes has queued to carry the goal on, by admission ID. */ goalContinuations: string[] = []
+  /** @internal */ isCheckingGoal = false
+  /** @internal Counts the goal snapshots taken in, so a slow read can't replace a newer update. */ goalUpdates = 0
+  /** @internal Requests as the link handed them over, to answer through when the link can't by ID (tests' fake). */ liveRequests = new Map<string, ServerRequest>()
+  /** @internal */ openGeneration = 0
+  /** @internal */ openInFlight = false
+  /** @internal */ openRetry: ReturnType<typeof setTimeout> | null = null
+  /** @internal */ openFailures = 0
+  /** @internal Catching up left the chat wrong once: the next open loads it in full. */ forcesFullOpen = false
+  /** @internal The session of a chat moved here from another ID letting go of it, which opening waits for. */ released: Promise<void> | null = null
+  /** @internal The demo: a sent message gets a scripted reply. */ playsDemoReplies = false
+  /** @internal The demo: a widget's prompt was answered. */ demoWidgetAnswered: ((prompt: string) => void) | null = null
+  /** @internal The demo: the history a chat holding only its last messages loads when search opens an older one. */ demoFullHistory: HistoryMessage[] | null = null
+  /** @internal The demo's sidebar states, before or beside a transcript. */ demoFlags: DemoThreadState | null = null
+  /** @internal */ demoTimers = new Set<ReturnType<typeof setTimeout>>()
+
   /** Where the NEW line goes. */
   protected newLines = new NewLineKeeper()
   private visible = false
-  private demo: DemoThreadState | null = null
+  private readable: { items: ThreadState['items']; list: ReadableItem[] } | null = null
+  private told = ''
 
   constructor(
     readonly context: ThreadContext,
@@ -88,15 +188,21 @@ export class ChatThread extends Observable {
   ) {
     super()
     this.contactId = contactId
-    if (cached) {
-      // Show the last known chat straight away; it's replaced once the gateway answers.
-      this.lastViewed = cached.lastViewed ?? null
-      this.unreadCount = cached.unreadCount
-      this.markedUnreadAt = cached.markedUnreadAt ?? null
-      this.returnPoint = cached.returnPoint ?? null
-      if (cached.summary) this.sidebar = cached.summary
-      this.phase = 'ready'
-    }
+    if (!cached) return
+    // Show the last known chat straight away; it's replaced once the gateway answers.
+    this.lastViewed = cached.lastViewed ?? null
+    this.unreadCount = cached.unreadCount
+    this.markedUnreadAt = cached.markedUnreadAt ?? null
+    this.returnPoint = cached.returnPoint ?? null
+    if (cached.summary) this.sidebar = cached.summary
+    if (cached.state !== undefined) this.state = ThreadState.fromCache(cached.state)
+    if (Array.isArray(cached.sideQuestions)) this.sideQuestions = cached.sideQuestions as SideQuestion[]
+    if (Array.isArray(cached.backgroundTasks)) this.backgroundTasks = cached.backgroundTasks as BackgroundTask[]
+    if (Array.isArray(cached.backgroundResults)) this.backgroundResults = cached.backgroundResults as BackgroundResult[]
+    if (Array.isArray(cached.heldMessages)) this.queue = (cached.heldMessages as QueuedMessage[]).map((item) => ({ ...item, isHeld: true }))
+    this.goal = (cached.goal as Goal | null | undefined) ?? null
+    this.phase = 'ready'
+    if (cached.state !== undefined) this.sidebar = summarizeState(this.state, false)
   }
 
   // MARK: - What the sidebar reads
@@ -110,14 +216,25 @@ export class ChatThread extends Observable {
     return this.markedUnreadAt !== null
   }
 
-  /** Waiting on you: an approval, a question, a secret, a vault prompt or an app to connect. The chat port overrides this. */
+  /** Waiting on you: an approval, a question, a secret, a vault prompt or an app to connect. */
   get needsYou(): boolean {
-    return this.demo?.needsYou === true
+    const waiting = this.approvals.length + this.questions.length + this.secrets.length + this.vaultPrompts.length > 0
+    return waiting || this.connection !== null || this.demoFlags?.needsYou === true
   }
 
-  /** Anything the Bot is doing in this chat, in the foreground or not. The chat port overrides this. */
+  /** Anything the Bot is doing in this chat, in the foreground or not. From the summary, so the sidebar doesn't read every chat's state. */
   get isBusy(): boolean {
-    return this.sidebar.isRunning || this.sidebar.helperRunning || this.demo?.working === true
+    // Between a goal's replies the Bot is still at work on it.
+    return (
+      this.sidebar.isRunning ||
+      this.goalPhase === 'working' ||
+      this.isCompressing ||
+      this.backgroundTasks.length > 0 ||
+      this.runningProcesses.length > 0 ||
+      this.sideQuestions.some((question) => question.answer.kind === 'waiting') ||
+      this.sidebar.helperRunning ||
+      this.demoFlags?.working === true
+    )
   }
 
   /** What the sidebar shows for this Bot. */
@@ -136,9 +253,9 @@ export class ChatThread extends Observable {
     return this.phase !== 'failed' && this.sessionId === null
   }
 
-  /** Opening is under way. The chat port overrides this. */
+  /** Opening is under way. */
   get isOpening(): boolean {
-    return false
+    return this.openInFlight
   }
 
   /** `open` would start opening: not attached and not already opening. */
@@ -159,51 +276,92 @@ export class ChatThread extends Observable {
     this.markViewed()
   }
 
-  // MARK: - The gateway (the chat port fills these in)
+  /** Attached and loaded, so messages can be sent. */
+  get canSend(): boolean {
+    return this.phase === 'ready' && this.sessionId !== null
+  }
+
+  /** The demo: no gateway, so a chat answers with a scripted reply. */
+  get isDemo(): boolean {
+    return this.playsDemoReplies && this.context.link() === null
+  }
+
+  // MARK: - The gateway
 
   /** Finds or creates the Bot's Bot Chat, loads its history and attaches to its events. Safe to call repeatedly. */
-  open(_knownId?: string): void {}
+  open(knownId?: string): void {
+    this.openChat(knownId ?? null)
+  }
 
-  /** Forgets the live session after the socket drops; what's shown stays. */
+  /** Forgets the live session after the socket drops; what's shown stays. The next `open` catches up. */
   detach(): void {
-    if (this.sessionId === null) return
-    this.sessionId = null
-    this.changed()
+    this.detachSession()
   }
 
   /** Lets go of the live session for good (the Bot was renamed or deleted). Resolves once the gateway heard. */
   release(): Promise<void> | null {
-    this.detach()
-    return null
+    return this.releaseSession()
   }
 
   /** An event for this chat's live session. */
-  apply(_event: GatewayEvent): void {}
+  apply(event: GatewayEvent): void {
+    this.applyEvent(event)
+  }
 
   /** A request from the gateway for this chat's session (approval, question, secret, vault prompt). True when it's shown. */
-  receive(_request: ServerRequest): boolean {
-    return false
+  receive(request: ServerRequest): boolean {
+    return this.receiveRequest(request)
   }
 
-  /** The transcript as read state sees it. The chat port overrides this. */
+  /** The transcript as read state sees it. */
   readableItems(): ReadableItem[] {
-    return []
+    const items = this.state.items
+    if (this.readable?.items !== items) {
+      this.readable = { items, list: items.map((item) => ({ id: item.id, kind: item.content.kind, text: itemText(item.content), date: item.date })) }
+    }
+    return this.readable.list
   }
 
-  /** What the offline copy keeps. The chat port adds its own fields. */
+  /** What the offline copy keeps: the last messages, held messages, side work and the goal. Never prompts or secrets. */
   cacheEntry(): CachedThread {
     return {
+      state: this.state.trimmed(cachedItemLimit),
       summary: this.sidebar,
       lastViewed: this.lastViewed,
       unreadCount: this.unreadCount,
       markedUnreadAt: this.markedUnreadAt,
-      returnPoint: this.returnPoint
+      returnPoint: this.returnPoint,
+      sideQuestions: this.sideQuestions,
+      backgroundTasks: this.backgroundTasks,
+      backgroundResults: this.backgroundResults.slice(-20),
+      heldMessages: this.queue.filter((item) => item.isHeld).map(cachedQueued),
+      goal: this.goal
     }
   }
 
   /** The gateway model let go of this chat (sign-out, switch, a Bot gone). */
   dispose(): void {
     this.detach()
+    for (const timer of this.demoTimers) clearTimeout(timer)
+    this.demoTimers.clear()
+  }
+
+  /** After any change: works out what the sidebar shows again, tells it when that changed, and tells the views. */
+  update() {
+    const summary = summarizeState(this.state, this.turnIsForABot)
+    if (!sameSummary(summary, this.sidebar)) this.sidebar = summary
+    const told = `${this.activity}|${this.unreadCount}|${this.markedUnreadAt}|${JSON.stringify(this.sidebar)}`
+    if (told !== this.told) {
+      this.told = told
+      this.context.sidebarChanged()
+    }
+    this.changed()
+  }
+
+  /** A notice in the transcript, and the views told. */
+  notice(text: string) {
+    this.state.addNotice(text)
+    this.update()
   }
 
   // MARK: - Read state (ChatThread+ReadState.swift)
@@ -217,10 +375,7 @@ export class ChatThread extends Observable {
     return null
   }
 
-  /**
-   * Mark as Unread. Stays until you open the chat again, even while it's on screen, and opening it
-   * goes back to `item` in this browser. The gateway model tells the gateway (`ReadSync.markUnread`).
-   */
+  /** Mark as Unread. Stays until you open the chat again, even while it's on screen, and opening it goes back to `item` in this browser. */
   markUnread(item?: ReadableItem | null) {
     this.markedUnreadAt = Date.now()
     this.returnPoint = returnPointFor(item)
@@ -234,10 +389,7 @@ export class ChatThread extends Observable {
     this.markViewed()
   }
 
-  /**
-   * The chat was opened: a mark goes, and the message it was marked from, if it's still there, is
-   * where to show. Coming back to a window that already shows it isn't opening it.
-   */
+  /** The chat was opened: a mark goes, and the message it was marked from, if it's still there, is where to show. */
   opened(): ReadableItem['id'] | null {
     const target = this.returnPoint ? findReturnPoint(this.returnPoint, this.readableItems()) : null
     this.newLines.opened(target === null ? null : this.returnPoint)
@@ -260,7 +412,7 @@ export class ChatThread extends Observable {
     this.sidebarChanged()
   }
 
-  /** The gateway's read time is 0: marked unread on another device, or here by a write that got there. Leaves the count alone, as Hermes gives none. */
+  /** The gateway's read time is 0: marked unread on another device. Leaves the count alone, as Hermes gives none. */
   adoptUnread() {
     this.unreadOnGateway = true
     if (this.markedUnreadAt === null) {
@@ -269,10 +421,7 @@ export class ChatThread extends Observable {
     }
   }
 
-  /**
-   * The chat was read up to `date` (the gateway's time, ms) on another device: what came before it
-   * stops counting as unread here, and a mark made before then goes. Never adds to the count.
-   */
+  /** The chat was read up to `date` (ms) on another device: what came before it stops counting as unread here, and a mark made before then goes. */
   adoptRead(date: number) {
     this.unreadOnGateway = false
     this.readOnGateway = Math.max(this.readOnGateway ?? 0, date)
@@ -288,8 +437,6 @@ export class ChatThread extends Observable {
     this.sidebarChanged()
   }
 
-  // MARK: - Telling the sidebar
-
   /** Sets what the sidebar shows, telling it only when that changed. */
   protected summaryChanged(summary: SidebarSummary) {
     if (sameSummary(summary, this.sidebar)) return
@@ -303,11 +450,9 @@ export class ChatThread extends Observable {
     this.context.sidebarChanged()
   }
 
-  // MARK: - Demo
-
-  /** The demo's states, before the chat port gives the demo real transcripts. */
+  /** The demo's sidebar states, for a chat with no transcript of its own. */
   showDemo(state: DemoThreadState) {
-    this.demo = { ...this.demo, ...state }
+    this.demoFlags = { ...this.demoFlags, ...state }
     this.phase = 'ready'
     if (state.unreadCount !== undefined) this.unreadCount = state.unreadCount
     if (state.markedUnread) this.markedUnreadAt = Date.now()
@@ -315,3 +460,17 @@ export class ChatThread extends Observable {
     this.sidebarChanged()
   }
 }
+
+applyMixins(ChatThread, [
+  ThreadOpening,
+  ThreadEvents,
+  ThreadSending,
+  ThreadQueue,
+  ThreadEdit,
+  ThreadGoal,
+  ThreadSideWork,
+  ThreadCommands,
+  ThreadPrompts,
+  ThreadConnections,
+  ThreadDemo
+])

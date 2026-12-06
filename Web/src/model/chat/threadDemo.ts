@@ -1,0 +1,233 @@
+/**
+ * Port of the demo parts of HermesKit/Chat: Demo.swift's `playDemoReply`, ChatThread.swift's
+ * `sendDemo` and `sample`, ChatThread+Queue.swift's `startNextDemoQueued`, ChatThread+Goal.swift's
+ * demo goal, ChatThread+Widgets.swift's `playDemoWidgetTurn`, ChatThread+Connections.swift's demo
+ * sign-in and Demo+Search.swift's `loadDemoHistory`. A mixin of `ChatThread`.
+ *
+ * The demo never connects: a chat answers what you send with a scripted reply, played as the
+ * gateway's events would arrive.
+ */
+import type { GatewayEvent } from '@vendor/hermes/gateway-events'
+import { field } from '@/gateway/json'
+import { type Attachment, attachmentKind, type AttachmentRef } from '@/model/chat/attachment'
+import type { ChatThread } from '@/model/chat/ChatThread'
+import type { ConnectionTarget } from '@/model/apps/connectionTarget'
+import { isResolved } from '@/model/chat/connectionRequest'
+import { goalStep } from '@/model/chat/gatewayTurn'
+import { goalWhileReplying, makeGoal } from '@/model/chat/goal'
+import { queuedShown, shownWithFiles } from '@/model/chat/queuedMessage'
+import type { ThreadState } from '@/model/chat/threadState'
+
+type Step = [pause: number, type: string, payload: Record<string, unknown>]
+
+function todos(read: string, check: string) {
+  return {
+    todos: [
+      { id: 'read', content: 'Read the notes', status: read },
+      { id: 'check', content: 'Run the checks', status: check }
+    ],
+    revision: 1
+  }
+}
+
+const helper = { subagent_id: 'demo-helper', goal: 'Look through the logs' }
+
+/** A turn from a pretend gateway: thinking, three tool calls (one fails, as a command that exits non-zero does), then a reply as it streams. */
+const replyScript: Step[] = [
+  [0.3, 'thinking.delta', { text: '(¬‿¬) pondering...' }],
+  [0.5, 'todo.updated', todos('in_progress', 'pending')],
+  [1.0, 'tool.start', { tool_id: 'demo-1', name: 'read_file', context: 'notes.md' }],
+  [1.2, 'tool.complete', { tool_id: 'demo-1' }],
+  [0.1, 'tool.start', { tool_id: 'demo-0', name: 'terminal', context: 'npm test', args: { command: 'npm test' } }],
+  [
+    0.9,
+    'tool.complete',
+    { tool_id: 'demo-0', duration_s: 0.9, result: { output: '  search\n    ✓ falls back when Turbopuffer errors\n    1) answers within 300 ms\n\n  1 failing', exit_code: 1 } }
+  ],
+  [0.1, 'thinking.delta', { text: '(◔_◔) mulling...' }],
+  [0.1, 'todo.updated', todos('completed', 'in_progress')],
+  [0.1, 'subagent.start', helper],
+  [0.1, 'tool.start', { tool_id: 'demo-2', name: 'terminal', context: 'npm test', args: { command: 'npm test -- --timeout 500' } }],
+  [0.5, 'subagent.tool', { subagent_id: 'demo-helper', tool_name: 'read_file', tool_preview: 'app.log' }],
+  [0.6, 'tool.progress', { tool_id: 'demo-2', percent: 60 }],
+  [0.8, 'subagent.complete', { subagent_id: 'demo-helper', status: 'completed' }],
+  [
+    0.4,
+    'tool.complete',
+    { tool_id: 'demo-2', duration_s: 1.8, result: { output: '  search\n    ✓ falls back when Turbopuffer errors\n    ✓ answers within 300 ms\n\n  2 passing', exit_code: 0 } }
+  ],
+  [0.1, 'todo.updated', todos('completed', 'completed')],
+  [0.1, 'status.update', { kind: 'compacting' }],
+  [1.2, 'status.update', { kind: 'compacted' }],
+  [0.1, 'thinking.delta', { text: '٩(๑❛ᴗ❛๑)۶ formulating...' }],
+  // The first words wait a moment, so the last mood shows.
+  ...[
+    'I read the notes and ran the checks. ',
+    'Everything you asked about still holds, ',
+    'and nothing else needs your attention.\n\n',
+    '- The tests pass on a second run.\n',
+    '- The logs are quiet.'
+  ].map((text, index): Step => [index === 0 ? 1.2 : 0.35, 'message.delta', { text }]),
+  [0.3, 'message.complete', {}]
+]
+
+/** The Bot rewrites the widget's page, with no words in the chat. */
+const widgetScript: Step[] = [
+  [0.4, 'tool.start', { tool_id: 'widget-1', name: 'terminal', context: 'find /var/log -mtime +14' }],
+  [1.0, 'tool.complete', { tool_id: 'widget-1' }],
+  [0.2, 'tool.start', { tool_id: 'widget-2', name: 'write_file', context: 'work/disk.html' }],
+  [0.6, 'tool.complete', { tool_id: 'widget-2' }],
+  [0.2, 'message.complete', { status: 'complete' }]
+]
+
+export class ThreadDemo {
+  /** The demo: a chat already open and showing `state`, which answers what you send with a scripted reply. */
+  showDemoChat(this: ChatThread, state: ThreadState) {
+    this.state = state
+    this.sessionId = 'sample'
+    this.hasFullHistory = true
+    this.phase = 'ready'
+    this.playsDemoReplies = true
+    this.demoFlags = null
+    this.update()
+  }
+
+  demoEvent(this: ChatThread, type: string, payload: Record<string, unknown>): GatewayEvent {
+    return { type, session_id: 'sample', payload } as GatewayEvent
+  }
+
+  /** Plays `script` as the gateway would send it, a pause before each event. */
+  playDemoScript(this: ChatThread, script: Step[], before?: (type: string) => void) {
+    let delay = 0
+    for (const [pause, type, payload] of script) {
+      delay += pause * 1000
+      const timer = setTimeout(() => {
+        this.demoTimers.delete(timer)
+        before?.(type)
+        this.apply(this.demoEvent(type, payload))
+      }, delay)
+      this.demoTimers.add(timer)
+    }
+  }
+
+  cancelDemoTimers(this: ChatThread) {
+    for (const timer of this.demoTimers) clearTimeout(timer)
+    this.demoTimers.clear()
+  }
+
+  playDemoReply(this: ChatThread) {
+    this.playDemoScript(replyScript)
+  }
+
+  /** The demo: the Bot rewrites the widget's page, with no words in the chat. */
+  playDemoWidgetTurn(this: ChatThread, prompt: string) {
+    this.state.beginTurn()
+    this.widgetTurnRunning = true
+    this.update()
+    this.playDemoScript(widgetScript, (type) => {
+      if (type === 'message.complete') this.demoWidgetAnswered?.(prompt)
+    })
+  }
+
+  /** The demo has no gateway to send the next queued message when a reply ends. */
+  startNextDemoQueued(this: ChatThread) {
+    if (!this.isDemo || this.state.isRunning) return
+    const item = this.queue.find((queued) => !queued.isHeld)
+    if (!item) return
+    this.queue = this.queue.filter((queued) => queued !== item)
+    if (item.isFromWidget) return this.playDemoWidgetTurn(item.text)
+    this.state.sendLocally(queuedShown(item))
+    this.update()
+    this.playDemoReply()
+  }
+
+  /** The demo: a message with files shows as sent, as there's no gateway to upload them to. */
+  sendDemo(this: ChatThread, text: string, attachments: Attachment[]) {
+    const refs = attachments.map((attachment): AttachmentRef => ({ kind: attachmentKind(attachment), path: '/home/hermes/shared/' + attachment.name }))
+    refs.forEach((ref, index) => ref.kind === 'image' && this.sentImages.set(ref.path, attachments[index].data))
+    this.state.sendLocally(shownWithFiles(text, refs))
+    this.update()
+    this.playDemoReply()
+  }
+
+  /** `/goal <words>` and its `pause`, `resume` and `clear` in the demo. `false` for anything else. */
+  runDemoGoalCommand(this: ChatThread, text: string): boolean {
+    if (!this.isDemo || !text.toLowerCase().startsWith('/goal')) return false
+    const argument = text.slice('/goal'.length).trim()
+    switch (argument.toLowerCase()) {
+      case 'pause':
+        this.stopGoal()
+        break
+      case 'resume':
+      case 'continue':
+        this.continueGoal()
+        break
+      case 'clear':
+      case 'stop':
+      case 'done':
+        this.goal = null
+        this.update()
+        break
+      case '':
+      case 'status':
+      case 'show':
+        break
+      default:
+        if (this.state.isRunning) {
+          this.notice(goalWhileReplying)
+          return true
+        }
+        this.goal = makeGoal(argument)
+        this.state.sendLocally(text)
+        this.update()
+        this.playDemoReply()
+    }
+    return true
+  }
+
+  /** A demo reply ended: the goal's turn is counted, and it goes on until its third. */
+  continueDemoGoal(this: ChatThread, payload: unknown) {
+    const goal = this.goal
+    if (!this.isDemo || this.state.isRunning || goal?.status !== 'active' || field(payload, 'status') !== undefined) return
+    const turnsUsed = goal.turnsUsed + 1
+    const done = turnsUsed >= 3
+    this.goal = { ...goal, turnsUsed, status: done ? 'done' : 'active', lastCheck: done ? 'The reply shows the work finished and checked.' : 'One more step is left.' }
+    if (!done) {
+      this.state.addNotice(goalStep)
+      this.state.beginTurn()
+    }
+    this.update()
+    if (!done) this.playDemoReply()
+  }
+
+  /** The demo: a sign-in "finishes" a moment later, as there's no gateway to report it. */
+  demoConnect(this: ChatThread, name: string) {
+    const timer = setTimeout(() => {
+      this.demoTimers.delete(timer)
+      this.demoSettle((target) => (target.name === name ? { ...target, state: 'connected' } : target))
+    }, 2000)
+    this.demoTimers.add(timer)
+  }
+
+  demoSettle(this: ChatThread, change: (target: ConnectionTarget) => ConnectionTarget) {
+    const card = this.connection
+    if (!card) return
+    const targets = card.request.targets.map(change)
+    const request = { ...card.request, targets, seq: card.request.seq + 1, ending: targets.every(isResolved) ? ('all_resolved' as const) : card.request.ending }
+    this.connection = { ...card, request }
+    if (request.ending !== null) this.endConnection()
+    this.update()
+  }
+
+  /** The demo's stand-in for attaching: after a moment, the whole history replaces the last messages, so search can open an older one. */
+  async loadDemoHistory(this: ChatThread) {
+    const history = this.demoFullHistory
+    if (!history) return
+    this.demoFullHistory = null
+    // A long chat takes a moment to load, so "Finding the message" shows.
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    this.replaceTranscript(history)
+    this.hasFullHistory = true
+    this.update()
+  }
+}

@@ -42,7 +42,7 @@ describe('the demo', () => {
     expect(row('atlas').unreadCount).toBe(1)
     expect(row('ledger').isMarkedUnread).toBe(true)
     expect(row('tutor').activity).toBe('idle')
-    expect(row('room:launch').preview).toBe('Scribe: Here’s the teaser for the post')
+    expect(row('room:launch').preview).toMatch(/^Scribe: Here.s the teaser for the post/)
   })
 
   it('switches to Home, which shows work going on after a reply', () => {

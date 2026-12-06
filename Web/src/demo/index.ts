@@ -11,6 +11,10 @@ import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { showHomeDemo, homeAddress } from '@/demo/home'
 import { applyDemoExtensions, type DemoContext } from '@/demo/registry'
 import { showWorkDemo, workAddress } from '@/demo/work'
+import '@/demo/profile'
+import '@/demo/media'
+import '@/demo/widgets'
+import '@/demo/chats'
 
 export const demoGateways: GatewaySummary[] = [
   { id: 'demo-work', name: 'Work', address: workAddress, signedIn: true },

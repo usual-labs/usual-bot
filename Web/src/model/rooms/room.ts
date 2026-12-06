@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Rooms/Room.swift: `RoomMember`, `RoomSummary` and the room's contact. Room
- * events (`RoomEvent`) are the room port's.
+ * Port of HermesKit/Rooms/Room.swift: `RoomMember`, `RoomSummary`, the room's contact and
+ * `RoomEvent`, one event of a room's log.
  */
 import { type Contact, makeContact } from '@/model/contact'
 
@@ -71,4 +71,33 @@ export function contactFromRoom(summary: RoomSummary): Contact {
     memberIds: summary.members.flatMap((member) => (member.profile ? [member.profile] : [])),
     lastActive: summary.updatedAt
   })
+}
+
+/** One event from a room's log (`groups.log`). */
+export interface RoomEvent {
+  seq: number
+  id: string
+  kind: string
+  /** `user`, `member`, `gateway` or `system`. */
+  actorKind: string
+  actorId?: string
+  payload: unknown
+  /** ms since 1970; `null` when the log didn't say. */
+  createdAt: number | null
+}
+
+export function parseRoomEvent(value: unknown): RoomEvent | null {
+  if (!isObject(value)) return null
+  const seq = value.seq
+  if (typeof seq !== 'number' || !Number.isInteger(seq) || typeof value.kind !== 'string') return null
+  const actor = isObject(value.actor) ? value.actor : {}
+  return {
+    seq,
+    id: typeof value.event_id === 'string' ? value.event_id : `seq-${seq}`,
+    kind: value.kind,
+    actorKind: typeof actor.kind === 'string' ? actor.kind : '',
+    actorId: typeof actor.id === 'string' ? actor.id : undefined,
+    payload: value.payload ?? null,
+    createdAt: typeof value.created_at === 'number' ? value.created_at * 1000 : null
+  }
 }

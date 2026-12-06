@@ -1,0 +1,56 @@
+/**
+ * Port of UsualUI/KeyboardShortcutsSheet.swift: the page's shortcuts on one sheet (? or ⌃⌘/), with
+ * this keyboard's keys: ⌘ on a Mac, Ctrl elsewhere. The rows come from `keyboard.ts`, so the sheet
+ * and the keys can't disagree.
+ */
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Kbd } from '@/components/ui/kbd'
+import { isAppleKeyboard, shortcutLabels, shortcuts, shortcutSections, type ShortcutSpec } from '@/features/shell/keyboard'
+import { useShell } from '@/features/shell/ShellContext'
+
+export function ShortcutsSheet() {
+  const shell = useShell()
+  const apple = isAppleKeyboard()
+  const specs: ShortcutSpec[] = Object.values(shortcuts)
+  return (
+    <Dialog open={shell.shortcutsSheet} onOpenChange={shell.setShortcutsSheet}>
+      <DialogContent showCloseButton={false} className="flex max-h-[min(640px,calc(100%-2rem))] flex-col gap-0 rounded-[20px] border-0 bg-floating p-0 shadow-float sm:max-w-[480px]">
+        <DialogHeader className="px-6 pt-5 pb-3 text-left">
+          <DialogTitle className="text-[15px]">Keyboard Shortcuts</DialogTitle>
+          <DialogDescription className="text-[12.5px]">{apple ? 'On a Mac keyboard.' : 'Ctrl stands for ⌘ on this keyboard.'}</DialogDescription>
+        </DialogHeader>
+        <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-6 pb-2">
+          {shortcutSections.map((section) => (
+            <section key={section} aria-label={section} className="pb-4">
+              <h3 className="pb-1.5 text-[12px] font-semibold text-secondary-ink">{section}</h3>
+              <dl className="divide-y divide-border rounded-[12px] bg-window px-3">
+                {specs
+                  .filter((spec) => spec.section === section)
+                  .map((spec) => (
+                    <div key={spec.title} className="flex min-h-10 items-center justify-between gap-3 py-1.5 text-[13px]">
+                      <dt className="min-w-0">
+                        <span className="text-ink">{spec.title}</span>
+                        {spec.hint && <span className="ml-1.5 text-secondary-ink">{spec.hint}</span>}
+                      </dt>
+                      <dd className="flex shrink-0 items-center gap-1">
+                        {shortcutLabels(spec, apple).map((label, index) => (
+                          <span key={label} className="flex items-center gap-1">
+                            {index > 0 && <span className="text-secondary-ink">/</span>}
+                            <Kbd className="h-6 min-w-6 bg-floating px-1.5 text-[12px] text-ink shadow-float">{label}</Kbd>
+                          </span>
+                        ))}
+                      </dd>
+                    </div>
+                  ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+        <DialogFooter className="px-6 pt-2 pb-5">
+          <Button onClick={() => shell.setShortcutsSheet(false)}>Done</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

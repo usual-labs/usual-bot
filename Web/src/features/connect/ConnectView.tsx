@@ -1,31 +1,42 @@
-import { useEffect, useState } from 'react'
+/**
+ * Port of UsualUI/Connect/ConnectView.swift: the gateway's address, then its sign-in.
+ *
+ * With a password our server signs in by itself. Other providers open the gateway's own page, which
+ * ends on a 127.0.0.1 address that doesn't load (the gateway returns only there); pasting that
+ * address here finishes the sign-in. `notice` says why it's asking (a sign-in that ended);
+ * `onCancel` goes back to the gateway in use. Gateways this server keeps signed out are offered
+ * again, one step from signed in.
+ */
 import type { AppInfo, GatewaySummary, SignInProvider } from '@shared/api'
+import { Loader2, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { api, ApiFailure } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import hermesMark from '@artwork/hermes-mark.png'
 
-/**
- * Sign-in, as the Mac's ConnectView: the gateway's address, then its sign-in. With a password the
- * server signs in by itself. Other providers open the gateway's own page, which ends on a
- * 127.0.0.1 address that doesn't load; pasting that address here finishes the sign-in. `notice`
- * says why it's asking (a sign-in that ended); `onCancel` goes back to the gateway in use.
- */
 export function ConnectView({
   info,
   onChange,
   gateway: given,
   notice,
+  adding = false,
   onCancel
 }: {
   info: AppInfo
   onChange: () => void
+  /** The gateway to sign in to again, such as one whose sign-in ended. */
   gateway?: GatewaySummary
   notice?: string | null
+  /** Add Gateway brought you here from a gateway you can go back to. */
+  adding?: boolean
   onCancel?: () => void
 }) {
-  const [gateway, setGateway] = useState<GatewaySummary | undefined>(given ?? info.gateways.find((item) => !item.signedIn))
+  const [gateway, setGateway] = useState<GatewaySummary | undefined>(given)
+  // A gateway added in this form, not one the server already kept: going back forgets it.
+  const [added, setAdded] = useState(false)
   const [address, setAddress] = useState(info.allowedGateways[0] ?? '')
   const [providers, setProviders] = useState<SignInProvider[] | null>(null)
   const [username, setUsername] = useState('')
@@ -34,10 +45,18 @@ export function ConnectView({
   const [pasted, setPasted] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const signedOut = info.gateways.filter((item) => !item.signedIn)
 
   useEffect(() => {
     if (!gateway) return
-    api.providers(gateway.id).then(setProviders, () => setProviders([{ name: 'basic', password: true }]))
+    let cancelled = false
+    api.providers(gateway.id).then(
+      (list) => !cancelled && setProviders(list),
+      () => !cancelled && setProviders([{ name: 'basic', password: true }])
+    )
+    return () => {
+      cancelled = true
+    }
   }, [gateway])
 
   const run = async (work: () => Promise<void>) => {
@@ -51,40 +70,87 @@ export function ConnectView({
       setBusy(false)
     }
   }
+  const choose = (next: GatewaySummary | undefined, isNew = false) => {
+    setGateway(next)
+    setAdded(isNew)
+    setProviders(null)
+    setBrowserURL(null)
+    setPasted('')
+    setProblem(null)
+  }
 
   const passwordProvider = providers?.find((provider) => provider.password)
   const otherProviders = providers?.filter((provider) => !provider.password) ?? []
 
   return (
-    <div className="grid min-h-full place-items-center bg-window px-4 py-10">
+    <main className="grid min-h-full place-items-center bg-window px-4 py-10">
       <div className="w-full max-w-sm">
-        <img src={hermesMark} alt="" className="mx-auto mb-5 size-16 rounded-full bg-white p-2 shadow-float" />
-        <h1 className="mb-1 text-center text-xl font-medium">Usual Bot</h1>
-        <p className="mb-8 text-center text-[13px] text-secondary-ink">A messenger for your Hermes Bots.</p>
+        <img src={hermesMark} alt="" className="mx-auto mb-5 size-20 rounded-full bg-white p-2 shadow-float" />
+        <h1 className="mb-1.5 text-center text-[22px] font-semibold text-ink">{adding ? 'Add a Gateway' : 'Connect to Hermes'}</h1>
+        <p className="mb-8 text-center text-[14px] text-secondary-ink">
+          {adding ? 'Sign in to another Hermes gateway. You can switch between them at any time.' : 'Sign in to your Hermes gateway to see your Bots.'}
+        </p>
 
-        {notice && <p className="mb-3 text-center text-[13px] text-danger">{notice}</p>}
+        {notice && (
+          <p role="alert" className="mb-3 text-center text-[13px] text-danger">
+            {notice}
+          </p>
+        )}
         <div className="rounded-card bg-surface p-5 shadow-float">
           {!gateway ? (
-            <form
-              className="grid gap-3"
-              onSubmit={(event) => {
-                event.preventDefault()
-                void run(async () => setGateway(await api.addGateway({ address })))
-              }}
-            >
-              <Label htmlFor="address">Gateway address</Label>
-              <Input
-                id="address"
-                autoFocus
-                placeholder="http://100.101.102.103:9119"
-                value={address}
-                onChange={(event) => setAddress(event.target.value)}
-              />
-              <p className="text-[12.5px] text-secondary-ink">The address of your Hermes gateway’s Webapp, as this server reaches it.</p>
-              <Button type="submit" disabled={busy || !address.trim()}>
-                Continue
-              </Button>
-            </form>
+            <div className="grid gap-4">
+              {signedOut.length > 0 && (
+                <section aria-label="Signed out" className="grid gap-2">
+                  <p className="text-[12.5px] text-secondary-ink">Signed out on this server. Choose one to sign in again.</p>
+                  {signedOut.map((item) => (
+                    <div key={item.id} className="flex items-center gap-2">
+                      <Button type="button" variant="secondary" className="min-w-0 flex-1 justify-start" disabled={busy} onClick={() => choose(item)}>
+                        <span className="truncate">Sign in to {gatewayName(item)}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Remove ${gatewayName(item)}`}
+                        title="Remove from this server"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            await api.removeGateway(item.id)
+                            onChange()
+                          })
+                        }
+                      >
+                        <X aria-hidden="true" />
+                      </Button>
+                    </div>
+                  ))}
+                </section>
+              )}
+              <form
+                className="grid gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void run(async () => choose(await api.addGateway({ address }), true))
+                }}
+              >
+                <Label htmlFor="address">Gateway address</Label>
+                <Input
+                  id="address"
+                  autoFocus
+                  autoComplete="url"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder="100.101.102.103:9119 or hermes.example.com"
+                  value={address}
+                  onChange={(event) => setAddress(event.target.value)}
+                />
+                <p className="text-[12.5px] text-secondary-ink">The address of your Hermes gateway’s Webapp, as this server reaches it.</p>
+                <Button type="submit" disabled={busy || !address.trim()}>
+                  Continue
+                </Button>
+              </form>
+            </div>
           ) : browserURL ? (
             <form
               className="grid gap-3"
@@ -96,18 +162,28 @@ export function ConnectView({
                 })
               }}
             >
+              <p className="flex items-center gap-2 text-[13px] text-secondary-ink">
+                <Loader2 className="size-3.5 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+                Finish signing in to {gatewayName(gateway)} in your browser.
+              </p>
               <p className="text-[13px]">
-                Sign in on the gateway’s page. It ends on a <span className="font-mono">127.0.0.1</span> address that doesn’t load:
-                copy that whole address from the address bar and paste it here within two minutes.
+                The gateway’s page ends on a <span className="font-mono">127.0.0.1</span> address that doesn’t load. Copy that whole address from the
+                address bar and paste it here within two minutes.
               </p>
               <Button asChild variant="secondary">
                 <a href={browserURL} target="_blank" rel="noreferrer">
                   Open the gateway’s sign-in
                 </a>
               </Button>
-              <Input placeholder="http://127.0.0.1:53682/callback?code=…" value={pasted} onChange={(event) => setPasted(event.target.value)} />
+              <Label htmlFor="callback" className="sr-only">
+                The address the sign-in ended on
+              </Label>
+              <Input id="callback" autoFocus placeholder="http://127.0.0.1:53682/callback?code=…" value={pasted} onChange={(event) => setPasted(event.target.value)} />
               <Button type="submit" disabled={busy || !pasted.trim()}>
                 Finish signing in
+              </Button>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => setBrowserURL(null)}>
+                Cancel
               </Button>
             </form>
           ) : (
@@ -121,8 +197,14 @@ export function ConnectView({
                 })
               }}
             >
-              <p className="truncate text-[13px] text-secondary-ink">{gateway.address}</p>
-              {(passwordProvider || !providers) && (
+              <p className="truncate text-[13px] text-secondary-ink">{gatewayName(gateway)}</p>
+              {providers === null && (
+                <p role="status" className="flex items-center gap-2 text-[13px] text-secondary-ink">
+                  <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+                  Asking the gateway how to sign in…
+                </p>
+              )}
+              {passwordProvider && (
                 <>
                   <Label htmlFor="username">Username</Label>
                   <Input id="username" autoComplete="username" autoFocus value={username} onChange={(event) => setUsername(event.target.value)} />
@@ -137,7 +219,7 @@ export function ConnectView({
                 <Button
                   key={provider.name}
                   type="button"
-                  variant="secondary"
+                  variant={passwordProvider ? 'secondary' : 'default'}
                   disabled={busy}
                   onClick={() => void run(async () => setBrowserURL((await api.startBrowserSignIn(gateway.id, provider.name)).url))}
                 >
@@ -151,9 +233,10 @@ export function ConnectView({
                   disabled={busy}
                   onClick={() =>
                     void run(async () => {
-                      await api.removeGateway(gateway.id)
-                      setGateway(undefined)
-                      onChange()
+                      // One added here and never signed in isn't kept; one the server had stays, signed out.
+                      if (added) await api.removeGateway(gateway.id)
+                      choose(undefined)
+                      if (added) onChange()
                     })
                   }
                 >
@@ -162,7 +245,11 @@ export function ConnectView({
               )}
             </form>
           )}
-          {problem && <p className="mt-3 text-[13px] text-danger">{problem}</p>}
+          {problem && (
+            <p role="alert" className="mt-3 text-[13px] text-danger">
+              {problem}
+            </p>
+          )}
         </div>
         {onCancel && (
           <div className="mt-3 text-center">
@@ -176,6 +263,6 @@ export function ConnectView({
           Usual Bot isn’t affiliated with Nous Research. Your sign-in stays on this server and your gateway.
         </p>
       </div>
-    </div>
+    </main>
   )
 }

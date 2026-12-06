@@ -73,6 +73,14 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
   `testflight/<build>` tag (`:<build>`, `:latest`) and `v*` tag (`:<version>`), so web and
   TestFlight builds stay in step.
 
+## Traps
+
+- **A page on plain HTTP isn't a secure context**, which is how most self-hosted deployments are
+  opened (a LAN or tailnet IP): `crypto.subtle` and `crypto.randomUUID` don't exist there. A room
+  message's log ID is `user:` + SHA-256 of its client ID, so rooms hash with their own SHA-256
+  (`src/model/rooms/sha256.ts`) and `uuid()` falls back to `getRandomValues`. Anything new that
+  reaches for `crypto.subtle` needs the same.
+
 ## Not on the web
 
 The ⌥Space panel, the menu bar item, sharing from other apps, Built-in Tailscale and launch at login
@@ -84,6 +92,11 @@ shortcut sheet lists the web's.
 
 - The page's app model (roster, rooms list, read times, sections, pins) against a live gateway: so
   far only the recorded roster fixture, fakes and demo mode.
+- Chats and rooms ran live only against a throwaway Hermes 0.23.6 gateway through the relay, in
+  Node rather than a browser: send and stream, Stop holding a queued message, steer, an approval
+  (also one left waiting from an earlier attach), a clarify question, undo, and a room post both
+  Bots answered. Not yet live: secrets and vault prompts, app connections, `/btw` and `/bg`,
+  goals, widgets, attachments, reconnecting mid-reply.
 - The Tailscale sidecar end to end on a real tailnet (`Web/compose.yaml`).
 - Web Push on Safari for iOS (needs a Home Screen app on a device).
 - The plugin's Web Push against a real push service (FCM, Mozilla's, Apple's). Its encryption

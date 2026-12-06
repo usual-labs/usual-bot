@@ -1,10 +1,15 @@
 /**
- * Port of HermesKit/Chat/GatewayTurn.swift: so far only what the roster's previews need (the
- * prefixes and `gatewayTurnPreview`). The chat port completes this file in place; keep the names.
+ * Port of HermesKit/Chat/GatewayTurn.swift, and `CanonicalProtocol.lastSent` from
+ * JSONRPCChannel+Canonical.swift.
  *
  * Turns Hermes starts itself. It stores them as user messages so the model reads them, and marks
  * them with a display kind, but nobody typed them.
  */
+import { field, int, rows, str } from '@/gateway/json'
+import { parseBotAnswers } from '@/model/chat/botTalk'
+import { parseProcessReport } from '@/model/chat/resultReports'
+import { isSilenceMarker } from '@/model/chat/silence'
+import type { Content, HistoryMessage } from '@/model/chat/transcriptItem'
 
 export const processPrefix = '[IMPORTANT: Background process '
 export const delegationPrefix = '[ASYNC DELEGATION'
@@ -74,4 +79,118 @@ export function botMessage(text: string): { name: string; body: string } | null 
   const handle = sender.lastIndexOf(' (@')
   if (handle < 0) return null
   return { name: sender.slice(0, handle), body: text.slice(colon + 3) }
+}
+
+/** Whether a queued or running turn (`pending`'s `input_id`) is one Hermes started for a goal. */
+export function isGoalAdmission(inputId: string | null | undefined): boolean {
+  return inputId?.startsWith('["goal-continuation"') === true
+}
+
+/**
+ * How a user row reads in a chat; `null` for a hidden one. Rows saved before Hermes typed them have
+ * only their wording to go on. Any other unknown kind stays a message, so nothing you wrote can
+ * disappear.
+ */
+export function gatewayTurnContent(text: string, kind: string | null | undefined, title: string | null | undefined): Content | null {
+  if (kind === hiddenKind) return null
+  const body = withoutFooter(text)
+  if (kind === 'process_complete' || body.startsWith(processPrefix)) {
+    // The report keeps its first line: how the process ended and its exit code (`ProcessReport`).
+    const report = unwrapped(body)
+    const process = parseProcessReport(report)
+    const answers = process ? parseBotAnswers(process) : null
+    if (answers) return { kind: 'botAnswer', answers }
+    return { kind: 'result', title: title ?? firstLine(report).line, detail: report }
+  }
+  if (kind === 'async_delegation_complete' || body.startsWith(delegationPrefix)) {
+    return { kind: 'result', title: title ?? agentWorkFinished, detail: firstLine(body).rest }
+  }
+  // Also when this app sent it: Continue hands Hermes's own words back as a message.
+  if (body.startsWith(goalPrefix)) return { kind: 'notice', text: goalStep }
+  switch (kind) {
+    case 'internal_notification': {
+      const routine = routineResult(body)
+      if (routine) return { kind: 'routine', name: routine.name, output: routine.output }
+      const bot = botMessage(body)
+      if (bot) {
+        const note = bot.body.startsWith(noReplyMarker)
+        const words = note ? bot.body.slice(noReplyMarker.length) : bot.body
+        return { kind: 'botMessage', from: bot.name, text: words.trim(), isNote: note }
+      }
+      return { kind: 'result', title: title ?? 'Message from Hermes', detail: body }
+    }
+    case 'auto_continue':
+      return { kind: 'notice', text: 'Picked up an interrupted reply' }
+    default:
+      return { kind: 'user', text }
+  }
+}
+
+/**
+ * The Bot's messages in `history` that answer you, leaving out its replies to other Bots'
+ * messages: those go back to that Bot, and the chat folds them away. A choice not to reply
+ * (`Silence`) isn't one either.
+ */
+export function repliesToYou(history: HistoryMessage[]): HistoryMessage[] {
+  return news(history).filter((message) => message.role === 'assistant')
+}
+
+/**
+ * What counts as unread in `history`: the replies to you, and a routine's output the Bot didn't
+ * answer (it chose silence), which would otherwise come in without a sign.
+ */
+export function news(history: HistoryMessage[]): HistoryMessage[] {
+  const found: HistoryMessage[] = []
+  let forABot = false
+  // A routine's output, until the Bot replies to it.
+  let unanswered: HistoryMessage | null = null
+  for (const message of history) {
+    if (message.role === 'user') {
+      if (unanswered) found.push(unanswered)
+      const body = withoutFooter(message.text ?? '')
+      const delivered = message.displayKind === 'internal_notification'
+      forABot = delivered && botMessage(body) !== null
+      unanswered = delivered && routineResult(body) !== null ? message : null
+    } else if (message.role === 'assistant' && !forABot && !isSilenceMarker(message.text ?? '')) {
+      found.push(message)
+      unanswered = null
+    }
+  }
+  if (unanswered) found.push(unanswered)
+  return found
+}
+
+/**
+ * The row of your newest message, as `ChatThread.lastSent` sees it: not a routine's result or
+ * another of the turns Hermes starts itself.
+ */
+export function lastSentRow(messages: unknown): number | null {
+  const list = rows(messages)
+  for (let index = list.length - 1; index >= 0; index--) {
+    const row = list[index]
+    if (str(field(row, 'role')) !== 'user') continue
+    const text = str(field(row, 'text') ?? field(row, 'content')) ?? ''
+    const content = gatewayTurnContent(text, str(field(row, 'display_kind')), str(field(field(row, 'display_metadata'), 'display_text')))
+    if (content?.kind === 'user') return int(field(row, 'row_id')) ?? null
+  }
+  return null
+}
+
+function withoutFooter(text: string): string {
+  const at = text.lastIndexOf(footer)
+  return (at < 0 ? text : text.slice(0, at)).trim()
+}
+
+/** `[IMPORTANT: …]` without its brackets. */
+function unwrapped(text: string): string {
+  let body = text
+  if (body.startsWith('[IMPORTANT: ')) body = body.slice('[IMPORTANT: '.length)
+  if (body.endsWith(']')) body = body.slice(0, -1)
+  return body.trim()
+}
+
+function firstLine(text: string): { line: string; rest: string } {
+  const newline = text.indexOf('\n')
+  if (newline < 0) return { line: text, rest: '' }
+  return { line: text.slice(0, newline), rest: text.slice(newline + 1).trim() }
 }

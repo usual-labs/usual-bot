@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoApp } from '@/demo'
 import { ConnectView } from '@/features/connect/ConnectView'
+import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { Shell } from '@/features/shell/Shell'
 import { AppModel } from '@/model/AppModel'
 import { useModel } from '@/model/observable'
@@ -25,6 +26,9 @@ export function App() {
         if (cancelled) return
         made = info.demo ? createDemoApp(info) : new AppModel(info)
         made.start()
+        // A link or a reload names its gateway: go there before the stored one gets far connecting.
+        const linked = routeGatewayId(parseRoute(window.location.pathname))
+        if (linked) made.switchTo(linked)
         // For looking at the model from a headless browser while developing.
         if (import.meta.env.DEV) (window as { usualBot?: AppModel }).usualBot = made
         setApp(made)
@@ -59,15 +63,18 @@ function Screen({ app }: { app: AppModel }) {
   const reload = () => void app.reload()
   const info = { ...app.info, gateways: app.gateways }
   if (app.showsConnect) {
+    const ended = app.connect?.gatewayId ? app.gateways.find((gateway) => gateway.id === app.connect?.gatewayId) : undefined
     return (
       <ConnectView
         key={`${app.connect?.gatewayId ?? 'new'}:${app.connect?.problem ?? ''}`}
         info={info}
         onChange={reload}
+        gateway={ended}
         notice={app.connect?.problem ?? null}
+        adding={app.connect?.gatewayId === null && app.returnGatewayId !== null}
         onCancel={app.returnGatewayId ? () => app.cancelAddingGateway() : undefined}
       />
     )
   }
-  return <Shell info={info} onChange={reload} />
+  return <Shell />
 }

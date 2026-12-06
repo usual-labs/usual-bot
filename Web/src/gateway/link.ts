@@ -4,10 +4,12 @@
  */
 import type { CanonicalClientIdentity } from '@vendor/hermes/gateway-contract.generated'
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
-import type { ServerRequestHandler } from '@vendor/hermes/json-rpc-channel'
+import type { ServerRequest, ServerRequestHandler } from '@vendor/hermes/json-rpc-channel'
 import { type ConnectionState, JsonRpcGatewayClient } from '@vendor/hermes/json-rpc-gateway'
 import { reconnectBackoffDelayMs, isStableOpen } from '@vendor/hermes/reconnect-backoff'
 import { socketURL } from '@/api'
+import type { PlainRequest } from '@/gateway/canonical'
+import { CanonicalChannel } from '@/gateway/channel'
 import { describeClose, errorWords, type NamedGateway } from '@/gateway/errors'
 import type { RPC } from '@/gateway/rpc'
 import { Observable } from '@/model/observable'
@@ -49,6 +51,20 @@ export interface Link extends RPC {
    * protocol settles it for every app, so the model's handler takes them all.
    */
   onRequest(handler: ServerRequestHandler): () => void
+  /**
+   * Answers a request by its ID: an approval or question the canonical gateway asked as an event
+   * (`approval.respond`, `clarify.respond`), or one it sent as a request and this link still holds.
+   * False when there's nothing to answer. Absent on fakes, which answer through the request itself.
+   */
+  respond?(id: string, result: Record<string, unknown>): boolean
+  /** A replay's frames (`session.events.since`) as the events chats see, marked seen like live ones (`BotChat.catchUp`). */
+  replayed?(frames: unknown): GatewayEvent[]
+}
+
+/** For tests: a socket of their own, at an address of their own. */
+export interface LinkOptions {
+  socketFactory?: (url: string) => WebSocket
+  url?: string
 }
 
 /**
@@ -70,6 +86,12 @@ const hasWindow = typeof window !== 'undefined'
  */
 export class GatewayLink extends Observable implements Link {
   readonly client: UsualGatewayClient
+  /** The canonical protocol's translation (canonical-protocol.md): every call, event and request goes through it. */
+  readonly channel: CanonicalChannel
+  private readonly eventHandlers = new Set<(event: GatewayEvent) => void>()
+  private requestHandlers: ServerRequestHandler[] = []
+  /** Requests the gateway sent as requests and nobody answered yet, by ID, so a chat can answer one it adopted from a snapshot. */
+  private readonly heldRequests = new Map<string, ServerRequest>()
   status: LinkStatus = 'connecting'
   /** Why the last attempt failed, in words for the strip above the message box. */
   problem: string | null = null
@@ -86,10 +108,14 @@ export class GatewayLink extends Observable implements Link {
   /** `gateway` names the gateway in the words a failure shows. */
   constructor(
     readonly gatewayId: string,
-    private readonly gateway: () => NamedGateway
+    private readonly gateway: () => NamedGateway,
+    private readonly options: LinkOptions = {}
   ) {
     super()
     this.client = new UsualGatewayClient({
+      // Chats catch up themselves (`BotChat.catchUp`), from the place each one left off; the
+      // client's own replay would hand them the same frames again.
+      replay: false,
       requestIdPrefix: 'w',
       heartbeatIntervalMs,
       heartbeatDeadlineMs,
@@ -98,12 +124,21 @@ export class GatewayLink extends Observable implements Link {
       connectErrorMessage: errorWords.serverUnreachable,
       // Keeps the relay's close code: 4401 means the gateway sign-in ended, 4502 it's unreachable.
       socketFactory: (url) => {
-        const socket = new WebSocket(url)
+        const socket = options.socketFactory ? options.socketFactory(url) : new WebSocket(url)
         socket.addEventListener('close', (event) => this.noteClose(event.code, event.reason))
         return socket
       }
     })
+    this.channel = new CanonicalChannel((method, params, timeoutMs) => this.client.request(method, params, timeoutMs))
     this.client.onState((state) => this.onState(state))
+    this.client.onEvent((event) => this.inbound(event))
+    // Every request is taken here: one the client finds no taker for it answers "can't" (-32601),
+    // which on the canonical protocol settles it for every app.
+    this.client.onRequest((request) => {
+      this.heldRequests.set(request.id, request)
+      this.deliver(request)
+      return true
+    })
   }
 
   start() {
@@ -145,16 +180,71 @@ export class GatewayLink extends Observable implements Link {
     return this.client.clientActivity
   }
 
+  /** One call, translated for the canonical gateway (`CanonicalChannel.call`). */
   request<T>(method: string, params: Record<string, unknown> = {}, timeoutMs?: number): Promise<T> {
-    return this.client.request<T>(method, params, timeoutMs)
+    return this.channel.call(method, params, timeoutMs) as Promise<T>
   }
 
   onEvent(handler: (event: GatewayEvent) => void): () => void {
-    return this.client.onEvent(handler)
+    this.eventHandlers.add(handler)
+    return () => this.eventHandlers.delete(handler)
   }
 
   onRequest(handler: ServerRequestHandler): () => void {
-    return this.client.onRequest(handler)
+    this.requestHandlers.push(handler)
+    return () => {
+      this.requestHandlers = this.requestHandlers.filter((item) => item !== handler)
+    }
+  }
+
+  respond(id: string, result: Record<string, unknown>): boolean {
+    if (this.channel.answerPrompt(id, result)) return true
+    const request = this.heldRequests.get(id)
+    if (!request) return false
+    this.heldRequests.delete(id)
+    return request.respond(result) !== false
+  }
+
+  replayed(frames: unknown): GatewayEvent[] {
+    return this.channel.replayed(frames)
+  }
+
+  /** One event frame from the gateway, as chats see it: translated, deduplicated, approvals and questions as requests. */
+  private inbound(event: GatewayEvent) {
+    if (event.type === 'gateway.ready') {
+      this.emit(event)
+      return
+    }
+    for (const item of this.channel.canonical.inbound(event)) {
+      if ('event' in item) {
+        if (item.event.type === 'request.cancel') {
+          const id = (item.event.payload as { id?: string } | undefined)?.id
+          if (id !== undefined) this.heldRequests.delete(id)
+        }
+        this.emit(item.event)
+      } else this.deliver(this.promptRequest(item.request))
+    }
+  }
+
+  private emit(event: GatewayEvent) {
+    for (const handler of [...this.eventHandlers]) handler(event)
+  }
+
+  private deliver(request: ServerRequest) {
+    for (const handler of [...this.requestHandlers]) {
+      if (handler(request) !== false) return
+    }
+  }
+
+  /** An approval or question asked as an event, as a request: answered with `approval.respond` or `clarify.respond`, never declined. */
+  private promptRequest(plain: PlainRequest): ServerRequest {
+    return {
+      id: plain.id,
+      method: plain.method,
+      params: plain.params,
+      respond: (result) => this.channel.answerPrompt(plain.id, result),
+      fail: () => false
+    }
   }
 
   /** Drops the socket and connects again at once: Try Again, or the route to the gateway changed. */
@@ -187,13 +277,18 @@ export class GatewayLink extends Observable implements Link {
     if (this.stopped) return
     try {
       this.lastClose = null
-      await this.client.connect(socketURL(`/api/gateways/${this.gatewayId}/ws`))
+      await this.client.connect(this.options.url ?? socketURL(`/api/gateways/${this.gatewayId}/ws`))
     } catch {
       // onState('error'/'closed') schedules the retry.
     }
   }
 
   private onState(state: ConnectionState) {
+    if (state !== 'open') {
+      // A socket the gateway knew this app's sessions on is gone: their fences and prompts with it.
+      this.channel.reset()
+      this.heldRequests.clear()
+    }
     if (this.stopped) return
     if (state === 'open') {
       this.openedAt = Date.now()

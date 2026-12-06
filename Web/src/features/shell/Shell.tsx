@@ -1,6 +1,158 @@
-import type { AppInfo } from '@shared/api'
+/**
+ * Port of UsualUI/RootView.swift (`RootView`, `ContactsSplitView`) and the menu bar's commands in
+ * UsualUI/AppCommands.swift: the app once a gateway is signed in.
+ *
+ * A wide page is the Mac's window: the sidebar, the chat, and the profile or room's details beside
+ * it. Narrower than 700 px it's the iPhone app: the list, then a chat on its own with Back. The
+ * address says which chat is open (`routes.ts`); this file draws it and owns the keys.
+ */
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router'
+import { toast } from 'sonner'
+import { ChatArea, NoChat, panelSpecOf } from '@/features/shell/ChatArea'
+import { isAppleKeyboard } from '@/features/shell/keyboard'
+import { useIsPhone, useShellNavigation, useShellRoute } from '@/features/shell/navigation'
+import { ShellOverlays } from '@/features/shell/Overlays'
+import { useRouteSync } from '@/features/shell/routeSync'
+import { parseRoute, routeContactId, routeGatewayId, routeHasPanel, type ShellRoute } from '@/features/shell/routes'
+import { ShellProvider, useShellState } from '@/features/shell/ShellContext'
+import { ShortcutsSheet } from '@/features/shell/ShortcutsSheet'
+import { usePanelWidths } from '@/features/shell/SidePanel'
+import { UpdateWatch } from '@/features/shell/updates'
+import { useOptionHeld, useShortcut, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
+import { NewBotDialog } from '@/features/profile/NewBotDialog'
+import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
+import { chatNumber } from '@/features/shell/keyboard'
+import { numberedChats, sidebarOrder, stepChat } from '@/features/sidebar/chatOrder'
+import { CommandPalette } from '@/features/sidebar/CommandPalette'
+import { PhoneList } from '@/features/sidebar/PhoneList'
+import { Sidebar } from '@/features/sidebar/Sidebar'
+import { useSidebarSize } from '@/features/sidebar/useSidebarSize'
+import type { AppModel } from '@/model/AppModel'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useActiveGateway, useApp } from '@/model/react'
+import './shell.css'
 
-/** Placeholder: the app's layout (sidebar, chat, side panel) is built in src/features/shell. */
-export function Shell({ info }: { info: AppInfo; onChange: () => void }) {
-  return <div className="p-6 text-secondary-ink">Signed in to {info.gateways.filter((gateway) => gateway.signedIn).length} gateway(s).</div>
+const noNumbers = new Map<string, number>()
+
+/** What shows under Settings: the page it was opened from, as the Mac's chat stays behind its Settings window. */
+function underneath(route: ShellRoute, state: unknown): ShellRoute {
+  if (route.kind !== 'settings') return route
+  const from = (state as { from?: string } | null)?.from
+  return from ? parseRoute(from.split('?')[0]) : { kind: 'home' }
+}
+
+export function Shell() {
+  const app = useApp()
+  const gateway = useActiveGateway()
+  if (!gateway) return null
+  return <ShellFor app={app} gateway={gateway} />
+}
+
+function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
+  const route = useShellRoute()
+  const location = useLocation()
+  const isPhone = useIsPhone()
+  const navigation = useShellNavigation()
+  const [watch] = useState(() => new UpdateWatch(app.info))
+  const panels = usePanelWidths()
+
+  useRouteSync({ app, gateway, route, isPhone })
+  useEffect(() => {
+    watch.start()
+    return () => watch.stop()
+  }, [watch])
+
+  const base = underneath(route, location.state)
+  const onGateway = routeGatewayId(base) === gateway.id
+  const contactId = onGateway ? routeContactId(base) : route.kind === 'settings' && !isPhone ? gateway.lastChat : null
+  const spec = !isPhone && routeHasPanel(base) && contactId ? panelSpecOf(contactId) : null
+  const panelWidth = spec ? panels.widthOf(spec) : 0
+  const size = useSidebarSize(panelWidth)
+  const shellState = useShellState({ isPhone, isRail: !isPhone && size.isRail, toggleSidebar: size.toggle })
+  const shell = shellState.ui
+
+  // ⌥1–9 and ⌥↑/↓ follow the sidebar's order, without the chats in folded sections.
+  const sections = gateway.sections
+  const order = useMemo(() => sidebarOrder(gateway.blocks, (id) => sections.isFolded(id), size.isRail).map((contact) => contact.id), [gateway.blocks, sections, size.isRail])
+  const optionHeld = useOptionHeld()
+  const chatNumbers = useMemo(() => numberedChats(order), [order])
+  const numbers = optionHeld && !isPhone ? chatNumbers : noNumbers
+  const numberKey = isAppleKeyboard() ? '⌥' : 'Alt+'
+  const bots = gateway.contacts.filter((contact) => contact.kind === 'agent').length + gateway.hiddenBots.length
+  const openChat = routeContactId(route)
+  const openIsBot = openChat !== null && gateway.contact(openChat)?.kind === 'agent'
+
+  useShortcutListener()
+  useTypingFocus()
+  useShortcut('search', () => shell.setPalette(!shell.palette))
+  useShortcut('newBot', () => shell.newBot())
+  useShortcut('newRoom', () => (bots >= 2 ? shell.newRoom() : false))
+  useShortcut('settings', () => navigation.openSettings())
+  useShortcut('keyboardShortcuts', () => shell.setShortcutsSheet(true))
+  useShortcut('details', () => (openChat ? navigation.toggleDetails() : false))
+  useShortcut('terminal', () => (openIsBot && !isPhone ? shell.setTerminalShown(!shell.terminalShown) : false))
+  useShortcut('toggleSidebar', () => (isPhone ? false : shell.toggleSidebar()))
+  useShortcut('previousChat', () => step(-1))
+  useShortcut('nextChat', () => step(1))
+  useShortcut('goToChat', (event) => {
+    const number = chatNumber(event)
+    const id = number === null ? undefined : order[number - 1]
+    if (!id) return false
+    navigation.openContact(id)
+  })
+  function step(by: number): void | false {
+    // From the address as it is now: a key pressed again before the page caught up steps on from there.
+    const current = routeContactId(parseRoute(window.location.pathname))
+    const next = stepChat(current, by, order)
+    if (!next || next === current) return false
+    navigation.openContact(next)
+  }
+
+  // What went wrong in the model, said once.
+  useEffect(() => {
+    if (!app.problem) return
+    toast.error(app.problem)
+    app.clearProblem()
+  }, [app, app.problem])
+  const sectionProblem = sections.problem
+  useEffect(() => {
+    if (!sectionProblem) return
+    toast.error('Couldn’t save that change to the sidebar', { description: sectionProblem })
+    sections.clearProblem()
+  }, [sections, sectionProblem])
+
+  const chat = contactId ? (
+    <ChatArea gateway={gateway} contactId={contactId} panelWidth={panelWidth} setPanelWidth={(width) => spec && panels.setWidth(spec, width)} />
+  ) : null
+
+  return (
+    <ShellProvider value={shell}>
+      {isPhone ? (
+        <div className="relative h-full w-full overflow-hidden bg-window">
+          {chat && onGateway ? (
+            <div key={contactId} className="push-in absolute inset-0 flex">
+              {chat}
+            </div>
+          ) : (
+            <PhoneList gateway={gateway} watch={watch} selected={null} />
+          )}
+        </div>
+      ) : (
+        <div className="flex h-full w-full overflow-hidden bg-window">
+          <Sidebar app={app} gateway={gateway} watch={watch} size={size} selected={contactId} numbers={numbers} numberKey={numberKey} />
+          {chat ?? <NoChat gateway={gateway} />}
+        </div>
+      )}
+      <ShellOverlays route={route} gatewayId={gateway.id} />
+      {/* The Go menu's numbers: the palette always shows which ⌥ number opens a chat. */}
+      <CommandPalette app={app} gateway={gateway} numbers={chatNumbers} />
+      <ShortcutsSheet />
+      <NewBotDialog open={shellState.newBotOpen} onOpenChange={shellState.setNewBotOpen} onCreated={(id) => navigation.openContact(id)} />
+      <NewRoomDialog open={shellState.newRoomOpen} onOpenChange={shellState.setNewRoomOpen} onCreated={(id) => navigation.openContact(id)} />
+      {shellState.dialogs.map((dialog) => (
+        <Fragment key={dialog.id}>{dialog.render(() => shellState.closeDialog(dialog.id))}</Fragment>
+      ))}
+    </ShellProvider>
+  )
 }

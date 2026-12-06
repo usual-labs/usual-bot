@@ -1,0 +1,275 @@
+/**
+ * Port of HermesKit/Chat/ChatThread.swift's actions: sending, attachments, steering, stopping and
+ * reactions. A mixin of `ChatThread`.
+ */
+import { InvalidResponse } from '@/gateway/channel'
+import { describeError } from '@/gateway/errors'
+import { field, int, str, uuid } from '@/gateway/json'
+import type { Link } from '@/gateway/link'
+import {
+  type Attachment,
+  attachmentKind,
+  type AttachmentRef,
+  AttachmentTooLarge,
+  isTooLarge,
+  parseRefLine,
+  sizeLimit
+} from '@/model/chat/attachment'
+import type { ChatThread } from '@/model/chat/ChatThread'
+import { goalCommands } from '@/model/chat/goal'
+import { backgroundTaskIn, messageWithFiles, shownWithFiles, sideQuestionIn } from '@/model/chat/queuedMessage'
+import { commandIn, leftOutNotice } from '@/model/chat/slashCommand'
+import { reactionList, togglingReaction, type TranscriptItem } from '@/model/chat/transcriptItem'
+
+/** A blob's bytes as base64, a piece at a time so a large file doesn't overflow the call stack. */
+export async function blobBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let binary = ''
+  for (let start = 0; start < bytes.length; start += 0x8000) binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+  return btoa(binary)
+}
+
+/**
+ * Sends one file to the gateway: an image into the next turn's queue (`image.attach_bytes`), anything
+ * else into the chat's workspace (`file.attach`). Larger files get longer, at roughly 100 KB/s at worst.
+ */
+export async function upload(attachment: Attachment, sessionId: string, link: Link): Promise<AttachmentRef> {
+  if (isTooLarge(attachment)) throw new AttachmentTooLarge(sizeLimit(attachment))
+  const timeout = (30 + Math.floor(attachment.data.size / 100_000)) * 1000
+  const base64 = await blobBase64(attachment.data)
+  if (attachmentKind(attachment) === 'image') {
+    const result = await link.request('image.attach_bytes', { session_id: sessionId, content_base64: base64, filename: attachment.name }, timeout)
+    const path = str(field(result, 'path'))
+    if (field(result, 'attached') !== true || path === undefined) throw new InvalidResponse()
+    return { kind: 'image', path }
+  }
+  const result = await link.request(
+    'file.attach',
+    { session_id: sessionId, name: attachment.name, data_url: 'data:application/octet-stream;base64,' + base64 },
+    timeout
+  )
+  const line = str(field(result, 'ref_text'))
+  const ref = line === undefined ? null : parseRefLine(line)
+  if (!ref) throw new InvalidResponse()
+  return ref
+}
+
+function roleOf(item: TranscriptItem): 'user' | 'assistant' | null {
+  return item.content.kind === 'user' || item.content.kind === 'assistant' ? item.content.kind : null
+}
+
+export class ThreadSending {
+  /** Attachments go out only between turns, one message at a time. */
+  get canSendAttachments(): boolean {
+    const thread = this as unknown as ChatThread
+    return thread.canSend && !thread.state.isRunning && !thread.isUploading
+  }
+
+  /** The message box can take files now: between turns, or into the queue behind a reply. */
+  get takesAttachments(): boolean {
+    const thread = this as unknown as ChatThread
+    return thread.canSendAttachments || (thread.canQueue && !thread.isUploading)
+  }
+
+  /**
+   * Sends a message. While the Bot works, the message steers the running turn instead. `/btw`,
+   * `/bg`, `/reasoning` and the `/` menu's commands run; a message typed while one question waits
+   * answers it.
+   */
+  send(this: ChatThread, raw: string) {
+    const text = raw.trim()
+    if (this.canSend) {
+      const notice = leftOutNotice(text)
+      if (notice !== null) return this.notice(notice)
+    }
+    if (this.isDemo && this.canSend) {
+      if (this.runDemoGoalCommand(text)) return
+      if (text === '') return
+      if (!this.state.isRunning) {
+        this.state.sendLocally(text)
+        this.update()
+        return this.playDemoReply()
+      }
+      // Nor one to steer: the message shows, as it would.
+      this.state.steerLocally(text)
+      return this.update()
+    }
+    const sessionId = this.sessionId
+    const link = this.context.link()
+    if (!this.canSend || text === '' || sessionId === null || !link) return
+    const question = sideQuestionIn(text)
+    if (question !== null) return this.askOnTheSide(question)
+    const task = backgroundTaskIn(text)
+    if (task !== null) return this.runInBackground(task)
+    if (text.split(' ')[0].toLowerCase() === '/reasoning') return this.runReasoningCommand(text)
+    const command = commandIn(text, this.commands)
+    if (command && (!this.state.isRunning || goalCommands.has(command.name.toLowerCase()))) {
+      void this.run(command, text, sessionId, link)
+      return
+    }
+    const prompt = this.questionTheBoxAnswers
+    if (prompt) return this.answerQuestion(prompt, { [prompt.questions[0].id]: [text] })
+    if (this.state.isRunning) return this.steer(text, sessionId, link)
+    this.state.sendLocally(text)
+    this.update()
+    void this.submit(text, sessionId, link)
+  }
+
+  /**
+   * Uploads `attachments` to the chat, then sends them with `text`. Resolves to whether the message
+   * went out. On a failed upload nothing is sent, a notice says which file and why, and the caller
+   * keeps the draft. While a reply runs, the message and its files wait in the queue: a running turn
+   * takes only text.
+   */
+  async sendWithAttachments(this: ChatThread, raw: string, attachments: Attachment[]): Promise<boolean> {
+    const text = raw.trim()
+    if (attachments.length === 0) {
+      if (!this.canSend || text === '') return false
+      this.send(text)
+      return true
+    }
+    const queueing = this.state.isRunning
+    if (!(queueing ? this.takesAttachments : this.canSendAttachments)) return false
+    if (this.isDemo) {
+      // No gateway to upload to: the files show by name, and queued ones wait as on one.
+      if (!queueing) {
+        this.sendDemo(text, attachments)
+        return true
+      }
+      const refs = attachments.map((attachment): AttachmentRef => ({ kind: attachmentKind(attachment), path: '/home/hermes/shared/' + attachment.name }))
+      refs.forEach((ref, index) => ref.kind === 'image' && this.sentImages.set(ref.path, attachments[index].data))
+      this.enqueueFiles(text, refs, attachments)
+      return true
+    }
+    const sessionId = this.sessionId
+    const link = this.context.link()
+    if (sessionId === null || !link) return false
+    this.isUploading = true
+    this.update()
+    try {
+      const sent: AttachmentRef[] = []
+      for (const attachment of attachments) {
+        try {
+          sent.push(await upload(attachment, sessionId, link))
+        } catch (error) {
+          // Images already queued would ride along with the next message: take them back.
+          for (const ref of sent) {
+            if (ref.kind === 'image') await link.request('image.detach', { session_id: sessionId, path: ref.path }).catch(() => undefined)
+          }
+          this.state.addNotice(`Couldn’t attach ${attachment.name}: ${describeError(error)}`)
+          return false
+        }
+      }
+      sent.forEach((ref, index) => ref.kind === 'image' && this.sentImages.set(ref.path, attachments[index].data))
+      // Still running once the files are up: they wait with the message. Ended meanwhile: they go now.
+      if (queueing && this.canQueue) {
+        this.enqueueFiles(text, sent, attachments)
+        return true
+      }
+      this.state.sendLocally(shownWithFiles(text, sent))
+      this.update()
+      await this.submit(messageWithFiles(text, sent), sessionId, link)
+      return true
+    } finally {
+      this.isUploading = false
+      this.update()
+    }
+  }
+
+  /** Starts a turn. The gateway lists every message as queued for a moment before it starts, so a message sent as a turn is noted (`sentDirectly`). */
+  async submit(this: ChatThread, text: string, sessionId: string, link: Link, extra: Record<string, unknown> = {}) {
+    try {
+      const params: Record<string, unknown> = { session_id: sessionId, text, ...extra }
+      const id = str(params.submission_id) ?? uuid()
+      this.sentDirectly.add(id)
+      params.submission_id = id
+      await link.request('prompt.submit', params)
+    } catch (error) {
+      this.state.addNotice(describeError(error))
+      this.state.endTurnLocally()
+      this.update()
+    }
+  }
+
+  steer(this: ChatThread, text: string, sessionId: string, link: Link) {
+    this.state.steerLocally(text)
+    this.update()
+    void (async () => {
+      try {
+        const result = await link.request('session.steer', { session_id: sessionId, text })
+        const status = str(field(result, 'status'))
+        if (status === 'rejected') {
+          // The turn ended before the message arrived: send it as the next turn.
+          this.state.beginTurn()
+          this.update()
+          await this.submit(text, sessionId, link)
+        } else if (status === 'unconfirmed') {
+          // Sending it again could ask the Bot twice.
+          this.notice('Hermes couldn’t confirm the Bot took in your message. If the reply misses it, send it again.')
+        }
+      } catch (error) {
+        this.notice(describeError(error))
+      }
+    })()
+  }
+
+  /**
+   * Asks the Bot to stop the running turn. The gateway confirms with an "interrupted" reply. Queued
+   * messages are held first, so stopping doesn't start the next one. A goal isn't stopped by this:
+   * Hermes judges what the reply got to and sends the Bot on (`stopGoal()`).
+   */
+  stop(this: ChatThread) {
+    if (this.isDemo && this.state.isRunning) {
+      // The demo's running reply has no gateway to interrupt it.
+      this.cancelDemoTimers()
+      this.queue = this.queue.filter((item) => !item.isFromWidget).map((item) => ({ ...item, isHeld: true }))
+      this.apply(this.demoEvent('message.complete', { status: 'interrupted' }))
+      return
+    }
+    const sessionId = this.sessionId
+    const link = this.context.link()
+    if (!this.state.isRunning || sessionId === null || !link) return
+    void (async () => {
+      await this.holdQueue()
+      try {
+        await link.request('session.interrupt', { session_id: sessionId })
+        if (this.goal?.status === 'active') this.notice('The goal carries on after this reply. Stop Goal ends it.')
+      } catch (error) {
+        this.notice(describeError(error))
+      }
+    })()
+  }
+
+  /** Whether `item` can take a reaction: a message in the store, or the newest of its kind, which the gateway finds without a row. */
+  canReact(this: ChatThread, item: TranscriptItem): boolean {
+    const role = roleOf(item)
+    if (!this.canSend || role === null) return false
+    if (item.rowId !== null) return true
+    const newest = [...this.state.items].reverse().find((other) => roleOf(other) === role)
+    return newest?.id === item.id
+  }
+
+  /** Reacts to a message with `emoji`, or clears your reaction with `null`. The same emoji again takes it back. Shows at once; a refusal puts the old reactions back with a notice. */
+  react(this: ChatThread, emoji: string | null, item: TranscriptItem) {
+    const role = roleOf(item)
+    const sessionId = this.sessionId
+    const link = this.context.link()
+    if (!this.canReact(item) || role === null || sessionId === null || !link) return
+    const before = item.reactions
+    this.state.setReactions(togglingReaction(emoji, before), item.id)
+    this.update()
+    const params: Record<string, unknown> = { session_id: sessionId, emoji, author: 'user' }
+    if (item.rowId !== null) params.row_id = item.rowId
+    else params.newest_role = role
+    void link.request('message.react', params).then(
+      (result) => {
+        this.state.setReactions(reactionList(field(result, 'reactions')), item.id, int(field(result, 'row_id')) ?? null)
+        this.update()
+      },
+      (error) => {
+        this.state.setReactions(before, item.id)
+        this.notice(`Couldn’t react: ${describeError(error)}`)
+      }
+    )
+  }
+}
