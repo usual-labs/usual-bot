@@ -70,7 +70,7 @@ export function AgentAvatar({
           // The icon's framing (`scripts/make-app-icon.swift`): the drawing 104% wide on white, 3%
           // right of centre, its bust running 6% off the bottom. The rim keeps the white disc round
           // on a white list in light mode.
-          <span className="absolute inset-0 rounded-full border border-border bg-white">
+          <span className="absolute inset-0 rounded-full border border-border bg-artwork-fill">
             <img
               src={hermesMark}
               alt=""

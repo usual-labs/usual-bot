@@ -42,20 +42,30 @@ export function isOlderPlugin(installed: string | null | undefined, mine: string
   return false
 }
 
+/** How the install went in one profile, for Settings › Plugins to say per Bot. */
+export type ProfileInstall = { profile: string; ok: true; restart: boolean } | { profile: string; ok: false; problem: string }
+
 /**
  * Installs the plugin into each profile, or replaces the copy there, and then takes out the two it
  * replaces. `force` is the user's yes to Hermes's install scan, which calls this plugin "caution"
  * for reading Chrome's version and naming sudo prompts. Stops at the first profile that fails; the
  * ones before it keep theirs. True when the gateway has to restart before the plugin runs.
  */
-export async function installPlugin(rpc: RPC, profiles: string[]): Promise<boolean> {
+export async function installPlugin(rpc: RPC, profiles: string[], onProfile?: (result: ProfileInstall) => void): Promise<boolean> {
   let restart = false
   for (const profile of profiles) {
-    const result = await rpc.request<{ restart_required?: boolean }>(
-      'plugins.manage',
-      { action: 'install', identifier: UsualPlugin.source, force: true, enable: true, profile },
-      180_000
-    )
+    let result: { restart_required?: boolean }
+    try {
+      result = await rpc.request<{ restart_required?: boolean }>(
+        'plugins.manage',
+        { action: 'install', identifier: UsualPlugin.source, force: true, enable: true, profile },
+        180_000
+      )
+    } catch (error) {
+      onProfile?.({ profile, ok: false, problem: describeError(error) })
+      throw error
+    }
+    onProfile?.({ profile, ok: true, restart: result?.restart_required === true })
     restart = restart || result?.restart_required === true
     for (const old of UsualPlugin.replaced) {
       // Most profiles never had one or the other: "not found" is fine.

@@ -166,12 +166,8 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
             ))}
           </CommandGroup>
         )}
-        <SearchResults gatewayId={gateway.id} query={query} variant="palette" onOpen={close} />
-        {!chats.length && !shownActions.length && term.length > 0 && (
-          <p role="status" className="py-7 text-center text-[13px] text-secondary-ink">
-            No chats, messages or actions match “{term}”
-          </p>
-        )}
+        {/* It also says when nothing matches at all, as only it knows whether messages do. */}
+        <SearchResults gatewayId={gateway.id} query={query} variant="palette" onOpen={close} nothingElse={!chats.length && !shownActions.length} />
       </CommandList>
     </Command>
   )

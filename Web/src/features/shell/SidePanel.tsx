@@ -72,14 +72,19 @@ export function SidePanel({ spec, width, setWidth, label, onClose, children }: {
   )
 }
 
-/** A phone's pushed page: the panel's content under a bar with Back. */
-export function PhonePage({ label, backLabel, onBack, children }: { label: string; backLabel: string; onBack: () => void; children: ReactNode }) {
+/**
+ * A phone's pushed page: the panel's content under a bar with Back. `bare` leaves the bar to the
+ * content, for one that has pages of its own (a Bot's profile), so the page shows one Back, not two.
+ */
+export function PhonePage({ label, backLabel, onBack, bare = false, children }: { label: string; backLabel: string; onBack: () => void; bare?: boolean; children: ReactNode }) {
   return (
     <section aria-label={label} className="push-in absolute inset-0 z-20 flex flex-col bg-window">
-      <header className="flex h-[60px] shrink-0 items-center px-3">
-        <IconButton label={backLabel} icon={ChevronLeft} size={44} onClick={onBack} />
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto thin-scroll">{children}</div>
+      {!bare && (
+        <header className="flex h-[60px] shrink-0 items-center px-3">
+          <IconButton label={backLabel} icon={ChevronLeft} size={44} onClick={onBack} />
+        </header>
+      )}
+      <div className={bare ? 'flex min-h-0 flex-1 flex-col' : 'min-h-0 flex-1 overflow-y-auto thin-scroll'}>{children}</div>
     </section>
   )
 }

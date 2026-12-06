@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { api, ApiFailure } from '@/api'
+import { ApiFailure } from '@/api'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoApp } from '@/demo'
 import { ConnectView } from '@/features/connect/ConnectView'
+import { loadAppInfo } from '@/features/notifications/pwa'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { Shell } from '@/features/shell/Shell'
 import { AppModel } from '@/model/AppModel'
@@ -21,7 +22,8 @@ export function App() {
   useEffect(() => {
     let made: AppModel | null = null
     let cancelled = false
-    api.app().then(
+    // The last answer kept in this browser when the server can't be reached: the offline copy still shows.
+    loadAppInfo().then(
       (info) => {
         if (cancelled) return
         made = info.demo ? createDemoApp(info) : new AppModel(info)

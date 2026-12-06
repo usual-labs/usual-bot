@@ -26,7 +26,9 @@ export function setAppearance(choice: Appearance) {
 export function apply() {
   const dark = isDark()
   document.documentElement.classList.toggle('dark', dark)
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101010' : '#f5f5f5')
+  // The window's colour from the tokens in styles.css, read once `.dark` is on or off.
+  const windowColour = getComputedStyle(document.documentElement).getPropertyValue('--window').trim()
+  if (windowColour) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', windowColour)
   listeners.forEach((listener) => listener())
 }
 

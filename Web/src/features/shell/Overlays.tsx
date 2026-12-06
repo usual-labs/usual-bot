@@ -14,12 +14,29 @@ import { ScreenView } from '@/features/screen/ScreenView'
 import { SettingsView } from '@/features/settings/SettingsView'
 import { cn } from '@/lib/utils'
 
-function Overlay({ title, closeLabel, onClose, full, escapeCloses = true, children }: { title: string; closeLabel: string; onClose: () => void; full: boolean; escapeCloses?: boolean; children: ReactNode }) {
+function Overlay({
+  title,
+  closeLabel,
+  onClose,
+  full,
+  escapeCloses = true,
+  ownCloseButton = false,
+  children
+}: {
+  title: string
+  closeLabel: string
+  onClose: () => void
+  full: boolean
+  escapeCloses?: boolean
+  /** The content draws its own close button (a Bot's screen, in its bar), so this one would sit on the bar's buttons. */
+  ownCloseButton?: boolean
+  children: ReactNode
+}) {
   const content = useRef<HTMLDivElement>(null)
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
-        {!full && <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/40" />}
+        {!full && <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim/80" />}
         <DialogPrimitive.Content
           ref={content}
           aria-describedby={undefined}
@@ -37,9 +54,11 @@ function Overlay({ title, closeLabel, onClose, full, escapeCloses = true, childr
         >
           <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
           <div className="min-h-0 flex-1">{children}</div>
-          <div className="absolute top-[9px] right-2 z-10">
-            <IconButton label={closeLabel} icon={X} size={full ? 44 : 36} onClick={onClose} />
-          </div>
+          {!ownCloseButton && (
+            <div className="absolute top-[9px] right-2 z-10">
+              <IconButton label={closeLabel} icon={X} size={full ? 44 : 36} onClick={onClose} />
+            </div>
+          )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -63,7 +82,7 @@ export function ShellOverlays({ route, gatewayId }: { route: ShellRoute; gateway
     const kind = route.screen
     return (
       // Esc belongs to the Bot's computer while you use it.
-      <Overlay title={kind === 'computer' ? 'Computer' : 'Browser'} closeLabel={kind === 'computer' ? 'Close Computer' : 'Close Browser'} onClose={() => navigation.closeScreen()} full escapeCloses={false}>
+      <Overlay title={kind === 'computer' ? 'Computer' : 'Browser'} closeLabel={kind === 'computer' ? 'Close Computer' : 'Close Browser'} onClose={() => navigation.closeScreen()} full escapeCloses={false} ownCloseButton>
         <ScreenView gatewayId={route.gatewayId} contactId={route.contactId} kind={kind} onClose={() => navigation.closeScreen()} />
       </Overlay>
     )

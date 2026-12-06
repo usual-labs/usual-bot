@@ -34,6 +34,10 @@
   --usage-reused: #2a78d6;
   --usage-fresh: #eb6834;
   --usage-written: #1baf7a;
+  /* Behind a dialog; text and thumbs on a coloured fill (Send, a red button); the app icon's disc. */
+  --scrim: rgb(0 0 0 / 0.5);
+  --on-color: #ffffff;
+  --artwork-fill: #ffffff;
 
   --background: var(--pane);
   --foreground: var(--ink);
@@ -98,7 +102,10 @@
   --primary: #f0f0f0;
   --primary-foreground: #111111;
   --border: #2e2e2e;
-  --input: #2e2e2e;
+  /* Menus, the palette and fields sit on floating (#2c2c2c), where selection and border vanish. */
+  --accent: #3a3a3a;
+  --input: #454545;
+  --scrim: rgb(0 0 0 / 0.6);
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
 }
 
@@ -153,6 +160,9 @@
   --color-usage-reused: var(--usage-reused);
   --color-usage-fresh: var(--usage-fresh);
   --color-usage-written: var(--usage-written);
+  --color-scrim: var(--scrim);
+  --color-on-color: var(--on-color);
+  --color-artwork-fill: var(--artwork-fill);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

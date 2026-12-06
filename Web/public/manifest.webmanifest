@@ -1,12 +1,15 @@
 {
+  "id": "/",
   "name": "Usual Bot",
   "short_name": "Usual Bot",
-  "description": "A messenger for your Hermes Bots. Not affiliated with Nous Research.",
+  "description": "A messenger for your Hermes Bots, on your own gateway. Usual Bot isn’t affiliated with Nous Research.",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f5f5f5",
   "theme_color": "#f5f5f5",
+  "categories": ["productivity", "utilities"],
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },

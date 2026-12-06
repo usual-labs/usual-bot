@@ -52,7 +52,6 @@ export const shortcuts = {
   newRoom: { title: 'New Room', section: 'Essentials', ...appKey('n', true) },
   /** Shown only; the message box sends (Settings › General chooses ↵ or ⌘↵). */
   send: { title: 'Send', section: 'Essentials', hint: '⇧↵ for a new line', ...shown(['↵'], ['Enter']) },
-  quickMessage: { title: 'Quick message', section: 'Essentials', hint: 'While this page is open', ...option('space') },
   settings: { title: 'Settings', section: 'Essentials', ...appKey(',') },
   keyboardShortcuts: {
     title: 'Keyboard shortcuts',

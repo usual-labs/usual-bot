@@ -6,7 +6,7 @@
  * open until it's done.
  */
 import { ChevronLeft, LoaderCircle } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
@@ -53,6 +53,7 @@ export function SheetForm({
   wide?: boolean
   children: ReactNode
 }) {
+  useFocusReturn()
   const close = () => {
     if (busy) return
     if (cancel) cancel()
@@ -137,5 +138,23 @@ export function SheetSection({ title, footer, children, className }: { title?: R
       {children}
       {footer && <div className="text-[12px] text-secondary-ink">{footer}</div>}
     </section>
+  )
+}
+
+/**
+ * Sheets are drawn open and taken away to close, so Radix never runs its own return of focus and a
+ * keyboard user lands on the page's top. This puts focus back on what opened the sheet, if it's still there.
+ */
+function useFocusReturn() {
+  const [opener] = useState(() => (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null))
+  useEffect(
+    () => () => {
+      // After Radix's own clean-up, which leaves focus on the body.
+      setTimeout(() => {
+        const focused = document.activeElement
+        if (opener?.isConnected && (!focused || focused === document.body)) opener.focus()
+      }, 0)
+    },
+    [opener]
   )
 }

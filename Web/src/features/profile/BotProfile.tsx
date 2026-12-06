@@ -97,10 +97,11 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
     ) : null
 
   const back = () => open('')
+  const phone = layout === 'page'
   const menu = (includesHide: boolean) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label="Edit Bot" icon={Ellipsis} size={32} />
+        <IconButton label="Edit Bot" icon={Ellipsis} size={phone ? 44 : 32} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48 bg-floating shadow-float">
         <DropdownMenuEntries entries={botMenuEntries(gateway, contact, { includesHide, removed })} />
@@ -110,7 +111,7 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
 
   return (
     <div
-      className="relative flex h-full min-h-0 flex-col bg-pane"
+      className={phone ? 'relative flex h-full min-h-0 flex-col bg-window' : 'relative flex h-full min-h-0 flex-col bg-pane'}
       onKeyDown={(event) => {
         // Esc and ⌘[ go back to the Bot from a page, as on the Mac.
         if (!body || event.defaultPrevented) return
@@ -121,11 +122,18 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
       }}
     >
       <BotEditorHost />
-      <div className="flex shrink-0 items-center gap-2 px-2 pt-2 pb-1">
+      {/* On a phone this is the page's bar, with its one Back and 44 px targets. */}
+      <div className={phone ? 'flex h-[60px] shrink-0 items-center gap-2 px-3' : 'flex shrink-0 items-center gap-2 px-2 pt-2 pb-1'}>
         {body ? (
-          <IconButton label={`Back to ${contact.name}`} tip={`Back to ${contact.name} (⌘[)`} icon={ChevronLeft} size={32} onClick={back} />
+          <IconButton
+            label={phone ? `Back to ${contact.name}’s Profile` : `Back to ${contact.name}`}
+            tip={phone ? undefined : `Back to ${contact.name} (⌘[)`}
+            icon={ChevronLeft}
+            size={phone ? 44 : 32}
+            onClick={back}
+          />
         ) : (
-          layout === 'page' && onClose && <IconButton label="Back" icon={ChevronLeft} size={32} onClick={onClose} />
+          phone && onClose && <IconButton label={`Back to ${contact.name}`} icon={ChevronLeft} size={44} onClick={onClose} />
         )}
         <span className="flex-1" />
         {!body && menu(layout === 'panel')}

@@ -8,11 +8,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Kbd } from '@/components/ui/kbd'
 import { isAppleKeyboard, shortcutLabels, shortcuts, shortcutSections, type ShortcutSpec } from '@/features/shell/keyboard'
 import { useShell } from '@/features/shell/ShellContext'
+import { sendShortcut, useCommandReturn } from '@/features/composer/sendKey'
 
 export function ShortcutsSheet() {
   const shell = useShell()
   const apple = isAppleKeyboard()
   const specs: ShortcutSpec[] = Object.values(shortcuts)
+  // Send follows Settings › General's "Send messages with".
+  const send = sendShortcut(useCommandReturn(), apple)
   return (
     <Dialog open={shell.shortcutsSheet} onOpenChange={shell.setShortcutsSheet}>
       <DialogContent showCloseButton={false} className="flex max-h-[min(640px,calc(100%-2rem))] flex-col gap-0 rounded-[20px] border-0 bg-floating p-0 shadow-float sm:max-w-[480px]">
@@ -31,10 +34,10 @@ export function ShortcutsSheet() {
                     <div key={spec.title} className="flex min-h-10 items-center justify-between gap-3 py-1.5 text-[13px]">
                       <dt className="min-w-0">
                         <span className="text-ink">{spec.title}</span>
-                        {spec.hint && <span className="ml-1.5 text-secondary-ink">{spec.hint}</span>}
+                        {(spec === shortcuts.send ? send.hint : spec.hint) && <span className="ml-1.5 text-secondary-ink">{spec === shortcuts.send ? send.hint : spec.hint}</span>}
                       </dt>
                       <dd className="flex shrink-0 items-center gap-1">
-                        {shortcutLabels(spec, apple).map((label, index) => (
+                        {(spec === shortcuts.send ? send.keys : shortcutLabels(spec, apple)).map((label, index) => (
                           <span key={label} className="flex items-center gap-1">
                             {index > 0 && <span className="text-secondary-ink">/</span>}
                             <Kbd className="h-6 min-w-6 bg-floating px-1.5 text-[12px] text-ink shadow-float">{label}</Kbd>

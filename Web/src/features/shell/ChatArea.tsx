@@ -17,6 +17,7 @@ import { type PanelSpec, PhonePage, profilePanel, roomPanel, SidePanel } from '@
 import { ProfilePanel } from '@/features/profile/ProfilePanel'
 import { RoomInfoPanel } from '@/features/rooms/RoomInfoPanel'
 import { RoomPane } from '@/features/rooms/RoomPane'
+import { FindingNotice } from '@/features/search/FindingNotice'
 import { TerminalDrawer, useTerminalButton } from '@/features/terminal/TerminalDrawer'
 import { ThreadPane } from '@/features/thread/ThreadPane'
 import { CallView } from '@/features/voice/CallView'
@@ -55,12 +56,14 @@ export function ChatArea({ gateway, contactId, panelWidth, setPanelWidth }: { ga
         )}
         <div className="relative min-h-0 flex-1">
           {roomId ? <RoomPane key={contact.id} gatewayId={gateway.id} roomId={roomId} /> : <ThreadPane key={contact.id} gatewayId={gateway.id} contactId={contact.id} />}
+          {/* While search loads this chat to find a message the gateway found. */}
+          <FindingNotice gatewayId={gateway.id} contactId={contact.id} />
         </div>
         {!roomId && !shell.isPhone && <Terminal gateway={gateway} contact={contact} />}
       </main>
       {panelShown &&
         (shell.isPhone ? (
-          <PhonePage label={roomId ? 'Room Details' : `${contact.name}’s Profile`} backLabel={`Back to ${contact.name}`} onBack={() => navigation.closeDetails()}>
+          <PhonePage label={roomId ? 'Room Details' : `${contact.name}’s Profile`} backLabel={`Back to ${contact.name}`} onBack={() => navigation.closeDetails()} bare={!roomId}>
             {panel}
           </PhonePage>
         ) : (

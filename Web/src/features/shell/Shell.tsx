@@ -22,7 +22,11 @@ import { UpdateWatch } from '@/features/shell/updates'
 import { useOptionHeld, useShortcut, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
 import { BotEditorHost } from '@/features/profile/BotEditing'
 import { NewBotDialog } from '@/features/profile/NewBotDialog'
+import { NotificationHost } from '@/features/notifications/NotificationHost'
 import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
+import { RoomEditorHost } from '@/features/rooms/RoomEditing'
+// The Bot profile's Vault page registers itself when this loads.
+import '@/features/vault/VaultPage'
 import { chatNumber } from '@/features/shell/keyboard'
 import { numberedChats, sidebarOrder, stepChat } from '@/features/sidebar/chatOrder'
 import { CommandPalette } from '@/features/sidebar/CommandPalette'
@@ -152,7 +156,11 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       <NewBotDialog open={shellState.newBotOpen} onOpenChange={shellState.setNewBotOpen} onCreated={(id) => navigation.openContact(id)} />
       {/* Rename, picture and delete sheets from the sidebar's Bot menu, when no profile is open. */}
       <BotEditorHost />
+      {/* In-tab alerts, and the chat a clicked notification opens. */}
+      <NotificationHost />
       <NewRoomDialog open={shellState.newRoomOpen} onOpenChange={shellState.setNewRoomOpen} onCreated={(id) => navigation.openContact(id)} />
+      {/* Rename and delete dialogs from the sidebar's room menu and the room's panel. */}
+      <RoomEditorHost />
       {shellState.dialogs.map((dialog) => (
         <Fragment key={dialog.id}>{dialog.render(() => shellState.closeDialog(dialog.id))}</Fragment>
       ))}

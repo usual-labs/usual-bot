@@ -1,14 +1,155 @@
 /**
- * Placeholder for the port of UsualUI/Room/RoomInfo.swift (`RoomPanel`): a room's details, members
- * and settings. The shell shows it in the side panel on a wide page (`/r/:roomId/info`) and as a
- * page of its own on a phone, with the close or back button already drawn.
+ * Port of UsualUI/Room/RoomInfo.swift (`RoomPanel`): who's in the room and which model each answers
+ * with, who answers a message that names nobody, the room's purpose and notes, and Room Settings…,
+ * Rename Room… and Delete Room…. Members answer with their Bot's default model; it changes from the
+ * Bot's own chat (Make Default).
+ *
+ * The shell shows it in the side panel on a wide page (`/r/:roomId/info`, ⌘I or the room's name)
+ * and as a page of its own on a phone, with the close or back button already drawn.
  */
-import { ComingSoon } from '@/components/ComingSoon'
+import { useState } from 'react'
+import { AgentAvatar, RoomAvatar } from '@/components/avatar/AgentAvatar'
+import { useShellNavigation } from '@/features/shell/navigation'
+import { useShell } from '@/features/shell/ShellContext'
+import { askRoomEdit } from '@/features/rooms/RoomEditing'
+import { RoomSettingsSheet } from '@/features/rooms/WhoAnswers'
+import { type Contact, profileOf } from '@/model/contact'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
+import { useGateway, useRoom } from '@/model/react'
+import { roomContactId } from '@/model/rooms/room'
+import { roomEditingUnavailable, saveRoomSettings } from '@/model/rooms/roomEditing'
+import type { RoomThread } from '@/model/rooms/RoomThread'
+import { type LeadChoice, routingExplanation, whoAnswers } from '@/model/rooms/whoAnswers'
+import { cn } from '@/lib/utils'
 
-export function RoomInfoPanel(props: { gatewayId: string; roomId: string }) {
+export function RoomInfoPanel({ gatewayId, roomId }: { gatewayId: string; roomId: string }) {
+  const gateway = useGateway(gatewayId)
+  const contactId = roomContactId(roomId)
+  const room = useModel(useRoom(contactId))
+  const contact = gateway?.contact(contactId) ?? null
+  if (!gateway || !contact || !room) return null
+  return <Panel gateway={gateway} room={room} contact={contact} />
+}
+
+function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomThread; contact: Contact }) {
+  const shell = useShell()
+  const navigation = useShellNavigation()
+  const [settingsShown, setSettingsShown] = useState(false)
+  const members = contact.memberIds.flatMap((id) => gateway.contact(id) ?? [])
+  const unavailable = roomEditingUnavailable(gateway)
+  const settings = room.settings
+
+  // No polling of its own: the room's conversation beside or under it (RoomPane) keeps it read.
+
+  /** A member's Bot on this gateway, from its room member ID. */
+  const contactOf = (memberId: string): Contact | undefined => {
+    const profile = room.state.member(memberId)?.profile
+    return profile === undefined ? undefined : members.find((member) => profileOf(member) === profile)
+  }
+  /** A member's name: its Bot's sidebar name where it's on this gateway. */
+  const nameOf = (memberId: string) => contactOf(memberId)?.name ?? room.state.name(memberId)
+  const lead = room.leadId
+  const leadChoices: LeadChoice[] = room.state.members.map((member) => ({ id: member.id, name: nameOf(member.id) }))
+  const isLead = (member: Contact) => lead !== null && contactOf(lead)?.id === member.id
+  const removed = () => navigation.closeChat()
+
   return (
-    <div data-gateway={props.gatewayId} data-room={props.roomId} className="h-full">
-      <ComingSoon title="The room’s details show here." />
+    <div className={cn('flex flex-col gap-[18px] px-5 pb-5', shell.isPhone ? 'pt-2' : 'pt-7')}>
+      <div className="flex flex-col items-center gap-1.5 text-center">
+        <RoomAvatar members={members} size={72} />
+        <h2 className="text-[20px] font-semibold break-words text-ink">{contact.name}</h2>
+        <p className="text-[13px] text-secondary-ink">{members.length === 1 ? '1 Bot' : `${members.length} Bots`}</p>
+        {settings?.purpose && (
+          <p className="pt-1 text-[13px] break-words text-ink" aria-label={`Purpose: ${settings.purpose}`}>
+            {settings.purpose}
+          </p>
+        )}
+      </div>
+
+      <ul aria-label="Members" className="flex flex-col divide-y divide-border rounded-[14px] bg-pane px-3">
+        {members.map((member) => (
+          <li key={member.id} className="flex items-center gap-3 py-2.5">
+            <AgentAvatar contact={{ ...member, activity: 'idle' }} size={36} />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-[14px] font-medium text-ink">{member.name}</span>
+                {isLead(member) && <span className="shrink-0 rounded-full bg-bubble px-1.5 py-0.5 text-[11px] font-medium text-secondary-ink">Lead</span>}
+              </span>
+              <span className="truncate text-[12px] text-secondary-ink">{modelOf(member)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <p className="text-[12px] leading-snug text-secondary-ink">
+        Each Bot answers here with its default model. To change one, open that Bot’s chat and choose Make Default in its model menu.
+      </p>
+
+      {settings && room.routingModes.length > 0 ? (
+        <section aria-label="Who answers" className="flex flex-col gap-1 rounded-[14px] bg-pane p-3">
+          <h3 className="text-[12px] font-medium text-secondary-ink">Who answers</h3>
+          <p className="text-[14px] font-medium text-ink">{whoAnswers(settings, lead === null ? null : nameOf(lead))}</p>
+          <p className="text-[12px] leading-snug text-secondary-ink">{routingExplanation(settings.routing)}</p>
+          {settings.notes && (
+            <>
+              <hr className="my-1.5 border-border" />
+              <h3 className="text-[12px] font-medium text-secondary-ink">Notes</h3>
+              <p className="line-clamp-6 text-[13px] break-words whitespace-pre-wrap text-ink">{settings.notes}</p>
+            </>
+          )}
+        </section>
+      ) : (
+        room.phase === 'ready' && (
+          <p className="text-[12px] leading-snug text-secondary-ink">
+            Every Bot answers a message without an @mention. Choosing a lead, or letting the room pick, needs Hermes 0.23 or later on the gateway.
+          </p>
+        )
+      )}
+
+      <div className="flex flex-col divide-y divide-border rounded-[14px] bg-pane px-3">
+        {settings && <Action title="Room Settings…" disabled={unavailable !== null} onClick={() => setSettingsShown(true)} />}
+        <Action title="Rename Room…" disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'rename', gateway, contact })} />
+        <Action title="Delete Room…" destructive disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'delete', gateway, contact, removed })} />
+      </div>
+      {unavailable && <p className="text-[12px] leading-snug text-secondary-ink">{unavailable}</p>}
+
+      {settingsShown && settings && (
+        <RoomSettingsSheet
+          current={settings}
+          modes={room.routingModes}
+          members={leadChoices}
+          unavailable={unavailable}
+          save={(changed) => saveRoomSettings(gateway, contact, changed)}
+          close={() => setSettingsShown(false)}
+        />
+      )}
     </div>
   )
+}
+
+/** A list row's button: borderless, so its role colours Delete. */
+function Action({ title, onClick, disabled, destructive = false }: { title: string; onClick: () => void; disabled: boolean; destructive?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        'flex min-h-11 w-full cursor-pointer items-center text-left text-[14px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50',
+        destructive ? 'text-danger' : 'text-ink'
+      )}
+    >
+      {title}
+    </button>
+  )
+}
+
+/** Which model a member answers with: its Bot's default. */
+function modelOf(member: Contact): string {
+  const model = member.details?.model
+  if (!model) return 'Model not reported'
+  // As ModelControls.short: the last part of `provider/model`.
+  const short = model.split('/').filter(Boolean).pop() ?? model
+  return [short, member.details?.provider].filter(Boolean).join(' · ')
 }

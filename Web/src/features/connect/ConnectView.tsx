@@ -85,7 +85,7 @@ export function ConnectView({
   return (
     <main className="grid min-h-full place-items-center bg-window px-4 py-10">
       <div className="w-full max-w-sm">
-        <img src={hermesMark} alt="" className="mx-auto mb-5 size-20 rounded-full bg-white p-2 shadow-float" />
+        <img src={hermesMark} alt="" className="mx-auto mb-5 size-20 rounded-full bg-artwork-fill p-2 shadow-float" />
         <h1 className="mb-1.5 text-center text-[22px] font-semibold text-ink">{adding ? 'Add a Gateway' : 'Connect to Hermes'}</h1>
         <p className="mb-8 text-center text-[14px] text-secondary-ink">
           {adding ? 'Sign in to another Hermes gateway. You can switch between them at any time.' : 'Sign in to your Hermes gateway to see your Bots.'}

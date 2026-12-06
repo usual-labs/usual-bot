@@ -64,8 +64,24 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
   plugin sends Web Push itself (VAPID and `aes128gcm` with `cryptography`, already a Hermes
   dependency); push.usual.dev isn't involved. A closed tab is notified only when no Mac or iPhone is
   signed up, unless that browser's switch says always. Browsers forbid silent pushes, so a
-  notification can't be withdrawn when the chat is read elsewhere; `sw.js` closes it when that
-  chat's page is focused. iPhone and iPad get Web Push only from a Home Screen app.
+  notification can't be withdrawn when the chat is read elsewhere; the page closes a chat's
+  notifications when that chat is on screen. iPhone and iPad get Web Push only from a Home Screen
+  app.
+- **One service worker registration per gateway** (`/push/<gateway>/<device>/`), besides the app's
+  at `/`: each gateway signs with its own VAPID key and a registration holds one subscription.
+  Dropping a registration ends its subscription, so a gateway signed out of, or a device ID
+  replaced, stops getting pushes even when its `DELETE /devices/<id>` never arrived. Signing out
+  sends that DELETE before our server signs out (`GatewayStore.onWipe`), waiting at most 4 s.
+- **Presence goes two ways from the same inputs** (the chat on screen, the tab in front, input in
+  the last minute): `client.activity` to Hermes, which its own notifications read, and the plugin's
+  `PUT /presence`, which is all the plugin reads. On `pagehide` it's a `keepalive` fetch, since
+  `sendBeacon` can't PUT.
+- **The page's own alerts** follow the Mac's: once the gateway pushes to this browser, they cover
+  only background tasks and goals; without push, a toast while the tab shows and the browser's
+  notification while it's hidden. Muting is per browser and covers rooms too. The tab's title
+  carries the unread count and a Bot that needs you; an installed app also gets the icon badge.
+- **Starting offline:** `sw.js` keeps the page and its build files, and the page keeps the
+  server's last list of gateways, so a page opened while the server is down shows the offline copy.
 - **Updates:** official images (`USUALBOT_UPDATES=1`, set in the image) ask bot.usual.dev's
   `/v1/latest` for `web` every six hours; the page shows a banner with how to update. A tab older
   than the server it talks to says "Reload to use the new version" and never reloads by itself.
@@ -76,10 +92,15 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
 ## Traps
 
 - **A page on plain HTTP isn't a secure context**, which is how most self-hosted deployments are
-  opened (a LAN or tailnet IP): `crypto.subtle` and `crypto.randomUUID` don't exist there. A room
+  opened (a LAN or tailnet IP): `crypto.subtle` and `crypto.randomUUID` don't exist there, and neither do service workers, Web Push or the
+  browser's notifications (Settings says so; alerts stay in the tab). A room
   message's log ID is `user:` + SHA-256 of its client ID, so rooms hash with their own SHA-256
   (`src/model/rooms/sha256.ts`) and `uuid()` falls back to `getRandomValues`. Anything new that
   reaches for `crypto.subtle` needs the same.
+
+- **Playwright's default headless Chromium** says `Notification.permission` is `denied` even with
+  the permission granted. Launch with `channel: 'chromium'` (the new headless mode) to see the
+  notification settings as a browser does.
 
 ## Not on the web
 
@@ -90,16 +111,26 @@ shortcut sheet lists the web's.
 
 ## Not verified
 
-- The page's app model (roster, rooms list, read times, sections, pins) against a live gateway: so
-  far only the recorded roster fixture, fakes and demo mode.
-- Chats and rooms ran live only against a throwaway Hermes 0.23.6 gateway through the relay, in
-  Node rather than a browser: send and stream, Stop holding a queued message, steer, an approval
-  (also one left waiting from an earlier attach), a clarify question, undo, and a room post both
-  Bots answered. Not yet live: secrets and vault prompts, app connections, `/btw` and `/bg`,
+- The page's read times, sections and pins against a live gateway: so far only the recorded roster
+  fixture, fakes and demo mode. The roster and rooms list loaded live from the throwaway gateway.
+- Chats and rooms ran live only against a throwaway Hermes 0.23.6 gateway. In Node through the
+  relay: send and stream, Stop holding a queued message, steer, an approval (also one left waiting
+  from an earlier attach), a clarify question, undo, and a room post both Bots answered. In the
+  page, in headless Chromium: send and reply, Allow once, a question, queue with Stop and Resume, a
+  room post, a message search hit, profile pages, the terminal, and reconnecting after our server
+  stopped between replies. Not yet live: secrets and vault prompts, app connections, `/btw` and `/bg`,
   goals, widgets, attachments, reconnecting mid-reply.
+- Message search's gateway half from the page: every chat on the throwaway gateway fits in its
+  first window, so the page never asked. `/api/sessions/search` answered through the server's
+  proxy and the ported parser read its page. A Bot using a vault item isn't verified either;
+  adding and removing one, and rooms' create, rename, who answers and delete, ran live in the page.
 - The Tailscale sidecar end to end on a real tailnet (`Web/compose.yaml`).
 - Web Push on Safari for iOS (needs a Home Screen app on a device).
-- The plugin's Web Push against a real push service (FCM, Mozilla's, Apple's). Its encryption
-  matches RFC 8291's example byte for byte, and a fake service on 127.0.0.1 opened what a Hermes
-  0.23.6 gateway sent; no real browser has received one yet. Apple's service is the strictest about
-  the VAPID `sub`, which is the repository's https URL so it names no one.
+- The plugin's Web Push through Mozilla's and Apple's push services. Through Google's (FCM) it
+  reached a headless Chromium from a Hermes 0.23.6 gateway: the test and a Bot's reply, encrypted,
+  opened by the browser and handled by `sw.js` within a second. Headless Chromium keeps no shown
+  notifications, so how one looks and what clicking it does were checked only in tests. Apple's
+  service is the strictest about the VAPID `sub`, which is the repository's https URL so it names
+  no one.
+- The installable app and its offline start in a real browser's install flow, and the icon badge
+  (`setAppBadge`), which only an installed app shows.

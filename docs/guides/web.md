@@ -28,7 +28,7 @@ it (a proxy with single sign-on, for example).
 The ⌥Space Quick Message panel, the menu bar, sharing from other apps, Built-in Tailscale and
 starting at login are Mac or iPhone only. Dictation uses your gateway's speech-to-text, since a
 browser has no private on-device dictation. A few keyboard shortcuts the browser keeps for itself
-have other keys on the web; press ⌘/ (Ctrl+/ on Windows and Linux) to see them.
+have other keys on the web; press ? (or ⌃⌘/, Ctrl+Alt+/ on Windows and Linux) to see them.
 
 ## What you need
 
@@ -80,11 +80,12 @@ You can add a second gateway in Settings, as on the Mac.
 
 ## Notifications
 
-1. Install the Usual Bot plugin on your gateway when the page asks: notifications need version
-   0.17.0 or later.
-2. Allow notifications when the page asks, in each browser you want them in. On an iPhone or iPad,
-   first add the page to your Home Screen (Share › Add to Home Screen) and open it from there:
-   Safari only sends notifications to Home Screen apps.
+1. Install the Usual Bot plugin on your gateway: notifications need version 0.17.0 or later.
+   Settings › Plugins installs or updates it in every Bot.
+2. In each browser you want them in, open Settings › Notifications, click **Turn On
+   Notifications** and allow them. **Send Test** checks the whole way. On an iPhone or iPad, first
+   add the page to your Home Screen (Share › Add to Home Screen) and open it from there: Safari only
+   sends notifications to Home Screen apps.
 
 Each browser joins the same notifications as your Mac and iPhone: the device you're using hears
 first, the others 20 seconds later unless you've read the chat. A browser with no Usual Bot tab
@@ -92,8 +93,14 @@ open is notified only when you have no Mac or iPhone signed up, so you don't hea
 To be notified in a browser anyway, turn on **Always notify this browser** in Settings ›
 Notifications.
 
+While a Usual Bot tab is in front, what a Bot says in another chat shows inside the page. To quiet a
+Bot or a room in one browser only, turn it off under **Bots and rooms in this browser**.
+
 Browsers need `https` (or `localhost`) for notifications and the microphone, which the tailnet
-setup gives you.
+setup gives you. On plain `http`, alerts show only while the tab is open.
+
+To use Usual Bot as an app of its own, with the unread count on its icon, choose **Install Usual
+Bot** in Settings › General (Chrome and Edge), or add it to your Home Screen on an iPhone or iPad.
 
 ## Updates
 
@@ -136,7 +143,8 @@ The server answers only at IP addresses, `localhost`, `*.ts.net` names and the n
 The server keeps one file in its volume, `/data/state.json`: your gateways, their sign-ins, and the
 sidebar sections and pinned chats shared by your browsers. It's readable only by the server's
 user, but not encrypted: treat the volume like a password store. Removing a gateway in the page
-deletes its sign-in.
+deletes its sign-in. Passwords you add to a Bot's Vault pass through the server on their way to the
+gateway; it doesn't keep them.
 
 Each browser keeps its own appearance, drafts, notification choices and an offline copy of your
 chats, so you can read them while the gateway is away. Signing out of a gateway removes that copy.

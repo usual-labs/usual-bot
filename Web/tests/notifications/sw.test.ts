@@ -1,0 +1,250 @@
+/**
+ * public/sw.js, run with a stand-in `self`: what a push shows, when it stays quiet, where a click
+ * goes, and signing up again when the browser renews a subscription. Port of the parts of
+ * UsualTests/NotificationServiceTests.swift a browser has.
+ */
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const source = readFileSync(fileURLToPath(new URL('../../public/sw.js', import.meta.url)), 'utf8')
+
+interface FakeWindow {
+  url: string
+  focused: boolean
+  visibilityState: 'visible' | 'hidden'
+  messages: unknown[]
+  focusCalls: number
+  postMessage(message: unknown): void
+  focus(): Promise<void>
+}
+
+function window(url: string, fields: Partial<FakeWindow> = {}): FakeWindow {
+  const made: FakeWindow = {
+    url,
+    focused: false,
+    visibilityState: 'hidden',
+    messages: [],
+    focusCalls: 0,
+    postMessage: (message) => made.messages.push(message),
+    focus: async () => {
+      made.focusCalls++
+    },
+    ...fields
+  }
+  return made
+}
+
+interface WorkerAPI {
+  scopeParts(scope: string): { gateway?: string; device?: string }
+  chatPath(gateway: string | null, chat: string | null): string
+  chatOf(url: string): { gateway: string; chat: string } | null
+  notificationFor(payload: Record<string, unknown>, gateway: string | null, names: Record<string, string>): { title: string; options: Record<string, unknown> }
+  onPush(event: { data: { json(): unknown; text(): string } | null }): Promise<void>
+  openChat(data: unknown): Promise<void>
+  resubscribe(event: Record<string, unknown>): Promise<void>
+  onFetch(event: { request: { method: string; url: string; mode: string }; respondWith(response: unknown): void }): void
+}
+
+function worker({ scope = 'https://bot.example.com/push/gw/device-1/', windows = [] as FakeWindow[], state = { badge: 0, names: { gw: 'Work' } } } = {}) {
+  const shown: Array<{ title: string; options: Record<string, unknown> }> = []
+  const opened: string[] = []
+  const badges: number[] = []
+  const fetched: Array<{ url: string; init?: RequestInit }> = []
+  const subscribedWith: unknown[] = []
+  const stores = new Map<string, Map<string, Response>>()
+  const caches = {
+    open: async (name: string) => {
+      const store = stores.get(name) ?? new Map<string, Response>()
+      stores.set(name, store)
+      return {
+        match: async (key: string) => store.get(key)?.clone(),
+        put: async (key: string, response: Response) => void store.set(key, response)
+      }
+    }
+  }
+  stores.set('usualbot-state', new Map([['/__usualbot/state', new Response(JSON.stringify(state))]]))
+  const fetch = async (target: string | { url: string }, init?: RequestInit) => {
+    const url = typeof target === 'string' ? target : target.url
+    fetched.push({ url, init })
+    if (url.endsWith('/web-push')) return new Response(JSON.stringify({ key: 'BAEC' }))
+    return new Response('{}')
+  }
+  const self: Record<string, unknown> = {
+    location: new URL(scope),
+    registration: {
+      scope,
+      showNotification: async (title: string, options: Record<string, unknown>) => void shown.push({ title, options }),
+      pushManager: {
+        subscribe: async (options: unknown) => {
+          subscribedWith.push(options)
+          return { toJSON: () => ({ endpoint: 'https://push.example.com/renewed', keys: { p256dh: 'P', auth: 'A' } }) }
+        }
+      }
+    },
+    clients: {
+      matchAll: async () => windows,
+      openWindow: async (url: string) => void opened.push(url)
+    },
+    navigator: { setAppBadge: async (count: number) => void badges.push(count) }
+  }
+  new Function('self', 'caches', 'fetch', source)(self, caches, fetch)
+  const api = self.usualBotWorker as WorkerAPI
+  const badge = async () => {
+    const response = await (await caches.open('usualbot-state')).match('/__usualbot/state')
+    return ((await response?.json()) as { badge: number }).badge
+  }
+  return { api, shown, opened, badges, fetched, subscribedWith, badge }
+}
+
+const push = (payload: Record<string, unknown>) => ({ data: { json: () => payload, text: () => JSON.stringify(payload) } })
+
+describe('addresses', () => {
+  it('reads the gateway and device from a push registration’s scope', () => {
+    const { api } = worker()
+    expect(api.scopeParts('https://bot.example.com/push/gw%201/device-1/')).toEqual({ gateway: 'gw 1', device: 'device-1' })
+    expect(api.scopeParts('https://bot.example.com/')).toEqual({})
+  })
+
+  it('makes and reads the page’s address for a chat or a room', () => {
+    const { api } = worker()
+    expect(api.chatPath('gw', 'forge')).toBe('/g/gw/c/forge')
+    expect(api.chatPath('gw', 'room:abc')).toBe('/g/gw/r/abc')
+    expect(api.chatPath('gw', null)).toBe('/g/gw')
+    expect(api.chatPath(null, 'forge')).toBe('/')
+    expect(api.chatOf('https://bot.example.com/g/gw/r/abc?m=4')).toEqual({ gateway: 'gw', chat: 'room:abc' })
+    expect(api.chatOf('https://bot.example.com/g/gw/c/forge/profile')).toEqual({ gateway: 'gw', chat: 'forge' })
+    expect(api.chatOf('https://bot.example.com/settings')).toBeNull()
+  })
+})
+
+describe('notificationFor', () => {
+  it('shows what the plugin sent, tagged per chat, quiet when sound is off', () => {
+    const { api } = worker()
+    const { title, options } = api.notificationFor({ title: 'Forge', body: 'Done.', chat: 'forge', kind: 'message', tag: 'gw/forge', sound: false, sent_at: 1_700_000_000.25 }, 'gw', { gw: 'Work' })
+    expect(title).toBe('Forge')
+    expect(options).toMatchObject({ body: 'Done.', silent: true, tag: 'gw/forge', renotify: true, timestamp: 1_700_000_000_250 })
+    expect(options.data).toEqual({ gateway: 'gw', chat: 'forge', kind: 'message', prompt: null })
+  })
+
+  it('says which gateway with two, as the Mac’s subtitle does', () => {
+    const { api } = worker()
+    expect(api.notificationFor({ title: 'Forge', body: 'Done.' }, 'gw', { gw: 'Work', other: 'Home' }).options.body).toBe('Work · Done.')
+    expect(api.notificationFor({}, null, {}).title).toBe('Usual Bot')
+  })
+})
+
+describe('onPush', () => {
+  it('shows the notification, counts it on the icon while no page shows, and tells open pages', async () => {
+    const hidden = window('https://bot.example.com/g/gw/c/scribe')
+    const { api, shown, badges, badge } = worker({ windows: [hidden] })
+    await api.onPush(push({ title: 'Forge', body: 'Done.', chat: 'forge', kind: 'message', gateway: 'gw' }))
+    expect(shown.map((item) => item.title)).toEqual(['Forge'])
+    expect(badges).toEqual([1])
+    expect(await badge()).toBe(1)
+    expect(hidden.messages).toEqual([{ type: 'usualbot:pushed', gateway: 'gw' }])
+  })
+
+  it('stays quiet about the chat you’re reading in a tab in front', async () => {
+    const reading = window('https://bot.example.com/g/gw/c/forge', { focused: true, visibilityState: 'visible' })
+    const { api, shown } = worker({ windows: [reading] })
+    await api.onPush(push({ title: 'Forge', body: 'Done.', chat: 'forge', kind: 'message' }))
+    expect(shown).toEqual([])
+    expect(reading.messages).toEqual([{ type: 'usualbot:push', gateway: 'gw', chat: 'forge' }])
+  })
+
+  it('still alerts for another gateway’s chat of the same name', async () => {
+    const reading = window('https://bot.example.com/g/home/c/forge', { focused: true, visibilityState: 'visible' })
+    const { api, shown, badges } = worker({ windows: [reading] })
+    await api.onPush(push({ title: 'Forge', body: 'Done.', chat: 'forge', kind: 'message', gateway: 'gw' }))
+    expect(shown).toHaveLength(1)
+    // A page shows: it counts its own.
+    expect(badges).toEqual([])
+  })
+
+  it('doesn’t count a request, or a reply still being written', async () => {
+    const { api, shown, badges } = worker()
+    await api.onPush(push({ title: 'Forge needs you', body: 'Allow?', chat: 'forge', kind: 'needs_you' }))
+    await api.onPush(push({ title: 'Forge', body: 'Working…', chat: 'forge', kind: 'message', interim: true }))
+    expect(shown).toHaveLength(2)
+    expect(badges).toEqual([])
+  })
+
+  it('shows a push that isn’t JSON as its text', async () => {
+    const { api, shown } = worker()
+    await api.onPush({ data: { json: () => JSON.parse('not json'), text: () => 'Hello' } })
+    expect(shown[0]).toMatchObject({ title: 'Usual Bot', options: { body: 'Hello' } })
+  })
+})
+
+describe('openChat', () => {
+  it('brings an open tab forward and lets the page open the chat', async () => {
+    const tab = window('https://bot.example.com/g/gw/c/scribe', { visibilityState: 'visible' })
+    const { api, opened } = worker({ windows: [window('https://bot.example.com/settings'), tab] })
+    await api.openChat({ gateway: 'gw', chat: 'room:abc' })
+    expect(tab.focusCalls).toBe(1)
+    expect(tab.messages).toEqual([{ type: 'usualbot:open', gateway: 'gw', chat: 'room:abc' }])
+    expect(opened).toEqual([])
+  })
+
+  it('opens a new window at the chat when no tab is open', async () => {
+    const { api, opened } = worker()
+    await api.openChat({ gateway: 'gw', chat: 'room:abc' })
+    expect(opened).toEqual(['/g/gw/r/abc'])
+  })
+})
+
+describe('resubscribe', () => {
+  it('sends the renewed subscription to the gateway', async () => {
+    const { api, fetched } = worker()
+    await api.resubscribe({ newSubscription: { toJSON: () => ({ endpoint: 'https://push.example.com/new', keys: { p256dh: 'P', auth: 'A' } }) } })
+    expect(fetched).toHaveLength(1)
+    expect(fetched[0].url).toBe('/api/gateways/gw/http/api/plugins/usual-bot/devices/device-1')
+    expect(fetched[0].init?.method).toBe('PUT')
+    expect(JSON.parse(String(fetched[0].init?.body))).toEqual({ subscription: { endpoint: 'https://push.example.com/new', keys: { p256dh: 'P', auth: 'A' } } })
+  })
+
+  it('subscribes again with the gateway’s key when the browser gave no new one', async () => {
+    const { api, fetched, subscribedWith } = worker()
+    await api.resubscribe({ oldSubscription: null, newSubscription: null })
+    expect(fetched.map((call) => call.url)).toEqual(['/api/gateways/gw/http/api/plugins/usual-bot/web-push', '/api/gateways/gw/http/api/plugins/usual-bot/devices/device-1'])
+    const options = subscribedWith[0] as { userVisibleOnly: boolean; applicationServerKey: Uint8Array }
+    expect(options.userVisibleOnly).toBe(true)
+    expect([...options.applicationServerKey]).toEqual([4, 1, 2])
+  })
+
+  it('does nothing in the app’s own registration', async () => {
+    const { api, fetched } = worker({ scope: 'https://bot.example.com/' })
+    await api.resubscribe({ newSubscription: null })
+    expect(fetched).toEqual([])
+  })
+})
+
+describe('onFetch', () => {
+  function request(url: string, mode = 'no-cors', method = 'GET') {
+    const responded: unknown[] = []
+    return { event: { request: { url, mode, method }, respondWith: (response: unknown) => void responded.push(response) }, responded }
+  }
+
+  it('keeps the page and build files in the app’s registration, never the API', () => {
+    const { api } = worker({ scope: 'https://bot.example.com/' })
+    for (const [url, mode, answers] of [
+      ['https://bot.example.com/g/gw/c/forge', 'navigate', true],
+      ['https://bot.example.com/assets/index-abc.js', 'no-cors', true],
+      ['https://bot.example.com/manifest.webmanifest', 'no-cors', true],
+      ['https://bot.example.com/api/app', 'cors', false],
+      ['https://cdn.example.com/x.js', 'no-cors', false]
+    ] as const) {
+      const { event, responded } = request(url, mode)
+      api.onFetch(event)
+      expect(responded.length > 0, url).toBe(answers)
+    }
+  })
+
+  it('leaves fetches alone in a push registration', () => {
+    const { api } = worker()
+    const { event, responded } = request('https://bot.example.com/g/gw', 'navigate')
+    api.onFetch(event)
+    expect(responded).toEqual([])
+  })
+})

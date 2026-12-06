@@ -1,0 +1,115 @@
+/**
+ * Port of UsualUI/Thread/Media.swift's `MediaLoading` and DecodedImages.swift, for a page: a file a
+ * message names, fetched from the gateway once and kept a while, so a message scrolled away and
+ * back (or a chat opened again) doesn't fetch it again. Images you sent show from this browser's
+ * copy until the gateway has them.
+ */
+import { createContext, useContext, useEffect, useState } from 'react'
+import { loadFile, type ViewedFile } from '@/features/files/fileSource'
+import { describeError } from '@/gateway/errors'
+
+/** Where a conversation's files come from, and what opens one. */
+export interface MediaSource {
+  gatewayId: string
+  /** Whose files a path names: the chat's Bot, or a room member. */
+  profile: string | null
+  sessionId: string | null
+  isDemo: boolean
+  /** Images you sent, by gateway path, before the gateway has them. */
+  sentImages?: ReadonlyMap<string, Blob>
+  /** Opens a file in the side panel (the whole page on a phone). */
+  openFile: (file: ViewedFile) => void
+  /** The gateway's reachable, so a file not fetched yet can be. */
+  isOnline: boolean
+}
+
+export const MediaContext = createContext<MediaSource | null>(null)
+
+export function useMediaSource(): MediaSource | null {
+  return useContext(MediaContext)
+}
+
+/** The file's name, from its path. */
+export function fileName(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path
+}
+
+const kept = new Map<string, Blob>()
+const keptLimit = 80 * 1024 * 1024
+let keptBytes = 0
+
+function keep(key: string, blob: Blob) {
+  kept.delete(key)
+  kept.set(key, blob)
+  keptBytes += blob.size
+  // The oldest go first, past the limit.
+  for (const [old, value] of kept) {
+    if (keptBytes <= keptLimit || old === key) break
+    kept.delete(old)
+    keptBytes -= value.size
+  }
+}
+
+export type FilePhase = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready'; url: string; blob: Blob } | { kind: 'failed'; message: string }
+
+/**
+ * The file at `path` as an object URL, once `enabled`. A failure can be tried again with `retry`;
+ * offline, nothing is fetched until the gateway is back.
+ */
+export function useGatewayFile(path: string | null, enabled = true): { phase: FilePhase; retry: () => void } {
+  const source = useMediaSource()
+  const [phase, setPhase] = useState<FilePhase>({ kind: 'idle' })
+  const [attempt, setAttempt] = useState(0)
+  const key = source && path ? [source.gatewayId, source.profile, path].join('\u0000') : null
+  const sent = path ? source?.sentImages?.get(path) : undefined
+  const online = source?.isOnline ?? false
+
+  useEffect(() => {
+    if (!enabled || !source || !path || !key) return
+    let url: string | null = null
+    const show = (blob: Blob) => {
+      url = URL.createObjectURL(blob)
+      setPhase({ kind: 'ready', url, blob })
+    }
+    const known = sent ?? kept.get(key)
+    if (known) {
+      show(known)
+      return () => {
+        if (url) URL.revokeObjectURL(url)
+      }
+    }
+    if (!online && !source.isDemo) {
+      setPhase({ kind: 'failed', message: 'Not downloaded yet. Connect to your gateway to see it.' })
+      return
+    }
+    const controller = new AbortController()
+    setPhase({ kind: 'loading' })
+    const file: ViewedFile = { name: fileName(path), path }
+    loadFile({ gatewayId: source.gatewayId, file, profile: source.profile, sessionId: source.sessionId, isDemo: source.isDemo, signal: controller.signal }).then(
+      (blob) => {
+        if (controller.signal.aborted) return
+        keep(key, blob)
+        show(blob)
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) setPhase({ kind: 'failed', message: describeError(error) })
+      }
+    )
+    return () => {
+      controller.abort()
+      if (url) URL.revokeObjectURL(url)
+    }
+    // `source` changes identity on each render of the pane; what it names is in `key`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, enabled, attempt, sent, online])
+
+  return { phase, retry: () => setAttempt((value) => value + 1) }
+}
+
+let playing: HTMLMediaElement | null = null
+
+/** One thing plays at a time, as on the Mac (MediaPlayback.swift): starting one pauses the other. */
+export function startedPlaying(element: HTMLMediaElement) {
+  if (playing && playing !== element && !playing.paused) playing.pause()
+  playing = element
+}

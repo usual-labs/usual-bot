@@ -55,6 +55,8 @@ export function useShellRoute(): ShellRoute & { messageId: string | null } {
 interface OverlayState {
   /** The address the overlay was opened from, to go Back to. */
   from?: string
+  /** A phone's Settings page pushed over Settings' list: one more step back to leave Settings. */
+  fromList?: boolean
 }
 
 function here(location: Location): string {
@@ -107,8 +109,9 @@ export function useShellNavigation(): ShellNavigation {
       openContact: (contactId, options = {}) => {
         const gatewayId = options.gatewayId ?? activeId
         if (!gatewayId) return
-        // The Mac keeps the profile open from chat to chat; iPhone's pushed one doesn't follow.
-        const panel = options.panel ?? (!isPhone && routeHasPanel(route))
+        // The Mac keeps the profile open from chat to chat; iPhone's pushed one doesn't follow. From
+        // the address as it is now: a click just after the panel closed comes before this re-renders.
+        const panel = options.panel ?? (!isPhone && routeHasPanel(parseRoute(window.location.pathname)))
         go(contactPath(gatewayId, contactId, { panel, messageId: options.messageId }), options.replace)
       },
       closeChat: () => {
@@ -140,7 +143,10 @@ export function useShellNavigation(): ShellNavigation {
         else go(settingsPath(tab), false, { from: here(location) })
       },
       closeSettings: () => {
-        if (route.kind === 'settings') leave(navigate, location, lastChatPath(app) ?? '/')
+        if (route.kind !== 'settings') return
+        const state = location.state as OverlayState | null
+        if (state?.from && state.fromList && window.history.length > 2) navigate(-2)
+        else leave(navigate, location, lastChatPath(app) ?? '/')
       },
       clearMessageJump: () => {
         if (messageJump(location.search) !== null) navigate(location.pathname, { replace: true, state: location.state })

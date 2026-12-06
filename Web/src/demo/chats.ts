@@ -32,7 +32,7 @@ const commands: SlashCommand[] = [
   { name: '/release-notes', description: 'Draft release notes from merged pull requests', kind: 'skill' },
   { name: '/postgres-migrations', description: 'Write and check safe database migrations', kind: 'skill' },
   { name: '/btw', description: 'Ask a side question without interrupting', kind: 'command' },
-  { name: '/reasoning', description: 'Show or set how hard the agent thinks', kind: 'command' },
+  { name: '/reasoning', description: 'Show or set how hard the Bot thinks', kind: 'command' },
   { name: '/status', description: 'Show session, model and token status', kind: 'command' },
   { name: '/usage', description: 'Show token usage and cost for this session', kind: 'command' },
   { name: '/retry', description: 'Send your last message again', kind: 'command' },

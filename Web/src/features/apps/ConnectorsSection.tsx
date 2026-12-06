@@ -107,7 +107,7 @@ function ConnectorRow({ connector, list }: { connector: Connector; list: Connect
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction className="bg-danger text-white hover:bg-danger/90" onClick={() => void list.disconnect(connector)}>
+            <AlertDialogAction className="bg-danger text-on-color hover:bg-danger/90" onClick={() => void list.disconnect(connector)}>
               Disconnect
             </AlertDialogAction>
           </AlertDialogFooter>

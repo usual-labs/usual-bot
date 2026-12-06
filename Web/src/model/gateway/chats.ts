@@ -7,6 +7,7 @@ import { profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { noteChat } from '@/model/plugin'
 import type { RoomContext } from '@/model/rooms/RoomThread'
+import { isUnencrypted } from '@/model/screen/mediaHub'
 
 /** Chats opening alongside the one on screen; see `attachChats`. */
 export const backgroundOpens = 2
@@ -28,8 +29,20 @@ export function chatContext(model: GatewayModel, id: string): ThreadContext {
     alertWithdrawn: (alertId) => model.events.emit('alertWithdrawn', alertId),
     chatOpened: (session) => {
       if (!model.isDemo && model.http) void noteChat(model.http, session)
-    }
+    },
+    isUnencrypted: () => promptsUnencrypted(typeof window === 'undefined' ? null : { isSecureContext: window.isSecureContext, origin: window.location.origin }, model.summary.address)
   }
+}
+
+/**
+ * Whether what you type into a prompt can be read on its way to the gateway. On the web it takes
+ * two hops: this browser to our server, then our server to the gateway. The first is private on a
+ * secure page (`https`, or this machine) and the second follows the gateway's address; plain `http`
+ * off the machine and outside a tunnel on either one can be read.
+ */
+export function promptsUnencrypted(page: { isSecureContext: boolean; origin: string } | null, gatewayAddress: string): boolean {
+  const pageHop = page !== null && !page.isSecureContext && isUnencrypted(page.origin)
+  return pageHop || isUnencrypted(gatewayAddress)
 }
 
 export function roomContext(model: GatewayModel, id: string): RoomContext {

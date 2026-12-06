@@ -181,7 +181,7 @@ export function SignOutDialog({ app, gatewayId, name, open, onOpenChange }: { ap
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" onClick={() => void app.signOut(gatewayId)}>
+          <AlertDialogAction className="bg-destructive text-on-color hover:bg-destructive/90" onClick={() => void app.signOut(gatewayId)}>
             Sign Out
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -52,9 +52,21 @@ export class GatewayStore {
     return `lastChat.${gatewayId}`
   }
 
+  /**
+   * What other parts of the page keep for a gateway and delete with the rest: notifications take
+   * this browser off the gateway's push list and forget its device ID and mutes. Each runs before
+   * our server signs out, while the gateway may still answer.
+   */
+  private static wipeHooks: Array<(gatewayId: string) => Promise<void> | void> = []
+
+  static onWipe(hook: (gatewayId: string) => Promise<void> | void) {
+    if (!GatewayStore.wipeHooks.includes(hook)) GatewayStore.wipeHooks.push(hook)
+  }
+
   /** Deletes what this browser keeps for a gateway: signed out here or elsewhere, or its sign-in ended. */
   static async wipe(gatewayId: string, cache: OfflineCache) {
     for (const key of [draftsKey(gatewayId), GatewayStore.foldedKey(gatewayId), GatewayStore.lastChatKey(gatewayId)]) local.set(key, null)
+    await Promise.all(GatewayStore.wipeHooks.map((hook) => Promise.resolve().then(() => hook(gatewayId)).catch(() => undefined)))
     await cache.delete(gatewayId)
   }
 

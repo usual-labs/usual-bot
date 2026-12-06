@@ -28,7 +28,8 @@ export function ScreenBar({ onClose, closeLabel, children, lines, problem }: { o
   return (
     <div className="flex flex-col gap-1.5 border-b border-border px-3.5 py-2.5">
       <div className="flex min-h-8 items-center gap-2.5">
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+        {/* 44 px on the phone layout (narrower than 700 px), as every tap target there. */}
+        <Button type="button" variant="ghost" size="icon-sm" className="[@media(max-width:699px)]:size-11" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
           <X aria-hidden="true" />
         </Button>
         {children}

@@ -11,6 +11,7 @@ import {
   type PasswordSignInRequest,
   type SharedSettings
 } from '../shared/api.js'
+import { widgetFrameHTML, widgetFramePath, widgetFramePolicy } from '../shared/widgetFrame.js'
 import { normalizeAddress } from './address.js'
 import { config } from './config.js'
 import { GatewayError, GatewaySession } from './gateway.js'
@@ -36,7 +37,8 @@ export function createApp(store: StateStore) {
     await next()
     c.header('X-Content-Type-Options', 'nosniff')
     c.header('Referrer-Policy', 'no-referrer')
-    c.header('Content-Security-Policy', contentSecurityPolicy)
+    // A route with rules of its own keeps them: the widget frame (`widgetFramePolicy`).
+    if (!c.res.headers.has('Content-Security-Policy')) c.header('Content-Security-Policy', contentSecurityPolicy)
   })
 
   app.use('/api/*', async (c, next) => {
@@ -62,6 +64,12 @@ export function createApp(store: StateStore) {
     signedIn: Boolean(gateway.tokens),
     provider: gateway.tokens?.provider,
     userId: gateway.tokens?.userId
+  })
+
+  // The document an inline widget runs in, sandboxed by the page (shared/widgetFrame.ts).
+  app.get(widgetFramePath, (c) => {
+    c.header('Content-Security-Policy', widgetFramePolicy)
+    return c.html(widgetFrameHTML)
   })
 
   app.get('/api/app', async (c) => {

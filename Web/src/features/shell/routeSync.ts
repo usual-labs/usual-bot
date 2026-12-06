@@ -11,6 +11,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { contactPath, gatewayPath, routeContactId, routeGatewayId, type ShellRoute } from '@/features/shell/routes'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { setPageTitle } from '@/model/notifications/pageTitle'
 
 export type RouteFix = { kind: 'switch'; gatewayId: string } | { kind: 'replace'; path: string } | null
 
@@ -95,6 +96,7 @@ export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; 
   // The tab's title: the chat on screen, for the history menu and the tab strip.
   const title = contactId ? gateway?.contact(contactId)?.name : null
   useEffect(() => {
-    document.title = route.kind === 'settings' ? 'Settings – Usual Bot' : title ? `${title} – Usual Bot` : 'Usual Bot'
+    // Through the notifications, which put the unread count in front (model/notifications/pageTitle.ts).
+    setPageTitle(route.kind === 'settings' ? 'Settings – Usual Bot' : title ? `${title} – Usual Bot` : 'Usual Bot')
   }, [title, route.kind])
 }

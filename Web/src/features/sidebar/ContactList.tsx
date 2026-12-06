@@ -278,7 +278,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen, onRemove
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive text-on-color hover:bg-destructive/90"
               onClick={() => {
                 if (deleting) sections.delete(deleting, gateway.sidebarContacts)
                 setDeleting(null)

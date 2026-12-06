@@ -72,7 +72,7 @@ export function ComputerView({ contact, screen, thread, isOnline, onClose }: { c
   const running = status?.running === true && screen.hasScreen
   return (
     <div className="flex h-full flex-col bg-window">
-      <ScreenBar onClose={onClose} closeLabel="Close" lines={lines} problem={screen.problem}>
+      <ScreenBar onClose={onClose} closeLabel="Close Computer" lines={lines} problem={screen.problem}>
         <StatusPill text={pill[0]} tone={pill[1]} />
         <span className="flex-1" />
         {running && control === 'you' && (
