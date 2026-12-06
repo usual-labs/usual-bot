@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>A new home for your <a href="https://github.com/NousResearch/hermes-agent">Hermes</a> Bots.</strong><br>
-  A native messenger for Mac and iPhone.<br>
+  A native messenger for Mac and iPhone, and a self-hosted one for the web.<br>
   Chat with your Bots, approve what they want to run, and group them in rooms.
 </p>
 
@@ -46,6 +46,10 @@ your Mac or iPhone. Needs macOS 26 or iOS 26 or later. You can also build it fro
 
 The Homebrew cask and the GitHub download stopped at version 0.3.0. If you installed one, join
 the beta to keep getting updates.
+
+**On the web**, for Windows, Linux, Android or any browser: run Usual Bot for the web yourself,
+from a Docker image, on your tailnet or behind your own sign-in. It has the same features and talks
+to the same gateway; [Usual Bot for the web](docs/guides/web.md) shows how.
 
 Then sign in to your gateway; [Getting started](docs/guides/getting-started.md#2-get-your-gateway-ready)
 shows what it needs.
@@ -165,6 +169,7 @@ The [user guide](docs/guides/user-guide.md) walks through each of these.
   Bot uses its browser sign-in for apps (`native_pkce` in `/api/status`).
 - **Tested with** Hermes Agent 0.22.7 to 0.23.3 (the Webapp), and 0.21.5 and 0.22.5 (the dashboard).
 - **The app** runs on macOS 26 and iOS 26 or later. Building it needs Xcode 27 or newer.
+- **On the web**, a computer that runs Docker and can reach the gateway, and a current browser.
 
 ## Documentation
 
@@ -172,6 +177,7 @@ The [user guide](docs/guides/user-guide.md) walks through each of these.
 | --- | --- |
 | [Getting started](docs/guides/getting-started.md) | Building the app, preparing your gateway and signing in |
 | [User guide](docs/guides/user-guide.md) | Every feature, with keyboard shortcuts |
+| [Usual Bot for the web](docs/guides/web.md) | Running it yourself in a browser |
 | [Troubleshooting](docs/guides/troubleshooting.md) | What error messages mean and how to fix them |
 | [Architecture](docs/guides/architecture.md) | How the code is laid out and talks to the gateway |
 | [Releasing](docs/guides/releasing.md) | For maintainers: shipping a build through TestFlight |
@@ -188,6 +194,7 @@ The [user guide](docs/guides/user-guide.md) walks through each of these.
 | `App/` | The thin app shell and platform pieces (sign-in, the ⌥Space panel, notifications). |
 | `NotificationService/`, `ShareExtension/` | The notification and share extensions. |
 | `Config/` | Build settings (`.xcconfig`), Info.plist and entitlements. |
+| `Web/` | Usual Bot for the web: the page (React) and its small server, built as a Docker image. |
 | `Integrations/usual-bot` | The Hermes plugin for push, a Bot's browser and terminal. Runs on your gateway. |
 | `Services/` | The push relay and the TestFlight update check (Cloudflare Workers). |
 | `scripts/` | Checks, the TestFlight upload and release helpers. |

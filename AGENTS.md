@@ -3,7 +3,9 @@
 ## What Usual Bot won't compromise on
 
 - **Small.** A messenger for Hermes agents, not a second Hermes app. Agent configuration, skill setup and gateway administration stay in the official app; an agent's routines and MCP servers, and making, renaming and deleting Bots, are the exceptions.
-- **Native and dependency-free.** SwiftUI on Mac and iPhone, with no third-party packages.
+- **Native and dependency-free on Apple platforms.** SwiftUI on Mac and iPhone, with no third-party
+  packages. The web client (`Web/`) reuses what it can instead: Hermes's own TypeScript client and
+  the libraries its web app uses ([Web/AGENTS.md](Web/AGENTS.md)).
 - **Private.** Tokens and conversations stay on the device and the user's own gateway. Push passes through Usual's relay sealed for each device, so the relay never reads it.
 - **Plain.** Text in the app says what happened and what to do next.
 - **Independent.** Usual Bot isn't affiliated with Nous Research, and says so.
@@ -19,7 +21,8 @@
 
 The likely defect is a change that works where you tested and is missing elsewhere. Before calling UI work done, walk this list and say which entries applied:
 
-- **Places:** Mac window, iPhone, ⌥Space panel, menu bar, notifications.
+- **Places:** Mac window, iPhone, ⌥Space panel, menu bar, notifications, the web (wide and phone
+  layouts, and its notifications).
 - **Chats and rooms:** a feature in one usually has a decision to make in the other, even if it's "not here".
 - **States:** light and dark, VoiceOver, offline and reconnecting, a reply running.
 - **Demo:** new behaviour shows in `AppModel.demo()` where it makes sense.
@@ -49,6 +52,7 @@ The likely defect is a change that works where you tested and is missing elsewhe
 - [05-workspace-structure.md](docs/agents/05-workspace-structure.md) — Usual Bot: workspace structure.
 - [app-shell.md](docs/agents/app-shell.md) — Usual Bot: app shell.
 - [canonical-protocol.md](docs/agents/canonical-protocol.md) — Usual Bot: the canonical protocol (the gateway's Webapp).
+- [web.md](docs/agents/web.md) — Usual Bot: the web client, why a server sits in the middle, and its decisions.
 - [improvement-ideas.md](docs/agents/improvement-ideas.md) — Usual Bot: cross-project improvement ideas.
 - [decisions.md](docs/agents/decisions.md) — Usual Bot: product and gateway decisions, and what isn't verified.
 - [known-issues.md](docs/agents/known-issues.md) — Usual Bot: cross-project known issues.
