@@ -47,9 +47,18 @@ function Link({ href, children }: ComponentProps<'a'>) {
  * as a link to open, as the page doesn't load other sites' pictures (its Content-Security-Policy
  * keeps a reply from telling a website you read it).
  */
+/** A picture's path as written, decoded where it can be: `50%off.png` isn't an escape, and mustn't throw. */
+export function decodedPath(source: string): string {
+  try {
+    return decodeURI(source)
+  } catch {
+    return source
+  }
+}
+
 function Picture({ src, alt }: ComponentProps<'img'>) {
   const source = typeof src === 'string' ? src : ''
-  if (source.startsWith('/')) return <MediaView path={decodeURI(source)} />
+  if (source.startsWith('/')) return <MediaView path={decodedPath(source)} />
   const safe = safeLink(source)
   if (!safe) return <span>{alt}</span>
   return (

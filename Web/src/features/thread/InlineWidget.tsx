@@ -110,7 +110,8 @@ export function InlineWidget({ directive, place }: { directive: WidgetDirective;
       {card ? (
         <WidgetCard name={name} detail={card.detail} tryAgain={card.tryAgain} />
       ) : phase.kind === 'loaded' ? (
-        <WidgetFrame html={phase.html} attribute={directive.height} name={name} send={chat?.send ?? null} />
+        // Keyed by the page: a page the Bot rewrote gets a new frame, which loads it and opens a new port.
+        <WidgetFrame key={phase.html} html={phase.html} attribute={directive.height} name={name} send={chat?.send ?? null} />
       ) : (
         <div className="flex w-full items-center justify-center rounded-[12px] bg-code-fill" style={{ height: directive.height ?? 280 }} role="status" aria-label={`Getting ${name}`}>
           <LoaderCircle className="size-4 animate-spin text-secondary-ink" aria-hidden="true" />

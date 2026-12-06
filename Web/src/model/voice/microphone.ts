@@ -10,7 +10,8 @@
  */
 import { floatToPCM16, micLevel, Resampler, speechRate } from '@/model/voice/pcm16'
 import { MicWatch } from '@/model/voice/turnDetector'
-import workletURL from '@/model/voice/micTap.worklet.js?url'
+// A file of its own, never inlined: the page's CSP doesn't let a worklet load from a data: URL.
+import workletURL from '@/model/voice/micTap.worklet.js?url&no-inline'
 
 export class MicrophoneProblem extends Error {}
 

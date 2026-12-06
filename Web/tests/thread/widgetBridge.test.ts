@@ -158,6 +158,13 @@ describe('the frame', () => {
     expect(widgetFrameHTML).toContain('<script')
   })
 
+  it('reads the page’s messages through a getter the widget can’t swap, so it never sees the port', () => {
+    // A widget redefining MessageEvent.prototype.data would otherwise run as the port's handler reads
+    // it, with the port as `this.target`, and could send without a tap.
+    expect(widgetFrameHTML).toContain('dataOf=Object.getOwnPropertyDescriptor(MessageEvent.prototype,"data").get')
+    expect(widgetFrameHTML).not.toMatch(/var m=e\.data/)
+  })
+
   it('gives the page Hermes’s theme names first', () => {
     const css = widgetThemeCSS({ dark: true, foreground: 'rgb(255 255 255)', mutedForeground: 'rgb(128 128 128 / 0.5)', accent: 'red', border: 'gray', card: 'black', fontSize: 15 })
     expect(css.startsWith(':root{color-scheme:dark;--foreground:rgb(255 255 255);')).toBe(true)

@@ -1,6 +1,6 @@
 /** Port of UsualUITests/LinkTests.swift: addresses typed in a message, and which links open (src/features/thread/MessageText.tsx). */
 import { describe, expect, it } from 'vitest'
-import { linkParts, safeLink } from '@/features/thread/MessageText'
+import { decodedPath, linkParts, safeLink } from '@/features/thread/MessageText'
 
 const links = (text: string) => linkParts(text).flatMap((part) => (part.kind === 'link' ? [part.href] : []))
 
@@ -33,5 +33,14 @@ describe('safeLink', () => {
     expect(safeLink('data:text/html,hi')).toBeNull()
     expect(safeLink('/api/gateways')).toBeNull()
     expect(safeLink(undefined)).toBeNull()
+  })
+})
+
+describe('decodedPath', () => {
+  it('decodes a picture’s path, and keeps one that isn’t an escape instead of throwing', () => {
+    // decodeURI throwing during render took the whole page down.
+    expect(decodedPath('/tmp/My%20chart.png')).toBe('/tmp/My chart.png')
+    expect(decodedPath('/tmp/50%off.png')).toBe('/tmp/50%off.png')
+    expect(decodedPath('/x%FF.png')).toBe('/x%FF.png')
   })
 })

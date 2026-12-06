@@ -11,6 +11,7 @@ import { ArrowDown } from 'lucide-react'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStickToBottom } from 'use-stick-to-bottom'
 import { announce } from '@/components/announce'
+import { RowBoundary } from '@/components/RowBoundary'
 import { useReducedMotion } from '@/features/shell/navigation'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
@@ -166,7 +167,7 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
             return (
               <div key={row.id} data-row-id={id ?? undefined} className={cn('flex flex-col gap-2', id !== null && highlighted === id && 'found-row')}>
                 {lineAbove && <NewMessagesLine />}
-                {renderRow(row, dates)}
+                <RowBoundary>{renderRow(row, dates)}</RowBoundary>
               </div>
             )
           })}

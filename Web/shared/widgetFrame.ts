@@ -74,14 +74,15 @@ RO=window.ResizeObserver,now=Date.now,setT=setTimeout,clearT=clearTimeout,P=Prom
 open=Document.prototype.open,write=Document.prototype.write,close=Document.prototype.close,
 create=Document.prototype.createElement,getId=Document.prototype.getElementById,
 closest=Element.prototype.closest,getAttr=Element.prototype.getAttribute,rect=Element.prototype.getBoundingClientRect,
-style=window.getComputedStyle,define=Object.defineProperty,parent=window.parent,started=false;
+style=window.getComputedStyle,define=Object.defineProperty,parent=window.parent,
+dataOf=Object.getOwnPropertyDescriptor(MessageEvent.prototype,"data").get,started=false;
 function say(port,m){try{apply(post,port,[m])}catch(e){}}
 apply(listen,window,["message",function(e){
 if(started||e.source!==parent||!e.data||e.data.type!=="usualbot:init"||!e.ports||!e.ports[0])return;
 started=true;run(e.ports[0],e.data)}]);
 function run(port,init){
 var next=1,waiting={},lastTap=0,lastH=0,lastW=0;
-port.onmessage=function(e){var m=e.data;if(!m)return;
+port.onmessage=function(e){var m=apply(dataOf,e,[]);if(!m)return;
 if(m.type==="ack"&&waiting[m.id]){var w=waiting[m.id];delete waiting[m.id];w(m.ack)}
 else if(m.type==="theme"){var s=apply(getId,document,["usual-widget-theme"]);if(s)s.textContent=String(m.css)}};
 function send(p){

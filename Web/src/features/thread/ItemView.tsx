@@ -4,7 +4,7 @@
  * transcript item as a conversation shows it.
  */
 import { ChevronRight, Clock, GitBranch, MessageSquare, MessagesSquare } from 'lucide-react'
-import { memo, type ReactNode, useContext, useState } from 'react'
+import { memo, type ReactNode, useContext, useMemo, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { messageParts } from '@/features/composer/quotes'
 import { fileKind } from '@/features/files/fileKind'
@@ -13,11 +13,11 @@ import { refName, splitAttachments, type AttachmentRef } from '@/model/chat/atta
 import { type BotExchange, exchangeSteps, exchangeSummary } from '@/model/chat/botTalk'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
-import type { Contact } from '@/model/contact'
+import { type Contact, profileOf } from '@/model/contact'
 import { cn } from '@/lib/utils'
 import { ActivityLine, Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLines, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
 import { MediaView } from '@/features/thread/Media'
-import { fileName, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
+import { fileName, MediaContext, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
 import { MessageBody, PlainText } from '@/features/thread/MessageText'
 import { MessageRow } from '@/features/thread/MessageRow'
 import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
@@ -87,7 +87,9 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
             <div className="flex min-w-0 flex-col gap-1">
               <span className="text-[12.5px] font-semibold text-secondary-ink">{name}</span>
               <AgentBubble>
-                <MessageBody text={content.text} place={{ item: item.id, author: content.id }} />
+                <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
+                  <MessageBody text={content.text} place={{ item: item.id, author: content.id }} />
+                </MemberMedia>
               </AgentBubble>
             </div>
           </div>
@@ -275,4 +277,11 @@ export function BotExchangeLine({ exchange, items, agentName, scope, running, re
       )}
     </div>
   )
+}
+
+/** Files a room member names live in its own profile, as on the Mac (`mediaProfile`). */
+function MemberMedia({ profile, children }: { profile: string | null; children: ReactNode }) {
+  const source = useMediaSource()
+  const value = useMemo(() => (source && profile ? { ...source, profile } : source), [source, profile])
+  return <MediaContext.Provider value={value}>{children}</MediaContext.Provider>
 }
