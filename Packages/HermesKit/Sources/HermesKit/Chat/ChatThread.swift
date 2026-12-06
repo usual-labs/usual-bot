@@ -81,9 +81,11 @@ public final class ChatThread {
     public internal(set) var isChangingGoal = false
     /// `compress()` is running.
     public internal(set) var isCompressing = false
-    /// IDs of background processes the agent started from this chat that are still running, as
+    /// Background processes the agent started from this chat that are still running, as
     /// `process.list` last said (`ChatThread+Processes.swift`).
-    public internal(set) var runningProcesses: [String] = []
+    public internal(set) var runningProcesses: [BackgroundProcess] = []
+    /// Processes Stop is on its way to the gateway for, by ID.
+    public internal(set) var stoppingProcesses: Set<String> = []
     @ObservationIgnored var processCheck: Task<Void, Never>?
     /// Set by the app: whether vault secrets would cross the network unencrypted. Assumes so until told.
     var gatewayIsUnencrypted: @MainActor () -> Bool = { true }
