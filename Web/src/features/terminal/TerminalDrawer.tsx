@@ -1,12 +1,10 @@
 /**
- * Placeholder for the port of UsualUI/Terminal/TerminalDrawer.swift: a Bot's shell and the
- * commands it ran, in a drawer under its chat. The shell shows it while `useShell().terminalShown`
+ * A Bot's shell and the commands it ran, in a drawer under its chat (BotTerminal.tsx, the port of
+ * UsualUI/Terminal/TerminalDrawer.swift). The shell shows it while `useShell().terminalShown`
  * and the Bot has a terminal (`useTerminalButton`), and toggles it with the header's button and ⌃`.
  * Its height (`terminalHeight`) and tab are this browser's own.
  */
-import { ComingSoon } from '@/components/ComingSoon'
-import { IconButton } from '@/components/IconButton'
-import { X } from 'lucide-react'
+import { BotTerminal } from '@/features/terminal/BotTerminal'
 
 /** Whether the header shows the Terminal button for a Bot, and its dot while a command runs. `null` hides it. */
 export function useTerminalButton(gatewayId: string, contactId: string): { working: boolean } | null {
@@ -15,12 +13,5 @@ export function useTerminalButton(gatewayId: string, contactId: string): { worki
 }
 
 export function TerminalDrawer(props: { gatewayId: string; contactId: string; onClose: () => void }) {
-  return (
-    <div className="relative h-[260px] shrink-0 border-t border-border bg-pane" data-gateway={props.gatewayId} data-contact={props.contactId}>
-      <div className="absolute top-2 right-2">
-        <IconButton label="Hide Terminal" icon={X} look="plain" size={28} onClick={props.onClose} />
-      </div>
-      <ComingSoon title="The Bot’s terminal shows here." />
-    </div>
-  )
+  return <BotTerminal gatewayId={props.gatewayId} contactId={props.contactId} onClose={props.onClose} />
 }

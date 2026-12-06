@@ -1,10 +1,10 @@
 /**
- * Placeholder for the port of UsualUI/Screen/ScreenView.swift and BrowserView.swift: a Bot's
- * computer or its browser. The Mac opens a window and iPhone a full-screen cover; the web shows it
+ * A Bot's computer or its browser (BotScreen.tsx, the port of UsualUI/Screen/ScreenView.swift and
+ * BrowserView.swift). The Mac opens a window and iPhone a full-screen cover; the web shows it
  * over the whole page at `/c/:contactId/computer` (or `/browser`), so Back closes it. The shell
  * draws the frame's close button; `onClose` goes back to the chat.
  */
-import { ComingSoon } from '@/components/ComingSoon'
+import { BotScreen } from '@/features/screen/BotScreen'
 
 export type ScreenKind = 'computer' | 'browser'
 
@@ -16,9 +16,5 @@ export function useScreenButtons(gatewayId: string, contactId: string): { comput
 }
 
 export function ScreenView(props: { gatewayId: string; contactId: string; kind: ScreenKind; onClose: () => void }) {
-  return (
-    <div className="h-full" data-gateway={props.gatewayId} data-contact={props.contactId}>
-      <ComingSoon title={props.kind === 'computer' ? 'The Bot’s computer shows here.' : 'The Bot’s browser shows here.'} />
-    </div>
-  )
+  return <BotScreen gatewayId={props.gatewayId} contactId={props.contactId} kind={props.kind} onClose={props.onClose} />
 }

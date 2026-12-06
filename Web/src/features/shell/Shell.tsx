@@ -20,6 +20,7 @@ import { ShortcutsSheet } from '@/features/shell/ShortcutsSheet'
 import { usePanelWidths } from '@/features/shell/SidePanel'
 import { UpdateWatch } from '@/features/shell/updates'
 import { useOptionHeld, useShortcut, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
+import { BotEditorHost } from '@/features/profile/BotEditing'
 import { NewBotDialog } from '@/features/profile/NewBotDialog'
 import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
 import { chatNumber } from '@/features/shell/keyboard'
@@ -149,6 +150,8 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       <CommandPalette app={app} gateway={gateway} numbers={chatNumbers} />
       <ShortcutsSheet />
       <NewBotDialog open={shellState.newBotOpen} onOpenChange={shellState.setNewBotOpen} onCreated={(id) => navigation.openContact(id)} />
+      {/* Rename, picture and delete sheets from the sidebar's Bot menu, when no profile is open. */}
+      <BotEditorHost />
       <NewRoomDialog open={shellState.newRoomOpen} onOpenChange={shellState.setNewRoomOpen} onCreated={(id) => navigation.openContact(id)} />
       {shellState.dialogs.map((dialog) => (
         <Fragment key={dialog.id}>{dialog.render(() => shellState.closeDialog(dialog.id))}</Fragment>

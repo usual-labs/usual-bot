@@ -1,16 +1,24 @@
 /**
- * Placeholder for the port of UsualUI/Profile/ProfilePanel.swift (and ProfilePhone.swift): a Bot's
- * profile. The shell shows it in the side panel beside the chat on a wide page
- * (`/c/:contactId/profile`) and as a page over the chat on a phone, with the close or back button
- * already drawn. Its own pages (routines, skills, apps, vault, machine) are addresses under it:
- * read the page with `useShellRoute().profilePage`, go to one with `useShellNavigation().openProfile(page)`.
+ * A Bot's profile where the shell shows it: the side panel beside the chat on a wide page
+ * (`/c/:contactId/profile`), a page over the chat on a phone. The shell draws the close or back
+ * button; the profile's own pages (routines, skills, apps, vault, machine) are addresses under it.
  */
-import { ComingSoon } from '@/components/ComingSoon'
+import { BotProfile } from '@/features/profile/BotProfile'
+import { useShell } from '@/features/shell/ShellContext'
+import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 
 export function ProfilePanel(props: { gatewayId: string; contactId: string }) {
+  const shell = useShell()
+  const route = useShellRoute()
+  const navigation = useShellNavigation()
   return (
-    <div data-gateway={props.gatewayId} data-contact={props.contactId} className="h-full">
-      <ComingSoon title="The Bot’s profile shows here." />
-    </div>
+    <BotProfile
+      gatewayId={props.gatewayId}
+      contactId={props.contactId}
+      layout={shell.isPhone ? 'page' : 'panel'}
+      page={route.kind === 'chat' ? route.profilePage : ''}
+      onPageChange={(page) => navigation.openProfile(page)}
+      onRemoved={() => navigation.closeChat()}
+    />
   )
 }
