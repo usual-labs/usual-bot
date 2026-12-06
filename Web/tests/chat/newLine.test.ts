@@ -154,4 +154,15 @@ describe('unread replies', () => {
     gateways.push(gateway)
     expect(thread.unreadCount).toBe(0)
   })
+
+  it('doesn’t tell the gateway a chat first seen off screen was read', async () => {
+    // A new browser keeps every Bot's chat attached: telling the gateway would clear what's unread
+    // on your other devices for chats nobody looked at.
+    const { thread, gateway, heard } = await openChat({ session_id: 'local-chat', running: false, display_messages: [{ role: 'assistant', text: 'Hi', timestamp: 1_200 }] })
+    gateways.push(gateway)
+    expect(thread.lastViewed).not.toBeNull()
+    expect(heard.reads).toBe(0)
+    thread.isVisible = true
+    expect(heard.reads).toBe(1)
+  })
 })
