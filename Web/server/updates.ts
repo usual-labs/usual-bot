@@ -19,8 +19,13 @@ async function check() {
   checkedAt = Date.now()
   try {
     const response = await fetch(config.updatesURL, { signal: AbortSignal.timeout(10_000) })
-    const body = (await response.json()) as { web?: UpdateInfo }
-    if (body.web && typeof body.web.build === 'number') latest = body.web
+    if (!response.ok) return
+    // The service sends build numbers as strings, as App Store Connect does.
+    const body = (await response.json()) as { web?: { version?: unknown; build?: unknown } | null }
+    const build = Number(body.web?.build)
+    if (Number.isSafeInteger(build) && build > 0) {
+      latest = { version: typeof body.web?.version === 'string' ? body.web.version : '', build }
+    }
   } catch {
     // Offline or the service is down: try again at the next interval.
   }

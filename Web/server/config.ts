@@ -32,7 +32,7 @@ function buildInfo(): BuildInfo {
 
 export const config = {
   port: Number(process.env.PORT ?? 8080),
-  /** Listen only on this machine unless the deployer says otherwise (decision Q23). */
+  /** Listen only on this machine unless the deployer says otherwise. */
   host: process.env.HOST ?? '127.0.0.1',
   dataDir: resolve(process.env.USUALBOT_DATA ?? join(root, 'data')),
   staticDir: resolve(process.env.USUALBOT_STATIC ?? join(root, 'dist')),

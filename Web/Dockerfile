@@ -17,7 +17,17 @@ RUN cd Web \
   && pnpm prune --prod
 
 FROM node:24-bookworm-slim
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 USUALBOT_DATA=/data
+ARG VERSION=0.0.0
+ARG COMMIT=local
+# Only images the Web image workflow builds (UPDATES=1) ask bot.usual.dev for a newer one.
+ARG UPDATES=0
+LABEL org.opencontainers.image.title="Usual Bot for the web" \
+      org.opencontainers.image.description="A self-hosted web client for Hermes gateways. Not affiliated with Nous Research." \
+      org.opencontainers.image.source="https://github.com/usual-labs/usual-bot" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.version="$VERSION" \
+      org.opencontainers.image.revision="$COMMIT"
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 USUALBOT_DATA=/data USUALBOT_UPDATES=$UPDATES
 WORKDIR /app
 COPY --from=build /repo/Web/package.json /repo/Web/version.json ./
 COPY --from=build /repo/Web/node_modules node_modules

@@ -31,7 +31,7 @@ services:
     environment:
       HOST: 127.0.0.1
       # Optional: allow only these gateway addresses to be added.
-      # USUALBOT_ALLOWED_GATEWAYS: http://100.101.102.103:9119
+      # USUALBOT_ALLOWED_GATEWAYS: http://100.101.102.103:9120
     volumes:
       # Holds your gateway sign-ins: treat it like a password store.
       - usual-bot-data:/data

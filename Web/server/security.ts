@@ -1,7 +1,7 @@
 import { isIP } from 'node:net'
 
 /**
- * There's no login here (decision Q23): whoever opens the page owns the gateways. So the server
+ * There's no login here: whoever opens the page owns the gateways. So the server
  * does what the gateway does for its own page. It answers only at host names it trusts, which stops
  * DNS rebinding, and only to its own page, so another website open in the same browser can't drive
  * it (and, through it, a Bot's terminal).
