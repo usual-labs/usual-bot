@@ -1,0 +1,187 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Appearance is per browser: system, light or dark. `src/theme/appearance.ts` puts `.dark` on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Usual Bot's colours, from UsualUI's Theme.swift (light / dark pairs), under shadcn's names so its
+ * components pick them up. Keep the two in step: a colour changed on the Mac changes here too.
+ * Near-black and off-white on purpose, never pure black or white text in dark mode.
+ */
+:root {
+  color-scheme: light;
+  --window: #f5f5f5;
+  --pane: #ffffff;
+  --bubble: #f0f0f0;
+  --surface: #ffffff;
+  --floating: #ffffff;
+  --ink: #111111;
+  --secondary-ink: #5c5c5c;
+  --code-ink: #4d4d4d;
+  --code-fill: #fafafa;
+  --selection: #ebebeb;
+  --user-bubble: #1c1c1c;
+  --user-bubble-ink: #ffffff;
+  --needs-you-fill: #fff1d6;
+  --needs-you-ink: #8a5300;
+  --new-line: #1f5fd6;
+  --danger: #b42318;
+  --online: #1fa971;
+  --found-fill: #fff3bf;
+  --found-border: #f2c94c;
+
+  --background: var(--pane);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--floating);
+  --popover-foreground: var(--ink);
+  --primary: #111111;
+  --primary-foreground: #ffffff;
+  --secondary: var(--bubble);
+  --secondary-foreground: var(--ink);
+  --muted: var(--bubble);
+  --muted-foreground: var(--secondary-ink);
+  --accent: var(--selection);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --border: #e6e6e6;
+  --input: #e6e6e6;
+  --ring: var(--new-line);
+  --sidebar: var(--window);
+  --sidebar-foreground: var(--ink);
+  --sidebar-accent: var(--selection);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--border);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-ring: var(--ring);
+
+  /* Rows and highlights 12, bubbles 18, cards 20 (Theme.swift, Bubbles.swift). */
+  --radius: 12px;
+  --radius-bubble: 18px;
+  --radius-bubble-joined: 6px;
+  --radius-card: 20px;
+  --bubble-max: 560px;
+  --column-max: 960px;
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
+}
+
+.dark {
+  color-scheme: dark;
+  --window: #101010;
+  --pane: #141414;
+  --bubble: #202020;
+  --surface: #1f1f1f;
+  --floating: #2c2c2c;
+  --ink: #f0f0f0;
+  --secondary-ink: #9e9e9e;
+  --code-ink: #a8a8a8;
+  --code-fill: #1a1a1a;
+  --selection: #2a2a2a;
+  --user-bubble: #3a3a3a;
+  --user-bubble-ink: #ffffff;
+  --needs-you-fill: #3a2a0a;
+  --needs-you-ink: #f5c36b;
+  --new-line: #5b95f5;
+  --danger: #f97066;
+  --found-fill: #3d3410;
+  --found-border: #8a7320;
+  --primary: #f0f0f0;
+  --primary-foreground: #111111;
+  --border: #2e2e2e;
+  --input: #2e2e2e;
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
+}
+
+@theme inline {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-window: var(--window);
+  --color-pane: var(--pane);
+  --color-bubble: var(--bubble);
+  --color-surface: var(--surface);
+  --color-floating: var(--floating);
+  --color-ink: var(--ink);
+  --color-secondary-ink: var(--secondary-ink);
+  --color-code-ink: var(--code-ink);
+  --color-code-fill: var(--code-fill);
+  --color-selection: var(--selection);
+  --color-user-bubble: var(--user-bubble);
+  --color-user-bubble-ink: var(--user-bubble-ink);
+  --color-needs-you-fill: var(--needs-you-fill);
+  --color-needs-you-ink: var(--needs-you-ink);
+  --color-new-line: var(--new-line);
+  --color-danger: var(--danger);
+  --color-online: var(--online);
+  --color-found-fill: var(--found-fill);
+  --color-found-border: var(--found-border);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-bubble: var(--radius-bubble);
+  --radius-card: var(--radius-card);
+  --shadow-float: var(--shadow-float);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-window text-foreground font-sans antialiased;
+    font-size: 14px;
+  }
+  /* Messages: 15 px, line height 1.5, letter-spacing 0.2 (Theme.swift); 18 on phones. */
+  .message-text {
+    font-size: 15px;
+    line-height: 1.5;
+    letter-spacing: 0.2px;
+  }
+  @media (max-width: 640px) {
+    .message-text {
+      font-size: 17px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

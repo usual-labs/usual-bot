@@ -1,0 +1,195 @@
+import { randomUUID } from 'node:crypto'
+import { Hono, type Context } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import {
+  type AddGatewayRequest,
+  type AppInfo,
+  type BrowserSignInFinish,
+  type GatewaySummary,
+  MAX_GATEWAYS,
+  type PasswordSignInRequest,
+  type SharedSettings
+} from '../shared/api.js'
+import { normalizeAddress } from './address.js'
+import { config } from './config.js'
+import { GatewayError, GatewaySession } from './gateway.js'
+import { contentSecurityPolicy, refusal } from './security.js'
+import type { SavedGateway, StateStore } from './state.js'
+import { update } from './updates.js'
+
+/** Headers that never pass between the page and a gateway in either direction. */
+const DROPPED_REQUEST_HEADERS = ['cookie', 'origin', 'referer', 'host', 'authorization', 'connection', 'content-length']
+const PASSED_RESPONSE_HEADERS = ['content-type', 'content-length', 'content-disposition', 'content-range', 'accept-ranges', 'cache-control', 'etag', 'last-modified']
+
+export function createApp(store: StateStore) {
+  const sessions = new Map<string, GatewaySession>()
+  const session = (id: string) => {
+    let found = sessions.get(id)
+    if (!found) sessions.set(id, (found = new GatewaySession(store, id)))
+    return found
+  }
+
+  const app = new Hono()
+
+  app.use('*', async (c, next) => {
+    await next()
+    c.header('X-Content-Type-Options', 'nosniff')
+    c.header('Referrer-Policy', 'no-referrer')
+    c.header('Content-Security-Policy', contentSecurityPolicy)
+  })
+
+  app.use('/api/*', async (c, next) => {
+    const reason = refusal(
+      { host: c.req.header('host'), origin: c.req.header('origin'), secFetchSite: c.req.header('sec-fetch-site') },
+      config.hosts
+    )
+    if (reason) return c.json({ error: 'refused', message: reason }, 403)
+    c.header('Cache-Control', 'no-store')
+    await next()
+  })
+
+  app.onError((error, c) => {
+    if (error instanceof GatewayError) return c.json({ error: error.code, message: error.message }, error.status as ContentfulStatusCode)
+    console.error('[usual-bot-web]', error instanceof Error ? error.message : error)
+    return c.json({ error: 'internal', message: 'Something went wrong on the server. Try again; if it keeps happening, check its log.' }, 500)
+  })
+
+  const summary = (gateway: SavedGateway): GatewaySummary => ({
+    id: gateway.id,
+    name: gateway.name,
+    address: gateway.address,
+    signedIn: Boolean(gateway.tokens),
+    provider: gateway.tokens?.provider,
+    userId: gateway.tokens?.userId
+  })
+
+  app.get('/api/app', async (c) => {
+    const state = await store.read()
+    const info: AppInfo = {
+      build: config.build,
+      demo: config.demo,
+      gateways: state.gateways.map(summary),
+      update: update(),
+      allowedGateways: config.allowedGateways
+    }
+    return c.json(info)
+  })
+
+  app.post('/api/gateways', async (c) => {
+    const body = await c.req.json<AddGatewayRequest>()
+    let address: string
+    try {
+      address = normalizeAddress(body.address)
+    } catch (error) {
+      return c.json({ error: 'bad_address', message: (error as Error).message }, 400)
+    }
+    if (config.allowedGateways.length && !config.allowedGateways.some((allowed) => sameGateway(allowed, address))) {
+      return c.json({ error: 'not_allowed', message: 'This server only connects to the gateways its deployer allowed (USUALBOT_ALLOWED_GATEWAYS).' }, 403)
+    }
+    const result = await store.update((state) => {
+      const existing = state.gateways.find((gateway) => gateway.address === address)
+      if (existing) return existing
+      if (state.gateways.length >= MAX_GATEWAYS) return null
+      const gateway: SavedGateway = { id: randomUUID(), name: body.name?.trim() || new URL(address).hostname, address }
+      state.gateways.push(gateway)
+      return gateway
+    })
+    if (!result) return c.json({ error: 'too_many', message: `Usual Bot keeps ${MAX_GATEWAYS} gateways at most. Remove one first.` }, 409)
+    return c.json(summary(result))
+  })
+
+  app.patch('/api/gateways/:id', async (c) => {
+    const { name } = await c.req.json<{ name?: string }>()
+    const id = c.req.param('id')
+    const result = await store.update((state) => {
+      const gateway = state.gateways.find((item) => item.id === id)
+      if (gateway && name?.trim()) gateway.name = name.trim()
+      return gateway
+    })
+    return result ? c.json(summary(result)) : c.json({ error: 'unknown_gateway', message: 'That gateway isn’t on this server any more.' }, 404)
+  })
+
+  app.delete('/api/gateways/:id', async (c) => {
+    const id = c.req.param('id')
+    await store.update((state) => {
+      state.gateways = state.gateways.filter((gateway) => gateway.id !== id)
+    })
+    sessions.delete(id)
+    return c.body(null, 204)
+  })
+
+  app.get('/api/gateways/:id/providers', async (c) => c.json(await session(c.req.param('id')).providers()))
+
+  app.post('/api/gateways/:id/sign-in', async (c) => {
+    const body = await c.req.json<PasswordSignInRequest>()
+    const id = c.req.param('id')
+    await session(id).signInWithPassword(body.provider || 'basic', body.username, body.password)
+    return c.json(summary(await session(id).saved()))
+  })
+
+  app.post('/api/gateways/:id/sign-in/browser', async (c) => {
+    const { provider } = await c.req.json<{ provider: string }>()
+    return c.json({ url: await session(c.req.param('id')).startBrowserSignIn(provider) })
+  })
+
+  app.post('/api/gateways/:id/sign-in/finish', async (c) => {
+    const { url } = await c.req.json<BrowserSignInFinish>()
+    const id = c.req.param('id')
+    await session(id).finishBrowserSignIn(url)
+    return c.json(summary(await session(id).saved()))
+  })
+
+  app.post('/api/gateways/:id/sign-out', async (c) => {
+    await session(c.req.param('id')).signOut()
+    return c.body(null, 204)
+  })
+
+  app.get('/api/gateways/:id/shared', async (c) => c.json((await session(c.req.param('id')).saved()).shared ?? {}))
+
+  app.put('/api/gateways/:id/shared', async (c) => {
+    const body = await c.req.json<SharedSettings>()
+    const id = c.req.param('id')
+    await store.update((state) => {
+      const gateway = state.gateways.find((item) => item.id === id)
+      if (gateway) gateway.shared = { ...gateway.shared, ...body }
+    })
+    return c.body(null, 204)
+  })
+
+  // The gateway's own HTTP API, with the sign-in attached. Only /api/ paths, never its sign-in.
+  app.all('/api/gateways/:id/http/*', async (c) => proxy(c, session(c.req.param('id'))))
+
+  return { app, session }
+}
+
+async function proxy(c: Context, gateway: GatewaySession) {
+  const url = new URL(c.req.url)
+  const prefix = `/api/gateways/${c.req.param('id')}/http`
+  const path = url.pathname.slice(prefix.length) || '/'
+  if (!path.startsWith('/api/') || path.startsWith('/api/auth/') || path.includes('..')) {
+    return c.json({ error: 'refused', message: 'Only the gateway’s API passes through here.' }, 403)
+  }
+  const headers = new Headers(c.req.raw.headers)
+  for (const name of DROPPED_REQUEST_HEADERS) headers.delete(name)
+  for (const name of [...headers.keys()]) if (name.startsWith('sec-') || name.startsWith('x-forwarded')) headers.delete(name)
+  const method = c.req.method
+  const hasBody = method !== 'GET' && method !== 'HEAD'
+  // Small bodies are read so a 401 can be retried with a renewed sign-in; uploads stream.
+  const length = Number(c.req.header('content-length') ?? 'NaN')
+  const body = !hasBody ? undefined : length <= 1_000_000 ? await c.req.arrayBuffer() : (c.req.raw.body ?? undefined)
+  const response = await gateway.fetch(path + url.search, { method, headers, body, signal: c.req.raw.signal })
+  const out = new Headers()
+  for (const name of PASSED_RESPONSE_HEADERS) {
+    const value = response.headers.get(name)
+    if (value) out.set(name, value)
+  }
+  return new Response(response.body, { status: response.status, headers: out })
+}
+
+function sameGateway(allowed: string, address: string) {
+  try {
+    return normalizeAddress(allowed) === address
+  } catch {
+    return allowed.toLowerCase() === new URL(address).host.toLowerCase()
+  }
+}
