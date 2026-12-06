@@ -30,6 +30,10 @@
   --online: #1fa971;
   --found-fill: #fff3bf;
   --found-border: #f2c94c;
+  /* Settings › Usage: the chart's three kinds of tokens, a palette checked for colour blindness (UsageParts.swift). */
+  --usage-reused: #2a78d6;
+  --usage-fresh: #eb6834;
+  --usage-written: #1baf7a;
 
   --background: var(--pane);
   --foreground: var(--ink);
@@ -88,6 +92,9 @@
   --danger: #f97066;
   --found-fill: #3d3410;
   --found-border: #8a7320;
+  --usage-reused: #3987e5;
+  --usage-fresh: #d95926;
+  --usage-written: #199e70;
   --primary: #f0f0f0;
   --primary-foreground: #111111;
   --border: #2e2e2e;
@@ -143,6 +150,9 @@
   --color-online: var(--online);
   --color-found-fill: var(--found-fill);
   --color-found-border: var(--found-border);
+  --color-usage-reused: var(--usage-reused);
+  --color-usage-fresh: var(--usage-fresh);
+  --color-usage-written: var(--usage-written);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -184,4 +194,43 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* The terminal drawer's look (TerminalStyle.swift). It stays dark in light mode too, as most
+   terminals do: shells colour their output for a dark background, and yellow or white on white
+   can't be read. The --terminal-ansi-* are xterm's 16 colours, read by xterm.js. */
+:root {
+  --terminal-background: #141416;
+  --terminal-bar: #1b1b1e;
+  --terminal-divider: #2a2a2f;
+  --terminal-ink: #d8d8dc;
+  --terminal-secondary-ink: #8a8a93;
+  --terminal-selected-tab: #2a2a30;
+  --terminal-failed: #f0626a;
+  --terminal-ansi-0: #2e2e33;
+  --terminal-ansi-1: #f0626a;
+  --terminal-ansi-2: #7ee787;
+  --terminal-ansi-3: #e3b341;
+  --terminal-ansi-4: #79c0ff;
+  --terminal-ansi-5: #d2a8ff;
+  --terminal-ansi-6: #56d4dd;
+  --terminal-ansi-7: #d8d8dc;
+  --terminal-ansi-8: #6e6e78;
+  --terminal-ansi-9: #ff8a8f;
+  --terminal-ansi-10: #a5f0ab;
+  --terminal-ansi-11: #f2cc60;
+  --terminal-ansi-12: #a5d6ff;
+  --terminal-ansi-13: #e2c5ff;
+  --terminal-ansi-14: #88e5eb;
+  --terminal-ansi-15: #ffffff;
+}
+
+@theme inline {
+  --color-terminal-background: var(--terminal-background);
+  --color-terminal-bar: var(--terminal-bar);
+  --color-terminal-divider: var(--terminal-divider);
+  --color-terminal-ink: var(--terminal-ink);
+  --color-terminal-secondary-ink: var(--terminal-secondary-ink);
+  --color-terminal-selected-tab: var(--terminal-selected-tab);
+  --color-terminal-failed: var(--terminal-failed);
 }

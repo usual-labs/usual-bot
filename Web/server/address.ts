@@ -22,7 +22,8 @@ export function normalizeAddress(input: string): string {
 
 export function isPrivateHost(hostname: string): boolean {
   const host = hostname.replace(/^\[|\]$/g, '').toLowerCase()
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.ts.net') || host.endsWith('.lan') || host.endsWith('.home.arpa')) {
+  // `*.localhost` always resolves to this machine (RFC 6761), as a gateway with its own public name on loopback uses.
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.ts.net') || host.endsWith('.lan') || host.endsWith('.home.arpa')) {
     return true
   }
   const kind = isIP(host)

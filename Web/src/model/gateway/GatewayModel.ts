@@ -24,6 +24,7 @@ import { type Contact, profileOf } from '@/model/contact'
 import { Drafts } from '@/model/drafts'
 import { Emitter } from '@/model/emitter'
 import { canDeleteBot, currentId, editingUnavailable, takenBotNames } from '@/model/gateway/bots'
+import { attachFeatures } from '@/model/gateway/attachments'
 import { attachChats, chatContext, roomContext } from '@/model/gateway/chats'
 import { LinkFollower } from '@/model/gateway/connection'
 import { forgetAgent, moveAgent, RosterClock } from '@/model/gateway/roster'
@@ -154,7 +155,8 @@ export class GatewayModel extends Observable {
     this.cleanups.push(
       link.subscribe(() => this.follower.linkChanged()),
       link.onEvent((event) => route(this, event)),
-      link.onRequest((request) => handle(this, request))
+      link.onRequest((request) => handle(this, request)),
+      ...attachFeatures(this)
     )
     link.start()
   }
