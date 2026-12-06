@@ -8,21 +8,28 @@ import { createApp } from './app.js'
 import { config } from './config.js'
 import { GatewayError } from './gateway.js'
 import { relay } from './relay.js'
-import { refusal } from './security.js'
+import { closeReason, gatewayPathAllowed, refusal } from './security.js'
 import { StateStore } from './state.js'
 
 /** The Node entry point: the Docker image runs this. Static files, the API and the socket relay. */
 const store = new StateStore(config.dataDir)
 const { app, session } = createApp(store)
 
-// Hashed assets never change; index.html must always be asked for again after an update.
+// Hashed assets never change; index.html must always be asked for again after an update, however
+// it's reached (`/`, `/index.html` or a chat's address).
 app.use('/assets/*', async (c, next) => {
   await next()
-  c.header('Cache-Control', 'public, max-age=31536000, immutable')
+  if (c.res.ok) c.header('Cache-Control', 'public, max-age=31536000, immutable')
+})
+app.use('*', async (c, next) => {
+  await next()
+  if (c.res.headers.get('content-type')?.startsWith('text/html') && !c.req.path.startsWith('/api/')) c.header('Cache-Control', 'no-cache')
 })
 app.use('/*', serveStatic({ root: relativeToCwd(config.staticDir) }))
 app.get('*', async (c) => {
   if (c.req.path.startsWith('/api/')) return c.json({ error: 'not_found', message: 'No such API.' }, 404)
+  // A build file that isn't there (an older page after an update) is missing, not the page.
+  if (c.req.path.startsWith('/assets/')) return c.text('Not found', 404)
   try {
     c.header('Cache-Control', 'no-cache')
     return c.html(await readFile(`${config.staticDir}/index.html`, 'utf8'))
@@ -62,7 +69,7 @@ server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) =>
         upstream = await gateway.socketURL('/api/ws', new URLSearchParams({ ticket: await gateway.ticket() }))
       } else {
         const path = url.searchParams.get('path') ?? ''
-        if (!path.startsWith('/api/') || path.startsWith('/api/auth/') || path.includes('..')) throw new GatewayError(403, 'refused', 'Only the gateway’s API sockets pass through here.')
+        if (!gatewayPathAllowed(path)) throw new GatewayError(403, 'refused', 'Only the gateway’s API sockets pass through here.')
         const query = new URLSearchParams(url.searchParams)
         query.delete('path')
         query.delete('auth')
@@ -72,11 +79,23 @@ server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) =>
     } catch (error) {
       const status = error instanceof GatewayError ? error.status : 502
       // The page reads 4401 as "sign in again" and anything else as "try again".
-      sockets.handleUpgrade(request, socket, head, (browser) => browser.close(status === 401 ? 4401 : 4502, (error as Error).message.slice(0, 120)))
+      sockets.handleUpgrade(request, socket, head, (browser) => browser.close(status === 401 ? 4401 : 4502, closeReason((error as Error).message)))
       return
     }
-    sockets.handleUpgrade(request, socket, head, (browser) => relay(browser, upstream))
-  })()
+    sockets.handleUpgrade(request, socket, head, (browser) => {
+      // Runs outside the catch below: an address `ws` won't dial closes this socket, not the server.
+      try {
+        relay(browser, upstream)
+      } catch (error) {
+        console.error('[usual-bot-web] socket', error instanceof Error ? error.message : error)
+        browser.close(4502, closeReason('Couldn’t reach the gateway’s socket.'))
+      }
+    })
+  })().catch((error: unknown) => {
+    // One socket going wrong never takes the server down.
+    console.error('[usual-bot-web] socket', error instanceof Error ? error.message : error)
+    socket.destroy()
+  })
 })
 
 function relativeToCwd(path: string) {

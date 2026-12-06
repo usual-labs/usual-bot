@@ -57,8 +57,38 @@ export const contentSecurityPolicy = [
   "font-src 'self' data:",
   "connect-src 'self'",
   "frame-src 'self' blob: data:",
+  // A PDF opened in the file viewer is a blob: frame, which Chrome shows with its PDF plugin.
+  "object-src 'self' blob:",
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'"
 ].join('; ')
+
+/**
+ * Whether a path may be passed to the gateway: its API, never its sign-in (`/api/auth/*`), which
+ * only this server uses. Judged as the gateway reads it, decoded, so `%61uth` or `auth%2F` can't
+ * slip by; encoded slashes, dot segments and empty segments are refused outright, and so are a
+ * query and a fragment, which a socket's path would otherwise carry into the gateway's address.
+ */
+export function gatewayPathAllowed(path: string): boolean {
+  if (/%2f|%5c|%3f|%23|[\\?#]/i.test(path)) return false
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(path)
+  } catch {
+    return false
+  }
+  const parts = decoded.split('/')
+  if (parts[0] !== '' || parts.slice(1).some((part) => part === '' || part === '.' || part === '..')) return false
+  const lower = decoded.toLowerCase()
+  return lower.startsWith('/api/') && lower !== '/api/auth' && !lower.startsWith('/api/auth/')
+}
+
+/** A socket's close reason, cut to the 123 bytes a close frame holds (curly quotes take three). */
+export function closeReason(text: string): string {
+  const encoder = new TextEncoder()
+  let reason = text
+  while (encoder.encode(reason).length > 123) reason = reason.slice(0, -1)
+  return reason
+}

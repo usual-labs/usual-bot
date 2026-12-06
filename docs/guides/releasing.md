@@ -82,6 +82,14 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
    them. `--check` signs and exports into `build/TestFlight` without uploading; `mac` or `iphone`
    does one. An agent can run the `testflight-upload` skill instead (`.agents/skills`), which
    uploads the newest commit on `main`, tags it and does step 4 with the external group.
+
+   The workflow and the script don't tag the commit. After either, tag it with the build number
+   they uploaded and push the tag, which publishes the web image of that build; then run the release
+   tag's Web image run again:
+
+   ```sh
+   git tag testflight/<build> && git push origin refs/tags/testflight/<build>
+   ```
 4. **Hand it to testers.** Apple processes each build in a few minutes and sends an email. Answer
    the export compliance question if App Store Connect asks, paste the version's changelog section
    into **What to Test**, and add the builds to the test groups. An external group's first build of

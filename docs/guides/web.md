@@ -69,7 +69,11 @@ and is reachable only there, over `https`. It can also reach a gateway on your t
 
 1. Enter your gateway's address as the server reaches it, with its port: for example
    `http://100.101.102.103:9120` for a gateway on your tailnet, or `https://hermes.example.com`.
-   Plain `http` works only for private and tailnet addresses.
+   Plain `http` works only for private and tailnet addresses. Without `http://` or `https://`, a
+   private or tailnet IP address, a one-word machine name or a `.local` name gets `http`, and
+   other names `https`, as in the apps.
+   A gateway behind a proxy at a path (`https://example.com/hermes`) can't be added here, though
+   the apps take one: give it a name or a port of its own.
 2. **Username and password:** sign in right there.
    **Single sign-on (OIDC) or Nous:** open the gateway's sign-in page from the link the page shows
    and sign in. Your browser then lands on a `http://127.0.0.1…` address that doesn't load. Copy

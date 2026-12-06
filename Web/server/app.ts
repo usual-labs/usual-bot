@@ -15,12 +15,29 @@ import { widgetFrameHTML, widgetFramePath, widgetFramePolicy } from '../shared/w
 import { normalizeAddress } from './address.js'
 import { config } from './config.js'
 import { GatewayError, GatewaySession } from './gateway.js'
-import { contentSecurityPolicy, refusal } from './security.js'
+import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
 import type { SavedGateway, StateStore } from './state.js'
 import { update } from './updates.js'
 
 /** Headers that never pass between the page and a gateway in either direction. */
-const DROPPED_REQUEST_HEADERS = ['cookie', 'origin', 'referer', 'host', 'authorization', 'connection', 'content-length']
+// Hop-by-hop headers too: Node's fetch refuses `transfer-encoding`, `keep-alive`, `upgrade` and `expect`.
+const DROPPED_REQUEST_HEADERS = [
+  'cookie',
+  'origin',
+  'referer',
+  'host',
+  'authorization',
+  'connection',
+  'content-length',
+  'transfer-encoding',
+  'keep-alive',
+  'upgrade',
+  'expect',
+  'te',
+  'trailer',
+  'proxy-authorization',
+  'proxy-connection'
+]
 const PASSED_RESPONSE_HEADERS = ['content-type', 'content-length', 'content-disposition', 'content-range', 'accept-ranges', 'cache-control', 'etag', 'last-modified']
 
 export function createApp(store: StateStore) {
@@ -47,8 +64,9 @@ export function createApp(store: StateStore) {
       config.hosts
     )
     if (reason) return c.json({ error: 'refused', message: reason }, 403)
-    c.header('Cache-Control', 'no-store')
     await next()
+    // After: the proxy's own Response would drop a header set before it.
+    c.res.headers.set('Cache-Control', 'no-store')
   })
 
   app.onError((error, c) => {
@@ -188,7 +206,7 @@ async function proxy(c: Context, gateway: GatewaySession) {
   const url = new URL(c.req.url)
   const prefix = `/api/gateways/${c.req.param('id')}/http`
   const path = url.pathname.slice(prefix.length) || '/'
-  if (!path.startsWith('/api/') || path.startsWith('/api/auth/') || path.includes('..')) {
+  if (!gatewayPathAllowed(path)) {
     return c.json({ error: 'refused', message: 'Only the gateway’s API passes through here.' }, 403)
   }
   const headers = new Headers(c.req.raw.headers)

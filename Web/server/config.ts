@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { BuildInfo } from '../shared/api.js'
 
@@ -9,7 +9,9 @@ const list = (value: string | undefined) =>
     .map((item) => item.trim())
     .filter(Boolean)
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', process.env.NODE_ENV === 'production' ? '..' : '')
+// Web/, whether this runs from server/ (tsx) or from the build in dist-server/server/.
+const above = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const root = basename(above) === 'dist-server' ? dirname(above) : above
 
 function buildInfo(): BuildInfo {
   // The image writes version.json at build time; a checkout reads the app's own version.

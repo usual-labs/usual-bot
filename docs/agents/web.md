@@ -113,9 +113,13 @@ shortcut sheet lists the web's.
 
 ## Not verified
 
-- The page's read times, sections and pins against a live gateway: so far only the recorded roster
-  fixture, fakes and demo mode. The roster and rooms list loaded live from the throwaway gateway.
-- Chats and rooms ran live only against a throwaway Hermes 0.23.6 gateway. In Node through the
+- Sections and pins against a live gateway: so far only the recorded roster fixture, fakes and demo
+  mode. Read times live only before the fix that leaves a chat first seen off screen unread on the
+  gateway; since, only tests (web and HermesKit).
+- A real gateway with many Bots and long chats (Hermes 0.23.6) only read-only, every write but a
+  throwaway Bot's blocked: the roster, chats, profile pages, Settings and the phone layout loaded,
+  and a throwaway Bot was made, answered a message and was deleted in the page.
+- Chats and rooms ran live otherwise only against a throwaway Hermes 0.23.6 gateway. In Node through the
   relay: send and stream, Stop holding a queued message, steer, an approval (also one left waiting
   from an earlier attach), a clarify question, undo, and a room post both Bots answered. In the
   page, in headless Chromium: send and reply, Allow once, a question, queue with Stop and Resume, a

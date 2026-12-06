@@ -11,6 +11,14 @@ describe('normalizeAddress', () => {
     expect(normalizeAddress('hermes.localhost:9311')).toBe('http://hermes.localhost:9311')
   })
 
+  it('uses https for MagicDNS and router names typed without a scheme, as the Mac does, and takes http typed out', () => {
+    expect(normalizeAddress('hermes.tailnet-1234.ts.net')).toBe('https://hermes.tailnet-1234.ts.net')
+    expect(normalizeAddress('hermes.lan:9119')).toBe('https://hermes.lan:9119')
+    expect(normalizeAddress('hermes.home.arpa')).toBe('https://hermes.home.arpa')
+    expect(normalizeAddress('http://hermes.tailnet-1234.ts.net:9119')).toBe('http://hermes.tailnet-1234.ts.net:9119')
+    expect(normalizeAddress('hermes:9119')).toBe('http://hermes:9119')
+  })
+
   it('uses https for public names', () => {
     expect(normalizeAddress('hermes.example.com')).toBe('https://hermes.example.com')
   })

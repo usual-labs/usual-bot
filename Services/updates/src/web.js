@@ -11,13 +11,16 @@ const INDEXES = [
   "application/vnd.docker.distribution.manifest.v2+json",
 ].join(", ");
 
-/** `{ version, build }` of the newest published build, or null when there's none yet. */
-export async function latestWeb(get = fetch) {
-  const auth = await get(`${REGISTRY}/token?scope=repository:${IMAGE}:pull`);
+/**
+ * `{ version, build }` of the newest published build, or null when there's none yet. Gives up after
+ * five seconds: the apps' answer waits for this one.
+ */
+export async function latestWeb(get = fetch, signal = AbortSignal.timeout(5000)) {
+  const auth = await get(`${REGISTRY}/token?scope=repository:${IMAGE}:pull`, { signal });
   if (!auth.ok) throw new Error(`The registry answered ${auth.status} for a token.`);
   const headers = { Authorization: `Bearer ${(await auth.json()).token}` };
   const ask = async (path, accept) => {
-    const response = await get(`${REGISTRY}${path}`, { headers: accept ? { ...headers, Accept: accept } : headers });
+    const response = await get(`${REGISTRY}${path}`, { headers: accept ? { ...headers, Accept: accept } : headers, signal });
     if (!response.ok) throw new Error(`The registry answered ${response.status} for ${path.split("?")[0]}.`);
     return response;
   };

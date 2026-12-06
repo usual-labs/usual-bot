@@ -1,4 +1,5 @@
 import WebSocket, { type RawData } from 'ws'
+import { closeReason } from './security.js'
 
 /**
  * Passes one browser socket through to one gateway socket, frame for frame. The page speaks the
@@ -14,7 +15,7 @@ export function relay(browser: WebSocket, upstreamURL: string, onClose?: () => v
     if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
       // 1005, 1006 and 1015 can't be sent; anything else outside the app range becomes 1011.
       const sendable = code === 1000 || (code >= 3000 && code <= 4999) || (code >= 1001 && code <= 1014 && ![1005, 1006].includes(code))
-      socket.close(sendable ? code : 1011, reason.slice(0, 120))
+      socket.close(sendable ? code : 1011, closeReason(reason))
     }
   }
   const finish = () => {

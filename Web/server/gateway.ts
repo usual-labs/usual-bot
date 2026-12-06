@@ -24,6 +24,21 @@ export class GatewayError extends Error {
   }
 }
 
+/** The code in the address a sign-in ended on, if it's this sign-in's. */
+function callbackCode(next: string | undefined, state: string): string {
+  let callback: URL
+  try {
+    callback = new URL(next ?? '')
+  } catch {
+    throw new GatewayError(400, 'bad_callback', 'That isn’t the address the gateway ended on. Copy the whole address from the browser’s address bar.')
+  }
+  const code = callback.searchParams.get('code')
+  if (!code || callback.searchParams.get('state') !== state) {
+    throw new GatewayError(400, 'bad_callback', 'That address doesn’t belong to this sign-in. Copy the address from the sign-in you just started.')
+  }
+  return code
+}
+
 export const signInRequired = () =>
   new GatewayError(401, 'sign_in_required', 'Sign in to this gateway again: its sign-in ended or was revoked.')
 
@@ -68,7 +83,9 @@ export class GatewaySession {
   /** Username and password: the whole native flow without a browser. */
   async signInWithPassword(provider: string, username: string, password: string) {
     const pair = pkcePair()
-    const authorize = await this.raw(this.authorizePath(provider, pair), { redirect: 'manual' })
+    // `public_host_hop` stops a gateway with `webapp.public_url` sending this start to its public
+    // host: the cookie it sets is kept here, not in a browser, so the host it comes from doesn't matter.
+    const authorize = await this.raw(this.authorizePath(provider, pair, { public_host_hop: '1' }), { redirect: 'manual' })
     const cookie = authorize.headers
       .getSetCookie()
       .map((line) => line.split(';')[0])
@@ -84,7 +101,7 @@ export class GatewaySession {
     if (login.status === 429) throw new GatewayError(429, 'too_many_tries', 'Too many tries. Wait a minute, then sign in again.')
     if (!login.ok) throw await this.failure(login, 'The gateway turned the sign-in down.')
     const next = ((await login.json()) as { next?: string }).next
-    await this.redeem(next, pair.verifier, pair.state)
+    await this.redeem(callbackCode(next, pair.state), pair.verifier)
   }
 
   /** Other providers: the browser visits the gateway's page; `finishBrowserSignIn` takes where it ended. */
@@ -99,32 +116,25 @@ export class GatewaySession {
     if (!pending || pending.expires < Date.now()) {
       throw new GatewayError(400, 'no_sign_in', 'That sign-in has expired. Start it again.')
     }
+    // A wrong paste leaves the sign-in waiting, so the right address can still be pasted.
+    const code = callbackCode(pasted, pending.state)
     this.pending = null
-    await this.redeem(pasted, pending.verifier, pending.state)
+    await this.redeem(code, pending.verifier)
   }
 
-  private authorizePath(provider: string, pair: { challenge: string; state: string }) {
+  private authorizePath(provider: string, pair: { challenge: string; state: string }, extra: Record<string, string> = {}) {
     const query = new URLSearchParams({
       provider,
       code_challenge: pair.challenge,
       code_challenge_method: 'S256',
       redirect_uri: REDIRECT,
-      state: pair.state
+      state: pair.state,
+      ...extra
     })
     return `/auth/native/authorize?${query}`
   }
 
-  private async redeem(next: string | undefined, verifier: string, state: string) {
-    let callback: URL
-    try {
-      callback = new URL(next ?? '')
-    } catch {
-      throw new GatewayError(400, 'bad_callback', 'That isn’t the address the gateway ended on. Copy the whole address from the browser’s address bar.')
-    }
-    const code = callback.searchParams.get('code')
-    if (!code || callback.searchParams.get('state') !== state) {
-      throw new GatewayError(400, 'bad_callback', 'That address doesn’t belong to this sign-in. Start it again.')
-    }
+  private async redeem(code: string, verifier: string) {
     const response = await this.raw('/auth/native/token', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

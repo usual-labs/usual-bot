@@ -9,7 +9,7 @@ export function normalizeAddress(input: string): string {
   if (!raw) throw new Error('Enter the gateway’s address.')
   // Without a scheme, private and tailnet addresses get http and the rest https, as on the Mac.
   let url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `http://${raw}`)
-  if (!/^[a-z]+:\/\//i.test(raw) && !isPrivateHost(url.hostname)) url = new URL(`https://${raw}`)
+  if (!/^[a-z]+:\/\//i.test(raw) && !defaultsToHttp(url.hostname)) url = new URL(`https://${raw}`)
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Use an http or https address.')
   if (url.username || url.password || url.search || url.hash || (url.pathname && url.pathname !== '/')) {
     throw new Error('Enter only the gateway’s address and port, like http://100.101.102.103:9119.')
@@ -18,6 +18,16 @@ export function normalizeAddress(input: string): string {
     throw new Error('A gateway on the internet needs https. Plain http works only on a tailnet or a home network.')
   }
   return `${url.protocol}//${url.host}`
+}
+
+/**
+ * A name the Mac gives `https` when typed without a scheme (GatewayAddress.isPrivate) still takes
+ * `http` typed out: a MagicDNS name is often served with Tailscale's certificate, a router's names
+ * with none. `*.localhost` is this machine, so `http`.
+ */
+function defaultsToHttp(hostname: string): boolean {
+  const host = hostname.toLowerCase()
+  return isPrivateHost(host) && !host.endsWith('.ts.net') && !host.endsWith('.lan') && !host.endsWith('.home.arpa')
 }
 
 export function isPrivateHost(hostname: string): boolean {
