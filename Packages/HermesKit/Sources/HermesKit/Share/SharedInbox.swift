@@ -48,11 +48,26 @@ extension Attachment {
     /// (HEIC) and TIFFs are converted to JPEG, so the agent sees them instead of getting a file
     /// it can't open.
     public static func converting(name: String, data: Data) -> Attachment {
+        let name = named(name, for: data)
         let ext = (name as NSString).pathExtension.lowercased()
         guard convertedExtensions.contains(ext), let jpeg = jpeg(from: data) else {
             return Attachment(name: name, data: data)
         }
         return Attachment(name: ((name as NSString).deletingPathExtension) + ".jpg", data: jpeg)
+    }
+
+    /// `name` with the extension of the image in `data`, when its own names no type. A photo can
+    /// come from Paste or another app as just "image"; without an extension it would go as a
+    /// file the agent is told it can't see.
+    static func named(_ name: String, for data: Data) -> String {
+        let ext = (name as NSString).pathExtension
+        if !ext.isEmpty, UTType(filenameExtension: ext)?.isDeclared == true { return name }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let identifier = CGImageSourceGetType(source) as String?,
+            let found = UTType(identifier)?.preferredFilenameExtension
+        else { return name }
+        let base = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (base.isEmpty ? "Image" : base) + "." + found
     }
 
     /// Re-encodes an image as JPEG, keeping its orientation and metadata.
