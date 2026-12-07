@@ -41,14 +41,25 @@ private struct RoomEditor: ViewModifier {
     @Binding var edit: RoomEdit?
     @Environment(\.roomEditing) private var editing
     @State private var name = ""
+    /// The room being renamed, set together with `name`. Shown straight from `edit`, the alert
+    /// could open before `name` was set (seen from the room panel's button): its field then held
+    /// the name unselected, with the caret after it, or nothing.
+    @State private var renaming: Contact?
     @State private var problem: String?
 
     func body(content: Content) -> some View {
         content
-            .alert("Rename Room", isPresented: asking { if case .rename = $0 { true } else { false } }) {
+            .alert(
+                "Rename Room", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { stopRenaming() } }),
+                presenting: renaming
+            ) { contact in
                 TextField("Room name", text: $name)
                 Button("Cancel", role: .cancel) {}
-                Button("Rename") { rename() }.disabled(!canRename)
+                // The room comes with the alert: by the time a button runs, closing it may have
+                // cleared `edit` already.
+                Button("Rename") { rename(contact) }.disabled(!canRename)
+            } message: { _ in
+                Text("Only the name changes. Its messages, Bots and settings stay as they are.")
             }
             .confirmationDialog(
                 "Delete “\(deleting?.name ?? "")”?",
@@ -69,9 +80,17 @@ private struct RoomEditor: ViewModifier {
             } message: {
                 Text(problem ?? "")
             }
-            .onChange(of: edit) {
-                if case .rename(let contact) = edit { name = contact.name }
+            .onChange(of: edit, initial: true) {
+                if case .rename(let contact) = edit {
+                    name = contact.name
+                    renaming = contact
+                }
             }
+    }
+
+    private func stopRenaming() {
+        renaming = nil
+        if case .rename = edit { edit = nil }
     }
 
     private func asking(_ matches: @escaping (RoomEdit) -> Bool) -> Binding<Bool> {
@@ -89,8 +108,8 @@ private struct RoomEditor: ViewModifier {
         return !trimmed.isEmpty && trimmed.count <= Self.longestName
     }
 
-    private func rename() {
-        guard case .rename(let contact) = edit, let editing, canRename else { return }
+    private func rename(_ contact: Contact) {
+        guard let editing, canRename else { return }
         let name = name
         Task {
             do {

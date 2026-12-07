@@ -11,6 +11,9 @@ struct MachineView: View {
     let gateway: GatewayAddress
     let link: AppModel.Link
     let gatewayDetails: GatewayDetails?
+    /// The skills the Bot can use, as the panel's Skills row counts them. The roster's own count
+    /// is only the profile's skills folder: 0 for a Bot using 39.
+    let skillsOn: Int?
     let load: () async -> Void
     var top: AnyView?
 
@@ -20,7 +23,7 @@ struct MachineView: View {
                 row("Profile", details?.profile)
                 row("Model", details?.model)
                 row("Provider", details?.provider)
-                row("Skills", details?.skillCount.map { String($0) })
+                row("Skills", skillsOn.map { String($0) })
             } header: {
                 ProfileSectionHeader("Bot")
             }
@@ -37,6 +40,9 @@ struct MachineView: View {
                     Section {
                         Button("Open Hermes for advanced settings") { NSWorkspace.shared.open(settings) }
                             .buttonStyle(.clickable(.bordered))
+                    } footer: {
+                        // hermes://open/settings names no gateway or profile.
+                        Text("Hermes opens on the gateway it's signed in to, which may not be this one.")
                     }
                 }
             #endif

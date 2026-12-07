@@ -22,7 +22,14 @@ struct RoutineRunView: View {
                         "\(run.started.formatted(date: .abbreviated, time: .shortened)) · \(RoutineDescriptions.status(run.status))"
                     )
                     .scaledFont(size: 12.5)
-                    .foregroundStyle(run.status == .failed ? Theme.danger : Theme.secondaryInk)
+                    .foregroundStyle(RoutineDescriptions.wentWrong(run.status) ? Theme.danger : Theme.secondaryInk)
+                    if let reason {
+                        Text(reason)
+                            .scaledFont(size: 13.5)
+                            .foregroundStyle(Theme.danger)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     content
                 }
                 .padding(20)
@@ -43,12 +50,9 @@ struct RoutineRunView: View {
                 .fixedSize(horizontal: false, vertical: true)
         } else if let items {
             if items.isEmpty {
-                Text(
-                    run.status == .running
-                        ? "It's still running. Nothing has been said yet." : "Nothing was said in this run."
-                )
-                .scaledFont(size: 13.5)
-                .foregroundStyle(Theme.secondaryInk)
+                Text(emptyNote)
+                    .scaledFont(size: 13.5)
+                    .foregroundStyle(Theme.secondaryInk)
             }
             ForEach(items) { item in
                 ItemView(item: item, agentName: agentName)
@@ -62,6 +66,21 @@ struct RoutineRunView: View {
             .scaledFont(size: 13)
         } else {
             ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 20)
+        }
+    }
+
+    /// Why it failed or didn't start, when the gateway says.
+    private var reason: String? {
+        guard let reason = run.reason else { return nil }
+        return run.status == .didNotRun
+            ? String(localized: "It didn't run: \(reason)") : String(localized: "It failed: \(reason)")
+    }
+
+    private var emptyNote: LocalizedStringKey {
+        switch run.status {
+        case .running: "It's still running. Nothing has been said yet."
+        case .didNotRun: "Hermes stopped it before it started, so nothing was said."
+        default: "Nothing was said in this run."
         }
     }
 

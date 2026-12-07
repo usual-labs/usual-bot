@@ -414,15 +414,26 @@ struct CodeBlock: View {
             .padding(.horizontal, 12)
             .padding(.top, 4)
             ScrollView(.horizontal, showsIndicators: false) {
-                Text(code)
-                    .scaledFont(size: 13 + messageSize - Theme.messageSize, design: .monospaced)
-                    .foregroundStyle(Theme.ink)
+                codeText
                     .fixedSize()
                     .padding(.horizontal, 12)
                     .padding(.bottom, 12)
             }
         }
         .background(Theme.codeFill, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// On the Mac a text view, as the reply's words are, so the code selects by dragging and shows
+    /// the I-beam; a `Text` there showed the arrow and took no drag.
+    @ViewBuilder private var codeText: some View {
+        #if os(macOS)
+            // 13 pt at the default size, growing with the window's zoom as the message text does.
+            MessageText(content: .code(code, size: 13 * messageSize / Theme.messageSize))
+        #else
+            Text(code)
+                .scaledFont(size: 13 + messageSize - Theme.messageSize, design: .monospaced)
+                .foregroundStyle(Theme.ink)
+        #endif
     }
 }
 

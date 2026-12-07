@@ -68,6 +68,20 @@ struct RosterTests {
         #expect(Contact.plainPreview("2 * 3 = 6") == "2 * 3 = 6")
     }
 
+    @Test func previewsFlattenTablesListsAndCode() {
+        // A table reads as its cells, without the pipes or the row under the header.
+        #expect(Contact.plainPreview("| Name | Type |\n|---|---|\n| . | Directory |") == "Name · Type · . · Directory")
+        // The gateway's cut can land in the row under the header.
+        #expect(Contact.plainPreview("| Name | Type |\n|---|---|-") == "Name · Type")
+        #expect(
+            Contact.plainPreview("Files:\n\n| Name | Size |\n|:--|--:|\n| a.txt | 2 KB |")
+                == "Files: Name · Size · a.txt · 2 KB")
+        #expect(Contact.plainPreview("- First thing\n- Second\n* Third") == "First thing Second Third")
+        #expect(Contact.plainPreview("Here:\n1. One\n2) Two") == "Here: One Two")
+        #expect(Contact.plainPreview("```swift\nlet x = 1\n```") == "let x = 1")
+        #expect(Contact.plainPreview("a | b, and x - y") == "a | b, and x - y")
+    }
+
     @Test func aLinkCutShortReadsAsItsWords() {
         // The gateway's cut can land in a link's address, so it never closes.
         #expect(

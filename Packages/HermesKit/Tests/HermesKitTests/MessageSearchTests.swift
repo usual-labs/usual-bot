@@ -145,6 +145,17 @@ struct MessageSearchTests {
         #expect(MessageSearch.plain(text) == "Plan Turbopuffer for search")
     }
 
+    @Test func plainTextShowsLinksByTheirWordsAndTablesAsCells() {
+        let text = """
+            Two options:
+            | Plan | Cost |
+            |---|:---:|
+            | Free | ~$6 a month |
+            See [their limits](https://docs.example.com/limits) first.
+            """
+        #expect(MessageSearch.plain(text) == "Two options: Plan · Cost Free · ~$6 a month See their limits first.")
+    }
+
     @Test func theSnippetStartsNearTheFirstMatchAndMarksEachWord() throws {
         let search = try #require(MessageSearch("trial turbopuffer"))
         let plain =

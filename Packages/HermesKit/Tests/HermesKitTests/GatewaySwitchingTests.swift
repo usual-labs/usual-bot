@@ -109,7 +109,7 @@ struct GatewaySwitchingTests {
             // sleep-ok: the check runs in the sign-in task
             try await Task.sleep(for: .milliseconds(10))
         }
-        #expect(model.problem == "You’re already connected to this gateway.")
+        #expect(model.problem == "You're already connected to this gateway.")
         #expect(model.gateways.count == 1)
 
         model.cancelAddingGateway()

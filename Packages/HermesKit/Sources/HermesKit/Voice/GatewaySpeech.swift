@@ -98,9 +98,9 @@ public final class GatewaySpeaker {
             if status == 404, message == nil || detail == "Not Found" {
                 return String(localized: "Update Hermes on your gateway to use Gateway calls, or use On-device.")
             }
-            if !detail.isEmpty { return String(localized: "The gateway couldn’t speak the reply: \(detail)") }
+            if !detail.isEmpty { return String(localized: "The gateway couldn't speak the reply: \(detail)") }
         }
-        return String(localized: "The gateway couldn’t speak the reply. \(error.localizedDescription)")
+        return String(localized: "The gateway couldn't speak the reply. \(error.localizedDescription)")
     }
 
     private static func query(_ profile: String?) -> String {

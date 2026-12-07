@@ -108,9 +108,9 @@ struct GatewaySpeechTests {
                 == "Update Hermes on your gateway to use Gateway calls, or use On-device.")
         #expect(
             problem(.http(status: 400, message: "TTS configuration error (openai): bad voice"))
-                == "The gateway couldn’t speak the reply: TTS configuration error (openai): bad voice")
-        #expect(problem(.unreachable("offline")).hasPrefix("Your gateway isn’t reachable"))
-        #expect(problem(.disconnected).hasPrefix("Your gateway isn’t reachable"))
+                == "The gateway couldn't speak the reply: TTS configuration error (openai): bad voice")
+        #expect(problem(.unreachable("offline")).hasPrefix("Your gateway isn't reachable"))
+        #expect(problem(.disconnected).hasPrefix("Your gateway isn't reachable"))
     }
 
     @Test func callsSayWhatDictationSaysAboutSpeechToText() {
@@ -121,9 +121,9 @@ struct GatewaySpeechTests {
         #expect(
             GatewayTranscriber.problem(for: GatewayError.http(status: 404, message: "Not Found"), use: .call)
                 == "Update Hermes on your gateway to use Gateway calls, or use On-device.")
-        #expect(GatewayTranscriber.problem(for: GatewayError.disconnected, use: .call).hasPrefix("Your gateway isn’t"))
+        #expect(GatewayTranscriber.problem(for: GatewayError.disconnected, use: .call).hasPrefix("Your gateway isn't"))
         // Dictation keeps its own words for a lost gateway.
-        #expect(GatewayTranscriber.problem(for: GatewayError.disconnected).hasPrefix("The gateway couldn’t transcribe"))
+        #expect(GatewayTranscriber.problem(for: GatewayError.disconnected).hasPrefix("The gateway couldn't transcribe"))
     }
 
     @Test func sentencesStreamInAndPCMStreamsBack() async throws {

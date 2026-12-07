@@ -26,85 +26,47 @@ enum RoomSkills {
 }
 
 /// Who's in the room and which model each answers with, beside the conversation. Members answer
-/// with their agent's default model; it changes from the agent's own chat (Make Default).
+/// with their agent's default model; it changes from the agent's own chat (Make Default). A grouped
+/// form on the Mac and iPhone alike, as a Bot's profile is, so the two panels look the same.
 struct RoomPanel: View {
     let room: Contact
     let members: [Contact]
     /// The room itself, for who leads it and who answers.
     let thread: RoomThread
+    /// What each member runs on, for a Bot whose profile names no model.
+    var planLimits: PlanLimitOverview? = nil
+    /// Bots hidden from the sidebar: they answer here, but their chats don't open until shown again.
+    var hidden: Set<Contact.ID> = []
 
     @Environment(\.roomEditing) private var editing
+    @Environment(\.botDirectory) private var directory
     @State private var edit: RoomEdit?
     @State private var showsSettings = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(spacing: 6) {
-                    RoomAvatar(members: members, size: 72)
-                    Text(room.name)
-                        .scaledFont(size: 20, weight: .semibold)
-                        .foregroundStyle(Theme.ink)
-                    Text("^[\(members.count) Bot](inflect: true)")
-                        .scaledFont(size: 13)
-                        .foregroundStyle(Theme.secondaryInk)
-                    if let purpose = thread.settings?.purpose, !purpose.isEmpty {
-                        Text(purpose)
-                            .scaledFont(size: 13)
-                            .foregroundStyle(Theme.ink)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 4)
-                            .accessibilityLabel(Text("Purpose: \(purpose)"))
-                    }
-                }
-                .frame(maxWidth: .infinity)
-
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(members) { member in
-                        row(member)
-                        if member.id != members.last?.id { Divider().overlay(Self.line).padding(.leading, 48) }
-                    }
-                }
-                .padding(.horizontal, 12)
-                .background(Self.card, in: RoundedRectangle(cornerRadius: 14))
-
-                Text(
-                    "Each Bot answers here with its default model. To change one, open that Bot's chat and choose Make Default in its model menu."
-                )
-                .scaledFont(size: 12)
-                .foregroundStyle(Theme.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-
-                whoAnswers
-
-                if let editing {
-                    VStack(spacing: 0) {
-                        if thread.settings != nil {
-                            action("Room Settings…") { showsSettings = true }
-                            Divider().overlay(Self.line)
-                        }
-                        action("Rename Room…") { edit = .rename(room) }
-                        Divider().overlay(Self.line)
-                        action("Delete Room…", role: .destructive) { edit = .delete(room) }
-                    }
-                    .padding(.horizontal, 12)
-                    .background(Self.card, in: RoundedRectangle(cornerRadius: 14))
-                    .disabled(editing.unavailable != nil)
-
-                    if let reason = editing.unavailable { footnote(reason) }
-                }
+        ProfileForm(top: nil) {
+            Section {
+            } header: {
+                header
+                    .textCase(nil)
+                    #if os(macOS)
+                        // Under the panel's close button, as a Bot's profile starts.
+                        .padding(.top, 8)
+                        .padding(.bottom, 6)
+                    #endif
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 28)
-            .padding(.bottom, 20)
+            Section {
+                ForEach(members) { row($0) }
+            } footer: {
+                Text(
+                    "Each Bot answers here with its default model. To change one, open its chat from this list and choose Make Default in its model menu."
+                )
+            }
+            whoAnswers
+            if let editing { actions(editing) }
         }
-        .thinScroller()
-        #if os(macOS)
-            .background(Theme.window)
-        #else
+        #if os(iOS)
             // A page pushed from the room, like a Bot's profile.
-            .background(Theme.groupedPage)
             .navigationBarTitleDisplayMode(.inline)
         #endif
         .roomEditor($edit)
@@ -118,50 +80,85 @@ struct RoomPanel: View {
         }
     }
 
+    /// The room's picture, name, size and purpose, centred.
+    private var header: some View {
+        VStack(spacing: 6) {
+            RoomAvatar(members: members, size: 72)
+            Text(room.name)
+                .scaledFont(size: 20, weight: .semibold)
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text("^[\(members.count) Bot](inflect: true)")
+                .scaledFont(size: 13)
+                .foregroundStyle(Theme.secondaryInk)
+            if let purpose = thread.settings?.purpose, !purpose.isEmpty {
+                Text(purpose)
+                    .scaledFont(size: 13)
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+                    .accessibilityLabel(Text("Purpose: \(purpose)"))
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     /// Who answers a message that names nobody, and what the room keeps in mind.
     @ViewBuilder private var whoAnswers: some View {
         if let settings = thread.settings, !thread.routingModes.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Who answers")
-                    .scaledFont(size: 12, weight: .medium)
-                    .foregroundStyle(Theme.secondaryInk)
-                Text(settings.whoAnswers(lead: thread.leadID.map(name)))
-                    .scaledFont(size: 14, weight: .medium)
-                    .foregroundStyle(Theme.ink)
-                Text(settings.routing.explanation)
-                    .scaledFont(size: 12)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !settings.notes.isEmpty {
-                    Divider().overlay(Self.line).padding(.vertical, 6)
-                    Text("Notes")
-                        .scaledFont(size: 12, weight: .medium)
-                        .foregroundStyle(Theme.secondaryInk)
-                    Text(settings.notes)
-                        .scaledFont(size: 13)
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(settings.whoAnswers(lead: thread.leadID.map(name)))
+                        .scaledFont(size: 14, weight: .medium)
                         .foregroundStyle(Theme.ink)
-                        .lineLimit(6)
+                    Text(settings.routing.explanation)
+                        .scaledFont(size: 12)
+                        .foregroundStyle(Theme.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                if !settings.notes.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Notes")
+                            .scaledFont(size: 12, weight: .medium)
+                            .foregroundStyle(Theme.secondaryInk)
+                        Text(settings.notes)
+                            .scaledFont(size: 13)
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(6)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                }
+            } header: {
+                ProfileSectionHeader("Who answers")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-            .background(Self.card, in: RoundedRectangle(cornerRadius: 14))
-            .accessibilityElement(children: .combine)
         } else if thread.phase == .ready {
-            footnote(
-                String(
-                    localized:
-                        "Every Bot answers a message without an @mention. Choosing a lead, or letting the room pick, needs Hermes 0.23 or later on the gateway."
-                ))
+            Section {
+            } footer: {
+                Text(
+                    "Every Bot answers a message without an @mention. Choosing a lead, or letting the room pick, needs Hermes 0.23 or later on the gateway."
+                )
+            }
         }
     }
 
-    private func footnote(_ text: String) -> some View {
-        Text(text)
-            .scaledFont(size: 12)
-            .foregroundStyle(Theme.secondaryInk)
-            .fixedSize(horizontal: false, vertical: true)
+    /// Room Settings, Rename and Delete, with why they're off while they are.
+    private func actions(_ editing: RoomEditing) -> some View {
+        Section {
+            if thread.settings != nil {
+                RoomActionRow(title: "Room Settings…") { showsSettings = true }
+            }
+            RoomActionRow(title: "Rename Room…") { edit = .rename(room) }
+            RoomActionRow(title: "Delete Room…", role: .destructive) { edit = .delete(room) }
+        } footer: {
+            if let reason = editing.unavailable { Text(reason) }
+        }
+        .disabled(editing.unavailable != nil)
     }
 
     /// A member's name: its Bot's sidebar name where it's on this gateway.
@@ -178,28 +175,31 @@ struct RoomPanel: View {
         thread.state.members.map { LeadChoice(id: $0.id, name: name($0.id)) }
     }
 
-    #if os(macOS)
-        private static let card = Theme.pane
-        private static let line = Theme.border
-    #else
-        private static let card = Theme.groupedCard
-        private static let line = Theme.groupedBorder
-    #endif
-
-    /// A list row's button: borderless, so its role colours Delete.
-    private func action(_ title: LocalizedStringKey, role: ButtonRole? = nil, perform: @escaping () -> Void)
-        -> some View
-    {
-        Button(role: role, action: perform) {
-            Text(title)
-                .scaledFont(size: 14)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    /// A member, opening its chat as the footer says. A hidden Bot's chat has nowhere to open.
+    @ViewBuilder private func row(_ member: Contact) -> some View {
+        if let directory, !hidden.contains(member.id) {
+            Button {
+                directory.open(member.id)
+            } label: {
+                HStack(spacing: 6) {
+                    memberLabel(member)
+                    Image(systemName: "chevron.right")
+                        .imageScale(.small)
+                        .foregroundStyle(Theme.secondaryInk)
+                }
                 .contentShape(Rectangle())
+            }
+            #if os(macOS)
+                // A whole row with the pointing hand, as the profile's rows are.
+                .buttonStyle(.clickable)
+            #endif
+            .accessibilityHint(Text("Opens \(member.name)'s chat"))
+        } else {
+            memberLabel(member)
         }
-        .buttonStyle(.clickable(.borderless))
     }
 
-    private func row(_ member: Contact) -> some View {
+    private func memberLabel(_ member: Contact) -> some View {
         HStack(spacing: 12) {
             AgentAvatar(contact: still(member), size: 36)
             VStack(alignment: .leading, spacing: 2) {
@@ -223,7 +223,7 @@ struct RoomPanel: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 
@@ -233,8 +233,17 @@ struct RoomPanel: View {
     }
 
     private func model(of member: Contact) -> String {
-        guard let model = member.details?.model else { return String(localized: "Model not reported") }
-        return [ModelControls.short(model), member.details?.provider].compactMap(\.self).joined(separator: " · ")
+        Self.modelLine(details: member.details, running: planLimits?.plan(for: member))
+    }
+
+    /// The model a member answers with: its profile's own, else the gateway's default it runs on,
+    /// which the roster leaves out and `model.options` names (`running`, read as the room opens).
+    static func modelLine(details: AgentDetails?, running: PlanLimitOverview.BotPlan?) -> String {
+        if let model = details?.model {
+            return [ModelControls.short(model), details?.provider].compactMap(\.self).joined(separator: " · ")
+        }
+        guard let running, let model = running.model else { return String(localized: "The gateway's default model") }
+        return "\(ModelControls.short(model)) · \(running.provider.slug)"
     }
 
     private func still(_ contact: Contact) -> Contact {
@@ -242,4 +251,31 @@ struct RoomPanel: View {
         copy.activity = .idle
         return copy
     }
+}
+
+/// One of the room's actions as a whole row. On the Mac a plain button draws its label in one
+/// colour whatever its role (Delete came out white), so Delete takes the system's red itself;
+/// iPhone's form colours it by its role.
+private struct RoomActionRow: View {
+    let title: LocalizedStringKey
+    var role: ButtonRole? = nil
+    let perform: () -> Void
+
+    #if os(macOS)
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            Button(role: role, action: perform) {
+                Text(title)
+                    .foregroundStyle(isEnabled ? (role == .destructive ? Color.red : Theme.ink) : Theme.secondaryInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.clickable)
+        }
+    #else
+        var body: some View {
+            Button(title, role: role, action: perform)
+        }
+    #endif
 }

@@ -85,7 +85,7 @@ struct SheetForm<Content: View, Extra: View>: View {
         #endif
         #if os(macOS)
             if hasExtra {
-                ToolbarItem(placement: .destructiveAction) { extra() }
+                ToolbarItem(placement: .destructiveAction) { extra().clickable() }
             }
             if let busy {
                 ToolbarItem(placement: .status) {
@@ -124,6 +124,7 @@ struct SheetForm<Content: View, Extra: View>: View {
 
     private func backButton(_ back: SheetBack) -> some View {
         Button("Back", systemImage: "chevron.backward", action: back.perform)
+            .clickable()
             .accessibilityLabel(back.label)
             // Esc goes back where there's no Cancel to take it.
             .keyboardShortcut(cancel == nil ? .cancelAction : nil)
@@ -136,7 +137,10 @@ struct SheetForm<Content: View, Extra: View>: View {
             Button(role: .cancel, action: cancel)
                 .disabled(busy != nil)
         #else
+            // The bar's buttons don't take the window's `.clickable` style, so each has its hand,
+            // inside `disabled` so a disabled one keeps the arrow.
             Button("Cancel", role: .cancel, action: cancel)
+                .clickable()
                 .keyboardShortcut(.cancelAction)
                 .disabled(busy != nil)
         #endif
@@ -147,6 +151,7 @@ struct SheetForm<Content: View, Extra: View>: View {
     /// plain, its role colouring it red.
     @ViewBuilder private func mainButton(_ action: SheetAction) -> some View {
         let button = Button(action.title, role: action.role, action: action.perform)
+            .clickable()
             .keyboardShortcut(action.isDefault ? .defaultAction : nil)
             .disabled(!action.isEnabled || busy != nil)
         #if os(iOS)
@@ -157,7 +162,9 @@ struct SheetForm<Content: View, Extra: View>: View {
                 button.buttonStyle(.clickable(.glassProminent))
             }
         #else
+            // A destructive one stays red when it can't be pressed: faded, so you see it change.
             button.tint(Theme.prominent)
+                .opacity(action.role == .destructive && !action.isEnabled ? 0.45 : 1)
         #endif
     }
 

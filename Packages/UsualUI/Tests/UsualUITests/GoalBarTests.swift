@@ -22,7 +22,7 @@ struct GoalBarTests {
     @Test func theDetailsSayHowItStandsAndWhy() {
         #expect(
             GoalWording.details(goal, .working, agent: "Scout", offline: false) == [
-                "Scout keeps working on this by itself. After each reply, Hermes checks whether it's done.",
+                "Scout keeps working on this by itself. After each reply, the gateway checks whether it's done.",
                 "3 of 20 turns used", "Last check: Two sections left.", "Also has to hold: Cite sources",
             ])
         var stopped = goal
@@ -37,7 +37,7 @@ struct GoalBarTests {
         done.lastCheck = "The report has every section."
         #expect(
             GoalWording.details(done, .done, agent: "Scout", offline: false) == [
-                "Hermes judged it done: The report has every section.", "Also has to hold: Cite sources",
+                "The gateway's check found it done: The report has every section.", "Also has to hold: Cite sources",
             ])
     }
 

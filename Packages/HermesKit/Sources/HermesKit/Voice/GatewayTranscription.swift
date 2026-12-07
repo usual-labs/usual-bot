@@ -35,7 +35,7 @@ public final class GatewayTranscriber {
         struct Reply: Decodable { let transcript: String? }
         if isDemo() {
             try await Task.sleep(for: .seconds(1.2))
-            return String(localized: "Can you check whether last night’s backup finished?")
+            return String(localized: "Can you check whether last night's backup finished?")
         }
         guard let auth = auth() else { throw GatewayError.disconnected }
         let traced = Trace.begin("stt.upload", "bytes=\(audio.count)")
@@ -107,9 +107,9 @@ public final class GatewayTranscriber {
                     ? String(localized: "Update Hermes on your gateway to use Gateway calls, or use On-device.")
                     : String(localized: "Update Hermes on your gateway to use Gateway dictation, or use On-device.")
             }
-            if !detail.isEmpty { return String(localized: "The gateway couldn’t transcribe that: \(detail)") }
+            if !detail.isEmpty { return String(localized: "The gateway couldn't transcribe that: \(detail)") }
         }
-        return String(localized: "The gateway couldn’t transcribe that. \(error.localizedDescription)")
+        return String(localized: "The gateway couldn't transcribe that. \(error.localizedDescription)")
     }
 
     /// A call that loses its gateway says so, rather than the transport's own words.
@@ -118,7 +118,7 @@ public final class GatewayTranscriber {
         case .unreachable, .disconnected, .timedOut:
             String(
                 localized:
-                    "Your gateway isn’t reachable, so the call can’t go on. Use On-device, or try again when it’s back."
+                    "Your gateway isn't reachable, so the call can't go on. Use On-device, or try again when it's back."
             )
         default: nil
         }

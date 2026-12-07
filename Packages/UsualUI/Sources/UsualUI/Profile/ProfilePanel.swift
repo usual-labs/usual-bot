@@ -65,7 +65,7 @@ struct ProfilePanel: View {
             .onExitCommand(perform: page == nil ? nil : { page = nil })
             .onChange(of: contact.id) { page = nil }
             .botEditor($botEdit)
-            .task(id: contact.id) { await loadCounts() }
+            .task(id: "\(contact.id) \(isOnline)") { await loadCounts() }
         #else
             // Pushed from the chat and laid out like a contact's info page: the Bot centred at the
             // top, then Settings rows. Its name moves into the bar once the top scrolls away.
@@ -100,7 +100,7 @@ struct ProfilePanel: View {
                     }
                 }
                 .botEditor($botEdit)
-                .task(id: contact.id) { await loadCounts() }
+                .task(id: "\(contact.id) \(isOnline)") { await loadCounts() }
         #endif
     }
 
@@ -170,7 +170,8 @@ struct ProfilePanel: View {
         #endif
     }
 
-    /// The rows' counts; each page reloads its own when opened.
+    /// The rows' counts; each page reloads its own when opened. Again once the link is up: the
+    /// vault's goes over it, and a panel shown at launch or while reconnecting comes before it.
     private func loadCounts() async {
         async let routinesLoad: Void = routines.refresh()
         async let skillsLoad: Void = skills.refresh()
@@ -195,6 +196,7 @@ struct ProfilePanel: View {
         case .machine:
             MachineView(
                 details: contact.details, gateway: gateway, link: link, gatewayDetails: gatewayDetails,
+                skillsOn: skills.phase == .ready ? skills.skills.filter(\.enabled).count : nil,
                 load: loadGatewayDetails, top: top)
         }
     }
@@ -303,7 +305,7 @@ struct ProfilePanel: View {
 
     private var statusLine: some View {
         HStack(spacing: 5) {
-            Circle().fill(isOnline ? Theme.online : Theme.secondaryInk).frame(width: 7, height: 7)
+            Circle().fill(dotColor).frame(width: 7, height: 7)
             Text(status)
         }
         .zoomedFont(.subheadline)
@@ -350,6 +352,12 @@ struct ProfilePanel: View {
     private static let longDescription = 140
 
     /// What the Bot is doing, or why it can't be reached.
+    /// The sidebar badge's colour for a Bot that needs you; otherwise the connection's.
+    private var dotColor: Color {
+        guard isOnline else { return Theme.secondaryInk }
+        return contact.activity == .needsYou ? Theme.needsYouInk : Theme.online
+    }
+
     private var status: String {
         switch link {
         case .connecting: return String(localized: "Connecting…")

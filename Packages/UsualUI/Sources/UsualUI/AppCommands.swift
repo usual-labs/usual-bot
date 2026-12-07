@@ -17,10 +17,42 @@ enum ChatOrder {
         return ids[((index + step) % ids.count + ids.count) % ids.count]
     }
 
+    /// The chat to open once `id` is gone, deleted or hidden: the one below it, else the one above.
+    static func neighbour(of id: Contact.ID, in ids: [Contact.ID]) -> Contact.ID? {
+        guard let index = ids.firstIndex(of: id) else { return nil }
+        if index + 1 < ids.count { return ids[index + 1] }
+        return index > 0 ? ids[index - 1] : nil
+    }
+
+    /// The open chat going, hidden or deleted: made while it's still listed, then `settle`d once
+    /// it's gone. `nil` when the chat going isn't the one open.
+    struct Departure {
+        let id: Contact.ID
+        let next: Contact.ID?
+
+        init?(_ id: Contact.ID, open: Contact.ID?, in ids: [Contact.ID]) {
+            guard open == id else { return nil }
+            self.id = id
+            next = ChatOrder.neighbour(of: id, in: ids)
+        }
+
+        /// What's open once it's gone. The list lets go of a row that's gone, so by then nothing
+        /// may be open; a chat picked meanwhile stays.
+        func settle(_ open: Contact.ID?) -> Contact.ID? {
+            open == id || open == nil ? next : open
+        }
+    }
+
     /// ⌘1 to ⌘9 open the first nine chats of that order.
     static func numbered(_ ids: [Contact.ID]) -> [Contact.ID: Int] {
         Dictionary(zip(ids.prefix(9), 1...9), uniquingKeysWith: { first, _ in first })
     }
+}
+
+/// The chat open now, in an object every copy of a view shares, for a closure made by an
+/// earlier copy to read.
+@MainActor final class OpenChat {
+    var id: Contact.ID?
 }
 
 /// Back and Forward (⌘[ and ⌘]): the chats and rooms you opened, as a browser keeps pages.

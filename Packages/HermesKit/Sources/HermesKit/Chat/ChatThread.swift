@@ -232,6 +232,7 @@ public final class ChatThread {
             unreadCount = cached.unreadCount
             markedUnreadAt = cached.markedUnreadAt
             returnPoint = cached.returnPoint
+            usage = cached.usage
             sideQuestions = cached.sideQuestions ?? []
             backgroundTasks = cached.backgroundTasks ?? []
             backgroundResults = cached.backgroundResults ?? []
@@ -403,9 +404,11 @@ public final class ChatThread {
         if let stored = opened.storedID { chatOpened?(stored) }
         seqEpoch = epoch
         model = ChatModel(info: opened.info) ?? model
-        state = ThreadState(
+        var loaded = ThreadState(
             history: opened.history, running: opened.running, inflight: opened.inflight, kept: backgroundResults,
             todoState: opened.todoState)
+        loaded.keepLiveDetails(from: state)
+        state = loaded
         transcriptLoad += 1
         banner = opened.historyOmitted ? String(localized: "Earlier messages are too long to load here.") : nil
         historyOmitted = opened.historyOmitted
@@ -443,7 +446,9 @@ public final class ChatThread {
 
     /// Shows the gateway's copy of the transcript in place of the one on screen.
     func replaceTranscript(with history: [HistoryMessage]) {
-        state = ThreadState(history: history, running: false, kept: backgroundResults)
+        var loaded = ThreadState(history: history, running: false, kept: backgroundResults)
+        loaded.keepLiveDetails(from: state)
+        state = loaded
         transcriptLoad += 1
     }
 
@@ -1003,7 +1008,7 @@ public final class ChatThread {
             state: state.trimmed(to: CachedThread.itemLimit), lastViewed: lastViewed, unreadCount: unreadCount,
             sideQuestions: sideQuestions, backgroundTasks: backgroundTasks,
             backgroundResults: Array(backgroundResults.suffix(20)), heldMessages: queue.filter(\.isHeld), goal: goal,
-            markedUnreadAt: markedUnreadAt, returnPoint: returnPoint)
+            markedUnreadAt: markedUnreadAt, returnPoint: returnPoint, usage: usage)
     }
 
     #if DEBUG

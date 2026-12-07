@@ -6,6 +6,7 @@
     struct KeyboardShortcutsSheet: View {
         @Environment(\.dismiss) private var dismiss
         @AppStorage(AppPreferences.commandReturnKey) private var commandReturn = false
+        @Environment(\.quickMessageShortcut) private var quickMessage
 
         var body: some View {
             SheetForm(title: Text("Keyboard Shortcuts"), action: SheetAction(title: "Done") { dismiss() }) {
@@ -17,7 +18,11 @@
                         row(
                             "Send", hint: commandReturn ? "↵ for a new line" : "⇧↵ for a new line",
                             keys: [commandReturn ? "⌘↵" : "↵"])
-                        row("Quick message, from any app", hint: "Change it in Settings", keys: ["⌥Space"])
+                        if let quickMessage {
+                            row("Quick message, from any app", hint: "Change it in Settings", keys: [quickMessage])
+                        } else {
+                            row("Quick message, from any app", hint: "Off. Turn it on in Settings", keys: [])
+                        }
                         row("Settings", keys: ["⌘,"])
                         row("Keyboard shortcuts", keys: ["⌘/"])
                     }
@@ -61,5 +66,13 @@
             }
             .accessibilityElement(children: .combine)
         }
+    }
+#endif
+
+#if os(macOS)
+    extension EnvironmentValues {
+        /// The Quick Message shortcut as it's registered, like "⌥Space", or nil while it's off. The
+        /// app sets it: the shortcut lives in the app target.
+        @Entry public var quickMessageShortcut: String? = nil
     }
 #endif

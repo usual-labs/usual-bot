@@ -73,6 +73,14 @@ extension ChatThread {
         return target
     }
 
+    /// The chat on screen picked again, in the sidebar or from its tile: for one marked unread,
+    /// that's opening it, as in Messages. Otherwise nothing, as a click picks the chat it opens
+    /// twice (as it's pressed and as it's let go), and opening it again would clear its NEW line.
+    public func openedAgain() {
+        guard isMarkedUnread else { return }
+        _ = opened()
+    }
+
     /// The gateway's read time is 0: marked unread on another device, or here by a write that got
     /// there. Leaves the count alone, as Hermes gives none.
     func adoptUnread() {

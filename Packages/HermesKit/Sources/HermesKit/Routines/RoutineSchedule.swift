@@ -68,11 +68,12 @@ public enum RoutineSchedule {
     }
 
     /// "Weekdays at 9:00 AM" for "0 9 * * 1-5", "Every 2 hours" for "every 120m". Phrases the
-    /// gateway kept as typed, like "every monday 9am", come back capitalised.
-    public static func plainWords(_ schedule: String, locale: Locale = .current) -> String {
+    /// gateway kept as typed, like "every monday 9am", come back capitalised. `clock`: the zone its
+    /// times are in when that isn't the device's, named after each time ("8:00 AM UTC").
+    public static func plainWords(_ schedule: String, clock: TimeZone? = nil, locale: Locale = .current) -> String {
         let text = schedule.trimmingCharacters(in: .whitespaces)
         if let minutes = intervalMinutes(text) { return interval(minutes) }
-        if let cron = Cron(text), let words = cron.words(locale: locale) { return words }
+        if let cron = Cron(text), let words = cron.words(clock: clock, locale: locale) { return words }
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
@@ -103,6 +104,16 @@ public enum RoutineSchedule {
         return date.formatted(style)
     }
 
+    /// A zone's short name, as people read it beside a time: "UTC", "GMT+1", "EST", "CET".
+    public static func clockName(_ zone: TimeZone, at date: Date = .now, locale: Locale = .current) -> String {
+        // Foundation says GMT; gateways, Hermes and its agents say UTC.
+        if zone.secondsFromGMT(for: date) == 0, zone.nextDaylightSavingTimeTransition(after: date) == nil {
+            return "UTC"
+        }
+        let style = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, timeZone: zone)
+        return date.formatted(style.timeZone(.specificName(.short)))
+    }
+
     /// The day names cron's 0–6 stand for, Sunday first.
     public static func weekdayName(_ day: Int, locale: Locale = .current) -> String {
         var calendar = Calendar(identifier: .gregorian)
@@ -130,7 +141,7 @@ private struct Cron {
         return day % 7
     }
 
-    func words(locale: Locale) -> String? {
+    func words(clock: TimeZone?, locale: Locale) -> String? {
         guard month == "*" else { return nil }
         if hour == "*", day == "*", weekday == "*" {
             if minute == "0" { return String(localized: "Every hour") }
@@ -145,7 +156,8 @@ private struct Cron {
             return String(localized: "Every \(step) hours")
         }
         guard let m = Int(minute), let h = Int(hour), (0..<60).contains(m), (0..<24).contains(h) else { return nil }
-        let time = RoutineSchedule.time(hour: h, minute: m, locale: locale)
+        var time = RoutineSchedule.time(hour: h, minute: m, locale: locale)
+        if let clock { time += " " + RoutineSchedule.clockName(clock, locale: locale) }
         switch (day, weekday) {
         case ("*", "*"): return String(localized: "Every day at \(time)")
         case ("*", "1-5"), ("*", "mon-fri"), ("*", "MON-FRI"): return String(localized: "Weekdays at \(time)")

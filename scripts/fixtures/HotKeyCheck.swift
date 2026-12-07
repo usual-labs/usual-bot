@@ -62,15 +62,33 @@ struct HotKeyCheck {
         guard fallback.combo == alternate else { throw Failure(description: "Did not choose the available fallback.") }
         fallback.unregister()
 
+        // A shortcut macOS keeps for itself, like ⌥Space for the previous input source: Carbon
+        // registers it anyway, and macOS gets the presses.
+        if let system = systemShortcut() {
+            let refused = HotKey([system, alternate]) {}
+            guard refused.combo == alternate else {
+                throw Failure(description: "A shortcut macOS uses must be skipped for the next one.")
+            }
+            refused.unregister()
+        }
+
         let replacement = HotKey([alternate]) {}
         guard replacement.combo == alternate else {
             throw Failure(description: "Unregister did not release the shortcut.")
         }
         replacement.unregister()
 
-        let suite = "UsualBotShortcutCheck-\(UUID().uuidString)"
+        // One name, not one per run: removing the domain leaves an empty file in
+        // ~/Library/Preferences, so a new name each run piled them up there.
+        let suite = "UsualBotShortcutCheck"
         guard let defaults = UserDefaults(suiteName: suite) else { throw Failure(description: "No test preferences.") }
-        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.removePersistentDomain(forName: suite)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            let file = FileManager.default.homeDirectoryForCurrentUser
+                .appending(path: "Library/Preferences/\(suite).plist")
+            try? FileManager.default.removeItem(at: file)
+        }
         let setup = QuickMessageShortcut(defaults: defaults, defaultCombos: [occupied, alternate])
         guard setup.label == alternate.label else { throw Failure(description: "Setup did not choose the fallback.") }
         setup.beginRecording()
@@ -107,5 +125,28 @@ struct HotKeyCheck {
             throw Failure(description: "The other process did not release its shortcut.")
         }
         print("Global shortcut conflicts, fallback, release, recording and persistence passed.")
+    }
+
+    /// One of the system's own shortcuts that's switched on, as Keyboard settings lists them, and
+    /// that Carbon would still register: some it refuses itself.
+    @MainActor private static func systemShortcut() -> HotKey.Combo? {
+        var unmanaged: Unmanaged<CFArray>?
+        guard CopySymbolicHotKeys(&unmanaged) == noErr,
+            let keys = unmanaged?.takeRetainedValue() as? [[String: Any]]
+        else { return nil }
+        return keys.lazy.compactMap { key -> HotKey.Combo? in
+            guard key[kHISymbolicHotKeyEnabled as String] as? Bool == true,
+                let code = key[kHISymbolicHotKeyCode as String] as? Int,
+                let modifiers = key[kHISymbolicHotKeyModifiers as String] as? Int, modifiers != 0
+            else { return nil }
+            return HotKey.Combo(keyCode: UInt32(code), modifiers: UInt32(modifiers), label: "system")
+        }.first { combo in
+            var ref: EventHotKeyRef?
+            let status = RegisterEventHotKey(
+                combo.keyCode, combo.modifiers, EventHotKeyID(signature: 0x5573_4243, id: 1),
+                GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &ref)
+            if let ref { UnregisterEventHotKey(ref) }
+            return status == noErr
+        }
     }
 }

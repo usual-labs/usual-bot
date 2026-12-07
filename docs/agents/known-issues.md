@@ -210,6 +210,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   A second press while it runs gets 409.
 - **Script-only runs have no transcript.** Their rows in `/runs` have `cron_output:` IDs and only a
   180-character `preview`, so that's all a past run shows for them.
+- **A run Hermes refused never ends its session.** The session is made before the pre-run check,
+  which returns before the code that ends it, and `is_active` is only five minutes of activity: it
+  read "Running" next to Run Now's "Finished". `RoutineRun` trusts `scheduler_owned` when it's
+  there and calls an unowned, unended session with no messages "Didn't run". Only the newest run
+  gets a reason (from the job); an older refused one says "Didn't run" alone.
+- **An unpinned routine's clock is an offset, not a zone.** Read from `next_run_at`, it names
+  "GMT+1" rather than Berlin, and its DST is right only for that run's date.
 
 - **Deleting a Bot can take several seconds.** Hermes stops its gateway first (up to 10 s) before
   removing the folder; the sheet shows Deleting… until the request ends.

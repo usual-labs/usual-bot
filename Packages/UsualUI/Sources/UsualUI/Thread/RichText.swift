@@ -8,9 +8,11 @@
         case reply([MarkdownBlock], size: CGFloat)
         /// Your words as you typed them, in your bubble.
         case mine(String, size: CGFloat)
-        /// A table cell with a link in it. Links in `Text` show the I-beam, so the cell is a text
-        /// view like the rest of the reply.
+        /// A table cell. A text view like the rest of the reply, so its words select by dragging
+        /// and show the I-beam, and a link in it the pointing hand.
         case cell(AttributedString, size: CGFloat, isHeader: Bool, alignment: MarkdownTable.Alignment)
+        /// A code block's code, in lines that don't wrap.
+        case code(String, size: CGFloat)
     }
 
     /// A message's words as one attributed string, so a single text view shows them and a drag
@@ -27,6 +29,12 @@
             case .mine(let text, let size): mine(text, size: size)
             case .cell(let text, let size, let isHeader, let alignment):
                 cell(text, size: size, isHeader: isHeader, alignment: alignment)
+            case .code(let text, let size):
+                NSAttributedString(
+                    string: text,
+                    attributes: [
+                        .font: NSFont.monospacedSystemFont(ofSize: size, weight: .regular), .foregroundColor: ink,
+                    ])
             }
         }
 

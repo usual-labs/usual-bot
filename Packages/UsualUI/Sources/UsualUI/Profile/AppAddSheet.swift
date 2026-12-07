@@ -7,6 +7,8 @@ struct AppAddSheet: View {
     private enum Source: Hashable { case catalog, custom }
 
     let list: MCPServerList
+    /// Connected accounts' names by slug, which name catalog entries better than their IDs.
+    var connectorNames: [String: String] = [:]
     /// Called with a new app's name when it wants signing in next.
     let wantsSignIn: (MCPServer.ID) -> Void
 
@@ -83,7 +85,7 @@ struct AppAddSheet: View {
                         .foregroundStyle(Theme.secondaryInk)
                 }
                 ForEach(shown) { entry in
-                    CatalogRow(entry: entry) { pick(entry) }
+                    CatalogRow(entry: entry, title: entry.title(connectorNames: connectorNames)) { pick(entry) }
                 }
             }
         }
@@ -92,13 +94,14 @@ struct AppAddSheet: View {
     private func matches(_ entry: MCPCatalogEntry) -> Bool {
         let query = search.trimmingCharacters(in: .whitespaces)
         return query.isEmpty || entry.name.localizedCaseInsensitiveContains(query)
+            || entry.title(connectorNames: connectorNames).localizedCaseInsensitiveContains(query)
             || entry.description.localizedCaseInsensitiveContains(query)
     }
 
     @ViewBuilder private func entryForm(_ entry: MCPCatalogEntry) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.name)
+                Text(entry.title(connectorNames: connectorNames))
                     .scaledFont(size: 15, weight: .semibold)
                     .foregroundStyle(Theme.ink)
                 Text(entry.description)
@@ -252,13 +255,14 @@ struct AppAddSheet: View {
 
 private struct CatalogRow: View {
     let entry: MCPCatalogEntry
+    let title: String
     let pick: () -> Void
 
     var body: some View {
         Button(action: pick) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.name)
+                    Text(title)
                         .scaledFont(size: 14)
                         .foregroundStyle(Theme.ink)
                     Text(entry.description)

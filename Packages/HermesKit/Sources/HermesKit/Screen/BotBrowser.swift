@@ -35,6 +35,8 @@ public final class BotBrowser {
     /// Whether the gateway has the plugin, once asked: Settings › Plugins tells a missing plugin
     /// from a Bot that doesn't browse with your real profile.
     public private(set) var hasPlugin: Bool?
+    /// It answered from `usual-browser`, the plugin from before they merged into `usual-bot`.
+    public private(set) var usesOldPlugin = false
     public private(set) var connection = Connection.idle
     /// The page as last shown, and its size in pixels.
     public private(set) var frame: CGImage?
@@ -102,9 +104,11 @@ public final class BotBrowser {
             }
             isAvailable = status.available ?? false
             hasPlugin = true
+            usesOldPlugin = path == UsualPlugin.oldBrowserPath
         } catch GatewayError.http(status: 404, _) {
             isAvailable = false
             hasPlugin = false
+            usesOldPlugin = false
         } catch {}
     }
 

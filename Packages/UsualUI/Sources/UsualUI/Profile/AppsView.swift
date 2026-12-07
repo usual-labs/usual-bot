@@ -47,7 +47,11 @@ struct AppsView: View {
         }
         .sheet(item: $selected) { AppDetailSheet(list: list, server: $0, agentName: agentName) }
         .sheet(isPresented: $isAdding, onDismiss: openAddedServer) {
-            AppAddSheet(list: list) { openAfterAdding = $0 }
+            AppAddSheet(
+                list: list,
+                connectorNames: Dictionary(
+                    (connectors?.connectors ?? []).map { ($0.slug, $0.name) }, uniquingKeysWith: { first, _ in first })
+            ) { openAfterAdding = $0 }
         }
     }
 

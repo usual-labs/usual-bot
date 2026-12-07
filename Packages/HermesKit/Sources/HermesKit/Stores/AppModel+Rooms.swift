@@ -25,6 +25,17 @@ extension AppModel {
         return summaries.map(Contact.init(room:))
     }
 
+    /// Gives every room the sidebar's names for its Bots, hidden ones included, so a member reads
+    /// the same in the room's notices, preview and alerts as on its messages. Run as the Bots or
+    /// the rooms change.
+    func nameRoomMembers() {
+        guard !rooms.isEmpty else { return }
+        let names = Dictionary(
+            (contacts + hiddenBots).filter { $0.kind == .agent }.map { ($0.details?.profile ?? $0.id, $0.name) },
+            uniquingKeysWith: { first, _ in first })
+        for room in rooms.values { room.useNames(names) }
+    }
+
     /// The room behind `summary`, kept across refreshes so its transcript stays loaded.
     private func roomThread(for summary: RoomSummary) -> RoomThread {
         let id = RoomSummary.contactID(summary.id)

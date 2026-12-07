@@ -159,6 +159,7 @@ private struct VaultItemRow: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(.secondary)
+                    .help("Remove \(item.label)")
             } else {
                 Text(manager)
                     .zoomedFont(.subheadline)

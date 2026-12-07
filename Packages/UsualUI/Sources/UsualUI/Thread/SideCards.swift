@@ -29,6 +29,7 @@ struct SideQuestionCard: View {
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(Text("Dismiss the side question"))
+                .help("Dismiss the side question")
             }
             switch question.answer {
             case .waiting:

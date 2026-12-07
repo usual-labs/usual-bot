@@ -44,6 +44,8 @@ struct GatewayStatusButton<More: View>: View {
         .buttonStyle(.plain)
         .clickable()
         .menuIndicator(.hidden)
+        // The label cuts a long address short; the tooltip has all of it.
+        .help(Text(verbatim: "\(name) · \(statusText)"))
         .accessibilityLabel(Text("Gateway \(name), \(statusText)"))
         .accessibilityValue(hasNews ? Text("New notifications on your other gateway") : Text(""))
         .signOutConfirmation(isPresented: $confirmsSignOut, name: name, signOut: model.signOut)
@@ -89,16 +91,16 @@ struct GatewayChoices: View {
     var body: some View {
         Section("Gateways") {
             ForEach(model.gateways) { gateway in
-                Button {
-                    model.switchTo(gateway.id)
-                } label: {
-                    if gateway.id == model.activeGateway?.id {
-                        Label(gateway.displayName, systemImage: "checkmark")
-                    } else if model.gatewaysWithNews.contains(gateway.id) {
-                        Text(gateway.displayName)
+                // A toggle, so the menu draws its own checkmark beside the one in use: a Mac menu
+                // left out a Label's checkmark image.
+                Toggle(
+                    isOn: Binding(
+                        get: { gateway.id == model.activeGateway?.id },
+                        set: { _ in model.switchTo(gateway.id) })
+                ) {
+                    Text(gateway.displayName)
+                    if gateway.id != model.activeGateway?.id, model.gatewaysWithNews.contains(gateway.id) {
                         Text("New notifications")
-                    } else {
-                        Text(gateway.displayName)
                     }
                 }
             }
@@ -124,7 +126,7 @@ struct NewsDot: View {
 /// What signing out does, under the button and in its confirmation.
 struct SignOutNote: View {
     var body: some View {
-        Text("Signing out removes this gateway’s saved sign-in and cached chats from this device.")
+        Text("Signing out removes this gateway's saved sign-in and cached chats from this device.")
     }
 }
 

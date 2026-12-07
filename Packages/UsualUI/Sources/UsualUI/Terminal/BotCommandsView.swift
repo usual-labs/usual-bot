@@ -30,9 +30,12 @@
                     .padding(TerminalStyle.padding)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
+                    // Words you can select, so the I-beam, as over the reply's words.
+                    .pointerStyle(.horizontalText)
                 }
                 .defaultScrollAnchor(.bottom, for: .initialOffset)
                 .defaultScrollAnchor(.bottom, for: .sizeChanges)
+                .thinScroller()
             }
         }
 

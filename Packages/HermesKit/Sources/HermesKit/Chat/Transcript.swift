@@ -141,6 +141,8 @@ struct HistoryMessage: Decodable, Sendable, Equatable {
     let displayText: String?
     /// Tool rows: the call's arguments.
     let args: JSONValue?
+    /// The words a stopped reply got to: Hermes marks the turn's closing row so.
+    var interrupted = false
 
     init(
         role: String, text: String? = nil, name: String? = nil, context: String? = nil, toolCallId: String? = nil,
@@ -174,6 +176,7 @@ struct HistoryMessage: Decodable, Sendable, Equatable {
         reactions = Reaction.list(metadata?["reactions"])
         displayKind = try? container.decodeIfPresent(String.self, forKey: .displayKind)
         displayText = metadata?["display_text"]?.stringValue
+        interrupted = metadata?["interrupted"]?.boolValue == true
         args = try? container.decodeIfPresent(JSONValue.self, forKey: .args)
     }
 
@@ -248,6 +251,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
                 if let text = message.text?.nonBlank {
                     append(.assistant(text), rowID: message.rowId, reactions: message.reactions, date: message.date)
                 }
+                if message.interrupted { append(.notice(Self.stopped), date: message.date) }
             case "tool":
                 var step = ToolStep(
                     id: message.toolCallId ?? "history-\(nextID)", name: message.name ?? "tool",
@@ -502,7 +506,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
         keepProgress()
         switch status {
         case "interrupted":
-            append(.notice(String(localized: "Stopped")))
+            append(.notice(Self.stopped))
         case "partial":
             append(.notice(String(localized: "The reply may be incomplete.")))
         default:
@@ -595,19 +599,41 @@ public struct ThreadState: Equatable, Sendable, Codable {
         withStep(payload) { step in
             // The Webapp's `clarify.settled` doesn't say why, but the question's own result does.
             questionTimedOut = step.name == "clarify" && payload["result"]?["outcome"]?.stringValue == "timed_out"
-            let failed = Self.failed(payload["result"])
+            let result = payload["result"]?.unwrappingObjectString
+            let failed = Self.failed(result)
             step.state = failed ? .failed : .done
             step.summary = payload["summary"]?.stringValue?.nonBlank
             step.progress = nil
             if case .number(let seconds) = payload["duration_s"] { step.duration = seconds }
-            if !failed { step.readSpeech(args: payload["args"], result: payload["result"]) }
-            step.readCommand(args: payload["args"], result: payload["result"])
+            if !failed { step.readSpeech(args: payload["args"], result: result) }
+            step.readCommand(args: payload["args"], result: result)
         }
         if questionTimedOut { addQuestionTimedOut() }
     }
 
     static let questionTimedOut = String(
         localized: "Nobody answered the question in time, so the Bot went on without it.")
+
+    /// The line under a turn you stopped.
+    static let stopped = String(localized: "Stopped")
+
+    /// Changes every tool step shown, for `keepLiveDetails(from:)`.
+    mutating func changeSteps(_ change: (inout ToolStep) -> Void) {
+        for index in items.indices {
+            guard case .activity(let steps) = items[index].content else { continue }
+            var changed = steps
+            for step in changed.indices { change(&changed[step]) }
+            if changed != steps { items[index].content = .activity(changed) }
+        }
+    }
+
+    /// Puts a notice right after `itemID`, for `keepLiveDetails(from:)`.
+    mutating func insertNotice(_ text: String, after itemID: Int) {
+        guard let index = items.firstIndex(where: { $0.id == itemID }) else { return }
+        append(.notice(text), date: items[index].date)
+        items.insert(items.removeLast(), at: index + 1)
+        if index < turnStart { turnStart += 1 }
+    }
 
     /// Once, whether the withdrawn card (legacy dialect) or the question's result said it first.
     mutating func addQuestionTimedOut() {

@@ -219,8 +219,9 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   every pointer move: about half that work in a long chat. On the Mac, `MarkdownView` puts a
   reply's paragraphs, headings, list items and quotes in a row into one `NSTextView`
   (`MessageText`, built by `RichText`), which is also what lets a drag select across them and
-  Reply read the selection; SwiftUI's `Text` exposes neither. Code, tables and media stay
-  separate views. TextKit puts the line spacing under a paragraph's last line too, so paragraph
+  Reply read the selection; SwiftUI's `Text` exposes neither. Each table cell and code block is a
+  `MessageText` of its own (`RichText.cell`, `RichText.code`), so its words take the I-beam and a
+  drag selects part of them, as prose does; media stay separate views. TextKit puts the line spacing under a paragraph's last line too, so paragraph
   spacing is the block (or list item) spacing minus `Theme.messageLineSpacing`; its line height for 15 pt SF is 18 pt against
   SwiftUI's 19, so Mac lines sit 1 pt closer than iPhone's. On iPhone the paragraphs and headings
   are still one `Text`, whose gaps are blank lines in a small font because `Text` ignores
@@ -245,9 +246,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   watched in the running app.
 - **A link in a SwiftUI `Text` on the Mac shows the I-beam, not the pointing hand,** because
   `messageTextSelection()` makes the `Text` a selectable text view and `pointerStyle` can't be set
-  on part of it. Paragraphs, lists and quotes avoid it by being `MessageText`; a table cell with a
-  link is one too (`RichText.cell`), and cells without links stay `Text`. Any new reply block that
-  can hold a link needs the same. The pointing hand itself wasn't watched in the running app (the
+  on part of it. Paragraphs, lists, quotes and table cells avoid it by being `MessageText`. Any new
+  reply block that can hold a link needs the same. The pointing hand itself wasn't watched in the running app (the
   tests check the text view's cursor attribute, click handling and layout; the layout was also
   rendered off-screen in light and dark).
 - **Anything that asks a scroll view its size measures every message in it.** `safeAreaBar`
@@ -417,7 +417,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **A Mac button that moves itself must act after the click.** The chat's name pill opens the side panel, which moves the pill. Toggled in the button's action, the pill jumped to its new place while the rest of the chat slid: the release of the press lands in the same update and turns animation off for the button's label. Plain glass instead of interactive glass didn't help. `NamePill` toggles on the next run-loop turn instead. A press over accessibility never set the pressed state and slid either way, so only a real mouse click shows this. The chat no longer slides as a panel opens, so the pill now moves at once with it; the deferral is kept for that click, which hasn't been tried without it.
 - **Keep the window wide enough for the open panel.** Opened in a narrow window, an inspector pushed the sidebar and the chat off both sides. `OpenPanelWidth` carries the open panel's width up to `RootView`, which counts it in the window's minimum width and folds the sidebar to the rail first. A profile kept 390 pt from when it had five tabs, which were that wide at the least (narrower, the form spilled over the chat at 320 or was cut off at both sides at 370). Its rows would fit narrower; that hasn't been tried.
 - **The chat can need more than its 360 pt.** In the demo, Forge's approval card holds the chat at about 428 pt, so a window at its minimum still spills that chat off both sides. Your bubbles do too below about 420 pt: each keeps 240 pt on its left (70 pt plus the 170 pt action bar slot in `MessageRow`), so with a profile or file panel open in a 900 pt window, a short message wraps and spills past the panel's edge (measured November 2026; the same with either panel). Not fixed. Don't make a side panel's starting width wider than the profile's.
-- **A chat opens as the mouse button goes down on its row or tile, not as it comes up** (`OpensOnPress`). A click holds the button about a tenth of a second, which a `Button` waits out. So a row pressed and then dragged, or pressed and let go elsewhere, has opened its chat too. The button's own action still runs on release, for the keyboard and VoiceOver.
+- **A chat opens as the mouse button goes down on its row or tile, not as it comes up** (`OpensOnPress`). A click holds the button about a tenth of a second, which a `Button` waits out. So a row pressed and then dragged, or pressed and let go elsewhere, has opened its chat too. The button's own action still runs on release, for the keyboard and VoiceOver. So one click sets the selection twice, and picking the chat already open (`ChatPicking`) can't tell a second click from the release of the one that opened it: `ChatThread.openedAgain()` acts only on a chat marked unread, since opening it again would clear its NEW line.
 - **With no chat selected, the Mac sidebar sits about 200 pt in from the window's left edge,** leaving a blank strip. Seen right after sign-in and in the demo with an unknown `-selectedContact`; selecting a chat puts it back. Cause not looked into.
 - **A Mac sheet's bar draws no `.navigation` item.** `SheetForm` put Back there: it was invisible, and its Esc with it, so a routine's run had no way out. Back now takes the bottom-left slot (`.destructiveAction`); a sheet using `extra` and `back` together would share it.
 - **SwiftUI won't quit while a window shows a sheet,** and the app delegate's `applicationShouldTerminate` isn't asked. Closing the sheet's `NSWindow` doesn't help: SwiftUI puts it back while its state says it's open. `UsualBotCommands.quit()` closes the sheets, calls `terminate`, and exits half a second later if that was refused. Quitting from the Dock or at logout still goes through `terminate` alone and is unverified with a sheet open.
@@ -431,6 +431,19 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   it, and one drop layer over the list that is found only while a drag is under way, and finds
   sections and pins from frames SwiftUI reports. Keep new sidebar drags on it.
 
+- **A closure put in the environment can run from an older copy of the view that made it.** The
+  sidebar's Hide Bot ran the `botEditing` that `ContactsSplitView` made before you opened that
+  chat, and `selection` (`@AppStorage`) read there, through its binding too, was the chat open
+  then: hiding a chat you had just opened left nothing open (December 2026, two runs of four). What
+  such a closure reads must live in a reference every copy shares (`OpenChat`); writing
+  `selection` from it works.
+- **`.help` tooltips in the window's content may not show.** In December 2026, with a synthetic
+  pointer resting 3–4 s and the app active, the chat header's buttons and name, the message box's
+  Stop and the rail's avatars showed no tooltip, in builds from before and after that month's
+  checkup fixes; the window toolbar's Search and `tip()` (the hover bar's Reply) did. Earlier the
+  same day content tooltips came and went. Not tried with a real mouse; cause not found. Check
+  `AXHelp` to see a tooltip is set, and a real hover to see it shows.
+
 ## Lists and text
 
 - **`.font(.system(size:))` ignores Dynamic Type,** and `Font.custom(_:size:relativeTo:)` doesn't help with the system font. Use `scaledFont`, and don't scale a size twice: `messageTextSize` and `composerButtonSize` arrive scaled. A `Spacer` in an `AnyLayout` that switches from a row to a column at accessibility sizes stretches the column; add it only in the row.
@@ -441,6 +454,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **Size reply images from their own pixels, and let them shrink.** A `maxWidth`/`maxHeight` frame around `scaledToFit` takes the whole width, so the border runs past the picture. A fixed size pushes the iPhone column off-screen. `ReplyImage` uses `.aspectRatio(size, contentMode: .fit)` with `.frame(maxWidth: size.width)`.
 
 - **A Mac `Menu` ignores `.buttonStyle(.clickable)`, `.clickable(_:)` and `.inkProminent`.** They're `PrimitiveButtonStyle`s, which a `.menuStyle(.button)` menu doesn't take, so AppKit draws its grey box around the label. A system style works, but it flattens the label to a title and an image: the gateway button's status dot and spacer were lost under `.borderless`. An icon or text menu takes a system style; a menu with a drawn label keeps `.buttonStyle(.plain)` and `.clickable()`. So a menu gets its pointing hand from `.clickable()` on the menu itself, and a style set on a container that holds a menu (the narrow sidebar rail) stays a system one.
+- **A Mac button styled `.borderless` or `.plain` doesn't colour by its role:** the room panel's Delete Room… came out white beside Rename (December 2026). A row that deletes sets its own red (`RoomActionRow`); a menu item or a default-styled button gets it from `role: .destructive`.
+- **Give an alert's text field its value before the alert opens.** Rename Room was shown straight from `edit` and its name set in `onChange(of: edit)`; from the room panel's button it opened with the name unselected and the caret after it, or empty. `RoomEditor` now sets the name and the room it renames together and shows the alert from the room, which comes with the alert to its Rename button, so the button no longer depends on `edit` still being set once the alert has begun to close. Unverified: that this was why ⌘A, typing and Return once closed it without renaming. Rename Bot (`BotEditor`) still works the old way and has shown its name selected from the Bot's `…` menu.
 - **A Mac window that isn't key draws prominent buttons unfilled,** in their label colour. Screenshots of a demo opened in the background (`open -g`) don't show which button is prominent.
 - **Unverified: Return and Esc in Mac sheets.** AX reports no default or cancel button for a SwiftUI sheet, so which toolbar button each key presses was checked only by reading `SheetForm`, not by pressing them.
 - **A prominent button's label is white,** and dark mode's ink tint is near white, so `.borderedProminent` and `.glassProminent` buttons read white on white (seen on iPhone). Use `.inkProminent` / `.inkGlassProminent`: on iPhone they set the label to `Theme.primaryInk` (a `.foregroundStyle` on the button reaches the label), and on the Mac they fill dark mode with `Theme.prominent`, a grey white reads on. For the same reason switches take `.toggleStyle(.systemSwitch)`, the system's own on colour: under the ink tint the white knob vanished into a near-white track, and on and off looked alike.

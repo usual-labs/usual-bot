@@ -24,7 +24,7 @@ enum SetupCommands {
         request(
             "Please set up the Usual Bot browser view for \(name) (Hermes profile `\(profile)`) on this gateway.",
             steps: [
-                "Run `\(configSet(profile: profile))`, and check that this profile’s browser runs headless."
+                "Run `\(configSet(profile: profile))`, and check that this profile's browser runs headless."
             ])
     }
 
@@ -32,7 +32,7 @@ enum SetupCommands {
         "Run these on the computer the gateway runs on. If your terminal is in a Docker or SSH sandbox, stop and tell me instead."
 
     private static let cloneStep =
-        "If there’s no `usual-bot` folder in the current directory yet, run `\(clone)`."
+        "If there's no `usual-bot` folder in the current directory yet, run `\(clone)`."
 
     private static func configSet(profile: String) -> String {
         let hermes = profile == "default" ? "hermes" : "hermes -p \(profile)"
@@ -147,6 +147,6 @@ private struct CopyButton: View {
         }
         .buttonStyle(.clickable(.bordered))
         .controlSize(.small)
-        .help(Text(command))
+        .help("Copy these commands")
     }
 }

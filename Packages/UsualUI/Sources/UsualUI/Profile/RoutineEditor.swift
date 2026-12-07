@@ -84,6 +84,8 @@ struct RoutineEditor: View {
                     .focused($writingPrompt)
                     .scaledFont(size: 14)
                     .scrollContentBackground(.hidden)
+                    // The Mac drew a full-height knob in the empty box, with nothing to scroll.
+                    .scrollIndicators(draft.prompt.isEmpty ? .never : .automatic)
                     .zoomedFrame(minHeight: 110)
                     .overlay(alignment: .topLeading) {
                         if draft.prompt.isEmpty {
@@ -134,7 +136,8 @@ struct RoutineEditor: View {
                 .foregroundStyle(Theme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             } else if let expression = choice.expression {
-                Text(RoutineSchedule.plainWords(expression))
+                // An existing routine keeps its clock; a new one keeps this device's.
+                Text(RoutineSchedule.plainWords(expression, clock: routine?.otherClock()))
                     .scaledFont(size: 12.5)
                     .foregroundStyle(Theme.secondaryInk)
             }

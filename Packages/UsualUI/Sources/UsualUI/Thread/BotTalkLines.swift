@@ -118,7 +118,7 @@ private struct OneBotAnswer: View {
                     EmptyView()
                 }
                 if let directory, let contact = directory.contacts.bot(named: answer.from) {
-                    Button("Open \(contact.name)’s Chat") { directory.open(contact.id) }
+                    Button("Open \(contact.name)'s Chat") { directory.open(contact.id) }
                         .buttonStyle(.clickable(.bordered))
                         .controlSize(.small)
                         .padding(.leading, 28)

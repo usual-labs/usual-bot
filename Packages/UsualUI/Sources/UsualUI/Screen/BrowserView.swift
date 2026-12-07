@@ -15,6 +15,9 @@ struct BrowserView: View {
     @Environment(\.motionPaused) private var outOfSight
     @AppStorage(BrowserPicture.qualityKey) private var quality = BrowserPicture.Quality.standard.rawValue
     @AppStorage(BrowserPicture.densityKey) private var density = 1
+    /// The agent browsed while this view waited and the page never came: it used a browser the
+    /// plugin can't show, as Hermes does when it can't open your real profile.
+    @State private var browsedUnseen = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,6 +43,12 @@ struct BrowserView: View {
         // A new picture quality or density in Settings: the feed takes it when it opens.
         .onChange(of: "\(quality) \(density)") {
             if browser.connection != .idle { browser.connect() }
+        }
+        .onChange(of: thread?.state.isUsingBrowser == true) { _, browsing in
+            if !browsing, browser.connection == .waiting { browsedUnseen = true }
+        }
+        .onChange(of: browser.connection) { _, connection in
+            if connection == .live { browsedUnseen = false }
         }
     }
 
@@ -130,10 +139,20 @@ struct BrowserView: View {
             }
         case .waiting:
             VStack(spacing: 6) {
-                Text("\(contact.name)'s browser isn't open").scaledFont(size: 15, weight: .semibold)
-                Text("It opens when \(contact.name) browses the web, and shows here as it does.")
+                if browsedUnseen {
+                    Text("\(contact.name) browsed in a browser this window can't show")
+                        .scaledFont(size: 15, weight: .semibold)
+                    Text(
+                        "Hermes uses a fresh browser when it can't open your real profile, and only that profile shows here. The gateway's agent log says why: look for “real-profile unavailable”."
+                    )
                     .scaledFont(size: 13)
                     .foregroundStyle(.white.opacity(0.75))
+                } else {
+                    Text("\(contact.name)'s browser isn't open").scaledFont(size: 15, weight: .semibold)
+                    Text("It opens when \(contact.name) browses the web, and shows here as it does.")
+                        .scaledFont(size: 13)
+                        .foregroundStyle(.white.opacity(0.75))
+                }
             }
             .multilineTextAlignment(.center)
             .foregroundStyle(.white)
@@ -225,6 +244,8 @@ public struct BotBrowserWindow: View {
     public var body: some View {
         if let contact = model.contacts.first(where: { $0.id == contactID }) {
             BrowserView(contact: contact, browser: model.browser(for: contact), thread: model.thread(for: contact))
+                // The app's light or dark, zoom and pointing hands, as in the main window.
+                .appPreferences()
                 .modifier(OutOfSightMotion())
                 .environment(\.gatewayOnline, model.isOnline)
                 .navigationTitle(Text("\(contact.name)'s Browser"))

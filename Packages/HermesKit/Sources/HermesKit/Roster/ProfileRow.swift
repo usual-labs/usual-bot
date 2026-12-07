@@ -148,7 +148,7 @@ extension Contact {
         // A widget line, whole or cut short by the gateway, isn't words to read.
         let words = text.replacing(/::preview\{[^}]*\}?/, with: "")
         if words != text, words.allSatisfy(\.isWhitespace) { return WidgetDirective.sentWords }
-        let text = words
+        let text = Self.flattenBlocks(words)
         if let speech = text.range(of: #"(MEDIA:)?[`"']?(/|~/)\S*tts_\d"#, options: .regularExpression) {
             // An agent naming the voice file it made; often cut short, so the name can't be checked.
             let label = text[..<speech.lowerBound].trimmingCharacters(in: .whitespaces)
@@ -162,6 +162,37 @@ extension Contact {
         }
         let trimmed = plain.trimmingCharacters(in: .whitespaces).drop { "#>".contains($0) }
         return trimmed.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// Tables, lists and code fences as the words in them, which inline Markdown leaves alone: a
+    /// table's cells and rows run on with " · " between them, the row under its header goes (whole or
+    /// cut short), and so do list markers and fence lines.
+    private static func flattenBlocks(_ text: String) -> String {
+        var lines: [String] = []
+        var lastWasRow = false
+        for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            var line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("```") || line.hasPrefix("~~~") { continue }
+            if line.hasPrefix("|") {
+                let cells = line.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                if cells.allSatisfy({ $0.allSatisfy { "-:".contains($0) } }) { continue }
+                let row = cells.joined(separator: " · ")
+                if lastWasRow, let previous = lines.popLast() {
+                    lines.append(previous + " · " + row)
+                } else {
+                    lines.append(row)
+                }
+                lastWasRow = true
+                continue
+            }
+            if !line.isEmpty { lastWasRow = false }
+            if let marker = line.firstMatch(of: /^(?:[-*+]|\d{1,3}[.)])\s+/) {
+                line = String(line[marker.range.upperBound...])
+            }
+            lines.append(line)
+        }
+        return lines.joined(separator: "\n")
     }
 
     /// A link the gateway's cut left open in its address, as just its words: Markdown can't read it,

@@ -24,7 +24,7 @@ struct DeleteBotSheet: View {
             form
         }
         #if os(macOS)
-            .zoomedFrame(width: 440, height: 400)
+            .zoomedFrame(width: 440, height: 340)
         #else
             .presentationDetents([.medium, .large])
         #endif
@@ -47,7 +47,8 @@ struct DeleteBotSheet: View {
             }
             .foregroundStyle(.secondary)
             Section {
-                TextField("Name", text: $typed, prompt: Text(contact.name))
+                // Not the name itself as the prompt: the empty field read as filled in.
+                TextField("Name", text: $typed, prompt: Text("Bot's name"))
                     .textInputTint()
                     .labelsHidden()
                     .autocorrectionDisabled()

@@ -10,6 +10,8 @@ struct RoomPane: View {
     let room: RoomThread
     /// Every agent on the gateway by profile, to give room members their sidebar look.
     let agents: [Contact.ID: Contact]
+    /// Bots hidden from the sidebar, whose chats the room's panel can't open.
+    var hidden: Set<Contact.ID> = []
     /// A member's skills, for the `/` menu; `nil` where there are none to show.
     var skills: (Contact) -> SkillList? = { _ in nil }
     /// The members' subscription limits, to warn when one is nearly used up.
@@ -37,6 +39,7 @@ struct RoomPane: View {
             .environment(\.showConversationDetails) { showsInfo = true }
             .chatBars(chat: contact.id) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
+                    .help("Room Details (⌘I)")
                     .accessibilityHint(Text("Shows the room's members"))
             } bottom: {
                 if room.phase == .ready {
@@ -92,12 +95,12 @@ struct RoomPane: View {
                 ) {
                     showsInfo = false
                 } panel: {
-                    RoomPanel(room: contact, members: members, thread: room)
+                    panel
                 }
             #else
                 // Pushed, as a Bot's profile is. A compact inspector drops the name from the bar.
                 .navigationDestination(isPresented: $showsInfo) {
-                    RoomPanel(room: contact, members: members, thread: room)
+                    panel
                 }
             #endif
             // Rooms push nothing: read new events while the room is on screen.
@@ -111,6 +114,10 @@ struct RoomPane: View {
 
     /// The room panel's width until you drag it.
     static let panelWidth: CGFloat = 300
+
+    private var panel: some View {
+        RoomPanel(room: contact, members: members, thread: room, planLimits: planLimits, hidden: hidden)
+    }
 
     @ViewBuilder private var content: some View {
         switch room.phase {

@@ -115,14 +115,23 @@ public struct MCPCatalogEntry: Identifiable, Equatable, Sendable, Decodable {
     /// The gateway fetches and builds it first, which takes a while.
     public let needsInstall: Bool
     public let installed: Bool
+    /// The connected account it goes with, when it has one: that has the app's proper name.
+    public let connectorSlug: String?
 
     public var id: String { name }
     public var usesSignIn: Bool { authType == "oauth" }
 
+    /// What to call it: the catalog has only a lowercase ID (`google-workspace`), so the connected
+    /// account's name where there is one, the ID's words capitalized otherwise.
+    public func title(connectorNames: [String: String]) -> String {
+        connectorNames[connectorSlug ?? name] ?? connectorNames[name] ?? ConnectionRequest.Target.title(for: name)
+    }
+
     public init(
         name: String, description: String, authType: String = "none", requiredEnv: [Key] = [], url: String? = nil,
-        command: String? = nil, needsInstall: Bool = false, installed: Bool = false
+        command: String? = nil, needsInstall: Bool = false, installed: Bool = false, connectorSlug: String? = nil
     ) {
+        self.connectorSlug = connectorSlug
         self.name = name
         self.description = description
         self.authType = authType
@@ -134,7 +143,7 @@ public struct MCPCatalogEntry: Identifiable, Equatable, Sendable, Decodable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case name, description, authType, requiredEnv, url, command, needsInstall, installed
+        case name, description, authType, requiredEnv, url, command, needsInstall, installed, connectorSlug
     }
 
     public init(from decoder: any Decoder) throws {
@@ -147,6 +156,7 @@ public struct MCPCatalogEntry: Identifiable, Equatable, Sendable, Decodable {
         command = try container.decodeIfPresent(String.self, forKey: .command)
         needsInstall = try container.decodeIfPresent(Bool.self, forKey: .needsInstall) ?? false
         installed = try container.decodeIfPresent(Bool.self, forKey: .installed) ?? false
+        connectorSlug = try container.decodeIfPresent(String.self, forKey: .connectorSlug)?.lowercased()
     }
 }
 

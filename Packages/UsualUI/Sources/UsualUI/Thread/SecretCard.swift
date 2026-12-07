@@ -60,7 +60,7 @@ struct SecretCard: View {
                     skip()
                 }
                 .cardButton()
-                Button(isUnencrypted ? "Send Unencrypted" : "Send", action: send)
+                Button(isUnencrypted ? "Send unencrypted" : "Send", action: send)
                     .cardButton(prominent: true)
                     .disabled(value.isEmpty)
             }

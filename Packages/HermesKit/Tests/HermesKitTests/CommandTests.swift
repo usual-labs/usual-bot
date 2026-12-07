@@ -10,11 +10,14 @@ struct CommandCatalogTests {
             "pairs": [
                 ["/help", "Show help"], ["/model", "Switch model"], ["/reasoning", "Set reasoning effort"],
                 ["/new", "Start a new session"], ["/deploy", "Quick: deploy staging"],
-                ["/web-research", "Search the web"],
+                ["/web-research", "Search the web"], ["/history", "Show conversation history"],
+                ["/save", "Export the current conversation"], ["/prompt", "Compose your next prompt in $EDITOR"],
+                ["/mouse", "Toggle mouse capture"],
             ],
             "commands": [
                 "/help": ["desktop": .null], "/model": ["desktop": "hidden"], "/reasoning": ["desktop": .null],
-                "/new": ["desktop": .null],
+                "/new": ["desktop": .null], "/history": ["desktop": .null], "/save": ["desktop": .null],
+                "/prompt": ["desktop": .null], "/mouse": ["desktop": .null],
             ],
             "skills": ["/web-research": ["usage": 4, "origin": "bundled"]],
         ]

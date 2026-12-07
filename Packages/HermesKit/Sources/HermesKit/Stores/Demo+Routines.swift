@@ -45,7 +45,8 @@
             let routine = Routine(
                 id: "demo-\(nextID)", name: body["name"]?.stringValue?.nonBlank ?? String(prompt.prefix(50)),
                 schedule: schedule, isOn: true, nextRun: .now.addingTimeInterval(3600), prompt: prompt,
-                deliver: body["deliver"]?.stringValue ?? "local")
+                deliver: body["deliver"]?.stringValue ?? "local",
+                timeZone: body["timezone"]?.stringValue.flatMap(TimeZone.init(identifier:)))
             routines.append(routine)
             return routine
         }
@@ -60,7 +61,9 @@
                     lastRunFailed: routine.lastRunFailed, prompt: updates["prompt"]?.stringValue ?? routine.prompt,
                     deliver: updates["deliver"]?.stringValue ?? routine.deliver,
                     scheduleText: updates["schedule"]?.stringValue ?? routine.scheduleText,
-                    lastError: routine.lastError, worksWithoutPrompt: routine.worksWithoutPrompt)
+                    lastError: routine.lastError, worksWithoutPrompt: routine.worksWithoutPrompt,
+                    deliveryError: routine.deliveryError, lastRunBlocked: routine.lastRunBlocked,
+                    timeZone: updates["timezone"]?.stringValue.flatMap(TimeZone.init(identifier:)) ?? routine.timeZone)
             }
         }
 
@@ -74,6 +77,12 @@
             guard let routine = routines.first(where: { $0.id == id }) else { throw Self.notFound }
             let started = Date.now
             try await Task.sleep(for: runTime)
+            if routine.lastRunBlocked {
+                // Hermes refuses it again before asking the agent anything: a session with nothing in it.
+                let run = RoutineRun(id: "demo-run-\(UUID().uuidString)", started: started, status: .didNotRun)
+                runsByRoutine[id, default: []].insert(DemoRun(run: run, messages: []), at: 0)
+                return try change(id) { $0.copy(isOn: true, nextRun: $0.nextRun, lastRun: started) }
+            }
             let reply = "Ran “\(routine.name)” just now. Everything looks as it should, and nothing needs you."
             let run = DemoRun(
                 run: RoutineRun(
@@ -160,7 +169,9 @@
 
     extension DemoRoutines {
         /// The routines each demo agent has: Ops and Atlas have some, with past runs.
-        static func list(for agent: String, now: Date, skills: [Skill] = []) -> RoutineList {
+        static func list(
+            for agent: String, now: Date, skills: [Skill] = [], runTime: Duration = .seconds(4)
+        ) -> RoutineList {
             let hours = { (count: Double) in now.addingTimeInterval(count * 3600) }
             switch agent {
             case "ops":
@@ -176,11 +187,12 @@
                         prompt: "Restore last night's database backup to the scratch server and check it opens.",
                         deliver: "local",
                         lastError: "The scratch server didn't answer on port 5432 within 60 seconds."),
+                    // Set up in Hermes on the gateway's clock, so its time says which clock that is.
                     Routine(
                         id: "costs", name: "Weekly cost report", schedule: "0 9 * * 1", isOn: true,
                         nextRun: hours(3 * 24),
                         prompt: "Compare this week's cloud costs with last week's and list anything that grew.",
-                        deliver: "telegram:-100123456"),
+                        deliver: "telegram:-100123456", timeZone: TimeZone(identifier: "UTC")),
                     Routine(
                         id: "certs", name: "Renew staging certificates", schedule: "0 3 1 * *", isOn: false,
                         prompt: "Renew the staging TLS certificates and restart the proxy.", deliver: "local"),
@@ -214,7 +226,8 @@
                         "Restored 2.3 GB in 4 minutes. All 48 tables open and the row counts match production."),
                 ]
                 return RoutineList.sample(
-                    routines, profile: "ops", runs: ["health": health, "backups": backups], skills: skills)
+                    routines, profile: "ops", runs: ["health": health, "backups": backups], runTime: runTime,
+                    skills: skills)
             case "atlas":
                 let routines = [
                     Routine(
@@ -230,6 +243,13 @@
                     Routine(
                         id: "reading", name: "Export reading list", schedule: "0 18 * * 5", isOn: true,
                         nextRun: hours(4 * 24), lastRun: hours(-3 * 24), deliver: "local", worksWithoutPrompt: true),
+                    // Its skill is installed but not set up, so Hermes refuses each run before it starts.
+                    Routine(
+                        id: "calendar", name: "Morning calendar", schedule: "0 7 * * 1-5", isOn: true,
+                        nextRun: hours(18), lastRun: hours(-6),
+                        prompt: "List today's meetings and what I should read before each one.",
+                        deliver: "bot-chat:atlas", lastError: Self.calendarNotReady, worksWithoutPrompt: true,
+                        lastRunBlocked: true),
                 ]
                 let pricing = [
                     run(
@@ -251,13 +271,25 @@
                             isScriptOnly: true),
                         messages: [])
                 ]
+                let calendar = [
+                    DemoRun(run: RoutineRun(id: "calendar-2", started: hours(-6), status: .didNotRun), messages: []),
+                    run(
+                        "calendar-1", hours(-30), "List today's meetings and what I should read before each one.",
+                        "Three meetings today. Before the 10:00 roadmap review, skim **Q1 priorities.md**; the other two need nothing."
+                    ),
+                ]
                 return RoutineList.sample(
-                    routines, profile: "atlas", runs: ["pricing": pricing, "papers": papers, "reading": reading],
-                    skills: skills)
+                    routines, profile: "atlas",
+                    runs: ["pricing": pricing, "papers": papers, "reading": reading, "calendar": calendar],
+                    runTime: runTime, skills: skills)
             default:
-                return RoutineList.sample([], profile: agent, skills: skills)
+                return RoutineList.sample([], profile: agent, runTime: runTime, skills: skills)
             }
         }
+
+        /// Hermes's words for a skill that's installed but not set up (`scheduler_preflight.py`).
+        private static let calendarNotReady =
+            "attached skill 'google-workspace' is not ready: missing env $GOOGLE_CLIENT_SECRET. Provide the missing prerequisites or detach the skill from this job."
 
         private static func run(_ id: String, _ started: Date, _ prompt: String, _ reply: String) -> DemoRun {
             DemoRun(
@@ -274,7 +306,8 @@
                 id: id, name: name, schedule: schedule, isOn: isOn, isFinished: isFinished, nextRun: nextRun,
                 lastRun: lastRun ?? self.lastRun, lastRunFailed: lastRunFailed ?? self.lastRunFailed, prompt: prompt,
                 deliver: deliver, scheduleText: scheduleText, lastError: lastRunFailed == false ? nil : lastError,
-                worksWithoutPrompt: worksWithoutPrompt)
+                worksWithoutPrompt: worksWithoutPrompt, deliveryError: deliveryError,
+                lastRunBlocked: lastRunFailed == false ? false : lastRunBlocked, timeZone: timeZone)
         }
     }
 #endif

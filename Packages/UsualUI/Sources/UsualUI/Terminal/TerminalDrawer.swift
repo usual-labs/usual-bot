@@ -96,6 +96,8 @@
                             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(TerminalStyle.divider))
                     }
                     .foregroundStyle(TerminalStyle.secondaryInk)
+                    // The whole label, gaps too, so the hand shows over all of it.
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.clickable)
                 .help(Text("Hide Terminal"))

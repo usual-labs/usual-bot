@@ -142,7 +142,8 @@ Debug builds read these environment variables:
 
 Launch arguments set the stored UI choices for one run, which helps for screenshots:
 `-selectedContact forge -showsProfile YES -sidebarWidth 300`. Leave them off a bench: a launch
-argument outranks what the bench stores, so `-selectedContact` keeps every switch on one chat.
+argument outranks what the bench stores, so `-selectedContact` keeps every switch on one chat. Leave
+it off when you test switching chats too: clicking another chat leaves the launch argument's open.
 
 ## Timings
 

@@ -32,6 +32,12 @@ extension ChatThread {
         "/skin", "/pet", "/hatch", "/palette", "/timestamps", "/suggestions",
     ]
 
+    /// Built-ins that do nothing for you in a messenger, left out of the menu but still sent if
+    /// typed: they print the chat you're reading (`/history`), open an editor on the gateway
+    /// (`/prompt`), write a file there (`/save`) or set up a terminal's mouse (`/mouse`). Newer
+    /// gateways mark some terminal-only (`desktop`), older ones don't.
+    nonisolated static let noUseInMessenger: Set<String> = ["/history", "/prompt", "/save", "/mouse"]
+
     /// `notInMessenger` and their Hermes aliases, which the catalog doesn't list.
     nonisolated static let typedNotInMessenger: Set<String> = notInMessenger.union([
         "/reset", "/fork", "/set-home", "/generate-pet", "/ts", "/suggest",
@@ -77,7 +83,9 @@ extension ChatThread {
             let description = fields.dropFirst().first?.stringValue ?? ""
             if skills.contains(name) { return SlashCommand(name: name, description: description, kind: .skill) }
             if let meta = registry[name] {
-                guard meta["desktop"]?.stringValue == nil, !notInMessenger.contains(name) else { return nil }
+                guard meta["desktop"]?.stringValue == nil, !notInMessenger.contains(name),
+                    !noUseInMessenger.contains(name)
+                else { return nil }
             }
             return SlashCommand(name: name, description: description, kind: .command)
         }

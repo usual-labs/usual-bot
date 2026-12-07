@@ -13,6 +13,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
         @Environment(\.openSettings) private var openSettings
         /// The browser and computer setup, from the footer's puzzle-piece button.
         @State private var showsPlugins = false
+        @State private var pluginChecks = 0
     #else
         @State private var showsSettings = false
     #endif
@@ -30,12 +31,15 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
 
     public var body: some View {
         Group { content }
-            .appPreferences()
             #if os(macOS)
+                // Inside `appPreferences()`, so it has the window's zoom and pointing hands.
                 .sheet(isPresented: $showsPlugins) {
-                    SheetForm(title: Text("Plugins"), action: SheetAction(title: "Done") { showsPlugins = false }) {
+                    SheetForm(
+                        title: Text("Plugins"), action: SheetAction(title: "Done") { showsPlugins = false },
+                        extra: { Button("Check Again") { pluginChecks += 1 } }
+                    ) {
                         Form {
-                            PluginsSettings(model: model) { bot, message in
+                            PluginsSettings(model: model, checks: pluginChecks) { bot, message in
                                 // Typed into the chat's box, unsent, and the chat opened.
                                 model.thread(for: bot).prefill = message
                                 model.requestedContactID = bot.id
@@ -46,6 +50,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     .zoomedFrame(width: 520, height: 600)
                 }
             #endif
+            .appPreferences()
             #if os(iOS)
                 .sheet(isPresented: $showsSettings) {
                     // The gateway menu's items, such as Tailscale, live on Settings' Connection page.
@@ -186,7 +191,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .help(
                     needsUpdate
                         ? "Plugins: an update to the Usual Bot plugin is available"
-                        : "Plugins: the Usual Bot plugin, and a Bot’s browser and computer")
+                        : "Plugins: the Usual Bot plugin, and a Bot's browser and computer")
         }
     #endif
 
@@ -325,6 +330,9 @@ struct ContactsSplitView<Footer: View>: View {
         @State private var showsProfile = false
     #endif
     @State private var isLooking = false
+    /// The open chat, for `leave`: the Bot menu that hides a Bot keeps the `botEditing` this view
+    /// made before you opened the chat, and the selection read there was the chat open then.
+    @State private var openChat = OpenChat()
     /// A message chosen from search, until its chat has scrolled to it.
     @State private var jump: MessageJump?
     /// Loading a chat to find a message the gateway found, or why it couldn't be shown.
@@ -343,8 +351,7 @@ struct ContactsSplitView<Footer: View>: View {
             )
             .environment(
                 \.botEditing,
-                // Hiding or deleting the open Bot closes its chat.
-                botEditing?.afterRemoving { if selection == $0.id { selection = nil } }
+                botEditing?.afterRemoving(leave)
             )
             .sheet(isPresented: $showsNewRoom) {
                 if let createRoom {
@@ -362,6 +369,7 @@ struct ContactsSplitView<Footer: View>: View {
             }
             .tracksLooking($isLooking)
             .onChange(of: selection, initial: true) { _, selected in
+                openChat.id = selected
                 #if os(iOS)
                     // A profile pushed over the last chat mustn't open over the next.
                     showsProfile = false
@@ -395,9 +403,32 @@ struct ContactsSplitView<Footer: View>: View {
         return RoomEditing(
             unavailable: roomsUnavailable, rename: renameRoom,
             delete: { contact in
+                let gone = leave(contact)
                 try await deleteRoom(contact)
-                if selection == contact.id { selection = nil }
+                gone()
             }, saveSettings: saveRoomSettings)
+    }
+
+    /// Hiding or deleting the open Bot, or deleting the open room, closes its chat: on the Mac the
+    /// chat below it in the sidebar opens, or the one above; on iPhone you're back at the list.
+    /// Asked while it's still listed; what it returns runs once it's gone.
+    private func leave(_ contact: Contact) -> () -> Void {
+        #if os(macOS)
+            let ids = shownChats.map(\.id)
+        #else
+            let ids: [Contact.ID] = []
+        #endif
+        let open = openChat
+        guard let departure = ChatOrder.Departure(contact.id, open: open.id, in: ids) else { return {} }
+        return { selection = departure.settle(open.id) }
+    }
+
+    /// The list's selection, where picking the chat already open opens it again (`ChatPicking`).
+    private var picking: Binding<Contact.ID?> {
+        ChatPicking.binding($selection) { id in
+            select(isLooking ? id : nil)
+            if let contact = contacts.first(where: { $0.id == id }) { thread(contact)?.openedAgain() }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -442,7 +473,7 @@ struct ContactsSplitView<Footer: View>: View {
                     CommandPalette(
                         contacts: contacts, members: members(of:),
                         canCreateRoom: createRoom != nil,
-                        search: search, open: { selection = $0 }, openMessage: show,
+                        search: search, open: { picking.wrappedValue = $0 }, openMessage: show,
                         newRoom: { showsNewRoom = true }, newBot: botEditing.map { _ in { showsNewBot = true } },
                         settings: settings, close: { showsPalette = false })
                 }
@@ -494,7 +525,7 @@ struct ContactsSplitView<Footer: View>: View {
             } else {
                 ContactList(
                     contacts: contacts, sections: sections, hiddenBots: hiddenBots, query: query, compact: compact,
-                    selection: $selection,
+                    selection: picking,
                     messages: search.hits(query), status: search.status(query), openMessage: show)
             }
         }
@@ -607,7 +638,7 @@ struct ContactsSplitView<Footer: View>: View {
             }
             let numbers = ChatOrder.numbered(ids)
             commands.numberedChats = shown.filter { numbers[$0.id] != nil }.map { chat in
-                (chat.name, { selection = chat.id })
+                (chat.name, { picking.wrappedValue = chat.id })
             }
             return commands
         }
@@ -700,6 +731,7 @@ struct ContactsSplitView<Footer: View>: View {
                 agents: Dictionary(
                     (contacts + hiddenBots).filter { $0.kind == .agent }.map { ($0.id, $0) },
                     uniquingKeysWith: { first, _ in first }),
+                hidden: Set(hiddenBots.map(\.id)),
                 skills: skills, planLimits: planLimits, jump: jump(in: contact), jumped: { jump = nil },
                 requestedFile: requestedFile, openedRequestedFile: openedRequestedFile)
         } else if let contact = contacts.first(where: { $0.id == selection }) {
@@ -808,6 +840,7 @@ struct ContactsSplitView<Footer: View>: View {
                 Label("New", systemImage: "plus")
             }
             .menuIndicator(.hidden)
+            .clickable()
             .help("New Bot or Room")
         } else if createRoom != nil {
             Button {

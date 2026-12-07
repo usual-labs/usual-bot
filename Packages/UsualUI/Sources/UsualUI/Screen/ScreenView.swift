@@ -71,6 +71,8 @@ struct ScreenView: View {
     private var controlPill: some View {
         let (text, tint): (LocalizedStringKey, Color) =
             switch screen.control {
+            // Nobody's in control of a computer that's off; the page says how to turn it on.
+            case _ where screen.status?.running == false: ("Computer off", Theme.secondaryInk)
             case .you: ("You're in control", Theme.danger)
             case .someoneElse: ("Someone else is in control", Theme.needsYouInk)
             case .agent:
@@ -250,6 +252,8 @@ public struct BotScreenWindow: View {
     public var body: some View {
         if let contact = model.contacts.first(where: { $0.id == contactID }) {
             ScreenView(contact: contact, screen: model.screen(for: contact), thread: model.thread(for: contact))
+                // The app's light or dark, zoom and pointing hands, as in the main window.
+                .appPreferences()
                 .modifier(OutOfSightMotion())
                 .environment(\.gatewayOnline, model.isOnline)
                 .navigationTitle(Text("\(contact.name)'s Computer"))

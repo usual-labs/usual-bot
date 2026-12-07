@@ -8,6 +8,9 @@ struct ConversationViewport: Equatable {
 
     var end: CGFloat { max(contentHeight - height, 0) }
     var isNearEnd: Bool { offset >= end - 40 }
+    /// Less than a quarter of a page below: too little for a way back to be worth covering the
+    /// end of the conversation (a card's buttons) with.
+    var isWithinReachOfEnd: Bool { offset >= end - height / 4 }
     var isUsable: Bool {
         height > 0 && height.isFinite && contentHeight >= 0 && contentHeight.isFinite && offset.isFinite
     }
@@ -64,7 +67,7 @@ struct ConversationScrollState {
     /// Away from the newest message, so a button offers the way back.
     var isAwayFromEnd: Bool {
         guard !followsEnd, let viewport else { return false }
-        return !viewport.isNearEnd
+        return !viewport.isWithinReachOfEnd
     }
 
     var chrome: ConversationChrome {
