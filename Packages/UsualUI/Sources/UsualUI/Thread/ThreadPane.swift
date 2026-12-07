@@ -255,6 +255,7 @@ struct ThreadPane: View {
         let note = linkStatus.note(catchingUp: thread?.isCatchingUp ?? false)
         if let toggleProfile {
             NamePill(contact: contact, members: members, note: note, action: toggleProfile)
+                .help("\(contact.name)'s Profile (⌘I)")
                 .accessibilityHint(Text("Shows routines and details"))
         } else {
             NamePill(contact: contact, members: members, note: note)
@@ -319,7 +320,7 @@ struct ThreadPane: View {
                     showsComputer = true
                 #endif
             }
-            .help(working ? "\(contact.name) is using its computer" : "\(contact.name)'s computer")
+            .help(working ? "\(contact.name) is using its computer" : "\(contact.name)'s Computer")
             .accessibilityLabel(Text("\(contact.name)'s Computer"))
         }
     }
@@ -336,7 +337,7 @@ struct ThreadPane: View {
                     showsBrowser = true
                 #endif
             }
-            .help(working ? "\(contact.name) is browsing" : "\(contact.name)'s browser")
+            .help(working ? "\(contact.name) is browsing" : "\(contact.name)'s Browser")
             .accessibilityLabel(Text("\(contact.name)'s Browser"))
         }
     }

@@ -132,6 +132,12 @@ public final class RoomThread {
         self.name = name
     }
 
+    /// Names members as the sidebar names their Bots, by profile.
+    func useNames(_ names: [String: String]) {
+        // Only on a change: a mutating call notifies even when it changes nothing (see `sync`).
+        if names != state.agentNames { state.useNames(names) }
+    }
+
     // MARK: - Reading
 
     /// Reads new events and the room's status. Safe to call often; overlapping calls are skipped.

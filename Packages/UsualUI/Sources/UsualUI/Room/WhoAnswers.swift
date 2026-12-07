@@ -68,6 +68,7 @@ struct WhoAnswersSection: View {
             Picker("Who answers", selection: $routing) {
                 ForEach(modes, id: \.self) { Text($0.title).tag($0) }
             }
+            .clickable()
             if routing == .lead {
                 if members.isEmpty {
                     Text("Pick the Bots first, then the one that leads.")
@@ -80,6 +81,7 @@ struct WhoAnswersSection: View {
                     ) {
                         ForEach(members) { Text($0.name).tag(Optional($0.id)) }
                     }
+                    .clickable()
                 }
             }
         } footer: {
@@ -145,6 +147,8 @@ struct RoomSettingsSheet: View {
                             .textInputTint()
                             .scaledFont(size: 14)
                             .scrollContentBackground(.hidden)
+                            // The Mac drew a full-height knob in the empty box, with nothing to scroll.
+                            .scrollIndicators(draft.notes.isEmpty ? .never : .automatic)
                             .zoomedFrame(minHeight: 96)
                             .accessibilityLabel(Text("Notes"))
                     } header: {

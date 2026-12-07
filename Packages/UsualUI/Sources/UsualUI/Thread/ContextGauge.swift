@@ -129,21 +129,25 @@ struct ThinkingControl: View {
                     .accessibilityLabel(Text("Make Default for \(agentName)"))
                 }
             }
-            Slider(value: index, in: 0...Double(Self.levels.count - 1), step: 1) {
-                Text("Thinking")
-            } minimumValueLabel: {
+            // The ends beside the slider rather than as its value labels, which the Mac draws at
+            // their own size whatever the zoom.
+            HStack(spacing: 6) {
                 Text("Off").zoomedFont(.caption).foregroundStyle(Theme.secondaryInk)
-            } maximumValueLabel: {
+                    .accessibilityHidden(true)
+                Slider(value: index, in: 0...Double(Self.levels.count - 1), step: 1) {
+                    Text("Thinking")
+                } onEditingChanged: { editing in
+                    isDragging = editing
+                    if !editing { commit() }
+                }
+                .opacity(model.reasoning == nil && draft == nil ? 0.6 : 1)
+                .labelsHidden()
+                .controlSize(.small)
+                .help("How hard the Bot thinks in this chat")
+                .accessibilityValue(Text(ModelControls.levelName(model.reasoning)))
                 Text("Ultra").zoomedFont(.caption).foregroundStyle(Theme.secondaryInk)
-            } onEditingChanged: { editing in
-                isDragging = editing
-                if !editing { commit() }
+                    .accessibilityHidden(true)
             }
-            .opacity(model.reasoning == nil && draft == nil ? 0.6 : 1)
-            .labelsHidden()
-            .controlSize(.small)
-            .help("How hard the Bot thinks in this chat")
-            .accessibilityValue(Text(ModelControls.levelName(model.reasoning)))
         }
     }
 

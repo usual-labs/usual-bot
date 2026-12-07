@@ -3,6 +3,10 @@
 <plist version="1.0">
 <dict>
 	<!-- Keys Xcode can't generate from INFOPLIST_KEY_* build settings. -->
+	<!-- The Mac menu bar's app menu and Force Quit show this, not the display name: from PRODUCT_NAME
+	     it read "UsualBot" beside "About Usual Bot" and "Quit Usual Bot". -->
+	<key>CFBundleName</key>
+	<string>Usual Bot</string>
 	<!-- Dictation in the message box. In this file, not Shared.xcconfig: Xcode doesn't generate
 	     NSSpeechRecognitionUsageDescription for macOS, and macOS stops an app that asks without it. -->
 	<key>UTExportedTypeDeclarations</key>

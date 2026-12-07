@@ -297,9 +297,17 @@ struct MessageBox: View {
                 .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
                 .onTapGesture { focused = true }
             #endif
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: cornerRadius))
+            .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
         }
     }
+
+    /// On the Mac tinted with the window's colour: plain, the words scrolled under the box read on
+    /// beside the placeholder as if typed, and at the header's 40% they still did.
+    #if os(macOS)
+        private static let glass = Glass.regular.tint(Theme.window.opacity(0.65))
+    #else
+        private static let glass = Glass.regular
+    #endif
 
     /// The text the menus read. On iPhone a hardware Return can add its newline before the field
     /// submits; the menu ignores it so that Return still picks the highlighted row.
@@ -464,7 +472,9 @@ struct MessageBox: View {
             #if os(iOS)
                 RoundButton(systemImage: "stop.fill", label: stopLabel, action: stop)
             #else
-                RoundButton(systemImage: "stop.fill", label: stopLabel, prominent: false, action: stop)
+                RoundButton(
+                    systemImage: "stop.fill", label: stopLabel, help: String(localized: "\(stopLabel) (⌘.)"),
+                    prominent: false, action: stop)
             #endif
         } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
             // In a chat, the call button holds the spot Send takes over once there's something to send.
@@ -479,10 +489,10 @@ struct MessageBox: View {
                 if queue != nil {
                     RoundButton(
                         systemImage: "text.line.last.and.arrowtriangle.forward",
-                        label: String(localized: "Queue"), prominent: queuesOnly
+                        label: String(localized: "Queue"),
+                        help: String(localized: "Send when this reply ends (⌥Return)"), prominent: queuesOnly
                     ) { submit(queueing: true) }
                     .disabled(!canSubmit)
-                    .help(Text("Send when this reply ends (⌥Return)"))
                     .accessibilityHint(Text("Sends your message when this reply ends"))
                 }
                 if !queuesOnly {
@@ -625,6 +635,7 @@ struct MessageBox: View {
 private struct RoundButton: View {
     let systemImage: String
     let label: String
+    var help: String?
     var prominent = true
     let action: () -> Void
 
@@ -634,5 +645,6 @@ private struct RoundButton: View {
         }
         .composerGlass(prominent: prominent)
         .accessibilityLabel(Text(label))
+        .help(Text(help ?? label))
     }
 }

@@ -156,7 +156,8 @@ struct Composer: View {
     }
 
     private var placeholder: String {
-        if !thread.isAttached { return String(localized: "Reconnecting…") }
+        // The word the gateway's capsule, the chat's header and the profile use meanwhile.
+        if !thread.isAttached { return String(localized: "Connecting…") }
         if thread.questionTheBoxAnswers != nil { return String(localized: "Answer \(agentName)") }
         if thread.state.isRunning { return String(localized: "Steer \(agentName) while it works") }
         return String(localized: "Ask \(agentName)")

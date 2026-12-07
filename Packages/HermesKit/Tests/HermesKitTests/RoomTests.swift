@@ -127,6 +127,56 @@ struct RoomStateTests {
             ])
     }
 
+    /// The sidebar's names, as the room's messages are headed, and not the gateway's or the profile's.
+    @Test func noticesNameBotsAsTheSidebarDoes() throws {
+        var room = try state()
+        room.useNames(["writer": "UX Writer", "scout": "Field Scout"])
+        room.apply(
+            [
+                event(
+                    1, "message.member", actor: member("m-scout"),
+                    payload: ["member_id": "m-scout", "text": "Hi, @writer!"]),
+                event(2, "turn.failed", actor: gateway, payload: ["member_id": "m-writer"]),
+                event(3, "turn.cancelled", actor: gateway, payload: ["member_id": "m-scout"]),
+                event(4, "turn.deferred", actor: gateway, payload: ["member_id": "m-writer"]),
+            ].compactMap(RoomEvent.init))
+        #expect(
+            room.items.map(\.content) == [
+                .member(id: "m-scout", text: "Hi, @writer!"), .notice("Field Scout handed off to UX Writer"),
+                .notice("UX Writer couldn't answer"), .notice("Field Scout stopped"),
+                .notice("UX Writer\u{2019}s turn was put off"),
+            ])
+        #expect(room.name("m-writer") == "UX Writer")
+    }
+
+    @Test func aBotRenamedLaterIsRenamedInWhatTheRoomShows() throws {
+        var room = try state()
+        room.apply(
+            [
+                event(
+                    1, "message.member", actor: member("m-scout"),
+                    payload: ["member_id": "m-scout", "text": "@writer over to you"]),
+                event(2, "message.user", actor: user, payload: ["text": "Thanks", "thread_id": "t"]),
+            ].compactMap(RoomEvent.init))
+        room.addNotice("Your message didn't send")
+        let before = room.items
+
+        room.useNames(["writer": "Quill"])
+        #expect(
+            room.items.map(\.content) == [
+                .member(id: "m-scout", text: "@writer over to you"), .notice("Scout handed off to Quill"),
+                .user("Thanks"), .notice("Your message didn't send"),
+            ])
+        // The same rows, so a NEW line or a search jump still finds its message.
+        #expect(room.items.map(\.id) == before.map(\.id))
+        #expect(room.items.map(\.date) == before.map(\.date))
+        #expect(room.cursor == 2)
+
+        room.apply(
+            [event(3, "turn.failed", actor: gateway, payload: ["member_id": "m-writer"])].compactMap(RoomEvent.init))
+        #expect(room.items.last?.content == .notice("Quill couldn't answer"))
+    }
+
     @Test func mentionsFollowTheGatewayRule() throws {
         let room = try state()
         #expect(RoomState.mentions(in: "Hi @writer, cc @Scout and @nobody.") == ["writer", "Scout", "nobody."])
@@ -514,6 +564,22 @@ struct RoomListRaceTests {
         #expect(await list.value == nil)
         #expect(model.contacts.first?.name == "Launch")
         #expect(model.room(for: contact)?.name == "Launch")
+    }
+
+    @Test func roomsNameMembersAsTheSidebarDoesAndFollowARename() async throws {
+        let (model, _, contact) = try await signedIn()
+        let writer = Contact(id: "writer", name: "UX Writer", details: AgentDetails(profile: "writer"))
+        let scout = Contact(id: "scout", name: "Field Scout", details: AgentDetails(profile: "scout"))
+        model.contacts = [writer, contact]
+        model.hiddenBots = [scout]
+        let room = try #require(model.room(for: contact))
+        #expect(room.state.name("m-writer") == "UX Writer")
+        // Hidden Bots still answer in rooms.
+        #expect(room.state.name("m-scout") == "Field Scout")
+
+        // As Rename or the next roster read leaves it.
+        model.contacts[0].name = "Quill"
+        #expect(room.state.name("m-writer") == "Quill")
     }
 
     @Test func aFailedDeleteKeepsTheRoom() async throws {

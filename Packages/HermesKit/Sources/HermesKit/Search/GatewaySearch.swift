@@ -35,7 +35,10 @@ struct GatewaySearchResult: Decodable, Equatable, Sendable {
         guard !parsed.text.isEmpty else { return nil }
         // Hermes's LIKE fallback marks nothing; show the query's words instead.
         let matches = parsed.matches.isEmpty ? query.snippet(of: parsed.text).matches : parsed.matches
-        let words = MessageSearch.fold(parsed.text).split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        // The loaded message is searched without its links' addresses (`MessageSearch.plain`),
+        // whole or left open by the cut.
+        let words = MessageSearch.fold(parsed.text.replacing(/\]\([^)\s]*\)?/, with: "]"))
+            .split { !$0.isLetter && !$0.isNumber }.map(String.init)
         let shown = Self.leadingUpTo(matches.first?.lowerBound, in: parsed.text, matches: matches)
         return MessageHit(
             contactID: contactID, itemID: nil, author: author, date: nil, snippet: shown.text, matches: shown.matches,

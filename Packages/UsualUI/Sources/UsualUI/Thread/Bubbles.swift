@@ -23,8 +23,11 @@ struct UpToWidth: Layout {
 struct AgentBubble<Content: View>: View {
     var joinsAbove = false
     var joinsBelow = false
+    /// The message's item when search just jumped to it, to outline the bubble.
+    var found: Int? = nil
     @ViewBuilder let content: Content
     @Zoomed private var maximum = Theme.bubbleWidth
+    @Environment(\.bubblesOnGlass) private var onGlass
 
     var body: some View {
         UpToWidth(maximum: maximum) {
@@ -32,10 +35,16 @@ struct AgentBubble<Content: View>: View {
                 .padding(.horizontal, Theme.bubblePadding)
                 .padding(.vertical, 9)
                 .background(
-                    Theme.bubble,
+                    // On the ⌥Space panel's glass the bubble's grey is the glass's own, so a reply
+                    // read as bare text: a fill there, as the panel's field has.
+                    onGlass ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Theme.bubble),
                     in: UnevenRoundedRectangle(
                         topLeadingRadius: joinsAbove ? 6 : 18, bottomLeadingRadius: joinsBelow ? 6 : 18,
-                        bottomTrailingRadius: 18, topTrailingRadius: 18))
+                        bottomTrailingRadius: 18, topTrailingRadius: 18)
+                )
+                .background {
+                    if let found { FoundHighlight(item: found, cornerRadius: 24) }
+                }
         }
         .padding(.trailing, Theme.agentSideRoom)
     }
@@ -168,4 +177,9 @@ struct WorkingWords: View {
     var body: some View {
         Text(text).scaledFont(size: 13).lineLimit(1, accessibility: 3).foregroundStyle(Theme.secondaryInk)
     }
+}
+
+extension EnvironmentValues {
+    /// The conversation sits on glass (the ⌥Space panel) rather than on the chat's pane.
+    @Entry var bubblesOnGlass = false
 }

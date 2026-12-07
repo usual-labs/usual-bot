@@ -131,7 +131,10 @@ struct MessageRow<Content: View>: View {
                 .background { Color.clear.contentShape(Rectangle()) }
                 .contextMenu { if let actions { menu(actions) } }
                 .padding(isMine ? .leading : .trailing, slot)
-                .overlay(alignment: isMine ? .leading : .trailing) { barSlot }
+                // Level with the message's middle, not with its reactions' too.
+                .overlay(
+                    alignment: Alignment(horizontal: isMine ? .leading : .trailing, vertical: .messageMiddle)
+                ) { barSlot }
                 // Near the message shows the bar: its slot, hidden bar and all, and a margin on
                 // the other side. Not above or below, where it would reach the next message and
                 // show two bars at once.
@@ -178,6 +181,7 @@ struct MessageRow<Content: View>: View {
         VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
             content
                 .environment(\.quoteSelection, actions.map { QuoteSelection(actions: $0, item: item) })
+                .alignmentGuide(.messageMiddle) { $0[VerticalAlignment.center] }
             if isReading { stopReadingPill.padding(.leading, bubbleInset) }
             if !item.reactions.isEmpty { reactionPills }
         }
@@ -246,19 +250,28 @@ struct MessageRow<Content: View>: View {
 
     // MARK: Reactions under the message
 
-    /// System capsules; yours in the chat's colour, as your messages are.
+    /// Capsules on the reply bubble's grey, so they show on any background; yours ringed in the
+    /// chat's colour, as your messages are. A tinted `.bordered` capsule was a faint wash of the
+    /// tint, which all but vanished on the dark window.
     private var reactionPills: some View {
         HStack(spacing: 4) {
             ForEach(Array(item.reactions.enumerated()), id: \.offset) { _, reaction in
                 Button {
                     actions?.react(reaction.emoji, item)
                 } label: {
-                    Text(reaction.emoji).scaledFont(size: 14)
+                    Text(reaction.emoji)
+                        .scaledFont(size: 14)
+                        .padding(.horizontal, 8)
+                        .zoomedFrame(height: 24)
+                        .background(Theme.bubble, in: Capsule())
+                        .overlay {
+                            if !reaction.byAgent {
+                                Capsule().strokeBorder(chatContact?.accent ?? Theme.ink, lineWidth: 1.5)
+                            }
+                        }
+                        .contentShape(Capsule())
                 }
-                .buttonStyle(.clickable(.bordered))
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
-                .tint(reaction.byAgent ? Theme.ink : chatContact?.accent ?? Theme.ink)
+                .buttonStyle(.clickable)
                 .disabled(actions.map { !$0.canReact(item) } ?? true)
                 .tip(reaction.byAgent ? String(localized: "From \(agentName)") : String(localized: "Your reaction"))
                 .accessibilityLabel(
@@ -587,4 +600,14 @@ private struct ReactionPicker: View {
         .buttonStyle(.clickable(.borderless))
         .accessibilityLabel(Text("React \(emoji)"))
     }
+}
+
+extension VerticalAlignment {
+    private enum MessageMiddle: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+    }
+
+    /// The middle of a message itself, leaving out the reactions and Stop Reading under it: where
+    /// the Mac's hover bar lines up.
+    static let messageMiddle = VerticalAlignment(MessageMiddle.self)
 }

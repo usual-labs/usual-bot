@@ -38,6 +38,9 @@ public final class RoutineList {
         case unavailable
     }
 
+    /// The clock new routines keep. Tests set another.
+    @ObservationIgnored var deviceTimeZone: TimeZone = .current
+
     private let backend: any RoutineBackend
     private var refreshing = false
     private var loadingTemplates = false
@@ -92,7 +95,7 @@ public final class RoutineList {
     /// Creates a routine. Throws with the gateway's reason, such as a schedule it can't read.
     @discardableResult
     public func create(_ draft: RoutineDraft) async throws -> Routine? {
-        let created = try await backend.create(draft.createBody(profile: profile))
+        let created = try await backend.create(draft.createBody(profile: profile, timeZone: deviceTimeZone))
         if let created { routines.append(created) }
         await refresh()
         return created.flatMap { new in routines.first { $0.id == new.id } } ?? created
@@ -121,7 +124,15 @@ public final class RoutineList {
     ) async throws -> TemplateRoutine {
         let job = try await backend.create(
             template: template.key, values: template.filled(values, delivery: delivery, profile: profile))
-        guard let created = Routine(job: job) else { throw GatewayError.invalidResponse }
+        guard var created = Routine(job: job) else { throw GatewayError.invalidResponse }
+        // Instantiate takes only the template's fields, so the time asked is the gateway's clock
+        // until the job is pinned to this device's. A gateway that refuses keeps its own, and the
+        // routine says which.
+        if let zone = RoutineDraft.pin(deviceTimeZone), created.timeZone?.identifier != zone,
+            let pinned = try? await backend.update(id: created.id, ["timezone": .string(zone)])
+        {
+            created = pinned
+        }
         routines.append(created)
         var missing: [TemplateRoutine.MissingSkill] = []
         // Against no skills, every skill it uses is missing: ask for the agent's only if it uses any.
@@ -179,7 +190,20 @@ public final class RoutineList {
 
     /// The routine's latest runs, newest first.
     public func runs(of routine: Routine) async throws -> [RoutineRun] {
-        try await backend.runs(id: routine.id)
+        let runs = try await backend.runs(id: routine.id)
+        return Self.explain(runs, by: routines.first { $0.id == routine.id } ?? routine)
+    }
+
+    /// A run's row doesn't say that it failed or never started, or why; the job says so of its last
+    /// run. That's the newest row, unless it started after the job was last marked (it's running).
+    static func explain(_ runs: [RoutineRun], by routine: Routine) -> [RoutineRun] {
+        guard let newest = runs.first, !newest.isScriptOnly, newest.status != .running,
+            routine.lastRunFailed || routine.lastRunBlocked, let lastRun = routine.lastRun, newest.started <= lastRun
+        else { return runs }
+        let explained = RoutineRun(
+            id: newest.id, started: newest.started, status: routine.lastRunBlocked ? .didNotRun : .failed,
+            preview: newest.preview, reason: routine.lastError)
+        return [explained] + runs.dropFirst()
     }
 
     /// What an agent run said, as a chat shows it. Script-only runs have only their preview.
@@ -197,6 +221,12 @@ public final class RoutineList {
     }
 
     private static func outcome(of routine: Routine) -> RunOutcome {
+        if routine.lastRunBlocked {
+            let reason = routine.lastError.map { String(localized: "It didn't run: \($0)") }
+            return RunOutcome(
+                succeeded: false,
+                message: reason ?? String(localized: "It didn't run. Hermes stopped it before it started."))
+        }
         if routine.lastRunFailed {
             let reason = routine.lastError.map { String(localized: "It failed: \($0)") }
             return RunOutcome(succeeded: false, message: reason ?? String(localized: "It failed."))
@@ -228,7 +258,8 @@ extension Routine {
         Routine(
             id: id, name: name, schedule: schedule, isOn: isOn, isFinished: isFinished, nextRun: isOn ? nextRun : nil,
             lastRun: lastRun, lastRunFailed: lastRunFailed, prompt: prompt, deliver: deliver,
-            scheduleText: scheduleText, lastError: lastError, worksWithoutPrompt: worksWithoutPrompt)
+            scheduleText: scheduleText, lastError: lastError, worksWithoutPrompt: worksWithoutPrompt,
+            deliveryError: deliveryError, lastRunBlocked: lastRunBlocked, timeZone: timeZone)
     }
 }
 

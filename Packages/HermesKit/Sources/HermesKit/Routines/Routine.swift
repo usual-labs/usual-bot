@@ -27,12 +27,18 @@ public struct Routine: Identifiable, Equatable, Sendable {
     /// Why the last run's result couldn't be posted where it goes, in the gateway's words. The run
     /// itself may have worked.
     public let deliveryError: String?
+    /// The last run never started: Hermes's check before a run found something missing, such as a
+    /// skill that isn't set up. `lastError` says what.
+    public let lastRunBlocked: Bool
+    /// The clock its schedule keeps: the zone the job is pinned to, or else the gateway's, read
+    /// from the offset of its next or last run. `nil` when neither says.
+    public let timeZone: TimeZone?
 
     public init(
         id: String, name: String, schedule: String, isOn: Bool, isFinished: Bool = false, nextRun: Date? = nil,
         lastRun: Date? = nil, lastRunFailed: Bool = false, prompt: String = "", deliver: String = "local",
         scheduleText: String? = nil, lastError: String? = nil, worksWithoutPrompt: Bool = false,
-        deliveryError: String? = nil
+        deliveryError: String? = nil, lastRunBlocked: Bool = false, timeZone: TimeZone? = nil
     ) {
         self.id = id
         self.name = name
@@ -48,6 +54,15 @@ public struct Routine: Identifiable, Equatable, Sendable {
         self.lastError = lastError
         self.worksWithoutPrompt = worksWithoutPrompt
         self.deliveryError = deliveryError
+        self.lastRunBlocked = lastRunBlocked
+        self.timeZone = timeZone
+    }
+
+    /// The clock its times are on when that isn't `device`'s, to name beside them.
+    public func otherClock(from device: TimeZone = .current) -> TimeZone? {
+        guard let timeZone, timeZone.identifier != device.identifier else { return nil }
+        let at = nextRun ?? lastRun ?? .now
+        return timeZone.secondsFromGMT(for: at) == device.secondsFromGMT(for: at) ? nil : timeZone
     }
 
     /// Reads one job from `/api/cron/jobs`. Returns `nil` for anything without an ID.
@@ -65,7 +80,11 @@ public struct Routine: Identifiable, Equatable, Sendable {
             if case .array(let skills) = job["skills"] { return !skills.isEmpty }
             return job["skill"]?.stringValue?.nonBlank != nil
         }()
-        let failed = ["error", "failed"].contains(job["last_status"]?.stringValue ?? "") || state == "error"
+        let status = job["last_status"]?.stringValue ?? ""
+        // Hermes's check before a run refused to start it (`scheduler_preflight.py`): not a failed
+        // run, and not a finished one either.
+        let blocked = status == "blocked_config"
+        let failed = !blocked && (["error", "failed"].contains(status) || state == "error")
         self.init(
             id: id,
             name: job["name"]?.stringValue?.nonBlank ?? job["prompt"]?.stringValue?.nonBlank ?? id,
@@ -78,9 +97,36 @@ public struct Routine: Identifiable, Equatable, Sendable {
             prompt: job["prompt"]?.stringValue ?? "",
             deliver: Self.deliverText(job["deliver"]),
             scheduleText: editable,
-            lastError: failed ? job["last_error"]?.stringValue?.nonBlank : nil,
+            lastError: failed || blocked ? job["last_error"]?.stringValue.map(Self.withoutMarker)?.nonBlank : nil,
             worksWithoutPrompt: hasSkills || job["script"]?.stringValue?.nonBlank != nil,
-            deliveryError: job["last_delivery_error"]?.stringValue?.nonBlank)
+            deliveryError: job["last_delivery_error"]?.stringValue?.nonBlank, lastRunBlocked: blocked,
+            timeZone: Self.clock(of: job))
+    }
+
+    /// A blocked run's error leads with the marker Hermes files it under: `[blocked_config] …`,
+    /// or `[blocked_config:silent] …` once it has said so.
+    private static func withoutMarker(_ error: String) -> String {
+        error.replacing(/^\[blocked_config[^\]]*\]\s*/, with: "")
+    }
+
+    /// The zone a job is pinned to (`timezone`, Hermes 0.22.6 on), or else the gateway's offset,
+    /// which its next or last run carries: Hermes writes both in the clock the job keeps.
+    private static func clock(of job: JSONValue) -> TimeZone? {
+        if let name = job["timezone"]?.stringValue?.nonBlank, let zone = TimeZone(identifier: name) { return zone }
+        for key in ["next_run_at", "last_run_at"] {
+            if let text = job[key]?.stringValue, let zone = offset(text) { return zone }
+        }
+        return nil
+    }
+
+    /// The zone of an ISO 8601 time's offset: `Z`, `+01:00`, `-0530`.
+    private static func offset(_ text: String) -> TimeZone? {
+        if text.hasSuffix("Z") { return TimeZone(secondsFromGMT: 0) }
+        guard let match = text.firstMatch(of: /([+-])(\d{2}):?(\d{2})$/), let hours = Int(match.2),
+            let minutes = Int(match.3)
+        else { return nil }
+        let seconds = (hours * 3600 + minutes * 60) * (match.1 == "-" ? -1 : 1)
+        return TimeZone(secondsFromGMT: seconds)
     }
 
     /// Python's `isoformat()`: an offset is always present here, microseconds sometimes.
@@ -181,11 +227,19 @@ public struct RoutineDraft: Equatable, Sendable {
     }
 
     /// The body for `POST /api/cron/jobs`. A blank name lets the gateway name it from the prompt.
-    func createBody(profile: String) -> JSONValue {
-        [
+    /// The job keeps `timeZone`'s clock, so a time picked here means the same time on the gateway.
+    func createBody(profile: String, timeZone: TimeZone = .current) -> JSONValue {
+        var body: [String: JSONValue] = [
             "name": .string(name.trimmed), "prompt": .string(prompt.trimmed), "schedule": .string(schedule.trimmed),
             "deliver": .string(delivery.value(profile: profile)),
         ]
+        if let zone = Self.pin(timeZone) { body["timezone"] = .string(zone) }
+        return .object(body)
+    }
+
+    /// The name Hermes takes for `zone`: an IANA key. A bare offset ("GMT+0100") isn't one.
+    static func pin(_ zone: TimeZone) -> String? {
+        zone.identifier.wholeMatch(of: /GMT[+-]\d+/) == nil ? zone.identifier : nil
     }
 
     /// The `updates` for `PUT /api/cron/jobs/{id}`: only what changed, so an unchanged schedule

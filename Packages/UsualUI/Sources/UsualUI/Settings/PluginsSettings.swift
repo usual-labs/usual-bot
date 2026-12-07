@@ -7,6 +7,8 @@ import SwiftUI
 /// request typed in its box for you to send. The app itself changes nothing on the gateway.
 struct PluginsSettings: View {
     let model: AppModel
+    /// Goes up each time the sheet's Check Again is pressed, which looks again.
+    var checks = 0
     /// Opens `bot`'s chat with `message` in its box, unsent.
     let ask: (Contact, String) -> Void
 
@@ -18,18 +20,15 @@ struct PluginsSettings: View {
             PluginSetup(model: model, bots: bots, ask: ask)
             BrowserSetup(model: model, bots: bots, ask: ask)
             ComputerSetup(model: model, bots: bots)
-            Section {
-                Button("Check Again") { Task { await refresh(bots) } }
-                    .clickable()
-            } footer: {
-                Text(
-                    "Ask a Bot opens its chat with the request typed in, for you to read and send. It runs the commands with its own terminal, so pick a Bot that runs on the gateway’s computer, not in a Docker or SSH sandbox."
-                )
-            }
-            .task(id: bots.map(\.id)) { await refresh(bots) }
+                .task(id: Check(bots: bots.map(\.id), count: checks)) { await refresh(bots) }
         } else {
-            Section { Text("You’re not connected to a gateway. Sign in from the main window.") }
+            Section { Text("You're not connected to a gateway. Sign in from the main window.") }
         }
+    }
+
+    private struct Check: Equatable {
+        let bots: [Contact.ID]
+        let count: Int
     }
 
     private func refresh(_ bots: [Contact]) async {
@@ -60,6 +59,7 @@ private struct PluginSetup: View {
     @State private var needsRestart = false
 
     private var push: PushSettings { model.push }
+    private var hasOldPlugin: Bool { bots.contains { model.browser(for: $0).usesOldPlugin } }
 
     var body: some View {
         Section {
@@ -81,7 +81,7 @@ private struct PluginSetup: View {
                         Button(push.needsUpdate ? "Update" : "Install") { install() }
                     } message: {
                         Text(
-                            "Hermes downloads it from Usual Bot’s GitHub and installs it into each of your Bots. Hermes checks plugins first and marks this one “caution”: it reads your browser’s version, and its notifications mention sudo when a Bot asks for the password. Choosing \(push.needsUpdate ? "Update" : "Install") accepts that."
+                            "Hermes downloads it from Usual Bot's GitHub and installs it into each of your Bots. Hermes checks plugins first and marks this one “caution”: it reads your browser's version, and its notifications mention sudo when a Bot asks for the password. Choosing \(push.needsUpdate ? "Update" : "Install") accepts that."
                         )
                     }
                 if let problem {
@@ -99,7 +99,7 @@ private struct PluginSetup: View {
             Text("Usual Bot Plugin")
         } footer: {
             Text(
-                "Tells your devices when a Bot replies, messages you or needs you, even with Usual Bot closed; lets you watch a Bot’s browser; and tells Bots in your Usual Bot chats that they’re talking through Usual Bot. It does nothing for your other apps’ chats. Each device turns notifications on under Settings › Notifications."
+                "Tells your devices when a Bot replies, messages you or needs you, even with Usual Bot closed; lets you watch a Bot's browser; and tells Bots in your Usual Bot chats that they're talking through Usual Bot. It does nothing for your other apps' chats. Each device turns notifications on under Settings › Notifications."
             )
         }
     }
@@ -110,7 +110,9 @@ private struct PluginSetup: View {
         case .ready where push.needsUpdate:
             Text("Update available").foregroundStyle(Theme.needsYouInk)
         case .ready: Text("Installed")
-        case .notInstalled: Text("Not installed").foregroundStyle(Theme.needsYouInk)
+        case .notInstalled:
+            // An older `usual-browser` still serves the browser view, so it's not nothing.
+            Text(hasOldPlugin ? "Older version installed" : "Not installed").foregroundStyle(Theme.needsYouInk)
         case .failed(let message): Text(message).foregroundStyle(Theme.danger)
         }
     }
@@ -139,29 +141,28 @@ private struct BrowserSetup: View {
         let browsers = bots.map { model.browser(for: $0) }
         let plugin = Self.hasPlugin(browsers.map(\.hasPlugin))
         Section {
-            // The rows stay the same while the plugin check runs: swapping a lone spinner row for
-            // the Bot rows makes the Mac's grouped Form drop the last row out of the section.
-            if plugin == false {
-                Text("Needs the Usual Bot plugin, above.").foregroundStyle(Theme.secondaryInk)
-            } else {
-                ForEach(bots) { bot in
-                    row(bot, pluginKnown: plugin == true)
-                }
+            // The same rows whatever the plugin check says: swapping rows in and out (a lone
+            // spinner, or a note in place of the Bots) made the Mac's grouped Form drop rows out of
+            // the section's card.
+            ForEach(bots) { bot in
+                row(bot, plugin: plugin)
             }
         } header: {
-            Text("Bot’s Browser")
+            Text("Bot's Browser")
         } footer: {
             Text(
-                "Lets you watch a Bot browse with a copy of your own browser profile, signed in where you are, in a browser with no window on the gateway. A Bot shows Ready once it browses with your real profile and its browser runs headless. Set Up turns that on for a Bot: it gets your signed-in browser, so only do it for Bots you trust with it."
+                "Lets you watch a Bot browse with a copy of your own browser profile, signed in where you are, in a browser with no window on the gateway. A Bot shows Ready once it browses with your real profile and its browser runs headless. Set Up turns that on for a Bot: it gets your signed-in browser, so only do it for Bots you trust with it. Ask a Bot opens its chat with the request typed in, for you to read and send. It runs the commands with its own terminal, so pick a Bot that runs on the gateway's computer, not in a Docker or SSH sandbox."
             )
         }
     }
 
-    private func row(_ bot: Contact, pluginKnown: Bool) -> some View {
+    private func row(_ bot: Contact, plugin: Bool?) -> some View {
         let browser = model.browser(for: bot)
         return LabeledContent(bot.name) {
-            if !pluginKnown {
+            if plugin == nil {
                 ProgressView().controlSize(.small)
+            } else if plugin == false {
+                Text("Needs the plugin").foregroundStyle(.secondary)
             } else if browser.isAvailable {
                 Text("Ready")
             } else {
@@ -201,19 +202,15 @@ private struct ComputerSetup: View {
                 }
             }
         } header: {
-            Text("Bot’s Computer")
+            Text("Bot's Computer")
         } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(
-                    "A Linux desktop Hermes runs for a Bot, which you can watch and take over. Hermes gives a Bot one when the gateway runs on Linux with the desktop packages installed, or when the Bot’s terminal runs in a Docker or SSH sandbox whose image has them. Set it up in Hermes."
-                )
-                Link("How a Bot’s computer works", destination: URL(string: Self.guide)!)
-            }
+            // One `Text`, link and all: a stack here lost the footer's small grey type on the Mac
+            // and drew it in the card.
+            Text(
+                "A Linux desktop Hermes runs for a Bot, which you can watch and take over. Hermes gives a Bot one when the gateway runs on Linux with the desktop packages installed, or when the Bot's terminal runs in a Docker or SSH sandbox whose image has them. Set it up in Hermes. [How a Bot's computer works](https://github.com/usual-labs/usual-bot/blob/main/docs/guides/user-guide.md#a-bots-computer)"
+            )
         }
     }
-
-    private static let guide =
-        "https://github.com/usual-labs/usual-bot/blob/main/docs/guides/user-guide.md#a-bots-computer"
 
     private static func describe(_ status: DisplayStatus) -> String {
         if !status.supported { return String(localized: "Not on this gateway") }

@@ -37,19 +37,22 @@ extension BotEditing {
             rooms: { model.rooms(including: $0) })
     }
 
-    /// The same, with `gone` told once a Bot is out of the sidebar: hidden or deleted.
-    func afterRemoving(_ gone: @escaping (Contact) -> Void) -> BotEditing {
+    /// The same, for a Bot leaving the sidebar, hidden or deleted: `leaving` is asked while it's
+    /// still listed, and what it returns runs once it's gone.
+    func afterRemoving(_ leaving: @escaping (Contact) -> () -> Void) -> BotEditing {
         let (hide, delete) = (hide, delete)
         return BotEditing(
             unavailable: unavailable, takenNames: takenNames, create: create, rename: rename, setPicture: setPicture,
             removePicture: removePicture,
             hide: { contact in
+                let gone = leaving(contact)
                 try await hide(contact)
-                gone(contact)
+                gone()
             },
             delete: { contact in
+                let gone = leaving(contact)
                 try await delete(contact)
-                gone(contact)
+                gone()
             }, canDelete: canDelete, rooms: rooms)
     }
 }

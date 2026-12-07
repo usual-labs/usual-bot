@@ -49,6 +49,28 @@ struct ChatOrderTests {
         #expect(ChatOrder.step(from: nil, by: 1, in: []) == nil)
     }
 
+    @Test func aChatThatGoesIsFollowedByTheOneBelowElseAbove() {
+        let ids = ["forge", "atlas", "ops"]
+        #expect(ChatOrder.neighbour(of: "forge", in: ids) == "atlas")
+        #expect(ChatOrder.neighbour(of: "atlas", in: ids) == "ops")
+        // The last opens the one above; the only one leaves nothing open.
+        #expect(ChatOrder.neighbour(of: "ops", in: ids) == "atlas")
+        #expect(ChatOrder.neighbour(of: "ops", in: ["ops"]) == nil)
+        // Not shown, as in a folded section: nothing to go by.
+        #expect(ChatOrder.neighbour(of: "hidden", in: ids) == nil)
+    }
+
+    @Test func hidingTheOpenChatOpensTheNextEvenOnceTheListHasLetGo() throws {
+        let ids = ["forge", "ledger", "room:crew"]
+        let departure = try #require(ChatOrder.Departure("ledger", open: "ledger", in: ids))
+        #expect(departure.settle("ledger") == "room:crew")
+        // The list lets go of a row that's gone before the hiding finishes.
+        #expect(departure.settle(nil) == "room:crew")
+        // A chat picked while it went stays open.
+        #expect(departure.settle("forge") == "forge")
+        #expect(ChatOrder.Departure("ledger", open: "forge", in: ids) == nil)
+    }
+
     @Test func commandAndANumberOpenTheFirstNineShownChats() {
         let ids = ChatOrder.shown(blocks, isFolded: { $0 == "back" }).map(\.id)
         #expect(ChatOrder.numbered(ids) == ["forge": 1, "atlas": 2, "room:crew": 3])

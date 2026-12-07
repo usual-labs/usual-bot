@@ -42,10 +42,14 @@ public final class AppModel {
     @ObservationIgnored var rosterWait: Task<Void, Never>?
     @ObservationIgnored var lastRosterRead: ContinuousClock.Instant?
     /// The agents and rooms the gateway reports, in its own terms. Show `sidebarContacts` instead.
-    public internal(set) var contacts: [Contact] = []
+    public internal(set) var contacts: [Contact] = [] {
+        didSet { nameRoomMembers() }
+    }
     /// Bots hidden from the sidebar, here or in the official app. They still work, and still reply
     /// in rooms; Settings lists them to show again.
-    public internal(set) var hiddenBots: [Contact] = []
+    public internal(set) var hiddenBots: [Contact] = [] {
+        didSet { nameRoomMembers() }
+    }
     /// The chat on screen, if any. Its replies don't count as unread.
     public var visibleContactID: Contact.ID? {
         didSet {
@@ -131,7 +135,9 @@ public final class AppModel {
     /// Where Bots renamed on the gateway (`hermes profile rename`) went, old ID to new, so whatever
     /// still holds an old ID can follow it (`currentID(for:)`).
     @ObservationIgnored var renamedAgents: [Contact.ID: Contact.ID] = [:]
-    @ObservationIgnored var rooms: [Contact.ID: RoomThread] = [:]
+    @ObservationIgnored var rooms: [Contact.ID: RoomThread] = [:] {
+        didSet { nameRoomMembers() }
+    }
     /// Agents' computers, once a chat asked about one.
     @ObservationIgnored var screens: [Contact.ID: BotScreen] = [:]
     /// Agents' browsers (`usual-bot` plugin), once a chat asked about one.

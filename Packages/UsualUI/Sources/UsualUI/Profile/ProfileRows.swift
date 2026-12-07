@@ -12,15 +12,6 @@ extension Contact.Activity {
     }
 }
 
-#if os(iOS)
-    extension Theme {
-        /// A grey page with lighter cards, like Settings, for the phone's room panel.
-        static let groupedPage = Color(light: 0xF2F2F2, dark: 0x1F1F1F)
-        static let groupedCard = Color(light: 0xFFFFFF, dark: 0x2A2A2A)
-        static let groupedBorder = Color(light: 0xE6E6E6, dark: 0x363636)
-    }
-#endif
-
 /// The profile's pages as rows, one each, with what's in it at a glance: on iPhone each pushes its
 /// page, as in Settings; in the Mac panel each opens it in place, with a way back. Rows replaced the
 /// Mac's five tabs (November 2026), which no longer fit the panel's narrowest width.
@@ -75,7 +66,12 @@ struct ProfileRows<Destination: View>: View {
             #if os(iOS)
                 ProfileRowLabel(title: tab.title, systemName: phoneIcon(tab).symbol, color: phoneIcon(tab).color)
             #else
-                Label(tab.title, systemImage: icon(tab))
+                // In a column of one width, so the names line up whatever each symbol's width.
+                Label {
+                    Text(tab.title)
+                } icon: {
+                    Image(systemName: icon(tab)).zoomedFrame(width: 20)
+                }
             #endif
         }
     }
@@ -88,7 +84,7 @@ struct ProfileRows<Destination: View>: View {
             case .skills: ("book.closed.fill", .blue)
             case .apps: ("square.grid.2x2.fill", .green)
             case .vault: ("key.fill", .gray)
-            case .machine: ("desktopcomputer", .teal)
+            case .machine: ("server.rack", .teal)
             }
         }
     #endif
@@ -99,7 +95,8 @@ struct ProfileRows<Destination: View>: View {
         case .skills: "book.closed"
         case .apps: "square.grid.2x2"
         case .vault: "key"
-        case .machine: "desktopcomputer"
+        // An outline like the others: the computer symbols draw a filled screen.
+        case .machine: "server.rack"
         }
     }
 
@@ -111,17 +108,22 @@ struct ProfileRows<Destination: View>: View {
             return Self.switchedOn(routines.routines.filter(\.isOn).count, of: routines.routines.count)
         case .skills:
             guard skills.phase == .ready else { return nil }
-            return skills.skills.filter(\.enabled).count.formatted()
+            return Self.count(skills.skills.filter(\.enabled).count)
         case .apps:
             guard apps.phase == .ready else { return nil }
             return Self.switchedOn(apps.servers.filter(\.enabled).count, of: apps.servers.count)
         case .vault:
             guard vault.phase == .ready else { return nil }
-            return vault.items.count.formatted()
+            return Self.count(vault.items.count)
         case .machine:
             // What it's doing is already under its name.
             return nil
         }
+    }
+
+    /// None rather than 0, as Routines and Apps say it.
+    private static func count(_ count: Int) -> String {
+        count == 0 ? String(localized: "None") : count.formatted()
     }
 
     /// "0 on" reads as a fault; say whether there are none at all, or all are off.

@@ -80,14 +80,27 @@ struct RoutineDetail: View {
 
     @ViewBuilder private func facts(_ routine: Routine) -> some View {
         Group {
-            fact("When", RoutineSchedule.plainWords(routine.schedule) + statusSuffix(routine))
+            fact("When", RoutineStatus.schedule(of: routine) + statusSuffix(routine))
             if let prompt = routine.prompt.nonEmpty {
                 fact("What to do", prompt)
             } else if routine.worksWithoutPrompt {
                 fact("What to do", String(localized: "Runs a script or skills set up in Hermes."))
             }
             fact("Results", RoutineDescriptions.results(routine, profile: list.profile, agentName: agentName))
-            if routine.lastRunFailed {
+            if routine.lastRunBlocked {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Last run didn't start")
+                        .scaledFont(size: 12, weight: .semibold)
+                    if let error = routine.lastError {
+                        Text(error).scaledFont(size: 13).textSelection(.enabled)
+                    }
+                    Text("Nothing ran, so nothing was charged. Fix it in Hermes and it tries again at the next run.")
+                        .scaledFont(size: 12.5)
+                }
+                .foregroundStyle(Theme.danger)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+            } else if routine.lastRunFailed {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Last run failed")
                         .scaledFont(size: 12, weight: .semibold)
@@ -245,7 +258,7 @@ private struct RunRow: View {
                     Text(run.started.formatted(date: .abbreviated, time: .shortened))
                         .scaledFont(size: 14)
                         .foregroundStyle(Theme.ink)
-                    if let preview = run.preview {
+                    if let preview = run.preview ?? run.reason {
                         Text(RoutineDescriptions.inline(preview))
                             .scaledFont(size: 12.5)
                             .foregroundStyle(Theme.secondaryInk)
@@ -255,7 +268,7 @@ private struct RunRow: View {
                 Spacer(minLength: 8)
                 Text(RoutineDescriptions.status(run.status))
                     .scaledFont(size: 12.5, weight: .medium)
-                    .foregroundStyle(run.status == .failed ? Theme.danger : Theme.secondaryInk)
+                    .foregroundStyle(RoutineDescriptions.wentWrong(run.status) ? Theme.danger : Theme.secondaryInk)
                 Image(systemName: "chevron.right")
                     .scaledFont(size: 11, weight: .semibold)
                     .foregroundStyle(Theme.secondaryInk)
@@ -295,7 +308,12 @@ enum RoutineDescriptions {
         case .finished: String(localized: "Finished")
         case .incomplete: String(localized: "Stopped early")
         case .failed: String(localized: "Failed")
+        case .didNotRun: String(localized: "Didn't run")
         }
+    }
+
+    static func wentWrong(_ status: RoutineRun.Status) -> Bool {
+        status == .failed || status == .didNotRun
     }
 }
 

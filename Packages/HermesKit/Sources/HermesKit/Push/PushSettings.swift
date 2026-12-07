@@ -206,7 +206,7 @@ public final class PushSettings {
         case notRegistered
 
         public var errorDescription: String? {
-            String(localized: "This device hasn’t signed up for notifications yet.")
+            String(localized: "This device hasn't signed up for notifications yet.")
         }
     }
 

@@ -135,14 +135,21 @@ private struct RoutineRow: View {
 /// "Weekdays at 8:00 AM · next tomorrow", with a failed last run in red and its reason after.
 enum RoutineStatus {
     static func text(for routine: Routine, isRunning: Bool, now: Date = .now) -> Text {
-        let schedule = Text(RoutineSchedule.plainWords(routine.schedule)).foregroundStyle(Theme.secondaryInk)
+        let schedule = Text(schedule(of: routine)).foregroundStyle(Theme.secondaryInk)
         let dot = Text(" · ").foregroundStyle(Theme.secondaryInk)
         if isRunning { return Text("\(schedule)\(dot)\(Text("Running now…").foregroundStyle(Theme.ink))") }
         let status = status(for: routine, now: now)
         guard !status.isEmpty else { return schedule }
-        let styled = Text(status).foregroundStyle(routine.lastRunFailed ? Theme.danger : Theme.secondaryInk)
+        let wentWrong = routine.lastRunFailed || routine.lastRunBlocked
+        let styled = Text(status).foregroundStyle(wentWrong ? Theme.danger : Theme.secondaryInk)
         guard !routine.schedule.isEmpty else { return styled }
         return Text("\(schedule)\(dot)\(styled)")
+    }
+
+    /// The schedule in words, its times named with their clock when that isn't this device's: a
+    /// job set up elsewhere runs on the gateway's.
+    static func schedule(of routine: Routine, device: TimeZone = .current) -> String {
+        RoutineSchedule.plainWords(routine.schedule, clock: routine.otherClock(from: device))
     }
 
     /// `failure`: whether a failed last run is part of it, as in the list. The detail says it apart.
@@ -151,6 +158,11 @@ enum RoutineStatus {
         if !routine.isOn { return String(localized: "Paused") }
         let next = routine.nextRun.map {
             String(localized: "next \($0.formatted(.relative(presentation: .named, unitsStyle: .wide)))")
+        }
+        if failure, routine.lastRunBlocked {
+            let blocked = routine.lastError.map { String(localized: "Last run didn't start: \($0)") }
+            return [blocked ?? String(localized: "Last run didn't start"), next].compactMap { $0 }.joined(
+                separator: " · ")
         }
         if failure, routine.lastRunFailed {
             let failed = routine.lastError.map { String(localized: "Last run failed: \($0)") }

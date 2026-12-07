@@ -285,6 +285,20 @@ struct ConversationScrollTests {
         #expect(!state.isAwayFromEnd)
     }
 
+    /// A chat opened at its first unread message a little above the end showed the arrow over the
+    /// last card's buttons, with nothing much below to go back to.
+    @Test func theWayBackWaitsUntilAQuarterOfAPageIsBelow() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_150))
+        _ = state.scrollingByHand(false)
+        #expect(!state.followsEnd)
+        #expect(!state.isAwayFromEnd)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_100))
+        #expect(state.isAwayFromEnd)
+    }
+
     @Test func thePillCountsMessagesFromOthersThatCameWhileYouReadAbove() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))

@@ -171,6 +171,28 @@ struct BotCommandTests {
         #expect(step.state == .failed)
     }
 
+    @Test func aResultSentAsAStringOfJSONReadsAsItsFields() {
+        // An interrupted command's result came as a string holding the JSON, and the drawer
+        // printed it raw under the output.
+        var state = ThreadState()
+        state.apply(GatewayEvent(type: "message.start", sessionID: "s", seq: nil, payload: [:]))
+        state.apply(
+            GatewayEvent(
+                type: "tool.start", sessionID: "s", seq: nil,
+                payload: ["tool_id": "t1", "name": "terminal", "args": ["command": "seq 1 100"]]))
+        state.apply(
+            GatewayEvent(
+                type: "tool.complete", sessionID: "s", seq: nil,
+                payload: [
+                    "tool_id": "t1",
+                    "result": .string(#"{"output": "1\n2\n[Command interrupted]", "exit_code": 130, "error": null}"#),
+                ]))
+        let step = try! #require(state.commands.first?.step)
+        #expect(step.output == "1\n2\n[Command interrupted]")
+        #expect(step.exitCode == 130)
+        #expect(step.state == .failed)
+    }
+
     @Test func otherToolsAreNotCommands() {
         var state = ThreadState()
         state.apply(GatewayEvent(type: "message.start", sessionID: "s", seq: nil, payload: [:]))

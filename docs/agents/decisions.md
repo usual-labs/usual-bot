@@ -360,7 +360,17 @@ read at Hermes `2bd378ed1b`.
 
 - A room message is text to its members, so `/` offers members' skills and no commands: commands run
   on one agent's own chat.
-- Room members follow their agent's default model (`follow_profile_config`).
+- Room members follow their agent's default model (`follow_profile_config`). A profile with no
+  model of its own (a Bot made with the gateway's default) runs on the one Hermes falls back to
+  (`_resolve_model`), and the roster's `model` is null, so the room's panel shows what
+  `model.options` resolves for that profile, read for the plan-limit warning anyway. Source
+  finding; not run against a gateway.
+- **Members go by their Bot's sidebar name.** Hermes seats a member under its profile, often with
+  no `display_name`, so the room's own name for it was the profile ID title-cased ("Ux Test Bot"
+  beside messages headed "UX Bot Renamed"). `AppModel` hands rooms the sidebar's names
+  (`RoomState.useNames`), and a room builds what it shows again from its log when one changes,
+  since its notices are text. A Bot's own words keep the `@handle` it wrote: that's what you type to
+  reach it.
 - Rooms have no attachments on either dialect: `groups.send` takes text only here.
 - **No live activity in rooms.** Members run on hidden sessions, so no tool or helper events reach a
   client; rooms keep "X is replying…" from `driver_status.member_activity`.
@@ -751,7 +761,7 @@ read at Hermes `2bd378ed1b`.
   wiped, so the bytes stay in process memory until they're overwritten.
 - **Plain http means off this device and outside Tailscale** (`GatewayAddress.isUnencrypted`). A
   `100.64.0.0/10` address doesn't prove Tailscale, but a warning on every send to a normal tailnet
-  gateway teaches people to click through it. Secrets warn and the button says Send Unencrypted;
+  gateway teaches people to click through it. Secrets warn and the button says Send unencrypted;
   sending stays possible, as such a gateway already carries the sign-in and chats that way. Vault
   secrets need Send it anyway ticked for each send, and the model enforces that, not only the view.
 
@@ -791,6 +801,21 @@ read at Hermes `2bd378ed1b`.
   `/api/skills` says which are missing or off. Hermes skips a skill it can't load and runs anyway
   (`_load_cron_skill_parts`), so the routine stays, with a note saying how to fix it. Templates
   declare no tools or connected apps; their prompts tell the agent what to do without them.
+- **A skill that's installed but not set up stops the run, and the app says so only after one.**
+  Hermes's pre-run check (`_preflight_check_skills`) refuses a job whose skill `skill_view` calls
+  `setup_needed`, stores `last_status: blocked_config` with the reason behind a
+  `[blocked_config]` marker, and posts one notice. `/api/skills` has no readiness, so New Routine
+  can't warn. Run Now, the list and the detail read the job's status ("didn't run", the reason
+  without its marker); Past Runs takes it for the newest run (`RoutineList.explain`), since run rows
+  carry no outcome.
+- **Routines keep the device's clock.** A cron's hour is the clock of the job's `timezone` (Hermes
+  0.22.6 on), else the profile's (`hermes_time`). New routines send the device's IANA zone; a
+  template's, which instantiate can't take, gets it in a `PUT` right after. Pinning beats
+  converting the hour into the gateway's zone: DST and days that cross midnight stay right. Edits
+  keep a routine's clock. No route names the gateway's zone, so an unpinned job's clock is read
+  from the offset of its `next_run_at`; times on a clock that isn't the device's are named ("8:00
+  AM UTC"). Both read from Hermes 0.23.6's source; the zone pin and a refused run aren't yet run
+  against a gateway with the app.
 
 ## Vault
 

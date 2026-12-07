@@ -29,6 +29,16 @@ public struct RoomState: Equatable, Sendable {
     /// When the event being applied happened. Set only while applying it, so equal logs give
     /// equal states.
     private var eventDate: Date?
+    /// What the sidebar calls each Bot, by profile (`useNames`).
+    public private(set) var agentNames: [String: String] = [:]
+    /// What the items were built from, in order, to build them again under new names. A room's
+    /// log is read whole anyway, so this costs about as much again.
+    private var history: [Entry] = []
+
+    private enum Entry: Equatable, Sendable {
+        case event(RoomEvent)
+        case notice(String, Date)
+    }
 
     init(members: [RoomMember]) {
         self.members = members
@@ -41,9 +51,32 @@ public struct RoomState: Equatable, Sendable {
     /// Applies events after `cursor`, in order; anything at or before it was applied already.
     mutating func apply(_ events: [RoomEvent]) {
         for event in events.sorted(by: { $0.seq < $1.seq }) where event.seq > cursor {
+            history.append(.event(event))
             apply(event)
             cursor = event.seq
         }
+    }
+
+    /// Names members as the sidebar names their Bots, by profile. Notices are text, so what's
+    /// shown is built again from the log: a Bot renamed later reads the same in them as on its
+    /// messages. The rows keep their IDs and dates.
+    mutating func useNames(_ names: [String: String]) {
+        guard names != agentNames else { return }
+        var renamed = RoomState(members: members)
+        renamed.agentNames = names
+        for entry in history {
+            switch entry {
+            case .event(let event):
+                renamed.apply(event)
+                renamed.cursor = event.seq
+            case .notice(let text, let date):
+                renamed.append(.notice(text), at: date)
+            }
+        }
+        renamed.history = history
+        // As the room's status last reported them; the log's own changes were replayed above.
+        renamed.members = members
+        self = renamed
     }
 
     private mutating func apply(_ event: RoomEvent) {
@@ -208,9 +241,10 @@ public struct RoomState: Equatable, Sendable {
         return changed.notes != settings.notes ? String(localized: "The room's notes changed") : nil
     }
 
-    /// The name a member shows. Agents use their sidebar name, resolved by the view.
+    /// The name a member shows: its Bot's sidebar name where it's on this gateway, else the room's.
     public func name(_ memberID: String) -> String {
         guard let member = member(memberID) else { return memberID }
+        if let profile = member.profile, let name = agentNames[profile] { return name }
         return member.displayName ?? Contact.friendlyName(forProfile: member.profile ?? member.handle)
     }
 
@@ -230,15 +264,17 @@ public struct RoomState: Equatable, Sendable {
     }
 
     mutating func addNotice(_ text: String) {
-        append(.notice(text))
+        let date = Date.now
+        append(.notice(text), at: date)
+        history.append(.notice(text, date))
     }
 
     mutating func replaceMembers(_ members: [RoomMember]) {
         self.members = members
     }
 
-    private mutating func append(_ content: TranscriptItem.Content) {
-        items.append(TranscriptItem(id: nextID, content: content, date: eventDate ?? .now))
+    private mutating func append(_ content: TranscriptItem.Content, at date: Date? = nil) {
+        items.append(TranscriptItem(id: nextID, content: content, date: date ?? eventDate ?? .now))
         nextID += 1
     }
 }

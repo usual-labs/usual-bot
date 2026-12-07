@@ -230,19 +230,19 @@
             if let newBot {
                 list.append(
                     Entry(
-                        id: "new-bot", title: String(localized: "New Bot"), detail: "",
+                        id: "new-bot", title: String(localized: "New Bot…"), detail: "",
                         look: .icon("person.crop.circle.badge.plus"), run: newBot))
             }
             if canCreateRoom {
                 list.append(
                     Entry(
-                        id: "new-room", title: String(localized: "New Room"), detail: "", look: .icon("plus"),
+                        id: "new-room", title: String(localized: "New Room…"), detail: "", look: .icon("person.2"),
                         run: newRoom)
                 )
             }
             list.append(
                 Entry(
-                    id: "settings", title: String(localized: "Settings"), detail: "", look: .icon("gearshape"),
+                    id: "settings", title: String(localized: "Settings…"), detail: "", look: .icon("gearshape"),
                     run: settings))
             list.append(theme("system", String(localized: "Theme: System"), icon: "circle.lefthalf.filled"))
             list.append(theme("light", String(localized: "Theme: Light"), icon: "sun.max"))

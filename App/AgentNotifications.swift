@@ -157,7 +157,7 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         case .taskFinished:
             content.title = String(localized: "\(contact.name) finished a background task")
         case .goalEnded:
-            content.title = String(localized: "\(contact.name)’s goal ended")
+            content.title = String(localized: "\(contact.name)'s goal ended")
         }
         if defaults.object(forKey: AppPreferences.notificationPreviewsKey) as? Bool != false {
             content.subtitle = alert.subtitle ?? ""

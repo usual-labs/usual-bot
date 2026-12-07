@@ -170,6 +170,7 @@ struct UsualBotApp: App {
     #if os(macOS)
         private var rootView: some View {
             RootView(model: model, presenter: presenter)
+                .environment(\.quickMessageShortcut, quickPanel.keyboardShortcut.label)
         }
     #else
         private var rootView: some View {

@@ -144,6 +144,8 @@ listed in it until you unpin it.
   memory, vault, keys and apps, from every app. You type its name to confirm. Rooms it was in keep
   it listed, but it can't answer there; delete a room to be rid of it. The default Bot can't be
   deleted.
+- After you hide or delete the Bot whose chat is open, the Mac opens the next chat in the sidebar
+  (the one below, or above if it was last); iPhone goes back to the list.
 
 These need the gateway: offline, they're greyed out and say why.
 
@@ -273,11 +275,12 @@ sending also puts the keyboard away; tap the message box to write again.
   (**…** beside it or a right-click on the Mac, a long-press on iPhone, or its VoiceOver actions), or
   on the chat in the sidebar (right-click on the Mac, touch and hold on iPhone). The chat shows a
   dot until you open it again; it stays marked while it's on screen, and coming back to the window
-  or the app doesn't count as opening it. **Mark as Read** in the sidebar's menu clears it, and any
-  unread count. Hermes keeps the mark, so it's unread on your other devices and in the Hermes
-  desktop app too, and their Mark as Unread shows here. Opening the chat on the device where you
-  marked it goes back to that message; the others open at the end, as Hermes keeps no message.
-  Rooms have no read state in Hermes, so they don't offer it.
+  or the app doesn't count as opening it, but picking it again in the sidebar does. **Mark as
+  Read** in the sidebar's menu clears it, and any unread count. Hermes keeps the mark, so it's
+  unread on your other devices and in the Hermes desktop app too, and their Mark as Unread shows
+  here. Opening the chat on the device where you marked it goes back to that message; the others
+  open at the end, as Hermes keeps no message. Rooms have no read state in Hermes, so they don't
+  offer it.
 - **The NEW line.** Open a chat or room with replies you haven't read and a blue **NEW** line
   sits above the first of them, or above the message you marked unread from. It stays put while
   you read, and coming back to the window or the app moves it only if more replies came meanwhile.
@@ -360,7 +363,7 @@ shows; the Bot never sees it, and Usual Bot keeps no copy. A skill asks when it 
 haven't set. With [Usual Bot's plugin](../../Integrations/usual-bot/README.md) on your gateway, a
 Bot can also ask whenever you tell it about a key, so you never paste one into the chat.
 If your gateway uses plain `http` away from this device and outside Tailscale, others on your
-network could read what you send, so the card warns you and the button says **Send Unencrypted**.
+network could read what you send, so the card warns you and the button says **Send unencrypted**.
 
 Bots can sign in to sites for you without seeing your passwords. Open a Bot's profile and pick
 **Vault** to see what's saved for it (labels, usernames and sites, never the secrets), add a
@@ -428,7 +431,9 @@ Bot's name above the chat):
 - **Thinking** sets how hard the model reasons, from Off to Ultra (for models that can). On the
   Mac it's a slider, and the pin beside the level makes it the Bot's default. On iPhone it's a
   menu, with **Make Default for <Bot>** under the levels.
-- **Context** shows how full the conversation's context window is, with the chat's totals.
+- **Context** shows how full the conversation's context window is, with the chat's totals. After
+  the gateway restarts, Hermes doesn't know it again until the Bot's next reply, so it shows the
+  last figure this device saw.
   **Compress** summarises older messages to free space; it stands out once the context is 70%
   full, and waits while the Bot is replying. A note in the chat says what it did. On iPhone, tap
   **Context** to see the numbers and **Compress Chat**.
@@ -586,11 +591,13 @@ like "Forge, Atlas & Scribe".
   next one. The panel shows them.
 - Each reply shows who wrote it. Bots can hand work to each other, shown as small lines in the
   conversation.
-- Type `/` for the members' skills. ⌘I (or the room's name) shows its members; on iPhone, so does
-  flicking the room to the left.
+- Type `/` for the members' skills. ⌘I (or the room's name) shows its members and the model each
+  answers with; on iPhone, so does flicking the room to the left. Click a member there (tap it on
+  iPhone) to open its own chat.
 - To rename or delete a room, use **Rename Room…** or **Delete Room…** at the bottom of its panel,
   or right-click it in the sidebar (touch and hold on iPhone). Deleting stops any Bot still
-  answering and removes the room and its messages for good; the Bots and their own chats stay.
+  answering and removes the room and its messages for good; the Bots and their own chats stay. On
+  the Mac the next chat in the sidebar opens in its place.
 - A message that doesn't send goes back in the message box, ahead of anything you typed since, so
   you can send it again.
 - If a reply stops partway, say because the gateway restarted, the room shows the needs-you dot and a
@@ -613,18 +620,22 @@ the Bot's two soonest routines with their switches. A row opens its page; on the
 button (or Esc, or ⌘[) returns to the profile.
 
 - **Routines** are the Bot's scheduled jobs. Each shows when it runs, whether it's on, and why the
-  last run failed if it did. The switch pauses or resumes one.
+  last run failed or didn't start if it did. The switch pauses or resumes one. Times are this
+  device's; a routine set up elsewhere may keep the gateway's clock, and then its times name that
+  clock, like "8:00 AM UTC".
   - **New Routine** (the **+** beside Scheduled) asks for a name, what to do, when, and where results go. **When** offers every
     day, weekdays, every week, every month, every hour and every 15 minutes, or **Custom** for text
     like "every 2h", "every monday 9am", "0 9 * * 1-5" or "in 30m". If the gateway can't read it,
-    it says which forms it accepts.
+    it says which forms it accepts. The routine keeps this device's clock, so 8:00 AM is your
+    8:00 AM wherever the gateway is.
   - **Templates:** New Routine also lists the gateway's templates, such as a morning briefing or a
     price watch, each with a line about it. Pick one, answer its few questions and choose where
     results go; it shows when it will run. Hermes writes the instructions from your answers, and
     the new routine opens so you can read them and **Edit** anything. If it uses a skill the Bot
     doesn't have, or one that's turned off, it says so: add the skill in Hermes or turn it on under
-    **Skills**, or the routine runs without it. An older gateway without templates goes straight to
-    the blank form.
+    **Skills**, or the routine runs without it. A skill that's there but not set up yet (missing a
+    key, say) stops each run before it starts; the routine then says it didn't run, and why. An
+    older gateway without templates goes straight to the blank form.
   - **Results:** **Post in this chat** sends each result to the Bot here, and it replies, which
     uses a turn. The result shows in the chat as a message under "From the routine" and its name,
     with Show All under a long one; your notification comes from the Bot's reply. Turn off
@@ -633,8 +644,8 @@ button (or Esc, or ⌘[) returns to the profile.
     chooses not to reply, the result itself counts as unread. **Keep in past runs only** posts nothing. A routine set up to send elsewhere, such
     as Telegram, keeps going there unless you change it.
   - Open a routine to **Edit** it, **Run Now**, **Delete** it, or read its **Past Runs**. Run Now can
-    take a few minutes; you can close the sheet and keep going, and the routine shows when it's done.
-    Running a paused routine turns it back on. A past run opens to what the Bot said; a run that
+    take a few minutes; you can close the sheet and keep going, and the routine shows when it's done,
+    or that Hermes stopped it before it started and why. Running a paused routine turns it back on. A past run opens to what the Bot said; a run that
     only ran a script shows the start of what it printed.
   - You can still ask the Bot in the chat, for example "every Monday at 9, check our dependencies".
 - **Skills** lists what the Bot can do, with switches to turn skills on and off.
@@ -742,13 +753,13 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   the window bigger or smaller, from 80% to 150%: text, pictures, the sidebar, the message column
   and the side panels. **View › Zoom In** (⌘+), **Zoom Out** (⌘−) and **Actual Size** (⌘0) do the
   same, and the quick message panel and sheets follow it. Switches, pop-up menus and the toolbar's
-  buttons, which the Mac draws itself, keep their size. Choose whether replies show as
-  they're written or each message appears once it's finished. **Hidden Bots** lists the Bots
+  buttons, which the Mac draws itself, keep their size. **Hidden Bots** lists the Bots
   you've hidden, with **Show** to put each back in the sidebar. On Mac, choose Return or ⌘Return to send messages, and whether to launch at login.
 - **Quick Message (Mac):** in General, click the keyboard shortcut and press a new combination
   including Control, Option or Command. Esc cancels. A shortcut macOS refuses leaves your previous
   choice in place. **Disable Shortcut** keeps Quick Message available from the menu bar;
-  **Restore Default** tries ⌥Space, then ⌃⌥Space if needed. The menu bar shows the active shortcut.
+  **Restore Default** tries ⌥Space, then ⌃⌥Space if needed, such as when macOS uses ⌥Space to switch
+  input sources. The menu bar and Help ▸ Keyboard Shortcuts show the active shortcut.
   Quick Message itself always uses Return to send and ⌘Return to open the full chat.
 - **Notifications:** choose what alerts you: messages and replies, a Bot needing you, and
   background tasks finishing, plus sounds and previews. A preview shows a reply's words without its

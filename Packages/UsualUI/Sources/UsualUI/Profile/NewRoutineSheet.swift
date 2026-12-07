@@ -81,7 +81,7 @@ struct NewRoutineSheet: View {
                     }
                     ForEach(list.templates) { template in
                         ChoiceRow(
-                            icon: Self.icon(template.category), title: Text(verbatim: template.title),
+                            icon: Self.icon(for: template), title: Text(verbatim: template.title),
                             summary: template.summary
                         ) { page = .template(template) }
                     }
@@ -94,8 +94,32 @@ struct NewRoutineSheet: View {
         .task { await list.loadTemplates() }
     }
 
+    /// Each of Hermes's templates its own, since a category's ("daily") covers a morning briefing
+    /// and an evening wind-down alike. Templates a plugin brings get their category's.
+    static func icon(for template: RoutineTemplate) -> String {
+        switch template.key {
+        case "morning-brief": "sunrise"
+        case "important-mail": "envelope.badge"
+        case "weekly-review": "checklist"
+        case "workday-start": "briefcase"
+        case "custom-reminder": "bell"
+        case "evening-winddown": "moon.stars"
+        case "news-digest": "newspaper"
+        case "bill-renewal-watch": "creditcard"
+        case "price-watch": "tag"
+        case "competitor-watch": "binoculars"
+        case "habit-checkin": "checkmark.circle"
+        case "hydration-move": "drop"
+        case "meal-plan": "fork.knife"
+        case "learn-daily": "book"
+        case "gratitude-journal": "heart.text.square"
+        case "on-this-day": "clock.arrow.circlepath"
+        default: icon(category: template.category)
+        }
+    }
+
     /// Hermes's categories; plugins may bring others.
-    private static func icon(_ category: String) -> String {
+    private static func icon(category: String) -> String {
         switch category {
         case "daily": "sun.max"
         case "weekly": "calendar"

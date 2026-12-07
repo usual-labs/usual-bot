@@ -64,6 +64,7 @@ public struct QuickMessageView: View {
                 }
             }
             .zoomedFrame(width: 640)
+            .environment(\.bubblesOnGlass, true)
             // Liquid Glass over whatever's behind the panel, as Spotlight floats.
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
             Spacer(minLength: 0)
@@ -197,7 +198,7 @@ public struct QuickMessageView: View {
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: 18) {
-                KeyHint(key: "⇥", label: String(localized: "Next contact"))
+                KeyHint(key: "⇥", label: String(localized: "Next chat"))
                 KeyHint(key: "↵", label: String(localized: "Send"))
                 KeyHint(key: "⌘↵", label: String(localized: "Open chat"))
                 Spacer()
@@ -480,6 +481,8 @@ private struct RecipientButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.clickable)
+        // The name under the picture is cut short past 64 pt.
+        .help(contact.name)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

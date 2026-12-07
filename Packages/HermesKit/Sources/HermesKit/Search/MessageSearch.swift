@@ -96,8 +96,9 @@ public struct MessageSearch: Sendable {
 
     // MARK: - Text
 
-    /// What a reader sees of a message, on one line: no attachment, `MEDIA:` or quoted lines, and
-    /// no Markdown marks. Searching this keeps the snippet showing what matched.
+    /// What a reader sees of a message, on one line: no attachment, `MEDIA:` or quoted lines, no
+    /// Markdown marks, links by their words and a table's cells between dots. Searching this keeps
+    /// the snippet showing what matched.
     static func plain(_ text: String) -> String {
         var lines = AttachmentRef.split(text).text.split(whereSeparator: \.isNewline).map(String.init)
         // A reply's quote is another message, which has its own hit.
@@ -109,6 +110,16 @@ public struct MessageSearch: Sendable {
             for mark in ["#", ">", "- ", "* ", "+ "] {
                 while line.hasPrefix(mark) { line = String(line.dropFirst(mark.count)) }
                 line = line.trimmingCharacters(in: .whitespaces)
+            }
+            if line.hasPrefix("|") {
+                let cells = line.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                // The line under a table's header.
+                if cells.allSatisfy({ $0.allSatisfy { "-:".contains($0) } }) { return nil }
+                line = cells.joined(separator: " · ")
+            }
+            if line.contains("](") {
+                line = line.replacing(/\[([^\]]*)\]\([^)\s]*\)/) { String($0.output.1) }
             }
             for mark in ["**", "__", "~~", "`"] { line = line.replacingOccurrences(of: mark, with: "") }
             return line.isEmpty ? nil : line

@@ -321,7 +321,7 @@ public struct SettingsView: View {
                 SignOutNote()
             }
         } else {
-            Section { Text("You’re not connected to a gateway. Sign in from the main window.") }
+            Section { Text("You're not connected to a gateway. Sign in from the main window.") }
         }
     }
 
@@ -416,7 +416,7 @@ private struct GeneralSettings: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Preview").font(.caption).foregroundStyle(.secondary)
                     MarkdownView(
-                        "Here’s a reply with **bold text**, a [link](https://github.com/usual-labs/usual-bot), and `code`."
+                        "Here's a reply with **bold text**, a [link](https://github.com/usual-labs/usual-bot), and `code`."
                     )
                 }
                 .padding(.vertical, 8)
@@ -445,11 +445,11 @@ private struct GeneralSettings: View {
         } footer: {
             #if os(macOS)
                 Text(
-                    "With replies not shown as they’re written, each message appears once it’s finished. With tools hidden, chats show only messages, Bots talking to each other and routine results. With routine results not in full, each one is a line you click to read. Shift-Return always adds a new line. Quick Message uses Return to send and ⌘Return to open the full chat."
+                    "With tools hidden, chats show only messages, Bots talking to each other and routine results. With routine results not in full, each one is a line you click to read. Shift-Return always adds a new line. Quick Message uses Return to send and ⌘Return to open the full chat."
                 )
             #else
                 Text(
-                    "With replies not shown as they’re written, each message appears once it’s finished. With tools hidden, chats show only messages, Bots talking to each other and routine results. With routine results not in full, each one is a line you click to read."
+                    "With tools hidden, chats show only messages, Bots talking to each other and routine results. With routine results not in full, each one is a line you tap to read."
                 )
             #endif
         }

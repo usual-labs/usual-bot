@@ -22,13 +22,15 @@ struct VaultSecureField: View {
 
 /// A plain field to go with it, for what isn't secret on screen: a label, a site, an email.
 struct VaultTextField: View {
-    let title: LocalizedStringKey
+    /// Plain words, not Markdown: as a `LocalizedStringKey` the Site field's example address came
+    /// out as a blue link in white text, reading as filled in.
+    let title: String.LocalizationValue
     @Binding var text: String
     /// Web addresses and usernames: no capitals or corrections.
     var isLiteral = false
 
     var body: some View {
-        TextField(title, text: $text, prompt: Text(title))
+        TextField(String(localized: title), text: $text, prompt: Text(verbatim: String(localized: title)))
             .autocorrectionDisabled(isLiteral)
             #if os(iOS)
                 .textInputAutocapitalization(isLiteral ? .never : .sentences)

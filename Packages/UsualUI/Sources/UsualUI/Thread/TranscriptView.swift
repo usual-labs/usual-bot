@@ -388,23 +388,24 @@ struct ItemView: View, Equatable {
             // Sending the edit removes what follows the message being edited.
             .opacity(editingFrom.map { item.id > $0 } == true ? 0.4 : 1)
             .animation(.easeOut(duration: 0.15), value: editingFrom)
-            // Behind the row, not over it: a reply runs the column's full width.
+            // Behind the row, not over it. A message is outlined round its bubble instead: a box
+            // the column's width left a short one sitting at one end.
             .background {
-                if highlighted == item.id {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(Theme.foundFill)
-                        .strokeBorder(Theme.foundBorder, lineWidth: 2)
-                        #if os(macOS)
-                            .background { JumpMarker(item: item.id) }
-                        #endif
-                        .padding(-6)
-                        .transition(.opacity)
-                }
+                if highlighted == item.id, !hasBubble { FoundHighlight(item: item.id, cornerRadius: 14) }
             }
             .onChange(of: highlighted == item.id, initial: true) { _, found in
                 if found { TranscriptAnnouncement.post(TranscriptAnnouncement.found(item)) }
             }
     }
+
+    private var hasBubble: Bool {
+        switch item.content {
+        case .user, .assistant, .member: true
+        default: false
+        }
+    }
+
+    private var found: Int? { highlighted == item.id ? item.id : nil }
 
     @ViewBuilder private var content: some View {
         switch item.content {
@@ -414,12 +415,15 @@ struct ItemView: View, Equatable {
                 author: String(localized: "You"), agentName: agentName, isMine: true
             ) {
                 UserBubbleContent(text: text)
+                    .background {
+                        if highlighted == item.id { FoundHighlight(item: item.id, cornerRadius: 24) }
+                    }
             }
         case .assistant(let text):
             MessageRow(
                 item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true
             ) {
-                AgentBubble(joinsAbove: joinsAbove, joinsBelow: joinsBelow) { MarkdownView(text) }
+                AgentBubble(joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found) { MarkdownView(text) }
                     .environment(\.spokenTexts, spokenTexts)
             }
             .joined(joinsAbove)
@@ -436,7 +440,7 @@ struct ItemView: View, Equatable {
                         Text(author?.name ?? id)
                             .scaledFont(size: 12.5, weight: .semibold)
                             .foregroundStyle(Theme.secondaryInk)
-                        AgentBubble {
+                        AgentBubble(found: found) {
                             MarkdownView(text)
                                 // Files a member names live in its own profile.
                                 .environment(
@@ -681,5 +685,22 @@ private struct WhenShown: ViewModifier {
                     TranscriptAnnouncement.post(text)
                 }
             }
+    }
+}
+
+/// The yellow outline a message found in search gets for a moment, 6 pt outside what it marks.
+struct FoundHighlight: View {
+    let item: Int
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius)
+            .fill(Theme.foundFill)
+            .strokeBorder(Theme.foundBorder, lineWidth: 2)
+            #if os(macOS)
+                .background { JumpMarker(item: item) }
+            #endif
+            .padding(-6)
+            .transition(.opacity)
     }
 }

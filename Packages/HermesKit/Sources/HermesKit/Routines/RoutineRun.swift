@@ -11,6 +11,8 @@ public struct RoutineRun: Identifiable, Equatable, Sendable {
         /// Stopped without a final reply from the agent.
         case incomplete
         case failed
+        /// Never started: Hermes's check before a run stopped it.
+        case didNotRun
     }
 
     public let id: String
@@ -20,13 +22,19 @@ public struct RoutineRun: Identifiable, Equatable, Sendable {
     public let preview: String?
     /// A script-only run: there are no messages to open, only `preview`.
     public let isScriptOnly: Bool
+    /// Why it failed or never started, in the gateway's words.
+    public let reason: String?
 
-    public init(id: String, started: Date, status: Status, preview: String? = nil, isScriptOnly: Bool = false) {
+    public init(
+        id: String, started: Date, status: Status, preview: String? = nil, isScriptOnly: Bool = false,
+        reason: String? = nil
+    ) {
         self.id = id
         self.started = started
         self.status = status
         self.preview = preview
         self.isScriptOnly = isScriptOnly
+        self.reason = reason
     }
 
     /// Reads one row. Session rows and `cron_output` rows share the session list's shape.
@@ -45,8 +53,15 @@ public struct RoutineRun: Identifiable, Equatable, Sendable {
         }
         let status: Status
         if row["ended_at"] == nil || row["ended_at"] == .null {
-            let live = row["is_active"]?.boolValue == true || row["scheduler_owned"]?.boolValue == true
-            status = live ? .running : .incomplete
+            // `is_active` only means something happened in the last five minutes; `scheduler_owned`,
+            // where the gateway sends it, is whether the run still holds its claim. A run Hermes
+            // refused before asking the agent anything never ends its session.
+            let live = row["scheduler_owned"]?.boolValue ?? (row["is_active"]?.boolValue == true)
+            if live {
+                status = .running
+            } else {
+                status = row["message_count"] == .number(0) ? .didNotRun : .incomplete
+            }
         } else {
             status = row["end_reason"]?.stringValue == "cron_incomplete_no_output" ? .incomplete : .finished
         }

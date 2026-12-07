@@ -83,19 +83,13 @@ struct MarkdownTableView: View {
         }
     }
 
-    /// A cell's words. One with a link is a text view on the Mac, so the link gets the pointing
-    /// hand, opens and has the menu a link has elsewhere in the reply; `Text` shows the I-beam over
-    /// its links.
+    /// A cell's words. A text view on the Mac, as the reply's paragraphs are: a `Text` there
+    /// showed the arrow and wouldn't select by dragging, and showed the I-beam over its links.
     @ViewBuilder private func words(_ text: AttributedString, isHeader: Bool, alignment: MarkdownTable.Alignment)
         -> some View
     {
         #if os(macOS)
-            if text.runs[\.link].contains(where: { $0.0 != nil }) {
-                MessageText(
-                    content: .cell(text, size: messageSize, isHeader: isHeader, alignment: alignment))
-            } else {
-                plainWords(text, isHeader: isHeader, alignment: alignment)
-            }
+            MessageText(content: .cell(text, size: messageSize, isHeader: isHeader, alignment: alignment))
         #else
             plainWords(text, isHeader: isHeader, alignment: alignment)
         #endif
