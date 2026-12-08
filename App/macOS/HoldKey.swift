@@ -140,8 +140,10 @@
         guard let userInfo else { return Unmanaged.passUnretained(event) }
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         let flags = event.flags.rawValue
+        // On the main thread already (see above), so nothing races for it.
+        nonisolated(unsafe) let pointer = userInfo
         MainActor.assumeIsolated {
-            Unmanaged<HoldKey>.fromOpaque(userInfo).takeUnretainedValue()
+            Unmanaged<HoldKey>.fromOpaque(pointer).takeUnretainedValue()
                 .received(type, keyCode: keyCode, flags: flags)
         }
         return Unmanaged.passUnretained(event)

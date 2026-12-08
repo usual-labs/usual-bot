@@ -119,7 +119,8 @@ struct AllowedTests {
         #expect(put.url?.path == "/api/config")
         #expect(put.url?.query == "profile=ops%20team")
         let body = try JSONDecoder().decode(JSONValue.self, from: try #require(put.httpBody))
-        #expect(body == ["config": ["command_allowlist": ["podman *", "docker compose up -d"]], "profile": "ops team"])
+        #expect(
+            body == ["config": ["command_allowlist": ["podman *", "docker compose up -d"]], "profile": "ops team"])
         #expect(list.rules.map(\.pattern) == ["podman *", "docker compose up -d"])
     }
 
@@ -134,7 +135,8 @@ struct AllowedTests {
 
     @Test func aRefusedRemovalSaysWhy() async {
         let http = ScriptedHTTP { request in
-            request.httpMethod == "PUT" ? (409, #"{"detail":"Managed config"}"#) : (200, #"{"command_allowlist":["rm"]}"#)
+            request.httpMethod == "PUT"
+                ? (409, #"{"detail":"Managed config"}"#) : (200, #"{"command_allowlist":["rm"]}"#)
         }
         let list = rules(http)
         await list.refresh()

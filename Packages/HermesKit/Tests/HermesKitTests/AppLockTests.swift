@@ -118,10 +118,8 @@ struct AppLockTests {
         let lock = makeLock(delay: .immediately)
         await lock.unlock()
         lock.wentAway()
-        // The timer's deadline is already past, so it fires at once; the wait is generous, so a
-        // busy suite doesn't fail it.
-        for _ in 0..<500 where !lock.isLocked { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(lock.isLocked)
+        // The timer's deadline is already past, so it fires at once.
+        try await waitUntilOnMain { lock.isLocked }
     }
 
     @Test func aFailedOrCancelledAskStaysLocked() async {

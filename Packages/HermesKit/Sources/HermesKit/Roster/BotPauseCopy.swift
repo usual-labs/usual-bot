@@ -86,7 +86,8 @@ struct BotPauseCopy: Decodable, Equatable, Sendable {
 
     private static func read(profile: String, on channel: JSONRPCChannel) async throws -> Stored {
         let list = try await channel.call("profiles.list", params: ["include_sessions": false])
-        guard case .array(let rows) = list["profiles"], let row = rows.first(where: { $0["name"]?.stringValue == profile })
+        guard case .array(let rows) = list["profiles"],
+            let row = rows.first(where: { $0["name"]?.stringValue == profile })
         else { throw GatewayError.invalidResponse }
         let copy = row["ui_meta"]?[namespace]?["pause"].flatMap { try? $0.decode(BotPauseCopy.self) }
         var revision: Int?

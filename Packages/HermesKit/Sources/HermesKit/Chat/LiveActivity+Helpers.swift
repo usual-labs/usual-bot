@@ -57,7 +57,8 @@ extension LiveActivity {
         }
         if type == "subagent.complete" {
             helper.end(
-                Self.outcome(payload["status"]?.stringValue), at: date, seconds: Self.number(payload["duration_seconds"]))
+                Self.outcome(payload["status"]?.stringValue), at: date,
+                seconds: Self.number(payload["duration_seconds"]))
         }
         upsert(helper)
     }

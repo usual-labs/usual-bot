@@ -32,6 +32,9 @@ public struct PushToTalkPill: View {
         .tint(Theme.ink)
         .animation(.smooth(duration: 0.2), value: talk.phase)
         .accessibilityElement(children: .combine)
+        // Its own panel's root: Light or Dark from Settings, but not View › Zoom, as the panel's
+        // size is fixed.
+        .appPreferences(zooms: false)
     }
 
     @ViewBuilder private var icon: some View {
@@ -80,7 +83,7 @@ public struct PushToTalkPill: View {
                 .lineLimit(2)
                 .truncationMode(.head)
         }
-        Text("Let go of \(keyName) to send · Esc cancels")
+        Text(keyName.isEmpty ? "Let go to send · Esc cancels" : "Let go of \(keyName) to send · Esc cancels")
             .font(.system(size: 11))
             .foregroundStyle(Theme.secondaryInk)
     }

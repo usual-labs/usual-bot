@@ -7,21 +7,21 @@
         /// What each running helper has written so far (`subagent.tail`).
         static let output: [String: String] = [
             "demo-logs": """
-                $ du -sh /var/log/* | sort -h | tail -5
-                212M  /var/log/syslog.1
-                1.4G  /var/log/nginx
-                3.1G  /var/log/journal
-                9.8G  /var/log/postgresql
+            $ du -sh /var/log/* | sort -h | tail -5
+            212M  /var/log/syslog.1
+            1.4G  /var/log/nginx
+            3.1G  /var/log/journal
+            9.8G  /var/log/postgresql
 
-                The Postgres logs are most of it. Checking how far back they go before suggesting
-                what to delete.
-                """,
+            The Postgres logs are most of it. Checking how far back they go before suggesting
+            what to delete.
+            """,
             "demo-postgres": """
-                Reading postgresql.conf.
+            Reading postgresql.conf.
 
-                log_min_duration_statement = 0 is set, so every statement is logged. That is why
-                the logs grow by about 600 MB a day.
-                """,
+            log_min_duration_statement = 0 is set, so every statement is logged. That is why
+            the logs grow by about 600 MB a day.
+            """,
         ]
 
         @MainActor static func show(in thread: ChatThread?, now: Date) {
@@ -44,7 +44,10 @@
             let events: [(String, JSONValue)] = [
                 (
                     "subagent.tool",
-                    ["subagent_id": "demo-logs", "tool_name": "terminal", "tool_preview": "du -sh /var/log/postgresql/*"]
+                    [
+                        "subagent_id": "demo-logs", "tool_name": "terminal",
+                        "tool_preview": "du -sh /var/log/postgresql/*",
+                    ]
                 ),
                 (
                     "subagent.tool",

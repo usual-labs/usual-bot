@@ -113,13 +113,16 @@ import SwiftUI
                     let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
                     guard type == AVAudioSession.InterruptionType.began.rawValue else { return }
                     MainActor.assumeIsolated {
-                        self?.stopEarly(String(localized: "Recording stopped for a call or another app. What you said is kept."))
+                        self?.stopEarly(
+                            String(localized: "Recording stopped for a call or another app. What you said is kept."))
                     }
                 },
                 center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) {
                     [weak self] _ in
                     MainActor.assumeIsolated {
-                        self?.stopEarly(String(localized: "Recording stopped when Usual Bot left the screen. What you said is kept."))
+                        self?.stopEarly(
+                            String(
+                                localized: "Recording stopped when Usual Bot left the screen. What you said is kept."))
                     }
                 },
             ]

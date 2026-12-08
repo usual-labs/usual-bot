@@ -67,9 +67,11 @@ private struct AllowedSections: View {
                 ProfileLoading()
             case .failed(let message):
                 ProfileFailure(message: message) { await list.refresh() }
-                Text("They're in command_allowlist in \(agentName)'s config.yaml on the gateway, where Hermes saves them.")
-                    .zoomedFont(.subheadline)
-                    .foregroundStyle(.secondary)
+                Text(
+                    "They're in command_allowlist in \(agentName)'s config.yaml on the gateway, where Hermes saves them."
+                )
+                .zoomedFont(.subheadline)
+                .foregroundStyle(.secondary)
             case .ready:
                 rules
             }

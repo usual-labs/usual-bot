@@ -109,10 +109,13 @@ extension GatewayAddress {
     /// tailnet one, is found again from the tag by trying every one. Another device knows it only
     /// if it signed in at the same address. `SavedGateway.id` is random, but made on each device.
     public var linkTag: String {
-        var parts = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
-        parts?.scheme = parts?.scheme?.lowercased()
-        parts?.host = parts?.host?.lowercased()
-        let normal = parts?.string ?? baseURL.absoluteString
+        var normal = baseURL.absoluteString
+        if var parts = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) {
+            let (scheme, host) = (parts.scheme?.lowercased(), parts.host?.lowercased())
+            parts.scheme = scheme
+            parts.host = host
+            normal = parts.string ?? normal
+        }
         let digest = SHA256.hash(data: Data(normal.utf8))
         return digest.prefix(6).map { String(format: "%02x", $0) }.joined()
     }

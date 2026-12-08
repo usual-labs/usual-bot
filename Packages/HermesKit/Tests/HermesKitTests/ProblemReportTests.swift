@@ -155,7 +155,8 @@ struct ProblemReportTests {
         let words = try #require(
             (5_000...7_000).lazy.map { String(repeating: "a", count: $0) }.first { words in
                 ProblemReport.issueURL(title: title, body: report.text(whatHappened: words)) == nil
-                    && ProblemReport.issueURL(title: title, body: report.text(whatHappened: words, leavingOut: 3)) != nil
+                    && ProblemReport.issueURL(title: title, body: report.text(whatHappened: words, leavingOut: 3))
+                        != nil
             })
         let issue = report.issue(whatHappened: words)
         #expect(issue.carriesReport)

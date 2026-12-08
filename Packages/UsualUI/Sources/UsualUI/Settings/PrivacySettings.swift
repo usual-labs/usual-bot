@@ -64,30 +64,30 @@ struct PrivacySettings: View {
             switch method {
             case .touchID:
                 return Text(
-                    "Usual Bot asks for Touch ID or your password when it opens and when you come back to it after the time above. Quick Message and the menu bar's list ask too. Replies, notifications and messages waiting to send carry on while it's locked."
+                    "Usual Bot asks for Touch ID or your password when it opens and when you come back to it after the time you choose. Quick Message and the menu bar's list ask too. Replies, notifications and messages waiting to send carry on while it's locked."
                 )
             default:
                 return Text(
-                    "Usual Bot asks for your password when it opens and when you come back to it after the time above. Quick Message and the menu bar's list ask too. Replies, notifications and messages waiting to send carry on while it's locked."
+                    "Usual Bot asks for your password when it opens and when you come back to it after the time you choose. Quick Message and the menu bar's list ask too. Replies, notifications and messages waiting to send carry on while it's locked."
                 )
             }
         #else
             switch method {
             case .faceID:
                 return Text(
-                    "Usual Bot asks for Face ID or your passcode when it opens and when you come back to it after the time above. Replies, notifications and messages waiting to send carry on while it's locked, and the app switcher shows no chats."
+                    "Usual Bot asks for Face ID or your passcode when it opens and when you come back to it after the time you choose. Replies, notifications and messages waiting to send carry on while it's locked, and the app switcher shows no chats."
                 )
             case .touchID:
                 return Text(
-                    "Usual Bot asks for Touch ID or your passcode when it opens and when you come back to it after the time above. Replies, notifications and messages waiting to send carry on while it's locked, and the app switcher shows no chats."
+                    "Usual Bot asks for Touch ID or your passcode when it opens and when you come back to it after the time you choose. Replies, notifications and messages waiting to send carry on while it's locked, and the app switcher shows no chats."
                 )
             case .opticID:
                 return Text(
-                    "Usual Bot asks for Optic ID or your passcode when it opens and when you come back to it after the time above. Replies, notifications and messages waiting to send carry on while it's locked, and the app switcher shows no chats."
+                    "Usual Bot asks for Optic ID or your passcode when it opens and when you come back to it after the time you choose. Replies, notifications and messages waiting to send carry on while it's locked, and the app switcher shows no chats."
                 )
             case .password:
                 return Text(
-                    "Usual Bot asks for your passcode when it opens and when you come back to it after the time above. Replies, notifications and messages waiting to send carry on while it's locked, and the app switcher shows no chats."
+                    "Usual Bot asks for your passcode when it opens and when you come back to it after the time you choose. Replies, notifications and messages waiting to send carry on while it's locked, and the app switcher shows no chats."
                 )
             }
         #endif

@@ -21,8 +21,10 @@
             self.lock = lock
             for name in [NSWindow.didBecomeKeyNotification, NSWindow.didChangeOcclusionStateNotification] {
                 NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                    // Posted on the main queue, so the window is only touched there.
+                    nonisolated(unsafe) let shown = note.object as? NSWindow
                     MainActor.assumeIsolated {
-                        guard let self, self.lock.isLocked, let window = note.object as? NSWindow else { return }
+                        guard let self, self.lock.isLocked, let window = shown else { return }
                         self.cover(window)
                     }
                 }

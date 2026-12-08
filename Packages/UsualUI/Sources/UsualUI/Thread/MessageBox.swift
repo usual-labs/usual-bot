@@ -146,7 +146,8 @@ struct MessageBox: View {
                 }
                 .onChange(of: text) { if text.isEmpty { wrapped = nil } }
                 .dictateKey(
-                    enabled: takesTyping && !inCall && !voiceNotes.isRecording, isListening: dictation.isListening, start: startDictation,
+                    enabled: takesTyping && !inCall && !voiceNotes.isRecording, isListening: dictation.isListening,
+                    start: startDictation,
                     stop: { dictation.stop() })
             #else
                 // Around the field, not on it: the field pastes text first and passes on what it can't.

@@ -594,8 +594,8 @@ struct UserBubbleContent: View {
                     }
                 }
                 .padding(10)
-                    .zoomedFrame(maxWidth: 440)
-                    .background(Theme.selection, in: RoundedRectangle(cornerRadius: 18))
+                .zoomedFrame(maxWidth: 440)
+                .background(Theme.selection, in: RoundedRectangle(cornerRadius: 18))
             }
             if !tiles.isEmpty {
                 AttachmentRows(spacing: 6) {

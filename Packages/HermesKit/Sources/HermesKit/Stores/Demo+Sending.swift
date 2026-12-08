@@ -13,7 +13,8 @@
             case 41: "error: No signing certificate \"Apple Distribution\" found (expired 2026-12-06)"
             case 42: "error: Signing for \"UsualBot\" requires a development team."
             case 46: "** ARCHIVE FAILED ** (exit 65)"
-            default: "[22:\(String(format: "%02d", line)):0\(line % 10)] CompileSwift normal arm64 Sources/Feature\(line).swift"
+            default:
+                "[22:\(String(format: "%02d", line)):0\(line % 10)] CompileSwift normal arm64 Sources/Feature\(line).swift"
             }
         }.joined(separator: "\n")
 

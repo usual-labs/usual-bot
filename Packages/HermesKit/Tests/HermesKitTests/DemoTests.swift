@@ -138,7 +138,9 @@ struct DemoTests {
             SpokenAudio.transcripts(in: items, replyAt: reply, audioPaths: [DemoMedia.voiceMemoPath])
                 == [DemoMedia.voiceMemoPath: DemoMedia.voiceMemoText])
         #expect(
-            Set(model.media.demoMakers.keys) == [DemoMedia.voiceMemoPath, DemoMedia.clipPath, DemoSending.voiceNotePath])
+            Set(model.media.demoMakers.keys) == [
+                DemoMedia.voiceMemoPath, DemoMedia.clipPath, DemoSending.voiceNotePath,
+            ])
     }
 
     @Test func demoShowsTheVaultAndItsPromptsWithFakeData() throws {

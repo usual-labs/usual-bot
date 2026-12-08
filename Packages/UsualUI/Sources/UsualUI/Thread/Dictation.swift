@@ -31,13 +31,18 @@ final class Dictation {
 
     // Set here and in DictationGateway.swift; views only read them.
     var state = State.idle {
-        didSet {
-            if isActive { Self.active.insert(ObjectIdentifier(self)) } else { Self.active.remove(ObjectIdentifier(self)) }
-        }
+        didSet { Self.running[ObjectIdentifier(self)] = isActive ? Running(dictation: self) : nil }
     }
     /// Every dictation listening or transcribing now, so push-to-talk doesn't take the
-    /// microphone from the message box's.
-    private(set) static var active: Set<ObjectIdentifier> = []
+    /// microphone from the message box's. Held weakly: a box that goes mid-dictation mustn't
+    /// block push-to-talk for good.
+    static var active: Set<ObjectIdentifier> {
+        Set(running.filter { $0.value.dictation?.isActive == true }.keys)
+    }
+    private static var running: [ObjectIdentifier: Running] = [:]
+    private struct Running {
+        weak var dictation: Dictation?
+    }
     /// The microphone's recent loudness, 0…1, oldest first: the loudest of each `barInterval`
     /// while listening, for the waveform. It stays as it was once you stop.
     private(set) var levels: [Double] = []

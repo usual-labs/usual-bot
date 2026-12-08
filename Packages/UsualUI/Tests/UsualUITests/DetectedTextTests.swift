@@ -61,7 +61,7 @@ struct DetectedTextTests {
     }
 
     @Test func maskingKeepsEveryOffset() {
-        let text = "Ünïcode 👋🏽 `code` then\r\nline [link](https://x.y) done"
+        let text = "Ünïçödé 👋🏽 `code` then\r\nline [link](https://x.y) done"
         let masked = DetectedItem.masking(text)
         #expect((masked as NSString).length == (text as NSString).length)
         #expect(!masked.contains("code") && !masked.contains("https"))

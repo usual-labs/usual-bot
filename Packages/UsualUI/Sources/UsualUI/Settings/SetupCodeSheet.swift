@@ -15,7 +15,6 @@
                     Section {
                         code
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
                         LabeledContent("Address") {
                             Text(setup.address.baseURL.absoluteString).textSelection(.enabled)
                         }
@@ -31,7 +30,8 @@
                     }
                 }
             }
-            .zoomedFrame(width: 420, height: 560)
+            // Shorter than Settings' 560-point pages, so the sheet stays inside the window.
+            .zoomedFrame(width: 420, height: 490)
         }
 
         @ViewBuilder private var code: some View {
@@ -40,7 +40,7 @@
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 220, height: 220)
+                    .frame(width: 180, height: 180)
                     // Dark on light, with a margin, in dark mode too: cameras read it that way.
                     .padding(16)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12))

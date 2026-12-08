@@ -50,7 +50,8 @@ extension AppModel {
             } catch {
                 guard stillOn(gateway) else { return }
                 return pauses.setProblem(
-                    String(localized: "Couldn't pause \(contact.name): \(Self.describe(error)) Nothing changed."), for: id)
+                    String(localized: "Couldn't pause \(contact.name): \(Self.describe(error)) Nothing changed."),
+                    for: id)
             }
         }
         guard stillOn(gateway) else { return }

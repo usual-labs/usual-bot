@@ -97,7 +97,9 @@ public struct ProblemReport: Equatable, Sendable {
             }
         }
         let paste = String(
-            localized: "The report was too long for a link. Usual Bot copied it: paste it here, and read it before you submit.")
+            localized:
+                "The report was too long for a link. Usual Bot copied it: paste it here, and read it before you submit."
+        )
         return Issue(url: Self.issueURL(title: title, body: paste) ?? Self.issuesURL, carriesReport: false)
     }
 

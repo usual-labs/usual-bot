@@ -40,7 +40,8 @@ extension BotPausing {
             let done = resuming ? !pauses.isPaused(contact.id) : pauses.isPaused(contact.id)
             let said =
                 done
-                ? (resuming ? String(localized: "\(contact.name) resumed") : String(localized: "\(contact.name) paused"))
+                ? (resuming
+                    ? String(localized: "\(contact.name) resumed") : String(localized: "\(contact.name) paused"))
                 : pauses.problem(for: contact.id) ?? String(localized: "That didn't work")
             AccessibilityNotification.Announcement(said).post()
         }

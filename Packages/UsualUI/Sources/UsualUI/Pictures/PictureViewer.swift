@@ -328,6 +328,13 @@ struct PictureViewer: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
+            // The white name stays readable over a light picture.
+            .padding(.bottom, 20)
+            .background {
+                LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
+            }
             Spacer(minLength: 0)
             if let note {
                 Text(verbatim: note)

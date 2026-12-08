@@ -3,12 +3,12 @@ import SwiftUI
 /// A feature being tried out, behind a switch in Settings › General › Labs, off until you turn it
 /// on. To add one: a `static let` here, listed in `all`, and `@AppStorage(FeatureFlag.x.key)`
 /// where the feature reads it.
-struct FeatureFlag: Identifiable {
+struct FeatureFlag: Identifiable, Sendable {
     /// Its `UserDefaults` key.
     let key: String
-    let title: LocalizedStringKey
+    let title: LocalizedStringResource
     /// One line: what turning it on does.
-    let detail: LocalizedStringKey
+    let detail: LocalizedStringResource
     /// Whether this platform has the feature; the others don't list it.
     var isAvailable = true
 

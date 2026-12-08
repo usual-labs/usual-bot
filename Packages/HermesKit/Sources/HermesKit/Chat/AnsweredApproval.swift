@@ -49,12 +49,14 @@ public struct AnsweredApproval: Equatable, Sendable, Codable {
         var parts: [String] = []
         if allowed > 0 {
             parts.append(
-                allowed == 1 ? String(localized: "Allowed 1 command") : String(localized: "Allowed \(allowed) commands"))
+                allowed == 1 ? String(localized: "Allowed 1 command") : String(localized: "Allowed \(allowed) commands")
+            )
         }
         if denied > 0 {
             parts.append(
                 parts.isEmpty
-                    ? (denied == 1 ? String(localized: "Denied 1 command") : String(localized: "Denied \(denied) commands"))
+                    ? (denied == 1
+                        ? String(localized: "Denied 1 command") : String(localized: "Denied \(denied) commands"))
                     : String(localized: "Denied \(denied)"))
         }
         return parts.joined(separator: " · ")

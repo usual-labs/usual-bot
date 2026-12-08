@@ -97,7 +97,13 @@ private struct RunningHelperLabel: View {
             }
         }
         if let model = helper.model {
-            Text(verbatim: model).lineLimit(1).truncationMode(.middle).layoutPriority(-2)
+            // Whole or not at all: on an iPhone a long goal left it a letter or two. VoiceOver
+            // reads it either way.
+            ViewThatFits(in: .horizontal) {
+                Text(verbatim: model).lineLimit(1).fixedSize()
+                Color.clear.frame(width: 0, height: 0)
+            }
+            .layoutPriority(-2)
         }
     }
 }
