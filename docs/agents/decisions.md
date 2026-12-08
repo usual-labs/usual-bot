@@ -519,7 +519,9 @@ read at Hermes `2bd378ed1b`.
   reads once more when it ends, so a change told mid-read isn't missed. Source finding; not run
   against a gateway.
 - **No live activity in rooms.** Members run on hidden sessions, so no tool or helper events reach a
-  client; rooms keep "X is replying…" from `driver_status.member_activity`.
+  client; rooms keep "X is replying…" from `driver_status.member_activity`. Members' helpers can't
+  be listed, stopped or steered either: `subagent.*` calls need the session that owns them, and the
+  room's driver owns members' sessions, not this app.
 - **On the dashboard, Dismiss is `groups.stop`.** `groups.discard` isn't on its method table, and a
   retryable task blocks the room (`driver_status.blocked`). `groups.stop` cancels every stoppable task
   in the room, retryable ones included (`_STOPPABLE_STATUSES` in Hermes's `hosted_room_service.py`),
@@ -565,6 +567,23 @@ read at Hermes `2bd378ed1b`.
   `subagent.*` keeps coming, and Hermes starts a follow-up turn when it ends. So helpers are followed
   with no turn running. A turn that's stopped or fails takes its helpers with it, or a helper whose
   `subagent.complete` never comes would stay listed.
+- **A chat reads `subagent.list` when it attaches, and that call decides the helper controls.**
+  Events only tell what happens after the attach, so helpers already running would show only once
+  they next did something. A gateway that answers it gets Stop (`subagent.interrupt`), a message to
+  one helper (`subagent.steer`) and its recent output (`subagent.tail`, read every 4 s only while
+  the helper is open); one that refuses it (the dashboard, an older gateway) shows the lines alone.
+  A helper with no `subagent_id` has no controls either. All four take `profile`. The list drops a
+  running helper it doesn't name only when this app heard of it before asking, so one that started
+  meanwhile isn't lost. Contract from v0.22.7 source; not run against a gateway.
+- **`delegation.status` and `subagent.roster` aren't used.** The first spans every chat of the
+  profile and carries the pause flag that Pause a Bot owns; `subagent.list` already gives one
+  chat's helpers. The second counts without attaching, but every Bot Chat is attached
+  (`attachChats`), so the sidebar's "2 helpers working" comes from each chat's own list, and
+  Hermes answers the roster from an older handler, not the canonical owner.
+- **A Stop that finds nothing removes the helper.** `found: false` means it ended and its
+  `subagent.complete` didn't reach this app; its outcome is unknown, so it isn't kept in the fold.
+- **A steer shows as "You told it: …" until the helper ends.** `queued` isn't delivered: a helper
+  past its last tool batch misses it, and Hermes says so only to the Bot. `rejected` adds a notice.
 - **`reasoning.available` is ignored.** With no reasoning, Hermes sends the reply's own text through
   it. Only `reasoning.delta` counts, and that needs `show_reasoning` on.
 - **A step fails the way the gateway counts it, and only live.** `tool.complete` counts as failed on

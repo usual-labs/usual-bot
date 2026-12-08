@@ -129,6 +129,11 @@ public final class ChatThread {
     /// Processes Stop is on its way to the gateway for, by ID.
     public internal(set) var stoppingProcesses: Set<String> = []
     @ObservationIgnored var processCheck: Task<Void, Never>?
+    /// The gateway answered `subagent.list` for this chat, so it can also stop, steer and show
+    /// a helper (`ChatThread+Helpers.swift`). Older gateways and the dashboard can't.
+    var helperControls = false
+    /// Helpers Stop or a message is on its way to the gateway for, by helper ID.
+    public internal(set) var busyHelpers: Set<String> = []
     /// Set by the app: whether vault secrets would cross the network unencrypted. Assumes so until told.
     var gatewayIsUnencrypted: @MainActor () -> Bool = { true }
     /// The chat is open, under this stored session ID: the app tells the plugin it's one of its
@@ -425,6 +430,7 @@ public final class ChatThread {
         forcesFullOpen = false
         recoverMissed(rejoined: true, replayed: true)
         checkProcesses()
+        checkHelpers()
     }
 
     /// What every attach takes from the gateway's snapshot besides the transcript.
@@ -501,6 +507,7 @@ public final class ChatThread {
         }
         recoverMissed(rejoined: rejoined)
         checkProcesses()
+        checkHelpers()
     }
 
     /// Shows the gateway's copy of the transcript in place of the one on screen.

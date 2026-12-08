@@ -217,7 +217,7 @@ struct TranscriptView: View, @MainActor Equatable {
     @ViewBuilder private var live: some View {
         // A turn for another Bot shows in the exchange's line.
         if !runsForABot {
-            if showsTools { LiveCards(live: thread.state.live) }
+            if showsTools { LiveCards(live: thread.state.live, thread: thread) }
             // With tools hidden, the activity line that would say what's happening isn't shown.
             if let working, !lastItemIsActivity || !showsTools {
                 WorkingRow(working).transition(.settle)

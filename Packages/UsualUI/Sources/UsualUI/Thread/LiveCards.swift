@@ -78,9 +78,10 @@ struct FoldedRow<Label: View, Rows: View>: View {
 /// The turn's to-do list and helpers, while it runs.
 struct LiveCards: View {
     let live: LiveActivity
+    let thread: ChatThread
 
     var body: some View {
-        ProgressLines(todos: live.countedTodos, helpers: live.helpers)
+        ProgressLines(todos: live.countedTodos, helpers: live.helpers, thread: thread)
     }
 }
 
@@ -88,6 +89,8 @@ struct LiveCards: View {
 struct ProgressLines: View {
     let todos: [LiveActivity.Todo]
     let helpers: [LiveActivity.Helper]
+    /// The chat, for helpers still running: Stop, Steer and what they wrote.
+    var thread: ChatThread? = nil
 
     var body: some View {
         // When the turn ends the same lines become a transcript item, so they leave without a fade.
@@ -95,7 +98,8 @@ struct ProgressLines: View {
             TodoLine(todos: todos).transition(.asymmetric(insertion: .settle, removal: .identity))
         }
         if !helpers.isEmpty {
-            HelperLine(helpers: helpers).transition(.asymmetric(insertion: .settle, removal: .identity))
+            HelperLine(helpers: helpers, thread: thread)
+                .transition(.asymmetric(insertion: .settle, removal: .identity))
         }
     }
 }
@@ -143,9 +147,10 @@ private struct TodoLine: View {
     }
 }
 
-/// The helpers this turn handed work to, as long as the turn runs.
+/// The helpers this turn handed work to: while it runs, and what a finished turn kept.
 private struct HelperLine: View {
     let helpers: [LiveActivity.Helper]
+    let thread: ChatThread?
 
     var body: some View {
         FoldedRow(
@@ -155,11 +160,7 @@ private struct HelperLine: View {
             Text(summary).lineLimit(1)
         } rows: {
             ForEach(helpers) { helper in
-                LiveRow(
-                    symbol: symbol(helper), tint: helper.status == .failed ? Theme.danger : Theme.ink,
-                    text: helper.goal, detail: detail(helper)
-                )
-                .accessibilityLabel(Text("\(state(helper)): \(helper.goal)"))
+                HelperRow(helper: helper, thread: thread)
             }
         }
     }
@@ -170,40 +171,22 @@ private struct HelperLine: View {
         let running = helpers.filter { $0.status == .running }
         let failed = helpers.filter { $0.status == .failed }.count
         var line: String
+        let ended = helpers.count - running.count - failed
         switch (running.count, helpers.count) {
         case (0, 1): line = String(localized: "1 helper finished")
         case (0, let all): line = String(localized: "\(all) helpers finished")
         case (1, _): line = String(localized: "1 helper working")
         case (let count, _): line = String(localized: "\(count) helpers working")
         }
+        if !running.isEmpty, ended > 0 { line += " · " + String(localized: "\(ended) finished") }
         if failed > 0 { line += " · " + String(localized: "\(failed) failed") }
         if let tool = running.last?.tool { line += " · " + ActivitySummary.doing(tool) }
         return line
     }
-
-    private func detail(_ helper: LiveActivity.Helper) -> String? {
-        guard let tool = helper.tool else { return nil }
-        return [ActivitySummary.doing(tool), helper.detail].compactMap(\.self).joined(separator: " · ")
-    }
-
-    private func symbol(_ helper: LiveActivity.Helper) -> String {
-        switch helper.status {
-        case .running: "circle.dotted"
-        case .done: "checkmark.circle.fill"
-        case .failed: "xmark.circle.fill"
-        }
-    }
-
-    private func state(_ helper: LiveActivity.Helper) -> String {
-        switch helper.status {
-        case .running: String(localized: "Working")
-        case .done: String(localized: "Finished")
-        case .failed: String(localized: "Failed")
-        }
-    }
 }
 
-private struct LiveRow: View {
+/// A line under a folded line: an icon, its text and what's under it.
+struct LiveRow: View {
     let symbol: String
     let tint: Color
     let text: String

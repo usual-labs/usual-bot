@@ -274,7 +274,13 @@ sending also puts the keyboard away; tap the message box to write again.
   command, waiting on its provider or compressing the conversation. If it keeps a to-do list or
   hands work to helpers, a line such as "2 of 5 done" or "2 helpers working" shows that; click it to
   see each one. A helper left working in the background stays listed after the reply until it
-  finishes.
+  finishes, and the Bot's row in the list says how many helpers are working.
+- **Watch, steer or stop a helper.** Each working helper shows what it was asked, how long it has
+  run, the model it runs on and its latest step. Click it to see what it has written lately, tell
+  it something ("only look at the last hour"), or **Stop** it: the other helpers and the reply go
+  on. It reads your message once its current step is done. Helpers a reply left finished stay in
+  its line, each with how it ended and how long it took. A gateway on an older Hermes shows the
+  helpers without these controls, and rooms don't show members' helpers.
 - **Stop and steer.** While a reply runs, the send button becomes Stop, and ⌘. stops it even once
   you've started typing (on the Mac it's also View ▸ Stop Reply). Or just send another message: it steers the running turn instead of
   waiting for it.

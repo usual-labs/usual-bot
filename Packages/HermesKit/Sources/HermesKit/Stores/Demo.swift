@@ -333,6 +333,8 @@
                 GatewayEvent(
                     type: "tool.start", sessionID: "sample", seq: nil,
                     payload: ["tool_id": "demo-du", "name": "terminal", "context": "ssh db-1 du -sh /var/* | sort -h"]))
+            // Two helpers work on parts of it, with Stop and Steer, and a third has finished.
+            DemoHelpers.show(in: threads["ops"], now: now)
             // Two messages wait for Ops to finish, so the queue above the message box shows. The
             // second has a file, which a running reply can't take.
             let retention = Attachment(

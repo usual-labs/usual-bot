@@ -583,12 +583,14 @@ public final class AppModel {
                     contact.preview = line.text
                     contact.lastActive = date
                 }
-                // Between replies, the row names what's left running, unless that would hide a reply
-                // you haven't read.
-                if let running = BackgroundProcess.summary(thread.runningProcesses), contact.activity == .working,
-                    !summary.isRunning, thread.unreadCount == 0, !thread.isMarkedUnread
-                {
-                    contact.preview = running
+                // The row names what's at work besides the reply: helpers, and between replies the
+                // commands left running. Not when that would hide a reply you haven't read.
+                if contact.activity == .working, thread.unreadCount == 0, !thread.isMarkedUnread {
+                    if let helpers = Self.helperLine(summary.helpersRunning) {
+                        contact.preview = helpers
+                    } else if let running = BackgroundProcess.summary(thread.runningProcesses), !summary.isRunning {
+                        contact.preview = running
+                    }
                 }
             } else if let room = rooms[contact.id] {
                 contact.activity = room.activity
@@ -605,6 +607,15 @@ public final class AppModel {
                 contact.activity = .working
             }
             return contact
+        }
+    }
+
+    /// A Bot's row while helpers work for it.
+    nonisolated static func helperLine(_ count: Int) -> String? {
+        switch count {
+        case 0: nil
+        case 1: String(localized: "A helper working")
+        default: String(localized: "\(count) helpers working")
         }
     }
 

@@ -74,16 +74,22 @@ final class FakeSocket: WebSocketConnection {
     /// (`process.list`), answered the same way: `nil` refuses the call. `processReads` counts them.
     let processes = Mutex<JSONValue?>(nil)
     let processReads = Mutex(0)
+    /// The helpers a chat reads when it attaches (`subagent.list`), answered the same way: `nil`
+    /// refuses the call.
+    let helpers = Mutex<JSONValue?>(nil)
 
     func send(_ text: String) async throws {
         if let frame = try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)),
-            let method = frame["method"]?.stringValue, ["session.control.read", "process.list"].contains(method)
+            let method = frame["method"]?.stringValue,
+            ["session.control.read", "process.list", "subagent.list"].contains(method)
         {
             var reply: [String: JSONValue] = ["jsonrpc": "2.0", "id": frame["id"] ?? .null]
             let answer: JSONValue?
             if method == "process.list" {
                 processReads.withLock { $0 += 1 }
                 answer = processes.withLock { $0 }.map { ["processes": $0] }
+            } else if method == "subagent.list" {
+                answer = helpers.withLock { $0 }.map { ["subagents": $0] }
             } else {
                 answer = goalControl.withLock { $0 }.map { ["control": $0] }
             }

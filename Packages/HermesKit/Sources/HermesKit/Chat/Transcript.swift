@@ -225,8 +225,9 @@ public struct ThreadState: Equatable, Sendable, Codable {
     private var nextID = 0
     /// `items.count` when the current turn started, to tell whether the turn has replied yet.
     private var turnStart = 0
-    /// What the running turn is doing between messages.
-    public private(set) var live = LiveActivity()
+    /// What the running turn is doing between messages. The chat changes its helpers too
+    /// (`ChatThread+Helpers.swift`).
+    public internal(set) var live = LiveActivity()
     /// Notices Hermes can replace or take back, by its key.
     private var keyedNotices: [String: Int] = [:]
 
