@@ -1224,6 +1224,20 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   the language, voice and speed for on-device speech. These
   preferences are shared with the controls inside a call, and Read Aloud uses the language, voice
   and speed too; Gateway and GPT-Live voices stay on the gateway.
+- **Privacy:** **Require Face ID** (Touch ID, Optic ID, the passcode or your Mac's password,
+  whichever the device has) locks Usual Bot behind a plain cover with its icon and **Unlock**. It's
+  off until you turn it on. **Lock** chooses when: immediately, or after 1 minute, 15 minutes or an
+  hour away; it always locks when the app opens. Face ID or Touch ID falls back to the passcode, and
+  cancelling leaves the cover up with **Unlock**. Turning the lock off asks first. While locked,
+  replies still arrive, notifications still come and messages waiting to send still go: only the
+  screen is covered. On the Mac, Quick Message and the push-to-talk key ask to unlock first, every window and
+  sheet is covered, and the menu bar shows how many things wait but not what they are. On iPhone the
+  app switcher shows the cover instead of your chats, whether or not the lock is on. The lock doesn't
+  hide notifications: to keep what Bots say off the Lock Screen, set Show Previews to When Unlocked
+  in the system's notification settings for Usual Bot, or turn off **Show previews** in
+  Notifications. Widgets and Live Activities never show message text. Siri and Shortcuts can still
+  send a message or run a routine while the app is locked, but **Ask a Bot** won't give an answer
+  until you unlock; **Start a Voice Chat** waits behind the cover until you do.
 - **Connection:** see the gateway address, status, version and identity when available, name it,
   turn its notifications off, or sign out. Signing out removes the saved sign-in and cached chats
   for that gateway from this device, so the app asks first; with two gateways, the app goes on to

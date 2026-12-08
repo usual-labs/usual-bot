@@ -64,6 +64,8 @@ struct ThreadPane: View {
     @Environment(\.gatewayOnline) private var isOnline
     @Environment(\.linkStatus) private var linkStatus
     @Environment(\.allowRules) private var allowRules
+    /// Siri's voice chat waits behind the lock's cover until you unlock.
+    @Environment(\.appIsLocked) private var appIsLocked
     #if os(macOS)
         @Environment(\.openWindow) private var openWindow
     #endif
@@ -225,7 +227,7 @@ struct ThreadPane: View {
     }
 
     private var callAsked: Bool {
-        guard let thread, thread.wantsCall else { return false }
+        guard let thread, thread.wantsCall, !appIsLocked else { return false }
         return thread.phase == .ready && thread.isAttached && !thread.state.isRunning
     }
 

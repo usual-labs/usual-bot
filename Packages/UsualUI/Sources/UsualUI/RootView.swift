@@ -53,6 +53,9 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 }
             #endif
             .appPreferences()
+            // iPhone's cover is a window of its own above this one (`LockCover` in the app), so
+            // this only tells what's beneath that it isn't seen.
+            .environment(\.appIsLocked, model.lock.isLocked)
             #if os(iOS)
                 .sheet(isPresented: $showsSettings) {
                     // The gateway menu's items, such as Tailscale, live on Settings' Connection page.

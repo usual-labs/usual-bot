@@ -31,6 +31,11 @@ it on. The app checks again each time it becomes active, but a tap may still be 
 app is relaunched, which Settings says. Not verified on a Mac yet. `scripts/check-shortcuts.sh`
 checks the key's left/right flag handling.
 
+Settings › Privacy's lock (`AppLock` in HermesKit) is covered by the shell: iPhone's
+`App/LockCover.swift` (a window above the app's, also the app switcher cover) and, on the Mac,
+`coveredWhileLocked` on each scene's root plus `App/macOS/LockedSheets.swift`; see decisions.md ›
+App lock. `NSFaceIDUsageDescription` is in `Config/Shared.xcconfig`.
+
 Siri, Shortcuts and the iPhone's quick actions live in the app target (`App/Shortcuts`,
 `App/QuickActions.swift`); see decisions.md › Siri, Shortcuts and links.
 

@@ -119,6 +119,17 @@
         private func waitingSection() -> [NSMenuItem] {
             let rows = WaitingOnYou.rows(in: model)
             guard !rows.isEmpty else { return [] }
+            // Locked, the rows stay hidden: the count beside the icon is all that shows.
+            let lock = model.lock
+            lock.refresh()
+            if lock.isLocked {
+                return [
+                    ActionItem(String(localized: "Unlock to See What's Waiting…")) {
+                        Task { await lock.unlock() }
+                    },
+                    .separator(),
+                ]
+            }
             var items = [NSMenuItem.sectionHeader(title: String(localized: "Waiting on you"))]
             items += rows.prefix(Self.shownRows).map(menuItem)
             if rows.count > Self.shownRows {

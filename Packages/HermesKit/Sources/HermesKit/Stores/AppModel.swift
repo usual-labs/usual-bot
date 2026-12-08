@@ -228,6 +228,8 @@ public final class AppModel {
     @ObservationIgnored public let drafts: Drafts
     /// What you shared from other apps, waiting for you to choose a chat for it.
     @ObservationIgnored public let shared: SharedInbox
+    /// Settings › Privacy's lock, which covers the app's chats until you unlock it.
+    @ObservationIgnored public let lock: AppLock
     /// The app reaches the gateway through its own Tailscale device (iPhone), which the share
     /// extension can't use: it then hands what you share to the app.
     @ObservationIgnored public var reachesGatewayOnlyInApp = false {
@@ -295,6 +297,7 @@ public final class AppModel {
         pauses = BotPauses(defaults: defaults)
         drafts = Drafts(directory: draftsDirectory)
         shared = SharedInbox(container: share)
+        lock = AppLock(defaults: defaults)
         let active = list.activeAddress
         gatewayInput = active?.baseURL.absoluteString ?? ""
         isRestoring = active != nil

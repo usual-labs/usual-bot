@@ -17,6 +17,8 @@ struct UsualBotApp: App {
         @State private var quickPanel: QuickPanelController
         /// Keeps the quick panel and the app within reach after the window is closed.
         @State private var menuBarItem: MenuBarItem
+        /// Covers the windows' sheets while the app is locked; the windows cover themselves.
+        @State private var lockedSheets: LockedSheets
     #else
         /// The app's own Tailscale device, which gateway traffic takes while it's on.
         @State private var tailscale: BuiltInTailscale
@@ -24,6 +26,8 @@ struct UsualBotApp: App {
         @State private var tailnetSignIn: TailnetSignInPresenter
         @State private var backgroundLink: BackgroundLink
         @State private var replyActivities: ReplyActivities
+        /// Covers the app while it's locked, and in the app switcher.
+        @State private var lockCover: LockCover
         @Environment(\.scenePhase) private var scenePhase
     #endif
 
@@ -64,6 +68,8 @@ struct UsualBotApp: App {
             let glanceStore =
                 !demo || ProcessInfo.processInfo.environment["USUALBOT_DEMO_WIDGETS"] == "1"
                     || ProcessInfo.processInfo.arguments.contains("--demo-widgets") ? GlanceStore.appGroup() : nil
+            // --demo-locked starts the demo behind Settings › Privacy's lock, for screenshots.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-locked") { model.lock.lockForDemo() }
             // --demo-link-down and --demo-no-network show the demo as a bad network would.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-link-down") {
                 model.showDemoLinkDown(hasNetwork: true)
@@ -116,14 +122,37 @@ struct UsualBotApp: App {
                 MainActor.assumeIsolated {
                     model.lookForSharedItems()
                     Task { await AgentNotifications.shared.lookForNews() }
+                    // Settings › Privacy's lock: away long enough, it asks to unlock.
+                    model.lock.cameBack()
+                    Task { await model.lock.askIfDue() }
                 }
             }
             // Siri's Bot names, for while you're in another app.
             NotificationCenter.default.addObserver(
                 forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
             ) { _ in
-                MainActor.assumeIsolated { QuickActions.refresh() }
+                MainActor.assumeIsolated {
+                    QuickActions.refresh()
+                    // The ⌥Space panel doesn't make the app active; using it counts as being here.
+                    if !quickPanel.isVisible { model.lock.wentAway() }
+                }
             }
+            // Left in front and walked away from, the Mac counts as away once its screen sleeps.
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { model.lock.wentAway() }
+            }
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated {
+                    guard NSApp.isActive else { return }
+                    model.lock.cameBack()
+                    Task { await model.lock.askIfDue() }
+                }
+            }
+            _lockedSheets = State(initialValue: LockedSheets(lock: model.lock))
         #else
             AgentNotifications.shared.watch(model, showApp: {})
             let replyActivities = ReplyActivities(model: model)
@@ -137,6 +166,7 @@ struct UsualBotApp: App {
                     glance.flush()
                 })
             _backgroundLink = State(initialValue: backgroundLink)
+            _lockCover = State(initialValue: LockCover(lock: model.lock))
             PushRegistration.woken = { await backgroundLink.woken(by: $0) }
             ShortcutHost.shared = ShortcutHost(model: model, hold: { try await backgroundLink.shortcut($0) })
             AgentNotifications.shared.whileAnswering = { await backgroundLink.whileAnswering($0) }
@@ -212,7 +242,7 @@ struct UsualBotApp: App {
         #if os(macOS)
             // An agent's computer, live, from the chat's Computer button.
             WindowGroup("Computer", id: "bot-screen", for: String.self) { $contactID in
-                if let contactID { BotScreenWindow(model: model, contactID: contactID) }
+                if let contactID { BotScreenWindow(model: model, contactID: contactID).coveredWhileLocked(model.lock) }
             }
             .defaultSize(width: 1000, height: 680)
             // Opened only from a chat, for its agent: File › New would show an empty window.
@@ -220,7 +250,9 @@ struct UsualBotApp: App {
 
             // An agent's browser, live, from the chat's Browser button.
             WindowGroup("Browser", id: "bot-browser", for: String.self) { $contactID in
-                if let contactID { BotBrowserWindow(model: model, contactID: contactID) }
+                if let contactID {
+                    BotBrowserWindow(model: model, contactID: contactID).coveredWhileLocked(model.lock)
+                }
             }
             // 1440 wide pages show at full size, with room for the bar above them.
             .defaultSize(width: 1440, height: 880)
@@ -228,13 +260,14 @@ struct UsualBotApp: App {
 
             // Every Bot's routines, from the sidebar's Routines button and Go › Routines.
             Window("Routines", id: RoutinesWindow.id) {
-                RoutinesWindow(model: model)
+                RoutinesWindow(model: model).coveredWhileLocked(model.lock)
             }
             .defaultSize(width: 920, height: 640)
             .commandsRemoved()
 
             Settings {
                 SettingsView(model: model, desktopControls: AnyView(DesktopSettings(controller: quickPanel)))
+                    .coveredWhileLocked(model.lock)
             }
         #endif
     }
@@ -243,6 +276,7 @@ struct UsualBotApp: App {
         private var rootView: some View {
             RootView(model: model, presenter: presenter)
                 .environment(\.quickMessageShortcut, quickPanel.keyboardShortcut.label)
+                .coveredWhileLocked(model.lock)
         }
     #else
         private var rootView: some View {

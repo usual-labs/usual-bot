@@ -71,6 +71,7 @@ struct AskBotIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let preview = ShortcutText.preview(text)
         try ShortcutHost.check(bot.place)
+        try ShortcutHost.checkUnlocked()
         try await requestConfirmation(actionName: .send, dialog: "Ask \(bot.name)\(bot.place.suffix) “\(preview)”?")
         // One budget for connecting, opening the chat and the answer.
         let answer = try await ShortcutHost.run { model async throws(ShortcutProblem) in

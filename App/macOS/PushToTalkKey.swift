@@ -98,6 +98,13 @@
                     try? await Task.sleep(for: Self.holdDelay)
                     guard !Task.isCancelled, let self else { return }
                     arming = nil
+                    // Settings › Privacy's lock: like ⌥Space, it asks to unlock instead, and
+                    // the next hold talks.
+                    model.lock.refresh()
+                    guard !model.lock.isLocked else {
+                        await model.lock.unlock()
+                        return
+                    }
                     talk.begin()
                 }
             case .up:

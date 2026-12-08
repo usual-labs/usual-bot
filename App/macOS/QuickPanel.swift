@@ -56,7 +56,17 @@
             if isVisible { close() } else { show() }
         }
 
+        /// Asks to unlock first while Settings › Privacy's lock is closed, and opens once you're in.
         func show() {
+            let lock = model.lock
+            lock.refresh()
+            guard lock.isLocked else { return reveal() }
+            Task { [weak self] in
+                if await lock.unlock() { self?.reveal() }
+            }
+        }
+
+        private func reveal() {
             let panel = self.panel ?? makePanel()
             hosting?.rootView = view(shownAt: .now)
             // The zoom may have changed since the panel was last open.
@@ -74,6 +84,8 @@
             panel?.orderOut(nil)
             model.setPanelOpen(false)
             QuickMessageView.panelClosed()
+            // Used from another app, the lock's time away starts again from here.
+            if !NSApp.isActive { model.lock.wentAway() }
         }
 
         /// Brings the main window forward, opening it again if it was closed.

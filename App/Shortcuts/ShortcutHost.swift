@@ -58,6 +58,20 @@ final class ShortcutHost {
         return (model.shortcutChats, ShortcutPlace(model))
     }
 
+    /// Refuses to hand a Bot's answer out while Settings › Privacy's lock is closed: Shortcuts and
+    /// Siri would show it without asking. Sending still works, as it shows nothing.
+    static func checkUnlocked() throws {
+        let lock = try current().model.lock
+        lock.refresh()
+        guard !lock.isLocked else {
+            throw ShortcutFailure(
+                String(
+                    localized:
+                        "Usual Bot is locked, so it can't give you the answer here. Open Usual Bot and unlock it, then try again."
+                ))
+        }
+    }
+
     /// Refuses an entity chosen on a gateway that isn't in use, for intents that don't go
     /// through `run`.
     static func check(_ place: ShortcutPlace) throws {

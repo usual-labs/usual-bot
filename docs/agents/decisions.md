@@ -1826,6 +1826,39 @@ read at Hermes `2bd378ed1b`.
 - **Signing out of Tailscale goes through LocalAPI on the loopback port,** because TailscaleKit's `logout()`
   isn't public.
 
+## App lock
+
+- **Off by default, behind `LAContext`'s `.deviceOwnerAuthentication`,** so biometrics fall back to
+  the passcode or login password and the system handles repeated failures; the app adds no lockout.
+  `AppLock` (HermesKit) holds the policy: every launch starts locked while it's on; time away counts
+  from when the app left the screen (iPhone) or stopped being active or the screen slept (Mac);
+  turning it off asks first. It asks by itself once per lock (`askIfDue`): Face ID's own sheet
+  takes the app off the screen and back, and asking again on that return would loop after a
+  cancel. Leaving while it asks doesn't count as away, for the same reason.
+- **Only the view locks.** The model, the link, notifications and the outbox keep running. iPhone
+  covers with a window of its own above the app's (`App/LockCover.swift`), so sheets and alerts are
+  covered without being closed; the Mac overlays each window's root (`coveredWhileLocked`), keeps it
+  running so a voice chat or a reply carries on, disables it so it takes no typing, and covers open
+  sheets with AppKit (`LockedSheets`), since a sheet is a window above its window's cover. Behind
+  the cover nothing counts as seen (`appIsLocked` in `LooksAtWindow`), so the open chat still
+  notifies and isn't marked read, and Siri's voice chat waits (`ThreadPane.callAsked`).
+- **The app switcher cover is on even with the lock off** (iPhone): the window is covered in
+  `didEnterBackground`, before iOS takes its picture. The cost is a glimpse of the cover on return.
+  With the lock on it also covers on resigning active, as the switcher shows a live app as it is.
+- **Mac:** the ⌥Space panel and the push-to-talk key ask before they open or listen, and the
+  panel doesn't count as being away; the menu bar keeps
+  its count but swaps "Waiting on you" for an Unlock item, as the rows name commands.
+- **Other processes are left as they are.** Widgets and the reply Live Activity hold names and
+  states, never message text (`Glance`); the share extension lists only names. The notification
+  extension doesn't strip text while the lock is on: it can't tell whether the device is unlocked,
+  and the system's Show Previews: When Unlocked does exactly that, so Settings › Privacy points
+  there and to the app's own Show previews.
+- **Siri and Shortcuts:** sending and running a routine still work while locked (they show
+  nothing back). Ask a Bot refuses while locked (`ShortcutHost.checkUnlocked`), as Shortcuts and
+  Siri would show the answer with nobody unlocking anything.
+- **Demo:** `--demo-locked` starts the demo locked without saving the setting. The demo unlocks
+  without asking where the device has no passcode, such as a fresh Simulator.
+
 ## Not verified
 
 - Setup codes were written from source and not built or run: the iPhone's `DataScannerViewController`
@@ -1848,6 +1881,12 @@ read at Hermes `2bd378ed1b`.
   `archived` at the top level, and `/api/sessions/{id}/messages` reading a retired chat. Not run on a
   real gateway, an iPhone or two devices at once. An older Hermes whose archive doesn't retire the
   name reopens the same chat; the app then unarchives it and says to update Hermes (from source only).
+
+- The app lock was written without building or running anything (the batch's rule);
+  `AppLockTests` were written but not run. Unchecked: the switcher picture with the cover, the
+  cover window over sheets, the keyboard and VoiceOver on iPhone; whether the Mac's
+  LocalAuthentication prompt shows while another app is in front (the ⌥Space panel asks then); and
+  an `NSHostingView` added over a SwiftUI sheet's content view on the Mac.
 
 - Approval cards (the Mac default, Return, 1 and 2, the “Allowed in this chat” line, folder and site
   cards), What You've Allowed and the answered-approvals line were written from source and the

@@ -8,13 +8,14 @@ import SwiftUI
 /// Preferences for this device; agent and gateway administration stay in Hermes.
 public struct SettingsView: View {
     private enum Page: String, CaseIterable, Identifiable {
-        case general, notifications, voice, connection, usage
+        case general, notifications, voice, privacy, connection, usage
         var id: Self { self }
         var title: LocalizedStringKey {
             switch self {
             case .general: "General"
             case .notifications: "Notifications"
             case .voice: "Voice"
+            case .privacy: "Privacy"
             case .connection: "Connection"
             case .usage: "Usage"
             }
@@ -24,6 +25,7 @@ public struct SettingsView: View {
             case .general: "gearshape"
             case .notifications: "bell"
             case .voice: "waveform"
+            case .privacy: "lock"
             case .connection: "network"
             case .usage: "chart.bar"
             }
@@ -89,7 +91,7 @@ public struct SettingsView: View {
                         }
                     }
                     Section {
-                        ForEach([Page.general, .notifications, .voice]) { page in
+                        ForEach([Page.general, .notifications, .voice, .privacy]) { page in
                             NavigationLink(value: page) { Text(page.title).foregroundStyle(Theme.ink) }
                         }
                     }
@@ -241,6 +243,8 @@ public struct SettingsView: View {
                     needsUpdate: model.pushPluginNeedsUpdate)
             case .voice:
                 VoiceSettings()
+            case .privacy:
+                PrivacySettings(lock: model.lock)
             case .connection:
                 connection
             case .usage:
