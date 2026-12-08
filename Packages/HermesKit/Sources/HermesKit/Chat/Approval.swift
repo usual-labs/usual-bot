@@ -71,9 +71,4 @@ public struct ApprovalPrompt: Identifiable, Equatable, Sendable {
         if !choices.contains(.deny) { choices.append(.deny) }
         self.choices = choices
     }
-
-    /// Whether a Deny can carry your reason to the Bot. Hermes passes `ApprovalResult.reason` on
-    /// for folder and site cards only; a command's deny ignores it, and the canonical protocol's
-    /// `approval.respond` has no field for it.
-    public var takesReason: Bool { kind != .command }
 }

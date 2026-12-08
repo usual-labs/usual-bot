@@ -1029,28 +1029,24 @@ public final class ChatThread {
         }
     }
 
-    /// Answers an approval request. A `reason` goes with a Deny where the card takes one
-    /// (`ApprovalPrompt.takesReason`), and the Bot is told it. The task ends once the gateway has
-    /// the answer; `nil` when it's no longer waiting here or there's no link to answer on.
+    /// Answers an approval request. The task ends once the gateway has the answer; `nil` when it's
+    /// no longer waiting here or there's no link to answer on.
     @discardableResult
     public func answer(
-        _ approval: ApprovalPrompt, with choice: ApprovalPrompt.Choice, reason: String? = nil
+        _ approval: ApprovalPrompt, with choice: ApprovalPrompt.Choice
     ) -> Task<NotificationOutcome, Never>? {
         guard let index = approvals.firstIndex(where: { $0.id == approval.id }) else { return nil }
         let channel = self.channel()
         // The demo has no gateway; its cards answer all the same.
         guard channel != nil || isDemo else { return nil }
         approvals.remove(at: index)
-        var reason = reason?.trimmingCharacters(in: .whitespacesAndNewlines).nonBlank
-        if choice != .deny || !approval.takesReason { reason = nil }
-        state.addNotice(Self.notice(for: choice, command: approval.shortCommand, reason: reason))
+        state.addNotice(Self.notice(for: choice, command: approval.shortCommand))
         if choice == .session, !allowedInChat.contains(approval.shortCommand) {
             allowedInChat.append(approval.shortCommand)
         }
         guard let channel else { return Task { .done } }
-        var result: [String: JSONValue] = ["choice": .string(choice.rawValue)]
-        if let reason { result["reason"] = .string(reason) }
-        return Task { await channel.respondConfirmed(to: approval.id, result: .object(result)) }
+        let result: JSONValue = ["choice": .string(choice.rawValue)]
+        return Task { await channel.respondConfirmed(to: approval.id, result: result) }
     }
 
     /// Hides the “Allowed in this chat” line. What Hermes allowed stays allowed.
@@ -1107,8 +1103,7 @@ public final class ChatThread {
         Task { await channel.respond(to: prompt.id, result: ["outcome": "cancelled"]) }
     }
 
-    static func notice(for choice: ApprovalPrompt.Choice, command: String, reason: String? = nil) -> String {
-        if choice == .deny, let reason { return String(localized: "You denied “\(command)”: \(reason)") }
+    static func notice(for choice: ApprovalPrompt.Choice, command: String) -> String {
         switch choice {
         case .once: return String(localized: "You allowed “\(command)” once")
         case .session: return String(localized: "You allowed “\(command)” and commands like it in this chat")

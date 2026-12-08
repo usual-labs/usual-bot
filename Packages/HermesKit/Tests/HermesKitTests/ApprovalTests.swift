@@ -35,38 +35,16 @@ struct ApprovalTests {
         return (thread, gateway)
     }
 
-    @Test func aFolderCardReadsItsPathAndTakesAReason() throws {
+    @Test func aFolderCardReadsItsPath() throws {
         let approval = try #require(ApprovalPrompt(ServerRequest(id: "srq-1", method: "approval", params: folder)))
         #expect(approval.kind == .folder(readWrite: true))
         #expect(approval.command == "/home/hermes/site")
         #expect(approval.description == "It could change any file here.")
-        #expect(approval.takesReason)
     }
 
-    @Test func aCommandCardTakesNoReason() throws {
+    @Test func aCommandCardIsACommand() throws {
         let approval = try #require(ApprovalPrompt(ServerRequest(id: "srq-1", method: "approval", params: command)))
         #expect(approval.kind == .command)
-        #expect(!approval.takesReason)
-    }
-
-    @Test func aDeniedFolderTellsTheBotWhy() async throws {
-        let (thread, gateway) = try await openThread(waiting: request(folder))
-        let approval = try #require(thread.approvals.first)
-        thread.answer(approval, with: .deny, reason: "  Use the copy in /tmp instead.  ")
-        try await waitUntil { gateway.socket.sent.count == 2 }
-        let result: JSONValue = ["choice": "deny", "reason": "Use the copy in /tmp instead."]
-        #expect(gateway.socket.sent[1] == ["jsonrpc": "2.0", "id": "srq-1", "result": result])
-        #expect(
-            thread.state.items.last?.content
-                == .notice("You denied “/home/hermes/site”: Use the copy in /tmp instead."))
-    }
-
-    @Test func aCommandsDenyLeavesTheReasonOut() async throws {
-        let (thread, gateway) = try await openThread(waiting: request(command))
-        let approval = try #require(thread.approvals.first)
-        thread.answer(approval, with: .deny, reason: "Not now")
-        try await waitUntil { gateway.socket.sent.count == 2 }
-        #expect(gateway.socket.sent[1] == ["jsonrpc": "2.0", "id": "srq-1", "result": ["choice": "deny"]])
     }
 
     @Test func allowingInThisChatIsShownUntilHidden() async throws {

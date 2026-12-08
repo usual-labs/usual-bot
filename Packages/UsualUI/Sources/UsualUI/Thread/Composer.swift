@@ -125,7 +125,7 @@ struct Composer: View {
             queue: queue, approvalKeys: approvalKeys, send: send, stop: thread.stop)
     }
 
-    /// Mac: the oldest approval waiting takes Return and 1–4 while the box is empty.
+    /// Mac: the oldest approval waiting takes Return, 1 and 2 while the box is empty.
     private var approvalKeys: ApprovalKeys? {
         #if os(macOS)
             guard editing == nil, let approval = thread.approvals.first else { return nil }

@@ -8,14 +8,7 @@ struct ApprovalCard: View {
     let agentName: String
     /// Mac: this card takes the message box's keys (`ApprovalKeys`), so its buttons show them.
     var showsKeys = false
-    /// Denies with your reason, which Hermes tells the Bot. `nil` where it can't go with the
-    /// answer, and offered only where the card takes one (`ApprovalPrompt.takesReason`).
-    var denyWithReason: ((String) -> Void)?
     let answer: (ApprovalPrompt.Choice) -> Void
-
-    @State private var givingReason = false
-    @State private var reason = ""
-    @FocusState private var reasonFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -41,11 +34,7 @@ struct ApprovalCard: View {
                     .foregroundStyle(Theme.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if givingReason {
-                reasonForm
-            } else {
-                choices
-            }
+            choices
         }
         .cardSurface()
         .accessibilityLabel(Text(verbatim: "\(heading): \(approval.command)"))
@@ -78,47 +67,6 @@ struct ApprovalCard: View {
             // Each button's hint says the same.
             .accessibilityHidden(true)
         }
-        if denyWithReason != nil, approval.takesReason {
-            Button("Deny with a reason…") {
-                givingReason = true
-                reasonFocused = true
-            }
-            .buttonStyle(.clickable(.borderless))
-            .scaledFont(size: 13)
-            .foregroundStyle(Theme.secondaryInk)
-            .accessibilityHint(Text("\(agentName) is told why"))
-        }
-    }
-
-    private var reasonForm: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField(String(localized: "Why not? \(agentName) is told."), text: $reason, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .textInputTint()
-                .scaledFont(size: 14)
-                .lineLimit(1...4)
-                .focused($reasonFocused)
-                .onSubmit(denyGivingReason)
-                .onKeyPress(.escape) {
-                    stopGivingReason()
-                    return .handled
-                }
-            HStack(spacing: 8) {
-                Spacer(minLength: 0)
-                Button("Cancel", action: stopGivingReason).cardButton()
-                Button("Deny", action: denyGivingReason).cardButton()
-                    .accessibilityHint(Text("Doesn't run it, and tells \(agentName) why"))
-            }
-        }
-    }
-
-    private func denyGivingReason() {
-        denyWithReason?(reason)
-    }
-
-    private func stopGivingReason() {
-        givingReason = false
-        reason = ""
     }
 
     private func buttons(_ choices: [ApprovalPrompt.Choice], fill: Bool = false) -> some View {
@@ -140,9 +88,10 @@ struct ApprovalCard: View {
         HStack(spacing: 6) {
             Text(title(choice))
             #if os(macOS)
-                if showsKeys {
-                    // Return for the default, a number for the rest; 1 also allows once.
-                    Text(verbatim: choice == .once ? "↩" : String(choice.key))
+                if showsKeys, let key = choice == .once ? "↩" : choice.key.map { String($0) } {
+                    // Return for the default and 2 for Deny; 1 also allows once. The wider allows
+                    // take no key: a slip shouldn't widen what the Bot may do.
+                    Text(verbatim: key)
                         .monospacedDigit()
                         .opacity(0.55)
                         .accessibilityHidden(true)
@@ -220,20 +169,19 @@ struct ApprovalCard: View {
 }
 
 extension ApprovalPrompt.Choice {
-    /// The key that picks it on the Mac while its card waits and the message box is empty. Fixed
-    /// and safest first, so a number always means the same answer and 1 is never a wide allow.
-    var key: Character {
+    /// The key that picks it on the Mac while its card waits and the message box is empty: only
+    /// the two safe answers, so a stray digit never allows more than this once.
+    var key: Character? {
         switch self {
         case .once: "1"
         case .deny: "2"
-        case .session: "3"
-        case .always: "4"
+        case .session, .always: nil
         }
     }
 }
 
 /// Mac: what the message box does with keys while an approval waits above it and the box is empty.
-/// Return allows once; 1–4 pick a choice (`Choice.key`). Only the oldest card waiting takes them.
+/// Return and 1 allow once, 2 denies (`Choice.key`). Only the oldest card waiting takes them.
 struct ApprovalKeys {
     let choices: [ApprovalPrompt.Choice]
     let answer: (ApprovalPrompt.Choice) -> Void

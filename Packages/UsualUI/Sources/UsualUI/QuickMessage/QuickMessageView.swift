@@ -440,10 +440,7 @@ private struct QuickAnswer: View {
         VaultCards(thread: thread, agentName: contact.name)
         if let card = thread.connection { ConnectCard(thread: thread, card: card, agentName: contact.name) }
         ForEach(thread.approvals) { approval in
-            ApprovalCard(
-                approval: approval, agentName: contact.name,
-                denyWithReason: { thread.answer(approval, with: .deny, reason: $0) }
-            ) { thread.answer(approval, with: $0) }
+            ApprovalCard(approval: approval, agentName: contact.name) { thread.answer(approval, with: $0) }
         }
         ForEach(thread.questions) { prompt in
             QuestionCard(

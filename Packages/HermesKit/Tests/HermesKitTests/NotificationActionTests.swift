@@ -63,11 +63,13 @@ struct NotificationActionTests {
         let model = AppModel.demo()
         let forge = try #require(model.contacts.first { $0.id == "forge" })
         let thread = model.thread(for: forge)
-        let approval = try #require(thread.approvals.first)
+        let approval = try #require(thread.approvals.first { $0.id == "demo-approval" })
         let outcome = await model.answer(
             .approve(prompt: "demo-approval", .once), in: "forge", on: "demo-work", within: .seconds(5))
         #expect(outcome == .done)
-        #expect(thread.approvals.isEmpty)
+        // Only that card went; the folder card behind it still waits.
+        #expect(!thread.approvals.contains { $0.id == "demo-approval" })
+        #expect(thread.approvals.map(\.id) == ["demo-folder"])
         // The chat says so, as when allowed there.
         #expect(
             thread.state.items.last?.content
@@ -79,8 +81,9 @@ struct NotificationActionTests {
         let outcome = await model.answer(
             .approve(prompt: "demo-settled", .once), in: "forge", on: "demo-work", within: .seconds(5))
         #expect(outcome == .settled)
-        // Forge's own approval is still waiting.
-        #expect(model.threads["forge"]?.approvals.count == 1)
+        // Forge's own approvals are still waiting.
+        #expect(model.threads["forge"]?.approvals.contains { $0.id == "demo-approval" } == true)
+        #expect(model.threads["forge"]?.approvals.count == 2)
     }
 
     @Test func aChoiceAnswersTheQuestion() async throws {
@@ -100,6 +103,7 @@ struct NotificationActionTests {
             Issue.record("Answered on a gateway that isn't open: \(outcome)")
             return
         }
-        #expect(model.threads["forge"]?.approvals.count == 1)
+        #expect(model.threads["forge"]?.approvals.contains { $0.id == "demo-approval" } == true)
+        #expect(model.threads["forge"]?.approvals.count == 2)
     }
 }

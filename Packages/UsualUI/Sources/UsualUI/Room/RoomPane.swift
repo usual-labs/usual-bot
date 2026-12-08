@@ -395,7 +395,7 @@ struct RoomPane: View {
         }
     }
 
-    /// Mac: the oldest approval waiting takes Return and 1–4 while the box is empty.
+    /// Mac: the oldest approval waiting takes Return, 1 and 2 while the box is empty.
     private var approvalKeys: ApprovalKeys? {
         #if os(macOS)
             guard let approval = room.approvals.first else { return nil }

@@ -265,8 +265,7 @@ struct TranscriptView: View, @MainActor Equatable {
         }
         ForEach(thread.approvals) { approval in
             ApprovalCard(
-                approval: approval, agentName: agentName, showsKeys: approval.id == thread.approvals.first?.id,
-                denyWithReason: { thread.answer(approval, with: .deny, reason: $0) }
+                approval: approval, agentName: agentName, showsKeys: approval.id == thread.approvals.first?.id
             ) { thread.answer(approval, with: $0) }
             .transition(.settle)
         }

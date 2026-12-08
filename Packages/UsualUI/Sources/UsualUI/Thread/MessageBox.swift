@@ -42,7 +42,7 @@ struct MessageBox: View {
     /// Chats only, while a reply runs: queues the message for when the reply ends, where Send
     /// steers it. `nil` where there's no queue.
     var queue: ((String) -> Void)?
-    /// Mac: an approval waiting above takes Return and 1–4 while the box is empty (`ApprovalKeys`).
+    /// Mac: an approval waiting above takes Return, 1 and 2 while the box is empty (`ApprovalKeys`).
     var approvalKeys: ApprovalKeys?
     let send: (String) -> Void
     let stop: () -> Void
@@ -378,12 +378,22 @@ struct MessageBox: View {
     }
 
     /// The approval's keys, while there's nothing in the box for Return or a digit to send or
-    /// change: no text, files, quotes, edit, menu or dictation.
+    /// change: no text, files, quotes, edit, menu, dictation or text being composed (an input
+    /// method's Return or digit finishes the text). Not for a key typed elsewhere and moved here
+    /// by `typingFocuses`: it was meant as text.
     private var keysGoToApproval: ApprovalKeys? {
         guard let approvalKeys, text.isEmpty, menu.isEmpty, editing?.wrappedValue != true,
             quotes?.wrappedValue.isEmpty != false, attaching?.attachments.isEmpty != false, !dictation.isActive
         else { return nil }
+        #if os(macOS)
+            if TypingFocus.isComposing || TypingFocus.justRedirected { return nil }
+        #endif
         return approvalKeys
+    }
+
+    /// Caps Lock and the numeric keypad don't count as modifiers for an approval's keys.
+    private static func bare(_ press: KeyPress) -> Bool {
+        press.modifiers.subtracting([.capsLock, .numericPad]).isEmpty
     }
 
     private func pickHighlighted() -> KeyPress.Result {
@@ -409,7 +419,7 @@ struct MessageBox: View {
         .focused($focused)
         // Menu completion wins over sending. A handled key can still trigger onSubmit on iOS.
         .onKeyPress(.return, phases: .down) { press in
-            if press.modifiers.isEmpty, keysGoToApproval?.pickDefault() == true { return .handled }
+            if Self.bare(press), keysGoToApproval?.pickDefault() == true { return .handled }
             if !press.modifiers.contains(.shift), pickHighlighted() == .handled { return .handled }
             #if os(macOS)
                 if !press.modifiers.contains(.shift),
@@ -429,7 +439,7 @@ struct MessageBox: View {
             #endif
         }
         .onKeyPress(characters: .decimalDigits, phases: .down) { press in
-            guard press.modifiers.subtracting(.numericPad).isEmpty, let key = press.characters.first,
+            guard Self.bare(press), let key = press.characters.first,
                 keysGoToApproval?.pick(key) == true
             else { return .ignored }
             return .handled
