@@ -752,10 +752,15 @@ button (or Esc, or ⌘[) returns to the profile.
   device's; a routine set up elsewhere may keep the gateway's clock, and then its times name that
   clock, like "8:00 AM UTC".
   - **New Routine** (the **+** beside Scheduled) asks for a name, what to do, when, and where results go. **When** offers every
-    day, weekdays, every week, every month, every hour and every 15 minutes, or **Custom** for text
-    like "every 2h", "every monday 9am", "0 9 * * 1-5" or "in 30m". If the gateway can't read it,
-    it says which forms it accepts. The routine keeps this device's clock, so 8:00 AM is your
-    8:00 AM wherever the gateway is.
+    day, weekdays, every week, every month, every hour and every 15 minutes, **Interval** (every
+    so many minutes, hours or days), **Once, in…** (a single run after a delay), or **Custom** for
+    text like "every monday 9am" or "0 9 * * 1-5". If the gateway can't read it, it says which
+    forms it accepts. The routine keeps this device's clock, so 8:00 AM is your 8:00 AM wherever
+    the gateway is.
+  - **Options**, on a gateway with Hermes 0.22.6 or later: **Stop after a number of runs**,
+    **Each run sees the last one's output** (so a watcher can skip what it already told you;
+    0.22.7 or later), and **Missed runs**, for a run whose time passed while the gateway was off:
+    Hermes's default, run once when it's back, or skip it. An older gateway doesn't show them.
   - **Templates:** New Routine also lists the gateway's templates, such as a morning briefing or a
     price watch, each with a line about it. Pick one, answer its few questions and choose where
     results go; it shows when it will run. Hermes writes the instructions from your answers, and
@@ -771,11 +776,23 @@ button (or Esc, or ⌘[) returns to the profile.
     to read. If the Bot
     chooses not to reply, the result itself counts as unread. **Keep in past runs only** posts nothing. A routine set up to send elsewhere, such
     as Telegram, keeps going there unless you change it.
-  - Open a routine to **Edit** it, **Run Now**, **Delete** it, or read its **Past Runs**. Run Now can
-    take a few minutes; you can close the sheet and keep going, and the routine shows when it's done,
-    or that Hermes stopped it before it started and why. Running a paused routine turns it back on. A past run opens to what the Bot said; a run that
-    only ran a script shows the start of what it printed.
+  - Open a routine to **Edit** it, **Run Now**, **Delete** it, or read its **Runs**. On the Mac it
+    opens in the profile in place of the list, and the back button returns to the list; on iPhone
+    it opens as a sheet. Run Now can take a few minutes; you can close it and keep going, and the
+    routine shows when it's done, or that Hermes stopped it before it started and why. Running a
+    paused routine turns it back on.
+  - **Stop** shows while a run is going, whether you started it or its time came, on a gateway
+    with Hermes 0.22.6 or later. It ends that run only: the routine runs again at its next time.
+  - **Runs** starts with the next run, then each past one: how it went in a sentence, when, and
+    how long it took. A run that failed or didn't start is red. A run opens to what the Bot said;
+    one that only ran a script shows the start of what it printed.
   - You can still ask the Bot in the chat, for example "every Monday at 9, check our dependencies".
+- **Every Bot's routines** are in one place too: the clock button in the Mac sidebar's footer (or
+  Go › Routines, ⇧⌘R) opens a Routines window, and on iPhone it's the clock button above the chat
+  list. **List** groups them by Bot, the soonest to run first, and says at the top when any went
+  wrong last time. **Week** shows the next seven days, each with the routines that run on it and
+  when; one that runs often shows how many times. On the Mac a routine opens in a panel beside the
+  list, and **+** beside a Bot's name starts a new one for it.
 - **Skills** lists what the Bot can do, with switches to turn skills on and off.
 - **Apps** are the Bot's MCP servers, which give it tools from other services. See
   [Apps](#apps) below.
@@ -1075,6 +1092,7 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | ⌃Tab / ⌃⇧Tab | Mac | Next / previous chat, in sidebar order, skipping folded sections |
 | ⌘1 to ⌘9 | Mac | Open one of the first nine chats, in sidebar order, skipping folded sections. Hold ⌘ to see the numbers |
 | ⌃⌘S | Mac | Collapse or expand the sidebar |
+| ⇧⌘R | Mac | Open the Routines window: every Bot's routines and when they run |
 | ⌘, | Mac | Open Settings |
 | ⌘I | Chat or room | Show the profile or room details |
 | ⌘J | Mac chat | Show or hide the terminal |

@@ -11,6 +11,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
     let gatewayMenu: () -> GatewayMenu
     #if os(macOS)
         @Environment(\.openSettings) private var openSettings
+        @Environment(\.openWindow) private var openWindow
         /// The browser and computer setup, from the footer's puzzle-piece button.
         @State private var showsPlugins = false
         @State private var pluginChecks = 0
@@ -109,7 +110,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                         gatewayDetails: model.gatewayDetails, loadGatewayDetails: { await model.loadGatewayDetails() },
                         thread: model.thread(for: contact), close: close)
                 },
-                update: model.update, planLimits: model.planLimits
+                update: model.update, planLimits: model.planLimits,
+                routineGroups: { model.routineGroups }
             ) { compact in
                 #if os(macOS)
                     // The connection in a capsule, then Plugins and Settings in circles. The rail
@@ -124,6 +126,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                                     .glassEffect(.regular.interactive(), in: Capsule())
                                 LibraryButton().roundGlass()
                                 pluginsButton.roundGlass()
+                                routinesButton.roundGlass()
                             }
                             settingsButton.roundGlass()
                         }
@@ -225,6 +228,18 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
         }
     #endif
 
+    #if os(macOS)
+        /// Every Bot's routines, in a window of their own (`RoutinesWindow`).
+        private var routinesButton: some View {
+            Button("Routines", systemImage: "clock") { openWindow(id: RoutinesWindow.id) }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.clickable(.borderless))
+                .foregroundStyle(Theme.secondaryInk)
+                .zoomedFrame(width: 32, height: 32)
+                .help("Routines: every Bot's, and when they run (⇧⌘R)")
+        }
+    #endif
+
     private var settingsButton: some View {
         Button("Settings", systemImage: "gearshape", action: showSettings)
             .labelStyle(.iconOnly)
@@ -320,12 +335,15 @@ struct ContactsSplitView<Footer: View>: View {
     var update: AppUpdate?
     /// Each Bot's subscription limits, for rooms' warnings.
     var planLimits: PlanLimitOverview?
+    /// Every Bot's routines, for iPhone's Routines button; `nil` hides it. The Mac opens a window.
+    var routineGroups: (() -> [RoutineGroup])?
     /// Below the list; told whether the sidebar is the narrow window's rail.
     @ViewBuilder let footer: (_ compact: Bool) -> Footer
 
     @State private var showsNewRoom = false
     @State private var showsNewBot = false
     @State private var showsLibrary = false
+    @State private var showsRoutines = false
     /// Filters the list by name or last message.
     @State private var query = ""
     /// The sidebar lists unread chats only (`UnreadFilter`), on this device.
@@ -549,7 +567,17 @@ struct ContactsSplitView<Footer: View>: View {
                             ToolbarItem(placement: .topBarTrailing) { LibraryButton() }
                         }
                         ToolbarItem(placement: .topBarTrailing) { unreadMenu }
+                        if routineGroups != nil {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Routines", systemImage: "clock") { showsRoutines = true }
+                            }
+                        }
                         ToolbarItem(placement: .topBarTrailing) { newButton }
+                    }
+                    .sheet(isPresented: $showsRoutines) {
+                        if let routineGroups {
+                            RoutinesSheet(groups: routineGroups()) { showsRoutines = false }
+                        }
                     }
                     .delayedLinkNote(linkStatus.note(), into: $listLinkNote)
                     .animation(.smooth(duration: 0.2), value: listLinkNote)

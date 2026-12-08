@@ -32,7 +32,7 @@ struct RoutineTemplateForm: View {
     }
 
     var body: some View {
-        SheetForm(
+        RoutineForm(
             title: Text(verbatim: template.title),
             back: SheetBack(label: Text("Back to templates"), perform: back),
             cancel: cancel,
@@ -64,9 +64,7 @@ struct RoutineTemplateForm: View {
                 }
             }
         }
-        #if os(macOS)
-            .zoomedFrame(width: 460, height: 520)
-        #endif
+        .routineSheetFrame(height: 520)
     }
 
     /// A row per question: its label and control, with what's wrong or what it's for under it.

@@ -910,8 +910,30 @@ read at Hermes `2bd378ed1b`.
 ## Routines
 
 - **Usual Bot creates and edits routines,** a decision that narrows "gateway administration" in
-  Scope: a routine is something you ask an agent for, so it belongs in the messenger. Only the name,
-  prompt, schedule and delivery are editable; scripts, skills, models and other fields stay in Hermes.
+  Scope: a routine is something you ask an agent for, so it belongs in the messenger. The name,
+  prompt, schedule and delivery are editable, and three options: Stop after N runs (`repeat`),
+  continuity (`self` in `context_from`) and the missed-run policy (`catch_up`). Scripts, skills,
+  models, thinking and other fields stay in Hermes.
+- **The options and Stop follow the gateway's Hermes version** (`RoutineFeatures`, from
+  `/api/status`): Stop, `repeat` and `catch_up` from 0.22.6, continuity from 0.22.7. No route lists
+  what the cron routes take, and an older gateway drops an unknown field on create or stores it on
+  edit, so a choice it can't honour isn't shown. A gateway that names no version gets none. The
+  thresholds come from the report on Hermes's history and its 0.22.7 contract; neither is tried
+  against those versions. A Stop answered 404/405 turns Stop off for that list and says why.
+- **Edits send `repeat` in its stored shape,** `{"times", "completed"}` with the count so far, so a
+  gateway that stores updates as they come keeps it readable. Continuity is sent as the whole
+  `context_from` list, so other routines it reads from stay.
+- **One place for every Bot's routines.** The Mac gets a window (`RoutinesWindow`, the sidebar's
+  clock button, Go › Routines) rather than a sidebar row, so the sidebar's roles stay chats only;
+  iPhone gets a sheet from the chat list. A routine opens in a side panel on the Mac, in the
+  window and in place of a Bot's Routines page alike (`RoutinePanel`, `RoutineForm`), never as a
+  sheet over the chat; iPhone keeps sheets. The week view is a day-by-day list rather than a
+  seven-column grid: it fits iPhone, the panel's width and VoiceOver. Its times are worked out on
+  the device (`RoutineWeek`), as Hermes would from each schedule; a schedule it can't read shows only
+  its next run.
+- **Run Now doesn't hold the routine.** The trigger route still answers when the run ends, but the
+  list reads `live_execution` (every 5 s while a run goes, 30 s otherwise), so a run started by its
+  schedule or another device shows as running and can be stopped like one started here.
 - **Edits send only what changed.** `PUT /api/cron/jobs/{id}` re-parses any `schedule` it gets, which
   resets the next run, so an unchanged schedule isn't sent. A `deliver` Usual Bot didn't set (Telegram,
   `origin`, several targets) is kept unless you pick one of the two choices.

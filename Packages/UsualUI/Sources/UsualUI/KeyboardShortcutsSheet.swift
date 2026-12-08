@@ -43,6 +43,7 @@
                         row("Back / forward", keys: ["⌘[", "⌘]"])
                         row("Previous / next chat", keys: ["⌃⇧Tab", "⌃Tab"])
                         row("Go to chat", keys: ["⌘1–9"])
+                        row("Every Bot's routines", keys: ["⇧⌘R"])
                         row("Collapse sidebar", keys: ["⌃⌘S"])
                     }
                     Section("Window") {

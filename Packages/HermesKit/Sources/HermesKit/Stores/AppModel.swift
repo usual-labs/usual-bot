@@ -134,6 +134,8 @@ public final class AppModel {
     @ObservationIgnored private var earlyEvents: [String: [GatewayEvent]] = [:]
     @ObservationIgnored var threads: [Contact.ID: ChatThread] = [:]
     @ObservationIgnored var routineLists: [Contact.ID: RoutineList] = [:]
+    /// The gateway's Hermes version, read once for what its cron routes take (`routineFeatures()`).
+    @ObservationIgnored var routineFeatureRead: Task<RoutineFeatures?, Never>?
     @ObservationIgnored var skillLists: [Contact.ID: SkillList] = [:]
     @ObservationIgnored var vaultLists: [Contact.ID: VaultList] = [:]
     @ObservationIgnored var appLists: [Contact.ID: MCPServerList] = [:]
@@ -742,7 +744,9 @@ public final class AppModel {
     /// The routines of `contact`'s profile. Call `RoutineList.refresh()` to load them.
     public func routines(for contact: Contact) -> RoutineList {
         if let list = routineLists[contact.id] { return list }
-        let list = RoutineList(profile: contact.details?.profile ?? contact.id, auth: { [weak self] in self?.auth })
+        let list = RoutineList(
+            profile: contact.details?.profile ?? contact.id, auth: { [weak self] in self?.auth },
+            features: { [weak self] in await self?.routineFeatures() ?? .none })
         routineLists[contact.id] = list
         return list
     }

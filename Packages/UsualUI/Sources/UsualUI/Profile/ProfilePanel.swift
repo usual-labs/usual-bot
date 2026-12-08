@@ -41,6 +41,8 @@ struct ProfilePanel: View {
 
     /// The Mac panel's open page; none shows the Bot's overview.
     @State private var page: Tab?
+    /// A routine (or New Routine) open in the Mac panel in place of the Routines page.
+    @State private var routinePage: RoutineSheet?
     @State private var botEdit: BotEdit?
     @State private var isDropTarget = false
     @State private var showsWholeDescription = false
@@ -64,8 +66,12 @@ struct ProfilePanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) { backButton }
             .overlay(alignment: .topTrailing) { editMenu }
-            .onExitCommand(perform: page == nil ? nil : { page = nil })
-            .onChange(of: contact.id) { page = nil }
+            .onExitCommand(perform: page == nil ? nil : { goBack() })
+            .onChange(of: contact.id) {
+                page = nil
+                routinePage = nil
+            }
+            .onChange(of: page) { routinePage = nil }
             .botEditor($botEdit)
             .task(id: "\(contact.id) \(isOnline)") { await loadCounts() }
         #else
@@ -186,7 +192,11 @@ struct ProfilePanel: View {
     @ViewBuilder private func page(_ tab: Tab, top: AnyView? = nil) -> some View {
         switch tab {
         case .routines:
-            RoutinesView(list: routines, agentName: contact.name, top: top)
+            #if os(macOS)
+                RoutinesView(list: routines, agentName: contact.name, top: top, inPlace: $routinePage)
+            #else
+                RoutinesView(list: routines, agentName: contact.name, top: top)
+            #endif
         case .skills:
             SkillsView(list: skills, agentName: contact.name, top: top)
         case .apps:
@@ -214,19 +224,23 @@ struct ProfilePanel: View {
         /// Back to the overview from a page, level with the close button. Esc and ⌘[ do the same.
         @ViewBuilder private var backButton: some View {
             if page != nil {
-                Button {
-                    page = nil
-                } label: {
+                let title = routinePage != nil ? Text("Back to Routines") : Text("Back to \(contact.name)")
+                Button(action: goBack) {
                     SidePanelIcon(systemName: "chevron.left")
                 }
                 .buttonStyle(.clickable)
                 .keyboardShortcut("[", modifiers: .command)
-                .help("Back to \(contact.name)")
-                .accessibilityLabel(Text("Back to \(contact.name)"))
+                .help(title)
+                .accessibilityLabel(title)
                 .padding(.top, 9)
                 .padding(.leading, 8)
                 .ignoresSafeArea(.container, edges: .top)
             }
+        }
+
+        /// From a routine to the Routines page, and from a page to the Bot.
+        private func goBack() {
+            if routinePage != nil { routinePage = nil } else { page = nil }
         }
 
         /// A page's title and whose it is, at the top of its form, under the panel's round buttons.

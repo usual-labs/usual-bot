@@ -226,6 +226,13 @@ struct UsualBotApp: App {
             .defaultSize(width: 1440, height: 880)
             .commandsRemoved()
 
+            // Every Bot's routines, from the sidebar's Routines button and Go › Routines.
+            Window("Routines", id: RoutinesWindow.id) {
+                RoutinesWindow(model: model)
+            }
+            .defaultSize(width: 920, height: 640)
+            .commandsRemoved()
+
             Settings {
                 SettingsView(model: model, desktopControls: AnyView(DesktopSettings(controller: quickPanel)))
             }

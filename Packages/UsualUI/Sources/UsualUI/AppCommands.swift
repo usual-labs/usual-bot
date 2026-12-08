@@ -145,6 +145,7 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.terminal) private var terminal
         @FocusedValue(\.chatAlerts) private var alerts
         @FocusedValue(\.exportChat) private var exportChat
+        @Environment(\.openWindow) private var openWindow
         @AppStorage(Zoom.key) private var zoom = Zoom.initialLevel(
             chatTextSize: UserDefaults.standard.integer(forKey: AppPreferences.textSizeKey))
 
@@ -268,6 +269,9 @@ struct ChatHistory: Equatable {
                 Button("Next Chat") { window?.nextChat?() }
                     .keyboardShortcut(.tab, modifiers: .control)
                     .disabled(window?.nextChat == nil)
+                Divider()
+                Button("Routines") { openWindow(id: RoutinesWindow.id) }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
                 if let chats = window?.numberedChats, !chats.isEmpty {
                     Divider()
                     ForEach(Array(chats.enumerated()), id: \.offset) { index, chat in

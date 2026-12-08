@@ -62,7 +62,7 @@ struct NewRoutineSheet: View {
     }
 
     private var chooser: some View {
-        SheetForm(title: Text("New Routine"), cancel: done) {
+        RoutineForm(title: Text("New Routine"), cancel: done) {
             Form {
                 Section {
                     ChoiceRow(
@@ -88,9 +88,7 @@ struct NewRoutineSheet: View {
                 }
             }
         }
-        #if os(macOS)
-            .zoomedFrame(width: 460, height: 560)
-        #endif
+        .routineSheetFrame(height: 560)
         .task { await list.loadTemplates() }
     }
 

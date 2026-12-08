@@ -222,10 +222,17 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   validator's import warnings after each Hermes release.
 - **Removing an app keeps its secrets.** `_remove_mcp_server` deletes only the config entry: a key in
   the profile's `.env` and an OAuth token stay, and adding it again reuses them.
-- **Run Now answers only when the run ends.** `POST /api/cron/jobs/{id}/trigger` runs the job inside
-  the request, which can take minutes, so it gets a 30-minute timeout. If the app loses the request
-  (the iPhone suspends it, the network drops), the run goes on: the routine says to check Past Runs.
-  A second press while it runs gets 409.
+- **Run Now's request lasts as long as the run.** `POST /api/cron/jobs/{id}/trigger` runs the job
+  inside the request, which can take minutes, so it gets a 30-minute timeout. The app doesn't wait
+  on it to show the run: it reads `live_execution`, and Stop (Hermes 0.22.6 on) ends the run while
+  the request is still open. If the app loses the request (the iPhone suspends it, the network
+  drops), the run goes on: the routine says to check its runs. A second press while it runs gets 409.
+- **Stop is a request.** Hermes records it against the run and the run ends at its next check, well
+  under a second for a script, an agent turn's next checkpoint otherwise; the detail says Stopping…
+  until `live_execution` clears. A Run Now answered after a Stop keeps the Stop's words.
+- **The week view's times are the app's reading of the schedule,** not the gateway's: it doesn't
+  know Hermes's catch-up, quota holds or retries, and a natural-language schedule Hermes compiled
+  ("every monday 9am") shows only its next run.
 - **Script-only runs have no transcript.** Their rows in `/runs` have `cron_output:` IDs and only a
   180-character `preview`, so that's all a past run shows for them.
 - **A run Hermes refused never ends its session.** The session is made before the pre-run check,

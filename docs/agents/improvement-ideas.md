@@ -41,6 +41,11 @@
     `sessions.max_resume_messages`, 20,000 by default) can't open at one. That needs REST pages
     (`/api/sessions/{id}/messages`, or `/timeline` and `/messages/around`) loaded into the
     transcript. Room logs aren't in the gateway's search at all (they live in the hosted-rooms store).
+  - **Routines, what's left:** a run's ledger status (`latest_execution`) beside each run, failure
+    incidents to acknowledge (`hermes cron incidents`), the delivery-target picker
+    (`/api/cron/delivery-targets`), Inbox delivery (0.23.6), and a Stop on the overview's rows.
+    The ⌥Space panel and notifications have no routine controls; a failed run is news through the
+    chat only.
   - **A template's prompt before saving:** `/api/cron/blueprints` leaves out each template's prompt
     and skills, so New Routine shows them only once Hermes has created the routine. Seeing and
     editing them first needs Hermes to send them in the catalog.

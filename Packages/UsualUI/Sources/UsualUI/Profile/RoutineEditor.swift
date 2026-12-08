@@ -38,7 +38,7 @@ struct RoutineEditor: View {
     }
 
     var body: some View {
-        SheetForm(
+        RoutineForm(
             title: Text(routine == nil ? "New Routine" : "Edit Routine"),
             back: back.map { SheetBack(label: Text("Back to templates"), perform: $0) },
             cancel: { done(nil) },
@@ -55,6 +55,11 @@ struct RoutineEditor: View {
                 whatToDo
                 when
                 results
+                if list.features.hasOptions {
+                    RoutineOptions(
+                        draft: $draft, features: list.features, isOneOff: RoutineSchedule.isOneOff(schedule),
+                        routine: routine, agentName: agentName)
+                }
                 if let problem {
                     Section {
                         Text(problem)
@@ -64,9 +69,7 @@ struct RoutineEditor: View {
                 }
             }
         }
-        #if os(macOS)
-            .zoomedFrame(width: 460, height: 560)
-        #endif
+        .routineSheetFrame(height: 560)
     }
 
     @ViewBuilder private var whatToDo: some View {
@@ -126,6 +129,24 @@ struct RoutineEditor: View {
             if choice.preset.hasTime {
                 DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
                     .clickable()
+            }
+            if choice.preset.hasAmount {
+                HStack(spacing: 10) {
+                    Stepper(value: $choice.amount, in: 1...999) {
+                        (choice.preset == .once ? Text("In \(choice.amount)") : Text("Every \(choice.amount)"))
+                            .monospacedDigit()
+                    }
+                    .accessibilityValue(Text(RoutineSchedule.plainWords(choice.expression ?? "")))
+                    Picker("Unit", selection: $choice.unit) {
+                        Text("minutes").tag(RoutineSchedule.Unit.minutes)
+                        Text("hours").tag(RoutineSchedule.Unit.hours)
+                        Text("days").tag(RoutineSchedule.Unit.days)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .clickable()
+                    .fixedSize()
+                }
             }
             if choice.preset == .custom {
                 VaultTextField(title: "Like every 2h or weekdays at 9am", text: $custom, isLiteral: true)
@@ -239,6 +260,8 @@ struct RoutineEditor: View {
         case .monthly: "Every month, on the 1st"
         case .hourly: "Every hour"
         case .every15Minutes: "Every 15 minutes"
+        case .interval: "Interval"
+        case .once: "Once, in…"
         case .custom: "Custom"
         }
     }

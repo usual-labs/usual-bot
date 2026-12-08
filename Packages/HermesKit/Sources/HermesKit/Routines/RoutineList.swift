@@ -25,6 +25,10 @@ public final class RoutineList {
     public private(set) var problem: String?
     /// Routines Run Now is waiting on. The gateway answers only when the run ends.
     public private(set) var running: Set<Routine.ID> = []
+    /// Routines asked to stop, until the gateway says the run has ended.
+    public private(set) var stopping: Set<Routine.ID> = []
+    /// What the gateway takes beyond the basics: Stop and the editor's options.
+    public private(set) var features: RoutineFeatures = .none
     public private(set) var outcomes: [Routine.ID: RunOutcome] = [:]
     /// The fill-in templates New Routine offers, once loaded.
     public private(set) var templates: [RoutineTemplate] = []
@@ -44,12 +48,18 @@ public final class RoutineList {
     private let backend: any RoutineBackend
     private var refreshing = false
     private var loadingTemplates = false
+    private var featuresSettled = false
+    /// Run Now's answers that a Stop already spoke for.
+    private var stopped: Set<Routine.ID> = []
     /// The gateway answered about templates, even with none: no need to ask again.
     private var templatesSettled = false
 
-    init(profile: String, auth: @escaping @MainActor () -> AuthSession?) {
+    init(
+        profile: String, auth: @escaping @MainActor () -> AuthSession?,
+        features: @escaping @MainActor () async -> RoutineFeatures = { .none }
+    ) {
         self.profile = profile
-        self.backend = GatewayRoutines(profile: profile, auth: auth)
+        self.backend = GatewayRoutines(profile: profile, auth: auth, features: features)
     }
 
     init(profile: String, backend: any RoutineBackend) {
@@ -67,6 +77,14 @@ public final class RoutineList {
             // Reloaded as the tab opens and every 30 seconds: an unchanged list mustn't redraw.
             if loaded != routines { routines = loaded }
             if phase != .ready { phase = .ready }
+            // A stop is done once its run is.
+            let done = stopping.filter { id in !loaded.contains { $0.id == id && $0.isRunningNow } }
+            if !done.isEmpty { stopping.subtract(done) }
+            if !featuresSettled {
+                featuresSettled = true
+                let read = await backend.features()
+                if read != features { features = read }
+            }
         } catch GatewayError.disconnected {
             // Not signed in yet: nothing to say until there's a gateway to ask.
         } catch {
@@ -95,7 +113,8 @@ public final class RoutineList {
     /// Creates a routine. Throws with the gateway's reason, such as a schedule it can't read.
     @discardableResult
     public func create(_ draft: RoutineDraft) async throws -> Routine? {
-        let created = try await backend.create(draft.createBody(profile: profile, timeZone: deviceTimeZone))
+        let created = try await backend.create(
+            draft.createBody(profile: profile, timeZone: deviceTimeZone, features: features))
         if let created { routines.append(created) }
         await refresh()
         return created.flatMap { new in routines.first { $0.id == new.id } } ?? created
@@ -162,15 +181,28 @@ public final class RoutineList {
     /// Runs a routine now, in the background: `running` holds it until the gateway answers, which
     /// can take minutes, and `outcomes` then says how it went.
     public func runNow(_ routine: Routine) {
-        guard !running.contains(routine.id) else { return }
+        guard !isRunning(routine) else { return }
         running.insert(routine.id)
+        stopped.remove(routine.id)
         outcomes[routine.id] = nil
+        // The list shows the run as the gateway's own once it has claimed it, so Stop can find it.
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if running.contains(routine.id) { await refresh() }
+        }
         Task {
             defer { running.remove(routine.id) }
             do {
                 let after = try await backend.trigger(id: routine.id)
+                // Stop already said how it ended.
+                guard !stopped.contains(routine.id) else {
+                    await refresh()
+                    return
+                }
                 if let after { replace(after) }
                 outcomes[routine.id] = Self.outcome(of: after ?? routine)
+                await refresh()
+            } catch where stopped.contains(routine.id) {
                 await refresh()
             } catch GatewayError.http(status: 409, _) {
                 outcomes[routine.id] = RunOutcome(
@@ -188,6 +220,49 @@ public final class RoutineList {
         }
     }
 
+    /// A run is going: Run Now's here, or one the gateway says it holds, from its schedule or
+    /// another device.
+    public func isRunning(_ routine: Routine) -> Bool {
+        running.contains(routine.id) || routines.first { $0.id == routine.id }?.isRunningNow == true
+            || routine.isRunningNow
+    }
+
+    /// Stops the run going now. Its schedule stays as it is: the next run happens as planned.
+    public func stop(_ routine: Routine) {
+        guard features.stop, !stopping.contains(routine.id) else { return }
+        stopping.insert(routine.id)
+        problem = nil
+        Task {
+            do {
+                let hadRun = try await backend.cancel(id: routine.id)
+                stopped.insert(routine.id)
+                outcomes[routine.id] = RunOutcome(
+                    succeeded: true,
+                    message: hadRun
+                        ? String(localized: "Stopped. It runs again at its next time.")
+                        : String(localized: "It had already finished."))
+                running.remove(routine.id)
+            } catch GatewayError.http(status: 404, _), GatewayError.http(status: 405, _) {
+                stopping.remove(routine.id)
+                features.stop = false
+                outcomes[routine.id] = RunOutcome(
+                    succeeded: false,
+                    message: String(localized: "This gateway can't stop a run. Hermes 0.22.6 and later can."))
+                return
+            } catch {
+                stopping.remove(routine.id)
+                outcomes[routine.id] = RunOutcome(
+                    succeeded: false, message: String(localized: "Couldn't stop it: \(Self.describe(error))"))
+                return
+            }
+            await refresh()
+            // The run ends at its next check, well under a second for a script; look again soon.
+            try? await Task.sleep(for: .seconds(3))
+            await refresh()
+            stopping.remove(routine.id)
+        }
+    }
+
     /// The routine's latest runs, newest first.
     public func runs(of routine: Routine) async throws -> [RoutineRun] {
         let runs = try await backend.runs(id: routine.id)
@@ -202,7 +277,7 @@ public final class RoutineList {
         else { return runs }
         let explained = RoutineRun(
             id: newest.id, started: newest.started, status: routine.lastRunBlocked ? .didNotRun : .failed,
-            preview: newest.preview, reason: routine.lastError)
+            preview: newest.preview, reason: routine.lastError, ended: newest.ended)
         return [explained] + runs.dropFirst()
     }
 
@@ -231,6 +306,9 @@ public final class RoutineList {
             let reason = routine.lastError.map { String(localized: "It failed: \($0)") }
             return RunOutcome(succeeded: false, message: reason ?? String(localized: "It failed."))
         }
+        if routine.lastRunCancelled {
+            return RunOutcome(succeeded: true, message: String(localized: "It was stopped before it finished."))
+        }
         return RunOutcome(succeeded: true, message: String(localized: "Finished. The result is in Past Runs."))
     }
 
@@ -248,6 +326,8 @@ public final class RoutineList {
                 profile: profile, backend: DemoRoutines(routines, runs: runs, runTime: runTime, skills: skills))
             list.routines = routines
             list.phase = .ready
+            list.features = .all
+            list.featuresSettled = true
             return list
         }
     #endif
@@ -255,11 +335,10 @@ public final class RoutineList {
 
 extension Routine {
     fileprivate func with(isOn: Bool) -> Routine {
-        Routine(
-            id: id, name: name, schedule: schedule, isOn: isOn, isFinished: isFinished, nextRun: isOn ? nextRun : nil,
-            lastRun: lastRun, lastRunFailed: lastRunFailed, prompt: prompt, deliver: deliver,
-            scheduleText: scheduleText, lastError: lastError, worksWithoutPrompt: worksWithoutPrompt,
-            deliveryError: deliveryError, lastRunBlocked: lastRunBlocked, timeZone: timeZone)
+        var copy = self
+        copy.isOn = isOn
+        if !isOn { copy.nextRun = nil }
+        return copy
     }
 }
 

@@ -171,6 +171,7 @@ extension AppModel {
         hiddenBots = []
         threads = [:]
         routineLists = [:]
+        routineFeatureRead = nil
         runningRoutines.clear()
         skillLists = [:]
         vaultLists = [:]
