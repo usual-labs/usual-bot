@@ -73,6 +73,9 @@ public final class AppModel {
     /// Choose who to write to, asked for by a `usualbot://new` link or the app icon's New Message.
     /// The window (iPhone) or the ⌥Space panel (Mac) clears it.
     public var requestedNewMessage = false
+    /// Show "Waiting on you", asked for by a `usualbot://waiting` link, the app icon's Waiting on You
+    /// or a widget. The window clears it.
+    public var requestedWaiting = false
     /// Version, health and account, once the Machine tab asked for them.
     public internal(set) var gatewayDetails: GatewayDetails?
     /// The last sign-in or connection problem, for the connect screen.

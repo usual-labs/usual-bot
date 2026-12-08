@@ -83,7 +83,7 @@
             }
         }
 
-        private func openChat(_ id: Contact.ID) {
+        func openChat(_ id: Contact.ID) {
             close()
             // The main window's sidebar keeps its selection here.
             UserDefaults.standard.set(id, forKey: "selectedContact")

@@ -40,11 +40,12 @@ struct ShortcutTests {
         #expect(model.thread(for: model.contacts.first { $0.id == id }!).state.items.count == before)
     }
 
-    @Test func waitingOpensTheChatThatNeedsYou() {
+    @Test func waitingOpensTheListOfWhatNeedsYou() {
         let model = AppModel.demo()
-        let waiting = model.sections.ordered(model.sidebarContacts).first { $0.activity == .needsYou }
+        #expect(model.sidebarContacts.contains { $0.activity == .needsYou })
         model.open(URL(string: "usualbot://waiting")!)
-        #expect(model.requestedContactID == waiting?.id)
+        #expect(model.requestedWaiting)
+        #expect(model.requestedContactID == nil)
         model.open(URL(string: "usualbot://new")!)
         #expect(model.requestedNewMessage)
     }

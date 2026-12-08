@@ -87,6 +87,8 @@ public struct QuickMessageView: View {
         .onChange(of: recipientID) { problem = nil }
         .appPreferences()
         .environment(\.botPictures, model.pictures)
+        // Offline, an approval's answer couldn't reach its Bot (`WaitingRow`).
+        .environment(\.gatewayOnline, model.isOnline)
         .environment(\.media, model.media)
         .environment(\.playbackScope, "panel")
         // A widget runs in the chat, which the panel is too small and short-lived for.

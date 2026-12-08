@@ -1,18 +1,29 @@
 #if os(macOS)
     import AppKit
+    import HermesKit
+    import UsualUI
 
-    /// The menu bar item: the panel, the main window, Settings and Quit, while the app runs
-    /// without a window. AppKit's own. SwiftUI's `MenuBarExtra` drew itself again after every
+    /// The menu bar item: what waits on you, the panel, the main window, Settings and Quit, while
+    /// the app runs without a window. AppKit's own. SwiftUI's `MenuBarExtra` drew itself again after every
     /// update anywhere in the app, each time inside the commit a scroll was waiting for (see
     /// the known issues).
     @MainActor
     final class MenuBarItem: NSObject, NSMenuDelegate {
         private let controller: QuickPanelController
+        private let model: AppModel
         private var item: NSStatusItem?
         private var quickMessage: NSMenuItem?
+        /// "Waiting on you" and its rows, at the top of the menu while anything waits.
+        private var waitingItems: [NSMenuItem] = []
+        /// How many things wait on you, beside the icon (`GlanceWatcher`).
+        private var waitingCount = 0
 
-        init(controller: QuickPanelController) {
+        /// The menu lists this many rows; the ⌥Space panel has the rest.
+        private static let shownRows = 8
+
+        init(controller: QuickPanelController, model: AppModel) {
             self.controller = controller
+            self.model = model
             super.init()
             // The menu bar takes items once the app has launched, which is after the app's own
             // `init`.
@@ -34,6 +45,8 @@
             item.button?.image = NSImage(
                 systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: name)
             item.button?.setAccessibilityLabel(name)
+            self.item = item
+            showCount()
             let menu = NSMenu()
             menu.delegate = self
             let quickMessage = entry(String(localized: "Quick Message"), #selector(showPanel))
@@ -47,7 +60,6 @@
             quit.target = NSApp
             menu.addItem(quit)
             item.menu = menu
-            self.item = item
             self.quickMessage = quickMessage
         }
 
@@ -57,11 +69,78 @@
             return entry
         }
 
-        /// The shortcut is the one macOS accepted, and Settings can change it.
+        /// The shortcut is the one macOS accepted, and Settings can change it. The rows are read
+        /// as the menu opens, so they're never older than that.
         func menuNeedsUpdate(_ menu: NSMenu) {
             quickMessage?.title =
                 controller.shortcut.map { String(localized: "Quick Message (\($0))") }
                 ?? String(localized: "Quick Message")
+            for old in waitingItems { menu.removeItem(old) }
+            waitingItems = waitingSection()
+            for (index, new) in waitingItems.enumerated() { menu.insertItem(new, at: index) }
+        }
+
+        /// The count beside the icon: none while nothing waits, as in the sidebar.
+        func show(_ glance: Glance) {
+            waitingCount = glance.isSignedIn ? glance.waitingCount : 0
+            showCount()
+        }
+
+        private func showCount() {
+            guard let button = item?.button else { return }
+            button.title = waitingCount > 0 ? String(waitingCount) : ""
+            button.imagePosition = waitingCount > 0 ? .imageLeading : .imageOnly
+            button.setAccessibilityLabel(
+                waitingCount > 0
+                    ? String(localized: "Usual Bot, \(waitingCount) waiting on you") : String(localized: "Usual Bot"))
+        }
+
+        private func waitingSection() -> [NSMenuItem] {
+            let rows = WaitingOnYou.rows(in: model)
+            guard !rows.isEmpty else { return [] }
+            var items = [NSMenuItem.sectionHeader(title: String(localized: "Waiting on you"))]
+            items += rows.prefix(Self.shownRows).map(menuItem)
+            if rows.count > Self.shownRows {
+                items.append(
+                    ActionItem(String(localized: "\(rows.count - Self.shownRows) More in Quick Message…")) {
+                        [weak self] in self?.controller.show()
+                    })
+            }
+            items.append(.separator())
+            return items
+        }
+
+        /// An approval opens to its command, Allow Once and Deny; a room's reply that stopped, to
+        /// Try Again. Each can open its chat, and the rest open it when chosen. Offline, only
+        /// opening works.
+        private func menuItem(_ row: WaitingRow.Row) -> NSMenuItem {
+            let id = row.contact.id
+            let open = row.contact.kind == .agent ? String(localized: "Open Chat") : String(localized: "Open Room")
+            let openChat: () -> Void = { [weak self] in self?.controller.openChat(id) }
+            if case .open = row.action { return ActionItem(row.title, openChat) }
+            let item = NSMenuItem(title: row.title, action: nil, keyEquivalent: "")
+            let submenu = NSMenu()
+            submenu.autoenablesItems = false
+            let online = model.isOnline
+            if let detail = row.detail {
+                let line = NSMenuItem(title: detail, action: nil, keyEquivalent: "")
+                line.isEnabled = false
+                submenu.addItem(line)
+                submenu.addItem(.separator())
+            }
+            switch row.action {
+            case .approve(let answer):
+                submenu.addItem(ActionItem(String(localized: "Allow Once"), enabled: online) { answer(.once) })
+                submenu.addItem(ActionItem(String(localized: "Deny"), enabled: online) { answer(.deny) })
+            case .retry(let retry):
+                submenu.addItem(ActionItem(String(localized: "Try Again"), enabled: online, retry))
+            case .open:
+                break
+            }
+            submenu.addItem(.separator())
+            submenu.addItem(ActionItem(open, openChat))
+            item.submenu = submenu
+            return item
         }
 
         @objc private func showPanel() { controller.show() }
@@ -73,5 +152,23 @@
             NSApp.activate()
             controller.openSettings()
         }
+    }
+
+    /// A menu item that runs a closure.
+    final class ActionItem: NSMenuItem {
+        private let run: () -> Void
+
+        init(_ title: String, enabled: Bool = true, _ run: @escaping () -> Void) {
+            self.run = run
+            super.init(title: title, action: #selector(runAction), keyEquivalent: "")
+            target = self
+            isEnabled = enabled
+        }
+
+        required init(coder: NSCoder) {
+            fatalError("Not made from a nib")
+        }
+
+        @objc private func runAction() { run() }
     }
 #endif

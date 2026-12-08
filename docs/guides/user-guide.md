@@ -39,7 +39,11 @@ list. Pinned chats come first, in the order you put them, then the rest by their
 - A green dot on the avatar, which also gently moves, means the Bot is working: on a reply, or on
   something that goes on after it, such as a command it left running, a background task or a
   routine.
-- An amber dot means it needs you: it's waiting for your approval or an answer.
+- An amber dot means it needs you: it's waiting for your approval or an answer. While anything
+  waits, **Waiting on you** sits above the chats with how many things wait. It opens a list of
+  them all, across Bots and rooms: Allow once and Deny answer an approval there, Try Again restarts
+  a room reply that stopped, and Open goes to the chat for the rest. It's hidden while nothing
+  waits, and during a search.
 - A number counts the replies you haven't read. Reading a Bot's chat on one device clears its count
   and its notifications on your other devices once they're connected, with a recent Hermes on the
   gateway. Rooms count on each device.
@@ -424,8 +428,8 @@ When a Bot asks you a question with choices, the same kind of card shows the opt
 or type your own answer. When it asks one thing with one answer, the card is lighter: tap a choice,
 or type your answer in the message box, which says **Answer** while the question waits. **✕** skips
 it. Once you answer several questions, your message shows each question above your answer.
-Approvals also wait in the ⌥Space panel on the Mac, so you can answer
-without opening the chat. A card stays where it appeared: a message you send while it waits, and
+Approvals also wait in **Waiting on you** at the top of the list of chats, in the ⌥Space panel and
+the menu bar on the Mac, and in the widgets, so you can answer without opening the chat. A card stays where it appeared: a message you send while it waits, and
 the reply, come after it.
 
 When a Bot needs a secret, such as an API key or a bot token, or a command needs your sudo password,
@@ -795,6 +799,29 @@ you’re doing.
 Usual Bot keeps running in the menu bar after you close its window. Quick Message stays available
 there even if you disable its shortcut. Quit the app from the menu bar item.
 
+While anything waits on you, the menu bar item shows how many, and its menu lists them at the top.
+An approval opens to its command, **Allow Once** and **Deny**; a room's reply that stopped, to
+**Try Again**; each can open its chat, and the rest open it when you choose them. Offline, only
+opening works.
+
+## Widgets and Live Activities
+
+Add the **Waiting on you** widget to the Home Screen or Lock Screen on iPhone, or to the desktop
+or Notification Center on the Mac. It lists which Bots and rooms wait on you, then which are
+working; tap one to open its chat. The small and Lock Screen widgets open **Waiting on you**. It names the Bot and what it waits for, never a message or a
+command. On a locked iPhone, iOS can hide the names until you unlock it.
+
+The widget shows what Usual Bot last saw, and says when that was. It changes only while the app
+runs: on iPhone, while it's open and for a short while after you leave it. Open the app to bring
+it up to date. Before you've signed in it says so.
+
+On iPhone, a message you send to a Bot shows as a Live Activity on the Lock Screen and in the
+Dynamic Island while the Bot replies: how long it's been at it, whether it's waiting on you,
+**Open** and **Stop**. It follows the reply only while Usual Bot runs, so if you leave the app
+before the reply ends it says to open the app, and the reply's notification still comes. Turn
+Live Activities off for Usual Bot in the iPhone's Settings if you don't want them. Rooms and voice
+calls have none.
+
 ## Sharing from other apps
 
 Send a link, a photo, a file or selected text to a Bot from the app you're in: choose **Usual Bot**
@@ -835,7 +862,8 @@ setup. They use the gateway you're signed in to, and connect to it if the app is
   **Shortcut** for the Action button in the iPhone's Settings.
 - If Usual Bot isn't signed in, or can't reach your gateway, the action says so and sends nothing.
 
-On iPhone, touch and hold the app icon for **Waiting on You** (when a chat needs an answer),
+On iPhone, touch and hold the app icon for **Waiting on You** (when a chat needs an answer; it
+opens the list),
 **New Message**, and the Bots you talked to last.
 
 ### Links
@@ -848,7 +876,7 @@ into the message box, after anything you'd typed, for you to read and send.
 | `usualbot://chat/<id>` | The chat with a Bot, or a room |
 | `usualbot://chat/<id>?text=<text>` | That chat, with the text in its message box |
 | `usualbot://new` | New Message on iPhone; the ⌥Space panel on the Mac |
-| `usualbot://waiting` | The first chat in the sidebar that's waiting on you |
+| `usualbot://waiting` | **Waiting on you**: everything that waits on you, across chats and rooms |
 
 `<id>` is the Bot's profile name on the gateway, such as `forge` (`default` for Hermes), or a room's
 ID, such as `room:abc-123`. Encode the text as in a web address: spaces as `%20`, line breaks as

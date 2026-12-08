@@ -86,6 +86,10 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<!-- iPhone: a reply you sent shows as a Live Activity while the app runs (ReplyActivities.swift).
+	     Ignored on the Mac. -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<!-- The App Group folder the share extension leaves what you shared in (ShareContainer). -->
 	<key>UsualShareGroup</key>
 	<string>$(USUAL_SHARE_GROUP)</string>

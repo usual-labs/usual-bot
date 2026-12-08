@@ -2,13 +2,15 @@ import HermesKit
 import SwiftUI
 
 /// Everything across chats and rooms that makes a sidebar dot: approvals answered in place, room
-/// replies to try again, and the rest opening their chat.
-struct WaitingOnYou: View {
+/// replies to try again, and the rest opening their chat. The ⌥Space panel shows it under the
+/// message box; the sidebar's "Waiting on you" opens the same rows (`WaitingSheet`), and the
+/// Mac's menu bar lists them too.
+public struct WaitingOnYou: View {
     let model: AppModel
     let contacts: [Contact]
     let openChat: (Contact.ID) -> Void
 
-    var body: some View {
+    public var body: some View {
         let rows = Self.rows(model: model, contacts: contacts)
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
@@ -25,6 +27,11 @@ struct WaitingOnYou: View {
             .padding(.bottom, 14)
             .overlay(alignment: .top) { Divider() }
         }
+    }
+
+    /// Every row, in sidebar order.
+    @MainActor public static func rows(in model: AppModel) -> [WaitingRow.Row] {
+        rows(model: model, contacts: model.sections.ordered(model.sidebarContacts))
     }
 
     static func rows(model: AppModel, contacts: [Contact]) -> [WaitingRow.Row] {
@@ -95,9 +102,9 @@ struct WaitingOnYou: View {
     }
 }
 
-struct WaitingRow: View {
-    struct Row: Identifiable {
-        enum Action {
+public struct WaitingRow: View {
+    public struct Row: Identifiable {
+        public enum Action {
             /// An approval, answered here.
             case approve((ApprovalPrompt.Choice) -> Void)
             /// A room reply that stopped partway, started again here.
@@ -106,56 +113,86 @@ struct WaitingRow: View {
             case open
         }
 
-        let id: String
-        let contact: Contact
-        let title: String
+        public let id: String
+        public let contact: Contact
+        public let title: String
         /// The command an approval is for, or what to know before acting.
-        var detail: String?
-        var action = Action.open
+        public var detail: String?
+        public var action = Action.open
     }
 
     let row: Row
     let openChat: (Contact.ID) -> Void
+    /// Offline, an answer couldn't reach the Bot, so only Open works.
+    @Environment(\.gatewayOnline) private var online
 
-    var body: some View {
-        HStack(spacing: 12) {
-            AgentAvatar(contact: row.contact, size: 28)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(row.title)
-                    .zoomedFont(size: 13.5)
-                    .foregroundStyle(Theme.ink)
-                if let detail = row.detail {
-                    Text(detail)
-                        .zoomedFont(size: 12.5, design: isApproval ? .monospaced : .default)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+    public var body: some View {
+        #if os(iOS)
+            // A phone is too narrow for the buttons beside the text: they go under it.
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 12) {
+                    AgentAvatar(contact: row.contact, size: 32)
+                    text
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    buttons
                 }
             }
-            Spacer(minLength: 8)
-            Group {
-                switch row.action {
-                case .approve(let answer):
-                    // As on the approval card: Deny bordered, Allow once filled in ink, the default.
-                    Button("Deny") { answer(.deny) }.buttonStyle(.clickable(.bordered))
-                        .tip("Doesn't run it. \(row.contact.name) is told and carries on.")
-                    Button("Allow once") { answer(.once) }.defaultAnswerButton()
-                        .tip("Allows it this time only.")
-                case .retry(let retry):
-                    Button("Open") { openChat(row.contact.id) }.buttonStyle(.clickable(.bordered))
-                    Button("Try Again", action: retry).buttonStyle(.inkProminent)
-                case .open:
-                    Button("Open") { openChat(row.contact.id) }.buttonStyle(.inkProminent)
-                }
+            .padding(12)
+            .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 16))
+        #else
+            HStack(spacing: 12) {
+                AgentAvatar(contact: row.contact, size: 28)
+                text
+                Spacer(minLength: 8)
+                buttons
             }
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
+            .padding(.vertical, 10)
+            .padding(.leading, 12)
+            .padding(.trailing, 10)
+            // A row on the panel's glass.
+            .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 16))
+        #endif
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(row.title)
+                .zoomedFont(size: 13.5)
+                .foregroundStyle(Theme.ink)
+            if let detail = row.detail {
+                Text(detail)
+                    .zoomedFont(size: 12.5, design: isApproval ? .monospaced : .default)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
         }
-        .padding(.vertical, 10)
-        .padding(.leading, 12)
-        .padding(.trailing, 10)
-        // A row on the panel's glass.
-        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var buttons: some View {
+        Group {
+            switch row.action {
+            case .approve(let answer):
+                // As on the approval card: Deny bordered, Allow once filled in ink, the default.
+                Button("Deny") { answer(.deny) }.buttonStyle(.clickable(.bordered))
+                    .tip("Doesn't run it. \(row.contact.name) is told and carries on.")
+                    .disabled(!online)
+                Button("Allow once") { answer(.once) }.defaultAnswerButton()
+                    .tip("Allows it this time only.")
+                    .disabled(!online)
+            case .retry(let retry):
+                Button("Open") { openChat(row.contact.id) }.buttonStyle(.clickable(.bordered))
+                Button("Try Again", action: retry).buttonStyle(.inkProminent)
+                    .disabled(!online)
+            case .open:
+                Button("Open") { openChat(row.contact.id) }.buttonStyle(.inkProminent)
+            }
+        }
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
     }
 
     private var isApproval: Bool {

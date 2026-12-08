@@ -10,7 +10,7 @@ public enum AppLink: Equatable, Sendable {
     case chat(Contact.ID, text: String?)
     /// `usualbot://new`: choose who to write to.
     case newMessage
-    /// `usualbot://waiting`: the chat that's waiting on you.
+    /// `usualbot://waiting`: "Waiting on you", the list of what every chat waits on you for.
     case waiting
     /// `usualbot://share`: the share extension left something in the shared folder.
     case share
@@ -78,10 +78,8 @@ extension AppModel {
         case .newMessage:
             requestedNewMessage = true
         case .waiting:
-            // The chat highest in the sidebar that needs an answer. With none, the app just opens.
-            if let waiting = sections.ordered(sidebarContacts).first(where: { $0.activity == .needsYou }) {
-                requestedContactID = waiting.id
-            }
+            // With nothing waiting, the app just opens.
+            if sidebarContacts.contains(where: { $0.activity == .needsYou }) { requestedWaiting = true }
         }
     }
 

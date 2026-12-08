@@ -49,6 +49,11 @@
   the app; its settings are `Config/NotificationService*`
 - `ShareExtension/` — the share extension (share sheet and the Mac's Share menu), embedded in the
   app; only a host for UsualUI's `ShareView`. Its settings are `Config/ShareExtension*`
+- `Widgets/` — the widget extension: "Waiting on you" on the Home Screen, Lock Screen and Mac
+  desktop, and the iPhone's reply Live Activity. It links only HermesKit, for `GlanceStore`. Its
+  settings are `Config/Widgets*`
+- `Shared/` — sources compiled into both the app and the widget extension: the Live Activity's
+  attributes and its Stop intent, which iOS runs in the app
 - `.github/workflows/zizmor.yml` — zizmor security lint of the workflows (pushes/PRs touching
   `.github/`), findings in code scanning; `.github/workflows/scorecard.yml` — OpenSSF Scorecard
   weekly and on pushes to main, publishes the README badge; `.github/dependabot.yml` — weekly grouped

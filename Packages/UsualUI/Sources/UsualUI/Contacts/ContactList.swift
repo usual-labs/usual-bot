@@ -47,6 +47,8 @@ struct ContactList: View {
     @Environment(\.botEditing) private var botEditing
     @Environment(\.readMarking) private var readMarking
     @Environment(\.chatSnoozing) private var chatSnoozing
+    /// "Waiting on you" above the chats, while anything is (`WaitingSheet`).
+    @Environment(\.waitingEntry) private var waitingEntry
 
     var body: some View {
         let byID = Dictionary((contacts + hiddenBots).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -112,6 +114,12 @@ struct ContactList: View {
     }
 
     private var term: String { query.trimmingCharacters(in: .whitespaces) }
+
+    /// Hidden while nothing waits, and during a search.
+    private var shownWaiting: WaitingEntry? {
+        guard let waitingEntry, waitingEntry.count > 0, !isSearching else { return nil }
+        return waitingEntry
+    }
 
     private var searchesMessages: Bool {
         #if os(iOS)
@@ -213,6 +221,9 @@ struct ContactList: View {
             let visible = blocks.filter { (showsHeadings && !isFiltering) || !$0.contacts.isEmpty }
             ScrollView {
                 LazyVStack(spacing: 4) {
+                    if let waiting = shownWaiting {
+                        WaitingEntryRow(entry: waiting, compact: compact).padding(.bottom, 4)
+                    }
                     if isFiltering, !compact { filterBar }
                     ForEach(visible) { block in
                         blockView(block, byID: byID, isFirst: block.id == visible.first?.id)
@@ -254,6 +265,11 @@ struct ContactList: View {
             .background(Theme.window)
         #else
             List(selection: $selection) {
+                if let waiting = shownWaiting {
+                    Section {
+                        WaitingEntryRow(entry: waiting).selectionDisabled()
+                    }
+                }
                 if isFiltering {
                     Section { filterBar }
                 }

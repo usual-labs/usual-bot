@@ -17,7 +17,6 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
     #else
         @State private var showsSettings = false
     #endif
-
     public init(
         model: AppModel, presenter: any SignInPresenter,
         @ViewBuilder connectOptions: @escaping () -> ConnectOptions,
@@ -147,6 +146,19 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             .environment(\.pushSettings, model.push)
             .environment(\.linkStatus, model.linkStatus)
             .environment(\.linkRetry, LinkRetry { model.reconnect() })
+            .environment(
+                \.waitingEntry,
+                WaitingEntry(count: WaitingOnYou.rows(in: model).count) { model.requestedWaiting = true }
+            )
+            // From the top of the list of chats, a `usualbot://waiting` link, the app icon or a widget.
+            .sheet(isPresented: $model.requestedWaiting) {
+                WaitingSheet(
+                    model: model,
+                    openChat: { id in
+                        model.requestedWaiting = false
+                        model.requestedContactID = id
+                    }, close: { model.requestedWaiting = false })
+            }
             .sheet(
                 item: Binding(
                     get: { model.sharedItem },

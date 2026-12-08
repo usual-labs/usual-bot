@@ -5,6 +5,8 @@ import UsualUI
 @main
 struct UsualBotApp: App {
     @State private var model: AppModel
+    /// What the widgets show, and on the Mac the menu bar's count.
+    @State private var glance: GlanceWatcher
     #if os(macOS)
         @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     #else
@@ -21,6 +23,7 @@ struct UsualBotApp: App {
         @State private var systemSignIn = WebAuthSignInPresenter()
         @State private var tailnetSignIn: TailnetSignInPresenter
         @State private var backgroundLink: BackgroundLink
+        @State private var replyActivities: ReplyActivities
         @Environment(\.scenePhase) private var scenePhase
     #endif
 
@@ -56,6 +59,11 @@ struct UsualBotApp: App {
                     share: ProcessInfo.processInfo.environment["USUALBOT_DEMO_SHARE"] == "1"
                         || ProcessInfo.processInfo.arguments.contains("--demo-share") ? .appGroup() : nil)
                 : live()
+            // The demo leaves the widgets to the real sign-in unless asked: USUALBOT_DEMO_WIDGETS=1
+            // (or --demo-widgets) shows its Bots there, until the real app writes again.
+            let glanceStore =
+                !demo || ProcessInfo.processInfo.environment["USUALBOT_DEMO_WIDGETS"] == "1"
+                    || ProcessInfo.processInfo.arguments.contains("--demo-widgets") ? GlanceStore.appGroup() : nil
             // --demo-link-down and --demo-no-network show the demo as a bad network would.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-link-down") {
                 model.showDemoLinkDown(hasNetwork: true)
@@ -64,9 +72,12 @@ struct UsualBotApp: App {
             }
         #else
             let model = live()
+            let glanceStore = GlanceStore.appGroup()
         #endif
         _model = State(initialValue: model)
         QuickActions.model = model
+        let glance = GlanceWatcher(model: model, store: glanceStore)
+        _glance = State(initialValue: glance)
         #if os(macOS)
             #if DEBUG
                 ScrollBench.startIfAsked()
@@ -76,7 +87,9 @@ struct UsualBotApp: App {
             #endif
             let quickPanel = QuickPanelController(model: model)
             _quickPanel = State(initialValue: quickPanel)
-            _menuBarItem = State(initialValue: MenuBarItem(controller: quickPanel))
+            let menuBarItem = MenuBarItem(controller: quickPanel, model: model)
+            _menuBarItem = State(initialValue: menuBarItem)
+            glance.changed = { menuBarItem.show($0) }
             AgentNotifications.shared.watch(model, showApp: { quickPanel.showMainWindow() })
             ShortcutHost.shared = ShortcutHost(model: model, showApp: { quickPanel.showMainWindow() })
             // The window has no title bar for tabs to sit under; this also removes the tab menu items.
@@ -105,7 +118,16 @@ struct UsualBotApp: App {
             }
         #else
             AgentNotifications.shared.watch(model, showApp: {})
-            let backgroundLink = BackgroundLink(model: model, suspend: { tailscale.suspend() })
+            let replyActivities = ReplyActivities(model: model)
+            _replyActivities = State(initialValue: replyActivities)
+            let backgroundLink = BackgroundLink(
+                model: model,
+                suspend: {
+                    tailscale.suspend()
+                    // Nothing follows a reply from here on, and nothing updates the widgets.
+                    replyActivities.letGo()
+                    glance.flush()
+                })
             _backgroundLink = State(initialValue: backgroundLink)
             PushRegistration.woken = { await backgroundLink.woken(by: $0) }
             ShortcutHost.shared = ShortcutHost(model: model, hold: { try await backgroundLink.shortcut($0) })
@@ -153,6 +175,7 @@ struct UsualBotApp: App {
                     // iOS suspends a backgrounded app's sockets; reconnect on return instead.
                     .onChange(of: scenePhase) { _, phase in
                         backgroundLink.sceneChanged(to: phase)
+                        replyActivities.sceneChanged(foreground: phase == .active)
                         // Back from another app, where you may have shared something to a Bot.
                         if phase == .active {
                             model.lookForSharedItems()

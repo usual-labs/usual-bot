@@ -2,9 +2,15 @@
 
 ## Planned/aspirational
 
-- **Waiting on you quick action and `usualbot://waiting` → the Waiting on you list** on iPhone once
-  it exists, instead of the first waiting chat (`AppLink.waiting` in `AppModel.open`).
-- **Control Center controls** for the Shortcut actions, in the WidgetKit extension.
+- **Control Center controls** (iOS 18's `ControlWidget`) for the Shortcut actions, Quick Message
+  or a Bot's chat would live in the widget extension (`Widgets/`). Left out of the first widget batch.
+- **Bot pictures in the widgets.** They show a coloured initial: the pictures live in the app's
+  own cache, not the App Group. Copying small ones into the group beside `glance.json` would do it.
+- **Fresher widgets on iPhone.** The glance changes only while the app runs. The notification
+  extension could rewrite it when a sealed push arrives, once it has the App Group (new profiles)
+  and the push says who waits, not only which chat has news.
+- **A Live Activity for voice calls,** once calls go on with the app in the background (the
+  `audio` background mode, and a decision about a microphone left open).
 
 - **Reconnect when the route changes or the Mac wakes.** Nothing restarts the gateway link then, so
   a socket that died with Wi-Fi or sleep is found only by the 45 s heartbeat. `Trace` logs

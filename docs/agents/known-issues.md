@@ -110,6 +110,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   is held across a renewal request, so it stays awake with `performExpiringActivity` and lets go
   when that expires; 0.5.0 didn't, and was killed going to the background. Any new lock or
   SQLite file in the group needs the same.
+- **The widgets need the App Group, like sharing.** A build without a team (CI's, or one signed
+  to run locally on the Mac) has no group, so `GlanceStore.appGroup()` is `nil`: the app writes
+  nothing and every widget says to open Usual Bot. Check widgets in a build signed for a team.
+- **Watching the sidebar's contacts fires on every streamed word.** `sidebarContacts` reads each
+  chat's `sidebar`, whose preview line changes as a reply streams. Anything outside a view that
+  watches it (`GlanceWatcher`, `ReplyActivities`) waits a moment and looks once, or it would work
+  out the rows, write a file and reload the widgets many times a second.
 - **AppKit fills menus when they open.** `NSApp.mainMenu` read at launch shows neither the tab items nor
   Enter Full Screen, so open the menu before checking its items.
 

@@ -1162,6 +1162,44 @@ read at Hermes `2bd378ed1b`.
   `clear`; it ignores the alternate screen and scroll regions, so `vim`, `top` and `less` don't draw.
   It's dark in light mode too, because shells colour for a dark background.
 
+## Waiting on you, widgets and Live Activities
+
+- **One list, every surface.** The ⌥Space panel's rows (`WaitingOnYou.rows`) are the only source:
+  the sidebar's **Waiting on you** (above the chats on the Mac and in the iPhone list, opening
+  `WaitingSheet`), the menu bar's count and menu, and the widgets' glance all read them, so a new
+  kind of row shows everywhere at once. `usualbot://waiting` (the app icon's Waiting on You, and the
+  small and Lock Screen widgets) opens the list. Approvals answer in place everywhere except the
+  widgets, whose rows only open the chat; offline, only Open works. Rooms' rows (approvals, replies to try again)
+  are in all of them.
+- **The widgets read a snapshot, never the gateway** (`Glance`, written by `GlanceWatcher` to
+  `Glance/glance.json` in the App Group). It holds each chat's name, colour and its first row's
+  title ("Forge wants to run a command"), and who is working: what a notification already shows,
+  no message text and no command. It's readable after first unlock (Lock Screen widgets draw while
+  locked) and its rows are `privacySensitive`. The widget's timeline never refreshes by itself;
+  the app reloads it after a write, at most once per 0.8 s, and only when the content changed. So
+  on iPhone it's as current as the app's last moment running, and says when that was.
+- **The notification extension doesn't update the snapshot.** It has no App Group (see Gateways),
+  and adding one means new provisioning profiles for every build; a push also says only that one
+  chat has news, not who waits. The widget catches up when the app runs.
+- **The demo writes the snapshot only when asked** (`USUALBOT_DEMO_WIDGETS=1` or `--demo-widgets`),
+  as with sharing: a development build signed for the same team shares the App Group with the
+  installed app, and its demo Bots would show in the real widgets until the real app wrote again.
+- **A reply's Live Activity is local only.** `ReplyActivities` starts one when a reply begins in
+  the Bot Chat on screen (so a message you just sent there), updates it while the app runs and
+  ends it when the reply ends, or when `BackgroundLink` lets go of the gateway, saying to open the
+  app. ActivityKit push updates were left out on purpose: their payload goes to APNs in the clear
+  and would pass through Usual's relay readable, which breaks the sealed-push rule (Notifications).
+  A stale date two minutes ahead, pushed on every minute, covers an app iOS ended without warning.
+  Its Stop is a `LiveActivityIntent`, which iOS runs in the app; it stops the reply as the chat's
+  Stop does.
+- **No Live Activity for rooms or calls.** Room members reply on hidden sessions, several at once,
+  and the app learns of them from the roster. A voice call hangs up when the app leaves the
+  screen, and iOS doesn't show an app's own Live Activity while it's in front, so one would never
+  be seen.
+- **The menu bar shows a count only while something waits,** like the sidebar, and builds its rows
+  when the menu opens. Its count comes from `GlanceWatcher`, which coalesces changes, so a reply
+  streaming doesn't touch the status item (see the known issue on `MenuBarExtra`).
+
 ## Sharing from other apps
 
 - **The extension opens the app; the app does the rest** (the developer's call, after T3 Code's
@@ -1388,6 +1426,11 @@ read at Hermes `2bd378ed1b`.
   tagged notification reaching a device and opening on the other gateway, the subtitle naming the
   gateway, clears scoped to one gateway, and the new-notification dot from real notifications.
 
+- Waiting on you everywhere, the widgets and the reply Live Activity were written without
+  building or running them (December 2026, a batch built and tested together afterwards). Not
+  run: any of it, the widget extension on either platform, `privacySensitive` on a locked iPhone's
+  Lock Screen, the Stop intent from a Live Activity, and Xcode-managed signing making the
+  `.Widgets` App ID with the App Group.
 - Sharing from other apps, as the extension opening the app, ran on 2026-11-22 in the iPhone 18 Pro
   Simulator (iOS 27.0) with `--demo --demo-share`: a page from Safari opened Usual Bot on Send to,
   in light and dark, picking a Bot put the link in its message box, and Don't Send deleted it. Not
