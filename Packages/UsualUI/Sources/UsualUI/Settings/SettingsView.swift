@@ -69,6 +69,7 @@ public struct SettingsView: View {
             // system's own colour (`SystemSwitchStyle`).
             .tint(Theme.ink)
             .toggleStyle(.systemSwitch)
+            .asksHermes(model: model)
             .appPreferences(zooms: false)
             .reportsProblems(model: model)
         #else
@@ -112,6 +113,9 @@ public struct SettingsView: View {
             }
             .tint(Theme.ink)
             .toggleStyle(.systemSwitch)
+            // Over Settings, which is itself a sheet, and closes once a message is sent, so its
+            // chat shows.
+            .asksHermes(model: model) { dismiss() }
             .appPreferences()
             // Over Settings, which is itself a sheet.
             .reportsProblems(model: model)

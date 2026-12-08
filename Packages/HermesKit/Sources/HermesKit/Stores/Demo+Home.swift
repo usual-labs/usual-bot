@@ -18,6 +18,7 @@
             pauses.showDemo([:])
             // Every demo Bot has a computer that's on (`BotScreen.demo`); Errands' chat asks you to it.
             for thread in threads.values { thread.computerReady = true }
+            showDemoMainBotTerminal()
         }
     }
 

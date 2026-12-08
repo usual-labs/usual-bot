@@ -78,6 +78,8 @@ public final class ChatThread {
     }
     /// The model this chat runs on; `nil` until the gateway says.
     public internal(set) var model: ChatModel?
+    /// Where this Bot's commands run (`session.info`'s `terminal_backend`); `nil` until the gateway says.
+    public internal(set) var terminalBackend: TerminalBackend?
     /// The models this chat can switch to; loaded by `loadModels()`.
     public internal(set) var modelProviders: [ModelProvider] = []
     /// When `modelProviders` last came from the gateway.
@@ -441,6 +443,7 @@ public final class ChatThread {
         storedSessionID = opened.storedID ?? opened.sessionID
         if let stored = opened.storedID { chatOpened?(stored) }
         model = ChatModel(info: opened.info) ?? model
+        terminalBackend = TerminalBackend(info: opened.info) ?? terminalBackend
         adoptOpenState(opened)
         phase = .ready
         loadingSince = nil
@@ -513,6 +516,7 @@ public final class ChatThread {
         if let stored = opened.storedID { chatOpened?(stored) }
         seqEpoch = epoch
         model = ChatModel(info: opened.info) ?? model
+        terminalBackend = TerminalBackend(info: opened.info) ?? terminalBackend
         var loaded = ThreadState(
             history: opened.history, running: opened.running, inflight: opened.inflight, kept: backgroundResults,
             todoState: opened.todoState)
@@ -686,6 +690,7 @@ public final class ChatThread {
         if event.type == "session.updated", retiredElsewhere(event.payload) { return }
         if event.type == "session.info" {
             model = ChatModel(info: event.payload) ?? model
+            terminalBackend = TerminalBackend(info: event.payload) ?? terminalBackend
             adoptGoalTurns(from: event.payload)
             showTurnElsewhere(from: event.payload)
             state.adoptTurnStart(event.payload)

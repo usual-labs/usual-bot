@@ -813,6 +813,24 @@ gateway's computer, or **Ask a Bot** to run them. The plugin replaces the two ol
 `usual-push` and `usual-browser`, and keeps your devices. [Settings › Gateway](#settings--gateway)
 offers the same install on Mac and iPhone, and restarts Hermes when it needs to.
 
+## Ask Hermes
+
+For setup Usual Bot has no screen for, **Ask Hermes…** writes a message to your main Bot (the
+gateway's own Bot, `default`), which does the work in its chat. It's in Settings › Gateway, and on
+the Mac in the Usual Bot menu too.
+
+Pick what you want from the list: connect email or a calendar, add a skill, set up voice replies,
+back up Hermes, connect Discord, Slack or Signal, or "Something isn't working". The message shows
+before it goes, and you can change it. Every message asks the Bot to explain its plan and ask before
+changing anything. Commands it runs still ask for your approval. With the Usual Bot plugin, a Bot
+asks for keys and passwords in a private card, never in the chat; without it, the message tells the
+Bot not to ask for them there, and the sheet offers to install the plugin. **Send** puts the message in your main Bot's chat and opens it.
+
+Your main Bot can change Hermes only when its commands run on the gateway's computer. If they run
+in a sandbox (Docker, SSH, Modal and others), Ask Hermes says so and gives the `hermes` command to
+run on the gateway's computer instead, with **Copy**. If your main Bot is hidden, **Show** puts it
+back; if it's paused, messages still reach it, and **Resume** is there.
+
 ## A Bot's computer
 
 Some Bots have a computer of their own: a Linux desktop Hermes runs for the Bot's profile,

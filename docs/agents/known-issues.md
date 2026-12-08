@@ -140,6 +140,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   and holds it open (`QuickPanelController.hold`) while the picker's windows have the keyboard.
 - **Screen Recording often needs Usual Bot reopened** after it's turned on in System Settings;
   macOS offers Quit & Reopen. `CGPreflightScreenCaptureAccess` stays false until then.
+- **Ask Hermes… from the menu with no host window in front waits.** Only the main window, Settings
+  and chat windows show the sheet (`asksHermes(model:)`), and only the key one. With the ⌥Space
+  panel, Routines or Report a Problem in front, the request waits and shows once a host window
+  becomes key. Unverified whether that reads as a delay; add the modifier to a window that needs it.
 
 ## Gateway
 

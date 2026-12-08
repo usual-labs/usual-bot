@@ -112,6 +112,8 @@ extension ChatLinking {
                     MediaPlayback.shared.stop(in: scope)
                     ReadAloud.shared.stop(in: scope)
                 }
+                // Inside `appPreferences()`, so the sheet has the window's zoom.
+                .asksHermes(model: model)
                 .appPreferences()
         }
 

@@ -21,6 +21,7 @@ struct GatewaySettings: View {
     var body: some View {
         if case .signedIn(let gateway) = model.session {
             checkup
+            AskHermesSection(model: model)
             gatewayRows(gateway)
         } else {
             Section { Text("You're not connected to a gateway. Sign in from the main window.") }

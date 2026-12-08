@@ -1565,6 +1565,29 @@ read at Hermes `2bd378ed1b`.
   first, then `usual-push` or `usual-browser` on a 404, so an old gateway keeps working until
   Update. An older version, or one that doesn't say, shows Update available.
 
+## Ask Hermes
+
+- **Setup the app has no screen for goes to the main Bot as a message you see first** (the
+  developer, December 2026). `AppModel.askHermes(_:command:)` is the one way in, for Settings, the
+  Mac's menu and other screens' "Ask Hermes" buttons. It appends one line asking for the plan first,
+  approval before changes and keys through `request_secret` (or, with no plugin or an older one,
+  never in the chat), so a caller writes only what to set up. The line stays in the editable text:
+  nothing is added out of sight.
+- **Only a `local` terminal can change Hermes.** `session.info`'s `terminal_backend` (Hermes's
+  `_effective_terminal_backend`) names where the main Bot's commands run; anything else (Docker, SSH,
+  Modal, a plugin's) is a sandbox without Hermes's files, so the sheet says so and offers the
+  `hermes` command to run on the gateway's computer instead. Send stays on: the Bot can still
+  explain. Older gateways don't send the field, and are taken as local.
+- **It sends like a Shortcut** (`sendFromShortcut`): queued behind a running reply, waiting for the
+  chat to open, with the same error text. A hidden main Bot can't open in the sidebar, so the sheet
+  offers Show instead of Send; a paused one still gets messages, as its chat's bar says.
+- **One sheet, in the window in front.** Every host (main window, Settings, chat windows) watches
+  `askHermesRequest`; on the Mac only the key one (`appearsActive`) shows it, and on iPhone the main
+  window leaves it to Settings while Settings is up. Send then brings the main window forward on the
+  Mac, and closes Settings on iPhone once the sheet has gone.
+- Not verified on a real gateway: that `terminal_backend` reads `local` for the default profile of
+  a gateway with a sandboxed named profile, since Hermes reads it from the process environment first.
+
 ## A Bot's browser
 
 - **The browser view comes from the `usual-bot` plugin, not Hermes.** Hermes has no way to watch

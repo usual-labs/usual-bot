@@ -60,6 +60,13 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                         .zoomedFrame(width: 440, height: 560)
                     #endif
             }
+            // Inside `appPreferences()`, so the sheet has the window's zoom. On iPhone, Settings
+            // shows it while it's up.
+            #if os(iOS)
+                .asksHermes(model: model, isActive: !showsSettings)
+            #else
+                .asksHermes(model: model)
+            #endif
             .appPreferences()
             // iPhone's cover is a window of its own above this one (`LockCover` in the app), so
             // this only tells what's beneath that it isn't seen.
@@ -289,8 +296,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .overlay(alignment: .bottomTrailing) {
                     if model.isSignedIn, model.worthDoingCount > 0 {
                         WorthDoingMark(count: model.worthDoingCount)
-                            .offset(x: -5, y: -5)
-                            .allowsHitTesting(false)
+                        .offset(x: -5, y: -5)
+                        .allowsHitTesting(false)
                     }
                 }
             #else

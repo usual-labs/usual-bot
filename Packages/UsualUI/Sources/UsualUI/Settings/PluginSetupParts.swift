@@ -131,7 +131,7 @@ private struct AskBotItems: View {
     }
 }
 
-private struct CopyButton: View {
+struct CopyButton: View {
     let command: String
     let label: LocalizedStringKey
     @State private var copied = false

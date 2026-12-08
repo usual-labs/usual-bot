@@ -155,6 +155,7 @@
         /// A turn from a pretend gateway: thinking, three tool calls (one fails, as a command that exits
         /// non-zero does), then a reply as it streams.
         func playDemoReply() {
+            if playDemoAskHermesReply() { return }
             let chunks = [
                 "I read the notes and ran the checks. ", "Everything you asked about still holds, ",
                 "and nothing else needs your attention.\n\n", "- The tests pass on a second run.\n",

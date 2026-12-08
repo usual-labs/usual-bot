@@ -366,6 +366,9 @@ struct ChatHistory: Equatable {
                     Button("Add iPhone…") { openWindow(id: AddPhoneWindow.id) }
                         .disabled(model?.isSignedIn != true)
                     Divider()
+                    // Shown in the window in front, Settings included (`asksHermes(model:)`).
+                    Button("Ask Hermes…") { model?.askHermes() }
+                        .disabled(model?.isSignedIn != true)
                     Button("Pause Every Bot") { window?.pauseAll?() }
                         .disabled(window?.pauseAll == nil)
                     if let resume = window?.resumeAll {

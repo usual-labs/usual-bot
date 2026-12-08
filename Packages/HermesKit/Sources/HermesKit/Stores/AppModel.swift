@@ -116,6 +116,8 @@ public final class AppModel {
     public internal(set) var problemCode: ErrorCode?
     /// Show Report a Problem, filled in from what asked. The window clears it.
     public var requestedReport: ReportRequest?
+    /// Show Ask Hermes (`askHermes(_:)`). The window in front shows it and clears it.
+    public var askHermesRequest: AskHermesRequest?
     /// What the user last typed into the gateway field.
     public var gatewayInput: String
     /// The Hermes machines the connect screen offers to connect to, set by the app: the tailnet's
