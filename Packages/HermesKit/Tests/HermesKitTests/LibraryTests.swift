@@ -119,6 +119,39 @@ struct LibraryTests {
             ])
     }
 
+    @Test func aChatsPicturesGoOldestFirstYoursAndTheBots() {
+        let model = model([
+            (
+                agent("forge", minutesAgo: 1),
+                [
+                    HistoryMessage(role: "user", text: "Off here\n@image:shared/phone.png", timestamp: 1_000),
+                    HistoryMessage(
+                        role: "assistant",
+                        text: "Fixed, see https://docs.example.com\nMEDIA:/cache/wide.png\nMEDIA:/cache/notes.md",
+                        timestamp: 2_000),
+                    HistoryMessage(role: "assistant", text: "And narrow:\nMEDIA:/cache/narrow.png", timestamp: 3_000),
+                ]
+            ),
+            (agent("atlas", minutesAgo: 2), [HistoryMessage(role: "assistant", text: "MEDIA:/cache/other.png")]),
+        ])
+        let pictures = model.pictures(in: "forge")
+        #expect(pictures.map(\.title) == ["phone.png", "wide.png", "narrow.png"])
+        #expect(pictures.map(\.author) == [.you, .agent, .agent])
+        #expect(model.pictures(in: "nobody").isEmpty)
+    }
+
+    @Test func pinNotesGoWithTheMessageAsNumberedText() {
+        let marked = Attachment(
+            name: "screen.png", data: Data(), notes: ["the button is cut off", "", "logo\nis blurry"])
+        let plain = Attachment(name: "other.png", data: Data())
+        #expect(
+            PictureNotes.message("Look", with: [marked, plain])
+                == "Look\n\nNotes on screen.png: 1: the button is cut off; 3: logo is blurry")
+        #expect(PictureNotes.message("  ", with: [marked]).hasPrefix("Notes on screen.png: 1:"))
+        #expect(PictureNotes.message("Look", with: [plain]) == "Look")
+        #expect(PictureNotes.message("Look", with: [Attachment(name: "a.png", data: Data(), notes: [" "])]) == "Look")
+    }
+
     @Test func anExportIsNamedForTheDayWhereYouAre() {
         let export = ChatExport(format: .html, content: "")
         // 03:00 on 16 January in UTC is still the 15th in California.

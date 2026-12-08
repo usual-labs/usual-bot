@@ -99,6 +99,7 @@
             media.demoFiles = [Demo.chartPath: Demo.chart()].compactMapValues { $0 }
                 .merging(DemoWidget.files) { $1 }
                 .merging(DemoDocuments.files) { $1 }
+                .merging(DemoPictures.files) { $1 }
             threads["ops"]?.demoWidgetAnswered = { [weak media] prompt in
                 guard prompt.hasPrefix("Clear") else { return }
                 media?.demoFiles[DemoWidget.diskPath] = DemoWidget.diskAfterCleanup
@@ -290,6 +291,8 @@
                     "forge",
                     state: ThreadState(
                         history: DemoChats.history(DemoChats.forge, endingAt: ago(2 * 1440))
+                            // Yesterday's screenshots, for the picture viewer (`DemoPictures`).
+                            + dated(DemoPictures.turn, from: ago(1440 + 40), to: ago(1440 + 30))
                             + dated(forgeChat, from: ago(6), to: ago(2)),
                         running: false)),
             ]

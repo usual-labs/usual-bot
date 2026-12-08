@@ -184,15 +184,29 @@ struct AttachButton: View {
 
 // MARK: - Showing attachments
 
-/// Attachments waiting in the message box, each with a button to remove it.
+/// Attachments waiting in the message box, each with a button to remove it, and pictures with one
+/// to mark them up (`MarkupSheet`).
 struct AttachmentChips: View {
     @Binding var attachments: [Attachment]
+
+    /// The picture being marked up.
+    @State private var marking: Attachment?
+    /// Marked-up pictures' originals and marks, by the marked copy's ID, to carry on from.
+    @State private var marked: [Attachment.ID: MarkedPicture] = [:]
+
+    struct MarkedPicture {
+        let original: Attachment
+        let markup: Markup
+    }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(attachments) { attachment in
                     AttachmentTile(kind: attachment.kind, name: attachment.name, imageData: attachment.data)
+                        .overlay(alignment: .bottomTrailing) {
+                            if attachment.kind == .image { markUpButton(attachment) }
+                        }
                         .overlay(alignment: .topTrailing) {
                             Button {
                                 attachments.removeAll { $0.id == attachment.id }
@@ -214,6 +228,44 @@ struct AttachmentChips: View {
             .padding(.horizontal, Self.margin)
             .padding(.top, Self.margin)
         }
+        .sheet(item: $marking) { attachment in
+            let before = marked[attachment.id]
+            MarkupSheet(original: before?.original ?? attachment, markup: before?.markup ?? Markup()) { copy, markup in
+                replace(attachment, with: copy, original: before?.original ?? attachment, markup: markup)
+            }
+        }
+        .onChange(of: attachments.map(\.id)) { _, ids in
+            marked = marked.filter { ids.contains($0.key) }
+        }
+    }
+
+    private func markUpButton(_ attachment: Attachment) -> some View {
+        Button {
+            marking = attachment
+        } label: {
+            Image(systemName: "pencil.tip")
+                .zoomedFont(size: 9, weight: .bold)
+                .foregroundStyle(Theme.primaryInk)
+                .zoomedFrame(width: 18, height: 18)
+                .background(Theme.primary, in: Circle())
+                .padding(4)
+                .contentShape(Circle())
+                .touchTarget(width: 26, height: 26)
+        }
+        .buttonStyle(.clickable)
+        .tip("Mark up \(attachment.name)", hint: false)
+        .accessibilityLabel(Text("Mark Up \(attachment.name)"))
+        .accessibilityHint(Text("Draw on it and add numbered notes before it goes"))
+    }
+
+    /// Puts the marked-up copy where the picture was, or the original back when the marks were
+    /// all taken away.
+    private func replace(_ attachment: Attachment, with copy: Attachment?, original: Attachment, markup: Markup) {
+        guard let index = attachments.firstIndex(where: { $0.id == attachment.id }) else { return }
+        marked[attachment.id] = nil
+        let now = copy ?? original
+        attachments[index] = now
+        if copy != nil { marked[now.id] = MarkedPicture(original: original, markup: markup) }
     }
 
     #if os(iOS)

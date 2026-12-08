@@ -653,7 +653,10 @@ struct MessageBox: View {
             let files = attaching.attachments
             putKeyboardAway()
             Task {
-                guard await attaching.send(quoted.message(draft), files) else { return }
+                // Notes on marked-up pictures go as text: the Bot reads them with the numbered pins.
+                guard await attaching.send(PictureNotes.message(quoted.message(draft), with: files), files) else {
+                    return
+                }
                 if text == draft { text = "" }
                 // Quotes added while the files went up wait for the next message.
                 quotes?.wrappedValue.removeAll(where: quoted.contains)

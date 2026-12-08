@@ -12,45 +12,12 @@ extension AppModel {
         var found: [LibraryItem] = []
         var partial: [Contact.ID] = []
         for contact in contacts {
-            let items: [TranscriptItem]
-            var profile: (MessageIndex.Author) -> String? = { _ in nil }
-            var memberName: (String) -> String = { $0 }
-            if let thread = threads[contact.id] {
-                items = thread.state.items
-                if !thread.hasFullHistory { partial.append(contact.id) }
-                let own = contact.details?.profile ?? contact.id
-                // Files you send land in the chat's workspace, which is the Bot's too.
-                profile = { _ in own }
-            } else if let room = rooms[contact.id] {
-                items = room.state.items
-                memberName = { [contacts] id in
-                    let profile = room.state.member(id)?.profile
-                    return contacts.first { $0.id == profile && $0.kind == .agent }?.name ?? room.state.name(id)
-                }
-                // A reply's files are in its author's profile; what you sent to a room has no one Bot's.
-                profile = { author in
-                    guard case .member(let id) = author else { return nil }
-                    return room.state.member(id)?.profile
-                }
-                found += roomFiles(in: room, contact: contact, memberName: memberName)
-            } else {
+            guard let held = libraryItems(of: contact) else {
                 if contact.kind == .agent || link.isOnline { partial.append(contact.id) }
                 continue
             }
-            for entry in libraryIndex.items(of: contact.id, items: items) {
-                let author: MessageHit.Author
-                switch entry.author {
-                case .you: author = .you
-                case .agent: author = .agent
-                case .member(let id): author = .member(memberName(id))
-                }
-                let thing = entry.found
-                found.append(
-                    LibraryItem(
-                        contactID: contact.id, itemID: entry.itemID, author: author, date: entry.date,
-                        kind: thing.kind, title: thing.title, source: thing.source,
-                        profile: thing.kind == .link ? nil : profile(entry.author), position: entry.position))
-            }
+            found += held.items
+            if held.partial { partial.append(contact.id) }
         }
         // Newest message first, those without a time last (chats in order of last activity); one
         // message's items in the order it names them.
@@ -62,6 +29,66 @@ extension AppModel {
             return a.position < b.position
         }
         return LibraryContents(items: found, partial: partial, isOffline: !link.isOnline)
+    }
+
+    /// The pictures in one chat or room, yours and its Bots', oldest first: the Library's images
+    /// there, for the picture viewer to step through. Only what this device holds.
+    public func pictures(in id: Contact.ID) -> [LibraryItem] {
+        guard let contact = contacts.first(where: { $0.id == id }), let held = libraryItems(of: contact) else {
+            return []
+        }
+        let items: [TranscriptItem] = threads[id]?.state.items ?? rooms[id]?.state.items ?? []
+        let order = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return held.items.filter { $0.kind == .image }.sorted { a, b in
+            let (left, right) = (order[a.itemID] ?? .max, order[b.itemID] ?? .max)
+            return left != right ? left < right : a.position < b.position
+        }
+    }
+
+    /// `contact`'s items in transcript order, and whether this device holds only part of its chat;
+    /// `nil` when nothing of it is loaded.
+    private func libraryItems(of contact: Contact) -> (items: [LibraryItem], partial: Bool)? {
+        let items: [TranscriptItem]
+        var partial = false
+        var found: [LibraryItem] = []
+        var profile: (MessageIndex.Author) -> String? = { _ in nil }
+        var memberName: (String) -> String = { $0 }
+        if let thread = threads[contact.id] {
+            items = thread.state.items
+            partial = !thread.hasFullHistory
+            let own = contact.details?.profile ?? contact.id
+            // Files you send land in the chat's workspace, which is the Bot's too.
+            profile = { _ in own }
+        } else if let room = rooms[contact.id] {
+            items = room.state.items
+            memberName = { [contacts = self.contacts] id in
+                let profile = room.state.member(id)?.profile
+                return contacts.first { $0.id == profile && $0.kind == .agent }?.name ?? room.state.name(id)
+            }
+            // A reply's files are in its author's profile; what you sent to a room has no one Bot's.
+            profile = { author in
+                guard case .member(let id) = author else { return nil }
+                return room.state.member(id)?.profile
+            }
+            found += roomFiles(in: room, contact: contact, memberName: memberName)
+        } else {
+            return nil
+        }
+        for entry in libraryIndex.items(of: contact.id, items: items) {
+            let author: MessageHit.Author
+            switch entry.author {
+            case .you: author = .you
+            case .agent: author = .agent
+            case .member(let id): author = .member(memberName(id))
+            }
+            let thing = entry.found
+            found.append(
+                LibraryItem(
+                    contactID: contact.id, itemID: entry.itemID, author: author, date: entry.date,
+                    kind: thing.kind, title: thing.title, source: thing.source,
+                    profile: thing.kind == .link ? nil : profile(entry.author), position: entry.position))
+        }
+        return (found, partial)
     }
 
     /// A number that changes whenever `library()` would: each chat's and room's size and ends, its

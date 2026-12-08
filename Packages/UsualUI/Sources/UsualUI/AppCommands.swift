@@ -151,6 +151,8 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.exportChat) private var exportChat
         @FocusedValue(\.showAllowed) private var showAllowed
         @FocusedValue(\.newChat) private var newChat
+        /// An open picture: View's zoom items zoom it instead of the window.
+        @FocusedValue(\.pictureZoom) private var pictureZoom
         @Environment(\.openWindow) private var openWindow
         @AppStorage(Zoom.key) private var zoom = Zoom.initialLevel(
             chatTextSize: UserDefaults.standard.integer(forKey: AppPreferences.textSizeKey))
@@ -242,16 +244,28 @@ struct ChatHistory: Equatable {
             }
             CommandGroup(after: .toolbar) {
                 Divider()
-                Button("Actual Size") { zoom = Zoom.actualSize }
-                    .keyboardShortcut("0")
-                    .disabled(Zoom.level(zoom) == Zoom.actualSize)
-                // ⌘= zooms in too, the key + shares on most keyboards (`ZoomKeys`).
-                Button("Zoom In") { zoom = Zoom.zoomedIn(zoom) }
-                    .keyboardShortcut("+")
-                    .disabled(!Zoom.canZoomIn(zoom))
-                Button("Zoom Out") { zoom = Zoom.zoomedOut(zoom) }
-                    .keyboardShortcut("-")
-                    .disabled(!Zoom.canZoomOut(zoom))
+                if let picture = pictureZoom?.zoom {
+                    Button("Actual Size") { picture.wrappedValue = PictureZoom() }
+                        .keyboardShortcut("0")
+                        .disabled(!picture.wrappedValue.isZoomed)
+                    Button("Zoom In") { picture.wrappedValue.zoomIn() }
+                        .keyboardShortcut("+")
+                        .disabled(picture.wrappedValue.scale >= PictureZoom.range.upperBound)
+                    Button("Zoom Out") { picture.wrappedValue.zoomOut() }
+                        .keyboardShortcut("-")
+                        .disabled(!picture.wrappedValue.isZoomed)
+                } else {
+                    Button("Actual Size") { zoom = Zoom.actualSize }
+                        .keyboardShortcut("0")
+                        .disabled(Zoom.level(zoom) == Zoom.actualSize)
+                    // ⌘= zooms in too, the key + shares on most keyboards (`ZoomKeys`).
+                    Button("Zoom In") { zoom = Zoom.zoomedIn(zoom) }
+                        .keyboardShortcut("+")
+                        .disabled(!Zoom.canZoomIn(zoom))
+                    Button("Zoom Out") { zoom = Zoom.zoomedOut(zoom) }
+                        .keyboardShortcut("-")
+                        .disabled(!Zoom.canZoomOut(zoom))
+                }
             }
             CommandGroup(before: .windowList) {
                 Button("Library") { window?.library?() }

@@ -40,6 +40,8 @@ struct LibraryReading {
     var revision: () -> Int
     /// A room file's bytes, from the gateway.
     var roomFile: @MainActor (LibraryItem) async throws -> Data
+    /// One chat's or room's pictures, oldest first, for the picture viewer.
+    var pictures: (Contact.ID) -> [LibraryItem] = { _ in [] }
 }
 
 /// Every file, image and link from your chats and rooms, newest first: filter by kind and chat,

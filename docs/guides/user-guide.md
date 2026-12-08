@@ -263,6 +263,12 @@ sending also puts the keyboard away; tap the message box to write again.
   50 MB.
 - **Images from the Bot.** When a reply names an image (a screenshot, a chart, a generated
   picture), it shows inline.
+- **Mark up a picture before it goes.** A picture waiting in the message box has a pencil: draw
+  on it, or pick **Pin** and tap to drop numbered pins, each with a short note. **Undo** takes back
+  the last line or pin and **Clear** starts again; **Cancel** leaves the picture as it was. When you
+  send, the marked-up picture goes with its notes as text ("Notes on screen.png: 1: this button is
+  cut off; 2: …"), so the Bot reads what each pin means. This works in chats and rooms; the ⌥Space
+  panel doesn't send files, so it has no mark-up.
 - **Widgets.** A Bot can write a small web page, such as a chart or a calculator, that runs inside
   its message, as in Hermes's desktop app. Use it right there; it takes the chat's colours, light or
   dark. Links in it open in your browser. Bots in rooms know how to make them; Bot Chats show them
@@ -291,12 +297,20 @@ sending also puts the keyboard away; tap the message box to write again.
 - **Link previews.** Links in a reply get a card with the page's title and icon, which your device
   fetches from the site itself (so the site sees your address, as it does for a reply's web images).
   Turn them off in Settings › General with **Show link previews**.
-- **Viewing files.** Click an image, a PDF or a Markdown file (`.md`) in a chat or room, whether a
-  Bot sent it, named it in its reply or you attached it, to read it beside the conversation. On
-  the Mac it opens on the right, where the profile opens, and you can drag its edge to make it
-  wider; on iPhone it opens as its own page. Share it, or on the Mac save it, from the buttons at the
-  top. Opening the profile closes the file, and opening a file closes the profile. Other kinds of
-  file can be shared but not viewed.
+- **Pictures.** Click or tap a picture in a chat or room, yours or a Bot's, to see it full size,
+  with every other picture in that chat or room before and after it, oldest first. On the Mac it
+  opens over the window: **←** and **→** move, **Esc** closes, and pinch, a double-click or
+  **⌘+** and **⌘−** zoom (**⌘0** goes back). On iPhone it fills the screen: swipe across to move,
+  pinch or double-tap to zoom, and swipe down to close. **Share**, **Save As…** on the Mac or
+  **Save to Photos** on iPhone, **Copy**, and **Show in Chat**, which closes it and scrolls to the
+  message the picture came with. It shows the pictures this device has loaded. A picture opened
+  from the ⌥Space panel opens in the main window.
+- **Viewing files.** Click a PDF or a Markdown file (`.md`) in a chat or room, whether a Bot sent
+  it, named it in its reply or you attached it, to read it beside the conversation. On the Mac it
+  opens on the right, where the profile opens, and you can drag its edge to make it wider; on
+  iPhone it opens as its own page. Share it, or on the Mac save it, from the buttons at the top.
+  Opening the profile closes the file, and opening a file closes the profile. Other kinds of file
+  can be shared but not viewed.
 - **Audio and video.** Voice replies (Hermes's text to speech), audio files and videos play in the
   chat or room, one at a time; leaving the chat stops them. A voice memo has its waveform, a speed
   button and, when Hermes sent the words it spoke, **Show transcript**. A video plays in place;

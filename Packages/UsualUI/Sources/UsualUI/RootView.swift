@@ -107,7 +107,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     lookUp: { model.lookUpMessages($0) }, locate: { await model.locate($0) }),
                 library: LibraryReading(
                     contents: { model.library() }, revision: { model.libraryRevision() },
-                    roomFile: { try await model.libraryData($0) }),
+                    roomFile: { try await model.libraryData($0) }, pictures: { model.pictures(in: $0) }),
                 profile: { contact, close in
                     guard contact.kind == .agent else { return nil }
                     return ProfilePanel(
@@ -404,6 +404,8 @@ struct ContactsSplitView<Footer: View>: View {
     @State private var openChat = OpenChat()
     /// A message chosen from search, until its chat has scrolled to it.
     @State private var jump: MessageJump?
+    /// The picture viewer is open, and takes the keys.
+    @State private var showsPicture = false
     /// Loading a chat to find a message the gateway found, or why it couldn't be shown.
     @State private var finding: FindingNotice.State?
     @State private var findingTask: Task<Void, Never>?
@@ -411,6 +413,14 @@ struct ContactsSplitView<Footer: View>: View {
 
     var body: some View {
         content
+            .pictureViewer(
+                library: library, chatName: { id in contacts.first { $0.id == id }?.name ?? "" },
+                isShown: $showsPicture
+            ) { contactID, itemID in
+                stopFinding()
+                jump = MessageJump(contactID: contactID, itemID: itemID)
+                selection = contactID
+            }
             .tint(Theme.ink)
             .environment(\.roomEditing, roomEditing)
             .environment(\.readMarking, readMarking)
@@ -539,11 +549,11 @@ struct ContactsSplitView<Footer: View>: View {
             }
             .onChange(of: [wantedWidth, panelWidth, zoomed(Self.chatMinWidth)]) { measureRoom() }
             .focusedSceneValue(\.windowCommands, windowCommands)
-            .zoomKeys($zoomLevel)
+            .zoomKeys($zoomLevel, enabled: !showsPicture)
             .onChange(of: selection, initial: true) { _, selected in history.value.visit(selected) }
             .sheet(isPresented: $showsShortcuts) { KeyboardShortcutsSheet() }
             .tracksCommandHeld($commandHeld)
-            .environment(\.messageBoxTakesTyping, !showsPalette)
+            .environment(\.messageBoxTakesTyping, !showsPalette && !showsPicture)
             .overlay {
                 if showsPalette {
                     CommandPalette(

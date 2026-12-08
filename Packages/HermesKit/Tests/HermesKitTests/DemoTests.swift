@@ -56,6 +56,11 @@ struct DemoTests {
         let exchange = BotExchange.all(in: forge.state.items).last
         #expect(exchange?.from == "Atlas")
         #expect(exchange?.steps(in: forge.state.items) == 4)
+        // Yesterday's marked-up screenshot and Forge's three, for the picture viewer.
+        #expect(
+            model.pictures(in: "forge").suffix(4).map(\.title) == [
+                "search-phone-marked.png", "search-desktop.png", "search-tablet.png", "search-phone.png",
+            ])
         let ledger = model.thread(for: try #require(contacts.first { $0.id == "ledger" }))
         #expect(ledger.secrets.first?.kind == .sudo(command: "sudo systemctl restart invoice-worker"))
         #expect(ledger.secrets.count == 2)

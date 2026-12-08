@@ -53,12 +53,13 @@ struct RoomFilesRow: View {
     }
 }
 
-/// One file from a room message. An image shows a small copy and opens full size; any file opens
-/// in a sheet to share or save once it's read.
+/// One file from a room message. An image shows a small copy and opens in the picture viewer (full
+/// size in a sheet where there's none); any other file opens in a sheet to share or save once it's read.
 private struct RoomFileTile: View {
     let file: RoomFile
     let room: RoomThread
 
+    @Environment(\.openPicture) private var openPicture
     @State private var thumbnail: Image?
     @State private var opened: Opened?
     @State private var problem: String?
@@ -143,6 +144,12 @@ private struct RoomFileTile: View {
     }
 
     private func open() {
+        // A picture opens in the picture viewer, among the room's others, which reads it itself.
+        if file.kind == .image, let openPicture {
+            openPicture(
+                PictureRequest(source: .gateway(file.name), name: file.name, profile: nil, roomFileID: file.id))
+            return
+        }
         loading = true
         Task {
             defer { loading = false }
