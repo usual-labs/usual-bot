@@ -39,7 +39,9 @@ extension AppModel {
         }
         let items: [TranscriptItem] = threads[id]?.state.items ?? rooms[id]?.state.items ?? []
         let order = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return held.items.filter { $0.kind == .image }.sorted { a, b in
+        // A room file this gateway can't send back (no `groups.attachment.download`) can't be shown.
+        let opensRoomFiles = rooms[id]?.opensFiles ?? false
+        return held.items.filter { $0.kind == .image && ($0.roomFile == nil || opensRoomFiles) }.sorted { a, b in
             let (left, right) = (order[a.itemID] ?? .max, order[b.itemID] ?? .max)
             return left != right ? left < right : a.position < b.position
         }
@@ -120,6 +122,7 @@ extension AppModel {
     /// A room file's bytes, from the room that keeps it (`groups.attachment.download`).
     public func libraryData(_ item: LibraryItem) async throws -> Data {
         guard let file = item.roomFile, let room = rooms[item.contactID] else { throw GatewayError.invalidResponse }
+        guard room.opensFiles else { throw RoomFilesUnavailable() }
         return try await room.data(of: file)
     }
 
@@ -148,4 +151,9 @@ extension AppModel {
     }
 
     private static let roomFilePosition = 1_000
+}
+
+/// The room's own file tile says the same.
+struct RoomFilesUnavailable: LocalizedError {
+    var errorDescription: String? { String(localized: "This gateway can't send files back.") }
 }

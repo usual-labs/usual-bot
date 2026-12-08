@@ -153,7 +153,8 @@ struct MarkupSheet: View {
             .fixedSize()
             Spacer(minLength: 0)
             Button("Undo", systemImage: "arrow.uturn.backward") { markup.undo() }
-                .keyboardShortcut("z")
+                // Not while a note is being typed: ⌘Z there undoes the typing, not the last pin.
+                .keyboardShortcut(focusedPin == nil ? KeyboardShortcut("z") : nil)
                 .disabled(!markup.canUndo)
             Button("Clear", systemImage: "trash") { markup.clear() }
                 .disabled(markup.isEmpty)

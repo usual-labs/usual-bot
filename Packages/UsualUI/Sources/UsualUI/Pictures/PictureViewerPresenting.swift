@@ -30,7 +30,9 @@ private struct PictureViewerPresenting: ViewModifier {
             #if os(macOS)
                 .overlay {
                     ZStack {
-                        if let showing { viewer(showing).transition(.opacity) }
+                        // A new viewer for each opening: another picture opened over this one
+                        // mustn't keep its place and zoom.
+                        if let showing { viewer(showing).id(showing.id).transition(.opacity) }
                     }
                     .animation(.easeOut(duration: 0.15), value: showing?.id)
                 }

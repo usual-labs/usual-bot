@@ -41,6 +41,9 @@ struct PictureViewer: View {
     @State private var note: String?
     #if os(macOS)
         @State private var saving = false
+        /// What had the keyboard before the viewer opened, such as the message box: given back on
+        /// close. Left with it, Return under the viewer would send a draft you can't see.
+        @State private var heldFocus: NSResponder?
     #endif
 
     init(
@@ -89,6 +92,8 @@ struct PictureViewer: View {
         }
         // The same dark room in light and dark mode, as Photos shows pictures.
         .environment(\.colorScheme, .dark)
+        // VoiceOver stays in the viewer, not the chat behind it.
+        .accessibilityAddTraits(.isModal)
         .task(id: LoadKey(id: current.id, attempt: attempt)) { await load() }
         .onChange(of: index) {
             zoom = PictureZoom()
@@ -98,6 +103,17 @@ struct PictureViewer: View {
         }
         #if os(macOS)
             .onKeyEvents(.keyDown) { event in key(event) }
+            .onAppear {
+                guard let window = NSApp.keyWindow else { return }
+                heldFocus = window.firstResponder
+                window.makeFirstResponder(nil)
+            }
+            .onDisappear {
+                if let heldFocus, let window = NSApp.keyWindow, window.firstResponder === window {
+                    window.makeFirstResponder(heldFocus)
+                }
+                heldFocus = nil
+            }
             .focusedSceneValue(\.pictureZoom, PictureZoomCommand(zoom: $zoom))
             .fileExporter(
                 isPresented: $saving, item: shown?.data ?? Data(),
@@ -266,6 +282,9 @@ struct PictureViewer: View {
     // MARK: - Around the picture
 
     @ViewBuilder private var actions: some View {
+        if problem != nil {
+            Button("Try Again") { attempt += 1 }
+        }
         if current.itemID != nil {
             Button("Show in Chat", systemImage: "text.bubble") { showInChat(current) }
         }
@@ -414,16 +433,19 @@ struct PictureViewer: View {
     #endif
 
     #if os(macOS)
-        /// ← and → move, Esc closes, ⌘+ (or ⌘=), ⌘− and ⌘0 zoom. Taken before the window's own
-        /// keys, so the chat behind doesn't scroll or zoom.
+        /// ← and → move, Esc closes, ⌘+ (or ⌘=), ⌘− and ⌘0 zoom, ⌘C copies the picture. Taken
+        /// before the window's own keys, so the chat behind doesn't scroll or zoom. Every other key
+        /// without ⌘ stops here, so nothing under the viewer is typed into; ⌘ keys go on to the menus.
         private func key(_ event: NSEvent) -> Bool {
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            if modifiers.isEmpty {
-                switch event.keyCode {
-                case 123: step(-1)
-                case 124: step(1)
-                case 53: close()
-                default: return false
+            guard modifiers.contains(.command) else {
+                if modifiers.isEmpty {
+                    switch event.keyCode {
+                    case 123: step(-1)
+                    case 124: step(1)
+                    case 53: close()
+                    default: break
+                    }
                 }
                 return true
             }
@@ -432,6 +454,10 @@ struct PictureViewer: View {
             case "=", "+": withAnimation(.smooth(duration: 0.15)) { zoom.zoomIn() }
             case "-": withAnimation(.smooth(duration: 0.15)) { zoom.zoomOut() }
             case "0": withAnimation(.smooth(duration: 0.15)) { zoom = PictureZoom() }
+            case "c" where modifiers == .command:
+                guard let shown else { return true }
+                PictureActions.copy(shown.data, name: current.name)
+                tell(String(localized: "Copied"))
             default: return false
             }
             return true
