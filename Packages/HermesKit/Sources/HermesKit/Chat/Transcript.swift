@@ -251,6 +251,8 @@ public struct ThreadState: Equatable, Sendable, Codable {
     public private(set) var failure: TurnFailure?
     /// The running turn's time so far (`ReplyClock`). Not cached: a relaunch can't follow it.
     var replyClock: ReplyClock?
+    /// Events are being caught up on, not arriving live (`beginReplay(missed:)`). Not cached.
+    var replayingEvents = false
     /// `replyTimes`, optional so caches written before it existed still load.
     var storedReplyTimes: [Int: ReplyTime]?
 

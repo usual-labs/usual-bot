@@ -19,15 +19,22 @@ enum ReplyTimeWords {
         String(AttributedString(localized: "^[\(count) step](inflect: true)").characters)
     }
 
-    /// The folded line: the steps, then the whole reply's time.
+    /// The folded line: the tool calls, then the whole reply's time. Steps are tool calls, as in
+    /// the tool lines and Bot-to-Bot talk; thinking shows only once it's opened.
     static func line(_ time: ReplyTime) -> String {
         let total = shown(time.seconds)
-        return time.steps.isEmpty ? total : "\(steps(time.steps.count)) · \(total)"
+        let calls = toolCalls(in: time)
+        return calls == 0 ? total : "\(steps(calls)) · \(total)"
     }
 
     static func spokenLine(_ time: ReplyTime) -> String {
         let total = spoken(time.seconds)
-        return time.steps.isEmpty ? total : "\(steps(time.steps.count)), \(total)"
+        let calls = toolCalls(in: time)
+        return calls == 0 ? total : "\(steps(calls)), \(total)"
+    }
+
+    static func toolCalls(in time: ReplyTime) -> Int {
+        time.steps.count(where: { if case .tool = $0.kind { true } else { false } })
     }
 
     /// A step's time, when it's long enough to matter.

@@ -699,16 +699,22 @@ read at Hermes `2bd378ed1b`.
 
 ## Reply times
 
-- **Times are what this device saw.** The gateway sends no time for a turn: canonical snapshots have
-  no `turn_started_at` (only the legacy `session.resume` did), events carry none, and history's row
-  `timestamp`s say when a row was stored, not when the turn or a step ran. So a reply's time runs
-  from `message.start` to `message.complete` as they arrived here, a call's time is the gateway's
-  `duration_s`, and thinking runs from `thinking.delta`/`reasoning.delta` to whatever followed
+- **Finished times are what this device saw.** `session.info` carries `turn_started_at` (epoch
+  seconds; the canonical attach snapshot doesn't), but nothing says how long a finished turn or its
+  steps took: events carry no time, and history's row `timestamp`s say when a row was stored. So a
+  reply's time runs from `message.start` to `message.complete` as they arrived here, a call's time
+  is the gateway's `duration_s`, and thinking runs from `thinking.delta`/`reasoning.delta` to
+  whatever followed, or to the empty `thinking.delta` Hermes sends as a model call returns
   (`ReplyClock`). A call with no `duration_s` shows no time rather than one this device measured.
-- **Only a turn watched whole gets a line.** Joined halfway (running when the chat attached) there
-  is no start; across a drop the caught-up events replay all at once, so their steps would read as
-  instant (`missedReplyEvents`). The working line still counts in both cases when it knows the
-  start. Not derived from history either, so another device's replies have none.
+- **Only a turn watched whole gets a line.** Joined halfway (running when the chat attached) its
+  steps weren't seen; in a catch-up after a drop, or the events buffered while attaching, events
+  arrive late and at once, so their steps would read as instant and the start late
+  (`beginReplay(missed:)`, which also covers a turn that *starts* in the catch-up). The working line
+  still counts in these cases: from `turn_started_at` when `session.info` says it
+  (`adoptTurnStart`, with the sanity check rooms use), otherwise from when this device saw the
+  start. Not derived from history, so another device's replies have none.
+- **"Steps" are tool calls,** as in the tool lines ("N earlier steps") and Bot-to-Bot talk: the
+  folded line counts calls only, and opened it lists thinking too.
 - **What's too short to matter is left out:** a reply under 5 s gets no line, thinking under 1 s
   isn't a step, and a step under 1 s shows no time (`ReplyTime.shortestReply`/`shortestStep`).
 - **It goes under the turn's last reply, as its own folded row,** not in a tool line: a reply can

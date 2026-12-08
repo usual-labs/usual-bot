@@ -436,10 +436,11 @@ public final class ChatThread {
         loadingSince = nil
         openFailures = 0
         // Replayed all at once, missed events would time the running reply wrong.
-        if !missed.isEmpty { state.missedReplyEvents() }
+        state.beginReplay(missed: !missed.isEmpty)
         for event in missed + (earlyEvents?(opened.sessionID) ?? []) where (event.seq ?? 0) > lastSeq {
             apply(event)
         }
+        state.endReplay()
         if isVisible { markViewed() }
         // The replay should have ended a reply that ended while away. If the chat still thinks it
         // runs, its copy is wrong somewhere, or the end is among the frames still on their way
@@ -533,7 +534,9 @@ public final class ChatThread {
         // snapshot's number (the legacy dialect) there's no telling which it already has.
         let early = earlyEvents?(opened.sessionID) ?? []
         if let since = opened.lastSequence {
+            state.beginReplay(missed: false)
             for event in early where (event.seq ?? 0) > since { apply(event) }
+            state.endReplay()
         }
         recoverMissed(rejoined: rejoined)
         checkProcesses()
@@ -668,6 +671,7 @@ public final class ChatThread {
             model = ChatModel(info: event.payload) ?? model
             adoptGoalTurns(from: event.payload)
             showTurnElsewhere(from: event.payload)
+            state.adoptTurnStart(event.payload)
             adoptQueue(from: event.payload)
             notePromptCache(in: event.payload)
             return

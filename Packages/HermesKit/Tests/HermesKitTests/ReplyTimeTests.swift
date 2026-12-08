@@ -92,6 +92,50 @@ struct ReplyTimeTests {
         #expect(dropped.replyTimes.isEmpty)
     }
 
+    @Test func hermesClearingItsSpinnerEndsThinking() throws {
+        var state = ThreadState()
+        state.sendLocally("Hi")
+        state.apply(event("message.start"), at: at(0))
+        state.apply(event("thinking.delta", ["text": "(◕‿◕) pondering"]), at: at(0))
+        state.apply(event("message.delta", ["text": "Hello."]), at: at(4))
+        // The model call returned: an empty one, then nothing until the turn ends.
+        state.apply(event("thinking.delta", ["text": ""]), at: at(4.5))
+        state.apply(event("message.complete", ["status": "complete"]), at: at(20))
+        let time = try #require(state.replyTimes.values.first)
+        #expect(time.steps.map(\.kind) == [.thinking])
+        #expect(time.steps.map(\.seconds) == [4])
+    }
+
+    @Test func aTurnStartedInACatchUpGetsNoLine() {
+        var state = ThreadState()
+        state.beginReplay(missed: true)
+        state.apply(event("message.start"), at: at(90))
+        state.endReplay()
+        #expect(state.replyBegan == at(90))
+        state.apply(event("message.delta", ["text": "Done."]), at: at(100))
+        state.apply(event("message.complete", ["status": "complete"]), at: at(120))
+        #expect(state.replyTimes.isEmpty)
+    }
+
+    @Test func aTurnRunningWhenTheChatOpenedCountsFromTheGatewaysStart() {
+        var state = ThreadState(history: [HistoryMessage(role: "user", text: "Go")], running: true)
+        let now = at(100)
+        state.adoptTurnStart(["turn_started_at": .number(at(40).timeIntervalSince1970)], now: now)
+        #expect(state.replyBegan == at(40))
+        // Nonsense, and a turn this device watched start, keep what they have.
+        state.adoptTurnStart(["turn_started_at": .number(at(40).timeIntervalSince1970 * 1000)], now: now)
+        #expect(state.replyBegan == at(40))
+        var watched = ThreadState()
+        watched.sendLocally("Go")
+        watched.apply(event("message.start"), at: at(50))
+        watched.adoptTurnStart(["turn_started_at": .number(at(48).timeIntervalSince1970)], now: now)
+        #expect(watched.replyBegan == at(50))
+        // It never gets a finished line: its steps weren't seen.
+        state.apply(event("message.delta", ["text": "Done."]), at: at(110))
+        state.apply(event("message.complete", ["status": "complete"]), at: at(111))
+        #expect(state.replyTimes.isEmpty)
+    }
+
     @Test func aTurnWithNoReplyHasNothingToPutItsTimeUnder() {
         var state = ThreadState()
         state.sendLocally("Go")

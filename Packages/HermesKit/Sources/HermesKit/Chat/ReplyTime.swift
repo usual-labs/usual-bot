@@ -3,9 +3,11 @@ import Foundation
 /// How long a finished reply took and the steps it went through, as this device watched it run.
 ///
 /// Only a turn this device saw from `message.start` to `message.complete` without missing an
-/// event gets one: the gateway sends no time for a turn as a whole, so a reply joined halfway, or
-/// across a drop, would count only part of it. History has no times either; a reloaded chat keeps
-/// the ones it had (`keepLiveDetails(from:)`), and the offline cache keeps them across a relaunch.
+/// event gets one: a reply joined halfway, or across a drop, would count only part of its steps.
+/// The gateway's `session.info` says when a running turn began (`turn_started_at`), which the
+/// working line uses, but no event or history row says how long a finished one or its steps took.
+/// A reloaded chat keeps the times it had (`keepLiveDetails(from:)`), and the offline cache keeps
+/// them across a relaunch.
 public struct ReplyTime: Equatable, Sendable, Codable {
     public struct Step: Identifiable, Equatable, Sendable, Codable {
         public enum Kind: Equatable, Sendable, Codable {
@@ -54,7 +56,19 @@ struct ReplyClock: Equatable, Sendable {
     /// times of those replayed all at once are wrong. The working line still counts from `began`.
     var missedEvents = false
 
-    init(began: Date) { self.began = began }
+    init(began: Date, missedEvents: Bool = false) {
+        self.began = began
+        self.missedEvents = missedEvents
+    }
+
+    /// A start time the gateway sent as Unix seconds, when it's one this could be: a day back at
+    /// most, and not ahead of this device by more than a clock's drift.
+    static func gatewayDate(_ value: JSONValue?, now: Date) -> Date? {
+        guard case .number(let seconds) = value else { return nil }
+        let date = Date(timeIntervalSince1970: seconds)
+        guard date <= now.addingTimeInterval(60), date > now.addingTimeInterval(-86_400) else { return nil }
+        return date
+    }
 
     mutating func think(at now: Date) {
         if thinkingSince == nil { thinkingSince = now }
@@ -95,8 +109,8 @@ extension ThreadState {
     /// Finished replies' times, by the reply's item ID.
     public var replyTimes: [Int: ReplyTime] { storedReplyTimes ?? [:] }
 
-    /// When the running turn began, on this device's clock. `nil` when it was already running as the
-    /// chat attached: the gateway doesn't say when a turn started.
+    /// When the running turn began: on this device's clock when it saw the start, otherwise the
+    /// gateway's `turn_started_at` (`adoptTurnStart`). `nil` when neither is known.
     public var replyBegan: Date? { replyClock?.began }
 
     /// Follows the running turn's steps, before the event is applied. A turn ending is
@@ -105,8 +119,14 @@ extension ThreadState {
         let payload = event.payload
         switch event.type {
         case "message.start":
-            // A turn sent from here is running already; one started elsewhere starts afresh.
-            if replyClock == nil || !isRunning { replyClock = ReplyClock(began: now) }
+            // A turn sent from here is running already; one started elsewhere starts afresh. Seen
+            // in a catch-up, the start arrived late and the steps came all at once.
+            if replyClock == nil || !isRunning {
+                replyClock = ReplyClock(began: now, missedEvents: replayingEvents)
+            }
+        case "thinking.delta" where payload["text"]?.stringValue?.isEmpty != false:
+            // Hermes clears its spinner with an empty one when the model call returns.
+            replyClock?.stopThinking(at: now)
         case "thinking.delta", "reasoning.delta":
             replyClock?.think(at: now)
         case "message.delta" where payload["text"]?.stringValue?.isEmpty == false:
@@ -144,6 +164,26 @@ extension ThreadState {
     /// The chat is catching up on events it missed: the running turn's steps can't be trusted.
     public mutating func missedReplyEvents() {
         replyClock?.missedEvents = true
+    }
+
+    /// Events from now until `endReplay()` arrive late, in a batch: a turn they start gets no line.
+    /// `missed`: some went by unseen, so a turn already being timed gets none either.
+    mutating func beginReplay(missed: Bool) {
+        replayingEvents = true
+        if missed { missedReplyEvents() }
+    }
+
+    mutating func endReplay() {
+        replayingEvents = false
+    }
+
+    /// The gateway's `session.info`: a running turn whose start this device didn't see counts from
+    /// `turn_started_at` on the working line. Its steps weren't seen, so it gets no finished line.
+    mutating func adoptTurnStart(_ info: JSONValue, now: Date = .now) {
+        guard isRunning, replyClock?.missedEvents != false,
+            let began = ReplyClock.gatewayDate(info["turn_started_at"], now: now), began != replyClock?.began
+        else { return }
+        replyClock = ReplyClock(began: began, missedEvents: true)
     }
 
     /// Keeps only the times of replies still in `items`.
