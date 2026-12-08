@@ -38,6 +38,9 @@ public struct SettingsView: View {
         @State private var page = Page.general
     #endif
     @State private var confirmsSignOut = false
+    #if os(macOS)
+        @State private var showsSetupCode = false
+    #endif
     @Environment(\.dismiss) private var dismiss
 
     public init(model: AppModel, desktopControls: AnyView? = nil, connectionControls: AnyView? = nil) {
@@ -292,6 +295,15 @@ public struct SettingsView: View {
                 LabeledContent("Address") {
                     Text(gateway.baseURL.absoluteString).textSelection(.enabled)
                 }
+                #if os(macOS)
+                    // The address (and name) as a code, so the iPhone needn't type it.
+                    Button("Show Code for iPhone…") { showsSetupCode = true }
+                        .sheet(isPresented: $showsSetupCode) {
+                            SetupCodeSheet(
+                                setup: GatewaySetup(address: gateway, name: model.activeGateway?.name),
+                                done: { showsSetupCode = false })
+                        }
+                #endif
                 LabeledContent("Status", value: connectionStatus)
                 if let version = model.gatewayDetails?.version {
                     LabeledContent("Hermes version", value: version)

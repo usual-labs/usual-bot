@@ -178,6 +178,15 @@ sign-in for apps that Usual Bot uses. If it's missing, update Hermes on the gate
 The app keeps your sign-in in the Keychain and refreshes it as it goes, so you won't sign in again
 unless the gateway ends your session.
 
+**Scan the address instead of typing it.** Once the Mac is signed in, open **Settings ›
+Connection › Show Code for iPhone…**. On the iPhone, tap **Scan Code** on the sign-in screen (or in
+Add Gateway), or point the Camera app at the code. On the Mac, **Read Code from Picture…** or
+**Paste Picture** on the sign-in screen reads a code from a screenshot or photo, and you can drop the
+picture there too. The code holds only the gateway's address and its name, never your sign-in, so
+the app asks "Add hermes.example.com?" and you sign in as above. A code with plain `http` to a public
+address is refused, as when you type it; one with `http` on your home network says others there
+could read what you send.
+
 **A second gateway.** Usual Bot signs in to two gateways at most and uses one at a time. Add the
 other from the connection status at the bottom of the sidebar (**Add Gateway…**), or on iPhone from
 **Settings › Add Gateway**; Cancel goes back to the one you were using. Switch from the same places.

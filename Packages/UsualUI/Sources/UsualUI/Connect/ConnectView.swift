@@ -1,8 +1,9 @@
 import HermesKit
 import SwiftUI
 
-/// First run: type the gateway's address, then finish signing in in the browser. `options` are
-/// the app's own settings for reaching it, such as the iPhone's built-in Tailscale.
+/// First run: type the gateway's address, or scan it (iPhone) or read it from a picture (Mac), then
+/// finish signing in in the browser. `options` are the app's own settings for reaching it, such as
+/// the iPhone's built-in Tailscale.
 struct ConnectView<Options: View>: View {
     @Bindable var model: AppModel
     let presenter: any SignInPresenter
@@ -43,6 +44,12 @@ struct ConnectView<Options: View>: View {
                 } footer: {
                     VStack(spacing: 12) {
                         signInButton
+                        // Or the address from another device's setup code, asked about before use.
+                        #if os(iOS)
+                            SetupScanButton(model: model)
+                        #else
+                            SetupPictureReader(model: model)
+                        #endif
                         if model.returnGatewayID != nil {
                             // Add Gateway brought you here from a gateway you can go back to.
                             Button("Cancel", action: model.cancelAddingGateway)
@@ -61,6 +68,9 @@ struct ConnectView<Options: View>: View {
         }
         .formStyle(.grouped)
         .thinScroller()
+        #if os(macOS)
+            .readsSetupCodeDrops(model)
+        #endif
         .scrollDismissesKeyboard(.interactively)
         .zoomedFrame(maxWidth: 480)
         .frame(maxWidth: .infinity)

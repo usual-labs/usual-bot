@@ -98,6 +98,12 @@ public final class AppModel {
     public internal(set) var returnGatewayID: SavedGateway.ID?
     /// Gateways not in use that have notifications waiting (`showNews(on:)`).
     public internal(set) var gatewaysWithNews: Set<SavedGateway.ID> = []
+    /// A scanned or linked gateway waiting for your yes (`acceptSetup(presenter:)`).
+    public internal(set) var setupOffer: GatewaySetup?
+    /// Why a `usualbot://setup` link couldn't be used.
+    public internal(set) var setupProblem: String?
+    /// The name a setup code gave the gateway being signed in to (`takeSetupName(for:)`).
+    @ObservationIgnored var setupName: (address: GatewayAddress, name: String)?
 
     let tokenStore: any TokenStore
     let http: any HTTPTransport
@@ -342,7 +348,7 @@ public final class AppModel {
                 guard status.supportsNativeSignIn else { throw GatewayError.signInUnsupported }
                 let tokens = try await NativeSignIn.run(gateway: gateway, http: http, presenter: presenter)
                 try? tokenStore.save(tokens, for: gateway)
-                if saved == nil { gateways.append(SavedGateway(address: gateway)) }
+                if saved == nil { gateways.append(SavedGateway(address: gateway, name: takeSetupName(for: gateway))) }
                 gatewayList.save(gateways)
                 gatewayList.activeAddress = gateway
                 returnGatewayID = nil

@@ -1670,6 +1670,16 @@ read at Hermes `2bd378ed1b`.
   being read and never notify about it.
 - **A notification's switch is per gateway, on the device's own list:** off removes the device from
   that gateway's plugin and also silences the app's own alerts from it.
+- **A setup code is the address and a name, never a sign-in** (`GatewaySetup`, a
+  `usualbot://setup` link, so the iPhone Camera opens it too). Whoever scans it signs in in the
+  browser as usual, and the app asks "Add …?" first: a link anyone can make never connects on its
+  own. The address must spell out `http://` or `https://`; a public `http` one is refused with the
+  typed field's words, and a home-network `http` one is warned about in the question. Hermes has
+  nothing better to build on: its `pairing.*` and `/api/pairing` approve users of messaging platforms
+  (Telegram and the like), not devices, and the contract has no device-code sign-in.
+- **The plugin's dashboard page shows no code.** It's a hidden 4 KB tab, a QR encoder in it isn't
+  small, and the Webapp setup runs with the dashboard off. The Mac's Settings › Connection shows it.
+- **The Mac reads a code from a picture, not the screen,** which would need Screen Recording.
 
 ## Built-in Tailscale (iPhone)
 
@@ -1703,6 +1713,10 @@ read at Hermes `2bd378ed1b`.
   isn't public.
 
 ## Not verified
+
+- Setup codes were written from source and not built or run: the iPhone's `DataScannerViewController`
+  (only on devices that have it, so never in the Simulator), the Mac's Vision read of a picture, the
+  Camera app opening `usualbot://setup`, and the "Add …?" alert over the connect screen.
 
 - Approval cards (the Mac default, Return, 1 and 2, the “Allowed in this chat” line, folder and site
   cards) were written from source and the contract, not run. A

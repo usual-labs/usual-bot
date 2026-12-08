@@ -14,6 +14,9 @@ public enum AppLink: Equatable, Sendable {
     case waiting
     /// `usualbot://share`: the share extension left something in the shared folder.
     case share
+    /// `usualbot://setup?address=<url>&name=<name>`: add a gateway, after asking (`GatewaySetup`).
+    /// What a setup code holds; the app checks the address before offering it.
+    case setup(address: String, name: String?)
 
     /// The most a link may put in a message box. A link is easy to make, and the box isn't meant
     /// to take a document from one.
@@ -38,6 +41,11 @@ public enum AppLink: Equatable, Sendable {
             let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first { $0.name == "text" }?.value
             self = .chat(id, text: text.flatMap(Self.prefill))
+        case "setup":
+            guard scheme == "usualbot" else { return nil }
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            guard let address = items.first(where: { $0.name == "address" })?.value else { return nil }
+            self = .setup(address: address, name: items.first { $0.name == "name" }?.value)
         default:
             return nil
         }
@@ -80,6 +88,8 @@ extension AppModel {
             requestedContactID = id
         case .newMessage:
             requestedNewMessage = true
+        case .setup(let address, let name):
+            offerSetup(address: address, name: name)
         case .waiting:
             // Always: on a cold launch approvals aren't loaded yet (the offline cache has none), and
             // the list fills in as they come, or says nothing is waiting.

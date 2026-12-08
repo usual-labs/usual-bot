@@ -31,6 +31,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
 
     public var body: some View {
         Group { content }
+            // A scanned code or `usualbot://setup` link asks here, signed in or not.
+            .setupConfirmation(model: model, presenter: presenter)
             #if os(macOS)
                 // Inside `appPreferences()`, so it has the window's zoom and pointing hands.
                 .sheet(isPresented: $showsPlugins) {

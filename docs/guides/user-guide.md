@@ -1020,6 +1020,7 @@ into the message box, after anything you'd typed, for you to read and send.
 | `usualbot://chat/<id>?text=<text>` | That chat, with the text in its message box |
 | `usualbot://new` | New Message on iPhone; the ⌥Space panel on the Mac |
 | `usualbot://waiting` | **Waiting on you**: everything that waits on you, across chats and rooms |
+| `usualbot://setup?address=<url>&name=<name>` | Asks to add that gateway, then signs in as usual. What **Show Code for iPhone…** shows |
 
 `<id>` is the Bot's profile name on the gateway, such as `forge` (`default` for Hermes), or a room's
 ID, such as `room:abc-123`. Encode the text as in a web address: spaces as `%20`, line breaks as
