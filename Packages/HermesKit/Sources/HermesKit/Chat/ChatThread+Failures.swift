@@ -56,8 +56,8 @@ extension ChatThread {
         guard let failure = state.failure else { return nil }
         let noMessage = String(localized: "There's no message of yours to send again. Write to the Bot instead.")
         switch failure.action() {
-        case .signInAgain, .updateKey:
-            // Off the Webapp the card offers Try Again instead.
+        case .signInAgain, .updateKey, .setUpModel:
+            // Off the Webapp the card offers Try Again instead, where it can't open the Model page.
             if hermesPage(for: failure) != nil { return nil }
             return failedMessage == nil ? noMessage : tryAgainUnavailable
         case .tryAgain:

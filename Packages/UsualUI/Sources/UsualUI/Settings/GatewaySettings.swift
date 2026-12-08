@@ -16,11 +16,35 @@ struct GatewaySettings: View {
     @State private var confirmsSignOut = false
     #if os(macOS)
         @State private var showsSetupCode = false
+        /// The Model page, in place of this one: the Mac's settings pane has no navigation stack.
+        @State private var showsModel = false
     #endif
 
     var body: some View {
+        #if os(macOS)
+            if showsModel, model.isSignedIn {
+                Section {
+                    Button("Gateway", systemImage: "chevron.left") { showsModel = false }
+                        .buttonStyle(.clickable(.borderless))
+                }
+                ModelSections(setup: model.modelSetup, isOnline: model.isOnline)
+            } else {
+                page
+            }
+        #else
+            page
+        #endif
+    }
+
+    @ViewBuilder private var page: some View {
         if case .signedIn(let gateway) = model.session {
             checkup
+            // What powers Hermes: one row, its page behind it.
+            ModelSettingsEntry(setup: model.modelSetup, isOnline: model.isOnline) {
+                #if os(macOS)
+                    showsModel = true
+                #endif
+            }
             AskHermesSection(model: model)
             gatewayRows(gateway)
         } else {
@@ -98,7 +122,8 @@ struct GatewaySettings: View {
     }
 
     @ViewBuilder private var working: some View {
-        let modelLabel = model.checkup.mainModel?.label
+        // The Model row stands for it where Hermes has the Model page's routes.
+        let modelLabel = model.modelSetup.phase == .unsupported ? model.checkup.mainModel?.label : nil
         let reaches = reachesOtherDevices
         if modelLabel != nil || reaches {
             Section {

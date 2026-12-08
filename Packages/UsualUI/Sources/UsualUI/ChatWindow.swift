@@ -28,6 +28,7 @@ extension View {
             .environment(\.speaker, model.speaker)
             .environment(\.screens, model)
             .environment(\.allowRules, AllowRules { model.allowed(for: $0) })
+            .environment(\.modelSetup, model.modelSetup)
             .environment(\.drafts, model.drafts)
             .environment(\.gatewayOnline, model.isOnline)
             .environment(\.pushSettings, model.push)

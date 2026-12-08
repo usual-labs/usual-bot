@@ -15,6 +15,8 @@ public struct TurnFailure: Equatable, Sendable {
         case limit(resetsAt: Date?)
         /// The model can't take this: it's gone, the chat is too long for it, or it refused.
         case model
+        /// Hermes has no provider it can use: none is set up, or the one named is unknown.
+        case noModel
         /// The reply was cut off partway: it got too long, or the stream dropped.
         case cutOff
         /// You stopped the reply partway, or the gateway did as it restarted.
@@ -32,6 +34,8 @@ public struct TurnFailure: Equatable, Sendable {
         /// The provider's billing page.
         case openBilling(URL)
         case switchModel
+        /// Sign in or add a key, on the Model page.
+        case setUpModel
         case tryAgain
         /// Try again by itself once the limit lifts.
         case tryAgainAt(Date)
@@ -117,6 +121,7 @@ public struct TurnFailure: Equatable, Sendable {
         layer: String?, code: String?, surface: JSONValue?, billing: JSONValue?, providerID: String?, partial: Bool
     ) -> Reason {
         let code = code ?? ""
+        if ["invalid_provider", "no_provider_configured", "provider_not_configured"].contains(code) { return .noModel }
         if layer == "auth" || ["auth", "auth_permanent"].contains(code) {
             let kind = surface?["auth_kind"]?.stringValue
             let apiKey = kind.map { $0 == "api_key" } ?? !signInOnly.contains(providerID?.lowercased() ?? "")
@@ -167,6 +172,7 @@ public struct TurnFailure: Equatable, Sendable {
             if resetsAt != nil || code != "usage_window" { return .tryAgain }
             return .switchModel
         case .model: return .switchModel
+        case .noModel: return .setUpModel
         case .cutOff, .stopped: return .carryOn
         case .other:
             // Hermes says the same request would fail the same way: another model may get past it
@@ -206,6 +212,8 @@ public struct TurnFailure: Equatable, Sendable {
                 return String(localized: "\(provider) refused to answer this.")
             default: return String(localized: "\(model) can't answer this.")
             }
+        case .noModel:
+            return String(localized: "Hermes has no model it can use.")
         case .cutOff:
             return code == "truncated"
                 ? String(localized: "The reply got too long and stopped partway.")
@@ -242,6 +250,8 @@ public struct TurnFailure: Equatable, Sendable {
                 : String(localized: "Sign in again in Hermes on your gateway, then try again.")
         case .billing(let url):
             return url == nil ? String(localized: "Add credit with the provider, or switch to another model.") : nil
+        case .noModel:
+            return opensHermes ? nil : String(localized: "Sign in or add a key in Hermes, then try again.")
         case .model where code == "context_overflow" || code == "payload_too_large":
             return String(localized: "Switch to a model that takes more, or compress the chat in its profile.")
         default:

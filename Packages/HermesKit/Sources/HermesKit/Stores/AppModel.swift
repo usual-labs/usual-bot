@@ -262,6 +262,9 @@ public final class AppModel {
     @ObservationIgnored public internal(set) lazy var planLimits = PlanLimitOverview(
         channel: { [weak self] in self?.channel },
         agents: { [weak self] in self?.contacts.filter { $0.kind == .agent } ?? [] })
+    /// The default model, provider sign-ins and keys, for Settings › Model.
+    @ObservationIgnored public private(set) lazy var modelSetup = ModelSetup(
+        auth: { [weak self] in self?.auth }, channel: { [weak self] in self?.channel })
     /// Agents' own pictures from the official app; agents without one keep the app's characters.
     @ObservationIgnored public let pictures = BotPictures()
     /// Which Bots have a routine running right now.

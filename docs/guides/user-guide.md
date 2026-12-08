@@ -500,9 +500,12 @@ sending also puts the keyboard away; tap the message box to write again.
 - **When a reply fails.** A card takes the place of the error and says what happened, with one
   button for what to do next:
   - **Sign In Again** when the Bot's sign-in to its provider has ended, or **Update Key** when the
-    provider turned down its key. These open Hermes's settings on your gateway in the browser,
-    where sign-ins and keys live; on a gateway without the Webapp the card says where instead and
-    offers Try Again.
+    provider turned down its key. These open the Model page ([Settings › Gateway](#settings--gateway)) over the chat (Update
+    Key only for your main Bot, since other Bots keep their own copy of a key). Where the app
+    can't, such as in the quick message panel or on an older Hermes, they open Hermes's settings
+    on your gateway in the browser; on a gateway without the Webapp the card says where instead
+    and offers Try Again.
+  - **Set Up Model** when Hermes has no provider it can use. It opens the Model page too.
   - **Add Credit** when the provider is out of credit and Hermes knows its billing page, or
     **Switch Model** when it doesn't, when the model is gone, or when the chat has grown too long
     for it.
@@ -1421,6 +1424,28 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
     changing files. Usual Bot reconnects by itself afterwards.
   - **iPhone can't connect** shows on the Mac when Hermes answers only this Mac. **How** opens
     [Reach Hermes from your iPhone](#reach-hermes-from-your-iphone).
+- **Model** shows what powers Hermes: the provider and model your main Bot uses, or **Not
+  working** when Hermes says it can't reply. It replaces Working's Model line where Hermes has
+  these settings. Its page (in place on the Mac, with **Gateway** to go back) has:
+  - **Default:** choose a provider Hermes can use now and one of its models, then **Make Default**.
+    It asks first, as it's a real change on your gateway: your main Bot and Bots made from now on
+    use it, while Bots with a model of their own keep it. To change one chat's model, use the
+    Bot's profile ([Model, thinking and context](#model-thinking-and-context)).
+  - **Accounts:** providers you sign in to rather than paste a key for, such as Nous Portal or a
+    ChatGPT subscription. **Sign In** opens the provider's page in the browser; most show a code
+    to enter there, which the app shows with **Copy**. Some send the browser back to the Hermes
+    machine: on another device, paste the code or the page's address the provider shows into the
+    field. Hermes keeps the sign-in; **Sign Out** asks first. Providers Hermes signs in to only
+    from its own terminal (Anthropic, Claude Code) show once they're signed in.
+  - **API Keys:** the providers with a key saved, with **Remove**, and **Add a key for** with a
+    masked field. **Check and Save** asks the provider through Hermes whether it takes the key and
+    saves it only then. A saved key is never shown or read back; to change one, remove it and add
+    the new one.
+  - **Your Servers:** OpenAI-compatible servers Hermes lists (`providers` in its config), and the
+    one in use. Their models are in the Default list. Add one in Hermes for now.
+  Keys and sign-ins are the main Bot's. Bots made in Usual Bot share its sign-ins but got a copy
+  of its keys when they were made. Offline, the page shows what it last read and changes wait. On
+  a Hermes without these settings the row doesn't show.
 - Install and Update each ask first, in one sentence. Offline, the page says it checks again when
   you're back. Parts an older Hermes can't do don't show.
 - Below the checkup: on the Mac, the gateways to switch between and **Add Gateway…**; then the

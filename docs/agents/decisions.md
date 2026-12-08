@@ -478,6 +478,30 @@ read at Hermes `2bd378ed1b`.
 - **No per-chat split.** The report has none; `/api/sessions` rows carry lifetime totals per session
   but not by day, so a "by chat" list would disagree with the period. The chat keeps its own meter.
 
+## What powers Hermes (Settings › Model)
+
+- **It's the main profile's,** through the Webapp's own routes with no `profile`: `/api/model/info`
+  and `/options`, `POST /api/model/set {scope: main}`, `/api/providers/oauth*`, `/api/env`,
+  `/api/providers/validate` and `/api/providers/custom-endpoints`. Hermes copies the model and keys
+  into a profile when it's made (`profile_provision.py`, `mirror_credentials`) and never follows
+  the main one later, so the confirmation says "your main Bot and new Bots". Sign-ins are shared
+  with Bots made here (`share_auth`), keys aren't: the failure card opens the page for Sign In Again
+  from any chat, but for Update Key only from the main Bot's.
+- **A key is checked before it's saved, and never read back.** Validate's "couldn't reach the
+  provider" (`reachable: false`) refuses too, though Hermes would let a client save with a warning.
+  `/api/env`'s `redacted_value` and a custom endpoint's `api_key_preview` aren't decoded;
+  `/api/env/reveal` isn't used. To change a key you remove it and add the new one.
+- **Only what the app can finish is listed.** Accounts whose flow is `external` (Anthropic, Claude
+  Code: Hermes refuses an in-app sign-in for them) show only once signed in. A `pkce` sign-in
+  returns to a loopback listener on the Hermes machine, so on another device the page takes the
+  pasted code or address (`/submit`).
+- **Each part hides on its own** when its route answers 404; a 404 from `/api/model/info` hides the
+  row. Adding your own server is left for later (`POST /api/providers/custom-endpoints` and its
+  validate exist).
+- **Not verified against a gateway:** all of it was read from Hermes `main` and run against fakes
+  and the demo only, including the device-code and PKCE sign-ins and Sign Out's
+  `_require_token` with the app's native bearer.
+
 ## Side questions and background tasks
 
 - The gateway tears a session down 20 s after its last client leaves (`ws_orphan_reap_grace_s`),

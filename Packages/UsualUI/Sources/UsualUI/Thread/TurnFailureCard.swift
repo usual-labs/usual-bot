@@ -9,7 +9,10 @@ struct TurnFailureCard: View {
     let failure: TurnFailure
     let agentName: String
     @Environment(\.openURL) private var openURL
+    /// Set where the app can open its Model page over the chat; not in the ⌥Space panel.
+    @Environment(\.modelSetup) private var modelSetup
     @State private var picksModel = false
+    @State private var showsModelSetup = false
     @State private var picking = ModelPicking()
 
     var body: some View {
@@ -60,7 +63,7 @@ struct TurnFailureCard: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let hint = failure.hint(opensHermes: hermesPage != nil) {
+            if let hint = failure.hint(opensHermes: hermesPage != nil || opensModelPage) {
                 Text(hint)
                     .scaledFont(size: 13)
                     .foregroundStyle(Theme.ink)
@@ -90,16 +93,27 @@ struct TurnFailureCard: View {
                     .accessibilityHint(Text("Doesn't try again by itself"))
             }
         } else if let action = failure.action() {
+            // The Model page opens whatever the chat's state.
+            let unavailable = modelPage(for: action) == nil ? thread.failureActionUnavailable : nil
             button(for: action)
-                .disabled(thread.failureActionUnavailable != nil)
-                .tip(thread.failureActionUnavailable ?? "", hint: false)
+                .disabled(unavailable != nil)
+                .tip(unavailable ?? "", hint: false)
         }
     }
 
     @ViewBuilder private func button(for action: TurnFailure.Action) -> some View {
         switch action {
         case .signInAgain, .updateKey:
-            if let page = hermesPage {
+            if let modelSetup = modelPage(for: action) {
+                Button {
+                    showsModelSetup = true
+                } label: {
+                    action == .signInAgain ? Text("Sign In Again") : Text("Update Key")
+                }
+                .cardButton(prominent: true)
+                .accessibilityHint(Text("Opens what powers Hermes"))
+                .sheet(isPresented: $showsModelSetup) { ModelSetupSheet(setup: modelSetup) }
+            } else if let page = hermesPage {
                 Button {
                     openURL(page)
                 } label: {
@@ -127,6 +141,15 @@ struct TurnFailureCard: View {
                     #endif
                     .task { await thread.loadModels() }
                 }
+        case .setUpModel:
+            if let modelSetup = modelPage(for: action) {
+                Button("Set Up Model") { showsModelSetup = true }
+                    .cardButton(prominent: true)
+                    .accessibilityHint(Text("Opens what powers Hermes"))
+                    .sheet(isPresented: $showsModelSetup) { ModelSetupSheet(setup: modelSetup) }
+            } else {
+                tryAgainButton
+            }
         case .tryAgain:
             tryAgainButton
         case .tryAgainAt(let date):
@@ -152,6 +175,19 @@ struct TurnFailureCard: View {
 
     private var hermesPage: URL? { thread.hermesPage(for: failure) }
 
+    /// The Model page, where Hermes has its routes. It signs in and keeps keys for the main Bot: a
+    /// sign-in is shared with Bots made here, but another Bot's key is its own copy.
+    private func modelPage(for action: TurnFailure.Action) -> ModelSetup? {
+        guard let modelSetup, modelSetup.phase != .unsupported else { return nil }
+        switch action {
+        case .signInAgain, .setUpModel: return modelSetup
+        case .updateKey: return thread.contactID == "default" ? modelSetup : nil
+        default: return nil
+        }
+    }
+
+    private var opensModelPage: Bool { failure.action().map { modelPage(for: $0) != nil } ?? false }
+
     private var title: String {
         failure.title() ?? String(localized: "\(agentName) couldn't reply.")
     }
@@ -167,7 +203,7 @@ struct TurnFailureCard: View {
         case .signIn: "person.crop.circle.badge.exclamationmark"
         case .billing: "creditcard"
         case .limit: "hourglass"
-        case .model: "cpu"
+        case .model, .noModel: "cpu"
         case .cutOff, .stopped: "text.append"
         case .other: "exclamationmark.triangle"
         }

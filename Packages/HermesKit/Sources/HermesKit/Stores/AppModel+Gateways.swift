@@ -207,6 +207,7 @@ extension AppModel {
         push.clear()
         usage.clear()
         planLimits.clear()
+        modelSetup.clear()
         rooms = [:]
         messageIndex.keep(only: [])
         gatewaySearch.reset()
