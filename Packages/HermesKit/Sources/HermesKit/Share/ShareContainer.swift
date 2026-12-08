@@ -144,7 +144,8 @@ public struct ShareContainer: Sendable {
 
     /// Writes `item` over its saved copy, e.g. with its target dropped.
     func save(_ item: SharedItem) throws {
-        try JSONEncoder().encode(item).write(to: folder(of: item.id).appending(path: Self.itemFile), options: Self.writing)
+        try JSONEncoder().encode(item).write(
+            to: folder(of: item.id).appending(path: Self.itemFile), options: Self.writing)
     }
 
     func remove(_ id: UUID) {

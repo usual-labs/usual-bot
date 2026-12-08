@@ -9,34 +9,43 @@ struct DemoTests {
         let model = AppModel.demo()
         #expect(model.session == .signedIn(try GatewayAddress(parsing: "https://hermes.example.com")))
         let contacts = model.sidebarContacts
-        #expect(contacts.filter { $0.kind == .agent }.count == 6)
+        #expect(contacts.filter { $0.kind == .agent }.count == 7)
         #expect(contacts.first { $0.id == "forge" }?.activity == .needsYou)
 
         let room = try #require(contacts.first { $0.kind != .agent })
-        // Six messages and the lead's pick.
-        #expect(model.room(for: room)?.state.items.count == 7)
+        // Its messages, a quoted reply among them, and the lead's pick.
+        #expect(model.room(for: room)?.state.items.count == 9)
         let atlas = model.thread(for: try #require(contacts.first { $0.id == "atlas" }))
-        #expect(atlas.state.items.count == 13)
-        guard case .result(_, let helpers) = atlas.state.items[2].content else {
+        #expect(atlas.state.items.count == 16)
+        // Found by kind, not place: other demo states (rich replies, a message not sent) sit among them.
+        let helperResult = atlas.state.items.lazy.compactMap { item -> String? in
+            if case .result(_, let helpers) = item.content { helpers } else { nil }
+        }.first
+        guard let helpers = helperResult else {
             Issue.record("Atlas's helpers aren't a result")
             return
         }
         #expect(HelperReport.parse(helpers)?.tasks.map(\.succeeded) == [true, true, false])
         // Atlas asks Forge and tells Scribe; Forge's answer comes back.
-        let asks: [Bool] = atlas.state.items[6...7].compactMap {
+        let asks: [Bool] = atlas.state.items.compactMap {
             if case .botAsk(let ask) = $0.content { ask.wantsReply } else { nil }
         }
         #expect(asks == [true, false])
-        guard case .botAnswer(let answers) = atlas.state.items[9].content, case .answered = answers.first?.outcome
-        else {
+        let answers = atlas.state.items.lazy.compactMap { item -> [BotAnswer]? in
+            if case .botAnswer(let answers) = item.content { answers } else { nil }
+        }.first
+        guard case .answered = answers?.first?.outcome else {
             Issue.record("Forge's answer isn't one")
             return
         }
         #expect(
-            atlas.state.items[11].content
-                == .routine(
-                    name: "Competitor pricing watch",
-                    output: "Northwind cut its Team plan from $12 to $10 a seat. The other two pages haven't changed."))
+            atlas.state.items.contains {
+                $0.content
+                    == .routine(
+                        name: "Competitor pricing watch",
+                        output:
+                            "Northwind cut its Team plan from $12 to $10 a seat. The other two pages haven't changed.")
+            })
 
         let ops = model.thread(for: try #require(contacts.first { $0.id == "ops" }))
         #expect(!ops.isLinkUnencrypted)
@@ -63,7 +72,7 @@ struct DemoTests {
         #expect(
             activity == [
                 "Forge": .needsYou, "Atlas": .idle, "Scribe": .needsYou, "Ops": .working, "Ledger": .needsYou,
-                "Tutor": .idle, "Scout": .idle, "Launch crew": .idle,
+                "Tutor": .idle, "Scout": .idle, "Launch crew": .needsYou,
             ])
         #expect(contacts.first { $0.id == "atlas" }?.unreadCount == 1)
         // Snoozed, with nothing waiting that would bring it back.
@@ -147,11 +156,11 @@ struct DemoTests {
         model.showHomeDemo(now: .now)
         let activity = Dictionary(uniqueKeysWithValues: model.sidebarContacts.map { ($0.id, $0.activity) })
         // Garden's routine is running; Hermes left a command running in the background. Travel, Post
-        // and Music only show failure cards.
+        // and Music only show failure cards. Errands waits on you at its computer.
         #expect(
             activity == [
                 "default": .working, "pantry": .idle, "garden": .working, "travel": .idle, "post": .idle,
-                "music": .idle,
+                "music": .idle, "errands": .needsYou,
             ])
         model.showWorkDemo(now: .now, longConversations: false)
         #expect(model.runningRoutines.profiles.isEmpty)

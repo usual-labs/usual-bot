@@ -44,7 +44,9 @@ public enum ShortcutProblem: Error, Equatable, LocalizedError {
             reason
         case .otherGateway(let name?):
             String(
-                localized: "That's on your other gateway, \(name). Switch to it in Usual Bot, then try again. Nothing was sent.")
+                localized:
+                    "That's on your other gateway, \(name). Switch to it in Usual Bot, then try again. Nothing was sent."
+            )
         case .otherGateway(nil):
             String(
                 localized:

@@ -62,7 +62,9 @@ struct ShareTargetsTests {
     }
 
     @Test func theNoteGoesBeforeWhatWasShared() {
-        #expect(SharedContent.message(note: "  For the launch post ", "https://example.com") == "For the launch post\n\nhttps://example.com")
+        #expect(
+            SharedContent.message(note: "  For the launch post ", "https://example.com")
+                == "For the launch post\n\nhttps://example.com")
         #expect(SharedContent.message(note: " ", "https://example.com") == "https://example.com")
         #expect(SharedContent.message(note: "Just this", "") == "Just this")
     }

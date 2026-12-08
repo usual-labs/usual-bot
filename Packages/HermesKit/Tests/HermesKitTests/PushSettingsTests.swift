@@ -304,7 +304,8 @@ struct PushSettingsTests {
     @Test func theGatewaysLevelsAndMutesHoldOnEveryDevice() async throws {
         let until = Date.now.addingTimeInterval(600).timeIntervalSince1970
         let (push, _, _) = try await makeModel(
-            settings: #"{"version":"0.17.0","devices":[],"alerts":[{"chat":"my_bot","level":"needs_you","muted":false},{"chat":"room:abc","level":"all","muted":true,"until":\#(until)}]}"#
+            settings:
+                #"{"version":"0.17.0","devices":[],"alerts":[{"chat":"my_bot","level":"needs_you","muted":false},{"chat":"room:abc","level":"all","muted":true,"until":\#(until)}]}"#
         )
         await push.refresh()
         #expect(push.alertsOnGateway)

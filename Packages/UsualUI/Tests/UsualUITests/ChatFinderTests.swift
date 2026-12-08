@@ -34,6 +34,10 @@ struct ChatFinderTests {
         #expect(finder.countText == "1 of 4")
         #expect(finder.mark(of: 3) == .current)
         #expect(finder.mark(of: 2) == .match)
+        // Return before typing pauses shows the newest match rather than skipping it.
+        finder.step(by: 1)
+        #expect(finder.jump?.itemID == 3)
+        #expect(finder.countText == "1 of 4")
         finder.step(by: 1)
         #expect(finder.jump?.itemID == 2)
         #expect(finder.countText == "2 of 4")

@@ -187,7 +187,9 @@ public struct ShareView: View {
         case .sending(let name):
             progress(String(localized: "Sending to \(name)…"))
         case .sent(let name):
-            message("checkmark.circle", String(localized: "Sent to \(name)"), String(localized: "The reply comes in Usual Bot."))
+            message(
+                "checkmark.circle", String(localized: "Sent to \(name)"),
+                String(localized: "The reply comes in Usual Bot."))
         case .leftForApp(let name):
             message(
                 "tray.and.arrow.up", String(localized: "Usual Bot sends it to \(name)"),
@@ -266,7 +268,8 @@ public struct ShareView: View {
         let files = content.files.map { (name: $0.name, url: $0.url) }
         if let reason = ShareSender.handOffReason(to: contact, files: files.map(\.url), targets: targets) {
             return await leave(
-                contact, inFront: ShareSender.opensApp(for: reason, targets: targets), reason: reason.isEmpty ? nil : reason)
+                contact, inFront: ShareSender.opensApp(for: reason, targets: targets),
+                reason: reason.isEmpty ? nil : reason)
         }
         show(.sending(contact.name))
         let id = UUID()
@@ -283,7 +286,8 @@ public struct ShareView: View {
         case .unconfirmed:
             // Saved without a chat, for Send to, saying why: sent again blindly, it could come twice.
             content.problems.append(
-                String(localized: "This may be in \(contact.name)'s chat already. Check there before you send it again."))
+                String(
+                    localized: "This may be in \(contact.name)'s chat already. Check there before you send it again."))
             _ = try? container?.add(content, note: note)
             show(.unconfirmed(contact.name))
         }
@@ -293,7 +297,9 @@ public struct ShareView: View {
     private func leave(_ contact: Contact?, inFront: Bool, reason: String?) async {
         guard let container else { return }
         let target = contact.flatMap { contact in
-            targets.map { SharedItem.Target(contactID: contact.id, name: contact.name, gateway: $0.key, shows: inFront) }
+            targets.map {
+                SharedItem.Target(contactID: contact.id, name: contact.name, gateway: $0.key, shows: inFront)
+            }
         }
         do {
             try container.add(content, note: note, target: target)

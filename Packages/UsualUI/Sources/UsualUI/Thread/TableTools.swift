@@ -176,7 +176,8 @@ private struct TableActions: View {
                     sort = TableSort(column: column, ascending: !(current?.ascending ?? false))
                 } label: {
                     if let current {
-                        Label(name.isEmpty ? String(localized: "Column \(column + 1)") : name,
+                        Label(
+                            name.isEmpty ? String(localized: "Column \(column + 1)") : name,
                             systemImage: current.ascending ? "chevron.up" : "chevron.down")
                     } else {
                         Text(name.isEmpty ? String(localized: "Column \(column + 1)") : name)

@@ -122,7 +122,11 @@ private struct OutlineKey: Equatable {
         var body: some View {
             let key = OutlineKey(items())
             Color.clear
-                .onGeometryChange(for: Bool.self) { $0.size.width >= Theme.columnWidth + 140 } action: { fits = $0 }
+                .onGeometryChange(for: Bool.self) {
+                    $0.size.width >= Theme.columnWidth + 140
+                } action: {
+                    fits = $0
+                }
                 .overlay(alignment: .trailing) {
                     if fits, outline.isWorthShowing {
                         RailMarks(outline: outline, partial: !hasAll(), go: finder.go(to:))
@@ -170,7 +174,8 @@ private struct OutlineKey: Equatable {
                             .buttonStyle(.clickable)
                             .tip(mark.kind == .day ? mark.title : String(localized: "You: \(mark.title)"))
                             .accessibilityLabel(
-                                mark.kind == .day ? Text("Go to \(mark.title)") : Text("Your message: \(mark.title)"))
+                                mark.kind == .day ? Text("Go to \(mark.title)") : Text("Your message: \(mark.title)")
+                            )
                             .offset(y: mark.place * height)
                         }
                     }

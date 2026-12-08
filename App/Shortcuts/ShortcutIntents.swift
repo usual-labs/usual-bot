@@ -35,7 +35,8 @@ struct MessageBotIntent: AppIntent {
         case .joinedReply: return .result(dialog: "\(chat.name) was replying, so your message went into that reply.")
         case .behindUnsent:
             return .result(
-                dialog: "Your message to \(chat.name) is waiting behind one that didn't send. Open the chat to send them.")
+                dialog:
+                    "Your message to \(chat.name) is waiting behind one that didn't send. Open the chat to send them.")
         }
     }
 }

@@ -43,7 +43,8 @@ struct RoomPane: View {
             .environment(\.showConversationDetails) { showsInfo = true }
             // Rooms read their whole log, so Find reaches all of it.
             .chatFinding(
-                finder, chat: contact.id, isRoom: true, items: { [room] in room.state.items }, hasAll: { true })
+                finder, chat: contact.id, isRoom: true, items: { [room] in room.state.items }, hasAll: { true }
+            )
             .chatBars(chat: contact.id) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
                     .help("Room Details (⌘I)")

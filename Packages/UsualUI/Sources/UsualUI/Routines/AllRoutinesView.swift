@@ -39,11 +39,13 @@ struct AllRoutinesView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 if !isOnline {
-                    Label("Offline. These are the routines as last seen; they update when the gateway is back.",
-                        systemImage: "wifi.slash")
-                        .scaledFont(size: 12.5)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Label(
+                        "Offline. These are the routines as last seen; they update when the gateway is back.",
+                        systemImage: "wifi.slash"
+                    )
+                    .scaledFont(size: 12.5)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 if let failing = failingSummary {
                     Label(failing, systemImage: "exclamationmark.triangle.fill")
@@ -83,8 +85,10 @@ struct AllRoutinesView: View {
                 } else if let failure = failure {
                     Text(failure).foregroundStyle(Theme.secondaryInk)
                 } else {
-                    Text("No routines yet. Open a Bot and add one, or ask it in chat, like “every weekday at 9, check my inbox”.")
-                        .foregroundStyle(Theme.secondaryInk)
+                    Text(
+                        "No routines yet. Open a Bot and add one, or ask it in chat, like “every weekday at 9, check my inbox”."
+                    )
+                    .foregroundStyle(Theme.secondaryInk)
                 }
             }
         }
@@ -265,7 +269,9 @@ struct RoutineWeekView: View {
             for (index, day) in RoutineWeek.days(group.list.routines, from: now).enumerated() {
                 if merged.count <= index { merged.append(Day(start: day.start, entries: [])) }
                 merged[index].entries += day.entries.compactMap { entry in
-                    byID[entry.routineID].map { Entry(group: group, routine: $0, first: entry.first, count: entry.count) }
+                    byID[entry.routineID].map {
+                        Entry(group: group, routine: $0, first: entry.first, count: entry.count)
+                    }
                 }
             }
         }

@@ -43,7 +43,8 @@ public struct ShareSender: Sendable {
 
     /// The share extension's: the app's sign-in, over the system's network.
     public static func live() -> ShareSender {
-        ShareSender(store: KeychainTokenStore.forApp(), http: URLSession.shared, makeSocket: { URLSessionWebSocket(url: $0) })
+        ShareSender(
+            store: KeychainTokenStore.forApp(), http: URLSession.shared, makeSocket: { URLSessionWebSocket(url: $0) })
     }
 
     /// Whether this extension can send at all. On the Mac the sign-in is in the login keychain,

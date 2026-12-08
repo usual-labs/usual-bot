@@ -86,8 +86,9 @@ struct LibraryView: View {
                     ForEach(shown) { item in
                         if let contact = byID[item.contactID] {
                             LibraryRow(
-                                item: item, chat: contact, opening: opening == item.id, roomFile: reading.roomFile)
-                                .accessibilityActions { actions(for: item) }
+                                item: item, chat: contact, opening: opening == item.id, roomFile: reading.roomFile
+                            )
+                            .accessibilityActions { actions(for: item) }
                         }
                     }
                 }
