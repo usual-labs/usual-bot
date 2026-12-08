@@ -38,6 +38,17 @@ struct QuickMessageTests {
         if case .open = connect?.action {} else { Issue.record("A connection request should open its chat") }
     }
 
+    @Test func waitingRowsSayWhatEachRequestIsAndWhoAsks() {
+        let model = AppModel.demo()
+        let rows = WaitingOnYou.rows(model: model, contacts: model.sidebarContacts)
+        #expect(rows.first { $0.id == "demo-folder" }?.title == "Forge wants to read and change a folder")
+        #expect(rows.first { $0.id == "demo-approval" }?.title == "Forge wants to run a command")
+        // A room's request shows the Bot asking, not the room.
+        let room = rows.first { $0.title == "Forge in Launch crew wants to run a command" }
+        #expect(room?.contact.name == "Launch crew")
+        #expect(room?.avatar?.id == "forge")
+    }
+
     @Test func aQuickMessageWaitsForItsChatOrSaysWhyItCant() {
         #expect(QuickSend.readiness(canSend: true, link: .online(.legacy), failure: nil) == .ready)
         #expect(QuickSend.readiness(canSend: false, link: .online(.legacy), failure: nil) == .opening)

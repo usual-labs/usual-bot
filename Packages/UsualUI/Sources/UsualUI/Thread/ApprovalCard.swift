@@ -110,7 +110,10 @@ struct ApprovalCard: View {
         choice == .always || choice == .session
     }
 
-    private var heading: String {
+    private var heading: String { Self.heading(approval, agentName: agentName) }
+
+    /// What `approval` asks for, as its card and the "Waiting on you" rows say it.
+    static func heading(_ approval: ApprovalPrompt, agentName: String) -> String {
         switch approval.kind {
         case .command: String(localized: "\(agentName) wants to run a command")
         case .folder(readWrite: false): String(localized: "\(agentName) wants to read a folder")

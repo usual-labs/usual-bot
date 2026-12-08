@@ -36,12 +36,12 @@ public struct WaitingOnYou: View {
 
     static func rows(model: AppModel, contacts: [Contact]) -> [WaitingRow.Row] {
         contacts.filter { $0.activity == .needsYou }.flatMap { contact -> [WaitingRow.Row] in
-            if let room = model.room(for: contact) { return rows(in: room, contact: contact) }
+            if let room = model.room(for: contact) { return rows(in: room, contact: contact, agents: model.contacts) }
             let thread = model.thread(for: contact)
             let approvals = thread.approvals.map { approval in
                 WaitingRow.Row(
                     id: approval.id, contact: contact,
-                    title: String(localized: "\(contact.name) wants to run a command"), detail: approval.shortCommand,
+                    title: ApprovalCard.heading(approval, agentName: contact.name), detail: approval.shortCommand,
                     action: .approve { thread.answer(approval, with: $0) })
             }
             let questions = thread.questions.map { prompt in
@@ -73,12 +73,14 @@ public struct WaitingOnYou: View {
         }
     }
 
-    static func rows(in room: RoomThread, contact: Contact) -> [WaitingRow.Row] {
+    /// `agents` give each room request the face of the Bot asking.
+    static func rows(in room: RoomThread, contact: Contact, agents: [Contact] = []) -> [WaitingRow.Row] {
         let approvals = room.approvals.map { approval in
-            WaitingRow.Row(
-                id: approval.id, contact: contact,
-                title: String(
-                    localized: "\(room.state.name(approval.memberID)) in \(contact.name) wants to run a command"),
+            let profile = room.state.anyMember(approval.memberID)?.profile
+            let asker = String(localized: "\(room.state.name(approval.memberID)) in \(contact.name)")
+            return WaitingRow.Row(
+                id: approval.id, contact: contact, avatar: agents.first { $0.id == profile },
+                title: ApprovalCard.heading(approval.prompt, agentName: asker),
                 detail: approval.prompt.shortCommand, action: .approve { room.answer(approval, with: $0) })
         }
         let retries = room.retries.map { taskID in
@@ -115,6 +117,8 @@ public struct WaitingRow: View {
 
         public let id: String
         public let contact: Contact
+        /// Whose face the row shows when it isn't the chat's: the Bot asking in a room.
+        public var avatar: Contact? = nil
         public let title: String
         /// The command an approval is for, or what to know before acting.
         public var detail: String?
@@ -131,7 +135,7 @@ public struct WaitingRow: View {
             // A phone is too narrow for the buttons beside the text: they go under it.
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 12) {
-                    AgentAvatar(contact: row.contact, size: 32)
+                    AgentAvatar(contact: row.avatar ?? row.contact, size: 32)
                     text
                     Spacer(minLength: 0)
                 }
@@ -144,7 +148,7 @@ public struct WaitingRow: View {
             .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 16))
         #else
             HStack(spacing: 12) {
-                AgentAvatar(contact: row.contact, size: 28)
+                AgentAvatar(contact: row.avatar ?? row.contact, size: 28)
                 text
                 Spacer(minLength: 8)
                 buttons
