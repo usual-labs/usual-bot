@@ -842,7 +842,10 @@
             events += [
                 event(
                     "message.member", from: member("forge"),
-                    "Search on Turbopuffer ships behind a flag tomorrow. Staging is waiting on one migration.",
+                    """
+                    Search on Turbopuffer ships behind a flag tomorrow. Staging is waiting on one migration; \
+                    the [launch checklist](https://docs.example.com/launch/checklist) has the rest.
+                    """,
                     minutesAgo: 40),
                 event("message.member", from: member("atlas"), DemoWidget.pricingReply, minutesAgo: 38),
                 event("message.user", from: you, "@scribe how's the post?", minutesAgo: 33),

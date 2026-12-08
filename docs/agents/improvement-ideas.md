@@ -7,9 +7,13 @@
   `network.path` and `mac.wake` beside `socket.closed`'s `quiet_ms`; measure how long that wait
   really is before choosing between reconnecting at once and pinging first.
 
-- **Split `RootView.swift` (about 840 lines).** `ContactsSplitView` and its Mac layout, search jumps and
+- **Split `RootView.swift` (about 930 lines).** `ContactsSplitView` and its Mac layout, search jumps and
   sidebar footer share the file with `RootView`; moving `ContactsSplitView` to its own file is the
   obvious first cut.
+- **Library: older items and bare paths.** The Library lists only what the device holds, so a chat
+  attached without its history misses its older files; the REST pages that would open search at an
+  older message would fill it too. Bare-path file lines aren't picked up (decisions.md › Library and
+  export). Export isn't in the Mac sidebar's row menu, only the File menu.
 - **Keep read-state revisions across launches.** Seeing another device's Mark as Unread means
   reading every Bot Chat's whole record (about 90 KB each) once per launch, as `ReadSync` keeps
   revisions only in memory. Saving them with the offline cache would make a launch cost snapshots.

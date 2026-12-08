@@ -98,6 +98,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 search: MessageSearching(
                     hits: { model.searchMessages($0) }, status: { model.messageSearchStatus($0) },
                     lookUp: { model.lookUpMessages($0) }, locate: { await model.locate($0) }),
+                library: { model.library() },
                 profile: { contact, close in
                     guard contact.kind == .agent else { return nil }
                     return ProfilePanel(
@@ -121,6 +122,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                                     .padding(.horizontal, 14)
                                     .zoomedFrame(height: ThreadPane.barItemHeight)
                                     .glassEffect(.regular.interactive(), in: Capsule())
+                                LibraryButton().roundGlass()
                                 pluginsButton.roundGlass()
                             }
                             settingsButton.roundGlass()
@@ -281,6 +283,8 @@ struct ContactsSplitView<Footer: View>: View {
     var currentID: (Contact.ID) -> Contact.ID = { $0 }
     /// Messages in every chat and room that match a search.
     var search = MessageSearching()
+    /// The files, images and links in every chat and room; `nil` hides the Library.
+    var library: (() -> LibraryContents)?
     /// The profile panel for a contact, given a way to close it; `nil` when it has none.
     var profile: (Contact, @escaping () -> Void) -> ProfilePanel? = { _, _ in nil }
     /// Offers a newer TestFlight build below the list; not in the rail.
@@ -292,6 +296,7 @@ struct ContactsSplitView<Footer: View>: View {
 
     @State private var showsNewRoom = false
     @State private var showsNewBot = false
+    @State private var showsLibrary = false
     /// Filters the list by name or last message.
     @State private var query = ""
     #if os(iOS)
@@ -366,6 +371,12 @@ struct ContactsSplitView<Footer: View>: View {
                     NewBotSheet(editing: botEditing) { selection = $0 }
                 }
             }
+            .sheet(isPresented: $showsLibrary) {
+                if let library {
+                    LibraryView(contents: library, contacts: contacts, showInChat: showInChat)
+                }
+            }
+            .environment(\.openLibrary, library.map { _ -> () -> Void in { showsLibrary = true } })
             // A Bot renamed on the gateway keeps its chat open under its new ID.
             .onChange(of: contacts.map(\.id)) {
                 if let selection, currentID(selection) != selection { self.selection = currentID(selection) }
@@ -501,6 +512,9 @@ struct ContactsSplitView<Footer: View>: View {
                             }
                         }
                         .sharedBackgroundVisibility(.hidden)
+                        if library != nil {
+                            ToolbarItem(placement: .topBarTrailing) { LibraryButton() }
+                        }
                         ToolbarItem(placement: .topBarTrailing) { newButton }
                     }
                     .delayedLinkNote(linkStatus.note(), into: $listLinkNote)
@@ -605,7 +619,7 @@ struct ContactsSplitView<Footer: View>: View {
         /// The menu bar's commands for this window (`UsualBotCommands`).
         private var windowCommands: WindowCommands {
             // One sheet at a time.
-            let free = !showsNewBot && !showsNewRoom
+            let free = !showsNewBot && !showsNewRoom && !showsLibrary
             let canMakeRoom = createRoom != nil && agents.count >= NewRoomSheet.seats.lowerBound
             let shown = shownChats
             let ids = shown.map(\.id)
@@ -630,6 +644,12 @@ struct ContactsSplitView<Footer: View>: View {
                 commands.newRoom = {
                     showsPalette = false
                     showsNewRoom = true
+                }
+            }
+            if library != nil, free {
+                commands.library = {
+                    showsPalette = false
+                    showsLibrary = true
                 }
             }
             if !showsRail || canLeaveRail {
@@ -822,6 +842,14 @@ struct ContactsSplitView<Footer: View>: View {
                 if finding == .unavailable(reason) { finding = nil }
             }
         }
+    }
+
+    /// The Library's Show in Chat: closes it and opens the chat at the item's message, as search does.
+    private func showInChat(_ item: LibraryItem) {
+        showsLibrary = false
+        stopFinding()
+        jump = MessageJump(contactID: item.contactID, itemID: item.itemID)
+        selection = item.contactID
     }
 
     private func stopFinding() {

@@ -768,6 +768,35 @@ read at Hermes `2bd378ed1b`.
   arrived). Those without one, from a cache written before times were kept, come after, chats in
   order of last activity.
 
+## Library and export
+
+- **The Library is built on the device, from what it holds.** Each Bot Chat's transcript (whole once
+  attached, the offline cache's last messages until then) and each room's log; nothing is fetched
+  for it. Online that's nearly everything (every Bot Chat attaches with its history at connect), so
+  a gateway listing isn't worth the calls. Chats not held whole are named ("Older messages in … aren't
+  loaded"), and offline it says only this device's copy is shown.
+- **What counts:** your `@image:`/`@file:` lines, a reply's `MEDIA:` lines and the non-page files a
+  `::preview` names, Markdown images, and `http(s)` links, not in fenced or inline code. A line that
+  is only a bare path (which the chat draws as a file) isn't picked up: telling those from prose
+  needs the chat's own Markdown reading, which lives in UsualUI. One item per address per message.
+- **Show in Chat is search's jump** (`MessageJump`): the item's message is always loaded, so there's
+  no "Earlier" case.
+- **Open fetches a copy first** (`MediaStore.localFile`): the Mac opens it in its app, iPhone in
+  Quick Look, which has Share and Save to Files. Links open in the browser.
+- **Export is `session.export`, on the Webapp only.** It returns the rendered text and writes nothing
+  on the gateway. The dashboard's nearest call, `session.save`, writes on the gateway host, and REST
+  `/api/sessions/{id}/export` is JSON only with no `redact`, so neither is used. Export is hidden
+  until the chat has opened on the Webapp, and from then on for a gateway that answers "method not
+  found". It needs the live session (`_live_ref`), so it's unavailable offline, with the reason.
+- **Hide secrets is on until you turn it off** (`redact: true`, Hermes's force redaction over the
+  whole file). The file is named for the Bot and the day, not Hermes's `filename`.
+- **Rooms get the Library but no Export.** A room is a hosted-room log, not a session, and Hermes
+  has no export for one. Writing our own would be a second renderer to keep in step with Hermes's.
+- **Mac: File › Export Chat… (⇧⌘E) and Window › Library (⇧⌘L), plus a Library button in the
+  sidebar's footer** (not in the rail, which keeps only Settings). iPhone: Export in the chat's
+  **…** menu, Library at the top of the chat list. Neither is in the ⌥Space panel: it's for a
+  quick message.
+
 ## Masked prompts
 
 - **Never answer `secret`, `sudo` or `vault.*` with 4404.** With no other client attached, Hermes
@@ -1248,6 +1277,12 @@ read at Hermes `2bd378ed1b`.
 - Approval cards (the Mac default, Return and 1–4, the “Allowed in this chat” line, folder and site
   cards with Deny with a reason) were written from source and the contract, not built or run. A
   folder or site card has never come from a real sandbox; the demo makes one up.
+
+- Export and the Library were written from Hermes source (`main` five days past v0.23.6:
+  `gateway/session_tui_ops.py`, the contract's `session.export`) and not run at all, not even in the
+  demo, when written. Unchecked: that an older Webapp without `session.export` answers -32601 (any
+  other refusal is shown as an error and Export stays), how long a big chat takes to render, and
+  Quick Look of a gateway file from inside the Library sheet on both platforms.
 
 - A bad network ran against fakes (a scripted gateway on the recorded chat turn) and in the demo
   (`--demo-link-down`, `--demo-no-network`). `session.events.since`, `omit_messages` and the ping

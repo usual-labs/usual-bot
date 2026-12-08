@@ -31,6 +31,7 @@ struct CanonicalRefusal: Error, Equatable {
         case "runtime_coordination_required":
             return String(localized: "The gateway can't run rooms right now. Restart Hermes and try again.")
         case "unsupported_command": return detail ?? String(localized: "Hermes doesn't run that command here.")
+        case "export_too_large": return String(localized: "This chat is too long for Hermes to export.")
         case "invalid_params":
             return detail.map { String(localized: "Hermes didn't accept the request: \($0)") }
                 ?? String(localized: "Hermes didn't accept the request. Updating Usual Bot or Hermes may fix it.")

@@ -44,6 +44,7 @@ struct ThreadPane: View {
     @State private var isDropTarget = false
     @State private var showsComputer = false
     @State private var showsBrowser = false
+    @State private var showsExport = false
     /// Unobserved: the body keeps what `showing` says, which already counts the chat shown.
     @State private var recent = Unobserved(RecentChats())
     /// Which of the kept chats is on screen.
@@ -169,9 +170,11 @@ struct ThreadPane: View {
                     await terminal?.refresh()
                 #endif
             }
+            .chatExport(isPresented: $showsExport, contact: contact, thread: thread)
             .onChange(of: contact.id) {
                 attachments = []
                 calling = false
+                showsExport = false
                 editing = nil
                 rewindRequest = nil
             }
@@ -287,6 +290,9 @@ struct ThreadPane: View {
                     Button("Voice Call", systemImage: "waveform") { calling = true }
                 }
                 ChatAlertsMenu(contact: contact)
+                if thread?.offersExport == true {
+                    Button("Export Chat…", systemImage: "square.and.arrow.up") { showsExport = true }
+                }
             }
         }
     #endif

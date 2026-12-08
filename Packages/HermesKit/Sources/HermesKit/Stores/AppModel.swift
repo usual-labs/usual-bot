@@ -147,6 +147,8 @@ public final class AppModel {
     let makeScreenSocket: ScreenSocketFactory
     /// Chats' messages ready to search (`searchMessages`).
     @ObservationIgnored let messageIndex = MessageIndex()
+    /// Each chat's files, images and links, for the Library.
+    @ObservationIgnored let libraryIndex = LibraryIndex()
     /// Messages the gateway found in history this device hasn't loaded (`lookUpMessages`).
     let gatewaySearch = GatewaySearch()
     /// Counts finished room edits, so a room list read before one can't undo it.

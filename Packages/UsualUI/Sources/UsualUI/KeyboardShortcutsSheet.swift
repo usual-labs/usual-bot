@@ -13,6 +13,7 @@
                 Form {
                     Section("Essentials") {
                         row("Search", keys: ["⌘K"])
+                        row("Library", keys: ["⇧⌘L"])
                         row("New Bot", keys: ["⌘N"])
                         row("New Room", keys: ["⇧⌘N"])
                         row(
@@ -33,6 +34,7 @@
                         row("Stop the reply", keys: ["⌘."])
                         row("Profile or room details", keys: ["⌘I"])
                         row("Show or hide the terminal", keys: ["⌘J"])
+                        row("Export the chat", keys: ["⇧⌘E"])
                     }
                     Section("Navigation") {
                         row("Back / forward", keys: ["⌘[", "⌘]"])

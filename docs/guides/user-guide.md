@@ -50,6 +50,15 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   yet, the gateway searches the rest and adds its best match, marked "Earlier"; opening it loads the
   chat and goes to the message. The gateway's search doesn't cover rooms, and a chat too long for
   the gateway to send can't be opened at an older message.
+- The **Library** gathers the files, images and links from all your chats and rooms, newest
+  first. On the Mac, open it with the Library button at the bottom of the sidebar or
+  **Window › Library** (⇧⌘L); on iPhone, with the Library button at the top of the chat list. Pick
+  Images, Files or Links, pick one chat, or search by name or address. Double-click an item on the
+  Mac to open it in its app, or press Space to Quick Look it; on iPhone, tap it to Quick Look it,
+  then share it or save it to Files. Links open in your browser. **Show in Chat**, in each item's
+  menu, opens the chat at the message that holds it. The Library lists what this device has loaded:
+  while you're offline, or while a chat is still loading or too long to load, it says that older
+  items aren't here.
 - On the Mac, ⌘1 to ⌘9 open the first nine chats in the sidebar, counting from the pinned chats
   and skipping folded sections. Hold ⌘ for a moment and each of them shows its number. The Go menu
   lists them too.
@@ -314,6 +323,18 @@ sending also puts the keyboard away; tap the message box to write again.
   are, and the Bot may do them again. All three wait for a reply to end and need the gateway, and
   are greyed out with the reason otherwise. Rooms don't have them: there, **Try Again** on a reply
   that stopped partway is the way to ask again.
+
+### Exporting a chat
+
+**Export Chat…** saves a Bot's chat as a file: on iPhone it's in the chat's **…** menu, and on the
+Mac in **File › Export Chat…** (⇧⌘E). Choose **Markdown**, a **Web Page (HTML)** or **JSON**. Hermes
+writes the file, so it looks as Hermes's own `/save` makes it. **Hide secrets**, on at first, has
+Hermes mask the keys, tokens and passwords it recognises; read the file before you share it, since it
+can miss some. The Mac then asks where to save; iPhone opens the share sheet, with **Save to Files**.
+
+Exporting needs the gateway connected, and its own listener (the Webapp): a gateway still on the
+dashboard can't export, so the item isn't there. A reply still being written isn't in the file yet.
+Rooms can't be exported.
 
 ### When Bots talk to each other
 
@@ -647,7 +668,9 @@ like "Forge, Atlas & Scribe".
   rounds again (as many times as Hermes allows for one message), and **Leave It**, which hides the card. Nothing
   went wrong and nothing waits on you; sending a new message moves on as well.
 
-Rooms are text only: you can't attach files or pictures in a room.
+Rooms are text only: you can't attach files or pictures in a room. A room's links, and the files its
+Bots name in their replies, are in the Library. Rooms can't be exported: Hermes keeps a room as a
+log, not a chat it can render.
 
 ## A Bot's profile: routines, skills, apps, vault and machine
 
@@ -886,7 +909,7 @@ can also update the app on its own: turn on Automatic Updates for Usual Bot in T
 
 ## Keyboard shortcuts
 
-On the Mac these are also in the menu bar (File, View and Go), and **Help › Keyboard Shortcuts**
+On the Mac these are also in the menu bar (File, View, Go and Window), and **Help › Keyboard Shortcuts**
 (⌘/) lists them in the app.
 
 | Shortcut | Where | What it does |
@@ -901,6 +924,8 @@ On the Mac these are also in the menu bar (File, View and Go), and **Help › Ke
 | ⌘, | Mac | Open Settings |
 | ⌘I | Chat or room | Show the profile or room details |
 | ⌘J | Mac chat | Show or hide the terminal |
+| ⇧⌘E | Mac chat | Export the chat |
+| ⇧⌘L | Mac | Open the Library |
 | ⌘[ / ⌘] | Mac | Back / forward through the chats you opened |
 | ⌘+ / ⌘− / ⌘0 | Mac | Zoom the window in, out, or back to actual size |
 | ⌃⌘F | Mac | Full screen |

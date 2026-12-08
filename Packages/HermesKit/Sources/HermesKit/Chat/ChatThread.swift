@@ -155,6 +155,8 @@ public final class ChatThread {
 
     /// The gateway is the one that keeps a queue of messages (the canonical protocol).
     var queuesOnGateway = false
+    /// The gateway answered that it has no `session.export`, so Export isn't offered again.
+    var exportUnsupported = false
     /// Submission IDs of messages sent as turns, not queued. The gateway lists every message as
     /// queued for a moment before it starts, these included.
     var sentDirectly: Set<String> = []

@@ -109,6 +109,8 @@ struct ChatHistory: Equatable {
         var back: (() -> Void)?
         var forward: (() -> Void)?
         var showShortcuts: (() -> Void)?
+        /// Window ▸ Library; `nil` while another sheet is up.
+        var library: (() -> Void)?
         /// The chats ⌘1 to ⌘9 open, in order.
         var numberedChats: [(name: String, open: () -> Void)] = []
     }
@@ -137,6 +139,7 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.stopReply) private var stopReply
         @FocusedValue(\.terminal) private var terminal
         @FocusedValue(\.chatAlerts) private var alerts
+        @FocusedValue(\.exportChat) private var exportChat
         @AppStorage(Zoom.key) private var zoom = Zoom.initialLevel(
             chatTextSize: UserDefaults.standard.integer(forKey: AppPreferences.textSizeKey))
 
@@ -166,6 +169,11 @@ struct ChatHistory: Equatable {
                 Button("New Room…") { window?.newRoom?() }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
                     .disabled(window?.newRoom == nil)
+            }
+            CommandGroup(replacing: .importExport) {
+                Button("Export Chat…") { exportChat?.open() }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+                    .disabled(exportChat == nil)
             }
             CommandGroup(after: .pasteboard) {
                 Divider()
@@ -209,6 +217,12 @@ struct ChatHistory: Equatable {
                 Button("Zoom Out") { zoom = Zoom.zoomedOut(zoom) }
                     .keyboardShortcut("-")
                     .disabled(!Zoom.canZoomOut(zoom))
+            }
+            CommandGroup(before: .windowList) {
+                Button("Library") { window?.library?() }
+                    .keyboardShortcut("l", modifiers: [.command, .shift])
+                    .disabled(window?.library == nil)
+                Divider()
             }
             CommandMenu("Go") {
                 Button("Search…") { window?.search() }
