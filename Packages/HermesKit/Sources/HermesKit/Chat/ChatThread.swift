@@ -891,7 +891,11 @@ public final class ChatThread {
         }
     }
 
-    func submit(_ text: String, sessionID: String, channel: JSONRPCChannel, extra: [String: JSONValue] = [:]) async {
+    /// Answers whether the gateway took the message; when it didn't, the chat says why.
+    @discardableResult
+    func submit(
+        _ text: String, sessionID: String, channel: JSONRPCChannel, extra: [String: JSONValue] = [:]
+    ) async -> Bool {
         do {
             var params = ["session_id": JSONValue.string(sessionID), "text": .string(text)].merging(extra) { $1 }
             if queuesOnGateway {
@@ -911,36 +915,45 @@ public final class ChatThread {
                 turnTiming.accepted(id, chat: contactID, error: error)
                 throw error
             }
+            return true
         } catch {
             state.addNotice(AppModel.describe(error))
             state.endTurnLocally()
+            return false
         }
     }
 
     private func steer(_ text: String, sessionID: String, channel: JSONRPCChannel) {
         state.steerLocally(text)
-        Task {
-            do {
-                let result = try await channel.call(
-                    "session.steer", params: ["session_id": .string(sessionID), "text": .string(text)])
-                switch result["status"]?.stringValue {
-                case "rejected":
-                    // The turn ended before the message arrived: send it as the next turn.
-                    state.beginTurn()
-                    await submit(text, sessionID: sessionID, channel: channel)
-                case "unconfirmed":
-                    // Sending it again could ask the agent twice.
-                    state.addNotice(
-                        String(
-                            localized:
-                                "Hermes couldn't confirm the agent took in your message. If the reply misses it, send it again."
-                        ))
-                default:
-                    break
-                }
-            } catch {
-                state.addNotice(AppModel.describe(error))
+        Task { await deliverSteer(text, sessionID: sessionID, channel: channel) }
+    }
+
+    /// Steers the running turn with a message already shown as yours. Answers whether the gateway
+    /// took it; when it didn't, the chat says why.
+    @discardableResult
+    func deliverSteer(_ text: String, sessionID: String, channel: JSONRPCChannel) async -> Bool {
+        do {
+            let result = try await channel.call(
+                "session.steer", params: ["session_id": .string(sessionID), "text": .string(text)])
+            switch result["status"]?.stringValue {
+            case "rejected":
+                // The turn ended before the message arrived: send it as the next turn.
+                state.beginTurn()
+                return await submit(text, sessionID: sessionID, channel: channel)
+            case "unconfirmed":
+                // Sending it again could ask the agent twice.
+                state.addNotice(
+                    String(
+                        localized:
+                            "Hermes couldn't confirm the agent took in your message. If the reply misses it, send it again."
+                    ))
+                return true
+            default:
+                return true
             }
+        } catch {
+            state.addNotice(AppModel.describe(error))
+            return false
         }
     }
 
@@ -974,12 +987,16 @@ public final class ChatThread {
     }
 
     /// Answers an approval request. A `reason` goes with a Deny where the card takes one
-    /// (`ApprovalPrompt.takesReason`), and the Bot is told it.
-    public func answer(_ approval: ApprovalPrompt, with choice: ApprovalPrompt.Choice, reason: String? = nil) {
-        guard let index = approvals.firstIndex(where: { $0.id == approval.id }) else { return }
-        let channel = channel()
+    /// (`ApprovalPrompt.takesReason`), and the Bot is told it. The task ends once the gateway has
+    /// the answer; `nil` when it's no longer waiting here or there's no link to answer on.
+    @discardableResult
+    public func answer(
+        _ approval: ApprovalPrompt, with choice: ApprovalPrompt.Choice, reason: String? = nil
+    ) -> Task<NotificationOutcome, Never>? {
+        guard let index = approvals.firstIndex(where: { $0.id == approval.id }) else { return nil }
+        let channel = self.channel()
         // The demo has no gateway; its cards answer all the same.
-        guard channel != nil || isDemo else { return }
+        guard channel != nil || isDemo else { return nil }
         approvals.remove(at: index)
         var reason = reason?.trimmingCharacters(in: .whitespacesAndNewlines).nonBlank
         if choice != .deny || !approval.takesReason { reason = nil }
@@ -987,10 +1004,10 @@ public final class ChatThread {
         if choice == .session, !allowedInChat.contains(approval.shortCommand) {
             allowedInChat.append(approval.shortCommand)
         }
-        guard let channel else { return }
+        guard let channel else { return Task { .done } }
         var result: [String: JSONValue] = ["choice": .string(choice.rawValue)]
         if let reason { result["reason"] = .string(reason) }
-        Task { await channel.respond(to: approval.id, result: .object(result)) }
+        return Task { await channel.respondConfirmed(to: approval.id, result: .object(result)) }
     }
 
     /// Hides the “Allowed in this chat” line. What Hermes allowed stays allowed.
@@ -999,8 +1016,13 @@ public final class ChatThread {
     }
 
     /// Answers the agent's questions. `picked` maps each question ID to the chosen or typed answers.
-    public func answer(_ prompt: ClarifyPrompt, with picked: [String: [String]]) {
-        guard let index = questions.firstIndex(where: { $0.id == prompt.id }), let channel = channel() else { return }
+    /// The task ends once the gateway has them; `nil` when nothing here waits on them.
+    @discardableResult
+    public func answer(_ prompt: ClarifyPrompt, with picked: [String: [String]]) -> Task<NotificationOutcome, Never>? {
+        guard let index = questions.firstIndex(where: { $0.id == prompt.id }), channel() != nil || isDemo else {
+            return nil
+        }
+        let channel = self.channel()
         questions.remove(at: index)
         var answers: [String: JSONValue] = [:]
         for question in prompt.questions {
@@ -1008,8 +1030,9 @@ public final class ChatThread {
             answers[question.id] = values.isEmpty ? .null : .string(ClarifyPrompt.encode(values, for: question))
         }
         state.steerLocally(Self.summary(of: prompt, picked: picked))
-        Task {
-            await channel.respond(to: prompt.id, result: ["answers": .object(answers), "outcome": "submitted"])
+        return Task {
+            await channel?.respondConfirmed(
+                to: prompt.id, result: ["answers": .object(answers), "outcome": "submitted"]) ?? .done
         }
     }
 

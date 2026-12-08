@@ -73,7 +73,7 @@ class AsksTests(unittest.TestCase):
         self.asks("approval", {"command": "ls"}, prompt_id="p7")
         args, kw = self.pushed[0]
         self.assertEqual(args[:2] + args[3:], ("needs_you", "{name} needs you", "hermes"))
-        self.assertEqual(kw, {"prompt": "p7"})
+        self.assertEqual(kw, {"prompt": "p7", "ask": {"kind": "approval", "allows_once": True}})
         self.assertEqual(prompts.settle("p7"), ("hermes", []))
 
     def test_an_unknown_kind_or_no_id_is_quiet(self):

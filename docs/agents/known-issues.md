@@ -293,6 +293,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   completion handler from Swift's thread pool; tapping a notification then aborts the iPhone app in
   `-[UIApplication _performBlockAfterCATransactionCommitSynchronizes:]`. `AgentNotifications` uses
   the completion-handler forms and calls them on the main actor.
+- **Answering from a notification is unverified on a device.** Not run yet: whether a question's
+  category the extension registers just before showing the notification is there in time (it reads
+  the categories back first, the usual workaround), how long iOS lets a background action run
+  before the app's 20 s limit, and whether macOS launches the app for an action when it isn't
+  running. The time-sensitive entitlement has to be on the App ID; Xcode's automatic signing adds
+  it, a hand-made profile doesn't.
 - **`told.json` is written by two processes:** the gateway as it notifies and the dashboard or Webapp
   as you read. `store._shared` takes a file lock as well as the thread lock; on Windows, without
   `fcntl`, it holds only within one process.

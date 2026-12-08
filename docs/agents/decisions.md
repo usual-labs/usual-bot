@@ -580,6 +580,22 @@ read at Hermes `2bd378ed1b`.
   aren't hidden, so a hidden member's room replies still notify. A gateway with plugin 0.2.0 still
   pushes for hidden Bots until it's reinstalled. The official app shows a Bot again by writing
   `hidden: false`, and so does this one.
+- **Notifications can be answered without opening the app.** Allow Once and Deny on an approval,
+  a question's choices (four at most, one question, not multi-select) and a typed answer, and
+  Reply on a message, in chats and rooms. The plugin (0.18.0) seals `ask` beside the prompt ID:
+  `approval` with `allows_once`, or `question` with its choices, left out with previews off, since
+  the buttons would say what was asked. A push without `ask` offers no answers; Reply needs only
+  the chat. The app registers the fixed categories each launch; the extension registers a
+  question's own choices (`usualbot.question.<hash>`), as those can't be known ahead. The action
+  runs in the app: it connects (from the background on iPhone, as a wake does), waits for the chat
+  to load, and answers through the chat's own `answer`, so the chat shows it as if given there. It
+  answers only a request the chat shows, after a 2 s grace for one still arriving; anything else
+  is "already answered", which Hermes's `already_resolved` and `stale_generation` also mean (see
+  canonical-protocol.md › Never answer a request the app doesn't show). Every action but Deny needs
+  the device unlocked: an answer is something the Bot acts on. A notification from the gateway
+  that isn't open isn't answered, as that would switch the app; it says to open it. Approvals are
+  time-sensitive (`com.apple.developer.usernotifications.time-sensitive`, push builds only). Room
+  approvals aren't answerable from a notification: the plugin's room push carries no request.
 - **Once the gateway pushes to a device, its own alerts cover only background tasks,** or each
   message would arrive twice. A build without push keeps local alerts for everything.
 - **Push is off unless the build sets `USUAL_PUSH = YES`.** It needs a paid team with Push

@@ -114,9 +114,10 @@ extension AppModel {
         if !isForeground { saveCache(for: auth.gateway) }
     }
 
-    /// Closes the link `warmUp` left up, unless you came to the app meanwhile. Answers whether it did.
+    /// Closes the link `warmUp` or a notification's action left up, unless you came to the app
+    /// meanwhile or an action still needs it. Answers whether it did.
     @discardableResult public func endWarmUp() -> Bool {
-        guard isCheckingIn, !isForeground, let auth else { return false }
+        guard isCheckingIn, !isForeground, answeringNotifications == 0, let auth else { return false }
         isCheckingIn = false
         saveCache(for: auth.gateway)
         linkTask?.cancel()

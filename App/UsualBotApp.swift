@@ -109,6 +109,17 @@ struct UsualBotApp: App {
             _backgroundLink = State(initialValue: backgroundLink)
             PushRegistration.woken = { await backgroundLink.woken(by: $0) }
             ShortcutHost.shared = ShortcutHost(model: model, hold: { try await backgroundLink.shortcut($0) })
+            AgentNotifications.shared.whileAnswering = { await backgroundLink.whileAnswering($0) }
+        #endif
+        #if DEBUG
+            // --demo-notifications (or USUALBOT_DEMO_NOTIFICATIONS=1) posts the demo's approval,
+            // question and message as notifications, to answer from there.
+            if demo,
+                ProcessInfo.processInfo.arguments.contains("--demo-notifications")
+                    || ProcessInfo.processInfo.environment["USUALBOT_DEMO_NOTIFICATIONS"] == "1"
+            {
+                Task { await AgentNotifications.shared.showDemoNotifications() }
+            }
         #endif
     }
 

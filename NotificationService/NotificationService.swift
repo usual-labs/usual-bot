@@ -58,9 +58,14 @@ final class NotificationService: UNNotificationServiceExtension {
             if !silenced, opened.kind == "message", opened.interim != true, let count = Badge.added() {
                 content.badge = NSNumber(value: count)
             }
-            if let read = opened.read, !read.isEmpty {
-                let threads = Set(read.map { chat in opened.gateway.map { "\($0)/\(chat)" } ?? chat })
-                return TakeDown.read(threads, then: Finished(content: content, handler: contentHandler))
+            let choices = Answers.offer(on: content, opened)
+            let finished = Finished(content: content, handler: contentHandler)
+            let threads = opened.read.map { read in
+                Set(read.map { chat in opened.gateway.map { "\($0)/\(chat)" } ?? chat })
+            }
+            return Answers.register(choices) {
+                guard let threads, !threads.isEmpty else { return finished.handler(finished.content) }
+                TakeDown.read(threads, then: finished)
             }
         }
         contentHandler(content)
@@ -130,6 +135,18 @@ private struct Sealed: Decodable {
     /// The prompt a "needs you" notification is about, so it can go once that's settled (plugin
     /// 0.16.0 and later).
     let prompt: String?
+    /// What the notification can answer about `prompt`, without opening the app (plugin 0.18.0
+    /// and later).
+    let ask: Ask?
+
+    struct Ask: Decodable {
+        /// `approval` or `question`.
+        let kind: String
+        /// Whether an approval offers "once".
+        let allowsOnce: Bool?
+        /// A question's choices, when they fit as buttons and previews are on.
+        let choices: [String]?
+    }
 
     static func open(_ text: String) -> Sealed? {
         guard let key = sealKey(), let data = Data(base64Encoded: text),
@@ -260,5 +277,84 @@ private enum Badge {
         let saved = SecItemUpdate(
             item as CFDictionary, [kSecValueData as String: Data(String(next).utf8)] as CFDictionary)
         return saved == errSecSuccess ? next : nil
+    }
+}
+
+/// The actions a notification offers, as `NotificationActions` in HermesKit names them (this
+/// extension can't link it): Reply on a message, Allow Once and Deny on an approval, a question's
+/// choices and a typed answer. The app registers the fixed categories each launch; a question's
+/// own choices get a category here, as nothing registered them before.
+private enum Answers {
+    /// Sets the category and what the app needs to answer, and returns a question's choices when
+    /// they need a category of their own. A push from an older plugin, without `ask`, offers none.
+    static func offer(on content: UNMutableNotificationContent, _ opened: Sealed) -> [String] {
+        if opened.kind == "message", opened.chat != nil {
+            content.categoryIdentifier = "usualbot.message"
+            return []
+        }
+        guard opened.kind == "needs_you", opened.chat != nil, opened.prompt != nil, let ask = opened.ask else {
+            return []
+        }
+        content.userInfo["ask"] = ask.kind
+        switch ask.kind {
+        case "approval":
+            let once = ask.allowsOnce != false
+            content.userInfo["allows_once"] = once
+            content.categoryIdentifier = once ? "usualbot.approval" : "usualbot.approval.deny"
+            // Waiting on you: through Focus, as an approval times out (needs the app's entitlement).
+            // Not one this device silenced (`Silenced`), which stays quiet.
+            if content.interruptionLevel != .passive { content.interruptionLevel = .timeSensitive }
+            return []
+        case "question":
+            let choices = ask.choices ?? []
+            guard (1...4).contains(choices.count) else {
+                content.categoryIdentifier = "usualbot.question"
+                return []
+            }
+            content.userInfo["choices"] = choices
+            content.categoryIdentifier = category(for: choices)
+            return choices
+        default:
+            content.userInfo["ask"] = nil
+            return []
+        }
+    }
+
+    /// `NotificationActions.questionCategory(choices:)`.
+    static func category(for choices: [String]) -> String {
+        let digest = SHA256.hash(data: Data(choices.joined(separator: "\u{1F}").utf8))
+        return "usualbot.question." + digest.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Registers `choices`' category beside the app's, then calls `done`. Nothing to register
+    /// calls it at once.
+    static func register(_ choices: [String], then done: @escaping @Sendable () -> Void) {
+        guard !choices.isEmpty else { return done() }
+        let id = category(for: choices)
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationCategories { categories in
+            guard !categories.contains(where: { $0.identifier == id }) else { return done() }
+            let answer = UNTextInputNotificationAction(
+                identifier: "answer", title: String(localized: "Answer"), options: [.authenticationRequired],
+                textInputButtonTitle: String(localized: "Send"), textInputPlaceholder: String(localized: "Your answer"))
+            let buttons = choices.enumerated().map { index, choice in
+                UNNotificationAction(
+                    identifier: "choice.\(index)", title: title(choice), options: [.authenticationRequired])
+            }
+            var kept = categories
+            // The app keeps 24 at most; so does this, dropping any one of the older questions'.
+            let questions = kept.filter { $0.identifier.hasPrefix("usualbot.question.") }
+            if questions.count >= 24, let any = questions.first { kept.remove(any) }
+            kept.insert(UNNotificationCategory(identifier: id, actions: buttons + [answer], intentIdentifiers: []))
+            center.setNotificationCategories(kept)
+            // Read back, so the notification shown next finds its category.
+            center.getNotificationCategories { _ in done() }
+        }
+    }
+
+    /// `NotificationActions.title(_:)`: one line, cut with "…" past 40 characters.
+    private static func title(_ choice: String) -> String {
+        let line = choice.split(whereSeparator: \.isNewline).joined(separator: " ")
+        return line.count <= 40 ? line : String(line.prefix(39)) + "…"
     }
 }

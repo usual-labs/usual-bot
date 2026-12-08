@@ -111,8 +111,10 @@ public final class AppModel {
     var linkTask: Task<Void, Never>?
     /// Whether the app is on screen; the socket stays closed while it isn't.
     var isForeground = true
-    /// iOS gave the app a moment in the background (`checkIn()`, `warmUp`).
+    /// iOS gave the app a moment in the background (`checkIn()`, `warmUp`, a notification's action).
     var isCheckingIn = false
+    /// Notification actions being answered (`answer(_:in:on:within:)`), whose link stays up for them.
+    @ObservationIgnored var answeringNotifications = 0
     /// Counts roster reads, so `checkIn()` knows when this link has read the gateway.
     @ObservationIgnored var rosterReads = 0
     /// When the app came back, or a notification was tapped, until the chat on screen is ready: `Trace`'s `resume`.

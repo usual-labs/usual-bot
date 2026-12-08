@@ -117,6 +117,27 @@
             try await work()
         }
 
+        /// You answered a notification without opening the app: the model connects for it, and the
+        /// link goes again after, as after a wake. While the app is still holding the link after you
+        /// left it, that link carries it.
+        func whileAnswering(_ answer: @MainActor () async -> NotificationOutcome) async -> NotificationOutcome {
+            let away = UIApplication.shared.applicationState == .background
+            guard away, hold == nil else { return await answer() }
+            wakes += 1
+            let wake = wakes
+            // Launched just for this, the model still thinks it's on screen.
+            model.setForeground(false)
+            let outcome = await answer()
+            // You came in, left again into `hold`, or a newer wake or answer holds the link now.
+            // Nor while a Shortcut still uses it.
+            if wake == wakes, shortcuts == 0, hold == nil, UIApplication.shared.applicationState == .background,
+                model.endWarmUp()
+            {
+                suspend()
+            }
+            return outcome
+        }
+
         private func letGo() {
             model.setForeground(false)
             suspend()

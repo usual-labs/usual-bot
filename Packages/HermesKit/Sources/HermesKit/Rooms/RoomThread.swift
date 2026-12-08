@@ -303,12 +303,24 @@ public final class RoomThread {
     /// Sends a message to the room. Without @mentions every member answers; with them, only
     /// those named.
     public func send(_ text: String) {
+        _ = startSending(text)
+    }
+
+    /// Sends a message to the room, and answers whether the gateway took it: a notification's
+    /// Reply waits on it.
+    func post(_ text: String) async -> Bool {
+        await startSending(text)?.value ?? false
+    }
+
+    /// Shows the message as sending at once, and sends it. One the gateway didn't take goes back
+    /// into the message box, and the room says why.
+    private func startSending(_ text: String) -> Task<Bool, Never>? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canSend, !text.isEmpty, let channel = channel() else { return }
+        guard canSend, !text.isEmpty, let channel = channel() else { return nil }
         let clientID = UUID().uuidString.lowercased()
         let message = PendingMessage(id: clientID, text: text, eventID: Self.userEventID(clientID))
         pending.append(message)
-        Task {
+        return Task {
             do {
                 _ = try await channel.call(
                     "groups.send",
@@ -317,12 +329,14 @@ public final class RoomThread {
                         "payload": ["text": .string(text), "thread_id": .string(clientID)],
                     ])
                 await sync()
+                return true
             } catch {
                 pending.removeAll { $0.id == clientID }
                 unsent = text
                 let reason = AppModel.describe(error)
                 state.addNotice(
                     String(localized: "Your message didn't send, so it's back in the message box: \(reason)"))
+                return false
             }
         }
     }

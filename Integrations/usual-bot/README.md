@@ -49,7 +49,9 @@ What it sends:
   or later when it asks to unlock your password manager, for a one-time code or to save a login.
   Passwords and your answers never reach the plugin. On Hermes 0.23.4 or later, once you've
   answered, or the question times out or is withdrawn, the notification goes away on every device
-  that showed it, and devices still waiting their turn don't get it.
+  that showed it, and devices still waiting their turn don't get it. From 0.18.0, an approval's
+  notification says whether it can be allowed once, and a question's carries its choices when
+  there are four or fewer (none with previews off), so you can answer from the notification.
 
 Helpers, routines and other platforms stay quiet, and so does the reply to a prompt Hermes sends
 itself (a goal's next step), a Bot's reply to another Bot's message (it goes back to that Bot,

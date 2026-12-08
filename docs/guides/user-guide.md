@@ -914,7 +914,18 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   background tasks finishing, plus sounds and previews. A preview shows a reply's words without its
   Markdown marks (pushed ones need the push plugin 0.3.2 or later). With previews off, new alerts say only who
   it's from. System notification settings and Focus also apply. A chat you're reading doesn't alert;
-  any other does, even while you're in the app. Tapping one opens that chat. The app's icon, in
+  any other does, even while you're in the app. Tapping one opens that chat. You can also answer
+  from the notification itself, without opening the app: **Allow Once** or **Deny** an approval,
+  pick one of a question's choices (when it has four or fewer) or type an answer, and **Reply** to
+  a message, in a chat or a room. The answer shows in the chat as if you'd given it there. If the
+  question was already answered on another device, timed out or was withdrawn, a notification says
+  so and nothing is sent; if Usual Bot can't reach your gateway in time, one says that, and a reply
+  waits in the chat to send once you're connected (or, if the chat can't hold it, in its message
+  box). Answering needs your iPhone unlocked, except Deny. An approval's
+  notification is time-sensitive, so it can come through a Focus that allows that. On a push,
+  answering an approval or question needs the push plugin 0.18.0 or later; Reply works with any.
+  Questions asking several things at once, secrets and passwords, and a room's approvals still
+  open the app. The app's icon, in
   the Dock and on the Home Screen, shows how many replies you haven't read, leaving out chats you
   muted. If you'd allowed notifications before this came in, turn on **Badges** for Usual Bot in
   the system's notification settings.

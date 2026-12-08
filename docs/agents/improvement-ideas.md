@@ -86,6 +86,9 @@ Child-local ideas stay in their package KBs.
 - **Outbox: files and the sidebar.** Files written offline could be held too, by keeping the
   picked files on disk until they upload; today they stay in the box. A chat with a message not
   sent could say so in the sidebar and the iPhone list, not only at the end of the chat.
+- **More to answer from a notification.** A room's approval (the plugin's room push would need the
+  member, task and request IDs), questions asking several things (one notification per question),
+  and a notification from the gateway that isn't open (answering would switch the app to it).
 - **Queue: a choice of what Send does.** Someone who always queues has to press Queue each time; a
   setting would follow Hermes's `busy_input_mode`.
 - **Notify when a Bot's run fails.** "Only when it needs me" lets a `failed` push through, but the

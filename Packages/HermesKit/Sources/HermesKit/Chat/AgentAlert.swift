@@ -19,6 +19,8 @@ public struct AgentAlert: Equatable, Sendable {
     public let subtitle: String?
     /// What was said or asked, in plain words. May be private: previews can be turned off.
     public let preview: String
+    /// The request a "needs you" alert can be answered about from the notification, if any.
+    public var ask: NotificationAsk? = nil
 
     /// Markdown's words on one line, as a notification shows them: no heading, list, quote, table
     /// or code fence marks, bold and code as plain words, links by their text, and no widget lines
@@ -74,11 +76,18 @@ extension ChatThread {
     func announceRequests() {
         let waiting = waitingRequests
         for request in waiting where !announcedRequests.contains(request.id) && !isVisible {
-            alert?(AgentAlert(id: request.id, kind: .needsYou, subtitle: nil, preview: request.text))
+            alert?(
+                AgentAlert(id: request.id, kind: .needsYou, subtitle: nil, preview: request.text, ask: ask(request.id)))
         }
         let ids = Set(waiting.map(\.id))
         for id in announcedRequests.subtracting(ids) { alertWithdrawn?(id) }
         announcedRequests = ids
+    }
+
+    /// What a notification about the request `id` can answer: approvals and one-thing questions.
+    private func ask(_ id: String) -> NotificationAsk? {
+        if let approval = approvals.first(where: { $0.id == id }) { return NotificationAsk(approval) }
+        return questions.first(where: { $0.id == id }).flatMap(NotificationAsk.init)
     }
 
     private var waitingRequests: [(id: String, text: String)] {
