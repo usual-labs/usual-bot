@@ -289,6 +289,7 @@ public final class AppModel {
             guard let channel = self?.channel else { throw GatewayError.disconnected }
             try await BotMetaWrite.setPinned(isPinned, profile: profile, on: channel)
         }
+        watchSnoozes()
     }
 
     /// Resumes the saved session, if this device has one.
@@ -665,7 +666,7 @@ public final class AppModel {
 
     private func heard(_ alert: AgentAlert, from id: Contact.ID) {
         guard let contact = contacts.first(where: { $0.id == id }) else { return }
-        // A snoozed chat that needs you comes back at once.
+        // A snoozed chat that needs you comes back at once; `watchSnoozes` catches what no alert says.
         if alert.kind == .needsYou { snoozes.wake(id) }
         agentAlerted?(contact, alert)
     }

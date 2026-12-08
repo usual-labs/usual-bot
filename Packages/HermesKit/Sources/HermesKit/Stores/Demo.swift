@@ -83,10 +83,11 @@
                 ], onGateway: push.alertsOnGateway)
             // Every demo Bot has a computer that's on (`BotScreen.demo`).
             for thread in threads.values { thread.computerReady = true }
-            // Tutor is snoozed until tomorrow morning, so the Snoozed list shows, and Ledger has just
-            // come back from one, so it's at the top of Back office.
+            // Scout, which has nothing waiting, is snoozed until tomorrow morning, so the Snoozed list
+            // shows (a Bot that needs you comes straight back), and Ledger has just come back from
+            // one, so it's at the top of Back office.
             snoozes.showDemo(
-                until: ["tutor": ChatSnoozes.end(of: .tomorrow, from: now)],
+                until: ["scout": ChatSnoozes.end(of: .tomorrow, from: now)],
                 returned: ["ledger": now.addingTimeInterval(-30)])
             // One Bot hidden, so Settings › General has one to show again.
             hiddenBots = [demo.courier]
@@ -230,6 +231,10 @@
                     "ledger", "Ledger", preview: "October invoices are drafted for review", minutesAgo: 26 * 60,
                     about: "Keeps the books: invoices, receipts and the monthly close.",
                     section: Self.backOffice),
+                // Snoozed (`showWorkDemo`), with nothing waiting that would bring it back.
+                agent(
+                    "scout", "Scout", preview: "Three new leads for next week", minutesAgo: 3 * 1440,
+                    about: "Finds leads: new companies to talk to, each week."),
             ]
         }
 

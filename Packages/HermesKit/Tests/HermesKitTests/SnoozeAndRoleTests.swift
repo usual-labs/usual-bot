@@ -32,6 +32,14 @@ struct BotRoleTests {
         let bot = Contact(id: "b", name: "Ledger", details: AgentDetails(profile: "b", description: "Bookkeeper"))
         #expect(bot.role == "Bookkeeper")
     }
+
+    @Test func aBotWhosePreviewIsItsDescriptionShowsNoRole() {
+        var bot = Contact(id: "b", name: "Ledger", details: AgentDetails(profile: "b", description: "Bookkeeper"))
+        bot.preview = "Bookkeeper"
+        #expect(bot.role == nil)
+        bot.preview = "October invoices are drafted"
+        #expect(bot.role == "Bookkeeper")
+    }
 }
 
 @MainActor

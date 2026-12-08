@@ -890,6 +890,8 @@ read at Hermes `2bd378ed1b`.
   description when it's 32 characters or less, else its first phrase when that's 24 or less, else
   nothing. Cutting a sentence mid-way read worse than no chip. Rooms get none: the roster has no
   purpose for them. The chip is dropped before the name is truncated (`ViewThatFits`).
+- **No role while the preview is the description**, as for a Bot with no chat yet, so it isn't
+  shown and spoken twice.
 - **Snoozes stay on the device** (`ChatSnoozes`, per gateway, in the app's defaults). Hermes has
   nowhere to keep one and the official app wouldn't read it. They hide nothing but the row:
   notifications still come, and search and Quick Message still list the chat. Silencing a snoozed
@@ -897,8 +899,9 @@ read at Hermes `2bd378ed1b`.
   work.
 - **Coming back puts the chat at the top** by `Contact.returnedAt`, which `rosterOrder` sorts by
   with `lastActive`, rather than moving `lastActive`, so the iPhone's time stamp stays true. It
-  lasts until something newer comes, or a week. A `needsYou` alert wakes the chat; a snoozed chat
-  whose activity is already `needsYou` is shown in its section without being woken.
+  lasts until something newer comes, or a week. Any turn to `needsYou` wakes the chat
+  (`AppModel.watchSnoozes`, which follows the snoozed chats' activity), not only an alert: none
+  comes for a chat on screen or a computer ask.
 - **Pinned chats can't be snoozed**: a pin says keep it in view. A snoozed chat's menu offers only
   Bring Back Now (and read state, and the Bot's items), not Pin or sections, and it can't be dragged.
 - **The Unread filter keeps the open chat**, so reading it doesn't pull it from under you, and chats

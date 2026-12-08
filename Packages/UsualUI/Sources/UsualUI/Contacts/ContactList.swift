@@ -167,8 +167,16 @@ struct ContactList: View {
         #endif
     }
 
-    private func movePinned(_ id: Contact.ID, to target: Contact.ID, among pinned: [Contact.ID]) {
-        withAnimation(.smooth(duration: 0.25)) { sections?.movePinned(id, to: target, among: pinned) }
+    /// Moves pinned chat `id` to where `target` is. The tiles shown can be fewer than the pinned
+    /// chats (the Unread filter, a snooze), so the move is made among all of them, or the ones not
+    /// shown would drop to the end of the order.
+    private func movePinned(_ id: Contact.ID, to target: Contact.ID) {
+        withAnimation(.smooth(duration: 0.25)) { sections?.movePinned(id, to: target, among: allPinned) }
+    }
+
+    /// Every pinned chat in its order, whether the list shows it or not.
+    private var allPinned: [Contact.ID] {
+        SidebarBlock.ordered(contacts.filter(\.isPinned), pinOrder: sections?.pinOrder ?? []).map(\.id)
     }
 
     /// The rail has no heading to open a folded section with, so it folds nothing.
@@ -426,11 +434,11 @@ struct ContactList: View {
                 Button("Unpin", systemImage: "pin.slash") { setPinned(false, contact) }
                 if pinned.count > 1, let index = pinned.firstIndex(of: contact.id) {
                     Button("Move Left", systemImage: "arrow.left") {
-                        movePinned(contact.id, to: pinned[index - 1], among: pinned)
+                        movePinned(contact.id, to: pinned[index - 1])
                     }
                     .disabled(index == 0)
                     Button("Move Right", systemImage: "arrow.right") {
-                        movePinned(contact.id, to: pinned[index + 1], among: pinned)
+                        movePinned(contact.id, to: pinned[index + 1])
                     }
                     .disabled(index == pinned.count - 1)
                 }
@@ -500,7 +508,7 @@ struct ContactList: View {
         /// Does what `SidebarDropRules` said dropping chat `id` on `target` would.
         private func drop(_ id: Contact.ID, on target: SidebarDropTarget, in blocks: [SidebarBlock]) {
             guard let sections, let contact = contacts.first(where: { $0.id == id }) else { return }
-            let pinned = blocks.first(where: \.isPinned)?.contacts.map(\.id) ?? []
+            let pinned = allPinned
             withAnimation(.smooth(duration: 0.25)) {
                 switch target {
                 case .pin(let other) where contact.isPinned:

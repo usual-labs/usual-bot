@@ -63,9 +63,11 @@ struct DemoTests {
         #expect(
             activity == [
                 "Forge": .needsYou, "Atlas": .idle, "Scribe": .needsYou, "Ops": .working, "Ledger": .needsYou,
-                "Tutor": .needsYou, "Launch crew": .idle,
+                "Tutor": .needsYou, "Scout": .idle, "Launch crew": .idle,
             ])
         #expect(contacts.first { $0.id == "atlas" }?.unreadCount == 1)
+        // Snoozed, with nothing waiting that would bring it back.
+        #expect(contacts.first { $0.id == "scout" }?.snoozedUntil != nil)
         #expect(contacts.first { $0.id == "ledger" }?.isMarkedUnread == true)
         #expect(contacts.first { $0.id == "ops" }?.preview == "Find what's filling the disk on db-1.")
     }

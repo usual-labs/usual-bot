@@ -40,8 +40,12 @@ public enum BotRole {
 
 extension Contact {
     /// What the Bot is for, in a few words (`BotRole`); `nil` for rooms and Bots without a short one.
+    /// Also `nil` while the preview is the description itself, as for a Bot with no chat yet
+    /// (`Contact(profile:)`), so the row and VoiceOver don't say it twice.
     public var role: String? {
-        guard kind == .agent else { return nil }
-        return BotRole.short(details?.description)
+        guard kind == .agent, let description = details?.description else { return nil }
+        let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        if preview?.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed { return nil }
+        return BotRole.short(description)
     }
 }
