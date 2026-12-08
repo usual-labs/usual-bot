@@ -147,6 +147,11 @@ An Admin or the Account Holder makes these on a Mac, in the
    doesn't carry it: make the app's two profiles again after adding the group. The workflow reads
    each profile's name from the file, so name them as you like.
 
+   **Before the next TestFlight run** after the widgets were added, the workflow needs the App ID
+   `labs.usual.UsualBot.Widgets` (iOS and macOS) with App Groups on for `group.labs.usual.UsualBot`,
+   and its two App Store profiles as `PROFILE_IOS_WIDGETS` and `PROFILE_MAC_WIDGETS`. Without them
+   it stops at "Check the secrets". An upload from your Mac makes these itself.
+
 ### The upload key
 
 The key belongs to a user whose App Store Connect access is limited to Usual Bot (App Manager is

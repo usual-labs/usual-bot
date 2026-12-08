@@ -78,8 +78,9 @@ extension AppModel {
         case .newMessage:
             requestedNewMessage = true
         case .waiting:
-            // With nothing waiting, the app just opens.
-            if sidebarContacts.contains(where: { $0.activity == .needsYou }) { requestedWaiting = true }
+            // Always: on a cold launch approvals aren't loaded yet (the offline cache has none), and
+            // the list fills in as they come, or says nothing is waiting.
+            requestedWaiting = true
         }
     }
 

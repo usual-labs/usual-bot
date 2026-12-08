@@ -50,7 +50,10 @@
         }
 
         /// The app has let go of the gateway: nothing will update these again.
+        /// Replies that finished meanwhile end as replied or stopped first: the last change may not
+        /// have been looked at yet, as `scheduleLook` waits a moment.
         func letGo() {
+            follow()
             for id in activities.keys { end(id, as: .unfollowed) }
         }
 
