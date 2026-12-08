@@ -11,7 +11,8 @@ extension AppModel {
     /// Quick Message's chosen Bot, in `@AppStorage`.
     public static let quickRecipientKey = "quickRecipient"
     /// What each gateway remembers for when you come back. Bare chat IDs: each gateway has a `default`.
-    static let rememberedKeys = [selectedContactKey, quickRecipientKey]
+    /// `pushToTalkRecipient` is UsualUI's `PushToTalk.recipientKey`.
+    static let rememberedKeys = [selectedContactKey, quickRecipientKey, "pushToTalkRecipient"]
 
     /// The gateway in use, or about to be.
     public var activeGateway: SavedGateway? {

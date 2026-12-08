@@ -740,8 +740,11 @@ Bot's name above the chat):
   Right ⌘, Right ⌃ or Fn. Hold it in any app and talk; a pill near the bottom of the screen shows
   who's listening and your words so far, with a red dot while the microphone is on. Let go to send.
   Esc, another key or a click while it's held cancels, so the key still works in shortcuts, and a
-  quick tap does nothing. It sends to the Bot or room you last used in the ⌥Space panel, or the
-  one you pick under **Send to**. The reply arrives as usual, in the chat, the ⌥Space panel and a
+  quick tap does nothing (Right ⌥ waits a little longer, since it's often held before a letter).
+  It doesn't start while a password field has the keyboard, during a call, or while you dictate
+  in a message box. It sends to the Bot or room you last used in the ⌥Space panel, or the one you
+  pick under **Send to**; if that one is gone, it says so instead of sending to another. Each
+  gateway keeps its own pick. The first hold asks for the microphone and sends nothing. The reply arrives as usual, in the chat, the ⌥Space panel and a
   notification; turn on **Read Bot replies aloud** to hear it. Choosing a key asks for **Input
   Monitoring**, which lets Usual Bot notice the key while you're in other apps; if it's off,
   Settings says so with a button to open it in System Settings. Push to talk hears you the way

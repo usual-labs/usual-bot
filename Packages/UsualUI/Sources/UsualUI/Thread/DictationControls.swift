@@ -23,6 +23,11 @@ struct MicButton: View {
         @State private var slidAway = false
         /// A hold just ended; the button's own tap, which follows it, is skipped.
         @State private var held = false
+        /// The long press has fired and the finger is still down. Unlike `holding`, it resets when
+        /// iOS cancels the touch (an alert, a call), which calls no `onEnded`.
+        @GestureState private var pressing = false
+        /// The permission alerts are up from a hold, which they ended.
+        @State private var asking = false
     #endif
 
     /// What push-to-talk does: start listening, send what it heard, or drop it.
@@ -82,6 +87,17 @@ struct MicButton: View {
         }
         #if os(iOS)
             .simultaneousGesture(hold)
+            .onChange(of: pressing) { _, pressing in
+                guard !pressing else { return }
+                // After `onEnded`, if it's coming: a hold still on now was cancelled.
+                Task {
+                    guard holding else { return }
+                    holding = false
+                    slidAway = false
+                    held = false
+                    talk?.cancel()
+                }
+            }
             .sensoryFeedback(trigger: holding) { _, holding in holding ? .start : nil }
             .sensoryFeedback(.warning, trigger: slidAway) { _, away in away }
         #endif
@@ -122,11 +138,24 @@ struct MicButton: View {
             LongPressGesture(minimumDuration: Self.holdDelay)
                 // In the screen's space: the box can grow while you hold, and the button move with it.
                 .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+                .updating($pressing) { value, pressing, _ in
+                    if case .second(true, _) = value { pressing = true }
+                }
                 .onChanged { value in
                     guard let talk, case .second(true, let drag) = value else { return }
                     if !holding {
                         // Already dictating by tap: the press is a tap that stops it.
-                        guard !dictation.isActive else { return }
+                        guard !dictation.isActive, !asking else { return }
+                        if Dictation.permissionsUndecided(speech: !throughGateway) {
+                            // Asked now, the alerts end the touch; the next hold talks.
+                            asking = true
+                            let speech = !throughGateway
+                            Task {
+                                _ = await Dictation.permissionProblem(speech: speech)
+                                asking = false
+                            }
+                            return
+                        }
                         holding = true
                         held = true
                         slidAway = false

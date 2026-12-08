@@ -535,8 +535,11 @@ read at Hermes `2bd378ed1b`.
   `CGEventTap` (`HoldKey`), because Carbon hot keys need a non-modifier key. That needs Input
   Monitoring, not Accessibility (which a sandboxed app can't use for this), asked for only when a
   key is chosen. The tap never alters or swallows events, so Esc, another key or a click while the
-  key is down cancels instead, keeping the key usable in shortcuts; holding under 0.2 s is a tap,
-  and the microphone stays off. Right-hand keys only, so Left ⌥/⌘/⌃ keep working as before.
+  key is down cancels while it listens (not once a message is on its way), keeping the key usable
+  in shortcuts; holding under 0.2 s (0.4 s for Right ⌥, held before letters on many layouts) is a
+  tap, and the microphone stays off. It never arms under Secure Event Input: a password field may
+  keep the cancelling key from the tap. A call or message-box dictation refuses it, and a
+  Settings pick that's gone is a problem, not a fallback to another Bot. Right-hand keys only, so Left ⌥/⌘/⌃ keep working as before.
 - **Read-aloud for push-to-talk is opt-in,** per Mac, for chats; a room's several replies aren't
   read.
 - **Rooms have no calls,** with any engine. If they get them, they use the gateway's own profile,

@@ -30,7 +30,14 @@ final class Dictation {
     }
 
     // Set here and in DictationGateway.swift; views only read them.
-    var state = State.idle
+    var state = State.idle {
+        didSet {
+            if isActive { Self.active.insert(ObjectIdentifier(self)) } else { Self.active.remove(ObjectIdentifier(self)) }
+        }
+    }
+    /// Every dictation listening or transcribing now, so push-to-talk doesn't take the
+    /// microphone from the message box's.
+    private(set) static var active: Set<ObjectIdentifier> = []
     /// The microphone's recent loudness, 0…1, oldest first: the loudest of each `barInterval`
     /// while listening, for the waveform. It stays as it was once you stop.
     private(set) var levels: [Double] = []
@@ -265,6 +272,13 @@ final class Dictation {
 
     /// Asks for the microphone, and for speech recognition where Apple's recognizer runs, the first
     /// time; afterwards says what's off.
+    /// The microphone, or speech recognition where Apple's recognizer runs, hasn't been asked for
+    /// yet. Push-to-talk asks first instead of listening: the alerts would end the hold.
+    static func permissionsUndecided(speech: Bool) -> Bool {
+        if speech, SFSpeechRecognizer.authorizationStatus() == .notDetermined { return true }
+        return AVAudioApplication.shared.recordPermission == .undetermined
+    }
+
     static func permissionProblem(speech: Bool = true) async -> String? {
         if speech {
             // `@Sendable`: the answer comes on a background queue, and a closure made here would

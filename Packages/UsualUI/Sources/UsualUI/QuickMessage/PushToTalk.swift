@@ -42,7 +42,8 @@ public final class PushToTalk {
     /// The pill shows and hides with this.
     @ObservationIgnored public var phaseChanged: (Phase) -> Void = { _ in }
 
-    /// The Bot or room Settings picked; empty follows the ⌥Space panel's last recipient.
+    /// The Bot or room Settings picked; empty follows the ⌥Space panel's last recipient. Also in
+    /// `AppModel.rememberedKeys`, as a literal: each gateway keeps its own.
     nonisolated public static let recipientKey = "pushToTalkRecipient"
     /// Read the reply aloud when it's done (chats only).
     nonisolated public static let readsReplyKey = "pushToTalkReadsReply"
@@ -72,21 +73,56 @@ public final class PushToTalk {
         press += 1
         fade?.cancel()
         words = ""
-        guard let contact = chosenRecipient() else {
+        // A call, or the message box's dictation, has the microphone; it would hear you twice.
+        if ReadAloud.shared.inCall {
+            return show(.problem(String(localized: "You're in a call, so push to talk waits until it ends.")))
+        }
+        if !Dictation.active.subtracting([ObjectIdentifier(dictation)]).isEmpty {
+            return show(.problem(String(localized: "You're dictating in a message box. Finish that first.")))
+        }
+        let contact: Contact
+        switch chosenRecipient() {
+        case .found(let found): contact = found
+        case .missing:
+            return show(
+                .problem(
+                    String(
+                        localized:
+                            "The Bot chosen for Push to Talk isn't here any more. Choose another in Settings › General."
+                    )))
+        case .noBots:
             return show(.problem(String(localized: "There's no Bot to talk to yet. Add one in Usual Bot first.")))
+        }
+        let throughGateway = defaults.string(forKey: DictationSettings.engineKey) == DictationSettings.gateway
+        if Dictation.permissionsUndecided(speech: !throughGateway) {
+            // The alerts come up while the key is held; this hold sends nothing.
+            Task { _ = await Dictation.permissionProblem(speech: !throughGateway) }
+            return show(.problem(String(localized: "Allow the microphone, then hold the key again.")))
         }
         recipient = contact
         recipientName = contact.name
-        // The microphone would hear a reply being read.
-        ReadAloud.shared.stop()
-        let throughGateway = defaults.string(forKey: DictationSettings.engineKey) == DictationSettings.gateway
         let isRoom = model.room(for: contact) != nil
         dictation.start(
             after: "", transcriber: throughGateway ? model.transcriber : nil,
             profile: isRoom ? nil : contact.details?.profile ?? contact.id,
             current: { [weak self] in self?.words ?? "" }, update: { [weak self] in self?.words = $0 })
         phase = .listening
-        AccessibilityNotification.Announcement(String(localized: "Listening for \(contact.name)")).post()
+        let press = press
+        let name = contact.name
+        // Only once the microphone is really on: a hold that turns into a shortcut leaves
+        // read-aloud and VoiceOver alone.
+        Task { [weak self] in
+            for _ in 0..<100 {
+                guard let self, self.press == press, phase == .listening else { return }
+                if dictation.state == .listening {
+                    // The microphone would hear a reply being read.
+                    ReadAloud.shared.stop()
+                    AccessibilityNotification.Announcement(String(localized: "Listening for \(name)")).post()
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
     }
 
     /// The key came up: send what was heard once its last words are in.
@@ -123,13 +159,30 @@ public final class PushToTalk {
         }
     }
 
-    private func chosenRecipient() -> Contact? {
+    enum Recipient {
+        case found(Contact)
+        /// The one Settings picked has gone: say so rather than talk to someone else.
+        case missing
+        case noBots
+    }
+
+    private func chosenRecipient() -> Recipient {
         let contacts = Self.recipients(in: model)
-        for key in [Self.recipientKey, AppModel.quickRecipientKey] {
-            guard let id = defaults.string(forKey: key), !id.isEmpty else { continue }
-            if let contact = contacts.first(where: { $0.id == model.currentID(for: id) }) { return contact }
+        if let id = defaults.string(forKey: Self.recipientKey), !id.isEmpty {
+            let contact = contacts.first { $0.id == model.currentID(for: id) }
+            return contact.map(Recipient.found) ?? .missing
         }
-        return contacts.first { $0.kind == .agent } ?? contacts.first
+        if let id = defaults.string(forKey: AppModel.quickRecipientKey), !id.isEmpty,
+            let contact = contacts.first(where: { $0.id == model.currentID(for: id) })
+        {
+            return .found(contact)
+        }
+        return (contacts.first { $0.kind == .agent } ?? contacts.first).map(Recipient.found) ?? .noBots
+    }
+
+    /// Settings' pick is set, and isn't among `recipients` any more.
+    public func pickIsMissing(_ id: String) -> Bool {
+        !id.isEmpty && !Self.recipients(in: model).contains { $0.id == model.currentID(for: id) }
     }
 
     private func finish() {

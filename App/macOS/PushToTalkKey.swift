@@ -1,5 +1,6 @@
 #if os(macOS)
     import AppKit
+    import Carbon.HIToolbox
     import HermesKit
     import Observation
     import SwiftUI
@@ -28,6 +29,8 @@
         /// Held at least this long it's push-to-talk; shorter is a tap of the key, or the start
         /// of a shortcut. The microphone stays off meanwhile.
         private static let holdDelay: Duration = .milliseconds(200)
+        /// Right ⌥ is often held a moment before a letter, for "@" or "€" on many layouts.
+        private static let optionHoldDelay: Duration = .milliseconds(400)
 
         init(model: AppModel, defaults: UserDefaults = .standard) {
             self.model = model
@@ -94,9 +97,13 @@
             switch event {
             case .down:
                 arming?.cancel()
+                // While a password field or Secure Keyboard Entry has the keyboard, a key pressed
+                // with this one may never reach the tap, so letting go could send what it heard.
+                guard !IsSecureEventInputEnabled() else { return }
+                let delay = key == .rightOption ? Self.optionHoldDelay : Self.holdDelay
                 arming = Task { [weak self] in
-                    try? await Task.sleep(for: Self.holdDelay)
-                    guard !Task.isCancelled, let self else { return }
+                    try? await Task.sleep(for: delay)
+                    guard !Task.isCancelled, let self, !IsSecureEventInputEnabled() else { return }
                     arming = nil
                     // Settings › Privacy's lock: like ⌥Space, it asks to unlock instead, and
                     // the next hold talks.
@@ -115,10 +122,11 @@
                     talk.release()
                 }
             case .other:
-                // Esc, or the key was part of a shortcut or a click: nothing is sent.
+                // Esc, or the key was part of a shortcut or a click: nothing is sent. A message
+                // already let go of is still on its way, and a shortcut now leaves it be.
                 arming?.cancel()
                 arming = nil
-                talk.cancel()
+                if talk.phase == .listening { talk.cancel() }
             }
         }
 

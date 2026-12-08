@@ -26,6 +26,9 @@
                 if key.key != nil {
                     Picker("Send to", selection: $recipient) {
                         Text("Quick Message's last Bot").tag("")
+                        if key.talk.pickIsMissing(recipient) {
+                            Text("A Bot that's gone").tag(recipient)
+                        }
                         ForEach(key.recipients) { contact in
                             Text(contact.name).tag(contact.id)
                         }
