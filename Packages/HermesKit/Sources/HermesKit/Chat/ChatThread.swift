@@ -318,6 +318,8 @@ public final class ChatThread {
         guard sessionID == nil, openTask == nil else { return }
         guard let channel = channel() else { return }
         queuesOnGateway = dialect == .canonical
+        // The gateway may have been updated since it said it had no export.
+        exportUnsupported = false
         servesWebapp = queuesOnGateway
         if case .failed = phase { phase = .loading }
         if phase == .loading, loadingSince == nil { loadingSince = .now }

@@ -940,6 +940,10 @@ read at Hermes `2bd378ed1b`.
   for it. Online that's nearly everything (every Bot Chat attaches with its history at connect), so
   a gateway listing isn't worth the calls. Chats not held whole are named ("Older messages in … aren't
   loaded"), and offline it says only this device's copy is shown.
+- **It's rebuilt off `body`, when `libraryRevision` moves** (each chat's size and ends, room files,
+  loaded whole or not), after a 0.4 s pause so a reply arriving doesn't rebuild it many times a
+  second. A chat that grew is read only from its old last message on; anything else reads it again.
+  Files sent in a room come from `RoomState.files` and open through `groups.attachment.download`.
 - **What counts:** your `@image:`/`@file:` lines, a reply's `MEDIA:` lines and the non-page files a
   `::preview` names, Markdown images, and `http(s)` links, not in fenced or inline code. A line that
   is only a bare path (which the chat draws as a file) isn't picked up: telling those from prose
@@ -952,9 +956,9 @@ read at Hermes `2bd378ed1b`.
   on the gateway. The dashboard's nearest call, `session.save`, writes on the gateway host, and REST
   `/api/sessions/{id}/export` is JSON only with no `redact`, so neither is used. Export is hidden
   until the chat has opened on the Webapp, and from then on for a gateway that answers "method not
-  found". It needs the live session (`_live_ref`), so it's unavailable offline, with the reason.
-- **Hide secrets is on until you turn it off** (`redact: true`, Hermes's force redaction over the
-  whole file). The file is named for the Bot and the day, not Hermes's `filename`.
+  found" (until the chat opens again, as Hermes may have been updated). It needs the live session (`_live_ref`), so it's unavailable offline, with the reason.
+- **Hide secrets is on for every export** (`redact: true`, Hermes's force redaction over the whole
+  file); turning it off lasts for that export only. The file is named for the Bot and the day, not Hermes's `filename`.
 - **Rooms get the Library but no Export.** A room is a hosted-room log, not a session, and Hermes
   has no export for one. Writing our own would be a second renderer to keep in step with Hermes's.
 - **Mac: File › Export Chat… (⇧⌘E) and Window › Library (⇧⌘L), plus a Library button in the

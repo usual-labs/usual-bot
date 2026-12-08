@@ -408,7 +408,7 @@ sending also puts the keyboard away; tap the message box to write again.
 
 **Export Chat…** saves a Bot's chat as a file: on iPhone it's in the chat's **…** menu, and on the
 Mac in **File › Export Chat…** (⇧⌘E). Choose **Markdown**, a **Web Page (HTML)** or **JSON**. Hermes
-writes the file, so it looks as Hermes's own `/save` makes it. **Hide secrets**, on at first, has
+writes the file, so it looks as Hermes's own `/save` makes it. **Hide secrets**, on for each export, has
 Hermes mask the keys, tokens and passwords it recognises; read the file before you share it, since it
 can miss some. The Mac then asks where to save; iPhone opens the share sheet, with **Save to Files**.
 
@@ -799,8 +799,8 @@ like "Forge, Atlas & Scribe".
 On a gateway with Hermes 0.23.3 or later a room updates as soon as something happens in it. On an
 older one the app checks for news every few seconds while you have the room open.
 
-A room's links, and the files its Bots name in their replies, are in the Library. Rooms can't be
-exported: Hermes keeps a room as a log, not a chat it can render.
+A room's links, the files sent in it and the files its Bots name in their replies are in the
+Library. Rooms can't be exported: Hermes keeps a room as a log, not a chat it can render.
 
 ## A Bot's profile: routines, skills, apps, vault and machine
 

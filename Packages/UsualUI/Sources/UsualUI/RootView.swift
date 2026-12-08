@@ -100,7 +100,9 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 search: MessageSearching(
                     hits: { model.searchMessages($0) }, status: { model.messageSearchStatus($0) },
                     lookUp: { model.lookUpMessages($0) }, locate: { await model.locate($0) }),
-                library: { model.library() },
+                library: LibraryReading(
+                    contents: { model.library() }, revision: { model.libraryRevision() },
+                    roomFile: { try await model.libraryData($0) }),
                 profile: { contact, close in
                     guard contact.kind == .agent else { return nil }
                     return ProfilePanel(
@@ -330,7 +332,7 @@ struct ContactsSplitView<Footer: View>: View {
     /// Messages in every chat and room that match a search.
     var search = MessageSearching()
     /// The files, images and links in every chat and room; `nil` hides the Library.
-    var library: (() -> LibraryContents)?
+    var library: LibraryReading?
     /// The profile panel for a contact, given a way to close it; `nil` when it has none.
     var profile: (Contact, @escaping () -> Void) -> ProfilePanel? = { _, _ in nil }
     /// Offers a newer TestFlight build below the list; not in the rail.
@@ -425,7 +427,7 @@ struct ContactsSplitView<Footer: View>: View {
             }
             .sheet(isPresented: $showsLibrary) {
                 if let library {
-                    LibraryView(contents: library, contacts: contacts, showInChat: showInChat)
+                    LibraryView(reading: library, contacts: contacts, showInChat: showInChat)
                 }
             }
             .environment(\.openLibrary, library.map { _ -> () -> Void in { showsLibrary = true } })

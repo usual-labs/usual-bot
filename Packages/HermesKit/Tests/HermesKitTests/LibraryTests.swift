@@ -101,6 +101,32 @@ struct LibraryTests {
         #expect(item.matches("  "))
     }
 
+    @Test func aChatThatGrewKeepsWhatItHadAndAddsTheNew() {
+        let first = [
+            HistoryMessage(role: "assistant", text: "https://docs.example.com/one", timestamp: 1_000),
+            HistoryMessage(role: "assistant", text: "https://docs.example.com/two", timestamp: 2_000),
+        ]
+        let model = model([(agent("atlas", minutesAgo: 1), first)])
+        #expect(model.library().items.count == 2)
+        let before = model.libraryRevision()
+        model.threads["atlas"]?.state = ThreadState(
+            history: first + [HistoryMessage(role: "assistant", text: "MEDIA:/cache/three.png", timestamp: 3_000)],
+            running: false)
+        #expect(model.libraryRevision() != before)
+        #expect(
+            model.library().items.map(\.title) == [
+                "three.png", "https://docs.example.com/two", "https://docs.example.com/one",
+            ])
+    }
+
+    @Test func anExportIsNamedForTheDayWhereYouAre() {
+        let export = ChatExport(format: .html, content: "")
+        // 03:00 on 16 January in UTC is still the 15th in California.
+        let evening = Date(timeIntervalSince1970: 1_800_068_400)
+        let california = TimeZone(identifier: "America/Los_Angeles")!
+        #expect(export.fileName(botName: "Atlas", on: evening, in: california) == "Atlas chat 2027-01-15.html")
+    }
+
     @Test func anExportIsNamedForItsBot() {
         let export = ChatExport(format: .markdown, content: "")
         let day = Date(timeIntervalSince1970: 1_800_000_000)

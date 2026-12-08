@@ -29,8 +29,9 @@ public struct ChatExport: Equatable, Sendable {
     }
 
     /// A file name with the Bot's name and today's date, such as "Atlas chat 2026-12-08.md".
-    public func fileName(botName: String, on date: Date = .now) -> String {
-        let day = date.formatted(.iso8601.year().month().day())
+    public func fileName(botName: String, on date: Date = .now, in timeZone: TimeZone = .current) -> String {
+        // The day where you are: ISO 8601's default is UTC, a day ahead some evenings.
+        let day = date.formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day())
         // A name can't hold the path separators.
         let name = botName.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         return "\(name) chat \(day).\(format.fileExtension)"

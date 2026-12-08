@@ -31,12 +31,22 @@ struct LibraryButton: View {
     }
 }
 
+/// How the Library reads the app model.
+struct LibraryReading {
+    /// Everything, newest first. Costs a pass over every chat, so it's called only when `revision`
+    /// moves, never from `body`.
+    var contents: () -> LibraryContents
+    /// Changes whenever `contents` would; cheap enough for `body`.
+    var revision: () -> Int
+    /// A room file's bytes, from the gateway.
+    var roomFile: @MainActor (LibraryItem) async throws -> Data
+}
+
 /// Every file, image and link from your chats and rooms, newest first: filter by kind and chat,
 /// search by name, open or Quick Look each, and Show in Chat jumps to its message. Built from
 /// what this device holds, and says so when that isn't everything.
 struct LibraryView: View {
-    /// What the Library holds now, read in `body` so it follows the chats as they change.
-    let contents: () -> LibraryContents
+    let reading: LibraryReading
     /// The listed chats and rooms. Items in others, such as a hidden Bot's, aren't shown.
     let contacts: [Contact]
     let showInChat: (LibraryItem) -> Void
@@ -53,9 +63,11 @@ struct LibraryView: View {
     @State private var opening: LibraryItem.ID?
     @State private var openTask: Task<Void, Never>?
     @State private var problem: String?
+    /// What the Library holds, built away from `body` each time the chats change (`rebuild`).
+    @State private var held = LibraryContents()
+    @State private var isBuilt = false
 
     var body: some View {
-        let held = contents()
         let byID = Dictionary(contacts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let listed = held.items.filter { byID[$0.contactID] != nil }
         let shown = listed.filter { item in
@@ -73,7 +85,8 @@ struct LibraryView: View {
                 Section {
                     ForEach(shown) { item in
                         if let contact = byID[item.contactID] {
-                            LibraryRow(item: item, chat: contact, opening: opening == item.id)
+                            LibraryRow(
+                                item: item, chat: contact, opening: opening == item.id, roomFile: reading.roomFile)
                                 .accessibilityActions { actions(for: item) }
                         }
                     }
@@ -92,7 +105,13 @@ struct LibraryView: View {
                     return .handled
                 }
             #endif
-            .overlay { empty(listed: listed, shown: shown) }
+            .overlay {
+                if isBuilt {
+                    empty(listed: listed, shown: shown)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
             .safeAreaInset(edge: .top, spacing: 0) { filters(listed) }
             .safeAreaInset(edge: .bottom, spacing: 0) { problemLine }
             .searchable(text: $query, prompt: Text("Search names and links"))
@@ -113,7 +132,18 @@ struct LibraryView: View {
         #if os(macOS)
             .zoomedFrame(width: 620, height: 600)
         #endif
+        .task(id: reading.revision()) { await rebuild() }
         .onDisappear { openTask?.cancel() }
+    }
+
+    /// Reads the Library again after the chats changed. A reply arriving changes them many times
+    /// a second, so this waits for a pause first; the first read doesn't wait.
+    private func rebuild() async {
+        if isBuilt {
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+        }
+        held = reading.contents()
+        isBuilt = true
     }
 
     // MARK: - Parts
@@ -267,6 +297,12 @@ struct LibraryView: View {
     }
 
     private func localCopy(of item: LibraryItem) async throws -> URL {
+        if item.roomFile != nil {
+            guard let file = MediaLoading.temporaryFile(try await reading.roomFile(item), name: item.title) else {
+                throw GatewayError.invalidResponse
+            }
+            return file
+        }
         switch item.source {
         case .gateway(let path):
             guard let store, let profile = item.profile else { throw GatewayError.disconnected }

@@ -3,13 +3,13 @@ import Foundation
 extension AppModel {
     /// Every file, image and link in the chats and rooms this device holds, newest first. Built
     /// from what's loaded: each Bot Chat's history once attached (the offline cache's last messages
-    /// until then) and each room's log. Chats this device holds only part of are named in
-    /// `partial`, so the Library can say their older items aren't here.
+    /// until then) and each room's log and files. Chats this device holds only part of are named in
+    /// `partial`, so the Library can say their older items aren't here. Each chat is read again
+    /// only from where it grew (`LibraryIndex`); follow `libraryRevision` to know when to call this.
     public func library() -> LibraryContents {
         let contacts = self.contacts.sorted { ($0.lastActive ?? .distantPast) > ($1.lastActive ?? .distantPast) }
         libraryIndex.keep(only: Set(contacts.map(\.id)))
-        var dated: [LibraryItem] = []
-        var undated: [LibraryItem] = []
+        var found: [LibraryItem] = []
         var partial: [Contact.ID] = []
         for contact in contacts {
             let items: [TranscriptItem]
@@ -32,31 +32,93 @@ extension AppModel {
                     guard case .member(let id) = author else { return nil }
                     return room.state.member(id)?.profile
                 }
+                found += roomFiles(in: room, contact: contact, memberName: memberName)
             } else {
                 if contact.kind == .agent || link.isOnline { partial.append(contact.id) }
                 continue
             }
-            for entry in libraryIndex.items(of: contact.id, items: items).reversed() {
+            for entry in libraryIndex.items(of: contact.id, items: items) {
                 let author: MessageHit.Author
                 switch entry.author {
                 case .you: author = .you
                 case .agent: author = .agent
                 case .member(let id): author = .member(memberName(id))
                 }
-                let found = entry.found
-                let item = LibraryItem(
-                    contactID: contact.id, itemID: entry.itemID, author: author, date: entry.date,
-                    kind: found.kind, title: found.title, source: found.source,
-                    profile: found.kind == .link ? nil : profile(entry.author), position: entry.position)
-                if item.date == nil { undated.append(item) } else { dated.append(item) }
+                let thing = entry.found
+                found.append(
+                    LibraryItem(
+                        contactID: contact.id, itemID: entry.itemID, author: author, date: entry.date,
+                        kind: thing.kind, title: thing.title, source: thing.source,
+                        profile: thing.kind == .link ? nil : profile(entry.author), position: entry.position))
             }
         }
-        // Newest message first; one message's items in the order it names them.
-        dated.sort { a, b in
+        // Newest message first, those without a time last (chats in order of last activity); one
+        // message's items in the order it names them.
+        let order = Dictionary(contacts.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        found.sort { a, b in
             if a.date != b.date { return (a.date ?? .distantPast) > (b.date ?? .distantPast) }
-            if a.contactID != b.contactID || a.itemID != b.itemID { return a.itemID > b.itemID }
+            if a.contactID != b.contactID { return order[a.contactID, default: 0] < order[b.contactID, default: 0] }
+            if a.itemID != b.itemID { return a.itemID > b.itemID }
             return a.position < b.position
         }
-        return LibraryContents(items: dated + undated, partial: partial, isOffline: !link.isOnline)
+        return LibraryContents(items: found, partial: partial, isOffline: !link.isOnline)
     }
+
+    /// A number that changes whenever `library()` would: each chat's and room's size and ends, its
+    /// room files, and whether it's loaded whole. Reading it touches no message, so the Library can
+    /// follow it from `body` and rebuild only when it moves.
+    public func libraryRevision() -> Int {
+        var hasher = Hasher()
+        hasher.combine(link.isOnline)
+        for contact in contacts {
+            hasher.combine(contact.id)
+            hasher.combine(contact.name)
+            if let thread = threads[contact.id] {
+                let items = thread.state.items
+                hasher.combine(items.count)
+                hasher.combine(items.first?.id)
+                hasher.combine(items.last?.id)
+                hasher.combine(thread.hasFullHistory)
+            } else if let room = rooms[contact.id] {
+                let items = room.state.items
+                hasher.combine(items.count)
+                hasher.combine(items.first?.id)
+                hasher.combine(items.last?.id)
+                hasher.combine(room.state.files.count)
+            }
+        }
+        return hasher.finalize()
+    }
+
+    /// A room file's bytes, from the room that keeps it (`groups.attachment.download`).
+    public func libraryData(_ item: LibraryItem) async throws -> Data {
+        guard let file = item.roomFile, let room = rooms[item.contactID] else { throw GatewayError.invalidResponse }
+        return try await room.data(of: file)
+    }
+
+    /// The files sent with a room's messages, yours and its members'.
+    private func roomFiles(
+        in room: RoomThread, contact: Contact, memberName: (String) -> String
+    ) -> [LibraryItem] {
+        let files = room.state.files
+        guard !files.isEmpty else { return [] }
+        return room.state.items.flatMap { item -> [LibraryItem] in
+            guard let sent = files[item.id] else { return [] }
+            let author: MessageHit.Author
+            switch item.content {
+            case .member(let id, _): author = .member(memberName(id))
+            default: author = .you
+            }
+            return sent.enumerated().map { index, file in
+                LibraryItem(
+                    contactID: contact.id, itemID: item.id, author: author, date: item.date,
+                    kind: file.kind == .image ? .image : .file, title: file.name, source: .gateway(file.name),
+                    profile: nil, roomFile: file,
+                    // After whatever the message's words name, so the two never share an ID.
+                    position: Self.roomFilePosition + index)
+            }
+        }
+    }
+
+    private static let roomFilePosition = 1_000
 }

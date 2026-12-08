@@ -8,10 +8,12 @@ struct LibraryRow: View {
     let chat: Contact
     /// Its copy is coming down to open.
     var opening = false
+    /// A room file's bytes, for its picture.
+    var roomFile: (@MainActor (LibraryItem) async throws -> Data)?
 
     var body: some View {
         HStack(spacing: 12) {
-            LibraryThumbnail(item: item)
+            LibraryThumbnail(item: item, roomFile: roomFile)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .scaledFont(size: 14, weight: .medium)
@@ -65,6 +67,7 @@ struct LibraryRow: View {
 /// A small picture of an image, or an icon for what a file or link is.
 struct LibraryThumbnail: View {
     let item: LibraryItem
+    var roomFile: (@MainActor (LibraryItem) async throws -> Data)?
 
     @Environment(\.media) private var store
     @State private var image: Image?
@@ -105,7 +108,13 @@ struct LibraryThumbnail: View {
     /// A picture's small copy, when it can be read; the icon stays otherwise, offline included.
     private func load() async {
         guard item.kind == .image, image == nil else { return }
-        guard let data = try? await MediaLoading.data(item.source, store: store, profile: item.profile) else { return }
+        let data: Data?
+        if item.roomFile != nil {
+            data = try? await roomFile?(item)
+        } else {
+            data = try? await MediaLoading.data(item.source, store: store, profile: item.profile)
+        }
+        guard let data else { return }
         image = await MediaLoading.image(data, maxPixels: 160)
     }
 }

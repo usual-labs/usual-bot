@@ -20,12 +20,39 @@ public struct LibraryItem: Identifiable, Equatable, Sendable {
     /// Whose files a gateway path names: the chat's Bot, or a room reply's author. `nil` for a link,
     /// or a file whose owner isn't known here.
     public let profile: String?
+    /// A file sent with a room message, kept by the room and read with `groups.attachment.download`
+    /// (`AppModel.libraryData`). `source` then holds only its name.
+    public let roomFile: RoomFile?
     /// Its place among the items found in the same message, so two in one message differ.
     let position: Int
+    /// Its name and address folded, for search: computed once, not on every keystroke.
+    private let folded: String
+
+    init(
+        contactID: Contact.ID, itemID: Int, author: MessageHit.Author, date: Date?, kind: Kind, title: String,
+        source: MediaSource, profile: String?, roomFile: RoomFile? = nil, position: Int
+    ) {
+        self.contactID = contactID
+        self.itemID = itemID
+        self.author = author
+        self.date = date
+        self.kind = kind
+        self.title = title
+        self.source = source
+        self.profile = profile
+        self.roomFile = roomFile
+        self.position = position
+        let address =
+            switch source {
+            case .gateway(let path): roomFile == nil ? path : ""
+            case .web(let url): url.absoluteString
+            }
+        folded = MessageSearch.fold(title + " " + address)
+    }
 
     public var id: String { "\(contactID)#\(itemID)#\(position)" }
 
-    /// The link's address, or the file's path on the gateway.
+    /// The link's address, or the file's path on the gateway; a room file's name.
     public var address: String {
         switch source {
         case .gateway(let path): path
@@ -43,8 +70,7 @@ public struct LibraryItem: Identifiable, Equatable, Sendable {
     public func matches(_ query: String) -> Bool {
         let words = MessageSearch.fold(query).split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return true }
-        let haystack = MessageSearch.fold(title + " " + address)
-        return words.allSatisfy { haystack.contains($0) }
+        return words.allSatisfy { folded.contains($0) }
     }
 }
 
@@ -147,9 +173,7 @@ enum LibraryScan {
         var rest = text.replacing(markdown) { _ in " " }
         // Inline code isn't a link.
         rest = rest.replacing(/`[^`\n]*`/) { _ in " " }
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else {
-            return found
-        }
+        guard let detector else { return found }
         let range = NSRange(rest.startIndex..., in: rest)
         for result in detector.matches(in: rest, range: range) {
             guard let url = result.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { continue }
@@ -159,7 +183,15 @@ enum LibraryScan {
     }
 }
 
-/// Each chat's Library items, read again only when its transcript changes.
+extension LibraryScan {
+    /// One for every message: making one compiles its patterns, far slower than a match. Matching
+    /// only reads it, from any thread.
+    nonisolated(unsafe) static let detector = try? NSDataDetector(
+        types: NSTextCheckingResult.CheckingType.link.rawValue)
+}
+
+/// Each chat's Library items. A transcript that grew is read only from its last message on (which
+/// is read again, in case it was replaced); any other change reads it all again.
 @MainActor
 final class LibraryIndex {
     struct Entry {
@@ -181,9 +213,19 @@ final class LibraryIndex {
     /// `id`'s items, oldest first: from your messages and the Bots' replies, not tool steps.
     func items(of id: Contact.ID, items: [TranscriptItem]) -> [Entry] {
         let signature = Signature(count: items.count, first: items.first?.id, last: items.last?.id)
-        if let entry = entries[id], entry.signature == signature { return entry.items }
         var found: [Entry] = []
-        for item in items {
+        var start = items.startIndex
+        if let entry = entries[id] {
+            if entry.signature == signature { return entry.items }
+            // Grown at the end: the old messages are where they were, the old last one included.
+            if entry.signature.first == signature.first, let last = entry.signature.last,
+                entry.signature.count < items.count, items[entry.signature.count - 1].id == last
+            {
+                start = entry.signature.count - 1
+                found = entry.items.filter { $0.itemID != last }
+            }
+        }
+        for item in items[start...] {
             let author: MessageIndex.Author
             let text: String
             switch item.content {

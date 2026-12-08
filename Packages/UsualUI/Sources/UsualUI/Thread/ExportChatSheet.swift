@@ -37,12 +37,13 @@ struct ExportChatSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @AppStorage("exportFormat") private var format = ChatExportFormat.markdown
-    /// On unless you turn it off: a chat can hold keys pasted into it.
-    @AppStorage("exportHidesSecrets") private var hidesSecrets = true
+    /// On for every export, unless you turn it off for this one: a chat can hold keys pasted into it.
+    @State private var hidesSecrets = true
     @State private var exporting = false
     @State private var problem: String?
-    /// What Hermes rendered, waiting to be saved or shared.
-    @State private var done: (export: ChatExport, file: URL)?
+    /// What Hermes rendered, waiting to be saved or shared. Only iPhone writes it to a file, for
+    /// the share sheet; the Mac's save panel writes it from memory.
+    @State private var done: (export: ChatExport, name: String, file: URL?)?
     #if os(macOS)
         @State private var saving = false
     #endif
@@ -60,13 +61,20 @@ struct ExportChatSheet: View {
         #if os(macOS)
             .fileExporter(
                 isPresented: $saving, item: done.map { Data($0.export.content.utf8) },
-                contentTypes: [contentType], defaultFilename: done?.file.lastPathComponent
+                contentTypes: [contentType], defaultFilename: done?.name
             ) { result in
                 if case .success = result { dismiss() }
             }
             .zoomedFrame(width: 440, height: 380)
         #endif
         .onChange(of: format) { problem = nil }
+        // The copy holds the whole chat, maybe with its secrets: it goes with the sheet.
+        .onDisappear { removeCopy() }
+    }
+
+    private func removeCopy() {
+        guard let folder = done?.file?.deletingLastPathComponent() else { return }
+        try? FileManager.default.removeItem(at: folder)
     }
 
     /// Cancel until the file is made; then only Done.
@@ -108,14 +116,16 @@ struct ExportChatSheet: View {
         }
     }
 
-    @ViewBuilder private func ready(_ done: (export: ChatExport, file: URL)) -> some View {
+    @ViewBuilder private func ready(_ done: (export: ChatExport, name: String, file: URL?)) -> some View {
         Section {
-            LabeledContent("File", value: done.file.lastPathComponent)
+            LabeledContent("File", value: done.name)
             #if os(macOS)
                 Button("Save…") { saving = true }
             #else
-                ShareLink(item: done.file) {
-                    Label("Share or Save to Files", systemImage: "square.and.arrow.up")
+                if let file = done.file {
+                    ShareLink(item: file) {
+                        Label("Share or Save to Files", systemImage: "square.and.arrow.up")
+                    }
                 }
             #endif
         } footer: {
@@ -160,13 +170,22 @@ struct ExportChatSheet: View {
             do {
                 let export = try await thread.export(format, hidingSecrets: hidesSecrets)
                 let name = export.fileName(botName: contact.name)
-                guard let file = MediaLoading.temporaryFile(Data(export.content.utf8), name: name) else {
-                    problem = String(localized: "Couldn't write the file on this device.")
-                    return
-                }
-                done = (export, file)
                 #if os(macOS)
+                    done = (export, name, nil)
                     saving = true
+                #else
+                    // A folder of its own, removed with the sheet.
+                    let folder = FileManager.default.temporaryDirectory.appending(
+                        path: "UsualBot-export-\(UUID().uuidString)", directoryHint: .isDirectory)
+                    let file = folder.appending(path: name)
+                    do {
+                        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                        try Data(export.content.utf8).write(to: file, options: .completeFileProtection)
+                    } catch {
+                        problem = String(localized: "Couldn't write the file on this device.")
+                        return
+                    }
+                    done = (export, name, file)
                 #endif
                 AccessibilityNotification.Announcement(String(localized: "Chat exported")).post()
             } catch {
