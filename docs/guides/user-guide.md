@@ -1071,8 +1071,9 @@ you’re doing.
   answer opens it beside its chat in the main window.
 - To ask about what's on screen, click the viewfinder at the start of the message box:
   - **<App> Window** (⌥⌘1) adds a picture of the window you were in when you opened the panel. The
-    panel isn't in it.
-  - **Pick an Area** (⌥⌘2) lets you drag a rectangle anywhere on screen. Esc cancels.
+    panel isn't in it. Opened from Usual Bot's own window, it means the app you used before.
+  - **Pick an Area** (⌥⌘2) lets you drag a rectangle anywhere on screen. Esc, a click or switching
+    apps cancels.
   - **Selected Text** (⌥⌘3) adds the text selected in that app, quoted above your question.
 
   Each shows as a chip above the box; click it to look at it or remove it. Nothing is taken until
@@ -1080,7 +1081,9 @@ you’re doing.
   attachment and aren't saved anywhere else. The first picture asks for Screen Recording and the
   first text for Accessibility; the panel says why first, and if you said no, where to turn it on in
   System Settings › Privacy & Security. After turning on Screen Recording, macOS may ask you to
-  reopen Usual Bot. A picture goes only when the chat is open and its Bot isn't replying, and to a
+  reopen Usual Bot, and from macOS 15 it asks again about once a month whether Usual Bot may keep
+  recording the screen. If the chat is still opening, the message waits and sends once it's open.
+  A picture goes only when its Bot isn't replying, and to a
   room only on a gateway whose rooms take files; otherwise it stays in the box and the panel says
   why. On iPhone, share a screenshot or selected text to Usual Bot from the share sheet instead.
 - If the answer fails, the panel shows the same card as the chat, with its one button.

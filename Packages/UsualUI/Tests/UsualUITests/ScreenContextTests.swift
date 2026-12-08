@@ -91,6 +91,17 @@ struct ScreenContextTests {
         if case .problem? = screen.status {} else { Issue.record("No note about the limit") }
     }
 
+    @Test func theFrontAppIsReadAsThePanelOpens() {
+        let grabber = FakeGrabber(access: .granted)
+        let screen = ScreenContext(grabber: grabber)
+        #expect(screen.frontAppName == nil)
+        screen.panelOpening()
+        #expect(screen.frontAppName == "Notes")
+        grabber.front = "Mail"
+        screen.panelOpening()
+        #expect(screen.frontAppName == "Mail")
+    }
+
     @Test func shortcutsFollowTheMenu() {
         #expect(ScreenGrab.forKey("1") == .frontWindow)
         #expect(ScreenGrab.forKey("2") == .area)
@@ -113,9 +124,10 @@ private final class FakeGrabber: ScreenGrabber {
         self.allows = allows
     }
 
-    var frontAppName: String? { "Notes" }
+    var front = "Notes"
+    private(set) var frontAppName: String?
 
-    func noteFrontApp() {}
+    func noteFrontApp() { frontAppName = front }
 
     func access(_ permission: ScreenPermission) -> ScreenAccess { current }
 

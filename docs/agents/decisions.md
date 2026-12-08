@@ -1736,10 +1736,18 @@ read at Hermes `2bd378ed1b`.
 
 ## The screen in the ⌥Space panel (Mac)
 
-- **Only when you ask, and shown before it goes.** The viewfinder button at the start of the panel's box (⌥⌘1–3) adds a picture of
-  the window that was in front when the panel opened, a picture of an area you drag out (Esc
-  cancels), or the text selected in the front app. Each lands as a chip above the box; clicking it
-  shows it in the panel with Remove. Nothing is taken on its own, and nothing goes until Send.
+- **Only when you ask, and shown before it goes.** The viewfinder button at the start of the
+  panel's box (⌥⌘1–3) adds a picture of the window that was in front when the panel opened, a
+  picture of an area you drag out (Esc, a plain click or switching apps cancels), or the text
+  selected in the front app. Each lands as a chip above the box; clicking it shows it in the panel
+  with Remove. Nothing is taken on its own, and nothing goes until Send.
+- **The front app is never Usual Bot.** Opened over Usual Bot's own window, or by a `usualbot://`
+  link that brought it forward, the panel means the last other app to come forward
+  (`didActivateApplicationNotification`). Its name lives on `ScreenContext`, set as the panel
+  opens, so the menu redraws when it changes.
+- **macOS asks again.** From macOS 15, the system re-confirms Screen Recording for apps that capture
+  outside its own picker, about once a month ("… is requesting to bypass the system private window
+  picker"). That's macOS's prompt, not ours; the app only says it may happen.
 - **Pictures through ScreenCaptureKit, text through Accessibility.** Both work in the App Sandbox
   once the user allows them in System Settings; neither needs an entitlement, an `Info.plist` key or
   a capability in the developer portal. The panel says why before macOS first asks, and how to turn
@@ -1747,16 +1755,19 @@ read at Hermes `2bd378ed1b`.
   `UserDefaults`): it only says yes or no. Selected text is read from the focused element
   (`kAXSelectedTextAttribute`); nothing is typed into the other app and its clipboard is left alone,
   so an app that doesn't expose its selection (some Electron and canvas apps) gets the "nothing is
-  selected" line rather than a ⌘C.
+  selected" line rather than a ⌘C. Each read times out after a second
+  (`AXUIElementSetMessagingTimeout`), not macOS's six, since it runs on the main thread.
 - **The window, not the screen.** The front window is captured on its own
   (`desktopIndependentWindow`), so the panel and anything over it aren't in it; an area leaves out
   all of Usual Bot's windows. Pictures are PNG, at most 2560 px on the longest side, held in memory
   and sent like any attachment, to the user's own gateway only. No file is written.
 - **Selected text goes in the message,** quoted under "Selected in <app>:" above what you wrote, so
   the Bot reads it with the question and it shows in the chat as text. Cut at 20,000 characters.
-- **Pictures don't wait.** Text from the panel still waits for a chat that's opening and, to a Bot,
-  offline; pictures go only when the chat is ready and between replies (`canSendAttachments`; rooms
-  need `takesFiles`), or stay in the box with why. The panel is for one message and its answer.
+- **Pictures wait only for the chat to open.** As text does, a message with pictures (or long
+  pastes) waits for a chat still opening, the usual first send after launch, and stays in the box
+  until it's up. Offline or behind a running reply they don't wait: they go only between replies
+  (`canSendAttachments`; rooms need `takesFiles`), or stay in the box with why. The panel is for one
+  message and its answer.
 - **Not in the main window's + menu.** There the front window is Usual Bot itself, and a picture of
   an area already comes in by paste or drop after macOS's own ⇧⌘4.
 - **Not on iPhone:** iOS doesn't let an app see other apps. The share extension already takes a

@@ -71,7 +71,7 @@
         /// Asks to unlock first while Settings › Privacy's lock is closed, and opens once you're in.
         func show() {
             // Before the panel (or the unlock prompt) is in front, so it's the window you were in.
-            screen.grabber.noteFrontApp()
+            screen.panelOpening()
             let lock = model.lock
             lock.refresh()
             guard lock.isLocked else { return reveal() }

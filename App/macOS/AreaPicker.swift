@@ -1,10 +1,13 @@
 #if os(macOS)
     import AppKit
 
-    /// Drag out a rectangle anywhere on screen; Esc cancels. A dimmed window over each screen,
-    /// above everything, that takes the keyboard without bringing Usual Bot forward.
+    /// Drag out a rectangle anywhere on screen; Esc, a plain click or switching apps cancels. A
+    /// dimmed window over each screen, above everything, that takes the keyboard without bringing
+    /// Usual Bot forward.
     @MainActor final class AreaPicker {
         private var windows: [PickerWindow] = []
+        /// Another app coming forward (⌘Tab) takes the keyboard, so Esc would no longer reach here.
+        private var activations: NSObjectProtocol?
         private var continuation: CheckedContinuation<CGRect?, Never>?
         private static var current: AreaPicker?
 
@@ -33,10 +36,19 @@
                 return
             }
             start.makeKey()
+            let own = ProcessInfo.processInfo.processIdentifier
+            activations = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+            ) { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                guard app?.processIdentifier != own else { return }
+                MainActor.assumeIsolated { self?.finish(nil) }
+            }
             NSAccessibility.post(
                 element: start, notification: .announcementRequested,
                 userInfo: [
-                    .announcement: String(localized: "Drag to pick an area of the screen. Escape cancels."),
+                    .announcement: String(
+                        localized: "Drag to pick an area of the screen. Escape or a click cancels."),
                     .priority: NSAccessibilityPriorityLevel.high.rawValue,
                 ])
         }
@@ -45,6 +57,8 @@
         private func finish(_ rect: NSRect?) {
             guard let continuation else { return }
             self.continuation = nil
+            if let activations { NSWorkspace.shared.notificationCenter.removeObserver(activations) }
+            activations = nil
             for window in windows { window.orderOut(nil) }
             windows = []
             Self.current = nil
@@ -93,7 +107,7 @@
             super.init(frame: .zero)
             setAccessibilityElement(true)
             setAccessibilityRole(.group)
-            setAccessibilityLabel(String(localized: "Pick an area of the screen. Escape cancels."))
+            setAccessibilityLabel(String(localized: "Pick an area of the screen. Escape or a click cancels."))
         }
 
         @available(*, unavailable)
@@ -125,11 +139,9 @@
 
         override func mouseUp(with event: NSEvent) {
             current = convert(event.locationInWindow, from: nil)
-            // A click rather than a drag: keep picking.
+            // A click rather than a drag cancels, like Esc.
             guard let selection, selection.width >= 4, selection.height >= 4, let window else {
-                start = nil
-                current = nil
-                needsDisplay = true
+                done(nil)
                 return
             }
             done(window.convertToScreen(convert(selection, to: nil)))
@@ -160,7 +172,7 @@
         }
 
         private func drawHint() {
-            let hint = String(localized: "Drag to pick an area. Esc cancels.") as NSString
+            let hint = String(localized: "Drag to pick an area. Esc or a click cancels.") as NSString
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor.white,
             ]

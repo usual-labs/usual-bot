@@ -17,13 +17,40 @@
 
         private var frontApp: NSRunningApplication?
         private var frontWindowID: CGWindowID?
+        /// The last app other than Usual Bot to come forward: what the panel means by "front" when
+        /// it opens over Usual Bot's own window, or from a `usualbot://` link that brought it forward.
+        private var lastOtherApp: NSRunningApplication?
+        private var activations: NSObjectProtocol?
 
         var frontAppName: String? { frontApp?.localizedName }
 
+        init() {
+            lastOtherApp = Self.other(NSWorkspace.shared.frontmostApplication)
+            activations = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+            ) { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                let pid = app?.processIdentifier
+                MainActor.assumeIsolated {
+                    guard let self, let pid else { return }
+                    if let other = Self.other(NSRunningApplication(processIdentifier: pid)) {
+                        self.lastOtherApp = other
+                    }
+                }
+            }
+        }
+
         func noteFrontApp() {
-            let app = NSWorkspace.shared.frontmostApplication
+            let front = NSWorkspace.shared.frontmostApplication
+            let app = Self.other(front) ?? lastOtherApp.flatMap { $0.isTerminated ? nil : $0 }
             frontApp = app
             frontWindowID = app.flatMap { Self.frontWindow(of: $0.processIdentifier) }
+        }
+
+        /// `app`, unless it's Usual Bot itself.
+        private static func other(_ app: NSRunningApplication?) -> NSRunningApplication? {
+            guard let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
+            return app
         }
 
         /// The app's frontmost normal window. Window numbers and owners don't need Screen Recording.
@@ -126,18 +153,20 @@
                     localized:
                         "Nothing is selected in \(name), or \(name) doesn't share its selection. Select some text there, or add a picture instead."
                 ))
+            // These run on the main thread: a busy app gets a second, not macOS's default six.
+            let element = AXUIElementCreateApplication(app.processIdentifier)
+            AXUIElementSetMessagingTimeout(element, 1)
             var focused: CFTypeRef?
             guard
-                AXUIElementCopyAttributeValue(
-                    AXUIElementCreateApplication(app.processIdentifier), kAXFocusedUIElementAttribute as CFString,
-                    &focused) == .success,
+                AXUIElementCopyAttributeValue(element, kAXFocusedUIElementAttribute as CFString, &focused)
+                    == .success,
                 let focused, CFGetTypeID(focused) == AXUIElementGetTypeID()
             else { throw nothing }
+            let field = unsafeDowncast(focused, to: AXUIElement.self)
+            AXUIElementSetMessagingTimeout(field, 1)
             var selected: CFTypeRef?
             guard
-                AXUIElementCopyAttributeValue(
-                    unsafeDowncast(focused, to: AXUIElement.self), kAXSelectedTextAttribute as CFString, &selected)
-                    == .success,
+                AXUIElementCopyAttributeValue(field, kAXSelectedTextAttribute as CFString, &selected) == .success,
                 let text = selected as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else { throw nothing }
             return text

@@ -109,7 +109,15 @@ public struct ScreenGrabFailure: LocalizedError, Sendable {
         self.grabber = grabber
     }
 
-    public var frontAppName: String? { grabber.frontAppName }
+    /// The app that was in front when the panel last opened, kept here so the menu redraws when
+    /// it changes: the grabber isn't observed.
+    public private(set) var frontAppName: String?
+
+    /// As the panel opens, before it's in front.
+    public func panelOpening() {
+        grabber.noteFrontApp()
+        frontAppName = grabber.frontAppName
+    }
 
     public func add(_ grab: ScreenGrab) async {
         guard status != .grabbing else { return }
