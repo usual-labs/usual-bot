@@ -36,6 +36,9 @@ private struct AnsweredApprovalRow: View {
                 if let asker = answer.asker {
                     Text(asker).foregroundStyle(Theme.secondaryInk).lineLimit(1)
                 }
+                if let label = answer.subjectLabel {
+                    Text(label).foregroundStyle(Theme.secondaryInk).lineLimit(1)
+                }
                 Text(verbatim: answer.command)
                     .scaledFont(size: 12.5, design: .monospaced)
                     .foregroundStyle(Theme.ink)

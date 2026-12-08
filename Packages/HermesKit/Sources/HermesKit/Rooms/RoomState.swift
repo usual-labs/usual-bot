@@ -340,7 +340,7 @@ public struct RoomState: Equatable, Sendable {
     }
 
     private mutating func fold(_ answer: AnsweredApproval, at date: Date) {
-        if let index = items.approvalsLineInTurn, case .approvals(let answers) = items[index].content {
+        if let index = items.approvalsLineInTurn(), case .approvals(let answers) = items[index].content {
             items[index].content = .approvals(answers + [answer])
         } else {
             append(.approvals([answer]), at: date)

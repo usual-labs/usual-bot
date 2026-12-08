@@ -429,7 +429,9 @@ public struct ThreadState: Equatable, Sendable, Codable {
     /// Adds an answer to this turn's approvals line (`AnsweredApproval`), or starts one.
     mutating func addAnswered(_ answer: AnsweredApproval) {
         sealDraft()
-        if let index = items.approvalsLineInTurn, case .approvals(let answers) = items[index].content {
+        if let index = items.approvalsLineInTurn(from: isRunning ? turnStart : 0),
+            case .approvals(let answers) = items[index].content
+        {
             items[index].content = .approvals(answers + [answer])
         } else {
             append(.approvals([answer]))

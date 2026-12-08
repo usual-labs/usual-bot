@@ -125,7 +125,12 @@ private struct AllowedSections: View {
     }
 
     @ViewBuilder private var rules: some View {
-        if list.rules.isEmpty {
+        if list.isOldFormat {
+            Text(
+                "\(agentName) has rules saved in an older form the app can't read. Hermes still uses them. See command_allowlist in \(agentName)'s config.yaml on the gateway."
+            )
+            .foregroundStyle(.secondary)
+        } else if list.rules.isEmpty {
             Text("None. Choosing Always allow on a card adds a rule here.").foregroundStyle(.secondary)
         }
         ForEach(list.rules) { rule in

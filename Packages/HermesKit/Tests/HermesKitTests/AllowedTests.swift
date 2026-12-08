@@ -41,6 +41,30 @@ struct AllowedTests {
         #expect(lines.last?.content == .approvals([AnsweredApproval(command: "npm test", choice: .deny)]))
     }
 
+    @Test func foldersAndSitesAreNotCountedAsCommands() {
+        let answers = [
+            AnsweredApproval(command: "npm test", choice: .once),
+            AnsweredApproval(command: "~/Projects/site", choice: .once, subject: .folder),
+            AnsweredApproval(command: "rm -rf /", choice: .deny),
+        ]
+        #expect(AnsweredApproval.summary(of: answers) == "Allowed 2 · Denied 1")
+        #expect(answers[1].subjectLabel == "Folder")
+        #expect(answers[0].subjectLabel == nil)
+    }
+
+    @Test func anAnswerInATurnFromElsewhereDoesntJoinTheTurnBefore() {
+        var state = ThreadState()
+        state.sendLocally("One")
+        state.addAnswered(AnsweredApproval(command: "npm test", choice: .once))
+        state.endTurnLocally()
+        // A turn another device started, with nothing here that starts it yet.
+        state.beginTurn()
+        state.addAnswered(AnsweredApproval(command: "npm run build", choice: .deny))
+        let lines = state.items.filter { if case .approvals = $0.content { true } else { false } }
+        #expect(lines.count == 2)
+        #expect(lines.last?.content == .approvals([AnsweredApproval(command: "npm run build", choice: .deny)]))
+    }
+
     @Test func summarySaysOnlyWhatHappened() {
         let deny = AnsweredApproval(command: "a", choice: .deny)
         let once = AnsweredApproval(command: "b", choice: .once)
@@ -58,8 +82,22 @@ struct AllowedTests {
     @Test func aListThatIsntAllStringsReadsAsNone() {
         #expect(AlwaysAllowList.patterns(in: ["command_allowlist": ["rm", "podman *"]]) == ["rm", "podman *"])
         #expect(AlwaysAllowList.patterns(in: ["command_allowlist": ["rm", 3]]) == [])
-        #expect(AlwaysAllowList.patterns(in: ["command_allowlist": "[rm]"]) == [])
         #expect(AlwaysAllowList.patterns(in: [:]) == [])
+    }
+
+    @Test func theOldOneStringFormIsShownAsSuchAndNeverWritten() async {
+        // Hermes still honours this form, so it mustn't read as "None".
+        #expect(AlwaysAllowList.patterns(in: ["command_allowlist": "[rm]"]) == nil)
+        let http = ScriptedHTTP { request in
+            request.httpMethod == "PUT" ? (200, "{}") : (200, #"{"command_allowlist":"[rm, podman *]"}"#)
+        }
+        let list = rules(http)
+        await list.refresh()
+        #expect(list.phase == .ready)
+        #expect(list.isOldFormat)
+        #expect(list.rules.isEmpty)
+        #expect(await !list.remove(AlwaysAllowList.Rule(pattern: "rm")))
+        #expect(!http.requests.contains { $0.httpMethod == "PUT" })
     }
 
     @Test func removeSendsBackTheFreshListWithoutTheRule() async throws {

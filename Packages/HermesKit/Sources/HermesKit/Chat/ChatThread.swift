@@ -1108,7 +1108,8 @@ public final class ChatThread {
         // The demo has no gateway; its cards answer all the same.
         guard channel != nil || isDemo else { return nil }
         approvals.remove(at: index)
-        state.addAnswered(AnsweredApproval(command: approval.shortCommand, choice: choice))
+        state.addAnswered(
+            AnsweredApproval(command: approval.shortCommand, choice: choice, subject: .init(approval.kind)))
         if choice == .session, !allowedInChat.contains(approval.shortCommand) {
             allowedInChat.append(approval.shortCommand)
             hidesAllowedLine = false

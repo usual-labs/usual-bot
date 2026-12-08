@@ -436,7 +436,8 @@ public final class RoomThread {
         approvals.removeAll { $0.id == approval.id }
         state.addAnswered(
             AnsweredApproval(
-                command: approval.prompt.shortCommand, choice: choice, asker: state.name(approval.memberID)))
+                command: approval.prompt.shortCommand, choice: choice, asker: state.name(approval.memberID),
+                subject: .init(approval.prompt.kind)))
         guard let channel else { return }
         Task {
             do {

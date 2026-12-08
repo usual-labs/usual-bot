@@ -1202,15 +1202,23 @@ read at Hermes `2bd378ed1b`.
   and no `config.set` key writes the list. They're per profile, so per Bot, with no gateway-wide
   list and no Settings entry. Hermes re-reads the file on every approval check
   (`_sync_permanent_from_disk`), so a removal holds at once without a restart. A removal reads the
-  list again and sends it back without the one rule, so it can only narrow; a rule Hermes saved in
-  between stays, and one already gone writes nothing. The GET returns the whole config file, which
+  list again and sends it back without the one rule, so it narrows relative to that read; one
+  already gone writes nothing. It isn't atomic: Hermes's `PUT` takes the whole list
+  (`ConfigUpdate.unset` takes only `personalities` entries) and returns no revision or ETag, so a
+  change made elsewhere between the read and the write is lost. A rule removed there comes back,
+  which widens; an Always allow saved there is dropped. The window is one round trip. A list
+  saved as one string by an older `config set` is still honoured by Hermes, which parses it as
+  YAML (`_read_permanent_allowlist`); the app doesn't, so it says the rules are in an older form,
+  points to `config.yaml`, and never writes over it. The GET returns the whole config file, which
   can hold more than the list; only `command_allowlist` is kept. This narrows "agent configuration
   stays in the official app" for one action, taking an allow away, as the developer asked; adding
   rules stays out. Not run against a real gateway: the route's auth on the Webapp, a managed config
   (409) and whether `save_config` keeps the file's comments are unverified.
 - **Answered approvals fold into one line per turn** (`TranscriptItem.Content.approvals`, built by
   `addAnswered`), not a notice each: a new answer joins the approvals line since the turn began,
-  even with steps between. Rooms keep the answer in their rebuild log, so renames don't lose it.
+  even with steps between. While a reply runs, only a line at or after `turnStart` counts: a turn
+  started on another device may have no item here that starts it yet. Each answer keeps whether
+  it was a command, folder or site; with any of the last two the line gives bare counts. Rooms keep the answer in their rebuild log, so renames don't lose it.
 - **No Deny with a reason.** The contract documents `ApprovalResult.reason` for folder and site
   cards, but Hermes drops it: the dashboard's `on_result` (`tui_gateway/server.py`) and
   `approval.respond` (`methods_prompt.py`) resolve with the choice alone, the canonical
