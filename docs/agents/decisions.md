@@ -536,7 +536,7 @@ read at Hermes `2bd378ed1b`.
   limit fails the receive and drops the link. Uploads and downloads get a chat upload's time
   (30 s plus 1 s per 100 KB). Each file keeps its `upload_id` until its message goes, so sending
   again files over the first try: every new ID is a copy the gateway keeps, unattached, for an
-  hour against the room's 100 MB. Source finding; not run against a gateway. The ⌥Space panel stays text only, as it is for chats.
+  hour against the room's 100 MB. Source finding; not run against a gateway. The ⌥Space panel sends files only as pictures from the screen (below).
 - **What a reply answers is inferred.** Hermes logs no reply-to: a member's message carries its
   `discussion_event_id` and `round_index`. A first-round reply answers the discussion's message; a
   later round answers the newest reply of the round before that @mentioned the member (what put it
@@ -1658,6 +1658,36 @@ read at Hermes `2bd378ed1b`.
 - **The extension copies files, never reads them into memory** while you pick, and the app converts
   photos to JPEG when it sends or puts them in the message box.
 
+## The screen in the ⌥Space panel (Mac)
+
+- **Only when you ask, and shown before it goes.** The viewfinder button at the start of the panel's box (⌥⌘1–3) adds a picture of
+  the window that was in front when the panel opened, a picture of an area you drag out (Esc
+  cancels), or the text selected in the front app. Each lands as a chip above the box; clicking it
+  shows it in the panel with Remove. Nothing is taken on its own, and nothing goes until Send.
+- **Pictures through ScreenCaptureKit, text through Accessibility.** Both work in the App Sandbox
+  once the user allows them in System Settings; neither needs an entitlement, an `Info.plist` key or
+  a capability in the developer portal. The panel says why before macOS first asks, and how to turn
+  it on after a refusal. Whether macOS has asked is ours to remember (`screenContext.asked…` in
+  `UserDefaults`): it only says yes or no. Selected text is read from the focused element
+  (`kAXSelectedTextAttribute`); nothing is typed into the other app and its clipboard is left alone,
+  so an app that doesn't expose its selection (some Electron and canvas apps) gets the "nothing is
+  selected" line rather than a ⌘C.
+- **The window, not the screen.** The front window is captured on its own
+  (`desktopIndependentWindow`), so the panel and anything over it aren't in it; an area leaves out
+  all of Usual Bot's windows. Pictures are PNG, at most 2560 px on the longest side, held in memory
+  and sent like any attachment, to the user's own gateway only. No file is written.
+- **Selected text goes in the message,** quoted under "Selected in <app>:" above what you wrote, so
+  the Bot reads it with the question and it shows in the chat as text. Cut at 20,000 characters.
+- **Pictures don't wait.** Text from the panel still waits for a chat that's opening and, to a Bot,
+  offline; pictures go only when the chat is ready and between replies (`canSendAttachments`; rooms
+  need `takesFiles`), or stay in the box with why. The panel is for one message and its answer.
+- **Not in the main window's + menu.** There the front window is Usual Bot itself, and a picture of
+  an area already comes in by paste or drop after macOS's own ⇧⌘4.
+- **Not on iPhone:** iOS doesn't let an app see other apps. The share extension already takes a
+  screenshot or selected text from any app's share sheet (Sharing from other apps, above).
+- **In the demo** the menu shows and a grab gives a made-up Safari window or selection
+  (`DemoScreenGrabber`); no permission is asked.
+
 ## Siri, Shortcuts and links
 
 - **One model for the window and every intent.** The App Intents live in the app target
@@ -1902,6 +1932,14 @@ read at Hermes `2bd378ed1b`.
   cover window over sheets, the keyboard and VoiceOver on iPhone; whether the Mac's
   LocalAuthentication prompt shows while another app is in front (the ⌥Space panel asks then); and
   an `NSHostingView` added over a SwiftUI sheet's content view on the Mac.
+
+- The ⌥Space panel's screen grabs were written without building or running anything (the batch's
+  rule). Unchecked: the Accessibility read in the sandboxed, TestFlight-signed app (Mac App Store
+  apps such as window managers do it, but App Review may ask why); that SwiftUI doesn't also fire a
+  closed menu's ⌥⌘1–3 (the panel answers them first in `performKeyEquivalent`); the area picker's
+  coordinates on a second screen above or left of the main one; and whether the panel survives
+  macOS's Screen Recording alert taking the keyboard (it likely closes; the chips and the "turn it
+  on" line wait for the next open).
 
 - Approval cards (the Mac default, Return, 1 and 2, the “Allowed in this chat” line, folder and site
   cards), What You've Allowed and the answered-approvals line were written from source and the

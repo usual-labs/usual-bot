@@ -95,7 +95,13 @@ struct UsualBotApp: App {
                 PanelBench.startIfAsked(model: model)
                 ReplyBench.startIfAsked(model: model)
             #endif
-            let quickPanel = QuickPanelController(model: model)
+            #if DEBUG
+                // The demo has no screen to take from: a made-up window and selection stand in.
+                let grabber: any ScreenGrabber = demo ? DemoScreenGrabber() : MacScreenGrabber()
+            #else
+                let grabber: any ScreenGrabber = MacScreenGrabber()
+            #endif
+            let quickPanel = QuickPanelController(model: model, grabber: grabber)
             _quickPanel = State(initialValue: quickPanel)
             let menuBarItem = MenuBarItem(controller: quickPanel, model: model)
             _menuBarItem = State(initialValue: menuBarItem)

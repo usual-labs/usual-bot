@@ -21,6 +21,11 @@
         let keyboardShortcut = QuickMessageShortcut()
         /// Hold a key to talk to a Bot from anywhere; off until chosen in Settings.
         let pushToTalk: PushToTalkKey
+        /// What you add from the screen in the panel; kept while it's closed, like what you typed.
+        let screen: ScreenContext
+        /// While you drag out an area the panel is out of sight but still open.
+        @ObservationIgnored private var holds = 0
+        @ObservationIgnored private var isOpen = false
         /// The shortcut macOS accepted, as the menu bar shows it.
         var shortcut: String? { keyboardShortcut.label }
 
@@ -31,10 +36,15 @@
             return NSSize(width: (640 * zoom).rounded() + 80, height: (680 * zoom).rounded())
         }
 
-        init(model: AppModel) {
+        init(model: AppModel, grabber: any ScreenGrabber) {
             self.model = model
             pushToTalk = PushToTalkKey(model: model)
+            screen = ScreenContext(grabber: grabber)
             keyboardShortcut.action = { [weak self] in self?.toggle() }
+            if let grabber = grabber as? MacScreenGrabber {
+                grabber.hold = { [weak self] in self?.hold() }
+                grabber.release = { [weak self] in self?.release() }
+            }
             Self.log.notice("Quick message shortcut: \(self.shortcut ?? "none", privacy: .public)")
             #if DEBUG
                 // USUALBOT_SHOW_QUICK_PANEL=1 opens the panel shortly after launch, for screenshots.
@@ -58,6 +68,8 @@
 
         /// Asks to unlock first while Settings › Privacy's lock is closed, and opens once you're in.
         func show() {
+            // Before the panel (or the unlock prompt) is in front, so it's the window you were in.
+            screen.grabber.noteFrontApp()
             let lock = model.lock
             lock.refresh()
             guard lock.isLocked else { return reveal() }
@@ -67,6 +79,7 @@
         }
 
         private func reveal() {
+            isOpen = true
             let panel = self.panel ?? makePanel()
             hosting?.rootView = view(shownAt: .now)
             // The zoom may have changed since the panel was last open.
@@ -81,6 +94,7 @@
         }
 
         func close() {
+            isOpen = false
             panel?.orderOut(nil)
             model.setPanelOpen(false)
             QuickMessageView.panelClosed()
@@ -107,7 +121,7 @@
 
         private func view(shownAt: Date) -> QuickMessageView {
             QuickMessageView(
-                model: model, shownAt: shownAt, openChat: { [weak self] in self?.openChat($0) },
+                model: model, shownAt: shownAt, screen: screen, openChat: { [weak self] in self?.openChat($0) },
                 close: { [weak self] in self?.close() })
         }
 
@@ -127,10 +141,38 @@
             hosting.view.frame = NSRect(origin: .zero, size: Self.size)
             panel.contentViewController = hosting
             panel.setContentSize(Self.size)
-            panel.onResignKey = { [weak self] in self?.close() }
+            panel.onResignKey = { [weak self] in
+                guard let self, self.holds == 0 else { return }
+                self.close()
+            }
+            panel.onKeyEquivalent = { [weak self] in self?.screenShortcut($0) ?? false }
             self.panel = panel
             self.hosting = hosting
             return panel
+        }
+
+        /// ⌥⌘1, ⌥⌘2 and ⌥⌘3, as the panel's menu shows them. The panel answers them itself: a
+        /// closed SwiftUI menu's shortcuts may not fire.
+        private func screenShortcut(_ event: NSEvent) -> Bool {
+            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == [.command, .option],
+                let grab = ScreenGrab.forKey(event.charactersIgnoringModifiers)
+            else { return false }
+            if grab != .area, screen.frontAppName == nil { return true }
+            Task { await screen.add(grab) }
+            return true
+        }
+
+        private func hold() {
+            holds += 1
+            panel?.orderOut(nil)
+        }
+
+        /// Back in front, with the keyboard, unless it was closed meanwhile.
+        private func release() {
+            holds = max(0, holds - 1)
+            guard holds == 0, isOpen, let panel else { return }
+            panel.orderFrontRegardless()
+            panel.makeKey()
         }
 
         /// Centred on the screen with the pointer, a little above the middle, like Spotlight.
@@ -148,8 +190,13 @@
     /// A borderless panel that takes the keyboard, closes on Escape and when you click elsewhere.
     final class QuickPanel: NSPanel {
         var onResignKey: () -> Void = {}
+        var onKeyEquivalent: (NSEvent) -> Bool = { _ in false }
 
         override var canBecomeKey: Bool { true }
+
+        override func performKeyEquivalent(with event: NSEvent) -> Bool {
+            onKeyEquivalent(event) || super.performKeyEquivalent(with: event)
+        }
 
         override func cancelOperation(_ sender: Any?) {
             orderOut(nil)

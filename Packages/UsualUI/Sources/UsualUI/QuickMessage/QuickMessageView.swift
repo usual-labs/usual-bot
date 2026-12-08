@@ -7,12 +7,18 @@ public struct QuickMessageView: View {
     let model: AppModel
     /// Changes each time the panel is shown: it starts a new message unless an answer is coming.
     let shownAt: Date
+    /// What you've added from the screen (Mac); `nil` where the panel can't take from it.
+    let screen: ScreenContext?
     let openChat: (Contact.ID) -> Void
     let close: () -> Void
 
-    public init(model: AppModel, shownAt: Date, openChat: @escaping (Contact.ID) -> Void, close: @escaping () -> Void) {
+    public init(
+        model: AppModel, shownAt: Date, screen: ScreenContext? = nil, openChat: @escaping (Contact.ID) -> Void,
+        close: @escaping () -> Void
+    ) {
         self.model = model
         self.shownAt = shownAt
+        self.screen = screen
         self.openChat = openChat
         self.close = close
     }
@@ -26,6 +32,8 @@ public struct QuickMessageView: View {
     @State private var queued: Queued?
     /// Why the last message didn't send; it's still in the box.
     @State private var problem: String?
+    /// Pictures from the screen going up to the gateway.
+    @State private var uploading = false
     @FocusState private var fieldFocused: Bool
 
     /// Where a conversation stood when you sent into it: the answer shows what came after.
@@ -85,6 +93,17 @@ public struct QuickMessageView: View {
             if let contact = queuedContact, model.room(for: contact) == nil { model.openThread(for: contact) }
         }
         .onChange(of: recipientID) { problem = nil }
+        #if os(macOS)
+            .onChange(of: screen?.status) { _, status in
+                if let words = ScreenContextStatus.announcement(status) {
+                    AccessibilityNotification.Announcement(words).post()
+                }
+            }
+            .onChange(of: screen?.clips.count ?? 0) { before, after in
+                guard after > before else { return }
+                AccessibilityNotification.Announcement(String(localized: "Added. It sends with your message.")).post()
+            }
+        #endif
         .appPreferences()
         .environment(\.botPictures, model.pictures)
         // Offline, an approval's answer couldn't reach its Bot (`WaitingRow`).
@@ -150,7 +169,13 @@ public struct QuickMessageView: View {
 
     private func messageField(placeholder: String) -> some View {
         VStack(spacing: 0) {
+            #if os(macOS)
+                if let screen { ScreenClipChips(screen: screen) }
+            #endif
             messageBox(placeholder: placeholder)
+            #if os(macOS)
+                if let screen { ScreenContextStatus(screen: screen) }
+            #endif
             QuickSendStatus(waitingFor: queuedContact?.name, problem: problem) {
                 if text.isEmpty, let queued { text = queued.text }
                 queued = nil
@@ -160,6 +185,9 @@ public struct QuickMessageView: View {
 
     private func messageBox(placeholder: String) -> some View {
         HStack(spacing: 8) {
+            #if os(macOS)
+                if let screen { ScreenGrabMenu(screen: screen).padding(.leading, -8) }
+            #endif
             TextField(placeholder, text: $text)
                 .textFieldStyle(.plain)
                 .textInputTint()
@@ -182,17 +210,23 @@ public struct QuickMessageView: View {
                     }
                 #endif
             Button(action: submit) {
-                Image(systemName: "arrow.up")
-                    .zoomedFont(size: 14, weight: .bold)
-                    .foregroundStyle(Theme.primaryInk)
-                    .zoomedFrame(width: 36, height: 36)
-                    .background(Theme.primary, in: Circle())
-                    .contentShape(Circle())
+                Group {
+                    if uploading {
+                        ProgressView().controlSize(.small).tint(Theme.primaryInk)
+                    } else {
+                        Image(systemName: "arrow.up")
+                    }
+                }
+                .zoomedFont(size: 14, weight: .bold)
+                .foregroundStyle(Theme.primaryInk)
+                .zoomedFrame(width: 36, height: 36)
+                .background(Theme.primary, in: Circle())
+                .contentShape(Circle())
             }
             .buttonStyle(.clickable)
-            .opacity(canSubmit ? 1 : 0.35)
+            .opacity(canSubmit || uploading ? 1 : 0.35)
             .disabled(!canSubmit)
-            .accessibilityLabel(Text("Send"))
+            .accessibilityLabel(uploading ? Text("Sending") : Text("Send"))
         }
         .padding(.leading, 18)
         .padding(.trailing, 6)
@@ -263,18 +297,24 @@ public struct QuickMessageView: View {
 
     // MARK: - Sending
 
-    /// One message waits for its chat at a time.
+    /// One message waits for its chat at a time. What you added from the screen can go alone.
     private var canSubmit: Bool {
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && queued == nil
+        let clips = screen?.clips.isEmpty == false
+        return (clips || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) && queued == nil && !uploading
     }
 
     private func submit() {
-        let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canSubmit,
+        // Selected text is quoted into the message; pictures go as attachments.
+        let (message, pictures) = ScreenContext.message(text, clips: screen?.clips ?? [])
+        guard canSubmit, !message.isEmpty || !pictures.isEmpty,
             let contact = sent.flatMap({ sent in contacts.first { $0.id == sent.contactID } }) ?? recipient
         else { return }
         problem = nil
         if model.room(for: contact) == nil { model.openThread(for: contact) }
+        guard pictures.isEmpty else {
+            sendPictures(message, pictures, to: contact)
+            return
+        }
         switch readiness(of: contact) {
         case .ready: send(message, to: contact)
         case .opening: queued = Queued(contactID: contact.id, text: message)
@@ -286,6 +326,7 @@ public struct QuickMessageView: View {
         }
         recipientID = contact.id
         text = ""
+        screen?.clear()
     }
 
     private func send(_ message: String, to contact: Contact) {
@@ -297,6 +338,73 @@ public struct QuickMessageView: View {
             if sent == nil { sent = Sent(contactID: contact.id, start: thread.state.items.count) }
             thread.send(message)
         }
+    }
+
+    /// Pictures don't wait for a chat to open or for the gateway, as text can: they go now, or
+    /// stay in the box with why. They leave the box once they're up.
+    private func sendPictures(_ message: String, _ pictures: [Attachment], to contact: Contact) {
+        let room = model.room(for: contact)
+        let reason: String? =
+            switch readiness(of: contact) {
+            case .ready: picturesProblem(pictures, room: room, contact: contact)
+            case .opening:
+                String(localized: "The chat with \(contact.name) is still opening. Send again in a moment.")
+            case .holds:
+                String(
+                    localized: "You're offline, so the picture didn't send. Send it again once Usual Bot reconnects.")
+            case .blocked(let reason): reason
+            }
+        if let reason {
+            report(reason)
+            return
+        }
+        let thread = room == nil ? model.thread(for: contact) : nil
+        let start = room?.state.items.count ?? thread?.state.items.count ?? 0
+        let typed = text
+        let clipIDs = screen?.clips.map(\.id) ?? []
+        uploading = true
+        Task {
+            let went: Bool
+            if let room {
+                went = await room.send(message, files: pictures)
+            } else if let thread {
+                went = await thread.send(message, attachments: pictures)
+            } else {
+                went = false
+            }
+            uploading = false
+            guard went else {
+                report(String(localized: "The picture didn't send. It's still here, so you can try again."))
+                return
+            }
+            if sent == nil { sent = Sent(contactID: contact.id, start: start) }
+            recipientID = contact.id
+            // What you typed while it went up stays.
+            if text == typed { text = "" }
+            for id in clipIDs { screen?.remove(id) }
+        }
+    }
+
+    /// Why pictures can't go to `contact` now; `nil` when they can. Like text, they don't queue
+    /// behind a running reply here.
+    private func picturesProblem(_ pictures: [Attachment], room: RoomThread?, contact: Contact) -> String? {
+        if let room {
+            guard room.takesFiles else {
+                return String(
+                    localized: "This gateway's rooms take text only. Remove the picture to send to \(contact.name).")
+            }
+            return RoomThread.filesProblem(pictures)
+        }
+        let thread = model.thread(for: contact)
+        if thread.canSendAttachments { return nil }
+        return thread.state.isRunning
+            ? String(localized: "A picture waits for \(contact.name)'s reply to finish. Send it again once it has.")
+            : String(localized: "\(contact.name) can't take a picture right now. Send it again in a moment.")
+    }
+
+    private func report(_ reason: String) {
+        problem = reason
+        AccessibilityNotification.Announcement(reason).post()
     }
 
     /// Offline: the message waits in the chat, which shows it, and no answer is coming here yet.

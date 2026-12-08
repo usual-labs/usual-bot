@@ -1023,6 +1023,20 @@ you’re doing.
   and the panel says why.
 - ⌘Return opens the full chat; Esc closes the panel. Clicking an image or a document in the
   answer opens it beside its chat in the main window.
+- To ask about what's on screen, click the viewfinder at the start of the message box:
+  - **<App> Window** (⌥⌘1) adds a picture of the window you were in when you opened the panel. The
+    panel isn't in it.
+  - **Pick an Area** (⌥⌘2) lets you drag a rectangle anywhere on screen. Esc cancels.
+  - **Selected Text** (⌥⌘3) adds the text selected in that app, quoted above your question.
+
+  Each shows as a chip above the box; click it to look at it or remove it. Nothing is taken until
+  you choose one, and nothing is sent until you press Return. Pictures go to your gateway like any
+  attachment and aren't saved anywhere else. The first picture asks for Screen Recording and the
+  first text for Accessibility; the panel says why first, and if you said no, where to turn it on in
+  System Settings › Privacy & Security. After turning on Screen Recording, macOS may ask you to
+  reopen Usual Bot. A picture goes only when the chat is open and its Bot isn't replying, and to a
+  room only on a gateway whose rooms take files; otherwise it stays in the box and the panel says
+  why. On iPhone, share a screenshot or selected text to Usual Bot from the share sheet instead.
 - If the answer fails, the panel shows the same card as the chat, with its one button.
 - **Waiting on you** lists what every Bot and room is waiting for: approvals, with Allow and
   Deny; room replies that stopped partway, with Try Again; and questions, passwords, sign-ins and
@@ -1324,3 +1338,4 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | ⇧⌘H | Voice call | End the call |
 | Tab | Quick message | Next Bot or room |
 | ⌘Return | Quick message | Open the full chat |
+| ⌥⌘1 / ⌥⌘2 / ⌥⌘3 | Quick message | Add the front window, an area, or the selected text |

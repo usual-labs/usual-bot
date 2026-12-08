@@ -128,6 +128,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   doesn't compile, which is why suggestions are iPhone only (`App/ShareSuggestions.swift`).
 - **AppKit fills menus when they open.** `NSApp.mainMenu` read at launch shows neither the tab items nor
   Enter Full Screen, so open the menu before checking its items.
+- **The ⌥Space panel closes when it loses the keyboard,** so nothing in it may open a popover or a
+  sheet: a screen chip's preview shows inline for that reason. Dragging out an area hides the panel
+  and holds it open (`QuickPanelController.hold`) while the picker's windows have the keyboard.
+- **Screen Recording often needs Usual Bot reopened** after it's turned on in System Settings;
+  macOS offers Quit & Reopen. `CGPreflightScreenCaptureAccess` stays false until then.
 
 ## Gateway
 
