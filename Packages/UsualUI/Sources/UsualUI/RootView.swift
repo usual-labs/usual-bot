@@ -150,7 +150,9 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                         thread: model.thread(for: contact), close: close)
                 },
                 update: model.update, planLimits: model.planLimits,
-                routineGroups: { model.routineGroups }
+                routineGroups: { model.routineGroups },
+                inbox: model.inbox, refreshInbox: { await model.refreshInbox() },
+                requestedInbox: $model.requestedInbox
             ) { compact in
                 #if os(macOS)
                     // The connection in a capsule, then Plugins and Settings in circles. The rail
@@ -183,6 +185,15 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 \.waitingEntry,
                 WaitingEntry(count: WaitingOnYou.rows(in: model).count) { model.requestedWaiting = true }
             )
+            #if os(macOS)
+                // A routine result's notification: the Routines window, on its Inbox.
+                .onChange(of: model.requestedInbox, initial: true) { _, asked in
+                    guard asked else { return }
+                    model.requestedInbox = false
+                    UserDefaults.standard.set(AllRoutinesView.Mode.inbox.rawValue, forKey: AllRoutinesView.Mode.key)
+                    openWindow(id: RoutinesWindow.id)
+                }
+            #endif
             // From the top of the list of chats, a `usualbot://waiting` link, the app icon or a widget.
             .sheet(isPresented: $model.requestedWaiting) {
                 WaitingSheet(
@@ -274,14 +285,20 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
     #endif
 
     #if os(macOS)
-        /// Every Bot's routines, in a window of their own (`RoutinesWindow`).
+        /// Every Bot's routines, in a window of their own (`RoutinesWindow`), with the Inbox's
+        /// unread count.
         private var routinesButton: some View {
-            Button("Routines", systemImage: "clock") { openWindow(id: RoutinesWindow.id) }
+            let unread = model.inbox.unreadCount
+            return Button("Routines", systemImage: "clock") { openWindow(id: RoutinesWindow.id) }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(Theme.secondaryInk)
                 .zoomedFrame(width: 32, height: 32)
-                .help("Routines: every Bot's, and when they run (⇧⌘R)")
+                .inboxBadge(unread)
+                .help(
+                    unread > 0
+                        ? "Routines: \(unread) unread in the Inbox (⇧⌘R)"
+                        : "Routines: every Bot's, and when they run (⇧⌘R)")
         }
     #endif
 
@@ -397,6 +414,11 @@ struct ContactsSplitView<Footer: View>: View {
     var planLimits: PlanLimitOverview?
     /// Every Bot's routines, for iPhone's Routines button; `nil` hides it. The Mac opens a window.
     var routineGroups: (() -> [RoutineGroup])?
+    /// The Inbox for iPhone's Routines sheet, and its unread count on the button.
+    var inbox: RoutineInbox?
+    var refreshInbox: () async -> Void = {}
+    /// Set by a result's notification: the Routines sheet opens on the Inbox.
+    var requestedInbox: Binding<Bool> = .constant(false)
     /// Below the list; told whether the sidebar is the narrow window's rail.
     @ViewBuilder let footer: (_ compact: Bool) -> Footer
 
@@ -667,14 +689,24 @@ struct ContactsSplitView<Footer: View>: View {
                         if routineGroups != nil {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button("Routines", systemImage: "clock") { showsRoutines = true }
+                                    .inboxBadge(inbox?.unreadCount ?? 0)
                             }
                         }
                         ToolbarItem(placement: .topBarTrailing) { newButton }
                     }
                     .sheet(isPresented: $showsRoutines) {
                         if let routineGroups {
-                            RoutinesSheet(groups: routineGroups()) { showsRoutines = false }
+                            RoutinesSheet(groups: routineGroups(), inbox: inbox, refreshInbox: refreshInbox) {
+                                showsRoutines = false
+                            }
                         }
+                    }
+                    .onChange(of: requestedInbox.wrappedValue, initial: true) { _, asked in
+                        guard asked else { return }
+                        requestedInbox.wrappedValue = false
+                        UserDefaults.standard.set(
+                            AllRoutinesView.Mode.inbox.rawValue, forKey: AllRoutinesView.Mode.key)
+                        showsRoutines = routineGroups != nil
                     }
                     .delayedLinkNote(linkStatus.note(), into: $listLinkNote)
                     .animation(.smooth(duration: 0.2), value: listLinkNote)

@@ -135,9 +135,8 @@ struct RoutineTemplateForm: View {
 
     private var results: some View {
         Section {
-            Picker("Results", selection: $delivery) {
-                Text("Post in this chat").tag(RoutineDelivery.thisChat)
-                Text("Keep in past runs only").tag(RoutineDelivery.pastRunsOnly)
+            Picker("Send results to", selection: $delivery) {
+                RoutineDeliveryChoices(list: list, original: nil)
             }
             .clickable()
             #if os(macOS)
@@ -146,6 +145,7 @@ struct RoutineTemplateForm: View {
                 .pickerStyle(.menu)
             #endif
         }
+        .task { await list.loadDeliveryTargets() }
     }
 
     private var canCreate: Bool { template.isComplete(values) && !isSaving }

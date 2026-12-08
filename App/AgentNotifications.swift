@@ -21,6 +21,8 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
     nonisolated static let contactKey = "contact"
     /// Which of this device's gateways it's about (`SavedGateway.id`), as the push plugin seals it.
     nonisolated static let gatewayKey = "gateway"
+    /// Set on a routine result's notification: opening it opens the Inbox.
+    nonisolated static let inboxKey = "inbox"
     static let log = Logger(subsystem: "UsualBot", category: "notifications")
     var model: AppModel?
     var showApp: () -> Void = {}
@@ -153,7 +155,7 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
             switch kind {
             case .message: AppPreferences.messageNotificationsKey
             case .needsYou: AppPreferences.needsYouNotificationsKey
-            case .taskFinished, .goalEnded: AppPreferences.notificationsKey
+            case .taskFinished, .goalEnded, .routineResult: AppPreferences.notificationsKey
             }
         return UserDefaults.standard.object(forKey: key) as? Bool != false
     }
@@ -172,6 +174,8 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
             content.title = String(localized: "\(contact.name) finished a background task")
         case .goalEnded:
             content.title = String(localized: "\(contact.name)'s goal ended")
+        case .routineResult:
+            content.title = String(localized: "\(contact.name) filed a result")
         }
         if defaults.object(forKey: AppPreferences.notificationPreviewsKey) as? Bool != false {
             content.subtitle = alert.subtitle ?? ""
@@ -183,6 +187,7 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
                 case .needsYou: String(localized: "Open Usual Bot to answer.")
                 case .taskFinished: String(localized: "Open Usual Bot to read the result.")
                 case .goalEnded: String(localized: "Open Usual Bot to see how it ended.")
+                case .routineResult: String(localized: "Open the Inbox to read it.")
                 }
         }
         if defaults.object(forKey: AppPreferences.notificationSoundKey) as? Bool != false {
@@ -190,6 +195,8 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         }
         content.threadIdentifier = NotificationThread.id(gateway: gateway, chat: contact.id)
         content.userInfo = [contactKey: contact.id, gatewayKey: gateway].compactMapValues(\.self)
+        // Opens the Inbox rather than the Bot's chat, which doesn't hold the result.
+        if alert.inboxResult != nil { content.userInfo[inboxKey] = true }
         await offerAnswers(on: content, for: alert)
         do {
             try await center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: nil))
@@ -304,11 +311,12 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
             }
             return
         }
+        let inbox = info[Self.inboxKey] as? Bool == true
         Task { @MainActor in
             if let contact {
                 model?.notificationOpened(contact, kind: kind)
                 if !delay.isEmpty { Trace.event("notification.tapped", delay) }
-                open(contact, on: gateway)
+                if inbox { openInbox(on: gateway) } else { open(contact, on: gateway) }
             }
             completionHandler()
         }
@@ -319,6 +327,17 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
     nonisolated static func delay(_ info: [AnyHashable: Any]) -> String {
         guard let sent = info["sent_at"] as? Double else { return "" }
         return "since_sent_ms=\(Int((Date().timeIntervalSince1970 - sent) * 1000))"
+    }
+
+    /// Opens the Routines Inbox, on its own gateway.
+    func openInbox(on gateway: String?) {
+        defer { showApp() }
+        guard let model else { return }
+        if let gateway {
+            guard model.gateways.contains(where: { $0.id == gateway }) else { return }
+            if gateway != model.activeGateway?.id || !model.isSignedIn { model.switchTo(gateway) }
+        }
+        model.requestedInbox = true
     }
 
     /// Opens the chat, on its own gateway: switching to it if another is in use.

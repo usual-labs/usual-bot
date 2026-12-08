@@ -50,10 +50,11 @@
     (`/api/sessions/{id}/messages`, or `/timeline` and `/messages/around`) loaded into the
     transcript. Room logs aren't in the gateway's search at all (they live in the hosted-rooms store).
   - **Routines, what's left:** a run's ledger status (`latest_execution`) beside each run, failure
-    incidents to acknowledge (`hermes cron incidents`), the delivery-target picker
-    (`/api/cron/delivery-targets`), Inbox delivery (0.23.6), and a Stop on the overview's rows.
+    incidents to acknowledge (`hermes cron incidents`), and a Stop on the overview's rows.
     The ⌥Space panel and notifications have no routine controls; a failed run is news through the
-    chat only.
+    chat only. Inbox results notify only while the app is connected: the plugin would need a hook
+    on Hermes's Inbox filing to push them. Several targets at once (`inbox,telegram`) are kept but
+    can't be chosen; a room target can't be chosen either.
   - **A template's prompt before saving:** `/api/cron/blueprints` leaves out each template's prompt
     and skills, so New Routine shows them only once Hermes has created the routine. Seeing and
     editing them first needs Hermes to send them in the catalog.

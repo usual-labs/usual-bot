@@ -22,6 +22,8 @@ protocol RoutineBackend: AnyObject {
     func create(template key: String, values: [String: String]) async throws -> JSONValue
     /// The agent's skills, to tell which ones a new routine can't load.
     func skills() async throws -> [Skill]
+    /// The messaging apps the gateway can send results to.
+    func deliveryTargets() async throws -> [DeliveryTarget]
 }
 
 /// The gateway's `/api/cron/jobs` routes for one profile.
@@ -106,6 +108,10 @@ final class GatewayRoutines: RoutineBackend {
     func skills() async throws -> [Skill] {
         guard let auth = auth() else { throw GatewayError.disconnected }
         return try await auth.json([Skill].self, path: "/api/skills?profile=\(Self.escape(profile))")
+    }
+
+    func deliveryTargets() async throws -> [DeliveryTarget] {
+        DeliveryTarget.apps(try await call("/api/cron/delivery-targets"))
     }
 
     private func call(

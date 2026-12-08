@@ -33,6 +33,10 @@ public final class RoutineList {
     /// The fill-in templates New Routine offers, once loaded.
     public private(set) var templates: [RoutineTemplate] = []
     public private(set) var templatePhase: TemplatePhase = .loading
+    /// The messaging apps "Send results to" offers (`loadDeliveryTargets()`).
+    public internal(set) var deliveryTargets: [DeliveryTarget] = []
+    /// Whether this Bot has an Inbox (`inbox.list`, Hermes 0.23.6 and later), set by `RoutineInbox`.
+    public internal(set) var offersInbox = false
 
     /// Whether New Routine can offer templates yet.
     public enum TemplatePhase: Equatable, Sendable {
@@ -45,7 +49,9 @@ public final class RoutineList {
     /// The clock new routines keep. Tests set another.
     @ObservationIgnored var deviceTimeZone: TimeZone = .current
 
-    private let backend: any RoutineBackend
+    let backend: any RoutineBackend
+    /// The gateway answered about delivery targets: no need to ask again.
+    var deliveryTargetsSettled = false
     private var refreshing = false
     private var loadingTemplates = false
     private var featuresSettled = false

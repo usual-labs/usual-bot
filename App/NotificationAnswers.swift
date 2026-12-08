@@ -91,7 +91,7 @@ extension AgentNotifications {
             content.categoryIdentifier = NotificationActions.category(for: ask)
             for (key, value) in NotificationActions.info(for: ask) { content.userInfo[key] = value }
             if case .approval = ask { content.interruptionLevel = .timeSensitive }
-        case .taskFinished, .goalEnded:
+        case .taskFinished, .goalEnded, .routineResult:
             break
         }
     }

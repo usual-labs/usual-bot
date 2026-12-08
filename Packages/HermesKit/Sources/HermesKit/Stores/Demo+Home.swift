@@ -14,6 +14,7 @@
             // Work going on after a reply: Garden's routine runs in a session of its own, and Hermes
             // left a command running in the background.
             runningRoutines.showDemo(["garden"])
+            showDemoInbox(now: now)
             snoozes.showDemo(until: [:])
             pauses.showDemo([:])
             // Every demo Bot has a computer that's on (`BotScreen.demo`); Errands' chat asks you to it.

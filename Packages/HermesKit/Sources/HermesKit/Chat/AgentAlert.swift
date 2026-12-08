@@ -10,6 +10,8 @@ public struct AgentAlert: Equatable, Sendable {
         case taskFinished
         /// A goal ended by itself: done, out of turns, or unable to go on.
         case goalEnded
+        /// A routine's result landed in the Inbox. `subtitle` names the routine.
+        case routineResult
     }
 
     /// Stable for a request, so its notification can be taken back.
@@ -30,6 +32,8 @@ public struct AgentAlert: Equatable, Sendable {
     /// A reply that asks you to the Bot's computer (`ComputerAsk`). The gateway pushes it as an
     /// ordinary message, which a chat set to notify only when it needs you holds back.
     public var isComputerAsk = false
+    /// The Inbox result it tells of (`InboxResult.id`), so opening it opens the Inbox.
+    public var inboxResult: String? = nil
 
     /// Markdown's words on one line, as a notification shows them: no heading, list, quote, table
     /// or code fence marks, bold and code as plain words, links by their text, and no widget lines

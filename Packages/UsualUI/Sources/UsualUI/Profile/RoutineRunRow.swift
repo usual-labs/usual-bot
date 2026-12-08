@@ -53,6 +53,8 @@ enum RoutineDescriptions {
             String(localized: "Posted in this chat, where \(agentName) reads it and replies.")
         case .pastRunsOnly:
             String(localized: "Kept in past runs only.")
+        case .inbox:
+            String(localized: "Filed in the Inbox, under Routines.")
         case .elsewhere(let raw):
             String(localized: "Sent to \(RoutineDelivery.places(raw, profile: profile)).")
         }

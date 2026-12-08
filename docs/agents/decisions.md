@@ -1356,6 +1356,26 @@ read at Hermes `2bd378ed1b`.
   Otherwise it arrives with no sign at all. A result the Bot did answer is news only through that
   reply, which notifies as any reply does; the plugin stays quiet for routines, so one run never
   notifies twice.
+- **The Inbox is a third mode of the Routines view, not a sidebar row** (Hermes 0.23.6's
+  `deliver: inbox`, `inbox.list` and `inbox.read` on the socket). It shows when any Bot's
+  `inbox.list` answers; -32601 hides it and the editor's Inbox choice. Read state is Hermes's
+  (the run session's unread watermark), so a result read in Hermes's app is read here. Opening a
+  result reads its messages from `/api/sessions/{id}/messages` without attaching, and marks it read.
+- **Reply carries the run on in its own session, as Hermes's Desktop does** (`InboxChat`): the
+  first reply attaches with `session.resume` and sends `prompt.submit` there, and Hermes turns the
+  finished run into an ordinary chat. It streams in the result's panel or sheet only; the Bot's
+  one chat (Bot Chat) isn't touched, so that decision holds. A result still running can't be
+  replied to, as Hermes keeps it read-only. Not tried against a 0.23.6 gateway.
+- **A new Inbox result notifies from the app, while it's connected.** The plugin skips cron
+  sessions, so nothing would say it otherwise. Like Hermes's Desktop, only results that finish
+  after the first read of the Inbox are news, so nothing replays on launch or reconnect. The
+  notification opens the Inbox (`requestedInbox`), not the Bot's chat, which doesn't hold it.
+- **"Send results to" lists only what Hermes offers.** `/api/cron/delivery-targets` lists "local",
+  each profile's Bot Chat and the connected messaging apps; the editor shows its own Inbox (where
+  the Bot has one), This chat and Past runs only, then the apps with a home channel
+  (`home_target_set`). A room isn't offered because the route doesn't list rooms, though cron
+  takes `room:<id>@<profile>`; a routine already sending to one keeps it. A room has no Inbox of
+  its own: its Bots' results show in the one Inbox, under each Bot.
 - **Presets write cron expressions** ("0 9 * * 1-5"), and the list reads them back in plain words.
   Custom text goes to the gateway as typed, and its 400 message is shown as is: it lists the forms
   it accepts.

@@ -269,6 +269,14 @@ public final class AppModel {
     @ObservationIgnored public let pictures = BotPictures()
     /// Which Bots have a routine running right now.
     @ObservationIgnored public private(set) lazy var runningRoutines = RunningRoutines { [weak self] in self?.auth }
+    /// Every Bot's routine results filed in the Inbox (`AppModel+Inbox`).
+    @ObservationIgnored public internal(set) lazy var inbox = makeInbox(
+        GatewayInbox(channel: { [weak self] in self?.channel }, auth: { [weak self] in self?.auth }))
+    /// The Inbox's read in a moment, and when it last read.
+    @ObservationIgnored var inboxRead: Task<Void, Never>?
+    @ObservationIgnored var inboxReadAt: ContinuousClock.Instant?
+    /// Set when a notification asks for the Inbox; the window or sheet that shows it clears it.
+    public var requestedInbox = false
     /// How the sidebar is grouped.
     @ObservationIgnored public let sections: SidebarSections
     /// Chats snoozed on this device.
@@ -619,6 +627,7 @@ public final class AppModel {
                         self.channel = nil
                         earlyEvents = [:]
                         for thread in threads.values { thread.detach() }
+                        inbox.detach()
                     }
                 }
                 var firstRead = true
@@ -629,6 +638,7 @@ public final class AppModel {
                     attachChats()
                     readBotDeliveries()
                     runningRoutines.readIfDue()
+                    readInboxIfDue()
                     // Chats may have been read elsewhere while this link was down; after that, a
                     // chat that turns unread is looked at on the next read.
                     if firstRead { readSync.somethingChanged() } else { readSync.look() }
@@ -888,6 +898,7 @@ public final class AppModel {
         let list = RoutineList(
             profile: contact.details?.profile ?? contact.id, auth: { [weak self] in self?.auth },
             features: { [weak self] in await self?.routineFeatures() })
+        list.offersInbox = inbox.profiles.contains(list.profile)
         routineLists[contact.id] = list
         return list
     }
@@ -949,6 +960,7 @@ public final class AppModel {
             // Jobs changed somewhere on the gateway: reload the lists that are loaded.
             for list in routineLists.values where list.phase == .ready { Task { await list.refresh() } }
             runningRoutines.read()
+            refreshInboxSoon()
             return
         }
         if event.type == "groups.changed" {
@@ -959,6 +971,8 @@ public final class AppModel {
             // Says only that some conversation changed, perhaps a read elsewhere.
             readSync.somethingChanged()
             readRosterSoon()
+            // A result filed, or read on another device.
+            refreshInboxSoon()
             return
         }
         if event.type.hasPrefix("display.") {
@@ -968,6 +982,8 @@ public final class AppModel {
         // `session.reclaimed` is broadcast, naming its session only in the payload.
         let named = event.type == "session.reclaimed" ? event.payload["session_id"]?.stringValue : nil
         guard let sessionID = event.sessionID ?? named else { return }
+        // A reply to an Inbox result runs in the routine's session, which no chat holds.
+        if inbox.route(event) { return }
         guard let thread = threads.values.first(where: { $0.sessionID == sessionID }) else {
             // A chat attaching knows its session only once the reply so far is read; a turn can end
             // meanwhile. Numbered events only, so the chat can tell which its snapshot already has.

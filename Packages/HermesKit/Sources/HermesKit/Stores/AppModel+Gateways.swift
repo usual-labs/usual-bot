@@ -180,6 +180,10 @@ extension AppModel {
         routineLists = [:]
         routineFeatureRead = nil
         runningRoutines.clear()
+        inbox.clear()
+        inboxRead?.cancel()
+        inboxRead = nil
+        inboxReadAt = nil
         skillLists = [:]
         vaultLists = [:]
         appLists = [:]

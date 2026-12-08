@@ -102,6 +102,8 @@
                 apps: Dictionary(
                     uniqueKeysWithValues: demo.agents.map { ($0.id, MCPServerList.demo(gateway: Demo.gateway)) }))
             runningRoutines.showDemo([])
+            // Atlas and Ops have results in the Inbox, one unread; Home's Bots have none yet.
+            showDemoInbox(now: now)
             // Notification levels: Atlas muted for an hour, Tutor only when it needs you, Ledger off.
             push.showAlerts(
                 [

@@ -206,12 +206,14 @@ public struct Routine: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Where a routine's output goes, in the two choices Usual Bot offers and everything else.
+/// Where a routine's output goes: the choices Usual Bot offers, and everything else.
 public enum RoutineDelivery: Hashable, Sendable {
     /// Posted into the agent's Bot Chat, the chat Usual Bot shows. The agent reads it and replies.
     case thisChat
     /// Kept only in the routine's past runs.
     case pastRunsOnly
+    /// Filed in the Bot's Inbox, unread until opened (Hermes 0.23.6 and later).
+    case inbox
     /// Somewhere Usual Bot doesn't set up itself, like Telegram, kept as the gateway has it.
     case elsewhere(String)
 
@@ -220,6 +222,7 @@ public enum RoutineDelivery: Hashable, Sendable {
         switch value {
         case "", "local": self = .pastRunsOnly
         case "bot-chat", "bot-chat:\(profile.lowercased())": self = .thisChat
+        case "inbox": self = .inbox
         default: self = .elsewhere(deliver)
         }
     }
@@ -229,6 +232,7 @@ public enum RoutineDelivery: Hashable, Sendable {
         switch self {
         case .thisChat: "bot-chat:\(profile)"
         case .pastRunsOnly: "local"
+        case .inbox: "inbox"
         case .elsewhere(let raw): raw
         }
     }
@@ -240,6 +244,7 @@ public enum RoutineDelivery: Hashable, Sendable {
             switch RoutineDelivery(deliver: token, profile: profile) {
             case .thisChat: return String(localized: "this chat")
             case .pastRunsOnly: return String(localized: "past runs")
+            case .inbox: return String(localized: "the Inbox")
             case .elsewhere:
                 let platform = token.split(separator: ":").first.map(String.init) ?? token
                 switch platform.lowercased() {

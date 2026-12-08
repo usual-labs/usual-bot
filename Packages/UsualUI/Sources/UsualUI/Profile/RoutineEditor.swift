@@ -166,13 +166,9 @@ struct RoutineEditor: View {
     }
 
     private var results: some View {
-        field("Results") {
-            Picker("Results", selection: $draft.delivery) {
-                Text("Post in this chat").tag(RoutineDelivery.thisChat)
-                Text("Keep in past runs only").tag(RoutineDelivery.pastRunsOnly)
-                if let original, case .elsewhere(let raw) = original {
-                    Text("Keep sending to \(RoutineDelivery.places(raw, profile: list.profile))").tag(original)
-                }
+        field("Send results to") {
+            Picker("Send results to", selection: $draft.delivery) {
+                RoutineDeliveryChoices(list: list, original: original)
             }
             .clickable()
             .labelsHidden()
@@ -187,6 +183,7 @@ struct RoutineEditor: View {
                 .foregroundStyle(Theme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .task { await list.loadDeliveryTargets() }
     }
 
     private var original: RoutineDelivery? {
@@ -196,9 +193,13 @@ struct RoutineEditor: View {
     private var resultsHint: String {
         switch draft.delivery {
         case .thisChat:
-            String(localized: "\(agentName) gets the result as a message here and replies to it, which uses a turn.")
+            String(localized: "\(agentName) reads it here and replies, which uses a turn.")
         case .pastRunsOnly:
             String(localized: "Nothing is posted. Open the routine to read each run.")
+        case .inbox:
+            String(localized: "Filed unread in the Inbox, under Routines. Reply there to carry it on.")
+        case .elsewhere(let raw) where list.deliveryTargets.contains(where: { $0.id == raw }):
+            String(localized: "Posted in its home channel there.")
         case .elsewhere:
             String(localized: "Set up in Hermes. Usual Bot leaves it as it is.")
         }

@@ -1029,13 +1029,16 @@ button (or Esc, or ⌘[) returns to the profile.
     **Skills**, or the routine runs without it. A skill that's there but not set up yet (missing a
     key, say) stops each run before it starts; the routine then says it didn't run, and why. An
     older gateway without templates goes straight to the blank form.
-  - **Results:** **Post in this chat** sends each result to the Bot here, and it replies, which
+  - **Send results to:** **Inbox** files each result unread in the Inbox (see below), on Hermes
+    0.23.6 or later. **This chat** sends each result to the Bot here, and it replies, which
     uses a turn. The result shows in the chat as a message under "From the routine" and its name,
     with Show All under a long one; your notification comes from the Bot's reply. Turn off
     **Show routine results in full** in Settings › General to fold each one into a line you click
     to read. If the Bot
-    chooses not to reply, the result itself counts as unread. **Keep in past runs only** posts nothing. A routine set up to send elsewhere, such
-    as Telegram, keeps going there unless you change it.
+    chooses not to reply, the result itself counts as unread. **Past runs only** posts nothing.
+    The messaging apps Hermes has connected, such as Telegram, are listed too, when each has a home
+    channel to post in. A routine set up in Hermes to send somewhere else keeps going there unless
+    you change it. Rooms aren't offered: Hermes doesn't list them as a place for results.
   - Open a routine to **Edit** it, **Run Now**, **Delete** it, or read its **Runs**. On the Mac it
     opens in the profile in place of the list, and the back button returns to the list; on iPhone
     it opens as a sheet. Run Now can take a few minutes; you can close it and keep going, and the
@@ -1053,6 +1056,14 @@ button (or Esc, or ⌘[) returns to the profile.
   wrong last time. **Week** shows the next seven days, each with the routines that run on it and
   when; one that runs often shows how many times. On the Mac a routine opens in a panel beside the
   list, and **+** beside a Bot's name starts a new one for it.
+- **The Inbox** sits beside List and Week, on a gateway with Hermes 0.23.6 or later. It holds the
+  results of routines set to send to the Inbox, every Bot's, newest first: the routine, its Bot,
+  when it ran and how it went in a line, unread in bold. The clock button shows how many are
+  unread. Opening a result marks it read on every device; **Mark as Unread** is in its menu (swipe
+  right on iPhone). **Reply** under a result carries that run on as a chat with its Bot, as
+  Hermes's own app does: the reply and the Bot's answer show there, not in the Bot's chat. A result
+  still running can't be replied to until it ends. While the app is open, a new result notifies
+  you, and the notification opens the Inbox; with the app closed, results don't notify yet.
 - **Skills** lists what the Bot can do, with switches to turn skills on and off.
 - **Apps** are the Bot's MCP servers, which give it tools from other services. See
   [Apps](#apps) below.

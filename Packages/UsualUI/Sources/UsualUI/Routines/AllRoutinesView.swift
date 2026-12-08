@@ -9,22 +9,37 @@ struct OpenRoutine: Identifiable, Hashable {
     var id: Self { self }
 }
 
-/// Every Bot's routines in one place: a list grouped by Bot, the soonest to run first, or the
-/// coming week day by day. Opening a routine is left to the caller: the Mac's side panel, or a
-/// sheet on iPhone.
+/// The Inbox, for the Routines view to show beside List and Week.
+struct InboxAccess {
+    let inbox: RoutineInbox
+    /// Reads every Bot's Inbox.
+    let refresh: () async -> Void
+    let open: (InboxResult) -> Void
+    /// The result open beside the list, to show it chosen.
+    var opened: InboxResult.ID? = nil
+}
+
+/// Every Bot's routines in one place: a list grouped by Bot, the soonest to run first, the coming
+/// week day by day, or the Inbox of results. Opening a routine or a result is left to the caller:
+/// the Mac's side panel, or a sheet on iPhone.
 struct AllRoutinesView: View {
     enum Mode: String, CaseIterable, Identifiable {
-        case list, week
+        case list, week, inbox
 
         var id: Self { self }
+
+        /// `UserDefaults` key: a notification about a result sets it to `inbox` before opening.
+        static let key = "routinesMode"
     }
 
     let groups: [RoutineGroup]
+    /// `nil`, or an Inbox no Bot has (Hermes before 0.23.6), leaves the Inbox out.
+    var inbox: InboxAccess? = nil
     let open: (OpenRoutine) -> Void
     /// What's open beside the list, to show it chosen.
     var opened: OpenRoutine? = nil
 
-    @AppStorage("routinesMode") private var mode = Mode.list
+    @AppStorage(Mode.key) private var mode = Mode.list
     @Environment(\.gatewayOnline) private var isOnline
 
     private var shown: [RoutineGroup] { RoutineGroup.ordered(groups) }
@@ -35,6 +50,10 @@ struct AllRoutinesView: View {
                 Picker("Show", selection: $mode) {
                     Text("List").tag(Mode.list)
                     Text("Week").tag(Mode.week)
+                    if let inbox = shownInbox {
+                        let unread = inbox.inbox.unreadCount
+                        (unread > 0 ? Text("Inbox (\(unread))") : Text("Inbox")).tag(Mode.inbox)
+                    }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -54,9 +73,15 @@ struct AllRoutinesView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            switch mode {
+            switch shownMode {
             case .list: list
             case .week: RoutineWeekView(groups: shown, open: open)
+            case .inbox:
+                if let inbox = shownInbox {
+                    InboxList(
+                        inbox: inbox.inbox, groups: groups, refresh: inbox.refresh, open: inbox.open,
+                        opened: inbox.opened)
+                }
             }
         }
         .formStyle(.grouped)
@@ -65,6 +90,14 @@ struct AllRoutinesView: View {
         // Every Bot's, while this shows; templates load when New Routine opens.
         .task(id: groups.map(\.id)) { await RoutineRefresh.keep(groups.map(\.list), templates: false) }
     }
+
+    /// The Inbox, when a Bot has one.
+    private var shownInbox: InboxAccess? {
+        inbox.flatMap { $0.inbox.isAvailable ? $0 : nil }
+    }
+
+    /// The Inbox chosen on a gateway without one shows the list.
+    private var shownMode: Mode { mode == .inbox && shownInbox == nil ? .list : mode }
 
     /// "2 routines went wrong last time", so a failure is seen before scrolling to it.
     private var failingSummary: String? {

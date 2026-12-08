@@ -42,6 +42,14 @@
 
         func features() async -> RoutineFeatures? { .all }
 
+        /// Telegram has a home channel; Discord is connected without one.
+        func deliveryTargets() async throws -> [DeliveryTarget] {
+            [
+                DeliveryTarget(id: "telegram", name: "Telegram"),
+                DeliveryTarget(id: "discord", name: "Discord", hasHome: false),
+            ]
+        }
+
         func cancel(id: String) async throws -> Bool {
             guard let index = routines.firstIndex(where: { $0.id == id }) else { throw Self.notFound }
             // One the demo shows running from the start has no Run Now to end it: end it here.
@@ -347,7 +355,7 @@
                         id: "papers", name: "New papers on vector search", schedule: "every 1440m", isOn: true,
                         nextRun: hours(20), lastRun: hours(-4),
                         prompt: "Find new papers on vector search from the last day and summarise the useful ones.",
-                        deliver: "local"),
+                        deliver: "inbox"),
                     Routine(
                         id: "reading", name: "Export reading list", schedule: "0 18 * * 5", isOn: true,
                         nextRun: hours(4 * 24), lastRun: hours(-3 * 24), deliver: "local", worksWithoutPrompt: true),
@@ -380,7 +388,11 @@
                     run(
                         "papers-1", hours(-4), "Find new papers on vector search from the last day.",
                         "Two worth reading:\n\n1. **Faster HNSW rebuilds**: cuts index rebuild time by half.\n2. **Filtered search without a second index**: fits how we filter by team."
-                    )
+                    ),
+                    run(
+                        "papers-0", hours(-28), "Find new papers on vector search from the last day.",
+                        "Nothing new worth your time today. One survey of quantization methods, but it covers what we already use."
+                    ),
                 ]
                 let reading = [
                     DemoRun(

@@ -267,6 +267,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   gets a reason (from the job); an older refused one says "Didn't run" alone.
 - **An unpinned routine's clock is an offset, not a zone.** Read from `next_run_at`, it names
   "GMT+1" rather than Berlin, and its DST is right only for that run's date.
+- **A reply to an Inbox result can't answer an approval here.** The run's session isn't a chat
+  `AppModel.handle` knows, so an approval or question asked in it goes to Hermes's own app (legacy)
+  or waits unanswered (canonical). The reply also stops showing if the link drops; reopening the
+  result reads what was said.
 
 - **Deleting a Bot can take several seconds.** Hermes stops its gateway first (up to 10 s) before
   removing the folder; the sheet shows Deleting… until the request ends.
