@@ -213,6 +213,21 @@ public final class ChatThread {
     /// Counts the goal snapshots taken in, so a slow read can't replace a newer update.
     var goalUpdates = 0
 
+    /// The stored session this chat is attached to, as the attach said; what starting over retires.
+    var storedSessionID: String?
+    /// Chats with this Bot you started over from, newest first, kept on this device
+    /// (`ChatThread+FreshChat.swift`). Set by the app from what it keeps.
+    public internal(set) var earlierChats: [EarlierChat] = []
+    /// `startNewChat()` is on its way to the gateway.
+    public internal(set) var isStartingNewChat = false
+    /// Set by the app: retires the stored chat on the gateway, so the next open makes a new one.
+    @ObservationIgnored var retireChat: ((_ storedID: String) async throws -> Void)?
+    /// Set by the app: the chat started over, here or on another device; it keeps `earlier` and
+    /// opens the Bot's new chat once `closing` has let go of the old session.
+    @ObservationIgnored var chatRetired: ((_ earlier: EarlierChat, _ closing: Task<Void, Never>?) -> Void)?
+    /// Set by the app: an earlier chat's messages, read from the gateway without attaching.
+    @ObservationIgnored var readEarlier: ((EarlierChat) async throws -> EarlierTranscript)?
+
     /// The live session the gateway routes this chat's events to; `nil` while offline.
     private(set) var sessionID: String?
     var liveSessionID: String? { sessionID }
@@ -413,6 +428,7 @@ public final class ChatThread {
     /// while this attached. Hermes kept every one of them, so the chat ends as if it never left.
     private func rejoin(_ opened: BotChat.Opened, missed: [GatewayEvent]) {
         sessionID = opened.sessionID
+        storedSessionID = opened.storedID ?? opened.sessionID
         if let stored = opened.storedID { chatOpened?(stored) }
         model = ChatModel(info: opened.info) ?? model
         adoptOpenState(opened)
@@ -479,6 +495,7 @@ public final class ChatThread {
         }
         sessionID = opened.sessionID
         lastSessionID = opened.sessionID
+        storedSessionID = opened.storedID ?? opened.sessionID
         if let stored = opened.storedID { chatOpened?(stored) }
         seqEpoch = epoch
         model = ChatModel(info: opened.info) ?? model
@@ -529,6 +546,42 @@ public final class ChatThread {
         loaded.keepLiveDetails(from: state)
         state = loaded
         transcriptLoad += 1
+    }
+
+    /// Forgets what belonged to the chat just retired, for the Bot's new one (`startedOver(from:)`):
+    /// its transcript and what Hermes kept with its session. Messages held on this device stay,
+    /// and go to the new chat.
+    func clearForNewChat() {
+        backgroundResults = []
+        sideQuestions = []
+        backgroundTasks = []
+        allowedInChat = []
+        lostTurns = []
+        retryTimer?.cancel()
+        retryTimer = nil
+        retryAt = nil
+        goal = nil
+        goalContinuations = []
+        usage = nil
+        promptCache = nil
+        botDeliveries = nil
+        botDeliveriesChecked = []
+        queue = queue.filter { $0.isHeld || $0.outbox != nil }
+        elsewhereTurnStart = nil
+        elsewherePrompt = nil
+        skippedComputerAsk = nil
+        unreadCount = 0
+        markedUnreadAt = nil
+        returnPoint = nil
+        unreadOnGateway = false
+        readOnGateway = nil
+        lastViewed = .now
+        newLines = NewLineKeeper()
+        banner = nil
+        historyOmitted = false
+        hasFullHistory = true
+        forcesFullOpen = false
+        replaceTranscript(with: [])
     }
 
     /// Ends this app's live session for a Bot renamed or deleted on the gateway, and forgets it.
@@ -610,6 +663,7 @@ public final class ChatThread {
             announceRequests()
             return
         }
+        if event.type == "session.updated", retiredElsewhere(event.payload) { return }
         if event.type == "session.info" {
             model = ChatModel(info: event.payload) ?? model
             adoptGoalTurns(from: event.payload)

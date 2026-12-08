@@ -22,7 +22,8 @@ public struct DraftQuote: Codable, Hashable, Sendable {
 
 /// What you've typed and not sent, the quotes you're replying to and the messages you pinned, for
 /// each chat and room, and the messages each chat holds to send once it's connected
-/// (`ChatThread+Outbox.swift`). It never goes to the gateway, so your other devices don't have it.
+/// (`ChatThread+Outbox.swift`), and the chats each Bot was started over from (`EarlierChat`). It
+/// never goes to the gateway, so your other devices don't have it.
 /// On disk it lives in Application Support, because the system may empty Caches; it's left out of
 /// backups, and deleted on sign-out.
 @MainActor
@@ -39,6 +40,8 @@ public final class Drafts {
     private var entries: [Contact.ID: Entry] = [:]
     /// Messages waiting to send, by chat. Not watched: the chat shows its own copy.
     private var outboxes: [Contact.ID: [QueuedMessage]] = [:]
+    /// The chats each Bot was started over from, newest first. Not watched: the chat shows its own copy.
+    private var earlier: [Contact.ID: [EarlierChat]] = [:]
     /// `nil` keeps drafts only while the app runs, as the demo does.
     private let directory: URL?
     private var gateway: GatewayAddress?
@@ -93,6 +96,18 @@ public final class Drafts {
         }
     }
 
+    /// The chats `id` was started over from, newest first (`EarlierChat`). Written at once: the
+    /// gateway keeps no other way to find them.
+    subscript(earlier id: Contact.ID) -> [EarlierChat] {
+        get { earlier[id] ?? [] }
+        set {
+            guard newValue != self[earlier: id] else { return }
+            earlier[id] = newValue.isEmpty ? nil : newValue
+            saveSoon()
+            save()
+        }
+    }
+
     /// The messages pinned in `id`, in the order you pinned them.
     public subscript(pins id: Contact.ID) -> [PinnedMessage] {
         get { entry(id).pins }
@@ -113,9 +128,10 @@ public final class Drafts {
     /// Puts these drafts in place of all the others, telling only the message boxes whose draft changed.
     private func show(
         texts: [Contact.ID: String], quotes: [Contact.ID: [DraftQuote]], outboxes: [Contact.ID: [QueuedMessage]] = [:],
-        pins: [Contact.ID: [PinnedMessage]] = [:]
+        pins: [Contact.ID: [PinnedMessage]] = [:], earlier: [Contact.ID: [EarlierChat]] = [:]
     ) {
         self.outboxes = outboxes
+        self.earlier = earlier
         for id in Set(entries.keys).union(texts.keys).union(quotes.keys).union(pins.keys) {
             let entry = entry(id)
             entry.text = texts[id] ?? ""
@@ -133,6 +149,8 @@ public final class Drafts {
         var outbox: [Contact.ID: [QueuedMessage]]?
         /// Missing from files written before pins were kept.
         var pins: [Contact.ID: [PinnedMessage]]?
+        /// Missing from files written before chats could start over.
+        var earlier: [Contact.ID: [EarlierChat]]?
     }
 
     /// Writes a change that's still waiting, before the app goes away.
@@ -150,9 +168,12 @@ public final class Drafts {
             texts: entries.compactMapValues { $0.text.nonBlank != nil ? $0.text : nil },
             quotes: entries.compactMapValues { $0.quotes.isEmpty ? nil : $0.quotes },
             outbox: outboxes.isEmpty ? nil : outboxes,
-            pins: entries.compactMapValues { $0.pins.isEmpty ? nil : $0.pins })
+            pins: entries.compactMapValues { $0.pins.isEmpty ? nil : $0.pins },
+            earlier: earlier.isEmpty ? nil : earlier)
         do {
-            guard !kept.texts.isEmpty || !kept.quotes.isEmpty || kept.outbox != nil || kept.pins?.isEmpty == false
+            guard
+                !kept.texts.isEmpty || !kept.quotes.isEmpty || kept.outbox != nil || kept.pins?.isEmpty == false
+                    || kept.earlier != nil
             else {
                 if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
                 return
@@ -179,7 +200,8 @@ public final class Drafts {
         unreadable = data == nil && FileManager.default.fileExists(atPath: url.path)
         if let data, let stored = try? JSONDecoder().decode(Stored.self, from: data) {
             show(
-                texts: stored.texts, quotes: stored.quotes, outboxes: stored.outbox ?? [:], pins: stored.pins ?? [:])
+                texts: stored.texts, quotes: stored.quotes, outboxes: stored.outbox ?? [:], pins: stored.pins ?? [:],
+                earlier: stored.earlier ?? [:])
         } else {
             show(
                 texts: data.flatMap { try? JSONDecoder().decode([Contact.ID: String].self, from: $0) } ?? [:],
@@ -203,6 +225,10 @@ public final class Drafts {
         for (id, quotes) in stored.quotes where entry(id).quotes.isEmpty { entry(id).quotes = quotes }
         for (id, pins) in stored.pins ?? [:] where entry(id).pins.isEmpty { entry(id).pins = pins }
         for (id, waiting) in stored.outbox ?? [:] where outboxes[id] == nil { outboxes[id] = waiting }
+        for (id, chats) in stored.earlier ?? [:] {
+            let known = Set(earlier[id]?.map(\.id) ?? [])
+            earlier[id, default: []] += chats.filter { !known.contains($0.id) }
+        }
         recovered?()
         return true
     }
@@ -225,10 +251,14 @@ public final class Drafts {
         gateway = nil
     }
 
-    /// A Bot renamed on the gateway keeps its draft and pins.
+    /// A Bot renamed on the gateway keeps its draft, pins and earlier chats.
     func move(from old: Contact.ID, to new: Contact.ID) {
         if let waiting = outboxes.removeValue(forKey: old) {
             outboxes[new, default: []] += waiting
+            saveSoon()
+        }
+        if let chats = earlier.removeValue(forKey: old) {
+            earlier[new, default: []] += chats
             saveSoon()
         }
         guard let from = entries[old], !from.text.isEmpty || !from.quotes.isEmpty || !from.pins.isEmpty else { return }
@@ -245,6 +275,7 @@ public final class Drafts {
     /// Drops the draft and pins of a Bot or room that's gone.
     func forget(_ id: Contact.ID) {
         if outboxes.removeValue(forKey: id) != nil { saveSoon() }
+        if earlier.removeValue(forKey: id) != nil { saveSoon() }
         guard let entry = entries[id], !entry.text.isEmpty || !entry.quotes.isEmpty || !entry.pins.isEmpty
         else { return }
         entry.text = ""

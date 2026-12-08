@@ -17,6 +17,7 @@
                         row("Find in the open chat", keys: ["⌘F"])
                         row("New Bot", keys: ["⌘N"])
                         row("New Room", keys: ["⇧⌘N"])
+                        row("New chat with the open Bot", keys: ["⌥⌘N"])
                         row(
                             "Send", hint: commandReturn ? "↵ for a new line" : "⇧↵ for a new line",
                             keys: [commandReturn ? "⌘↵" : "↵"])

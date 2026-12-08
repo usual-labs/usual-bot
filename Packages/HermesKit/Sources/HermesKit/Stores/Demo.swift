@@ -102,6 +102,7 @@
                 media?.demoFiles[DemoWidget.diskPath] = DemoWidget.diskAfterCleanup
             }
             addDemoPins()
+            addDemoEarlierChat(now: now)
         }
     }
 

@@ -414,7 +414,10 @@ public final class AppModel {
             self.contacts = contacts
             self.threads = threads
             self.rooms = rooms
-            for (id, thread) in threads { wireAlerts(of: thread, id: id) }
+            for (id, thread) in threads {
+                wireAlerts(of: thread, id: id)
+                wireFreshChat(of: thread, id: id)
+            }
             for (id, room) in rooms { wireAlerts(of: room, id: id) }
             routineLists = routines
             skillLists = skills
@@ -661,10 +664,13 @@ public final class AppModel {
         }
         thread.gatewayIsUnencrypted = { [weak self] in self?.auth?.gateway.isUnencrypted ?? true }
         thread.chatOpened = { [weak self] sessionID in
-            guard let self, !self.isDemo, let auth = self.auth else { return }
+            guard let self else { return }
+            self.adoptChatID(sessionID, of: id)
+            guard !self.isDemo, let auth = self.auth else { return }
             Task { await UsualPlugin.noteChat(sessionID, on: auth) }
         }
         thread.restoreOutbox(drafts[outbox: id])
+        wireFreshChat(of: thread, id: id)
         // Only while it's this gateway's chat: one let go of can still finish a send, and the
         // drafts loaded by then may be another gateway's, with a Bot of the same name.
         thread.outboxChanged = { [weak self, weak thread] outbox in
@@ -679,7 +685,10 @@ public final class AppModel {
     /// Gives each chat what it held to send, once the drafts it's kept with are read: chats from
     /// the offline cache are made before that.
     func restoreOutboxes() {
-        for (id, thread) in threads { thread.restoreOutbox(drafts[outbox: id]) }
+        for (id, thread) in threads {
+            thread.restoreOutbox(drafts[outbox: id])
+            thread.earlierChats = drafts[earlier: id]
+        }
     }
 
     private func wireAlerts(of thread: ChatThread, id: Contact.ID) {
@@ -992,7 +1001,7 @@ public final class AppModel {
         let list = try result.decode(ProfileList.self)
         followProfileChanges(list.profiles)
         adoptGatewayPauses(list.profiles, readAt: sent)
-        let all = rosterHolds.apply(to: list.profiles.map(Contact.init(profile:)))
+        let all = withoutRetiredChats(rosterHolds.apply(to: list.profiles.map(Contact.init(profile:))))
         let hidden = rosterHolds.hidden(among: all, reported: Set(list.profiles.filter(\.isHidden).map(\.name)))
         // Each picture is a request on the gateway's one-at-a-time lane: they wait for the chat
         // you're waiting on, and the next roster read sends them. The cache shows the old ones.

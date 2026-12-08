@@ -150,6 +150,7 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.chatAlerts) private var alerts
         @FocusedValue(\.exportChat) private var exportChat
         @FocusedValue(\.showAllowed) private var showAllowed
+        @FocusedValue(\.newChat) private var newChat
         @Environment(\.openWindow) private var openWindow
         @AppStorage(Zoom.key) private var zoom = Zoom.initialLevel(
             chatTextSize: UserDefaults.standard.integer(forKey: AppPreferences.textSizeKey))
@@ -168,6 +169,11 @@ struct ChatHistory: Equatable {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(0) }
         }
 
+        /// Names the Bot it starts over with, as Export Chat… doesn't need to.
+        private var newChatTitle: String {
+            newChat.map { String(localized: "New Chat with \($0.name)…") } ?? String(localized: "New Chat…")
+        }
+
         public var body: some Commands {
             CommandGroup(replacing: .appTermination) {
                 Button("Quit Usual Bot", action: Self.quit).keyboardShortcut("q")
@@ -180,6 +186,9 @@ struct ChatHistory: Equatable {
                 Button("New Room…") { window?.newRoom?() }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
                     .disabled(window?.newRoom == nil)
+                Button(newChatTitle) { newChat?.open?() }
+                    .keyboardShortcut("n", modifiers: [.command, .option])
+                    .disabled(newChat?.open == nil)
             }
             CommandGroup(replacing: .importExport) {
                 Button("Export Chat…") { exportChat?.open() }

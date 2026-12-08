@@ -465,6 +465,25 @@ Exporting needs the gateway connected, and its own listener (the Webapp): a gate
 dashboard can't export, so the item isn't there. A reply still being written isn't in the file yet.
 Rooms can't be exported.
 
+### Starting a new chat with a Bot
+
+A Bot Chat is one long conversation, and the Bot reads all of it each turn. **New Chat…** starts it
+over: the Bot no longer sees what was said, and its memory, skills and routines stay as they were.
+On iPhone it's in the chat's **…** menu, on the Mac in **File › New Chat with …** (⌥⌘N), and on both
+in the Bot's profile. It asks first.
+
+The earlier chat stays readable. The new chat opens under a quiet **New chat** line with the date;
+tap it, or pick the chat under **Earlier Chats** in the profile, to read the earlier one. It opens
+read-only, with its newest messages. Hermes keeps it archived, the way archiving a Bot Chat in
+Hermes's own app does, so routines, other Bots and the official app all move to the new chat too.
+
+What you've typed, a message waiting to send, the chat's snooze and how it notifies you carry on into
+the new chat. Pinned messages were in the earlier chat, so they go. Each device lists the earlier
+chats it saw end: one that started over on another device shows here once this one is connected.
+
+New Chat needs the gateway connected and its own listener (the Webapp). It waits while the Bot is
+working or waiting for you, and says so. Rooms don't have it.
+
 ### Finding your way through a long chat
 
 These work the same in a chat and a room.

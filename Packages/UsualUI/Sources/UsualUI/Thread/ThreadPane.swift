@@ -46,6 +46,8 @@ struct ThreadPane: View {
     @State private var showsBrowser = false
     @State private var showsExport = false
     @State private var showsAllowed = false
+    /// New Chat is asking first.
+    @State private var asksNewChat = false
     /// Unobserved: the body keeps what `showing` says, which already counts the chat shown.
     @State private var recent = Unobserved(RecentChats())
     /// Which of the kept chats is on screen.
@@ -190,11 +192,13 @@ struct ThreadPane: View {
             #if os(macOS)
                 .focusedSceneValue(\.showAllowed, offersAllowed ? ShowAllowedCommand { showsAllowed = true } : nil)
             #endif
+            .newChat(isPresented: $asksNewChat, contact: contact, thread: thread)
             .onChange(of: contact.id) {
                 attachments = []
                 calling = false
                 showsExport = false
                 showsAllowed = false
+                asksNewChat = false
                 editing = nil
                 rewindRequest = nil
             }
@@ -330,6 +334,9 @@ struct ThreadPane: View {
                 }
                 if offersAllowed {
                     Button("What You've Allowed", systemImage: "checkmark.shield") { showsAllowed = true }
+                }
+                if let thread {
+                    NewChatButton(contact: contact, thread: thread) { asksNewChat = true }
                 }
                 if thread?.phase == .ready {
                     Section {
