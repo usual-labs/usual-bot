@@ -59,7 +59,7 @@ extension DetectedItem {
                 ]
             #endif
         case .path(let path, let onThisMac):
-            let copyPath = copy(String(localized: "Copy Path"), text: Self.expandedPath(path))
+            let copyPath = copy(String(localized: "Copy Path"), text: Self.copiedPath(path))
             #if os(macOS)
                 guard checkingFiles ? Self.isOnThisMac(path) : onThisMac else { return [copyPath] }
                 return [

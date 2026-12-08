@@ -119,4 +119,24 @@ struct DetectedTextTests {
         let file = try #require(DetectedEvent(item)).calendarFile(now: Date())
         #expect(file.contains(#"SUMMARY:Lunch\; then\, docs"#))
     }
+
+    @Test func aShortItemDoesntTakeTheStartOfALongerOne() {
+        let folder = DetectedItem(text: "/var/log/hermes", kind: .path("/var/log/hermes", onThisMac: false))
+        let file = DetectedItem(
+            text: "/var/log/hermes/gateway.log", kind: .path("/var/log/hermes/gateway.log", onThisMac: false))
+        let text = AttributedString("Logs are in /var/log/hermes; the error is in /var/log/hermes/gateway.log.")
+        let marked = DetectedText.mark(text, with: [folder, file])
+        let found = marked.runs.compactMap { run in
+            run[DetectedTextAttribute.self].map { "\(String(marked[run.range].characters)) → \($0.text)" }
+        }
+        #expect(
+            found == [
+                "/var/log/hermes → /var/log/hermes", "/var/log/hermes/gateway.log → /var/log/hermes/gateway.log",
+            ])
+    }
+
+    @Test func copyPathKeepsThePathAsWritten() {
+        #expect(DetectedItem.copiedPath("~/reports/q3.md") == "~/reports/q3.md")
+        #expect(DetectedItem.copiedPath("file:///Users/me/a%20b.txt") == "/Users/me/a b.txt")
+    }
 }

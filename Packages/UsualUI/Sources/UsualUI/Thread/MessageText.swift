@@ -155,6 +155,8 @@
         private let measuringContainer = NSTextContainer()
         /// Sizes for the widths SwiftUI asked about, until the text changes.
         private var sizes: [CGFloat: CGSize] = [:]
+        /// A detected item's menu, waiting to see whether the click was the first of two.
+        private var detectedMenu: Task<Void, Never>?
 
         init() {
             let storage = NSTextStorage()
@@ -348,14 +350,22 @@
         }
 
         /// A click on a detected date, place, number or path shows what it can do, as in Messages.
-        /// A drag that starts on one still selects.
+        /// A drag that starts on one still selects, and so does a double or triple click: the menu
+        /// waits out the double-click interval, and another click calls it off.
         override func mouseDown(with event: NSEvent) {
+            detectedMenu?.cancel()
+            detectedMenu = nil
             let point = convert(event.locationInWindow, from: nil)
             let item = event.clickCount == 1 ? detectedItem(at: point) : nil
             // Tracks the drag until the button comes up.
             super.mouseDown(with: event)
             guard let item, selectedRange().length == 0 else { return }
-            DetectedMenu.menu(for: item).popUp(positioning: nil, at: point, in: self)
+            detectedMenu = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+                guard !Task.isCancelled, let self, window != nil else { return }
+                detectedMenu = nil
+                DetectedMenu.menu(for: item).popUp(positioning: nil, at: point, in: self)
+            }
         }
 
         /// The detected item under the pointer.

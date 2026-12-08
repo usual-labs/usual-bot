@@ -367,7 +367,10 @@ read at Hermes `2bd378ed1b`.
   reply is still coming in: the last row of a running turn waits until it's done
   (`ItemView.isWriting`). Code, links, `MEDIA:` and widget lines aren't looked in. A quiet
   underline in the words' own colour, not link blue, so a reply full of dates doesn't read as a
-  page of links. Paths only under folders that hold files (`/Users/…`, `/home/…`, `~/…`,
+  page of links. On iPhone the words are a link to a private `usualbot-detected:` address, which
+  the message's `openURL` catches, so the run sets its own `foregroundColor` against the reply's
+  link tint (see Not verified). Longer spellings are marked first and a match must stand alone,
+  so a folder doesn't take the start of a path inside it. Paths only under folders that hold files (`/Users/…`, `/home/…`, `~/…`,
   `file://…`), so routes and commands such as `/api/v1` or `/model` stay words.
 - **Add to Calendar never saves on its own and asks no permission.** iPhone shows EventKitUI's
   new-event sheet, which runs outside the app since iOS 17 and needs no calendar access. macOS
@@ -375,7 +378,9 @@ read at Hermes `2bd378ed1b`.
   Mac writes an `.ics` to its temporary folder and opens it in Calendar, which asks which calendar
   to add it to. No usage string or entitlement either way.
 - **Show in Finder only for a file this Mac has and the sandbox can read**; otherwise, and on
-  iPhone, the path is only copied. A path in a reply usually names a file on the gateway's machine.
+  iPhone, the path is only copied. A path in a reply usually names a file on the gateway's machine,
+  so Copy Path copies it as written (a `file://` address decoded) and never expands `~` here. The
+  sandbox can't read most of `/Users`, so in practice Show in Finder appears for system folders.
 
 ## Commands
 
@@ -2090,7 +2095,8 @@ read at Hermes `2bd378ed1b`.
 - Tappable dates, places, numbers and paths were written without building or running anything
   (the batch's rule); `DetectedTextTests` were written but not run. Unchecked: what
   `NSDataDetector` takes on real replies, whether SwiftUI `Text` on iPhone honours the run's own
-  colour on a link (it may draw the detected words in the tint, link blue in a reply), the
+  `foregroundColor` on a link (if not, the detected words show in the tint, link blue in a reply,
+  and the tap needs another route), the
   confirmation dialog and the Calendar sheet presented after it, Calendar opening the Mac's `.ics`
   from the sandbox's temporary folder, and VoiceOver reading the custom actions.
 

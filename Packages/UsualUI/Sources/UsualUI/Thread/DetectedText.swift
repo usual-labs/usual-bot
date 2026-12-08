@@ -97,32 +97,55 @@ extension EnvironmentValues {
 
     /// `text` with every place it says one of `items` marked: a quiet underline in `ink`, not a
     /// link's colour, so a reply full of dates doesn't read as a page of links. Code and links are
-    /// left alone. On iPhone the words are also a link (`url(for:)`) for a tap to find.
+    /// left alone. On iPhone the words are also a link (`url(for:)`) for a tap to find, drawn in
+    /// `ink` rather than the tint.
     nonisolated static func mark(
-        _ text: AttributedString, with items: [DetectedItem], ink: Color = Theme.secondaryInk
+        _ text: AttributedString, with items: [DetectedItem], ink: Color = Theme.ink
     ) -> AttributedString {
         var text = text
-        for (index, item) in items.enumerated() {
-            // An address over two lines may be one line in a paragraph.
-            let spellings = Set([item.text, item.text.replacingOccurrences(of: "\n", with: " ")])
-            for spelling in spellings {
-                var start = text.startIndex
-                while start < text.endIndex, let range = text[start...].range(of: spelling) {
-                    start = range.upperBound
-                    let taken = text[range].runs.contains {
-                        $0.link != nil || $0.inlinePresentationIntent?.contains(.code) == true
-                            || $0[DetectedTextAttribute.self] != nil
-                    }
-                    guard !taken else { continue }
-                    text[range][DetectedTextAttribute.self] = item
-                    text[range].underlineStyle = Text.LineStyle(pattern: .solid, color: ink.opacity(0.6))
-                    #if os(iOS)
-                        text[range].link = url(for: index)
-                    #endif
+        // An address over two lines may be one line in a paragraph. Longest first, so a folder
+        // or a day doesn't take the start of a path or a date with a time that names it.
+        let spellings = items.enumerated().flatMap { index, item in
+            Set([item.text, item.text.replacingOccurrences(of: "\n", with: " ")]).map { (index, item, $0) }
+        }
+        for (index, item, spelling) in spellings.sorted(by: { $0.2.count > $1.2.count }) {
+            var start = text.startIndex
+            while start < text.endIndex, let range = text[start...].range(of: spelling) {
+                start = range.upperBound
+                let taken = text[range].runs.contains {
+                    $0.link != nil || $0.inlinePresentationIntent?.contains(.code) == true
+                        || $0[DetectedTextAttribute.self] != nil
                 }
+                guard !taken, isWhole(range, in: text) else { continue }
+                text[range][DetectedTextAttribute.self] = item
+                text[range].underlineStyle = Text.LineStyle(pattern: .solid, color: ink.opacity(0.45))
+                #if os(iOS)
+                    text[range].link = url(for: index)
+                    text[range].foregroundColor = ink
+                #endif
             }
         }
         return text
+    }
+
+    /// Not part of a longer word or path: `/var/log/hermes` inside `/var/log/hermes/gateway.log`,
+    /// or `555` inside `5550`. A full stop or dash after it counts only when more follows.
+    private nonisolated static func isWhole(_ range: Range<AttributedString.Index>, in text: AttributedString) -> Bool {
+        let characters = text.characters
+        func joins(_ character: Character) -> Bool {
+            character.isLetter || character.isNumber || "_/~\\".contains(character)
+        }
+        if range.lowerBound > characters.startIndex, joins(characters[characters.index(before: range.lowerBound)]) {
+            return false
+        }
+        guard range.upperBound < characters.endIndex else { return true }
+        let next = characters[range.upperBound]
+        if joins(next) { return false }
+        if ".-".contains(next) {
+            let after = characters.index(after: range.upperBound)
+            return after == characters.endIndex || !joins(characters[after])
+        }
+        return true
     }
 
     /// A tap on an item's words on iPhone opens this, which the message catches (`detectedTextActions`).
@@ -257,6 +280,13 @@ extension DetectedItem {
             path = String(cString: home) + path.dropFirst()
         }
         return path
+    }
+
+    /// What Copy Path copies: the path as written, a `file://` address read. Not `~` expanded: the
+    /// path names a file on the gateway's machine, whose home folder isn't this device's.
+    static func copiedPath(_ written: String) -> String {
+        guard written.lowercased().hasPrefix("file://") else { return written }
+        return URL(string: written)?.path ?? String(written.dropFirst(7))
     }
 
     /// Only on the Mac, where Finder can show it. A path in a reply is usually on the gateway's
