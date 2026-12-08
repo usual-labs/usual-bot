@@ -31,6 +31,7 @@ struct Composer: View {
         // Background tasks and side answers float above the box.
         VStack(alignment: .trailing, spacing: 0) {
             ConnectionNotice(subject: String(localized: "\(agentName)'s chat"), asOf: thread.detachedAt)
+            PausedBar(chatID: chatID, agentName: agentName).padding(.bottom, 6)
             if let warning = thread.planLimitWarning {
                 PlanLimitNotice(warning: warning, text: warning.chatText(agentName: agentName)).padding(.bottom, 6)
             }

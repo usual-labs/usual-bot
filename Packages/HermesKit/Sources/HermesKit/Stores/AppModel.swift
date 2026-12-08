@@ -220,6 +220,10 @@ public final class AppModel {
     @ObservationIgnored public let sections: SidebarSections
     /// Chats snoozed on this device.
     @ObservationIgnored public let snoozes: ChatSnoozes
+    /// Paused Bots, and which of their routines to turn back on (`AppModel+Pause`).
+    @ObservationIgnored public let pauses: BotPauses
+    /// When the last pause or resume left half-done was taken up again (`settlePauses`).
+    @ObservationIgnored var lastPauseSettle: ContinuousClock.Instant?
     /// What's typed and not sent in each chat and room, on this device only.
     @ObservationIgnored public let drafts: Drafts
     /// What you shared from other apps, waiting for you to choose a chat for it.
@@ -288,6 +292,7 @@ public final class AppModel {
         self.makeSocket = makeSocket
         sections = SidebarSections(defaults: defaults)
         snoozes = ChatSnoozes(defaults: defaults)
+        pauses = BotPauses(defaults: defaults)
         drafts = Drafts(directory: draftsDirectory)
         shared = SharedInbox(container: share)
         let active = list.activeAddress
@@ -430,6 +435,7 @@ public final class AppModel {
         sections.load(for: auth.gateway)
         sections.reconcile(contacts)
         snoozes.load(for: auth.gateway)
+        pauses.load(for: auth.gateway)
         drafts.load(for: auth.gateway)
         // Before the gateway answers, so the muted marks show offline too.
         push.loadAlertsIfNeeded()
@@ -607,6 +613,7 @@ public final class AppModel {
             // Snoozed, unless it needs you; a chat that came back keeps its place at the top.
             if contact.activity != .needsYou { contact.snoozedUntil = snoozes.until[contact.id] }
             contact.returnedAt = snoozes.returned[contact.id]
+            contact.pausedSince = pauses.pause(for: contact.id)?.since
             // A routine runs in a session of its own, which no chat here follows.
             if contact.kind == .agent, contact.activity == .idle,
                 routinesRunning.contains(contact.details?.profile ?? contact.id)
@@ -980,9 +987,11 @@ public final class AppModel {
     }
 
     func refreshRoster(on channel: JSONRPCChannel, timeout: Duration = .seconds(30)) async throws {
+        let sent = Date.now
         let result = try await channel.call("profiles.list", params: ["include_sessions": true], timeout: timeout)
         let list = try result.decode(ProfileList.self)
         followProfileChanges(list.profiles)
+        adoptGatewayPauses(list.profiles, readAt: sent)
         let all = rosterHolds.apply(to: list.profiles.map(Contact.init(profile:)))
         let hidden = rosterHolds.hidden(among: all, reported: Set(list.profiles.filter(\.isHidden).map(\.name)))
         // Each picture is a request on the gateway's one-at-a-time lane: they wait for the chat
@@ -994,5 +1003,6 @@ public final class AppModel {
         sections.reconcile(contacts)
         rosterReads += 1
         lastRosterRead = .now
+        settlePauses()
     }
 }

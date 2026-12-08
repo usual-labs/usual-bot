@@ -46,7 +46,8 @@ struct CanonicalProtocol {
         "approval.respond", "clarify.respond", "message.react", "file.attach", "image.attach_bytes",
         "commands.catalog", "command.dispatch", "slash.exec", "model.options", "config.set", "reload.mcp",
         "connection.respond", "session.control", "session.control.read", "process.list",
-        "process.kill", "session.export", "subagent.list", "subagent.tail", "subagent.steer", "subagent.interrupt",
+        "process.kill", "process.stop", "session.export", "subagent.list", "subagent.tail", "subagent.steer",
+        "subagent.interrupt",
     ]
 
     private(set) var sessions: [String: Session] = [:]

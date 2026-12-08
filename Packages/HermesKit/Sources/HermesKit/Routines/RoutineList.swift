@@ -335,6 +335,28 @@ public final class RoutineList {
         return RunOutcome(succeeded: true, message: String(localized: "Finished. The result is in Past Runs."))
     }
 
+    /// Turns routines on or off one at a time, waiting for each answer, for pausing and resuming a
+    /// whole Bot. One already so, finished, or gone needs nothing. Answers why the rest didn't
+    /// change, by ID.
+    func switchRoutines(_ ids: [Routine.ID], on: Bool) async -> [Routine.ID: String] {
+        var failed: [Routine.ID: String] = [:]
+        for id in ids {
+            guard let routine = routines.first(where: { $0.id == id }), routine.isOn != on, !routine.isFinished
+            else { continue }
+            do {
+                let updated = try await backend.setOn(on, id: id)
+                if let index = routines.firstIndex(where: { $0.id == id }) {
+                    routines[index] = updated ?? routine.with(isOn: on)
+                }
+            } catch GatewayError.http(status: 404, _) {
+                routines.removeAll { $0.id == id }
+            } catch {
+                failed[id] = Self.describe(error)
+            }
+        }
+        return failed
+    }
+
     private func replace(_ routine: Routine) {
         if let index = routines.firstIndex(where: { $0.id == routine.id }) { routines[index] = routine }
     }

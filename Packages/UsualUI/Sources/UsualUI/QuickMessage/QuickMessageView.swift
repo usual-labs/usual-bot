@@ -231,7 +231,12 @@ public struct QuickMessageView: View {
                 Text(contact.name)
                     .scaledFont(size: 15, weight: .semibold)
                     .foregroundStyle(Theme.ink)
-                if let about = contact.details?.description?.nonEmpty {
+                if contact.pausedSince != nil {
+                    Text("Paused. What you send still reaches it.")
+                        .scaledFont(size: 12.5)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .lineLimit(1)
+                } else if let about = contact.details?.description?.nonEmpty {
                     Text(about)
                         .scaledFont(size: 12.5)
                         .foregroundStyle(Theme.secondaryInk)

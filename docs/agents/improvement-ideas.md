@@ -9,6 +9,9 @@
 - **Fresher widgets on iPhone.** The glance changes only while the app runs. The notification
   extension could rewrite it when a sealed push arrives, once it has the App Group (new profiles)
   and the push says who waits, not only which chat has news.
+- **Pause more than a Bot.** A sidebar section's menu could pause its Bots together, and a pause
+  could end at a time ("until Monday"), as MausBot's do. Background tasks (`/bg`) aren't stopped by
+  a pause: no call the app uses stops one.
 - **A Live Activity for voice calls,** once calls go on with the app in the background (the
   `audio` background mode, and a decision about a microphone left open).
 

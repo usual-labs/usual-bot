@@ -193,6 +193,30 @@ Swipe a row right to mark it read or unread. Swipe it left for **Pin** or **Unpi
 
 These need the gateway: offline, they're greyed out and say why.
 
+### Pausing a Bot
+
+Pause a Bot when it's doing the wrong thing, or while you're away: right-click it in the sidebar
+(touch and hold on iPhone) and choose **Pause**, or use **Pause** in its profile.
+
+- Pausing stops what it's doing: the reply it's writing, a goal it's working on, its helpers and
+  the commands it left running in the background, and a routine's run. Then it turns off its
+  routines, so none runs until you resume it.
+- A paused Bot says **Paused** in the sidebar, under its name at the top of the chat, above the
+  message box and in its profile, each with **Resume** close by.
+- **Resume** turns back on exactly the routines the pause turned off. A routine you had turned off
+  before stays off. Usual Bot remembers which ones, on this device and on the gateway, so a
+  relaunch, or resuming from your other device, puts back the same ones.
+- You can still message a paused Bot, and it answers. Messaging doesn't resume it: its routines
+  stay off until you choose Resume.
+- What a pause doesn't hold: messages from Telegram and other messaging apps still reach the Bot,
+  and it answers them. To hold everything on the gateway, send `/pause` in any chat (and
+  `/pause off` to lift it); that holds your messages from this app too.
+- **Pause every Bot** at once from Settings › General › Pause, the chat list's filter menu on
+  iPhone, or on the Mac from the Usual Bot menu and the menu bar item. Once every Bot is paused it
+  reads **Resume All**. It also stops new helpers from starting anywhere on the gateway, until
+  Resume All or the gateway restarts.
+- Rooms have no Pause of their own: a paused Bot still answers in a room when you write there.
+
 ## Chatting with a Bot
 
 Type in the message box and press Return to send (Shift-Return for a new line). On the Mac you

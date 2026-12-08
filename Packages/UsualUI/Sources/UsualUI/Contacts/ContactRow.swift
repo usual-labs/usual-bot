@@ -160,6 +160,11 @@ struct ContactRow: View {
 
     private var previewText: String {
         if let until = contact.snoozedUntil { return SnoozeWording.line(until) }
+        // Paused, unless it's answering you: a message still reaches a paused Bot.
+        if contact.pausedSince != nil, contact.activity != .working {
+            guard let preview = contact.preview, !preview.isEmpty else { return String(localized: "Paused") }
+            return String(localized: "Paused · \(preview)")
+        }
         if contact.activity == .working, contact.preview == nil { return String(localized: "Working…") }
         return contact.preview ?? ""
     }

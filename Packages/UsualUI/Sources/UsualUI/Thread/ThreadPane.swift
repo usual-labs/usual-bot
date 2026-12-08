@@ -529,6 +529,7 @@ struct NamePill: View {
     var note: LinkNote? = nil
     var action: (() -> Void)?
     @State private var shownNote: LinkNote?
+    @Environment(\.botPausing) private var pausing
 
     // On iPhone as tall as the bar's glass buttons beside it; on the Mac as tall as the sidebar's
     // Search and New Room, on the same line as them.
@@ -602,6 +603,11 @@ struct NamePill: View {
                 if let shownNote {
                     LinkNoteLine(note: shownNote, size: Self.noteSize)
                         .transition(.opacity)
+                } else if contact.kind == .agent, pausing?.pauses.isPaused(contact.id) == true {
+                    Text("Paused")
+                        .scaledFont(size: Self.noteSize)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .lineLimit(1)
                 }
             }
         }

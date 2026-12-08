@@ -1182,6 +1182,35 @@ read at Hermes `2bd378ed1b`.
   AM UTC"). Both read from Hermes 0.23.6's source; the zone pin and a refused run aren't yet run
   against a gateway with the app.
 
+## Pausing Bots
+
+- **A pause is built from parts, not Hermes's `/pause`.** `/pause` (`agent/estop.py`) is one
+  sentinel for the whole gateway, holds new turns from every surface (this app's messages too), lets
+  in-flight work finish, and has no Webapp call, only `slash.exec`. A pause here turns the Bot's
+  routines off (`/api/cron/jobs/{id}/pause`) and stops what it's doing: Stop Goal or Stop,
+  `subagent.interrupt` for each running helper, `process.stop` for its background commands
+  (`process.kill` each where refused), and Stop on a routine's run. The UI says what it doesn't
+  hold (messaging apps) and points at `/pause` for that.
+- **Resume turns on exactly what the pause turned off.** `BotPauses` saves the routines that were on
+  before anything changes on the gateway, so a relaunch mid-pause finishes it (`settlePauses`, with
+  the roster, at most every 5 minutes) and never turns on a routine that was off. A held routine
+  that's gone or finished is skipped; one you turned on by hand meanwhile stays on.
+- **The gateway keeps a copy in `ui_meta['usual-bot']`,** a namespace only Usual Bot writes, so no
+  revision guard: `profiles.configure` merges `ui_meta` key by key and `null` deletes. It rides
+  `profiles.list`, so other devices show the Bot paused and can resume it. Resume deletes the copy
+  first, since one left behind would re-pause the Bot at the next read; a device whose copy was on
+  the gateway and has gone drops its own. A gateway that won't take it leaves the pause on the
+  device that made it. Hermes doesn't read it: what's held is the routines.
+- **A message doesn't resume a paused Bot, and nothing asks first.** Pause holds what a Bot does on
+  its own; a message is you asking now, usually "what were you doing?". Resuming on send would
+  quietly turn routines back on; asking first adds a step to every message. The bar above the
+  message box says it's paused and that messages still reach it, with Resume.
+- **Pause Every Bot also sets `delegation.pause`,** Hermes's process-wide hold on new helpers. Only a
+  hold this app set is lifted, by Resume All or by `settlePauses` once nothing is paused, never
+  one that was on before (`delegation.status`). It's in memory on the gateway: a restart lifts it.
+- **Rooms have no Pause.** A paused member still answers there when written to, as in its chat.
+  Hermes's own hold directives ("stop" in a room) already hold a room's members.
+
 ## Vault
 
 - **Remote clients may use it.** `tui_gateway/methods_vault.py` has no peer or loopback check; its
@@ -1736,6 +1765,11 @@ read at Hermes `2bd378ed1b`.
 - Setup codes were written from source and not built or run: the iPhone's `DataScannerViewController`
   (only on devices that have it, so never in the Simulator), the Mac's Vision read of a picture, the
   Camera app opening `usualbot://setup`, and the "Add …?" alert over the connect screen.
+
+- Pausing Bots was written from Hermes `main` source and the contract, not built or run (the
+  batch's rule); `BotPauseTests` were written but not run. Unchecked against a gateway: `process.stop`
+  and `subagent.interrupt` on the shared owner, `delegation.pause` from a remote client
+  (`session:control`), and a `ui_meta` namespace other than `hermes-bots` riding `profiles.list`.
 
 - Approval cards (the Mac default, Return, 1 and 2, the “Allowed in this chat” line, folder and site
   cards), What You've Allowed and the answered-approvals line were written from source and the

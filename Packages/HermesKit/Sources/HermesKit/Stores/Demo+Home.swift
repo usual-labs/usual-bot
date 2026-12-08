@@ -15,6 +15,7 @@
             // left a command running in the background.
             runningRoutines.showDemo(["garden"])
             snoozes.showDemo(until: [:])
+            pauses.showDemo([:])
             // Every demo Bot has a computer that's on (`BotScreen.demo`); Errands' chat asks you to it.
             for thread in threads.values { thread.computerReady = true }
         }

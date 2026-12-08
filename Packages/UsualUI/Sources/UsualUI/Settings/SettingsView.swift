@@ -221,7 +221,10 @@ public struct SettingsView: View {
             switch page {
             case .general:
                 GeneralSettings()
-                if model.isSignedIn { HiddenBotsSection(model: model) }
+                if model.isSignedIn {
+                    HiddenBotsSection(model: model)
+                    PauseAllSection(model: model)
+                }
                 BrowserSettings()
                 LabsSection()
                 if let desktopControls { desktopControls }

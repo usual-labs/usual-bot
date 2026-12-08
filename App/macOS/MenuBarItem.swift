@@ -3,16 +3,18 @@
     import HermesKit
     import UsualUI
 
-    /// The menu bar item: what waits on you, the panel, the main window, Settings and Quit, while
-    /// the app runs without a window. AppKit's own. SwiftUI's `MenuBarExtra` drew itself again after every
-    /// update anywhere in the app, each time inside the commit a scroll was waiting for (see
-    /// the known issues).
+    /// The menu bar item: what waits on you, the panel, the main window, Pause Every Bot, Settings
+    /// and Quit, while the app runs without a window. AppKit's own. SwiftUI's `MenuBarExtra` drew
+    /// itself again after every update anywhere in the app, each time inside the commit a scroll
+    /// was waiting for (see the known issues).
     @MainActor
     final class MenuBarItem: NSObject, NSMenuDelegate {
         private let controller: QuickPanelController
         private let model: AppModel
         private var item: NSStatusItem?
         private var quickMessage: NSMenuItem?
+        /// Pause Every Bot, or Resume All once every Bot is paused.
+        private var pauseAll: NSMenuItem?
         /// "Waiting on you" and its rows, at the top of the menu while anything waits.
         private var waitingItems: [NSMenuItem] = []
         /// How many things wait on you, beside the icon (`GlanceWatcher`).
@@ -52,6 +54,8 @@
             let quickMessage = entry(String(localized: "Quick Message"), #selector(showPanel))
             menu.addItem(quickMessage)
             menu.addItem(entry(String(localized: "Open Usual Bot"), #selector(showMainWindow)))
+            let pauseAll = entry(String(localized: "Pause Every Bot"), #selector(togglePauseAll))
+            menu.addItem(pauseAll)
             menu.addItem(entry(String(localized: "Settings…"), #selector(showSettings)))
             menu.addItem(.separator())
             let quit = NSMenuItem(
@@ -61,6 +65,7 @@
             menu.addItem(quit)
             item.menu = menu
             self.quickMessage = quickMessage
+            self.pauseAll = pauseAll
         }
 
         private func entry(_ title: String, _ action: Selector) -> NSMenuItem {
@@ -75,6 +80,7 @@
             quickMessage?.title =
                 controller.shortcut.map { String(localized: "Quick Message (\($0))") }
                 ?? String(localized: "Quick Message")
+            showPauseAll()
             for old in waitingItems { menu.removeItem(old) }
             waitingItems = waitingSection()
             for (index, new) in waitingItems.enumerated() { menu.insertItem(new, at: index) }
@@ -141,6 +147,28 @@
             submenu.addItem(ActionItem(open, openChat))
             item.submenu = submenu
             return item
+        }
+
+        /// Hidden while signed out, with nothing to pause; greyed out offline or while a pause is under way.
+        private func showPauseAll() {
+            guard let pauseAll else { return }
+            let allPaused = model.everyBotPaused
+            pauseAll.title =
+                allPaused
+                ? String(localized: "Resume All (\(model.pausedBotCount) Paused)")
+                : String(localized: "Pause Every Bot")
+            pauseAll.isHidden = !model.isSignedIn
+            // The menu enables an item by its action, so one without is greyed out.
+            let free = model.pausingUnavailable == nil && model.pauses.busy.isEmpty
+            pauseAll.action = free ? #selector(togglePauseAll) : nil
+        }
+
+        @objc private func togglePauseAll() {
+            let model = model
+            let resuming = model.everyBotPaused
+            Task { @MainActor in
+                if resuming { await model.resumeEveryBot() } else { await model.pauseEveryBot() }
+            }
         }
 
         @objc private func showPanel() { controller.show() }

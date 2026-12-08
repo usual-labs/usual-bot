@@ -153,6 +153,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             .environment(\.drafts, model.drafts)
             .environment(\.gatewayOnline, model.isOnline)
             .environment(\.pushSettings, model.push)
+            .environment(\.botPausing, BotPausing(model))
             .environment(\.linkStatus, model.linkStatus)
             .environment(\.linkRetry, LinkRetry { model.reconnect() })
             .environment(
@@ -394,6 +395,7 @@ struct ContactsSplitView<Footer: View>: View {
     @State private var isLooking = false
     @Environment(\.pushSettings) private var pushSettings
     @Environment(\.gatewayOnline) private var isOnline
+    @Environment(\.botPausing) private var botPausing
     /// The open chat, for `leave`: the Bot menu that hides a Bot keeps the `botEditing` this view
     /// made before you opened the chat, and the selection read there was the chat open then.
     @State private var openChat = OpenChat()
@@ -735,6 +737,12 @@ struct ContactsSplitView<Footer: View>: View {
             commands.numberedChats = shown.filter { numbers[$0.id] != nil }.map { chat in
                 (chat.name, { picking.wrappedValue = chat.id })
             }
+            if let pausing = botPausing {
+                let free = pausing.unavailable == nil && pausing.pauses.busy.isEmpty
+                commands.pauseAll = (
+                    pausing.everyBotPaused() ? "Resume All" : "Pause Every Bot", free ? { pausing.toggleAll() } : nil
+                )
+            }
             return commands
         }
 
@@ -957,6 +965,10 @@ struct ContactsSplitView<Footer: View>: View {
                     isOn: $unreadOnly.animation(.smooth(duration: 0.2)))
                 Button("Mark All as Read", systemImage: "envelope.open") { markAllRead?() }
                     .disabled(markAllRead == nil)
+                if let botPausing {
+                    Divider()
+                    botPausing.allItem
+                }
             } label: {
                 Label(
                     "Filter",

@@ -47,6 +47,7 @@ struct ContactList: View {
     @Environment(\.botEditing) private var botEditing
     @Environment(\.readMarking) private var readMarking
     @Environment(\.chatSnoozing) private var chatSnoozing
+    @Environment(\.botPausing) private var botPausing
     /// "Waiting on you" above the chats, while anything is (`WaitingSheet`).
     @Environment(\.waitingEntry) private var waitingEntry
 
@@ -464,6 +465,10 @@ struct ContactList: View {
                     }
                 }
             }
+        }
+        if contact.kind == .agent, let botPausing {
+            Divider()
+            botPausing.menuItems(for: contact)
         }
         if contact.kind == .agent, let botEditing {
             Divider()

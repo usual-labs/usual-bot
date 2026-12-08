@@ -89,6 +89,8 @@
             snoozes.showDemo(
                 until: ["scout": ChatSnoozes.end(of: .tomorrow, from: now)],
                 returned: ["ledger": now.addingTimeInterval(-30)])
+            // Tutor is paused since this morning, holding its daily lesson (`DemoRoutines`).
+            showDemoPause("tutor", held: ["lesson"], since: now.addingTimeInterval(-5 * 3600))
             // One Bot hidden, so Settings › General has one to show again.
             hiddenBots = [demo.courier]
             addDemoBot(demo.courier)

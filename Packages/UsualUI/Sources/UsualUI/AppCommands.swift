@@ -117,6 +117,8 @@ struct ChatHistory: Equatable {
         var unreadOnly: Binding<Bool>?
         /// Mark All as Read; `nil` while nothing is unread.
         var markAllRead: (() -> Void)?
+        /// Pause Every Bot, or Resume All once all are; `run` is `nil` while it can't.
+        var pauseAll: (title: LocalizedStringKey, run: (() -> Void)?)?
     }
 
     /// The open chat's side panel: an agent's profile or a room's details.
@@ -284,6 +286,11 @@ struct ChatHistory: Equatable {
                             .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
                     }
                 }
+            }
+            CommandGroup(after: .appSettings) {
+                Divider()
+                Button(window?.pauseAll?.title ?? "Pause Every Bot") { window?.pauseAll?.run?() }
+                    .disabled(window?.pauseAll?.run == nil)
             }
             CommandGroup(replacing: .help) {
                 Link("Usual Bot Help", destination: Self.guide)

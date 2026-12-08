@@ -46,6 +46,8 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
     public var snoozedUntil: Date?
     /// When a snooze ended, which puts the chat at the top until something newer comes.
     public var returnedAt: Date?
+    /// Paused since then (`BotPauses`). Not kept with the roster.
+    public var pausedSince: Date?
 
     private enum CodingKeys: String, CodingKey {
         case id, name, kind, tint, preview, lastActive, unreadCount, activity, isPinned, chatID, details, picture
