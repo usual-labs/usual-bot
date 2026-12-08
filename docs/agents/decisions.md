@@ -1333,25 +1333,38 @@ read at Hermes `2bd378ed1b`.
   in-flight work finish, and has no Webapp call, only `slash.exec`. A pause here turns the Bot's
   routines off (`/api/cron/jobs/{id}/pause`) and stops what it's doing: Stop Goal or Stop,
   `subagent.interrupt` for each running helper, `process.stop` for its background commands
-  (`process.kill` each where refused), and Stop on a routine's run. The UI says what it doesn't
-  hold (messaging apps) and points at `/pause` for that.
+  (`process.kill` each where refused, and always on the legacy dialect, where `process.stop` has no
+  session to scope it and stops every Bot's), and Stop on a routine's run. The Bot Chat is the same
+  session on every device and stays attached here (`attachChats`), so a reply started elsewhere
+  stops too; a Bot whose chat isn't attached (a hidden one) gets `session.interrupt` by its chat
+  ID, best effort. The UI says what it doesn't hold (messaging apps) and points at `/pause` for
+  that.
 - **Resume turns on exactly what the pause turned off.** `BotPauses` saves the routines that were on
   before anything changes on the gateway, so a relaunch mid-pause finishes it (`settlePauses`, with
-  the roster, at most every 5 minutes) and never turns on a routine that was off. A held routine
-  that's gone or finished is skipped; one you turned on by hand meanwhile stays on.
-- **The gateway keeps a copy in `ui_meta['usual-bot']`,** a namespace only Usual Bot writes, so no
-  revision guard: `profiles.configure` merges `ui_meta` key by key and `null` deletes. It rides
-  `profiles.list`, so other devices show the Bot paused and can resume it. Resume deletes the copy
-  first, since one left behind would re-pause the Bot at the next read; a device whose copy was on
-  the gateway and has gone drops its own. A gateway that won't take it leaves the pause on the
+  the roster, at most every 5 minutes) and never turns on a routine that was off. What was on comes
+  from a read of its own (`RoutineList.reload`), never a list that may be old, and a failed read
+  stops the pause. A held routine that's gone or finished is skipped; one you turned on by hand
+  meanwhile stays on. Each step checks the app is still on the gateway it began on: after a switch
+  it stops, as the next gateway's Bots can share names and its store is loaded.
+- **The gateway keeps a copy in `ui_meta['usual-bot']`,** a namespace only Usual Bot writes. It
+  rides `profiles.list`, so other devices show the Bot paused and can resume it. Two devices can
+  pause the same Bot before either reads the other's, and the second finds the routines already
+  off: so a pause reads the copy first and keeps its routines, and every write merges with the copy
+  under `ui_meta_expected_revisions` (`BotPauseCopy.merge`), reading again on a conflict. Resume
+  takes the copy first, the same way, and turns on what it held too, since one left behind would
+  re-pause the Bot at the next read; a device whose copy was on the gateway and has gone drops its
+  own. A gateway that won't take it leaves the pause on the
   device that made it. Hermes doesn't read it: what's held is the routines.
 - **A message doesn't resume a paused Bot, and nothing asks first.** Pause holds what a Bot does on
   its own; a message is you asking now, usually "what were you doing?". Resuming on send would
   quietly turn routines back on; asking first adds a step to every message. The bar above the
   message box says it's paused and that messages still reach it, with Resume.
-- **Pause Every Bot also sets `delegation.pause`,** Hermes's process-wide hold on new helpers. Only a
-  hold this app set is lifted, by Resume All or by `settlePauses` once nothing is paused, never
-  one that was on before (`delegation.status`). It's in memory on the gateway: a restart lifts it.
+- **Pause Every Bot also sets `delegation.pause`,** Hermes's process-wide hold on new helpers, but
+  only once every Bot paused cleanly. It covers every Bot, so it's lifted by the first Bot resumed
+  (or `settlePauses` once not every Bot is paused): a resumed Bot refused helpers would get no
+  reason. Only a hold this app set is lifted, never one on before (`delegation.status`). It's in
+  memory on the gateway: a restart lifts it. Resume All (with the count) shows whenever any Bot is
+  paused, beside Pause Every Bot while any isn't.
 - **Rooms have no Pause.** A paused member still answers there when written to, as in its chat.
   Hermes's own hold directives ("stop" in a room) already hold a room's members.
 

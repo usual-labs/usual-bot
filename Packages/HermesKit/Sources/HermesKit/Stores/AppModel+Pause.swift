@@ -38,21 +38,42 @@ extension AppModel {
         guard contact.kind == .agent, !pauses.isPaused(id), !pauses.isBusy(id) else { return }
         pauses.setProblem(nil, for: id)
         if let reason = pausingUnavailable { return pauses.setProblem(reason, for: id) }
+        let gateway = session
         pauses.setBusy(id, true)
-        defer { pauses.setBusy(id, false) }
+        defer { if stillOn(gateway) { pauses.setBusy(id, false) } }
+        // Another device may have paused it already, and this one not read that yet: those
+        // routines are off by now, so only its copy knows they were on.
+        var held: [Routine.ID] = []
+        if let channel {
+            do {
+                held = try await BotPauseCopy.current(profile: profile(of: contact), on: channel)?.routines ?? []
+            } catch {
+                guard stillOn(gateway) else { return }
+                return pauses.setProblem(
+                    String(localized: "Couldn't pause \(contact.name): \(Self.describe(error)) Nothing changed."), for: id)
+            }
+        }
+        guard stillOn(gateway) else { return }
+        // A fresh read of its own, never a list that may be old: a routine just turned off
+        // elsewhere must not be saved as on.
         let list = routines(for: contact)
-        await list.refresh()
-        guard list.phase == .ready else {
+        do {
+            try await list.reload()
+        } catch {
+            guard stillOn(gateway) else { return }
             return pauses.setProblem(
                 String(localized: "Couldn't pause \(contact.name): its routines couldn't be read. Nothing changed."),
                 for: id)
         }
+        guard stillOn(gateway) else { return }
         // Saved first: if the app stops half-way, the next launch finishes it and still knows.
-        let held = list.routines.filter { $0.isOn && !$0.isFinished }.map(\.id)
+        held = BotPauseCopy.union(held, list.routines.filter { $0.isOn && !$0.isFinished }.map(\.id))
         pauses.set(BotPause(since: .now, heldRoutines: held), for: id)
-        await hold(contact, list: list)
+        await hold(contact, list: list, gateway: gateway)
+        guard stillOn(gateway) else { return }
         for routine in list.routines where routine.isRunningNow { list.stop(routine) }
-        await threads[id]?.stopForPause()
+        await stopWork(of: contact)
+        guard stillOn(gateway) else { return }
         await copyPause(of: contact)
     }
 
@@ -63,33 +84,57 @@ extension AppModel {
         guard pauses.isPaused(id), !pauses.isBusy(id) else { return }
         pauses.setProblem(nil, for: id)
         if let reason = pausingUnavailable { return pauses.setProblem(reason, for: id) }
+        let gateway = session
         pauses.setBusy(id, true)
-        defer { pauses.setBusy(id, false) }
+        defer { if stillOn(gateway) { pauses.setBusy(id, false) } }
         pauses.update(id) { $0.isResuming = true }
-        await finishResume(contact)
-        // Pause Every Bot's hold on new helpers ends with the last pause.
-        if pauses.holdsHelpers, pausedBotCount == 0 { await holdHelpers(false) }
+        await finishResume(contact, gateway: gateway)
+        guard stillOn(gateway) else { return }
+        // Pause Every Bot's hold on new helpers covers every Bot, this one too, so it ends with the
+        // first Bot resumed.
+        if pauses.holdsHelpers { await holdHelpers(false) }
     }
 
-    /// Pauses every Bot that isn't, one after another, and holds new helpers on the whole gateway
-    /// where it can (`delegation.pause`).
+    /// Pauses every Bot that isn't, one after another. Only once every one paused cleanly does it
+    /// also hold new helpers on the whole gateway (`delegation.pause`): a Bot left running would
+    /// otherwise be refused them with nothing saying why.
     public func pauseEveryBot() async {
-        for bot in pausableBots where !pauses.isPaused(bot.id) { await pauseBot(bot) }
-        await holdHelpers(true)
+        let gateway = session
+        for bot in pausableBots where !pauses.isPaused(bot.id) {
+            guard stillOn(gateway) else { return }
+            await pauseBot(bot)
+        }
+        guard stillOn(gateway) else { return }
+        let clean = pausableBots.allSatisfy { bot in
+            pauses.pause(for: bot.id)?.isSettled == true && pauses.problem(for: bot.id) == nil
+        }
+        if clean { await holdHelpers(true) }
     }
 
     /// Resumes every paused Bot, and lets helpers start again if Pause Every Bot held them.
     public func resumeEveryBot() async {
-        for bot in pausableBots where pauses.isPaused(bot.id) { await resumeBot(bot) }
+        let gateway = session
+        for bot in pausableBots where pauses.isPaused(bot.id) {
+            guard stillOn(gateway) else { return }
+            await resumeBot(bot)
+        }
+        guard stillOn(gateway) else { return }
         await holdHelpers(false)
     }
 
     // MARK: - Steps
 
+    /// Whether the app is still on the gateway a pause or resume began on. After a switch it stops:
+    /// the next gateway's Bots can share names (every one has `default`), and its store is loaded.
+    private func stillOn(_ gateway: Session) -> Bool {
+        session == gateway
+    }
+
     /// Turns off the routines the pause holds. Settled once each is off, or gone.
-    private func hold(_ contact: Contact, list: RoutineList) async {
+    private func hold(_ contact: Contact, list: RoutineList, gateway: Session) async {
         guard let pause = pauses.pause(for: contact.id) else { return }
-        let failed = await list.switchRoutines(pause.heldRoutines, on: false)
+        let failed = await list.switchRoutines(pause.heldRoutines, on: false) { stillOn(gateway) }
+        guard stillOn(gateway) else { return }
         if failed.isEmpty {
             pauses.update(contact.id) { $0.isSettled = true }
         } else {
@@ -97,27 +142,55 @@ extension AppModel {
         }
     }
 
-    private func finishResume(_ contact: Contact) async {
+    /// Stops the reply, goal, helpers and commands. Its Bot Chat is kept attached here
+    /// (`attachChats`), and it's the same session on every device, so a reply started on another
+    /// device stops too. One not attached here (a hidden Bot's) is interrupted by its ID, where
+    /// the gateway lets this app.
+    private func stopWork(of contact: Contact) async {
+        if let thread = threads[contact.id], thread.liveSessionID != nil || isDemo {
+            await thread.stopForPause()
+        } else if !isDemo, let channel, let chat = contact.chatID {
+            _ = try? await channel.call(
+                "session.interrupt", params: ["session_id": .string(chat), "profile": .string(profile(of: contact))])
+        }
+    }
+
+    private func finishResume(_ contact: Contact, gateway: Session) async {
         let id = contact.id
-        guard let pause = pauses.pause(for: id) else { return }
-        // The gateway's copy goes first: left behind, it would pause the Bot again at the next read.
-        if pause.isOnGateway, let channel {
+        guard var pause = pauses.pause(for: id) else { return }
+        // The gateway's copy goes first, guarded by its revision: another device's pause may hold
+        // routines this one never saw, and a copy left behind would pause the Bot again.
+        if let channel {
             do {
-                try await BotPauseCopy.write(nil, profile: profile(of: contact), on: channel)
-                pauses.update(id) { $0.isOnGateway = false }
+                let theirs = try await BotPauseCopy.take(profile: profile(of: contact), on: channel)
+                guard stillOn(gateway) else { return }
+                pause.heldRoutines = BotPauseCopy.union(pause.heldRoutines, theirs)
+                pauses.update(id) {
+                    $0.heldRoutines = pause.heldRoutines
+                    $0.isOnGateway = false
+                }
             } catch {
-                return pauses.setProblem(
-                    String(localized: "Couldn't resume \(contact.name): \(Self.describe(error))"), for: id)
+                guard stillOn(gateway) else { return }
+                // A gateway that never took a copy has none to leave behind.
+                if pause.isOnGateway {
+                    return pauses.setProblem(
+                        String(localized: "Couldn't resume \(contact.name): \(Self.describe(error))"), for: id)
+                }
             }
         }
         let list = routines(for: contact)
-        await list.refresh()
-        guard list.phase == .ready else {
+        do {
+            try await list.reload()
+        } catch {
+            guard stillOn(gateway) else { return }
+            pauses.update(id) { $0.isResuming = false }
             return pauses.setProblem(
                 String(localized: "Couldn't resume \(contact.name): its routines couldn't be read. Try again."),
                 for: id)
         }
-        let failed = await list.switchRoutines(pause.heldRoutines, on: true)
+        guard stillOn(gateway) else { return }
+        let failed = await list.switchRoutines(pause.heldRoutines, on: true) { stillOn(gateway) }
+        guard stillOn(gateway) else { return }
         guard failed.isEmpty else {
             pauses.update(id) {
                 $0.heldRoutines = pause.heldRoutines.filter { failed[$0] != nil }
@@ -130,30 +203,40 @@ extension AppModel {
         pauses.set(nil, for: id)
     }
 
-    /// Keeps a copy on the gateway for your other devices. A gateway that won't take one leaves the
-    /// pause on this device alone.
+    /// Keeps a copy on the gateway for your other devices, merged with any copy another device
+    /// made meanwhile. A gateway that won't take one leaves the pause on this device alone.
     private func copyPause(of contact: Contact) async {
         guard let pause = pauses.pause(for: contact.id), !pause.isOnGateway, !pause.isResuming, let channel else {
             return
         }
-        guard (try? await BotPauseCopy.write(pause, profile: profile(of: contact), on: channel)) != nil else { return }
-        pauses.update(contact.id) { $0.isOnGateway = true }
+        let gateway = session
+        guard let saved = try? await BotPauseCopy.merge(pause, profile: profile(of: contact), on: channel),
+            stillOn(gateway)
+        else { return }
+        pauses.update(contact.id) {
+            $0.heldRoutines = BotPauseCopy.union($0.heldRoutines, saved.heldRoutines)
+            $0.since = min($0.since, saved.since)
+            $0.isOnGateway = true
+        }
     }
 
     /// Hermes's hold on new helpers covers the whole gateway and lasts until it restarts. Only a
     /// hold Pause Every Bot made is lifted, never one set elsewhere.
     private func holdHelpers(_ hold: Bool) async {
         guard let channel, hold != pauses.holdsHelpers else { return }
+        let gateway = session
         if hold {
             // Already held by someone else: theirs to lift.
-            guard let status = try? await channel.call("delegation.status"), status["paused"]?.boolValue == false
+            guard let status = try? await channel.call("delegation.status"), status["paused"]?.boolValue == false,
+                stillOn(gateway)
             else { return }
             // Saved first, so a relaunch still knows to lift it.
             pauses.setHoldsHelpers(true)
             let answer = try? await channel.call("delegation.pause", params: ["paused": true])
-            if answer?["paused"]?.boolValue != true { pauses.setHoldsHelpers(false) }
+            if stillOn(gateway), answer?["paused"]?.boolValue != true { pauses.setHoldsHelpers(false) }
         } else {
-            guard (try? await channel.call("delegation.pause", params: ["paused": false])) != nil else { return }
+            guard (try? await channel.call("delegation.pause", params: ["paused": false])) != nil, stillOn(gateway)
+            else { return }
             pauses.setHoldsHelpers(false)
         }
     }
@@ -197,12 +280,14 @@ extension AppModel {
             guard let pause = pauses.pause(for: bot.id), !pauses.isBusy(bot.id) else { return false }
             return pause.isResuming || !pause.isSettled || !pause.isOnGateway
         }
-        let liftHelpers = pauses.holdsHelpers && !bots.contains { pauses.isPaused($0.id) }
+        // Pause Every Bot's hold lasts only while every Bot is paused.
+        let liftHelpers = pauses.holdsHelpers && !bots.allSatisfy { pauses.isPaused($0.id) }
         guard !unsettled.isEmpty || liftHelpers else { return }
         lastPauseSettle = now
+        let gateway = session
         Task {
-            for bot in unsettled { await settle(bot) }
-            if liftHelpers { await holdHelpers(false) }
+            for bot in unsettled where stillOn(gateway) { await settle(bot) }
+            if liftHelpers, stillOn(gateway) { await holdHelpers(false) }
         }
     }
 
@@ -211,17 +296,19 @@ extension AppModel {
     private func settle(_ bot: Contact) async {
         let id = bot.id
         guard let pause = pauses.pause(for: id), !pauses.isBusy(id) else { return }
+        let gateway = session
         pauses.setBusy(id, true)
-        defer { pauses.setBusy(id, false) }
+        defer { if stillOn(gateway) { pauses.setBusy(id, false) } }
         if pause.isResuming {
-            await finishResume(bot)
+            await finishResume(bot, gateway: gateway)
             return
         }
         if !pause.isSettled {
             let list = routines(for: bot)
-            await list.refresh()
-            if list.phase == .ready { await hold(bot, list: list) }
+            guard (try? await list.reload()) != nil, stillOn(gateway) else { return }
+            await hold(bot, list: list, gateway: gateway)
         }
+        guard stillOn(gateway) else { return }
         await copyPause(of: bot)
     }
 

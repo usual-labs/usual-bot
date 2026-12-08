@@ -46,13 +46,12 @@ extension BotPausing {
         }
     }
 
-    /// Pause Every Bot, or Resume All once every Bot is paused.
-    @MainActor func toggleAll() {
-        let resuming = everyBotPaused()
+    /// Pause Every Bot or Resume All, and tells VoiceOver it's done.
+    @MainActor func all(resuming: Bool) {
         Task {
             if resuming { await resumeAll() } else { await pauseAll() }
             AccessibilityNotification.Announcement(
-                resuming ? String(localized: "Every Bot resumed") : String(localized: "Every Bot paused")
+                resuming ? String(localized: "Paused Bots resumed") : String(localized: "Every Bot paused")
             ).post()
         }
     }
@@ -71,13 +70,16 @@ extension BotPausing {
         }
     }
 
-    /// Pause Every Bot or Resume All, for the menus that hold it.
-    @MainActor @ViewBuilder var allItem: some View {
+    /// Pause Every Bot while any Bot runs, and Resume All while any is paused, for the menus
+    /// that hold them.
+    @MainActor @ViewBuilder var allItems: some View {
+        let paused = pausedCount()
         Group {
-            if everyBotPaused() {
-                Button("Resume All", systemImage: "play.circle") { toggleAll() }
-            } else {
-                Button("Pause Every Bot", systemImage: "pause.circle") { toggleAll() }
+            if !everyBotPaused() {
+                Button("Pause Every Bot", systemImage: "pause.circle") { all(resuming: false) }
+            }
+            if paused > 0 {
+                Button("Resume All (\(paused))", systemImage: "play.circle") { all(resuming: true) }
             }
         }
         .disabled(unavailable != nil || !pauses.busy.isEmpty)

@@ -39,12 +39,9 @@ struct PauseAllSection: View {
                     }
                 }
             }
-            HStack {
-                pausing.allItem
-                if !pausing.pauses.busy.isEmpty {
-                    Spacer(minLength: 8)
-                    ProgressView().controlSize(.small)
-                }
+            pausing.allItems
+            if !pausing.pauses.busy.isEmpty {
+                ProgressView().controlSize(.small)
             }
         } header: {
             Text("Pause")
@@ -53,7 +50,7 @@ struct PauseAllSection: View {
                 if let reason = pausing.unavailable { Text(reason) }
                 Text(PauseWording.explanation)
                 Text(
-                    "Pause Every Bot also stops new helpers from starting anywhere on the gateway, until Resume All or the gateway restarts."
+                    "Once every Bot is paused, Pause Every Bot also stops new helpers from starting anywhere on the gateway, until you resume a Bot or the gateway restarts."
                 )
             }
         }

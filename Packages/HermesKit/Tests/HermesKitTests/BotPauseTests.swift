@@ -24,6 +24,12 @@ struct BotPauseTests {
         #expect(!other.isPaused("tutor"))
     }
 
+    @Test func twoDevicesPausesKeepBothTheirRoutines() {
+        // The second device finds the first's routines already off; the copy's list keeps them.
+        #expect(BotPauseCopy.union(["lesson", "quiz"], []) == ["lesson", "quiz"])
+        #expect(BotPauseCopy.union(["lesson"], ["quiz", "lesson"]) == ["lesson", "quiz"])
+    }
+
     @Test func theDemoShowsTutorPausedWithItsLessonHeld() throws {
         let model = AppModel.demo()
         let tutor = try #require(model.sidebarContacts.first { $0.id == "tutor" })

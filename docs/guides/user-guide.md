@@ -226,9 +226,10 @@ Pause a Bot when it's doing the wrong thing, or while you're away: right-click i
   and it answers them. To hold everything on the gateway, send `/pause` in any chat (and
   `/pause off` to lift it); that holds your messages from this app too.
 - **Pause every Bot** at once from Settings › General › Pause, the chat list's filter menu on
-  iPhone, or on the Mac from the Usual Bot menu and the menu bar item. Once every Bot is paused it
-  reads **Resume All**. It also stops new helpers from starting anywhere on the gateway, until
-  Resume All or the gateway restarts.
+  iPhone, or on the Mac from the Usual Bot menu and the menu bar item. While any Bot is paused,
+  **Resume All** sits beside it, with how many. Once every Bot has paused cleanly, it also stops
+  new helpers from starting anywhere on the gateway, until you resume a Bot or the gateway
+  restarts.
 - Rooms have no Pause of their own: a paused Bot still answers in a room when you write there.
 
 ## Chatting with a Bot

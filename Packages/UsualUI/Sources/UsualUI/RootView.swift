@@ -787,11 +787,10 @@ struct ContactsSplitView<Footer: View>: View {
             commands.numberedChats = shown.filter { numbers[$0.id] != nil }.map { chat in
                 (chat.name, { picking.wrappedValue = chat.id })
             }
-            if let pausing = botPausing {
-                let free = pausing.unavailable == nil && pausing.pauses.busy.isEmpty
-                commands.pauseAll = (
-                    pausing.everyBotPaused() ? "Resume All" : "Pause Every Bot", free ? { pausing.toggleAll() } : nil
-                )
+            if let pausing = botPausing, pausing.unavailable == nil, pausing.pauses.busy.isEmpty {
+                if !pausing.everyBotPaused() { commands.pauseAll = { pausing.all(resuming: false) } }
+                let paused = pausing.pausedCount()
+                if paused > 0 { commands.resumeAll = (paused, { pausing.all(resuming: true) }) }
             }
             return commands
         }
@@ -1060,7 +1059,7 @@ struct ContactsSplitView<Footer: View>: View {
                     .disabled(markAllRead == nil)
                 if let botPausing {
                     Divider()
-                    botPausing.allItem
+                    botPausing.allItems
                 }
             } label: {
                 Label(

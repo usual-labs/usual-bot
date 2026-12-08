@@ -20,6 +20,12 @@ extension ChatThread {
             return
         }
         guard !runningProcesses.isEmpty, let sessionID, let channel = channel() else { return }
+        // `process.stop` stops the session's own commands only on the Webapp. The legacy dashboard
+        // gateway has no session to scope it to and stops every command it holds, every Bot's.
+        guard await channel.dialect == .canonical else {
+            for process in runningProcesses { stopProcess(process.id) }
+            return
+        }
         do {
             // Every command this chat started, in one call; one at a time where it's refused.
             _ = try await channel.call("process.stop", params: ["session_id": .string(sessionID)])
