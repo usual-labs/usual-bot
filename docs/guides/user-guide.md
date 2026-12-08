@@ -805,6 +805,18 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   out stops pushes to that device. Without the plugin, the Mac alerts while the app runs (the menu
   bar is enough), and the iPhone only while connected or when iOS lets it check in. Push works in
   the TestFlight app; a copy you build yourself alerts only the same way as without the plugin.
+- **A Bot's or a room's notifications:** in a Bot's profile, a room's details, the Notifications
+  menu on its sidebar row (right-click on a Mac, touch and hold on iPhone), the chat's **…** menu on
+  iPhone, or View ▸ Notifications on a Mac, choose **All**, **Only When It Needs Me** (approvals,
+  questions, sign-ins and secrets it asks for, and a run that failed) or **Nothing**. **Mute** silences
+  it for an hour, until tomorrow morning (8:00) or until you turn it back on; the profile shows the
+  time left, and **Unmute** ends it early. A muted or turned-down chat has a bell with a line
+  through it on its sidebar row, stays where it is, and leaves the icon's count. Muting isn't
+  snoozing: snooze hides a chat from the list for a while, mute only silences it. With the plugin
+  0.17.0 or later your gateway keeps this, so it's the same on all your devices. With an older plugin
+  or none, it applies to the device you set it on, and says so: that device's own alerts follow it,
+  and what the gateway still pushes there arrives quietly in Notification Center, without a sound,
+  banner or badge.
 - **Voice:** choose how dictation hears you (**On-device** or **Gateway**), the call engine, and
   the language, voice and speed for on-device speech. These
   preferences are shared with the controls inside a call, and Read Aloud uses the language, voice

@@ -75,3 +75,7 @@ Child-local ideas stay in their package KBs.
   rule for which member answers.
 - **Queue: a choice of what Send does.** Someone who always queues has to press Queue each time; a
   setting would follow Hermes's `busy_input_mode`.
+- **Notify when a Bot's run fails.** "Only when it needs me" lets a `failed` push through, but the
+  plugin sends none yet: Hermes has no plain hook for a chat turn that errored (a room's
+  `turn.error` activity is one way in). Pinned tiles don't show the muted mark either; their menu
+  does.

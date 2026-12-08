@@ -154,6 +154,7 @@ struct ProfilePanel: View {
                 ChatModelSection(thread: thread, agentName: contact.name, agentDefault: contact.details)
             }
         #endif
+        ChatAlertsSection(contact: contact)
         ProfileRows(
             contact: contact, routines: routines, skills: skills, apps: apps, vault: vault,
             open: { page = $0 }

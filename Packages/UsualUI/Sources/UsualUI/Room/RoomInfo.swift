@@ -63,6 +63,7 @@ struct RoomPanel: View {
                 )
             }
             whoAnswers
+            ChatAlertsSection(contact: room)
             if let editing { actions(editing) }
         }
         #if os(iOS)

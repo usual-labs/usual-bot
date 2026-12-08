@@ -141,6 +141,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             .environment(\.screens, model)
             .environment(\.drafts, model.drafts)
             .environment(\.gatewayOnline, model.isOnline)
+            .environment(\.pushSettings, model.push)
             .environment(\.linkStatus, model.linkStatus)
             .environment(\.linkRetry, LinkRetry { model.reconnect() })
             .sheet(
@@ -330,6 +331,8 @@ struct ContactsSplitView<Footer: View>: View {
         @State private var showsProfile = false
     #endif
     @State private var isLooking = false
+    @Environment(\.pushSettings) private var pushSettings
+    @Environment(\.gatewayOnline) private var isOnline
     /// The open chat, for `leave`: the Bot menu that hides a Bot keeps the `botEditing` this view
     /// made before you opened the chat, and the selection read there was the chat open then.
     @State private var openChat = OpenChat()
@@ -722,6 +725,14 @@ struct ContactsSplitView<Footer: View>: View {
     /// The chat, with word of a message search is loading it for.
     private var detailPane: some View {
         detail.findingNotice(finding, dismiss: stopFinding)
+            #if os(macOS)
+                // The open chat's Notifications in the menu bar's View menu.
+                .focusedSceneValue(
+                    \.chatAlerts,
+                    contacts.first(where: { $0.id == selection }).flatMap { contact in
+                        pushSettings.map { ChatAlertsCommand(contact: contact, push: $0, isOnline: isOnline) }
+                    })
+            #endif
     }
 
     @ViewBuilder private var detail: some View {

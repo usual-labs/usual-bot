@@ -70,12 +70,33 @@ class Test(BaseModel):
     device: str
 
 
+class Alerts(BaseModel):
+    """A chat's notification level and mute, for every device."""
+
+    level: str = "all"
+    muted: bool = False
+    # When a mute ends, in seconds since 1970; none for one that lasts until it's turned off.
+    until: float | None = None
+
+
 @router.get("/settings")
 def read_settings() -> dict:
     return {
         "version": plugin.VERSION,
         "devices": [store.public(key, value) for key, value in store.devices().items()],
+        # A list: the app's decoder would rewrite a dictionary's keys.
+        "alerts": [{"chat": chat} | entry for chat, entry in store.alerts().items()],
     }
+
+
+@router.put("/alerts/{chat}")
+def put_alerts(chat: str, new: Alerts) -> dict:
+    """How much a Bot's chat (its profile) or a room (`room:<id>`) notifies, on every device."""
+    if not _SESSION.match(chat):
+        raise HTTPException(status_code=400, detail="That isn't a chat Usual Bot knows.")
+    if new.level not in store.LEVELS:
+        raise HTTPException(status_code=400, detail="Choose All, Only When It Needs Me or Nothing.")
+    return store.put_alerts(chat, new.model_dump())
 
 
 @router.put("/devices/{device_id}")

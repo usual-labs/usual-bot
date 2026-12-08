@@ -136,6 +136,7 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.chatPanel) private var panel
         @FocusedValue(\.stopReply) private var stopReply
         @FocusedValue(\.terminal) private var terminal
+        @FocusedValue(\.chatAlerts) private var alerts
         @AppStorage(Zoom.key) private var zoom = Zoom.initialLevel(
             chatTextSize: UserDefaults.standard.integer(forKey: AppPreferences.textSizeKey))
 
@@ -182,6 +183,13 @@ struct ChatHistory: Equatable {
                 Button(terminal?.isShown == true ? "Hide Terminal" : "Show Terminal") { terminal?.toggle() }
                     .keyboardShortcut("j")
                     .disabled(terminal == nil)
+                if let alerts {
+                    Menu("Notifications") {
+                        ChatAlertsItems(contact: alerts.contact, push: alerts.push, isOnline: alerts.isOnline)
+                    }
+                } else {
+                    Menu("Notifications") {}.disabled(true)
+                }
                 Divider()
                 // Where Safari keeps Stop, on the same key.
                 Button("Stop Reply") { stopReply?.stop?() }

@@ -1,13 +1,14 @@
 import Foundation
 
 extension AppModel {
-    /// The number on the app's icon: the unread replies the sidebar shows, less muted chats', which
-    /// don't notify either. Only the gateway in use is counted; the other one's aren't loaded.
+    /// The number on the app's icon: the unread replies the sidebar shows, less muted chats' and
+    /// those whose messages don't notify (`ChatAlerts`), as they don't notify either. Only the
+    /// gateway in use is counted; the other one's aren't loaded.
     /// Reads only the counts, not `sidebarContacts`, so a reply streaming in doesn't redo it.
     public var badgeCount: Int {
         let muted = push.muted
         return contacts.reduce(0) { total, contact in
-            guard !muted.contains(contact.id) else { return total }
+            guard !muted.contains(contact.id), push.allows(contact.id, needsYou: false) else { return total }
             return total + (threads[contact.id]?.unreadCount ?? rooms[contact.id]?.unreadCount ?? contact.unreadCount)
         }
     }

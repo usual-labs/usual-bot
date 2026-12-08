@@ -88,7 +88,7 @@ struct PushSettingsTests {
         #expect(!push.needsUpdate)
         #expect(UsualPlugin.isOlder("0.5.1"))
         #expect(UsualPlugin.isOlder(nil))
-        #expect(!UsualPlugin.isOlder("0.16.0"))
+        #expect(!UsualPlugin.isOlder("0.17.0"))
         #expect(!UsualPlugin.isOlder(UsualPlugin.version))
     }
 
@@ -298,5 +298,40 @@ struct PushSettingsTests {
         model.open(URL(string: "https://chat/forge")!)
         model.open(URL(string: "usualbot://chat/a/b")!)
         #expect(model.requestedContactID == nil)
+    }
+
+    @Test func theGatewaysLevelsAndMutesHoldOnEveryDevice() async throws {
+        let until = Date.now.addingTimeInterval(600).timeIntervalSince1970
+        let (push, _, _) = try await makeModel(
+            settings: #"{"version":"0.17.0","devices":[],"alerts":[{"chat":"my_bot","level":"needs_you","muted":false},{"chat":"room:abc","level":"all","muted":true,"until":\#(until)}]}"#
+        )
+        await push.refresh()
+        #expect(push.alertsOnGateway)
+        // Kept as the gateway spelled it: not read as snake case.
+        #expect(push.alerts(for: "my_bot").level == .needsYou)
+        #expect(!push.allows("my_bot", needsYou: false))
+        #expect(push.allows("my_bot", needsYou: true))
+        #expect(push.isQuiet("room:abc"))
+        #expect(!push.allows("room:abc", needsYou: true))
+        #expect(push.allows("forge", needsYou: false))
+    }
+
+    @Test func anOlderPluginLeavesTheLevelsToThisDevice() async throws {
+        let (push, _, requests) = try await makeModel(settings: #"{"version":"0.16.0","devices":[]}"#)
+        await push.refresh()
+        #expect(!push.alertsOnGateway)
+        #expect(push.alertsHereOnly != nil)
+        try await push.setLevel(.nothing, for: "forge")
+        #expect(push.alerts(for: "forge").level == .nothing)
+        #expect(!requests.lines.contains { $0.contains("/alerts/") })
+    }
+
+    @Test func savingALevelPutsItOnTheGateway() async throws {
+        let (push, _, requests) = try await makeModel(settings: #"{"version":"0.17.0","devices":[],"alerts":[]}"#)
+        await push.refresh()
+        try await push.mute("room:abc", for: .untilTurnedOn)
+        let sent = try #require(requests.log.withLock { $0.last { $0.0.contains("/alerts/room") } })
+        #expect(sent.0.hasPrefix("PUT /api/plugins/usual-bot/alerts/"))
+        #expect(sent.1.contains(#""muted":true"#))
     }
 }

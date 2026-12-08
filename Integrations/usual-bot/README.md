@@ -65,8 +65,17 @@ To hear from a routine, set its **Results** to **Post in this chat**. Its output
 Bot's chat, the Bot replies there, and that reply notifies you. Don't have a Bot load this plugin's
 files to send its own notifications: they're private and change between versions.
 
+Each Bot and room has a level, the same on every device: **All**, **Only When It Needs Me** (the
+"needs you" pushes above, and a run that failed) or **Nothing**, and can be muted for a while or
+until it's turned back on. The plugin skips what they leave out for every device, and checks again
+before your other devices hear 20 seconds later. Usual Bot sets them with
+`PUT /api/plugins/usual-bot/alerts/<chat>` (`{"level": "all" | "needs_you" | "none", "muted",
+"until"}`, `until` in seconds since 1970, the chat a profile's name or `room:<id>`), and reads them in
+`GET /api/plugins/usual-bot/settings` under `alerts`. A test notification always goes.
+
 Settings are in `~/.hermes/usual-push/`, readable only by your user: each device's choices and the
-two keys it gave your gateway. Signing out of Usual Bot removes that device.
+two keys it gave your gateway, and each chat's level and mute. Signing out of Usual Bot removes that
+device.
 
 A device signed in to two gateways gives each one its own ID, which the plugin seals into every
 notification, so the app can tell your gateways' `default` Bots apart and switch to the right

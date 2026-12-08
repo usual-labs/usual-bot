@@ -51,7 +51,9 @@ struct PushSection: View {
             } header: {
                 Text("Bots on this device")
             } footer: {
-                Text("Turning a Bot off here keeps it quiet on this device only.")
+                Text(
+                    "Turning a Bot off here keeps it quiet on this device only. To mute a Bot or room everywhere, or hear from it only when it needs you, use Notifications in its profile or its menu."
+                )
             }
         }
     }

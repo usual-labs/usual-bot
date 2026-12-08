@@ -552,9 +552,26 @@ read at Hermes `2bd378ed1b`.
 - **The app reports every roster tick while a chat is open or you're using it, and leaving once,**
   and the plugin forgets an entry after 15 s, so a crash can't silence pushes or keep a device
   first.
-- **Muting is per device and per chat, and everything starts on.** Settings › Notifications lists
-  Bots; the plugin skips a device whose `muted` holds the chat. Messages, "needs you", previews and
-  sound are per device too, taken from that device's Alerts switches.
+- **Turning a Bot off on one device is per device; a chat's level and mute are the same on every
+  device, and everything starts on.** Settings › Notifications lists Bots; the plugin skips a device
+  whose `muted` holds the chat. Messages, "needs you", previews and sound are per device too, taken
+  from that device's Alerts switches. Each Bot Chat and room also has a level (All, Only When It
+  Needs Me, Nothing) and a mute (an hour, until 8:00 the next morning, or until turned off), kept in
+  `settings.json` under `alerts` by plugin 0.17.0 and skipped in `deliver` for every device, checked
+  again before the late devices hear. "Only when it needs me" lets through `needs_you`, and a
+  `failed` kind the plugin doesn't send yet. A mute silences "needs you" too: the chat still shows
+  what waits. The device works out when a mute ends and sends the time, so the gateway's time zone
+  doesn't matter. Mute is not snooze: snooze (sidebar) hides a chat for a while, mute silences its
+  notifications; the wording keeps them apart. The badge leaves out chats whose messages don't
+  notify, as it does muted ones.
+- **With an older plugin, or none, the level and mute are this device's own, and the app says so.**
+  The app keeps them per gateway in its defaults and mirrors them into the push keychain group
+  (`AlertRules`) for the notification extension, which can't drop a push without Apple's filtering
+  entitlement (never asked for), so it delivers it `passive`, without sound or badge. The app's own
+  alerts and `willPresent` drop them outright. The mirror holds only rules the gateway doesn't keep:
+  a copy of the gateway's could go stale when another device changes them. The app also caches the
+  gateway's rules, so a device offline still shows the muted marks, and saving needs the gateway
+  then. Rules kept on one device aren't moved to the gateway when the plugin is updated.
 - **A hidden Bot is quiet on every device, except in rooms.** Hiding is the official app's
   `ui_meta['hermes-bots'].hidden`, which Hermes keeps in the profile's `profile.yaml`; the plugin
   reads it there before each push from that Bot's own chat, rather than each app muting it, so a Bot

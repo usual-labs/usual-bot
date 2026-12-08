@@ -45,8 +45,17 @@ final class NotificationService: UNNotificationServiceExtension {
             // out (`AgentNotifications.withdraw`).
             if let prompt = opened.prompt { content.userInfo["prompt"] = prompt }
             if opened.sound == false { content.sound = nil }
+            // A chat's level or mute this device keeps for itself, as the gateway's plugin is too
+            // old to: Apple lets an extension drop a push only with its filtering entitlement, so
+            // it goes to Notification Center without a sound, banner or badge.
+            let silenced = opened.chat.map { Silenced.check(opened.kind, chat: $0, gateway: opened.gateway) } ?? false
+            if silenced {
+                content.sound = nil
+                content.interruptionLevel = .passive
+                content.relevanceScore = 0
+            }
             // What a Bot says before its reply isn't unread on its own: the app counts the turn once.
-            if opened.kind == "message", opened.interim != true, let count = Badge.added() {
+            if !silenced, opened.kind == "message", opened.interim != true, let count = Badge.added() {
                 content.badge = NSNumber(value: count)
             }
             if let read = opened.read, !read.isEmpty {
@@ -175,6 +184,53 @@ private enum GatewayNames {
             return [:]
         }
         return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+    }
+}
+
+/// A chat's notification level and mute, as this device keeps them while its gateway's plugin can't
+/// (`AlertRules` and `ChatAlerts` in HermesKit). Kept in step with them by hand: this extension
+/// doesn't link HermesKit.
+private enum Silenced {
+    private struct Rules: Decodable {
+        let level: String?
+        let muted: Bool?
+        let until: Double?
+    }
+
+    static func check(_ kind: String?, chat: String, gateway: String?) -> Bool {
+        let kind = kind ?? "message"
+        guard kind == "message" || kind == "needs_you" || kind == "failed" else { return false }
+        let all = load()
+        // An older plugin's notification doesn't say which gateway: with one, it's that one's.
+        let chats = gateway.flatMap { all[$0] } ?? (gateway == nil && all.count == 1 ? all.first?.value : nil)
+        guard let rules = chats?[chat] else { return false }
+        let now = Date().timeIntervalSince1970
+        if rules.muted == true, rules.until.map({ now < $0 }) ?? true { return true }
+        switch rules.level {
+        case "none": return true
+        case "needs_you": return kind == "message"
+        default: return false
+        }
+    }
+
+    private static func load() -> [String: [String: Rules]] {
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "UsualPushKeychainGroup") as? String else {
+            return [:]
+        }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "Usual Bot push relay",
+            kSecAttrAccount as String: "alerts",
+            kSecAttrAccessGroup as String: group,
+            kSecUseDataProtectionKeychain as String: true,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
+            return [:]
+        }
+        return (try? JSONDecoder().decode([String: [String: Rules]].self, from: data)) ?? [:]
     }
 }
 

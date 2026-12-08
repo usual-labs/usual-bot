@@ -324,8 +324,10 @@ struct ContactList: View {
     @ViewBuilder private func rowMenu(_ contact: Contact, pinned: [Contact.ID] = []) -> some View {
         if let readMarking, contact.kind == .agent {
             readMarking.rowItem(for: contact)
-            Divider()
         }
+        // Bot Chats and rooms alike: a room's members can be just as chatty.
+        ChatAlertsMenu(contact: contact)
+        Divider()
         if let sections {
             if contact.isPinned {
                 Button("Unpin", systemImage: "pin.slash") { setPinned(false, contact) }

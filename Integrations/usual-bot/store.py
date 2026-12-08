@@ -57,7 +57,7 @@ def _write(name: str, value: dict) -> None:
 
 
 def settings() -> dict:
-    return {"devices": {}, "names": {}} | _read("settings.json")
+    return {"devices": {}, "names": {}, "alerts": {}} | _read("settings.json")
 
 
 def devices() -> dict[str, dict]:
@@ -89,6 +89,62 @@ def remove_device(device_id: str) -> None:
 def set_names(names: dict[str, str]) -> None:
     with _lock:
         _write("settings.json", settings() | {"names": names})
+
+
+# How much a chat or room notifies, the same on every device. "needs_you" lets through only
+# approvals, questions and the like, and a run that failed; "none" lets nothing through. A mute
+# silences everything until `until` (seconds since 1970), or until it's turned off when that's None.
+LEVELS = ("all", "needs_you", "none")
+# The kinds of push a "needs_you" level lets through.
+NEEDS_YOU_KINDS = {"needs_you", "failed"}
+
+
+def _alerts_entry(value) -> dict | None:
+    """An entry as kept, or None for one that changes nothing (everything notifies)."""
+    if not isinstance(value, dict):
+        return None
+    level = value.get("level") if value.get("level") in LEVELS else "all"
+    until = value.get("until")
+    until = float(until) if isinstance(until, (int, float)) and not isinstance(until, bool) else None
+    muted = value.get("muted") is True and (until is None or until > time.time())
+    if level == "all" and not muted:
+        return None
+    return {"level": level, "muted": muted, "until": until if muted else None}
+
+
+def alerts() -> dict[str, dict]:
+    """Every chat's level and mute that holds now, by chat: a profile, or `room:<id>`."""
+    kept = settings().get("alerts")
+    entries = {chat: _alerts_entry(value) for chat, value in (kept.items() if isinstance(kept, dict) else [])}
+    return {chat: entry for chat, entry in entries.items() if entry}
+
+
+def put_alerts(chat: str, value: dict) -> dict:
+    """Sets a chat's level and mute for every device. Answers what's kept now."""
+    entry = _alerts_entry(value)
+    with _lock:
+        values = settings()
+        kept = values["alerts"] if isinstance(values.get("alerts"), dict) else {}
+        # Mutes that ended go as anything is saved, so the file doesn't grow.
+        kept = {key: old for key, old in kept.items() if key != chat and _alerts_entry(old)}
+        if entry:
+            kept[chat] = entry
+        values["alerts"] = kept
+        _write("settings.json", values)
+    return entry or {"level": "all", "muted": False, "until": None}
+
+
+def allows(chat: str, kind: str) -> bool:
+    """Whether the chat's level and mute let a push of this kind through. A test always goes."""
+    if kind == "test":
+        return True
+    kept = settings().get("alerts")
+    entry = _alerts_entry(kept.get(chat)) if isinstance(kept, dict) else None
+    if entry is None:
+        return True
+    if entry["muted"] or entry["level"] == "none":
+        return False
+    return entry["level"] == "all" or kind in NEEDS_YOU_KINDS
 
 
 def public(device_id: str, device: dict) -> dict:

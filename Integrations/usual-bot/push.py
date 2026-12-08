@@ -94,7 +94,8 @@ def deliver(
     prompt: str | None = None,
 ) -> None:
     """To the device you're using, or else the one you used last, and `LATER` seconds after to
-    every other device that wants it, unless you've read that chat by then. Nothing goes while
+    every other device that wants it, unless you've read that chat by then. Nothing goes when the
+    chat's level or mute leaves this kind out, for every device (`store.allows`). Nothing goes while
     you're reading that chat on any device. `interim` is what a Bot says before its reply, which
     the app doesn't count as unread on its own: it reaches only that first device, and the others
     hear just the reply. `prompt` is the question or approval it asks you to answer: once that's
@@ -102,6 +103,9 @@ def deliver(
 
     Blocks for `LATER` when some devices wait: call it on a thread of its own."""
     if prompt and prompts.settled(prompt):
+        return
+    if not store.allows(chat, kind):
+        logger.info("usual-bot: push held chat=%s kind=%s: its level or mute", tag(chat), kind)
         return
     if store.is_open(chat):
         logger.info("usual-bot: push held chat=%s kind=%s: open on a device", tag(chat), kind)
@@ -130,6 +134,8 @@ def deliver(
     time.sleep(LATER)
     if prompt and prompts.settled(prompt):
         logger.info("usual-bot: push skipped chat=%s later=%s: answered meanwhile", tag(chat), _tags(rest))
+    elif not store.allows(chat, kind):
+        logger.info("usual-bot: push skipped chat=%s later=%s: muted meanwhile", tag(chat), _tags(rest))
     elif not (store.is_open(chat) or store.read_since(chat, since)):
         _send(rest, kind, title, preview, chat, interim, prompt)
     else:

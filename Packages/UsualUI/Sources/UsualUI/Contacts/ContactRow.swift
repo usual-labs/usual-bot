@@ -14,6 +14,7 @@ struct ContactRow: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.chatShortcuts) private var shortcuts
+    @Environment(\.pushSettings) private var push
     @ScaledMetric(relativeTo: .body) private var scaledAvatar: CGFloat = 44
 
     var body: some View {
@@ -56,6 +57,7 @@ struct ContactRow: View {
                                 .scaledFont(size: Self.previewSize - 3)
                                 .foregroundStyle(Theme.secondaryInk.opacity(0.75))
                         }
+                        MutedMark(contact: contact, size: Self.previewSize - 3)
                     }
                     #if os(iOS)
                         if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
@@ -84,6 +86,13 @@ struct ContactRow: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: SidebarSpeech.row(contact, preview: previewText, stamp: spokenStamp)))
+        .accessibilityValue(Text(verbatim: spokenAlerts))
+    }
+
+    /// "Muted for 42 more minutes", or what its level lets through, after the row's name.
+    private var spokenAlerts: String {
+        guard let push, push.isQuiet(contact.id) else { return "" }
+        return push.alerts(for: contact.id).summary() ?? ""
     }
 
     /// The phone's list says when each chat was last active; the Mac's sidebar doesn't.

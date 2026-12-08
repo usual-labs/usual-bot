@@ -171,7 +171,7 @@ public final class AppModel {
     /// How the gateway reaches you when this app can't.
     @ObservationIgnored public private(set) lazy var push = PushSettings(
         auth: { [weak self] in self?.auth }, relay: { [weak self] in self?.relay },
-        gateway: { [weak self] in self?.activeGateway })
+        gateway: { [weak self] in self?.activeGateway }, defaults: defaults)
     /// This device's entry in Usual's push relay.
     @ObservationIgnored public internal(set) lazy var relay = PushRelay.fromMainBundle()
     /// A newer TestFlight build, in TestFlight builds; other builds never ask.
@@ -337,6 +337,7 @@ public final class AppModel {
             return
         }
         alertsCleared?(nil)
+        push.forgetAlerts(of: gone.id)
         leave(forgetting: true)
         gateways.removeAll { $0.id == gone.id }
         gatewayList.save(gateways)

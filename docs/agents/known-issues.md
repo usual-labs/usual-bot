@@ -294,6 +294,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **`log` in zsh is a builtin.** Read the unified log with `/usr/bin/log show`.
 - **APNs from `wrangler dev` fails:** workerd has no HTTP/2 client. Deployed Workers reach APNs
   through Cloudflare's proxy.
+- **With a plugin older than 0.17.0, a muted chat's pushes still land, quietly.** The extension
+  marks them `passive` with no sound or badge (`Silenced` in `NotificationService.swift`, kept in step
+  with `ChatAlerts` by hand, as the extension doesn't link HermesKit); they still show in
+  Notification Center and on the Lock Screen's list. Unverified on a device: how macOS shows a
+  `passive` notification.
+- **A mute's end is the device's clock and time zone.** "Until tomorrow morning" is 8:00 where you
+  set it; another device in another time zone shows the same moment in its own time.
 
 ## Inline widgets
 

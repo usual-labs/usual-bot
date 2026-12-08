@@ -71,6 +71,12 @@
                 apps: Dictionary(
                     uniqueKeysWithValues: demo.agents.map { ($0.id, MCPServerList.demo(gateway: Demo.gateway)) }))
             runningRoutines.showDemo([])
+            // Notification levels: Atlas muted for an hour, Tutor only when it needs you, Ledger off.
+            push.showAlerts(
+                [
+                    "atlas": ChatAlerts(muted: true, until: now.addingTimeInterval(3600)),
+                    "tutor": ChatAlerts(level: .needsYou), "ledger": ChatAlerts(level: .nothing),
+                ], onGateway: push.alertsOnGateway)
             // One Bot hidden, so Settings › General has one to show again.
             hiddenBots = [demo.courier]
             addDemoBot(demo.courier)

@@ -119,7 +119,10 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     private func heard(_ alert: AgentAlert, from contact: Contact) {
         // Another chat speaks up even while you're in the app; the one on screen never raises an alert.
-        guard Self.isWanted(alert.kind), !Self.pushCovers(alert, model), model?.activeGateway?.notifies != false
+        // A chat's level and mute (`ChatAlerts`) hold here too: with an older plugin they're this
+        // device's alone, and its own alerts are where they work.
+        guard Self.isWanted(alert.kind), !Self.pushCovers(alert, model), model?.activeGateway?.notifies != false,
+            model?.push.allows(contact.id, needsYou: alert.kind == .needsYou) != false
         else { return }
         let gateway = model?.activeGateway?.id
         Task { await Self.post(alert, from: contact, on: gateway) }
@@ -231,7 +234,8 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
     // MARK: - UNUserNotificationCenterDelegate
 
     /// `heard` already decided a local alert should show. A push shows too, unless it's about the
-    /// chat you're reading: the gateway may not have heard yet that it's open.
+    /// chat you're reading: the gateway may not have heard yet that it's open. Or unless the chat's
+    /// level or mute leaves it out: a plugin from before 0.17.0 doesn't know them.
     ///
     /// Neither delegate method uses the `async` form: its thunk calls the completion handler from
     /// Swift's thread pool, and iOS aborts when a tapped notification's handler runs off the main
@@ -252,7 +256,8 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         Task { @MainActor in
             let here = gateway == nil || gateway == model?.activeGateway?.id
             let reading = here && model?.isFocused == true && model?.visibleContactID == chat
-            completionHandler(reading ? [] : [.banner, .list, .sound])
+            let silenced = here && model?.push.allows(chat, needsYou: kind == "needs_you") == false
+            completionHandler(reading || silenced ? [] : [.banner, .list, .sound])
             Trace.event(
                 "notification.presented",
                 Trace.fields("chat=\(Trace.tag(chat))", kind.map { "kind=\($0)" } ?? "", delay, "shown=\(!reading)"))

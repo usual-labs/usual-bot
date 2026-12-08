@@ -273,6 +273,7 @@ struct ThreadPane: View {
                 if thread?.phase == .ready, !calling {
                     Button("Voice Call", systemImage: "waveform") { calling = true }
                 }
+                ChatAlertsMenu(contact: contact)
             }
         }
     #endif
