@@ -33,6 +33,9 @@
 - **Hermes features the app doesn't surface yet.** From a Hermes source read (`bf0203a794`,
   22 October 2026); none confirmed against a live gateway. Check each call on the gateway's
   Webapp first.
+  - **Find, the rail and pins past what's loaded:** they reach only the loaded transcript
+    (`decisions.md`, Finding in a chat). With older pages loaded into the transcript (below), Find
+    could ask the gateway's search for the rest and jump through `/messages/around`.
   - **Older messages in a chat over the resume limit:** search finds them through
     `GET /api/sessions/search`, but a chat the gateway attaches without history (over
     `sessions.max_resume_messages`, 20,000 by default) can't open at one. That needs REST pages

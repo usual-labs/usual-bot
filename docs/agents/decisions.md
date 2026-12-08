@@ -841,6 +841,36 @@ read at Hermes `2bd378ed1b`.
   **…** menu, Library at the top of the chat list. Neither is in the ⌥Space panel: it's for a
   quick message.
 
+## Finding in a chat
+
+- **Find in the open chat is the app's, over what's loaded.** It searches the same text as search
+  (`ChatFind` uses `MessageSearch.plain`), newest first, and every jump goes through the search
+  jump (`MessageJump`), so it keeps its target built and outlines it. Hermes's
+  `/api/sessions/{id}/messages/around` and `/messages/{id}` could reach older messages, but the
+  transcript can't hold a page apart from its newest (the older-messages idea in
+  `improvement-ideas.md`), so they aren't used: the find bar, the Mac's rail and Go To say when
+  the chat isn't all loaded (`hasFullHistory`). Rooms read their whole log, so they never say it.
+- **⌘F finds in the open chat or room;** ⌘K stays the search across chats, and ⌘F falls back to
+  it when no chat is open. ⌘G and ⇧⌘G go further back and forward, as Return and Shift-Return do
+  in the bar.
+- **Matches are marked in the margin, not in the words.** Marking words would mean reaching into
+  each kind of message's text (Markdown, tables, the Mac's text views); a bar beside the message is
+  one small view each, and the shown match gets the search outline.
+- **The rail is the Mac's; iPhone has Go To** (a sheet from the chat's menu). A date chip while
+  scrolling would need the message under the scroll on every frame, which the conversation keeps
+  out of SwiftUI's sight on purpose (UsualUI known issues, Conversation scrolling). The rail places
+  its marks by how far through the loaded items each is, not by height, for the same reason.
+- **⌥↑ and ⌥↓ step through your messages from the last place a jump went,** or from the end. The
+  app doesn't know which message is under a hand scroll, so a scroll since doesn't move the start.
+  The menu items take the keys before the message box would, so with a draft they hand the key back
+  to the text (`TypedKeys`).
+- **A quote finds its original by its words:** the newest earlier message whose letters and digits
+  hold the quote's, as a quote carries no message ID (`> Name: words`, cut at 200 characters).
+- **Pins stay on the device, with the drafts** (`Drafts`, `PinnedMessage`), since Hermes has no
+  message pins (its pins are sessions). A pin is found again by the gateway's row, or by its words
+  and a time within five minutes: item IDs restart with each load, and a message that arrived live
+  has no row until a reload. They go with a Bot that's deleted or renamed as its draft does.
+
 ## Masked prompts
 
 - **Never answer `secret`, `sudo` or `vault.*` with 4404.** With no other client attached, Hermes

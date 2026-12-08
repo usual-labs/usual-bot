@@ -49,6 +49,8 @@ struct ThreadPane: View {
     @State private var recent = Unobserved(RecentChats())
     /// Which of the kept chats is on screen.
     @State private var sights = KeptSights()
+    /// Find, pins and the other ways through this chat.
+    @State private var finder = ChatFinder()
     #if os(macOS)
         /// The terminal drawer (⌘J): open for every Bot's chat until you hide it.
         @AppStorage("showsTerminal") private var showsTerminal = false
@@ -91,6 +93,10 @@ struct ThreadPane: View {
                 }
             }
             .animation(.smooth(duration: 0.25), value: calling)
+            .chatFinding(
+                finder, chat: contact.id, isRoom: false, items: { [thread] in thread?.state.items ?? [] },
+                hasAll: { [thread] in thread?.hasFullHistory ?? false }
+            )
             .chatBars(chat: contact.id) {
                 namePill
             } actions: {
@@ -275,7 +281,10 @@ struct ThreadPane: View {
                 editing = nil
                 Task { await thread.undo() }
             },
-            markUnread: readMarking.map { marking in { marking.markUnread(contact, $0) } })
+            markUnread: readMarking.map { marking in { marking.markUnread(contact, $0) } },
+            pins: MessagePins.kept(in: drafts, chat: contact.id) {
+                $0.isYours ? String(localized: "You") : contact.name
+            })
     }
 
     /// The name opens the profile, as a contact's name does in Messages.
@@ -304,6 +313,12 @@ struct ThreadPane: View {
                 ChatAlertsMenu(contact: contact)
                 if thread?.offersExport == true {
                     Button("Export Chat…", systemImage: "square.and.arrow.up") { showsExport = true }
+                }
+                if thread?.phase == .ready {
+                    Section {
+                        Button("Find in Chat", systemImage: "magnifyingglass", action: finder.open)
+                        Button("Go To…", systemImage: "list.bullet.indent") { finder.showsOutline = true }
+                    }
                 }
             }
         }
@@ -418,9 +433,14 @@ struct ThreadPane: View {
         ForEach(keptChats, id: \.contact.id) { chat in
             let shown = chat.contact.id == contact.id
             KeptTranscript(
-                chat: chat, sight: sights.sight(of: chat.contact.id, shown: shown), jump: shown ? jump : nil,
+                chat: chat, sight: sights.sight(of: chat.contact.id, shown: shown),
+                jump: shown ? jump ?? finder.jump : nil,
                 actions: actions(contact: chat.contact, thread: chat.thread),
-                editing: shown ? editing : nil, jumped: jumped
+                editing: shown ? editing : nil,
+                jumped: { [finder] in
+                    jumped()
+                    finder.jumpTaken()
+                }
             )
             // Only what it shows: the pane hands down new closures on every update, and each
             // would have built every kept chat's transcript again.

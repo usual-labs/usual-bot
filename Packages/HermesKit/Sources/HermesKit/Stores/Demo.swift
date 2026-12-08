@@ -94,6 +94,7 @@
                 guard prompt.hasPrefix("Clear") else { return }
                 media?.demoFiles[DemoWidget.diskPath] = DemoWidget.diskAfterCleanup
             }
+            addDemoPins()
         }
     }
 
@@ -358,7 +359,12 @@
                 ("tutor", Self.tutorReply, 18.0 * 60),
             ] {
                 let message = HistoryMessage(role: "assistant", text: text)
-                let before = earlier[id].map { DemoChats.history($0, endingAt: ago(minutesAgo + 5)) } ?? []
+                // A reply in each quotes an earlier message, to tap through to it.
+                let before =
+                    earlier[id].map {
+                        DemoFinding.quoting(
+                            DemoChats.history($0, endingAt: ago(minutesAgo + 5)), author: id.capitalized)
+                    } ?? []
                 // Tutor went on to book a class on its computer and stopped at the site's sign-in,
                 // so its chat asks you to the computer.
                 let after = id == "tutor" ? dated(Self.tutorComputerTurn, from: ago(14), to: ago(9)) : []

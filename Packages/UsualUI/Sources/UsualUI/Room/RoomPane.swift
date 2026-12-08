@@ -28,6 +28,8 @@ struct RoomPane: View {
     @State private var window = TranscriptWindow()
     /// A message a search jumped to, kept in what's shown.
     @State private var jumpedTo: MessageJump?
+    /// Find, pins and the other ways through this room.
+    @State private var finder = ChatFinder()
     @Environment(\.drafts) private var drafts
     @Environment(\.roomEditing) private var roomEditing
     @Environment(\.linkStatus) private var linkStatus
@@ -37,10 +39,22 @@ struct RoomPane: View {
         content
             .environment(\.messageActions, actions)
             .environment(\.showConversationDetails) { showsInfo = true }
+            // Rooms read their whole log, so Find reaches all of it.
+            .chatFinding(
+                finder, chat: contact.id, isRoom: true, items: { [room] in room.state.items }, hasAll: { true })
             .chatBars(chat: contact.id) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
                     .help("Room Details (⌘I)")
                     .accessibilityHint(Text("Shows the room's members"))
+            } actions: {
+                #if os(iOS)
+                    if room.phase == .ready {
+                        Menu("More", systemImage: "ellipsis") {
+                            Button("Find in Room", systemImage: "magnifyingglass", action: finder.open)
+                            Button("Go To…", systemImage: "list.bullet.indent") { finder.showsOutline = true }
+                        }
+                    }
+                #endif
             } bottom: {
                 if room.phase == .ready {
                     VStack(spacing: 0) {
@@ -151,7 +165,11 @@ struct RoomPane: View {
             // A message stays the same count from sending to the room confirming it.
             sent: MessageCount(count: room.state.items.count(where: \.isYours) + room.pending.count),
             received: MessageCount(count: room.state.items.count(where: \.isFromOthers)),
-            jump: jump, jumped: jumped,
+            jump: jump ?? finder.jump,
+            jumped: { [finder] in
+                jumped()
+                finder.jumpTaken()
+            },
             earlier: { window.showEarlier($0, in: room.state.items, including: target) },
             hasEarlier: { window.start(in: room.state.items, including: target) > 0 }
         ) {
@@ -231,7 +249,7 @@ struct RoomPane: View {
             room.opened()
         }
         .onChange(of: room.state.items.isEmpty) { window.reset(room.state.items) }
-        .onChange(of: jump, initial: true) { if let jump { jumpedTo = jump } }
+        .onChange(of: jump ?? finder.jump, initial: true) { _, new in if let new { jumpedTo = new } }
         .onChange(of: room.approvals.count) { old, new in
             guard let asking = room.approvals.last,
                 let text = TranscriptAnnouncement.appeared(
@@ -301,6 +319,13 @@ struct RoomPane: View {
                             note: reply))
                 default:
                     quotes.add(QuotedMessage(author: String(localized: "You"), selection: selection, note: reply))
+                }
+            },
+            pins: MessagePins.kept(in: drafts, chat: contact.id) { item in
+                switch item.content {
+                case .member(let id, _): author(id)?.name ?? room.state.member(id)?.handle ?? id
+                case .user: String(localized: "You")
+                default: contact.name
                 }
             })
     }

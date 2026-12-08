@@ -14,6 +14,7 @@
                     Section("Essentials") {
                         row("Search", keys: ["⌘K"])
                         row("Library", keys: ["⇧⌘L"])
+                        row("Find in the open chat", keys: ["⌘F"])
                         row("New Bot", keys: ["⌘N"])
                         row("New Room", keys: ["⇧⌘N"])
                         row(
@@ -35,6 +36,8 @@
                         row("Profile or room details", keys: ["⌘I"])
                         row("Show or hide the terminal", keys: ["⌘J"])
                         row("Export the chat", keys: ["⇧⌘E"])
+                        row("Earlier / later match", hint: "While finding, ↵ and ⇧↵ too", keys: ["⌘G", "⇧⌘G"])
+                        row("Your previous / next message", keys: ["⌥↑", "⌥↓"])
                     }
                     Section("Navigation") {
                         row("Back / forward", keys: ["⌘[", "⌘]"])

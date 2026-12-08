@@ -141,6 +141,7 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.windowCommands) private var window
         @FocusedValue(\.chatPanel) private var panel
         @FocusedValue(\.stopReply) private var stopReply
+        @FocusedValue(\.chatFind) private var chatFind
         @FocusedValue(\.terminal) private var terminal
         @FocusedValue(\.chatAlerts) private var alerts
         @FocusedValue(\.exportChat) private var exportChat
@@ -181,9 +182,18 @@ struct ChatHistory: Equatable {
             }
             CommandGroup(after: .pasteboard) {
                 Divider()
-                Button("Find…") { window?.search() }
-                    .keyboardShortcut("f")
-                    .disabled(window == nil)
+                // In the open chat or room; with none open, search everything (⌘K).
+                Button(chatFind == nil ? "Find…" : "Find in Chat…") {
+                    if let chatFind { chatFind.find() } else { window?.search() }
+                }
+                .keyboardShortcut("f")
+                .disabled(window == nil && chatFind == nil)
+                Button("Find Next") { chatFind?.step(1) }
+                    .keyboardShortcut("g")
+                    .disabled(chatFind == nil)
+                Button("Find Previous") { chatFind?.step(-1) }
+                    .keyboardShortcut("g", modifiers: [.command, .shift])
+                    .disabled(chatFind == nil)
             }
             CommandGroup(replacing: .sidebar) {
                 Button(window?.sidebar?.title ?? "Collapse Sidebar") { window?.sidebar?.toggle() }
@@ -243,6 +253,14 @@ struct ChatHistory: Equatable {
                 Button("Forward") { window?.forward?() }
                     .keyboardShortcut("]")
                     .disabled(window?.forward == nil)
+                Divider()
+                // With a draft in the box, the keys move through it as they always do.
+                Button("Your Previous Message") { if !TypedKeys.passToText() { chatFind?.yours(-1) } }
+                    .keyboardShortcut(.upArrow, modifiers: .option)
+                    .disabled(chatFind == nil)
+                Button("Your Next Message") { if !TypedKeys.passToText() { chatFind?.yours(1) } }
+                    .keyboardShortcut(.downArrow, modifiers: .option)
+                    .disabled(chatFind == nil)
                 Divider()
                 Button("Previous Chat") { window?.previousChat?() }
                     .keyboardShortcut(.tab, modifiers: [.control, .shift])

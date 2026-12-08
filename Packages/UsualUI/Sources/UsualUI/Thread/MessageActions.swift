@@ -32,6 +32,8 @@ struct MessageActions: Equatable {
     /// Chats only: Mark as Unread from this message, which opening the chat again goes back to.
     /// `nil` hides it.
     var markUnread: ((TranscriptItem) -> Void)?
+    /// Pin and Unpin, kept on this device; `nil` hides them.
+    var pins: MessagePins?
 
     struct Owner: Hashable {
         let chatID: String
@@ -42,6 +44,7 @@ struct MessageActions: Equatable {
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.owner != nil && lhs.owner == rhs.owner && (lhs.markUnread == nil) == (rhs.markUnread == nil)
+            && (lhs.pins == nil) == (rhs.pins == nil)
     }
 }
 
@@ -196,6 +199,9 @@ struct MessageRow<Content: View>: View {
         Button("Copy", action: copy)
         if canRead { Button(readLabel, action: readAloud) }
         if actions.markUnread != nil { Button("Mark as Unread") { markUnread(actions) } }
+        if let pins = actions.pins, pins.canPin(item) {
+            Button(pins.isPinned(item) ? "Unpin" : "Pin") { pins.toggle(item) }
+        }
         // VoiceOver can't grey an action out, so they're offered only while they'd run.
         if actions.rewindUnavailable(item) == nil {
             if actions.canEdit(item) { Button("Edit") { actions.edit(item) } }
@@ -337,6 +343,7 @@ struct MessageRow<Content: View>: View {
                     Button("Copy", systemImage: "doc.on.doc", action: copy)
                     readButton
                     markUnreadButton(actions)
+                    pinButton(actions)
                     rewindButtons(actions)
                 } label: {
                     Image(systemName: "ellipsis").zoomedFrame(width: 28, height: 28)
@@ -414,6 +421,7 @@ struct MessageRow<Content: View>: View {
             Button("Copy", systemImage: "doc.on.doc", action: copy)
             readButton
             markUnreadButton(actions)
+            pinButton(actions)
             rewindButtons(actions)
         }
 
@@ -482,6 +490,13 @@ struct MessageRow<Content: View>: View {
                         markUnread(actions)
                     })
             }
+            if let pins = actions.pins, pins.canPin(item) {
+                let pinned = pins.isPinned(item)
+                answer.append(
+                    MessageMenuItem(
+                        title: pinned ? Text("Unpin") : Text("Pin"), systemImage: pinned ? "pin.slash" : "pin"
+                    ) { pins.toggle(item) })
+            }
             return MessageMenuSheet(
                 react: canReact(actions) ? { actions.react($0, item) } : nil,
                 groups: [answer, words, rewind],
@@ -503,6 +518,16 @@ struct MessageRow<Content: View>: View {
     @ViewBuilder private func markUnreadButton(_ actions: MessageActions) -> some View {
         if actions.markUnread != nil {
             Button("Mark as Unread", systemImage: "envelope.badge") { markUnread(actions) }
+        }
+    }
+
+    @ViewBuilder private func pinButton(_ actions: MessageActions) -> some View {
+        if let pins = actions.pins, pins.canPin(item) {
+            if pins.isPinned(item) {
+                Button("Unpin", systemImage: "pin.slash") { pins.toggle(item) }
+            } else {
+                Button("Pin", systemImage: "pin") { pins.toggle(item) }
+            }
         }
     }
 

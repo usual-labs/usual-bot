@@ -402,6 +402,8 @@ struct ItemView: View, Equatable {
             .background {
                 if highlighted == item.id, !hasBubble { FoundHighlight(item: item.id, cornerRadius: 14) }
             }
+            // In the margin beside a message Find matched.
+            .overlay(alignment: .leading) { FindMark(item: item.id) }
             .onChange(of: highlighted == item.id, initial: true) { _, found in
                 if found { TranscriptAnnouncement.post(TranscriptAnnouncement.found(item)) }
             }
@@ -423,7 +425,7 @@ struct ItemView: View, Equatable {
                 item: item, text: QuotedMessage.split(AttachmentRef.split(text).text).text,
                 author: String(localized: "You"), agentName: agentName, isMine: true
             ) {
-                UserBubbleContent(text: text)
+                UserBubbleContent(text: text, itemID: item.id)
                     .background {
                         if highlighted == item.id { FoundHighlight(item: item.id, cornerRadius: 24) }
                     }
@@ -513,6 +515,9 @@ struct UserBubble: View {
 /// each quote with what you said to it.
 struct UserBubbleContent: View {
     let text: String
+    /// The message it is, for a quote in it to come back to; `nil` while it's being sent.
+    var itemID: Int? = nil
+    @Environment(\.chatFinder) private var finder
     @Environment(\.sentImages) private var sentImages
     @Environment(\.messageTextSize) private var messageSize
 
@@ -545,14 +550,7 @@ struct UserBubbleContent: View {
                     ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
                         switch part {
                         case .quote(let quote):
-                            Text(quote)
-                                .scaledFont(size: 13)
-                                .foregroundStyle(Theme.userBubbleInk.opacity(0.7))
-                                .lineLimit(2)
-                                .padding(.leading, 9)
-                                .overlay(alignment: .leading) {
-                                    Capsule().fill(Theme.userBubbleInk.opacity(0.35)).frame(width: 2)
-                                }
+                            quoteLine(quote)
                                 // A little more room above a quote that follows your words.
                                 .padding(.top, index > 0 && !parts[index - 1].isQuote ? 4 : 0)
                         case .text(let words):
@@ -574,6 +572,29 @@ struct UserBubbleContent: View {
                 .padding(.vertical, 9)
                 .background(Theme.userBubble, in: RoundedRectangle(cornerRadius: 18))
             }
+        }
+    }
+
+    /// What you replied to. In a chat or room it shows the message it came from, with a way back.
+    @ViewBuilder private func quoteLine(_ quote: String) -> some View {
+        let line = Text(quote)
+            .scaledFont(size: 13)
+            .foregroundStyle(Theme.userBubbleInk.opacity(0.7))
+            .lineLimit(2)
+            .padding(.leading, 9)
+            .overlay(alignment: .leading) {
+                Capsule().fill(Theme.userBubbleInk.opacity(0.35)).frame(width: 2)
+            }
+        if let finder {
+            Button {
+                finder.follow(quote: quote, from: itemID)
+            } label: {
+                line.contentShape(Rectangle())
+            }
+            .buttonStyle(.clickable)
+            .tip("Show the quoted message")
+        } else {
+            line
         }
     }
 }

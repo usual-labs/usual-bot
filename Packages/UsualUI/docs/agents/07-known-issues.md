@@ -81,6 +81,11 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   frame, which is why the Mac's conversation left SwiftUI's scroll view (below). Adding a page of
   30 older messages stalls 400–600 ms, nearly all of it SwiftUI making and laying out the rows
   (`NSTextView` creation about 9%, building the attributed string under 3%).
+- **Not yet seen running: the Mac's chat rail over the conversation** (`ChatRail`, December 2026).
+  It's a SwiftUI overlay above AppKit's scroll view, outside the messages' hosting view, with
+  `tip` rather than `help`. Unverified: that a wheel scroll with the pointer on the rail still
+  scrolls the conversation, and that the rail costs nothing on a scroll's frames. Check both with
+  `USUALBOT_SCROLL_BENCH` before building on it.
 - **The Mac's grouped `Form` builds every row.** 120 switch rows took about 450 ms, against 60 ms in
   a `LazyVStack` inside the section, so the Skills page lays its rows out itself on the Mac.
   iPhone's form is lazy already.

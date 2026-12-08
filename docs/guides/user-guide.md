@@ -372,6 +372,37 @@ Exporting needs the gateway connected, and its own listener (the Webapp): a gate
 dashboard can't export, so the item isn't there. A reply still being written isn't in the file yet.
 Rooms can't be exported.
 
+### Finding your way through a long chat
+
+These work the same in a chat and a room.
+
+- **Find.** ⌘F on the Mac, or **Find in Chat** in the **…** menu at the top right on iPhone (**Find
+  in Room** in a room), opens a find bar under the name. Type two letters or more: each message
+  holding every word you typed gets a yellow mark in the margin, ignoring case and accents, and the
+  bar counts them ("1 of 12"). It starts at the newest. Return or ⌘G goes further back, Shift-Return
+  or ⇧⌘G forward, and the arrows in the bar do the same; the message shown is outlined for a
+  moment. Escape or **Done** closes it. It looks in what you and the Bots wrote, as search does, not
+  in tool lines, command output or a reply's quote. To search all your chats at once, use ⌘K (or
+  search on iPhone).
+- **Days and your messages.** On the Mac, when the window leaves room beside the messages, a slim
+  rail at the conversation's right marks where each day starts (a line) and each message of yours
+  (a dot). Point at one to see the day or your words, and click to go there. On iPhone, **Go To…**
+  in the **…** menu lists the days and your messages in each; tap one to go there.
+- **Your previous and next message.** On the Mac, ⌥↑ and ⌥↓ (or **Go › Your Previous Message** and
+  **Your Next Message**) step through what you wrote, starting from the newest. While there's text
+  in the message box, those keys move through it as usual.
+- **Quotes.** Click or tap a quote in one of your messages to go to the message it came from. A
+  **Back to your message** button then waits under the name; ✕ dismisses it.
+- **Pins.** Choose **Pin** in a message's menu (**…** beside it or a right-click on the Mac, a
+  long-press on iPhone, or its VoiceOver actions). A pinned bar under the name shows the last one
+  you pinned; click it to go there, and again for the next pin. The pin in the bar, or **Unpin** in
+  the message's menu, takes it off. Pins are kept on this device only, as drafts are: Hermes has no
+  pins, so your other devices don't see them.
+- **What's loaded.** All of this reaches only the messages loaded on this device. A chat too long
+  for the gateway to send, or one shown from the offline copy, holds its newest messages only: the
+  find bar says so, the Mac's rail shows **⋮** at its top, and Go To says so too. A quote or pin
+  from further back says it isn't loaded here.
+
 ### When Bots talk to each other
 
 A Bot can message another Bot on your gateway, for example to hand it a task. In the asking Bot's
@@ -1025,7 +1056,10 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | --- | --- | --- |
 | ⌥Space (configurable in Settings) | Anywhere (Mac) | Opens the quick message panel |
 | ⌘N / ⇧⌘N | Mac | New Bot / New Room |
-| ⌘K or ⌘F | Anywhere in the window | Search chats, messages and actions |
+| ⌘K | Anywhere in the window | Search chats, messages and actions (⌘F too, when no chat is open) |
+| ⌘F | Mac chat or room | Find in this chat or room |
+| ⌘G / ⇧⌘G, or Return / Shift-Return | Mac find bar | Earlier / later match |
+| ⌥↑ / ⌥↓ | Mac chat or room, message box empty | Your previous / next message |
 | ↑ / ↓ | Sidebar | Move between chats |
 | ⌃Tab / ⌃⇧Tab | Mac | Next / previous chat, in sidebar order, skipping folded sections |
 | ⌘1 to ⌘9 | Mac | Open one of the first nine chats, in sidebar order, skipping folded sections. Hold ⌘ to see the numbers |
@@ -1047,7 +1081,7 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | ⌘. | Chat or room, while a reply runs | Stop the reply |
 | ⌘L | Mac, words selected in a message | Reply to them |
 | ↑ / ↓, Tab | `/` or `@` menu | Move, pick |
-| Esc | `/` or `@` menu, reply, edit | Close the menu or cancel |
+| Esc | `/` or `@` menu, reply, edit, find bar | Close the menu, cancel or stop finding |
 | ⇧⌘H | Voice call | End the call |
 | Tab | Quick message | Next Bot or room |
 | ⌘Return | Quick message | Open the full chat |
