@@ -67,6 +67,7 @@ struct TurnFailureCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             actionRow
+            if let code = failure.errorCode { ErrorCodeLine(code: code) }
         }
         .cardSurface()
         .modelPickingAlerts(picking, thread: thread)

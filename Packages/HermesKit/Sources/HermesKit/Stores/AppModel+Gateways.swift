@@ -129,6 +129,7 @@ extension AppModel {
         returnGatewayID = other?.id
         session = .signedOut
         problem = GatewayError.signInRequired.errorDescription
+        problemCode = .signIn(GatewayError.signInRequired)
         gatewayInput = gateway.baseURL.absoluteString
     }
 

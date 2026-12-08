@@ -252,6 +252,7 @@ struct UsualBotApp: App {
                 if let id {
                     ChatWindow(model: model, id: id) { quickPanel.showMainWindow() }
                         .providesMainWindow(to: quickPanel)
+                        .reportsProblems(model: model)
                         .coveredWhileLocked(model.lock)
                 }
             }
@@ -286,6 +287,13 @@ struct UsualBotApp: App {
                 RoutinesWindow(model: model).coveredWhileLocked(model.lock)
             }
             .defaultSize(width: 920, height: 640)
+            .commandsRemoved()
+
+            // Help › Report a Problem, the menu bar item, About, and an error's Report link.
+            Window("Report a Problem", id: ProblemReportWindow.id) {
+                ProblemReportWindow(model: model).coveredWhileLocked(model.lock)
+            }
+            .defaultSize(width: 560, height: 720)
             .commandsRemoved()
 
             Settings {

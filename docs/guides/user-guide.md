@@ -21,6 +21,7 @@ iPhone unless a section says otherwise.
 - [Sharing from other apps](#sharing-from-other-apps)
 - [Offline and reconnecting](#offline-and-reconnecting)
 - [Settings](#settings)
+- [Reporting a problem](#reporting-a-problem)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 
 ## Contacts and the sidebar
@@ -1322,7 +1323,8 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   from its price list unless your provider reports them, and models without a price count as
   nothing. An older Hermes doesn't report usage; updating it on the gateway adds it.
 
-The About section has the app version, guide, source and license links. Most Bot settings,
+The About section has the app version, guide, source and license links, and
+[Report a Problem](#reporting-a-problem). Most Bot settings,
 provider keys and gateway administration stay in Hermes.
 
 ### Updates
@@ -1331,6 +1333,37 @@ When TestFlight has a newer build, a note below the chat list says so. **Update 
 opens TestFlight to install it; **Later** hides that build until the next one comes out, and Settings
 › About still has the link. The app checks every few hours and sends nothing about you. TestFlight
 can also update the app on its own: turn on Automatic Updates for Usual Bot in TestFlight.
+
+## Reporting a problem
+
+**Help › Report a Problem** on the Mac (also in the menu bar item's menu and Settings › About), or
+**Settings › About › Report a Problem** on iPhone, opens a short form:
+
+- **What happened**, in your words. They go as you write them.
+- **Screenshot**: the app's window as it was. It's off until you turn on **Include this
+  screenshot**, and goes as it is, chats included.
+- **What's included** lists, in full, everything else that goes: the app's version and build, the
+  system and kind of device (such as `Mac15,6`), the gateway's Hermes version, protocol and the
+  optional calls it offers, whether the app is online, the error's code if you came from one, and
+  the last five minutes of the app's own timings.
+- **What's left out**: messages, Bot and chat names, file names, sign-in tokens, and anything that
+  identifies a chat, a reply or a device. Your gateway's address shows only as what kind it is: a
+  Tailscale address, a local network address, or a public one shown as `hermes.example.com`.
+
+Nothing leaves your device until you send it yourself: **Share** (Save to Files, Mail, AirDrop and
+the rest), **Save Report** on the Mac, **Copy Report**, or **Open a GitHub Issue**, which opens a
+new issue in your browser, filled in, for you to read and submit. A GitHub issue is public, and
+can't carry the screenshot: attach it there yourself if you want it in. Usual Bot has no server
+that collects reports.
+
+Where the app shows an error (signing in, the gateway being offline, a reply that failed) it also
+shows a short code such as `UB-CONN-401`, with **Copy** and **Report a Problem…**, which opens the
+form with the code filled in. On the Mac the gateway menu in the sidebar has them while offline;
+on iPhone, Settings › Connection does. [Error codes](error-codes.md) lists every code, what it
+means and what to do.
+
+In the demo (`USUALBOT_DEMO=1`) the form shows made-up details, with the private parts already taken
+out.
 
 ## Keyboard shortcuts
 

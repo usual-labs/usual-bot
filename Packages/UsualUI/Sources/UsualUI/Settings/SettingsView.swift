@@ -69,6 +69,7 @@ public struct SettingsView: View {
             .tint(Theme.ink)
             .toggleStyle(.systemSwitch)
             .appPreferences(zooms: false)
+            .reportsProblems(model: model)
         #else
             // Grok's phone settings: a close button at the top left, the account (here, the
             // gateway) on top, then plain rows.
@@ -111,6 +112,8 @@ public struct SettingsView: View {
             .tint(Theme.ink)
             .toggleStyle(.systemSwitch)
             .appPreferences()
+            // Over Settings, which is itself a sheet.
+            .reportsProblems(model: model)
         #endif
     }
 
@@ -312,6 +315,7 @@ public struct SettingsView: View {
                         }
                 #endif
                 LabeledContent("Status", value: connectionStatus)
+                if !model.link.isOnline, let code = model.linkCode { ErrorCodeLine(code: code) }
                 if let version = model.gatewayDetails?.version {
                     LabeledContent("Hermes version", value: version)
                 }
@@ -386,6 +390,7 @@ public struct SettingsView: View {
                 .foregroundStyle(Theme.ink)
             Link("Licenses and Credits", destination: URL(string: "https://github.com/usual-labs/usual-bot#license")!)
                 .foregroundStyle(Theme.ink)
+            ReportProblemButton()
             Text("An independent app, not made by, affiliated with or endorsed by Nous Research.")
                 .font(.footnote).foregroundStyle(.secondary)
         }

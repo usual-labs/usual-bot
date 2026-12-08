@@ -11,16 +11,19 @@ public struct QuickMessageView: View {
     let screen: ScreenContext?
     let openChat: (Contact.ID) -> Void
     let close: () -> Void
+    /// Report a Problem from an error's Report link: the panel closes for the main app's window.
+    let reportProblem: (@MainActor (ErrorCode?) -> Void)?
 
     public init(
         model: AppModel, shownAt: Date, screen: ScreenContext? = nil, openChat: @escaping (Contact.ID) -> Void,
-        close: @escaping () -> Void
+        close: @escaping () -> Void, reportProblem: (@MainActor (ErrorCode?) -> Void)? = nil
     ) {
         self.model = model
         self.shownAt = shownAt
         self.screen = screen
         self.openChat = openChat
         self.close = close
+        self.reportProblem = reportProblem
     }
 
     /// Who the last quick message went to; the panel starts there.
@@ -112,6 +115,7 @@ public struct QuickMessageView: View {
         .environment(\.playbackScope, "panel")
         // A widget runs in the chat, which the panel is too small and short-lived for.
         .environment(\.runsWidgets, false)
+        .environment(\.reportProblem, reportProblem.map(ReportProblemAction.init))
         #if os(macOS)
             .onExitCommand(perform: close)
         #endif

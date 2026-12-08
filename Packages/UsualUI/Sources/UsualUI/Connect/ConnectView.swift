@@ -37,7 +37,10 @@ struct ConnectView<Options: View>: View {
                     options()
                 } footer: {
                     if let problem = model.problem {
-                        Text(problem).foregroundStyle(Theme.danger)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(problem).foregroundStyle(Theme.danger)
+                            if let code = model.problemCode { ErrorCodeLine(code: code) }
+                        }
                     }
                 }
                 Section {

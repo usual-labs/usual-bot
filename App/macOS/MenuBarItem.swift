@@ -64,6 +64,7 @@
             let pauseAll = entry(String(localized: "Pause Every Bot"), #selector(togglePauseAll))
             menu.addItem(pauseAll)
             menu.addItem(entry(String(localized: "Settings…"), #selector(showSettings)))
+            menu.addItem(entry(String(localized: "Report a Problem…"), #selector(reportProblem)))
             menu.addItem(.separator())
             let quit = NSMenuItem(
                 title: String(localized: "Quit Usual Bot"), action: #selector(NSApplication.terminate(_:)),
@@ -200,6 +201,8 @@
         @objc private func showPanel() { controller.show() }
 
         @objc private func showMainWindow() { controller.showMainWindow() }
+
+        @objc private func reportProblem() { controller.report() }
 
         @objc private func showSettings() {
             // The menu opens while another app is in front, and Settings would open behind it.

@@ -328,6 +328,9 @@ struct ChatHistory: Equatable {
                 Button("Keyboard Shortcuts") { window?.showShortcuts?() }
                     .keyboardShortcut("/")
                     .disabled(window?.showShortcuts == nil)
+                Divider()
+                // Shows everything a report would include; nothing is sent from the app.
+                Button("Report a Problem…") { openWindow(id: ProblemReportWindow.id) }
             }
         }
 

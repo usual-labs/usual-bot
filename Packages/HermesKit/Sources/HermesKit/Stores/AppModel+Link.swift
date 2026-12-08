@@ -63,6 +63,7 @@ extension AppModel {
         public func showDemoLinkDown(hasNetwork: Bool) {
             showsDemoLink = true
             link = .offline(GatewayError.timedOut.localizedDescription)
+            linkCode = .connection(GatewayError.timedOut)
             offlineSince = .now.addingTimeInterval(-60)
             self.hasNetwork = hasNetwork
         }

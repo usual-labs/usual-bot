@@ -1934,6 +1934,26 @@ read at Hermes `2bd378ed1b`.
 - **Demo:** `--demo-locked` starts the demo locked without saving the setting. The demo unlocks
   without asking where the device has no passcode, such as a fresh Simulator.
 
+## Reporting a problem
+
+- **Nothing is uploaded.** The report goes only where the user sends it: Share (which offers Save to
+  Files, Mail and AirDrop), Save on the Mac, Copy, or a prefilled GitHub issue opened in the browser
+  for them to read and submit. No endpoint, and never the push relay: an upload would be a service
+  holding users' diagnostics, which "private" rules out. Share comes first; GitHub second, as the
+  repository is public and an issue is public too, which the form says.
+- **The report is an allowlist.** Only fields and event names `ReportRedaction` lists, with plain
+  values, go in; anything it doesn't know is left out. The gateway's address becomes its kind (a
+  Tailscale, local network or public address, the last shown as `hermes.example.com`). The link's
+  own error words, the gateway's messages and the signed-in account stay out: they can quote the
+  gateway or name the user. The form shows every line that goes.
+- **The screenshot is off until the user includes it.** It's of the app's own window, shown in the
+  form, and goes as it is, chats included: nothing is blurred out of it. It can't go in a GitHub
+  link. The Mac takes it from the main window; the iPhone takes it as the form opens, so from
+  Settings it shows Settings.
+- **Error codes say only the kind:** `UB-CONN-…` for the link, `UB-SIGNIN-…` for signing in,
+  `UB-REPLY-…` for a failed reply, with an HTTP status where there is one. They're listed in
+  `docs/guides/error-codes.md`, and a shipped code keeps its meaning.
+
 ## Not verified
 
 - Setup codes were written from source and not built or run: the iPhone's `DataScannerViewController`
@@ -1970,6 +1990,13 @@ read at Hermes `2bd378ed1b`.
   coordinates on a second screen above or left of the main one; and whether the panel survives
   macOS's Screen Recording alert taking the keyboard (it likely closes; the chips and the "turn it
   on" line wait for the next open).
+
+- Report a Problem and error codes were written without building or running anything (the batch's
+  rule); `ProblemReportTests` were written to fail first and not run. Unchecked: the Mac window
+  snapshot of the main window (`cacheDisplay` of a SwiftUI window, Liquid Glass included), the
+  iPhone's `drawHierarchy` with a sheet up, `ShareLink` with a text file and a PNG together, the
+  Mac's `fileExporter` for a `DataRepresentation`, and how long a GitHub issue link may be before
+  the browser or GitHub turns it away (the app keeps it under 7,000 characters).
 
 - Approval cards (the Mac default, Return, 1 and 2, the “Allowed in this chat” line, folder and site
   cards), What You've Allowed and the answered-approvals line were written from source and the

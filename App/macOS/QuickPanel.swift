@@ -17,6 +17,8 @@
         @ObservationIgnored var openMainWindow: () -> Void = {}
         /// Opens Settings, for the menu bar item; set by the main window.
         @ObservationIgnored var openSettings: () -> Void = {}
+        /// Opens Report a Problem, for the menu bar item and the panel's errors; set by the main window.
+        @ObservationIgnored var openReport: () -> Void = {}
 
         let keyboardShortcut = QuickMessageShortcut()
         /// Hold a key to talk to a Bot from anywhere; off until chosen in Settings.
@@ -112,6 +114,14 @@
             }
         }
 
+        /// Report a Problem, with `code` filled in when an error asked; the panel makes way for it.
+        func report(_ code: ErrorCode? = nil) {
+            close()
+            NSApp.activate()
+            if let code { model.requestedReport = ReportRequest(code: code) }
+            openReport()
+        }
+
         func openChat(_ id: Contact.ID) {
             close()
             // The main window's sidebar keeps its selection here.
@@ -122,7 +132,8 @@
         private func view(shownAt: Date) -> QuickMessageView {
             QuickMessageView(
                 model: model, shownAt: shownAt, screen: screen, openChat: { [weak self] in self?.openChat($0) },
-                close: { [weak self] in self?.close() })
+                close: { [weak self] in self?.close() },
+                reportProblem: { [weak self] code in self?.report(code) })
         }
 
         private func makePanel() -> QuickPanel {
@@ -226,6 +237,7 @@
                 controller.openMainWindow = { openWindow(id: "main") }
                 let openSettings = openSettings
                 controller.openSettings = { openSettings() }
+                controller.openReport = { openWindow(id: ProblemReportWindow.id) }
                 #if DEBUG
                     // USUALBOT_WINDOW_WIDTH=560 opens the window that wide, for screenshots of the
                     // narrow layout.

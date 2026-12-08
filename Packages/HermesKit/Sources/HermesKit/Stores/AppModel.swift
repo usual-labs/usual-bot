@@ -25,11 +25,14 @@ public final class AppModel {
         didSet {
             if link.isOnline {
                 offlineSince = nil
+                linkCode = nil
             } else if offlineSince == nil {
                 offlineSince = .now
             }
         }
     }
+    /// The last drop's code (`ErrorCode.connection`), until the link is back.
+    public internal(set) var linkCode: ErrorCode?
     /// When the link last stopped being online; `nil` while it is.
     public internal(set) var offlineSince: Date?
     /// The device has a route to the network (`watchNetwork()`).
@@ -100,7 +103,13 @@ public final class AppModel {
     /// Version, health and account, once the Machine tab asked for them.
     public internal(set) var gatewayDetails: GatewayDetails?
     /// The last sign-in or connection problem, for the connect screen.
-    public internal(set) var problem: String?
+    public internal(set) var problem: String? {
+        didSet { if problem == nil { problemCode = nil } }
+    }
+    /// `problem`'s code (`ErrorCode.signIn`). Set after it: clearing `problem` clears this.
+    public internal(set) var problemCode: ErrorCode?
+    /// Show Report a Problem, filled in from what asked. The window clears it.
+    public var requestedReport: ReportRequest?
     /// What the user last typed into the gateway field.
     public var gatewayInput: String
     /// Reading the saved sign-in at launch (the Keychain may ask first): a splash, not the connect
@@ -361,6 +370,7 @@ public final class AppModel {
             gateway = try GatewayAddress(parsing: gatewayInput)
         } catch {
             problem = Self.describe(error)
+            problemCode = .signIn(error)
             return
         }
         session = .signingIn(gateway)
@@ -388,7 +398,10 @@ public final class AppModel {
                 begin(AuthSession(gateway: gateway, tokens: tokens, store: tokenStore, http: http))
             } catch {
                 if case .signingIn = session { session = .signedOut }
-                if (error as? GatewayError) != .cancelled { problem = Self.describe(error, for: gateway) }
+                if (error as? GatewayError) != .cancelled {
+                    problem = Self.describe(error, for: gateway)
+                    problemCode = .signIn(error)
+                }
             }
         }
     }
@@ -587,6 +600,7 @@ public final class AppModel {
             } catch {
                 guard !Task.isCancelled else { return }
                 link = .offline(Self.describe(error, for: auth.gateway))
+                linkCode = .connection(error)
                 Self.log.error("Gateway link dropped: \(Self.describe(error), privacy: .public)")
                 droppedAt = droppedAt ?? .now
                 let delay = Backoff.delay(attempt: attempt)
