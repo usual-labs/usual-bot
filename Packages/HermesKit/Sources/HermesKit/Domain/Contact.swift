@@ -41,10 +41,23 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
     public var sectionID: String?
     /// The section's name as last saved on the agent, for rebuilding it on another device.
     public var sectionName: String?
+    /// Snoozed on this device until then (`ChatSnoozes`): out of the sidebar's sections. Not kept
+    /// with the roster, and `nil` while the chat needs you.
+    public var snoozedUntil: Date?
+    /// When a snooze ended, which puts the chat at the top until something newer comes.
+    public var returnedAt: Date?
 
     private enum CodingKeys: String, CodingKey {
         case id, name, kind, tint, preview, lastActive, unreadCount, activity, isPinned, chatID, details, picture
         case sectionID, sectionName
+    }
+
+    /// Where it sorts by time: its newest message, or coming back from a snooze if that's later.
+    public var orderDate: Date? {
+        switch (lastActive, returnedAt) {
+        case let (active?, returned?): max(active, returned)
+        case let (active, returned): active ?? returned
+        }
     }
 
     /// Something unread: replies, or a mark.
@@ -124,12 +137,12 @@ public struct AgentDetails: Hashable, Sendable, Codable {
 }
 
 extension Contact {
-    /// Pinned first, then most recently active, then by name. Contacts that have never been active
-    /// sort after those that have. The sidebar puts its pinned chats in the order you gave them
-    /// (`SidebarBlock.ordered`).
+    /// Pinned first, then most recently active (or back from a snooze), then by name. Contacts that
+    /// have never been active sort after those that have. The sidebar puts its pinned chats in the
+    /// order you gave them (`SidebarBlock.ordered`).
     public static func rosterOrder(_ lhs: Contact, _ rhs: Contact) -> Bool {
         if lhs.isPinned != rhs.isPinned { return lhs.isPinned }
-        switch (lhs.lastActive, rhs.lastActive) {
+        switch (lhs.orderDate, rhs.orderDate) {
         case let (left?, right?) where left != right:
             return left > right
         case (.some, nil):

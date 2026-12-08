@@ -5,7 +5,8 @@ import SwiftUI
 /// agent works or needs you. As in Grok, the phone's list says when each chat was last active and
 /// the Mac's sidebar doesn't. Compact, in the narrow window's rail, it's the avatar alone with the count as a
 /// badge too. A pinned chat is a row only in a search and the rail (`PinnedTiles` otherwise), and
-/// a search marks it with a pin.
+/// a search marks it with a pin. A Bot with a short role (`Contact.role`) shows it after its name
+/// where it fits, and a snoozed chat says until when in place of its preview.
 struct ContactRow: View {
     let contact: Contact
     /// Resolved members when `contact` is a room; empty for agents.
@@ -47,17 +48,14 @@ struct ContactRow: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: Self.lineGap))
                     : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
                 nameLine {
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(contact.name)
-                            .scaledFont(size: Self.nameSize, weight: Self.nameWeight)
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1, accessibility: 2)
-                        if contact.isPinned {
-                            Image(systemName: "pin.fill")
-                                .scaledFont(size: Self.previewSize - 3)
-                                .foregroundStyle(Theme.secondaryInk.opacity(0.75))
+                    // The role is dropped before the name is cut short.
+                    if let role = contact.role {
+                        ViewThatFits(in: .horizontal) {
+                            name(role: role)
+                            name(role: nil)
                         }
-                        MutedMark(contact: contact, size: Self.previewSize - 3)
+                    } else {
+                        name(role: nil)
                     }
                     #if os(iOS)
                         if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
@@ -93,6 +91,22 @@ struct ContactRow: View {
     private var spokenAlerts: String {
         guard let push, push.isQuiet(contact.id) else { return "" }
         return push.alerts(for: contact.id).summary() ?? ""
+    }
+
+    private func name(role: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(contact.name)
+                .scaledFont(size: Self.nameSize, weight: Self.nameWeight)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1, accessibility: 2)
+            if contact.isPinned {
+                Image(systemName: "pin.fill")
+                    .scaledFont(size: Self.previewSize - 3)
+                    .foregroundStyle(Theme.secondaryInk.opacity(0.75))
+            }
+            MutedMark(contact: contact, size: Self.previewSize - 3)
+            if let role { RoleChip(role: role, size: Self.previewSize - 2) }
+        }
     }
 
     /// The phone's list says when each chat was last active; the Mac's sidebar doesn't.
@@ -145,8 +159,27 @@ struct ContactRow: View {
     }
 
     private var previewText: String {
+        if let until = contact.snoozedUntil { return SnoozeWording.line(until) }
         if contact.activity == .working, contact.preview == nil { return String(localized: "Working…") }
         return contact.preview ?? ""
+    }
+}
+
+/// What a Bot is for, in a few words, after its name. Quiet, so the name still leads.
+struct RoleChip: View {
+    let role: String
+    let size: CGFloat
+
+    var body: some View {
+        Text(verbatim: role)
+            .scaledFont(size: size)
+            .foregroundStyle(Theme.secondaryInk)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .overlay(Capsule().strokeBorder(Theme.border))
+            .accessibilityHidden(true)
     }
 }
 

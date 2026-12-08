@@ -195,6 +195,8 @@ public final class AppModel {
     @ObservationIgnored public private(set) lazy var runningRoutines = RunningRoutines { [weak self] in self?.auth }
     /// How the sidebar is grouped.
     @ObservationIgnored public let sections: SidebarSections
+    /// Chats snoozed on this device.
+    @ObservationIgnored public let snoozes: ChatSnoozes
     /// What's typed and not sent in each chat and room, on this device only.
     @ObservationIgnored public let drafts: Drafts
     /// What you shared from other apps, waiting for you to choose a chat for it.
@@ -250,6 +252,7 @@ public final class AppModel {
         self.cache = cache
         self.makeSocket = makeSocket
         sections = SidebarSections(defaults: defaults)
+        snoozes = ChatSnoozes(defaults: defaults)
         drafts = Drafts(directory: draftsDirectory)
         shared = SharedInbox(container: share)
         let active = list.activeAddress
@@ -389,6 +392,7 @@ public final class AppModel {
         session = .signedIn(auth.gateway)
         sections.load(for: auth.gateway)
         sections.reconcile(contacts)
+        snoozes.load(for: auth.gateway)
         drafts.load(for: auth.gateway)
         restoreOutboxes()
         connect(auth)
@@ -553,6 +557,9 @@ public final class AppModel {
                 contact.unreadCount = room.unreadCount
                 contact.preview = room.preview ?? contact.preview
             }
+            // Snoozed, unless it needs you; a chat that came back keeps its place at the top.
+            if contact.activity != .needsYou { contact.snoozedUntil = snoozes.until[contact.id] }
+            contact.returnedAt = snoozes.returned[contact.id]
             // A routine runs in a session of its own, which no chat here follows.
             if contact.kind == .agent, contact.activity == .idle,
                 routinesRunning.contains(contact.details?.profile ?? contact.id)
@@ -630,6 +637,8 @@ public final class AppModel {
 
     private func heard(_ alert: AgentAlert, from id: Contact.ID) {
         guard let contact = contacts.first(where: { $0.id == id }) else { return }
+        // A snoozed chat that needs you comes back at once.
+        if alert.kind == .needsYou { snoozes.wake(id) }
         agentAlerted?(contact, alert)
     }
 

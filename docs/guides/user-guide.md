@@ -32,6 +32,10 @@ list. Pinned chats come first, in the order you put them, then the rest by their
 
 - A Bot shows the picture you gave it, here or in the Hermes app. Without one, it gets one of Usual Bot's
   characters, and your main Bot, Hermes, wears the app icon.
+- Beside a Bot's name, a short role says what it's for, such as "Keeps the books". It comes from
+  the Bot's description: the whole of it when it's short, or else its first phrase. A Bot whose
+  description is one long sentence, or that has none, shows its name alone, and so does a row too
+  narrow for both.
 - A green dot on the avatar, which also gently moves, means the Bot is working: on a reply, or on
   something that goes on after it, such as a command it left running, a background task or a
   routine.
@@ -39,6 +43,12 @@ list. Pinned chats come first, in the order you put them, then the rest by their
 - A number counts the replies you haven't read. Reading a Bot's chat on one device clears its count
   and its notifications on your other devices once they're connected, with a recent Hermes on the
   gateway. Rooms count on each device.
+- When unread chats are scrolled out of sight, a pill such as **↓ 2 unread** floats over the list.
+  Tap it to scroll to the nearest one.
+- **Unread only:** on iPhone, the filter button at the top of the list has **Unread Only** and
+  **Mark All as Read**. On the Mac they're in the View menu and in ⌘K. The filter keeps chats with
+  something unread or waiting on you, and the chat you have open; **Show All** at the top of the
+  list turns it off. Mark All as Read covers every chat and room, snoozed ones too.
 - On the Mac, ⌘K or the Search button at the top of the sidebar (in the narrow rail, ⌘K or
   **Go › Search…**) finds a chat or room, and opens New
   Bot, New Room, Settings or a theme. On iPhone, search filters the list.
@@ -118,8 +128,8 @@ Sections group the sidebar however you like. Until you make one, the list has no
   New Section**. Type a name and press Return.
 - **Move a chat:** use **Move to Section** in the same menu, or on the Mac drag it to a section.
   **Remove from Section** puts it back under Other, which holds everything not in a section.
-- **Fold a section:** click its heading. A folded section still shows the needs-you dot or an unread
-  count, so nothing waiting for you goes out of sight.
+- **Fold a section:** click its heading. A folded section still shows how many chats it holds and
+  the needs-you dot or an unread count, so nothing waiting for you goes out of sight.
 - **Rename, reorder or delete one:** right-click its heading on the Mac, or touch and hold it on
   iPhone (with VoiceOver, they're the heading's actions). While renaming, Esc on the Mac or
   **Cancel** on iPhone keeps the old name.
@@ -129,6 +139,27 @@ A Bot's section is saved on the Bot, so it shows on your other devices and in th
 app. Each device keeps its own order of sections, what's folded, and which section a room is in.
 Searching lists every match together, without headings. A pinned chat keeps its section but isn't
 listed in it until you unpin it.
+
+### Snoozing a chat
+
+Snooze a chat to put it away until later: right-click it on the Mac, or touch and hold it on
+iPhone, and choose **Snooze**, then **For an Hour**, **Until Tomorrow** (9 AM) or **Until Next
+Week** (Monday, 9 AM). On iPhone you can also swipe the row left and tap **Snooze**.
+
+- A snoozed chat leaves its section for **Snoozed**, folded at the end of the list, which says
+  until when for each.
+- It comes back at the top of its section when the time is up, or sooner if it needs you, such as
+  an approval or a question.
+- **Bring Back Now** in its menu brings it back early.
+- Snoozes stay on this device: your other devices and the Hermes desktop app don't see them, and
+  notifications for a snoozed chat still come. Search still finds a snoozed chat, and Quick
+  Message still lists it. Pinned chats can't be snoozed, and the Mac's narrow rail leaves snoozed
+  chats out.
+
+### Swipe actions (iPhone)
+
+Swipe a row right to mark it read or unread. Swipe it left for **Pin** or **Unpin**, **Snooze**
+(or **Bring Back**), and for a Bot, **Hide**. They're the same choices as the row's menu.
 
 ## Making and changing Bots
 
@@ -289,7 +320,8 @@ sending also puts the keyboard away; tap the message box to write again.
   unread on your other devices and in the Hermes desktop app too, and their Mark as Unread shows
   here. Opening the chat on the device where you marked it goes back to that message; the others
   open at the end, as Hermes keeps no message. Rooms have no read state in Hermes, so they don't
-  offer it.
+  offer it; a room with unread replies offers **Mark as Read**, which clears its count on this
+  device.
 - **The NEW line.** Open a chat or room with replies you haven't read and a blue **NEW** line
   sits above the first of them, or above the message you marked unread from. It stays put while
   you read, and coming back to the window or the app moves it only if more replies came meanwhile.

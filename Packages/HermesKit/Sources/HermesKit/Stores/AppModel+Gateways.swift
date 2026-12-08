@@ -103,6 +103,7 @@ extension AppModel {
         link = .connecting
         sections.load(for: gateway)
         sections.reconcile(contacts)
+        snoozes.load(for: gateway)
         drafts.load(for: gateway)
         restoreOutboxes()
         let store = tokenStore
@@ -180,10 +181,12 @@ extension AppModel {
         pictures.clear()
         if forgetting {
             sections.clear()
+            snoozes.clear()
             drafts.clear()
             shared.clear()
         } else {
             sections.unload()
+            snoozes.unload()
             drafts.unload()
         }
         push.clear()

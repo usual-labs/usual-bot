@@ -455,6 +455,11 @@ public final class RoomThread {
         return summary
     }
 
+    /// Mark as Read, from the sidebar: a room's count is this device's own, so it stays here.
+    func markRead() {
+        markViewed()
+    }
+
     private func markViewed() {
         lastViewed = Date()
         unreadCount = 0

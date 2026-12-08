@@ -92,3 +92,6 @@ Child-local ideas stay in their package KBs.
   plugin sends none yet: Hermes has no plain hook for a chat turn that errored (a room's
   `turn.error` activity is one way in). Pinned tiles don't show the muted mark either; their menu
   does.
+- **Silence a snoozed chat's notifications.** Snoozes are on the device only; the notification
+  extension would need to read them (app group defaults) to hold a push back until the snooze ends.
+- **Snoozed chats in the Mac's rail.** The rail has no heading to unfold, so it leaves them out.

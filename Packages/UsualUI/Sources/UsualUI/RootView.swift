@@ -94,6 +94,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 deleteRoom: { try await model.deleteRoom($0) },
                 botEditing: BotEditing(model),
                 readMarking: ReadMarking(model),
+                chatSnoozing: ChatSnoozing(model),
                 currentID: { model.currentID(for: $0) },
                 search: MessageSearching(
                     hits: { model.searchMessages($0) }, status: { model.messageSearchStatus($0) },
@@ -293,6 +294,8 @@ struct ContactsSplitView<Footer: View>: View {
     var botEditing: BotEditing?
     /// Mark as Unread and Mark as Read on Bot Chats; `nil` hides them.
     var readMarking: ReadMarking?
+    /// Snoozing chats on this device; `nil` hides it.
+    var chatSnoozing: ChatSnoozing?
     /// A contact ID as it is now, after a Bot was renamed on the gateway.
     var currentID: (Contact.ID) -> Contact.ID = { $0 }
     /// Messages in every chat and room that match a search.
@@ -313,6 +316,8 @@ struct ContactsSplitView<Footer: View>: View {
     @State private var showsLibrary = false
     /// Filters the list by name or last message.
     @State private var query = ""
+    /// The sidebar lists unread chats only (`UnreadFilter`), on this device.
+    @AppStorage(UnreadFilter.key) private var unreadOnly = false
     #if os(iOS)
         /// The list's link pill, once the link has been down a moment. Waited for here: a bar item
         /// with nothing showing is never placed, so it couldn't wait for itself.
@@ -367,6 +372,7 @@ struct ContactsSplitView<Footer: View>: View {
             .tint(Theme.ink)
             .environment(\.roomEditing, roomEditing)
             .environment(\.readMarking, readMarking)
+            .environment(\.chatSnoozing, chatSnoozing)
             .environment(
                 \.botDirectory,
                 BotDirectory(contacts: (contacts + hiddenBots).filter { $0.kind == .agent }) { selection = $0 }
@@ -501,6 +507,7 @@ struct ContactsSplitView<Footer: View>: View {
                     CommandPalette(
                         contacts: contacts, members: members(of:),
                         canCreateRoom: createRoom != nil,
+                        unreadOnly: $unreadOnly, markAllRead: markAllRead,
                         search: search, open: { picking.wrappedValue = $0 }, openMessage: show,
                         newRoom: { showsNewRoom = true }, newBot: botEditing.map { _ in { showsNewBot = true } },
                         settings: settings, close: { showsPalette = false })
@@ -529,6 +536,7 @@ struct ContactsSplitView<Footer: View>: View {
                         if library != nil {
                             ToolbarItem(placement: .topBarTrailing) { LibraryButton() }
                         }
+                        ToolbarItem(placement: .topBarTrailing) { unreadMenu }
                         ToolbarItem(placement: .topBarTrailing) { newButton }
                     }
                     .delayedLinkNote(linkStatus.note(), into: $listLinkNote)
@@ -557,7 +565,8 @@ struct ContactsSplitView<Footer: View>: View {
                 ContactList(
                     contacts: contacts, sections: sections, hiddenBots: hiddenBots, query: query, compact: compact,
                     selection: picking,
-                    messages: search.hits(query), status: search.status(query), openMessage: show)
+                    messages: search.hits(query), status: search.status(query), openMessage: show,
+                    unreadOnly: $unreadOnly)
             }
         }
         #if os(macOS)
@@ -638,6 +647,8 @@ struct ContactsSplitView<Footer: View>: View {
             let shown = shownChats
             let ids = shown.map(\.id)
             var commands = WindowCommands(search: { showsPalette.toggle() })
+            commands.unreadOnly = $unreadOnly
+            commands.markAllRead = markAllRead
             commands.showShortcuts = { showsShortcuts = true }
             let all = Set(contacts.map(\.id))
             var visited = history.value
@@ -680,10 +691,12 @@ struct ContactsSplitView<Footer: View>: View {
             return commands
         }
 
-        /// The sidebar's chats in order, without those in folded sections. The rail folds nothing.
+        /// The sidebar's chats in order, without those in folded sections or snoozed, and with the
+        /// Unread filter on, only those it keeps. The rail folds nothing.
         private var shownChats: [Contact] {
+            let listed = unreadOnly ? contacts.filter { UnreadFilter.shows($0, selection: selection) } : contacts
             let blocks = SidebarBlock.blocks(
-                for: contacts, in: sections?.sections ?? [], pinOrder: sections?.pinOrder ?? [])
+                for: listed, in: sections?.sections ?? [], pinOrder: sections?.pinOrder ?? [])
             let folds = !showsRail && sections?.sections.isEmpty == false
             return ChatOrder.shown(blocks) { folds && sections?.isFolded($0) == true }
         }
@@ -882,6 +895,32 @@ struct ContactsSplitView<Footer: View>: View {
     }
 
     /// The +: New Bot and New Room, or just New Room where Bots can't be made.
+    /// Mark All as Read, while anything is unread.
+    private var markAllRead: (() -> Void)? {
+        guard let readMarking, contacts.contains(where: \.hasUnread) else { return nil }
+        return readMarking.markAllRead
+    }
+
+    #if os(iOS)
+        /// The Unread filter and Mark All as Read, beside New. Filled while the filter is on.
+        private var unreadMenu: some View {
+            Menu {
+                Toggle(
+                    "Unread Only", systemImage: "envelope.badge",
+                    isOn: $unreadOnly.animation(.smooth(duration: 0.2)))
+                Button("Mark All as Read", systemImage: "envelope.open") { markAllRead?() }
+                    .disabled(markAllRead == nil)
+            } label: {
+                Label(
+                    "Filter",
+                    systemImage: unreadOnly
+                        ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            }
+            .accessibilityLabel(Text("Filter"))
+            .accessibilityValue(unreadOnly ? Text("Unread only") : Text("All chats"))
+        }
+    #endif
+
     @ViewBuilder private var newButton: some View {
         if botEditing != nil {
             Menu {

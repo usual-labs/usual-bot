@@ -113,6 +113,10 @@ struct ChatHistory: Equatable {
         var library: (() -> Void)?
         /// The chats ⌘1 to ⌘9 open, in order.
         var numberedChats: [(name: String, open: () -> Void)] = []
+        /// The sidebar's Unread filter.
+        var unreadOnly: Binding<Bool>?
+        /// Mark All as Read; `nil` while nothing is unread.
+        var markAllRead: (() -> Void)?
     }
 
     /// The open chat's side panel: an agent's profile or a room's details.
@@ -185,6 +189,10 @@ struct ChatHistory: Equatable {
                 Button(window?.sidebar?.title ?? "Collapse Sidebar") { window?.sidebar?.toggle() }
                     .keyboardShortcut("s", modifiers: [.command, .control])
                     .disabled(window?.sidebar == nil)
+                Toggle("Show Unread Only", isOn: window?.unreadOnly ?? .constant(false))
+                    .disabled(window?.unreadOnly == nil)
+                Button("Mark All as Read") { window?.markAllRead?() }
+                    .disabled(window?.markAllRead == nil)
                 Button(panel?.title ?? "Show Profile") { panel?.toggle() }
                     .keyboardShortcut("i")
                     .disabled(panel == nil)

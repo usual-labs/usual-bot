@@ -749,6 +749,34 @@ read at Hermes `2bd378ed1b`.
   rail too, and Move Left and Move Right in the tile's menu everywhere; search, which shows pinned
   chats as rows, doesn't take drags.
 
+## Roles, unread and snooze in the sidebar
+
+- **A role is read from the description, not stored.** Hermes has no short role field (checked in
+  `main` five days past 0.23.6: profiles carry only `description`), so `BotRole` uses the
+  description when it's 32 characters or less, else its first phrase when that's 24 or less, else
+  nothing. Cutting a sentence mid-way read worse than no chip. Rooms get none: the roster has no
+  purpose for them. The chip is dropped before the name is truncated (`ViewThatFits`).
+- **Snoozes stay on the device** (`ChatSnoozes`, per gateway, in the app's defaults). Hermes has
+  nowhere to keep one and the official app wouldn't read it. They hide nothing but the row:
+  notifications still come, and search and Quick Message still list the chat. Silencing a snoozed
+  chat's push would need the extension to read the snoozes and is left for the notification-level
+  work.
+- **Coming back puts the chat at the top** by `Contact.returnedAt`, which `rosterOrder` sorts by
+  with `lastActive`, rather than moving `lastActive`, so the iPhone's time stamp stays true. It
+  lasts until something newer comes, or a week. A `needsYou` alert wakes the chat; a snoozed chat
+  whose activity is already `needsYou` is shown in its section without being woken.
+- **Pinned chats can't be snoozed**: a pin says keep it in view. A snoozed chat's menu offers only
+  Bring Back Now (and read state, and the Bot's items), not Pin or sections, and it can't be dragged.
+- **The Unread filter keeps the open chat**, so reading it doesn't pull it from under you, and chats
+  that need you. It's per device (`@AppStorage`), and ⌘1 to ⌘9 count only what it shows.
+- **Mark All as Read includes rooms and snoozed chats.** A room's Mark as Read is this device's
+  count only, as rooms' counts already are; it's offered on a room's row only while it has unread.
+- **The unread pill counts chats, not messages,** in rows only: tiles are always in sight, and a
+  folded section shows its own count.
+- Not yet run (written while builds were off, December 2026): whether `onScrollVisibilityChange`
+  reports iPhone `List` rows reliably for the pill, and where the pill sits against the Mac
+  sidebar's footer glass.
+
 ## Search
 
 - **The device first, the gateway for chats it doesn't hold.** Online, every agent with a Bot Chat

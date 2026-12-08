@@ -14,6 +14,7 @@
             // Work going on after a reply: Garden's routine runs in a session of its own, and Hermes
             // left a command running in the background.
             runningRoutines.showDemo(["garden"])
+            snoozes.showDemo(until: [:])
         }
     }
 

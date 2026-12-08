@@ -79,6 +79,11 @@
                 ], onGateway: push.alertsOnGateway)
             // Every demo Bot has a computer that's on (`BotScreen.demo`).
             for thread in threads.values { thread.computerReady = true }
+            // Tutor is snoozed until tomorrow morning, so the Snoozed list shows, and Ledger has just
+            // come back from one, so it's at the top of Back office.
+            snoozes.showDemo(
+                until: ["tutor": ChatSnoozes.end(of: .tomorrow, from: now)],
+                returned: ["ledger": now.addingTimeInterval(-30)])
             // One Bot hidden, so Settings › General has one to show again.
             hiddenBots = [demo.courier]
             addDemoBot(demo.courier)
@@ -297,6 +302,9 @@
                 task: "Check last night's backups on all three servers",
                 result: "All three backups finished between 02:10 and 02:40 and **restore-tested** clean.")
             threads["ops"]?.state.sendLocally(Self.opsTask)
+            // Two of its replies are unread too, so Mark All as Read and the unread pill have more
+            // than one chat to act on.
+            threads["ops"]?.unreadCount = 2
             threads["ops"]?.apply(
                 GatewayEvent(
                     type: "tool.start", sessionID: "sample", seq: nil,
