@@ -678,6 +678,20 @@ Bot's name above the chat):
   and take its words back out. Typing while you dictate stops it, so your typing stays; tap the
   mic again to add more after it. On the Mac, ⌘D starts it too: press it again to stop, or hold
   ⌘D while you talk and let go to stop.
+- **Hold to talk (iPhone).** Hold the mic instead of tapping it: it listens while you hold, and
+  sends what it heard when you let go, in chats and rooms alike. Slide your finger away before
+  letting go to cancel. The keyboard stays down meanwhile. With VoiceOver, the mic's **Talk, then
+  send** action starts it, and activating the button again sends.
+- **Push to talk (Mac).** In **Settings › General › Push to Talk**, choose a key to hold: Right ⌥,
+  Right ⌘, Right ⌃ or Fn. Hold it in any app and talk; a pill near the bottom of the screen shows
+  who's listening and your words so far, with a red dot while the microphone is on. Let go to send.
+  Esc, another key or a click while it's held cancels, so the key still works in shortcuts, and a
+  quick tap does nothing. It sends to the Bot or room you last used in the ⌥Space panel, or the
+  one you pick under **Send to**. The reply arrives as usual, in the chat, the ⌥Space panel and a
+  notification; turn on **Read Bot replies aloud** to hear it. Choosing a key asks for **Input
+  Monitoring**, which lets Usual Bot notice the key while you're in other apps; if it's off,
+  Settings says so with a button to open it in System Settings. Push to talk hears you the way
+  dictation does, on the device or through the gateway.
 - **Dictation through your gateway.** In **Settings › Voice › Dictation**, choose **Gateway** to
   have the Bot's own speech-to-text on Hermes hear you instead. Your voice goes to your gateway,
   which may send it on to a paid service, depending on how its speech-to-text is set up. Words
@@ -1156,6 +1170,8 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   **Restore Default** tries ⌥Space, then ⌃⌥Space if needed, such as when macOS uses ⌥Space to switch
   input sources. The menu bar and Help ▸ Keyboard Shortcuts show the active shortcut.
   Quick Message itself always uses Return to send and ⌘Return to open the full chat.
+- **Push to Talk (Mac):** in General, off until you choose a key. See
+  [Dictation and voice calls](#dictation-and-voice-calls).
 - **Notifications:** choose what alerts you: messages and replies, a Bot needing you, and
   background tasks finishing, plus sounds and previews. A preview shows a reply's words without its
   Markdown marks (pushed ones need the push plugin 0.3.2 or later). With previews off, new alerts say only who
@@ -1262,6 +1278,7 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | ⌃⌘F | Mac | Full screen |
 | ⌘/ | Mac | Show the keyboard shortcuts |
 | ⌘D | Mac message box | Dictate: press to start and again to stop, or hold while you talk and let go |
+| The key chosen in Settings (hold) | Anywhere (Mac) | Push to talk: let go to send, Esc to cancel |
 | Return | Message box | Send by default, or pick from the open `/` or `@` menu |
 | ⌘Return | Mac message box | Send when chosen in Settings |
 | ⌥Return | Mac message box, while a reply runs | Queue the message for when the reply ends |

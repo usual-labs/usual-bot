@@ -69,6 +69,8 @@ struct MessageBox: View {
     /// The conversation dictation was started in; words that land after the box moved on don't
     /// move this box's cursor.
     @State private var dictatingIn: Contact.ID?
+    /// Push-to-talk is listening (`MicButton.Talk`): when it stops, what it heard sends.
+    @State private var talking = false
     @Environment(\.transcriber) private var transcriber
     @AppStorage(DictationSettings.engineKey) private var dictationEngine = ""
     #if os(iOS)
@@ -164,15 +166,23 @@ struct MessageBox: View {
                     withAnimation(.smooth(duration: 0.25)) { open = true }
                 }
             #endif
-            .onDisappear { dictation.leave() }
+            .onDisappear {
+                talking = false
+                dictation.leave()
+            }
             // Typing while dictation listens stops it, so its next words don't replace yours.
             .onChange(of: text) { _, text in dictation.boxChanged(to: text) }
+            // Push-to-talk that couldn't listen sends nothing; the problem shows under the box.
+            .onChange(of: dictation.state) { _, state in
+                if case .denied = state { talking = false }
+            }
             // The words shown for it aren't read out, so VoiceOver hears it here.
             .onChange(of: transcribing) { _, transcribing in
                 if transcribing { AccessibilityNotification.Announcement(String(localized: "Transcribing")).post() }
             }
             // The next conversation gets its own text, and none of what was open over the last one.
             .onChange(of: conversation) {
+                talking = false
                 dictation.leave()
                 dictatingIn = nil
                 dismissedText = nil
@@ -483,7 +493,9 @@ struct MessageBox: View {
     private var buttons: some View {
         HStack(spacing: 6) {
             if !inCall {
-                MicButton(dictation: dictation, throughGateway: dictatesThroughGateway, start: startDictation)
+                MicButton(
+                    dictation: dictation, throughGateway: dictatesThroughGateway, talk: talk, talking: talking,
+                    start: startDictation)
             }
             sendButton
         }
@@ -535,7 +547,9 @@ struct MessageBox: View {
 
     private var hasAttachments: Bool { attaching?.attachments.isEmpty == false }
 
-    private func startDictation() {
+    /// `focusing`: the field takes the keyboard, to type on after the words. Push-to-talk doesn't:
+    /// on iPhone the keys coming up would move the mic from under the finger holding it.
+    private func startDictation(focusing: Bool) {
         let here = conversation
         dictatingIn = here
         dictation.start(
@@ -547,7 +561,34 @@ struct MessageBox: View {
                 // otherwise keep wherever it was, often the first character.
                 if dictatingIn == here { selection = TextSelection(insertionPoint: text.endIndex) }
             })
-        focused = true
+        if focusing { focused = true }
+    }
+
+    private func startDictation() { startDictation(focusing: true) }
+
+    /// Push-to-talk: listen, then send what was heard once its last words are in. A failure stays
+    /// under the box with the words, unsent; so does a message that can't go now.
+    private var talk: MicButton.Talk {
+        MicButton.Talk(
+            begin: {
+                startDictation(focusing: false)
+                talking = true
+            },
+            send: {
+                guard talking else { return }
+                dictation.stop {
+                    guard talking else { return }
+                    talking = false
+                    switch dictation.state {
+                    case .failed, .denied: return
+                    default: submit()
+                    }
+                }
+            },
+            cancel: {
+                talking = false
+                dictation.cancel()
+            })
     }
 
     /// "Use On-device", for a recording the gateway couldn't transcribe.

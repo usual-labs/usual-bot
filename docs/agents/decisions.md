@@ -475,6 +475,19 @@ read at Hermes `2bd378ed1b`.
   instead, as Hermes's own app does. Talking over the Bot for 0.4 s cuts it off, only with echo
   cancellation; without it the call takes turns. A gateway failure ends the call with the reason
   and **Use On-device**, which carries on this call without changing the setting.
+- **Push-to-talk is dictation that sends.** It reuses `Dictation` (On-device or Gateway, as
+  Settings › Voice says) and sends once the last words are in (`Dictation.stop(then:)`: the
+  recognizer's final result, or 2 s; the gateway's transcript). Nothing falls back on failure; the
+  reason shows and nothing is sent. Rooms are allowed, on both iPhone and Mac: a room takes speech
+  as it takes typing, heard by the gateway's own profile.
+- **The Mac's push-to-talk key is a modifier held alone,** watched with a listen-only
+  `CGEventTap` (`HoldKey`), because Carbon hot keys need a non-modifier key. That needs Input
+  Monitoring, not Accessibility (which a sandboxed app can't use for this), asked for only when a
+  key is chosen. The tap never alters or swallows events, so Esc, another key or a click while the
+  key is down cancels instead, keeping the key usable in shortcuts; holding under 0.2 s is a tap,
+  and the microphone stays off. Right-hand keys only, so Left ⌥/⌘/⌃ keep working as before.
+- **Read-aloud for push-to-talk is opt-in,** per Mac, for chats; a room's several replies aren't
+  read.
 - **Rooms have no calls,** with any engine. If they get them, they use the gateway's own profile,
   as dictation does.
 

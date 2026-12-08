@@ -54,6 +54,7 @@
                 if phase == .active { loginStatus = SMAppService.mainApp.status }
             }
             .onAppear { loginStatus = SMAppService.mainApp.status }
+            PushToTalkSettings(key: controller.pushToTalk)
         }
 
         private func setLaunchAtLogin(_ enabled: Bool) {

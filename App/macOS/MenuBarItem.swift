@@ -15,6 +15,8 @@
         private var quickMessage: NSMenuItem?
         /// Pause Every Bot, or Resume All once every Bot is paused.
         private var pauseAll: NSMenuItem?
+        /// "Hold Right ⌥ to Talk", while push-to-talk has a key.
+        private var talkHint: NSMenuItem?
         /// "Waiting on you" and its rows, at the top of the menu while anything waits.
         private var waitingItems: [NSMenuItem] = []
         /// How many things wait on you, beside the icon (`GlanceWatcher`).
@@ -53,6 +55,11 @@
             menu.delegate = self
             let quickMessage = entry(String(localized: "Quick Message"), #selector(showPanel))
             menu.addItem(quickMessage)
+            let talkHint = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+            talkHint.isEnabled = false
+            talkHint.isHidden = true
+            menu.addItem(talkHint)
+            self.talkHint = talkHint
             menu.addItem(entry(String(localized: "Open Usual Bot"), #selector(showMainWindow)))
             let pauseAll = entry(String(localized: "Pause Every Bot"), #selector(togglePauseAll))
             menu.addItem(pauseAll)
@@ -81,6 +88,14 @@
                 controller.shortcut.map { String(localized: "Quick Message (\($0))") }
                 ?? String(localized: "Quick Message")
             showPauseAll()
+            let talk = controller.pushToTalk
+            talkHint?.isHidden = talk.key == nil
+            if let key = talk.key {
+                talkHint?.title =
+                    talk.isWatching
+                    ? String(localized: "Hold \(key.shortLabel) to Talk")
+                    : String(localized: "Hold to Talk needs Input Monitoring, in Settings")
+            }
             for old in waitingItems { menu.removeItem(old) }
             waitingItems = waitingSection()
             for (index, new) in waitingItems.enumerated() { menu.insertItem(new, at: index) }

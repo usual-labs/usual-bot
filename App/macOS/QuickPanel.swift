@@ -19,6 +19,8 @@
         @ObservationIgnored var openSettings: () -> Void = {}
 
         let keyboardShortcut = QuickMessageShortcut()
+        /// Hold a key to talk to a Bot from anywhere; off until chosen in Settings.
+        let pushToTalk: PushToTalkKey
         /// The shortcut macOS accepted, as the menu bar shows it.
         var shortcut: String? { keyboardShortcut.label }
 
@@ -31,6 +33,7 @@
 
         init(model: AppModel) {
             self.model = model
+            pushToTalk = PushToTalkKey(model: model)
             keyboardShortcut.action = { [weak self] in self?.toggle() }
             Self.log.notice("Quick message shortcut: \(self.shortcut ?? "none", privacy: .public)")
             #if DEBUG

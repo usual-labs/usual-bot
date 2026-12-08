@@ -61,6 +61,8 @@ final class Dictation {
         try SpeechSession(callbacks: $0)
     }
     /// The loudest sound since the last bar, and when that bar was added.
+    /// Push-to-talk: what runs once the last words are in, after `stop(then:)`.
+    @ObservationIgnored private var settled: (@MainActor () -> Void)?
     @ObservationIgnored private var loudest = 0.0
     @ObservationIgnored private var lastBar = ContinuousClock.now
 
@@ -85,6 +87,7 @@ final class Dictation {
     ) -> Task<Void, Never>? {
         guard !isActive else { return nil }
         discardKeptRecording()
+        settled = nil
         recording += 1
         let recording = recording
         prefix = text
@@ -150,9 +153,44 @@ final class Dictation {
         if isListening { state = .idle }
     }
 
+    /// Push-to-talk: stops listening, then calls `done` once the last words are in the box: when
+    /// On-device's recognizer has sent its final ones (or after `settleLimit`, if it doesn't), or
+    /// when the gateway's transcript has arrived or failed. `state` then says whether it failed.
+    func stop(then done: @escaping @MainActor () -> Void) {
+        guard isActive else { return done() }
+        settled = done
+        if throughGateway {
+            if isListening { finishGateway() }
+            return
+        }
+        guard session != nil else {
+            // Still asking for permission or starting: nothing was heard.
+            stop()
+            return settle()
+        }
+        let recording = recording
+        stop()
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.settleLimit)
+            guard let self, self.recording == recording else { return }
+            settle()
+        }
+    }
+
+    /// How long push-to-talk waits for On-device's final words before it sends what it has.
+    static let settleLimit: Duration = .seconds(2)
+
+    /// Runs what `stop(then:)` was given, once.
+    func settle() {
+        let done = settled
+        settled = nil
+        done?()
+    }
+
     /// Drops the recording, whether it's being heard or transcribed, and takes its words back out
     /// of the box if it's as dictation left it.
     func cancel() {
+        settled = nil
         recording += 1
         if gateway != nil { dropGateway() } else { stop() }
         if let box, written != prefix, box.current() == written { box.update(prefix) }
@@ -168,6 +206,7 @@ final class Dictation {
     /// The box moves to another conversation or goes. Words still to come from the gateway land
     /// in the draft they were for (`update` writes to it); a problem with them is then lost.
     func leave() {
+        settled = nil
         guard throughGateway else { return stop() }
         if canUseOnDevice {
             discardKeptRecording()
@@ -212,6 +251,7 @@ final class Dictation {
         } else if isListening {
             state = .idle
         }
+        settle()
     }
 
     /// The box's text with what was said after it.

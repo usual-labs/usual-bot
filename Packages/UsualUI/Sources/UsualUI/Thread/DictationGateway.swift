@@ -47,6 +47,7 @@ extension Dictation {
     func finishGateway() {
         guard let job = gateway else {
             state = .idle
+            settle()
             return
         }
         job.limit?.cancel()
@@ -61,6 +62,7 @@ extension Dictation {
                 guard let self, self.gateway === job else { return }
                 self.gateway = nil
                 self.state = .idle
+                self.settle()
             } catch {
                 guard let self, !Task.isCancelled, !job.detached, self.gateway === job else {
                     job.close()
@@ -69,6 +71,7 @@ extension Dictation {
                 job.release()
                 self.canUseOnDevice = true
                 self.state = .failed(GatewayTranscriber.problem(for: error))
+                self.settle()
             }
         }
     }

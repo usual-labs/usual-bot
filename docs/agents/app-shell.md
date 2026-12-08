@@ -24,6 +24,13 @@ at login and Quick Message shortcut controls. Shortcut recording suspends this a
 cancelling or leaving the window restores it, and a refused replacement keeps the previous choice.
 The menu bar labels the shortcut macOS accepted, which may be ⌃⌥Space rather than ⌥Space.
 
+Push-to-talk's key (`App/macOS/HoldKey.swift`, `PushToTalkKey.swift`) is a listen-only event tap,
+which works in the sandbox once Input Monitoring is on and needs no entitlement or usage string.
+macOS asks for it once (`CGRequestListenEventAccess`); after a refusal only System Settings can turn
+it on. The app checks again each time it becomes active, but a tap may still be refused until the
+app is relaunched, which Settings says. Not verified on a Mac yet. `scripts/check-shortcuts.sh`
+checks the key's left/right flag handling.
+
 Siri, Shortcuts and the iPhone's quick actions live in the app target (`App/Shortcuts`,
 `App/QuickActions.swift`); see decisions.md › Siri, Shortcuts and links.
 
