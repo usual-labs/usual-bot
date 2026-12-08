@@ -66,6 +66,10 @@ struct MessageBox: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.conversationTaps) private var conversationTaps
     @State private var dictation = Dictation()
+    /// A voice note being recorded, and the transcripts of those waiting in the box.
+    @State private var voiceNotes = VoiceNoteRecorder()
+    /// A long paste becomes a file; ⌘Z right after puts it back.
+    @State private var longPaste = LongPaste()
     /// The conversation dictation was started in; words that land after the box moved on don't
     /// move this box's cursor.
     @State private var dictatingIn: Contact.ID?
@@ -110,9 +114,9 @@ struct MessageBox: View {
     /// the Mac once your text wraps.
     private var expanded: Bool {
         #if os(iOS)
-            dictation.isActive || open && opensForTyping
+            dictation.isActive || voiceNotes.isRecording || open && opensForTyping
         #else
-            dictation.isActive || hasWrapped
+            dictation.isActive || voiceNotes.isRecording || hasWrapped
         #endif
     }
 
@@ -140,7 +144,7 @@ struct MessageBox: View {
                 }
                 .onChange(of: text) { if text.isEmpty { wrapped = nil } }
                 .dictateKey(
-                    enabled: takesTyping && !inCall, isListening: dictation.isListening, start: startDictation,
+                    enabled: takesTyping && !inCall && !voiceNotes.isRecording, isListening: dictation.isListening, start: startDictation,
                     stop: { dictation.stop() })
             #else
                 // Around the field, not on it: the field pastes text first and passes on what it can't.
@@ -169,9 +173,13 @@ struct MessageBox: View {
             .onDisappear {
                 talking = false
                 dictation.leave()
+                voiceNotes.cancel()
             }
             // Typing while dictation listens stops it, so its next words don't replace yours.
             .onChange(of: text) { _, text in dictation.boxChanged(to: text) }
+            .onChange(of: text) { old, new in pasteChanged(from: old, to: new) }
+            .onAppear { longPaste.begin(pasteOwner) }
+            .undoesLongPaste(enabled: longPaste.undo != nil && focused) { undoPaste() }
             // Push-to-talk that couldn't listen sends nothing; the problem shows under the box.
             .onChange(of: dictation.state) { _, state in
                 if case .denied = state { talking = false }
@@ -184,6 +192,8 @@ struct MessageBox: View {
             .onChange(of: conversation) {
                 talking = false
                 dictation.leave()
+                voiceNotes.cancel()
+                longPaste.begin(pasteOwner)
                 dictatingIn = nil
                 dismissedText = nil
                 selection = TextSelection(insertionPoint: text.endIndex)
@@ -260,7 +270,8 @@ struct MessageBox: View {
                     }
                 }
                 if let attaching, !attaching.attachments.isEmpty {
-                    AttachmentChips(attachments: attaching.$attachments)
+                    AttachmentChips(
+                        attachments: attaching.$attachments, voiceNotes: voiceNotes, putBack: { putBack($0, $1) })
                     if isRunning {
                         // Files can't join a running reply: they wait in the queue with the
                         // message, or, with no queue, for the reply to end.
@@ -282,8 +293,14 @@ struct MessageBox: View {
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
                         DictationWaveform(levels: dictation.levels, transcribing: transcribing)
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
+                    } else if voiceNotes.isRecording {
+                        // ✕, then how long and how loud, then Stop.
+                        VoiceNoteCancelButton(recorder: voiceNotes)
+                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
+                        VoiceNoteLevels(recorder: voiceNotes)
+                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
                     } else if let attaching {
-                        AttachButton { attaching.attachments.append(contentsOf: $0) }
+                        AttachButton(add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote)
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
                     }
                     field
@@ -299,6 +316,11 @@ struct MessageBox: View {
                         dismiss: dictation.dismissProblem)
                 default:
                     EmptyView()
+                }
+                if let problem = voiceNotes.problem {
+                    DictationProblem(message: problem.message, showsSettings: problem.showsSettings) {
+                        voiceNotes.problem = nil
+                    }
                 }
             }
             .padding(inset)
@@ -393,7 +415,8 @@ struct MessageBox: View {
     /// by `typingFocuses`: it was meant as text.
     private var keysGoToApproval: ApprovalKeys? {
         guard let approvalKeys, text.isEmpty, menu.isEmpty, editing?.wrappedValue != true,
-            quotes?.wrappedValue.isEmpty != false, attaching?.attachments.isEmpty != false, !dictation.isActive
+            quotes?.wrappedValue.isEmpty != false, attaching?.attachments.isEmpty != false, !dictation.isActive,
+            !voiceNotes.isRecording
         else { return nil }
         #if os(macOS)
             if TypingFocus.isComposing || TypingFocus.justRedirected { return nil }
@@ -492,17 +515,21 @@ struct MessageBox: View {
     /// Grok's app: dictating adds to what's there. A call holds the microphone meanwhile.
     private var buttons: some View {
         HStack(spacing: 6) {
-            if !inCall {
-                MicButton(
-                    dictation: dictation, throughGateway: dictatesThroughGateway, talk: talk, talking: talking,
-                    start: startDictation)
+            if voiceNotes.isRecording {
+                VoiceNoteStopButton(recorder: voiceNotes)
+            } else {
+                if !inCall {
+                    MicButton(
+                        dictation: dictation, throughGateway: dictatesThroughGateway, talk: talk, talking: talking,
+                        start: startDictation)
+                }
+                sendButton
             }
-            sendButton
         }
     }
 
     @ViewBuilder private var sendButton: some View {
-        if attaching?.isUploading == true {
+        if attaching?.isUploading == true || voiceNotes.isSending {
             ProgressView()
                 .controlSize(.small)
                 .frame(width: buttonSize, height: buttonSize)
@@ -556,6 +583,7 @@ struct MessageBox: View {
             after: text, transcriber: dictatesThroughGateway ? transcriber : nil,
             profile: transcriptionProfile, current: { text },
             update: { words in
+                longPaste.expect(words)
                 text = words
                 // The cursor follows the words, so you type on after them; the field would
                 // otherwise keep wherever it was, often the first character.
@@ -608,6 +636,7 @@ struct MessageBox: View {
     /// New text for the box with the cursor after it, so you type on where the pick or prefill
     /// ended (the field would otherwise keep the old cursor, mid-word).
     private func replaceText(with new: String) {
+        longPaste.expect(new)
         text = new
         selection = TextSelection(insertionPoint: text.endIndex)
     }
@@ -623,7 +652,7 @@ struct MessageBox: View {
 
     private var canSubmit: Bool {
         // Gateway words are still to come; sending now would leave them for the next message.
-        if dictation.holdsSending { return false }
+        if dictation.holdsSending || voiceNotes.isSending { return false }
         if let attaching, !attaching.attachments.isEmpty { return attaching.canSend }
         return canSend && !hasNothingToSay
     }
@@ -637,6 +666,11 @@ struct MessageBox: View {
             return
         }
         if pickHighlighted() == .handled { return }
+        // Return while a voice note records stops it; it then waits in the box with the rest.
+        if voiceNotes.isRecording {
+            voiceNotes.finish()
+            return
+        }
         // Return while the gateway listens stops the recording; the words then arrive to send.
         if dictation.holdsSending {
             if dictation.isListening { dictation.stop() }
@@ -653,10 +687,10 @@ struct MessageBox: View {
             let files = attaching.attachments
             putKeyboardAway()
             Task {
-                // Notes on marked-up pictures go as text: the Bot reads them with the numbered pins.
-                guard await attaching.send(PictureNotes.message(quoted.message(draft), with: files), files) else {
-                    return
-                }
+                // Notes on marked-up pictures go as text: the Bot reads them with the numbered pins. A
+                // voice note's words go after them, once the Bot's speech-to-text has them.
+                let noted = PictureNotes.message(quoted.message(draft), with: files)
+                guard await attaching.send(await voiceNotes.message(noted, with: files), files) else { return }
                 if text == draft { text = "" }
                 // Quotes added while the files went up wait for the next message.
                 quotes?.wrappedValue.removeAll(where: quoted.contains)
@@ -670,6 +704,58 @@ struct MessageBox: View {
         if queueing, let queue { queue(message) } else { send(message) }
         quotes?.wrappedValue = []
         putKeyboardAway()
+    }
+
+    // MARK: Long pastes and voice notes
+
+    /// What the box shows: text arriving with a new one, or with an edit, isn't a paste.
+    private var pasteOwner: String { "\(conversation) \(editing?.wrappedValue == true)" }
+
+    /// A long paste goes in as a file, and the box goes back to what it was (`LongPaste`).
+    private func pasteChanged(from old: String, to new: String) {
+        guard let attaching,
+            let pasted = longPaste.changed(
+                from: old, to: new, owner: pasteOwner, typing: focused && !dictation.isActive && !transcribing)
+        else { return }
+        attaching.attachments.append(pasted.attachment)
+        text = pasted.restore
+        selection = TextSelection(
+            insertionPoint: text.index(text.startIndex, offsetBy: min(pasted.cursor, text.count)))
+        AccessibilityNotification.Announcement(
+            String(localized: "The long text you pasted is attached as a file. Command-Z puts it back in the message.")
+        ).post()
+    }
+
+    /// ⌘Z right after a long paste: the text goes back in the box, and the file goes.
+    private func undoPaste() -> Bool {
+        guard let attaching, let undo = longPaste.takeUndo(text: text, attachments: attaching.attachments) else {
+            return false
+        }
+        attaching.attachments.removeAll { $0.id == undo.attachmentID }
+        text = undo.after
+        selection = TextSelection(insertionPoint: text.endIndex)
+        return true
+    }
+
+    /// The pasted text, as it may now read, back in the message after what's there.
+    private func putBack(_ attachment: Attachment, _ words: String) {
+        attaching?.attachments.removeAll { $0.id == attachment.id }
+        longPaste.forgetUndo()
+        replaceText(with: isEmpty ? words : text + (text.hasSuffix("\n") ? "" : "\n") + words)
+        focused = true
+    }
+
+    /// The + menu's Record Voice Note, where a note can go: in a chat, with no call, dictation or
+    /// note already in the box.
+    private var recordVoiceNote: (() -> Void)? {
+        guard let attaching, attaching.takesVoiceNotes, !inCall, !dictation.isActive,
+            !VoiceNoteRecorder.hasNote(attaching.attachments)
+        else { return nil }
+        return {
+            voiceNotes.start(transcriber: transcriber, profile: transcriptionProfile) {
+                attaching.attachments.append(contentsOf: $0)
+            }
+        }
     }
 
     /// iPhone: sending puts the keyboard away, so the chat has the screen for your message and

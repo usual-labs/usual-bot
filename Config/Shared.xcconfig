@@ -26,7 +26,7 @@ INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*] = YES
 // The launch screen (the Hermes mark on the window colour) is UILaunchScreen in Config/Info.plist.
 // iOS asks before the app reaches a gateway on the home network (a tailnet address needs no prompt).
 INFOPLIST_KEY_NSLocalNetworkUsageDescription[sdk=iphone*] = Usual Bot connects to your Hermes gateway on your home network.
-INFOPLIST_KEY_NSCameraUsageDescription[sdk=iphone*] = Take a photo to send to a Bot, or scan a gateway's setup code.
+INFOPLIST_KEY_NSCameraUsageDescription[sdk=iphone*] = Take a photo or scan a document to send to a Bot, or scan a gateway's setup code.
 INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription[sdk=iphone*] = Save a picture from a chat to Photos.
 // Settings › Privacy's lock. The Mac's Touch ID needs no description.
 INFOPLIST_KEY_NSFaceIDUsageDescription[sdk=iphone*] = Unlock Usual Bot with Face ID when you've turned on its lock in Settings.

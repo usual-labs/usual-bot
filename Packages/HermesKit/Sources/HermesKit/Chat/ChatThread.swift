@@ -857,7 +857,7 @@ public final class ChatThread {
                     sendDemo(text, attachments: attachments)
                     return true
                 }
-                let refs = attachments.map { AttachmentRef(kind: $0.kind, path: "/home/hermes/shared/" + $0.name) }
+                let refs = attachments.map(demoRef(for:))
                 for (ref, attachment) in zip(refs, attachments) where ref.kind == .image {
                     sentImages[ref.path] = attachment.data
                 }
@@ -1199,6 +1199,18 @@ public final class ChatThread {
         var playsDemoReplies = false
         /// The demo: a widget's prompt was answered, so its page can change (`DemoWidget`).
         var demoWidgetAnswered: ((String) -> Void)?
+        /// The demo keeps a file you send where its player can read it back (`MediaStore.demoFiles`).
+        var demoFileSent: ((String, Data) -> Void)?
+
+        /// Where the demo says a file went. A voice note gets a folder of its own, as each one sent
+        /// is a new file the player mustn't mix up with the last.
+        func demoRef(for attachment: Attachment) -> AttachmentRef {
+            let folder =
+                VoiceNote.isVoiceNote(attachment.name) ? "demo-\(UUID().uuidString.prefix(8).lowercased())/" : ""
+            let ref = AttachmentRef(kind: attachment.kind, path: "/home/hermes/shared/" + folder + attachment.name)
+            if ref.kind == .file { demoFileSent?(ref.path, attachment.data) }
+            return ref
+        }
         /// The demo: the history a chat holding only its last messages loads when search opens an
         /// older one (`loadDemoHistory()`).
         var demoFullHistory: [HistoryMessage]?
@@ -1227,7 +1239,7 @@ public final class ChatThread {
 
         /// The demo: a message with files shows as sent, as there's no gateway to upload them to.
         func sendDemo(_ text: String, attachments: [Attachment]) {
-            let refs = attachments.map { AttachmentRef(kind: $0.kind, path: "/home/hermes/shared/" + $0.name) }
+            let refs = attachments.map(demoRef(for:))
             for (ref, attachment) in zip(refs, attachments) where ref.kind == .image {
                 sentImages[ref.path] = attachment.data
             }

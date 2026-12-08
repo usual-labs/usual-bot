@@ -574,7 +574,11 @@ struct UserBubbleContent: View {
     var body: some View {
         // Attachments travel as `@image:`/`@file:` lines after the text; they show above it.
         let (withQuote, attachments) = AttachmentRef.split(text)
-        let parts = QuotedMessage.parts(withQuote)
+        // A voice note's transcript rides at the end of the text; it shows under the note instead.
+        let spoken: (text: String, transcript: String?) =
+            attachments.contains { VoiceNote.isVoiceNote($0.path) }
+            ? VoiceNote.split(withQuote) : (text: withQuote, transcript: nil)
+        let parts = QuotedMessage.parts(spoken.text)
         // Audio and video you sent get a player; the rest show as tiles.
         let (playable, tiles) = (
             attachments.filter { $0.kind == .file && MediaLoading.kind(of: $0.path).isPlayable },
@@ -582,8 +586,14 @@ struct UserBubbleContent: View {
         )
         VStack(alignment: .trailing, spacing: 6) {
             ForEach(playable, id: \.path) { ref in
-                MediaView(path: ref.path)
-                    .padding(10)
+                Group {
+                    if VoiceNote.isVoiceNote(ref.path) {
+                        AudioMessage(path: ref.path, isVoice: true, transcript: spoken.transcript)
+                    } else {
+                        MediaView(path: ref.path)
+                    }
+                }
+                .padding(10)
                     .zoomedFrame(maxWidth: 440)
                     .background(Theme.selection, in: RoundedRectangle(cornerRadius: 18))
             }

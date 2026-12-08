@@ -26,6 +26,30 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
 
 - **PDFs go through `file.attach`**, as the official Bot Chat does. `pdf.attach` needs `pdftoppm` on
   the gateway and sends only page images. Limits are 25 MB per image (the gateway's) and 50 MB per file.
+- **A long paste goes as a text file** over 3,000 characters (the threshold of Hermes's desktop
+  app, `large-paste.ts`) or over 40 lines (the box shows 8). It's named as that app names one,
+  `pasted_content_<stamp>.txt`, so each app shows the other's as pasted text. Hermes inlines a
+  `.txt` `@file:` into the turn, or for a very long one tells the model where it is to read, so the
+  Bot gets the whole text either way. The box has no paste hook on iPhone (before iOS 27), so the
+  app watches the text for one change that adds a long stretch while the field has focus; text
+  the app puts there itself (a draft, a prefill, dictation, an edit) is marked first so it isn't
+  taken for a paste.
+- **A document scan is a PDF plus its text** (`Scan.pdf`, `Scan text.txt`). Hermes hands a PDF
+  `@file:` to the model as a binary file to open with its tools, so the words Vision reads on the
+  iPhone go beside it as text the Bot reads in the message. Pictures would reach the model
+  directly but split one document into many images and hit the 25 MB image cap sooner. The Mac
+  has no scan: Continuity Camera's Scan Documents is offered only to an AppKit view's own context
+  menu, not to a SwiftUI menu.
+- **A voice note is the recording as a file plus the Bot's own transcript in the text.** Hermes's
+  Webapp passes an audio `@file:` to the model as "binary file, use your tools" (no transcription;
+  `agent/context_references.py`), so the app runs the recording through
+  `/api/audio/transcribe` with the chat's profile as soon as it stops, and the message ends with a
+  `Voice note transcript: “…”` line before the `@file:`. That's what Hermes does for voice
+  messages on Telegram and the other platforms. Unlike dictation this isn't opt-in: the audio goes
+  to the gateway either way, and a note the Bot can't read would be no use. It isn't local
+  dictation either: without the gateway's words the note goes as audio only, and says so. The
+  app shows a `Voice note*.m4a` file as a voice note with that line as its transcript. Chats only:
+  a room has no one Bot whose speech-to-text should hear it, and shows its files as tiles.
 - **Gateway files load through `/api/fs/read-data-url?profile=`.** `/api/media` serves only the
   default profile's image folders.
 - **Audio and video download whole through `/api/fs/download?profile=`, then play from a file.**
@@ -536,7 +560,8 @@ read at Hermes `2bd378ed1b`.
   limit fails the receive and drops the link. Uploads and downloads get a chat upload's time
   (30 s plus 1 s per 100 KB). Each file keeps its `upload_id` until its message goes, so sending
   again files over the first try: every new ID is a copy the gateway keeps, unattached, for an
-  hour against the room's 100 MB. Source finding; not run against a gateway. The ⌥Space panel sends files only as pictures from the screen (below).
+  hour against the room's 100 MB. Source finding; not run against a gateway. The ⌥Space panel sends
+  files only as pictures from the screen (below) and long pastes.
 - **What a reply answers is inferred.** Hermes logs no reply-to: a member's message carries its
   `discussion_event_id` and `round_index`. A first-round reply answers the discussion's message; a
   later round answers the newest reply of the round before that @mentioned the member (what put it
@@ -1997,6 +2022,14 @@ read at Hermes `2bd378ed1b`.
   iPhone's `drawHierarchy` with a sheet up, `ShareLink` with a text file and a PNG together, the
   Mac's `fileExporter` for a `DataRepresentation`, and how long a GitHub issue link may be before
   the browser or GitHub turns it away (the app keeps it under 7,000 characters).
+
+- Long pastes, document scans and voice notes were written without building or running them
+  (December 2026, a batch built and tested together afterwards). Not run: any of it. Unchecked in
+  particular: that SwiftUI's `TextField` reports a paste as one text change on both platforms (a
+  field that reports it in pieces would leave it inline), the Mac's ⌘Z monitor against the Edit
+  menu, `VNDocumentCameraViewController` and Vision's `RecognizeTextRequest` on a device, a
+  Core Graphics PDF of JPEG pages opening on the gateway, and a real gateway transcribing a note's
+  `audio/m4a`.
 
 - Approval cards (the Mac default, Return, 1 and 2, the “Allowed in this chat” line, folder and site
   cards), What You've Allowed and the answered-approvals line were written from source and the

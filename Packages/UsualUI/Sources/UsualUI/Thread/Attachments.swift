@@ -4,13 +4,17 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What a message box needs to send files with a message. Rooms have none: they take text only.
+/// What a message box needs to send files with a message, in a chat or a room whose gateway
+/// takes them.
 struct AttachmentSending {
     @Binding var attachments: [Attachment]
     /// Between turns, or into the queue behind a reply, and not already uploading.
     let canSend: Bool
     let isUploading: Bool
     let send: (String, [Attachment]) async -> Bool
+    /// Chats only: a voice note goes with its transcript from the Bot's own speech-to-text. A room
+    /// has no one Bot to hear it, and shows its files as tiles with no player.
+    var takesVoiceNotes = false
 }
 
 // MARK: - Reading files
@@ -66,16 +70,19 @@ enum AttachmentLoader {
 
 // MARK: - Picking files
 
-/// The + at the start of the message box. On the Mac it opens a file picker; on iPhone it offers
-/// Photos, the camera and Files.
+/// The + at the start of the message box. On the Mac it opens a file picker, or a menu of that
+/// and a voice note; on iPhone it offers Photos, the camera, a document scan, Files and a voice note.
 struct AttachButton: View {
     let add: ([Attachment]) -> Void
+    /// Starts recording a voice note; `nil` where one can't be made now.
+    var voiceNote: (() -> Void)?
 
     @State private var choosingFiles = false
     #if os(iOS)
         @State private var choosingPhotos = false
         @State private var photos: [PhotosPickerItem] = []
         @State private var takingPhoto = false
+        @State private var scanning = false
     #endif
 
     var body: some View {
@@ -94,15 +101,31 @@ struct AttachButton: View {
     }
 
     #if os(macOS)
-        private var picker: some View {
-            Button {
-                choosingFiles = true
-            } label: {
-                icon
+        /// Continuity Camera's Scan Documents isn't here: AppKit offers it only to an editable
+        /// view's own context menu, not to a SwiftUI menu.
+        @ViewBuilder private var picker: some View {
+            if let voiceNote {
+                Menu {
+                    Button("Choose Files…", systemImage: "folder") { choosingFiles = true }
+                    Button("Record Voice Note", systemImage: "waveform", action: voiceNote)
+                } label: {
+                    icon
+                }
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .composerGlass()
+                .tip("Attach files or record a voice note", hint: false)
+                .accessibilityLabel(Text("Attach"))
+            } else {
+                Button {
+                    choosingFiles = true
+                } label: {
+                    icon
+                }
+                .composerGlass()
+                .help("Attach Files")
+                .accessibilityLabel(Text("Attach Files"))
             }
-            .composerGlass()
-            .help("Attach Files")
-            .accessibilityLabel(Text("Attach Files"))
         }
     #else
         private var picker: some View {
@@ -111,7 +134,14 @@ struct AttachButton: View {
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button("Take Photo", systemImage: "camera") { takingPhoto = true }
                 }
+                if ScannedDocument.isSupported {
+                    Button("Scan Document", systemImage: "doc.viewfinder") { scanning = true }
+                }
                 Button("Choose File", systemImage: "folder") { choosingFiles = true }
+                if let voiceNote {
+                    Divider()
+                    Button("Record Voice Note", systemImage: "waveform", action: voiceNote)
+                }
             } label: {
                 icon
             }
@@ -127,6 +157,12 @@ struct AttachButton: View {
             .fullScreenCover(isPresented: $takingPhoto) {
                 CameraPicker { data in add([AttachmentLoader.make(name: "Photo.jpg", data: data)]) }
                     .ignoresSafeArea()
+            }
+            .fullScreenCover(isPresented: $scanning) {
+                DocumentScanner { pages in
+                    Task { add(await Task.detached { await ScannedDocument.attachments(pages: pages) }.value) }
+                }
+                .ignoresSafeArea()
             }
         }
 
@@ -185,9 +221,13 @@ struct AttachButton: View {
 // MARK: - Showing attachments
 
 /// Attachments waiting in the message box, each with a button to remove it, and pictures with one
-/// to mark them up (`MarkupSheet`).
+/// to mark them up (`MarkupSheet`). A long paste shows its first line and opens to change it; a
+/// voice note shows what was heard in it.
 struct AttachmentChips: View {
     @Binding var attachments: [Attachment]
+    var voiceNotes: VoiceNoteRecorder?
+    /// Takes a paste out of the attachments and puts its text in the box.
+    var putBack: ((Attachment, String) -> Void)?
 
     /// The picture being marked up.
     @State private var marking: Attachment?
@@ -203,7 +243,7 @@ struct AttachmentChips: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(attachments) { attachment in
-                    AttachmentTile(kind: attachment.kind, name: attachment.name, imageData: attachment.data)
+                    chipTile(attachment)
                         .overlay(alignment: .bottomTrailing) {
                             if attachment.kind == .image { markUpButton(attachment) }
                         }
@@ -345,10 +385,10 @@ struct AttachmentTile: View {
 
     private var named: some View {
         HStack(spacing: 8) {
-            Image(systemName: kind == .image ? "photo" : FileKind(path: name)?.symbol ?? "doc")
+            Image(systemName: symbol)
                 .scaledFont(size: 15)
                 .foregroundStyle(Theme.secondaryInk)
-            Text(name)
+            Text(shownName)
                 .scaledFont(size: 13)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1, accessibility: 3)
@@ -362,7 +402,16 @@ struct AttachmentTile: View {
         .zoomedFrame(minHeight: 40)
         .background(Theme.selection, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(kind == .image ? "Image \(name)" : "File \(name)"))
+        .accessibilityLabel(Text(kind == .image ? "Image \(shownName)" : "File \(shownName)"))
+    }
+
+    /// A long paste (`PastedText`) by what it is rather than its generated name.
+    private var shownName: String { PastedText.isPasted(name) ? String(localized: "Pasted text") : name }
+
+    private var symbol: String {
+        if kind == .image { return "photo" }
+        if PastedText.isPasted(name) { return "text.alignleft" }
+        return FileKind(path: name)?.symbol ?? "doc"
     }
 
     /// A PDF or Markdown file on the gateway, where there's a viewer to open it in.

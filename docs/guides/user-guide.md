@@ -275,6 +275,25 @@ sending also puts the keyboard away; tap the message box to write again.
 - **Attachments.** Use **+** or drag and drop, or on the Mac paste a copied image or file with ⌘V.
   On iPhone, pick from Photos, the camera or Files. Images up to 25 MB and other files up to
   50 MB.
+- **Long pastes.** Paste more than 3,000 characters or 40 lines and it goes in as a **Pasted
+  text** attachment showing its first line and size, so the box stays yours to write in. The Bot
+  still gets all of it. Click or tap the attachment to read or change the text, or **Put Back in
+  Message** to have it inline; ⌘Z right after the paste does the same. Hermes's own desktop app
+  sends long pastes the same way, so either app shows the other's as pasted text.
+- **Scanning a document (iPhone).** **+ › Scan Document** opens the camera's document scanner.
+  The pages go as one PDF, with **Scan text.txt** beside it: the words on them, read on your
+  iPhone, so the Bot can read them without its own OCR. Remove either before sending if you don't
+  want it. The camera asks for permission the first time. The Mac doesn't offer scanning.
+- **Voice notes.** **+ › Record Voice Note** records you; tap Stop when you're done (or press
+  Return), or ✕ to throw it away. A note stops by itself after 5 minutes. It waits in the box with
+  its length while the Bot's own speech-to-text on Hermes writes down what you said, then goes,
+  with anything you typed, when you send. The recording goes to the Bot as a file and the
+  transcript as part of your message, since Hermes doesn't transcribe an audio file on its own. In
+  the chat your note plays back with its length, and its transcript shows under it. If the gateway
+  can't transcribe it, the note says why and goes as audio only. Your voice goes to your gateway,
+  which may send it on to a paid service, as with gateway dictation. The microphone asks for
+  permission the first time. This is separate from dictation, which turns what you say into text
+  in the box. One note goes with a message, and only in a chat with one Bot.
 - **Images from the Bot.** When a reply names an image (a screenshot, a chart, a generated
   picture), it shows inline.
 - **Mark up a picture before it goes.** A picture waiting in the message box has a pencil: draw
@@ -925,8 +944,10 @@ like "Forge, Atlas & Scribe".
 - **Files.** Attach files and pictures as in a chat: the paperclip, paste or drop them. Up to 8
   go with a message, each up to 15 MB and 25 MB in all. Every Bot in the room gets them. Pictures
   show in the conversation; click one, or a file, to open it, share it or save it on the Mac. This
-  needs Hermes 0.22.7 or later on the gateway; on an older one rooms are text only. The ⌥Space
-  panel sends text only.
+  needs Hermes 0.22.7 or later on the gateway; on an older one rooms are text only. A long paste
+  goes as a file and a document scan as a PDF, as in a chat. Voice notes are for chats with one
+  Bot: a room has no one Bot to transcribe them. The ⌥Space panel sends text, long pastes and
+  pictures from the screen only.
 
 On a gateway with Hermes 0.23.3 or later a room updates as soon as something happens in it. On an
 older one the app checks for news every few seconds while you have the room open.
@@ -1035,6 +1056,10 @@ you’re doing.
   **Cancel** puts it back in the box. Offline, a message to a Bot waits in its chat and sends once
   Usual Bot reconnects, and the panel says so; a message to a room, or a command, stays in the box
   and the panel says why.
+- A long paste goes in as **Pasted text**, as in a chat; ⌘Z right after puts it back in the box.
+  Like a picture from the screen (below), it goes only when the chat is open and its Bot isn't
+  replying, and otherwise stays in the box with why. Other files, scans and voice notes are for
+  the main window.
 - ⌘Return opens the full chat; Esc closes the panel. Clicking an image or a document in the
   answer opens it beside its chat in the main window.
 - To ask about what's on screen, click the viewfinder at the start of the message box:
@@ -1399,6 +1424,7 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | ⌘Return | Mac message box | Send when chosen in Settings |
 | ⌥Return | Mac message box, while a reply runs | Queue the message for when the reply ends |
 | Shift-Return | Message box | New line |
+| ⌘Z, right after a long paste | Message box | Put the pasted text back in the box instead of attaching it |
 | ⌘. | Chat or room, while a reply runs | Stop the reply |
 | ⌘L | Mac, words selected in a message | Reply to them |
 | ↑ / ↓, Tab | `/` or `@` menu | Move, pick |

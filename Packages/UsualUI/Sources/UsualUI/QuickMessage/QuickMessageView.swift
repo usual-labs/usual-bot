@@ -37,6 +37,9 @@ public struct QuickMessageView: View {
     @State private var problem: String?
     /// Pictures from the screen going up to the gateway.
     @State private var uploading = false
+    /// Long pastes, as text files to send with the message (`PastedText`).
+    @State private var pastes: [Attachment] = []
+    @State private var longPaste = LongPaste()
     @FocusState private var fieldFocused: Bool
 
     /// Where a conversation stood when you sent into it: the answer shows what came after.
@@ -176,6 +179,16 @@ public struct QuickMessageView: View {
             #if os(macOS)
                 if let screen { ScreenClipChips(screen: screen) }
             #endif
+            if !pastes.isEmpty {
+                AttachmentChips(attachments: $pastes) { paste, words in
+                    pastes.removeAll { $0.id == paste.id }
+                    longPaste.expect(text + words)
+                    text += words
+                    fieldFocused = true
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 6)
+            }
             messageBox(placeholder: placeholder)
             #if os(macOS)
                 if let screen { ScreenContextStatus(screen: screen) }
@@ -198,6 +211,18 @@ public struct QuickMessageView: View {
                 .scaledFont(size: 17)
                 .focused($fieldFocused)
                 .onSubmit(submit)
+                .onChange(of: text) { old, new in
+                    guard let paste = longPaste.changed(from: old, to: new, owner: "panel", typing: fieldFocused)
+                    else { return }
+                    pastes.append(paste.attachment)
+                    text = paste.restore
+                }
+                .undoesLongPaste(enabled: longPaste.undo != nil && fieldFocused) {
+                    guard let undo = longPaste.takeUndo(text: text, attachments: pastes) else { return false }
+                    pastes.removeAll { $0.id == undo.attachmentID }
+                    text = undo.after
+                    return true
+                }
                 #if os(macOS)
                     .onKeyPress(.tab, phases: .down) { press in
                         guard sent == nil else { return .ignored }
@@ -304,19 +329,21 @@ public struct QuickMessageView: View {
     /// One message waits for its chat at a time. What you added from the screen can go alone.
     private var canSubmit: Bool {
         let clips = screen?.clips.isEmpty == false
-        return (clips || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) && queued == nil && !uploading
+        let words = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return (clips || words || !pastes.isEmpty) && queued == nil && !uploading
     }
 
     private func submit() {
         // Selected text is quoted into the message; pictures go as attachments.
         let (message, pictures) = ScreenContext.message(text, clips: screen?.clips ?? [])
-        guard canSubmit, !message.isEmpty || !pictures.isEmpty,
+        guard canSubmit, !message.isEmpty || !pictures.isEmpty || !pastes.isEmpty,
             let contact = sent.flatMap({ sent in contacts.first { $0.id == sent.contactID } }) ?? recipient
         else { return }
         problem = nil
         if model.room(for: contact) == nil { model.openThread(for: contact) }
-        guard pictures.isEmpty else {
-            sendPictures(message, pictures, to: contact)
+        // Pictures and long pastes go up as files, now or not at all.
+        guard pictures.isEmpty, pastes.isEmpty else {
+            sendPictures(message, pictures + pastes, to: contact)
             return
         }
         switch readiness(of: contact) {
@@ -344,8 +371,8 @@ public struct QuickMessageView: View {
         }
     }
 
-    /// Pictures don't wait for a chat to open or for the gateway, as text can: they go now, or
-    /// stay in the box with why. They leave the box once they're up.
+    /// Pictures and long pastes don't wait for a chat to open or for the gateway, as text can: they
+    /// go now, or stay in the box with why. They leave the box once they're up.
     private func sendPictures(_ message: String, _ pictures: [Attachment], to contact: Contact) {
         let room = model.room(for: contact)
         let reason: String? =
@@ -354,8 +381,7 @@ public struct QuickMessageView: View {
             case .opening:
                 String(localized: "The chat with \(contact.name) is still opening. Send again in a moment.")
             case .holds:
-                String(
-                    localized: "You're offline, so the picture didn't send. Send it again once Usual Bot reconnects.")
+                String(localized: "You're offline, so it didn't send. Send it again once Usual Bot reconnects.")
             case .blocked(let reason): reason
             }
         if let reason {
@@ -366,6 +392,7 @@ public struct QuickMessageView: View {
         let start = room?.state.items.count ?? thread?.state.items.count ?? 0
         let typed = text
         let clipIDs = screen?.clips.map(\.id) ?? []
+        let pasteIDs = pastes.map(\.id)
         uploading = true
         Task {
             let went: Bool
@@ -378,7 +405,7 @@ public struct QuickMessageView: View {
             }
             uploading = false
             guard went else {
-                report(String(localized: "The picture didn't send. It's still here, so you can try again."))
+                report(String(localized: "It didn't send. It's still here, so you can try again."))
                 return
             }
             if sent == nil { sent = Sent(contactID: contact.id, start: start) }
@@ -386,24 +413,27 @@ public struct QuickMessageView: View {
             // What you typed while it went up stays.
             if text == typed { text = "" }
             for id in clipIDs { screen?.remove(id) }
+            pastes.removeAll { pasteIDs.contains($0.id) }
         }
     }
 
-    /// Why pictures can't go to `contact` now; `nil` when they can. Like text, they don't queue
+    /// Why pictures or long pastes can't go to `contact` now; `nil` when they can. Like text, they don't queue
     /// behind a running reply here.
     private func picturesProblem(_ pictures: [Attachment], room: RoomThread?, contact: Contact) -> String? {
         if let room {
             guard room.takesFiles else {
                 return String(
-                    localized: "This gateway's rooms take text only. Remove the picture to send to \(contact.name).")
+                    localized:
+                        "This gateway's rooms take text only. Remove the picture or pasted text to send to \(contact.name)."
+                )
             }
             return RoomThread.filesProblem(pictures)
         }
         let thread = model.thread(for: contact)
         if thread.canSendAttachments { return nil }
         return thread.state.isRunning
-            ? String(localized: "A picture waits for \(contact.name)'s reply to finish. Send it again once it has.")
-            : String(localized: "\(contact.name) can't take a picture right now. Send it again in a moment.")
+            ? String(localized: "Files wait for \(contact.name)'s reply to finish. Send again once it has.")
+            : String(localized: "\(contact.name) can't take files right now. Send again in a moment.")
     }
 
     private func report(_ reason: String) {

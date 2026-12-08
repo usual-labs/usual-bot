@@ -49,7 +49,7 @@
                 try await Task.sleep(for: .milliseconds(900))
                 return DemoSearch.results(profile: profile, query: query)
             }
-            model.media.demoMakers = DemoMedia.makers
+            model.media.demoMakers = DemoMedia.makers.merging(DemoSending.makers) { $1 }
             model.media.isDemo = true
             // Settings › Privacy's lock works in a Simulator with no passcode set.
             model.lock.unlocksWithoutPasscode = true
@@ -84,7 +84,11 @@
                     "tutor": ChatAlerts(level: .needsYou), "ledger": ChatAlerts(level: .nothing),
                 ], onGateway: push.alertsOnGateway)
             // Every demo Bot has a computer that's on (`BotScreen.demo`).
-            for thread in threads.values { thread.computerReady = true }
+            for thread in threads.values {
+                thread.computerReady = true
+                // A voice note you send plays back from here.
+                thread.demoFileSent = { [weak media] path, data in media?.demoFiles[path] = data }
+            }
             // Scout, which has nothing waiting, is snoozed until tomorrow morning, so the Snoozed list
             // shows (a Bot that needs you comes straight back), and Ledger has just come back from
             // one, so it's at the top of Back office.
@@ -291,6 +295,8 @@
                     "forge",
                     state: ThreadState(
                         history: DemoChats.history(DemoChats.forge, endingAt: ago(2 * 1440))
+                            // A log you pasted went as a file (`PastedText`).
+                            + dated(DemoSending.pasteTurn, from: ago(1440 + 120), to: ago(1440 + 118))
                             // Yesterday's screenshots, for the picture viewer (`DemoPictures`).
                             + dated(DemoPictures.turn, from: ago(1440 + 40), to: ago(1440 + 30))
                             + dated(forgeChat, from: ago(6), to: ago(2)),
@@ -405,10 +411,14 @@
                         DemoFinding.quoting(
                             DemoChats.history($0, endingAt: ago(minutesAgo + 5)), author: id.capitalized)
                     } ?? []
+                // Tutor heard a voice note you sent, and its transcript shows under it.
+                let voiceNote =
+                    id == "tutor"
+                    ? dated(DemoSending.voiceNoteTurn, from: ago(minutesAgo + 4), to: ago(minutesAgo + 2)) : []
                 threads[id] = ChatThread.sample(
                     id,
                     state: ThreadState(
-                        history: before + dated([message], from: ago(minutesAgo), to: ago(minutesAgo)),
+                        history: before + voiceNote + dated([message], from: ago(minutesAgo), to: ago(minutesAgo)),
                         running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
