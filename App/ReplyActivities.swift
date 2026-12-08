@@ -1,5 +1,6 @@
 #if os(iOS)
     import ActivityKit
+    import Foundation
     import HermesKit
     import Observation
     import UsualUI
@@ -34,7 +35,9 @@
         init(model: AppModel) {
             self.model = model
             // What a previous run left: nothing follows those now.
-            for activity in Activity<ReplyActivityAttributes>.activities {
+            for found in Activity<ReplyActivityAttributes>.activities {
+                // `Activity` isn't Sendable; ActivityKit's own methods are safe from any actor.
+                nonisolated(unsafe) let activity = found
                 Task { await activity.end(nil, dismissalPolicy: .immediate) }
             }
             StopReplyIntent.handler = { [weak self] id in self?.stop(id) }
@@ -116,14 +119,16 @@
         }
 
         private func update(_ id: Contact.ID, to phase: Phase) {
-            guard let activity = activities[id], phases[id] != phase else { return }
+            guard let found = activities[id], phases[id] != phase else { return }
             phases[id] = phase
             let content = content(phase)
+            nonisolated(unsafe) let activity = found
             Task { await activity.update(content) }
         }
 
         private func end(_ id: Contact.ID, as phase: Phase) {
-            guard let activity = activities.removeValue(forKey: id) else { return }
+            guard let found = activities.removeValue(forKey: id) else { return }
+            nonisolated(unsafe) let activity = found
             phases[id] = nil
             stopping.remove(id)
             // Seen in the chat already: nothing to keep.
@@ -152,9 +157,10 @@
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(Self.staleAfter / 2))
                     guard let self, !Task.isCancelled else { return }
-                    for (id, activity) in self.activities {
+                    for (id, found) in self.activities {
                         guard let phase = self.phases[id] else { continue }
                         let content = self.content(phase)
+                        nonisolated(unsafe) let activity = found
                         await activity.update(content)
                     }
                 }
