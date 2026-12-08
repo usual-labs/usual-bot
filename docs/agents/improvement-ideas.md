@@ -36,6 +36,12 @@
     prompt), the sandbox image switch (`display.switchSandboxImage`), Stop, the clipboard (Hermes
     turns the server's off; sending ours isn't wired) and Tight encoding. The viewer is in.
 
+  - **Approvals, what's left:** taking back “Allow in this chat” and listing Always-allow rules
+    need Hermes calls that don't exist yet. Rooms could offer Allow in this chat and Always allow
+    for local members on the dashboard (`GroupsApproveParams` takes them) once a peer member's
+    prompt is seen to list only once and deny. `approval.received`, `approval.pending` and
+    `approval.cancelled` (timeout clock, replay, dropped by Stop) are unused.
+
   - **Rooms, what's left:** the demo can't show a paused discussion (no gateway to pause one), so
     the Continue card is seen only with a temporary change to the demo's events. A room's routine
     target (`deliver: room:<id>@<profile>`) isn't shown, and a routine's post reads as yours.

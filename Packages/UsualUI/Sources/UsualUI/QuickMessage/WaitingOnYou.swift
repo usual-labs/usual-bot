@@ -128,8 +128,11 @@ struct WaitingRow: View {
             Group {
                 switch row.action {
                 case .approve(let answer):
+                    // As on the approval card: Deny bordered, Allow once filled in ink, the default.
                     Button("Deny") { answer(.deny) }.buttonStyle(.clickable(.bordered))
-                    Button("Allow once") { answer(.once) }.buttonStyle(.inkProminent)
+                        .tip("Doesn't run it. \(row.contact.name) is told and carries on.")
+                    Button("Allow once") { answer(.once) }.defaultAnswerButton()
+                        .tip("Allows it this time only.")
                 case .retry(let retry):
                     Button("Open") { openChat(row.contact.id) }.buttonStyle(.clickable(.bordered))
                     Button("Try Again", action: retry).buttonStyle(.inkProminent)

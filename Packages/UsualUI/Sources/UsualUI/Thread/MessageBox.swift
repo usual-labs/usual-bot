@@ -42,6 +42,8 @@ struct MessageBox: View {
     /// Chats only, while a reply runs: queues the message for when the reply ends, where Send
     /// steers it. `nil` where there's no queue.
     var queue: ((String) -> Void)?
+    /// Mac: an approval waiting above takes Return and 1–4 while the box is empty (`ApprovalKeys`).
+    var approvalKeys: ApprovalKeys?
     let send: (String) -> Void
     let stop: () -> Void
 
@@ -375,6 +377,15 @@ struct MessageBox: View {
         return .handled
     }
 
+    /// The approval's keys, while there's nothing in the box for Return or a digit to send or
+    /// change: no text, files, quotes, edit, menu or dictation.
+    private var keysGoToApproval: ApprovalKeys? {
+        guard let approvalKeys, text.isEmpty, menu.isEmpty, editing?.wrappedValue != true,
+            quotes?.wrappedValue.isEmpty != false, attaching?.attachments.isEmpty != false, !dictation.isActive
+        else { return nil }
+        return approvalKeys
+    }
+
     private func pickHighlighted() -> KeyPress.Result {
         guard !menu.isEmpty else { return .ignored }
         pick(menu[min(highlighted, menu.count - 1)])
@@ -398,6 +409,7 @@ struct MessageBox: View {
         .focused($focused)
         // Menu completion wins over sending. A handled key can still trigger onSubmit on iOS.
         .onKeyPress(.return, phases: .down) { press in
+            if press.modifiers.isEmpty, keysGoToApproval?.pickDefault() == true { return .handled }
             if !press.modifiers.contains(.shift), pickHighlighted() == .handled { return .handled }
             #if os(macOS)
                 if !press.modifiers.contains(.shift),
@@ -415,6 +427,12 @@ struct MessageBox: View {
                 pickedAt = .now
                 return .handled
             #endif
+        }
+        .onKeyPress(characters: .decimalDigits, phases: .down) { press in
+            guard press.modifiers.subtracting(.numericPad).isEmpty, let key = press.characters.first,
+                keysGoToApproval?.pick(key) == true
+            else { return .ignored }
+            return .handled
         }
         .onKeyPress(.downArrow) { moveHighlight(by: 1) }
         .onKeyPress(.upArrow) { moveHighlight(by: -1) }

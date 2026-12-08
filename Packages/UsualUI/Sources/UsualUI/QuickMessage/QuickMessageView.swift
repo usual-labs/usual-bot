@@ -55,7 +55,7 @@ public struct QuickMessageView: View {
                                     contactID: contact.id, source: file.source, name: file.name, profile: file.profile)
                                 openChat(contact.id)
                             })
-                    messageField(placeholder: String(localized: "Reply to \(contact.name)"))
+                    messageField(placeholder: answerPlaceholder(contact))
                 } else {
                     recipientRow
                     messageField(placeholder: String(localized: "Message \(recipient?.name ?? "")"))
@@ -136,6 +136,14 @@ public struct QuickMessageView: View {
     private func members(of contact: Contact) -> [Contact] {
         guard case .room(let ids) = contact.kind else { return [] }
         return ids.compactMap { agentsByProfile[$0] }
+    }
+
+    /// While a card waits in the answer, the box says to answer it. The panel's Return sends,
+    /// so it doesn't offer Return for Allow once.
+    private func answerPlaceholder(_ contact: Contact) -> String {
+        let waiting =
+            model.room(for: contact).map { !$0.approvals.isEmpty } ?? !model.thread(for: contact).approvals.isEmpty
+        return waiting ? String(localized: "Answer the card above") : String(localized: "Reply to \(contact.name)")
     }
 
     private func messageField(placeholder: String) -> some View {
@@ -402,7 +410,10 @@ private struct QuickAnswer: View {
         VaultCards(thread: thread, agentName: contact.name)
         if let card = thread.connection { ConnectCard(thread: thread, card: card, agentName: contact.name) }
         ForEach(thread.approvals) { approval in
-            ApprovalCard(approval: approval, agentName: contact.name) { thread.answer(approval, with: $0) }
+            ApprovalCard(
+                approval: approval, agentName: contact.name,
+                denyWithReason: { thread.answer(approval, with: .deny, reason: $0) }
+            ) { thread.answer(approval, with: $0) }
         }
         ForEach(thread.questions) { prompt in
             QuestionCard(

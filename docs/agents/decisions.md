@@ -765,6 +765,27 @@ read at Hermes `2bd378ed1b`.
   sending stays possible, as such a gateway already carries the sign-in and chats that way. Vault
   secrets need Send it anyway ticked for each send, and the model enforces that, not only the view.
 
+## Approvals
+
+- **Allow once is the default, and looks it.** It's filled in ink on both platforms
+  (`defaultAnswerButton`): on the Mac `.inkProminent`'s `Theme.prominent` grey looked like the
+  bordered buttons beside it in dark mode. Deny stays bordered beside it, and the wider allows apart.
+- **Return and 1–4 go through the message box, only while it's empty** (`ApprovalKeys`). A
+  `.defaultAction` shortcut would fire with text in the box and allow a command instead of sending.
+  The numbers are fixed and safest first (1 once, 2 deny, 3 in this chat, 4 always), so a number
+  always means the same answer and 1 is never a wide allow; the oldest card waiting takes them. The
+  ⌥Space panel's cards take no keys, since its Return sends; its box says to answer the card.
+- **“Allowed in this chat” has no Turn off.** Hermes (`main` past v0.23.6) has no call that takes a
+  session grant back: `approval.gate.clear_session` runs only at a session boundary, and a restart
+  drops grants, which the app can't see. The line is what you chose in this app run, not read from
+  the gateway, and ✕ only hides it. A `session.approvals` read and revoke in Hermes would allow both.
+- **Deny with a reason only on folder and site cards, and only on the dashboard.** The contract's
+  `ApprovalResult.reason` is for `access` and `network` requests; command approvals ignore it. The
+  canonical `approval.respond` has no reason field and its prompt has no `kind`, and the Webapp's
+  relay passes on `choice` alone, so a Webapp chat never offers it. `groups.approve` takes no reason.
+- **Rooms stay once or deny.** The canonical `groups.approve` takes only those. The dashboard's takes
+  all four for local members, but how a peer member's prompt lists its choices isn't verified.
+
 ## Routines
 
 - **Usual Bot creates and edits routines,** a decision that narrows "gateway administration" in
@@ -1158,6 +1179,10 @@ read at Hermes `2bd378ed1b`.
   isn't public.
 
 ## Not verified
+
+- Approval cards (the Mac default, Return and 1–4, the “Allowed in this chat” line, folder and site
+  cards with Deny with a reason) were written from source and the contract, not built or run. A
+  folder or site card has never come from a real sandbox; the demo makes one up.
 
 - A bad network ran against fakes (a scripted gateway on the recorded chat turn) and in the demo
   (`--demo-link-down`, `--demo-no-network`). `session.events.since`, `omit_messages` and the ping

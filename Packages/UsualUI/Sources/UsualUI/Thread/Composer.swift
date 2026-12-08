@@ -50,6 +50,9 @@ struct Composer: View {
             if !thread.queue.isEmpty {
                 QueuedMessages(thread: thread).padding(.bottom, 6)
             }
+            if !thread.allowedInChat.isEmpty {
+                AllowedInChat(commands: thread.allowedInChat, hide: thread.hideAllowedInChat).padding(.bottom, 6)
+            }
             box
         }
         // The box stays as you switch chats, so each chat's models are asked for when it opens.
@@ -77,6 +80,7 @@ struct Composer: View {
         .animation(.smooth(duration: 0.2), value: thread.queue)
         .animation(.smooth(duration: 0.2), value: thread.goal == nil)
         .animation(.smooth(duration: 0.2), value: thread.planLimitWarning)
+        .animation(.smooth(duration: 0.2), value: thread.allowedInChat)
     }
 
     private var box: some View {
@@ -102,7 +106,17 @@ struct Composer: View {
                 list: thread.commands, load: { Task { await thread.loadCommands() } },
                 prefill: Binding(get: { thread.prefill }, set: { thread.prefill = $0 })),
             opensForTyping: true,
-            queue: queue, send: send, stop: thread.stop)
+            queue: queue, approvalKeys: approvalKeys, send: send, stop: thread.stop)
+    }
+
+    /// Mac: the oldest approval waiting takes Return and 1–4 while the box is empty.
+    private var approvalKeys: ApprovalKeys? {
+        #if os(macOS)
+            guard editing == nil, let approval = thread.approvals.first else { return nil }
+            return ApprovalKeys(approval) { thread.answer(approval, with: $0) }
+        #else
+            nil
+        #endif
     }
 
     /// An edit replaces the message and what follows it; it isn't one to queue.
@@ -158,6 +172,7 @@ struct Composer: View {
     private var placeholder: String {
         // The word the gateway's capsule, the chat's header and the profile use meanwhile.
         if !thread.isAttached { return String(localized: "Connecting…") }
+        if let approval = thread.approvals.first { return ApprovalKeys.placeholder(for: approval) }
         if thread.questionTheBoxAnswers != nil { return String(localized: "Answer \(agentName)") }
         if thread.state.isRunning { return String(localized: "Steer \(agentName) while it works") }
         return String(localized: "Ask \(agentName)")

@@ -58,8 +58,8 @@ struct RoomPane: View {
                                 placeholder: placeholder, isRunning: !room.working.isEmpty, canSend: room.canSend,
                                 stopLabel: String(localized: "Stop everyone in \(contact.name)"), mentions: mentions,
                                 quotes: Binding(get: { quotes }, set: { quotes = $0 }), commands: roomSkills,
-                                unsent: Binding(get: { room.unsent }, set: { room.unsent = $0 }), send: room.send,
-                                stop: room.stop
+                                unsent: Binding(get: { room.unsent }, set: { room.unsent = $0 }),
+                                approvalKeys: approvalKeys, send: room.send, stop: room.stop
                             )
                         }
                     }
@@ -203,7 +203,8 @@ struct RoomPane: View {
             }
             ForEach(room.approvals) { approval in
                 ApprovalCard(
-                    approval: approval.prompt, agentName: author(approval.memberID)?.name ?? approval.memberID
+                    approval: approval.prompt, agentName: author(approval.memberID)?.name ?? approval.memberID,
+                    showsKeys: approval.id == room.approvals.first?.id
                 ) { room.answer(approval, with: $0) }
             }
             ForEach(room.retries, id: \.self) { taskID in
@@ -310,8 +311,19 @@ struct RoomPane: View {
         }
     }
 
+    /// Mac: the oldest approval waiting takes Return and 1–4 while the box is empty.
+    private var approvalKeys: ApprovalKeys? {
+        #if os(macOS)
+            guard let approval = room.approvals.first else { return nil }
+            return ApprovalKeys(approval.prompt) { room.answer(approval, with: $0) }
+        #else
+            nil
+        #endif
+    }
+
     private var placeholder: String {
-        switch room.settings?.routing ?? .everyone {
+        if let approval = room.approvals.first { return ApprovalKeys.placeholder(for: approval.prompt) }
+        return switch room.settings?.routing ?? .everyone {
         case .everyone: String(localized: "Ask everyone, or @ one Bot")
         case .lead, .auto: String(localized: "Ask the room, or @ one Bot")
         }

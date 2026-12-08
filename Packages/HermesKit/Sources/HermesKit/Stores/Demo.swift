@@ -241,11 +241,6 @@
                             + dated(forgeChat, from: ago(6), to: ago(2)),
                         running: false)),
             ]
-            threads["forge"]?.receive(
-                ApprovalPrompt(
-                    id: "demo-approval", sessionID: "sample",
-                    command: "psql \"$STAGING_DATABASE_URL\" -f migrations/0042_search_index.sql",
-                    description: "Runs a database migration on staging", choices: [.once, .session, .always]))
             // Forge left a command watching its pull request's checks, so the bar above the message
             // box shows a background command and its output.
             threads["forge"]?.runningProcesses = [
@@ -372,6 +367,7 @@
                 ledger.markUnread(from: ledger.state.items.first { $0.isReply })
             }
             for thread in threads.values { thread.playsDemoReplies = true }
+            DemoApprovals.show(in: threads)
             return threads
         }
 
@@ -828,7 +824,8 @@
                 roomSummary, events: events,
                 settings: RoomSettings(
                     purpose: "Ship the Thursday launch", notes: "Staging first. Pricing stays as it is.",
-                    routing: .lead, leadID: "forge"))
+                    routing: .lead, leadID: "forge"),
+                approvals: [DemoApprovals.roomApproval])
         }
 
         private var roomSummary: RoomSummary {

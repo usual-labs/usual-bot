@@ -345,8 +345,27 @@ in the chat with what it wants to run and why:
 | **Always allow** | Adds it to the Bot's permanent allow list. |
 | **Deny** | Refuses; the Bot is told and carries on. |
 
-Deny sits beside Allow once, and the wider allows apart from it. On the Mac, point at a button to
-see what it covers; on iPhone the card says so under its buttons.
+Allow once is filled in, as the choice to make when in doubt. Deny sits beside it, and the wider
+allows apart from it; the card says under its buttons what those cover, and on the Mac pointing at
+a button says it too.
+
+On the Mac, while a card waits and the message box is empty, **Return** allows once, and the number
+keys pick a choice: **1** Allow once, **2** Deny, **3** Allow in this chat, **4** Always allow. The
+buttons show their keys, and the message box says **Answer the card above** while a card waits (on
+iPhone too). With anything typed in the box, Return and the numbers go to your message as usual.
+When several cards wait, the keys answer the oldest.
+
+After **Allow in this chat**, a line above the message box says what you allowed, such as
+**Allowed in this chat: “docker system df” and commands like it**. Hermes can't take that back
+before the chat starts over, so there's no Turn off: **✕** only hides the line. It's gone after the
+app quits, though Hermes may still allow those commands.
+
+In a sandbox, a Bot can also ask to read or change a folder, or to reach a site. There **Allow
+once** lasts until the sandbox is switched off, and **Deny with a reason…** lets you tell the Bot
+why, so it can try another way. Hermes passes a reason on only for folders and sites, and only on
+the older dashboard; on the gateway's Webapp the card offers a plain Deny.
+
+Room approvals look and work the same, with **Allow once** and **Deny**.
 
 When a Bot asks you a question with choices, the same kind of card shows the options; pick one
 or type your own answer. When it asks one thing with one answer, the card is lighter: tap a choice,

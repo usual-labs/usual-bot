@@ -26,6 +26,10 @@ public final class ChatThread {
     public internal(set) var vaultPrompts: [VaultPrompt] = []
     /// Commands waiting for your decision, oldest first.
     public private(set) var approvals: [ApprovalPrompt] = []
+    /// What you allowed with “Allow in this chat”, while this app runs. Hermes has no call to read
+    /// or take such a grant back; it ends when the chat starts over or the gateway restarts, which
+    /// the app can't see, so this is what you chose, not what's in force. Not cached.
+    public private(set) var allowedInChat: [String] = []
     /// Questions the agent asked through its clarify tool, waiting for your answers.
     public private(set) var questions: [ClarifyPrompt] = []
     /// Secrets and sudo passwords the gateway is waiting for. Never cached.
@@ -934,12 +938,29 @@ public final class ChatThread {
         }
     }
 
-    /// Answers an approval request.
-    public func answer(_ approval: ApprovalPrompt, with choice: ApprovalPrompt.Choice) {
-        guard let index = approvals.firstIndex(where: { $0.id == approval.id }), let channel = channel() else { return }
+    /// Answers an approval request. A `reason` goes with a Deny where the card takes one
+    /// (`ApprovalPrompt.takesReason`), and the Bot is told it.
+    public func answer(_ approval: ApprovalPrompt, with choice: ApprovalPrompt.Choice, reason: String? = nil) {
+        guard let index = approvals.firstIndex(where: { $0.id == approval.id }) else { return }
+        let channel = channel()
+        // The demo has no gateway; its cards answer all the same.
+        guard channel != nil || isDemo else { return }
         approvals.remove(at: index)
-        state.addNotice(Self.notice(for: choice, command: approval.shortCommand))
-        Task { await channel.respond(to: approval.id, result: ["choice": .string(choice.rawValue)]) }
+        var reason = reason?.trimmingCharacters(in: .whitespacesAndNewlines).nonBlank
+        if choice != .deny || !approval.takesReason { reason = nil }
+        state.addNotice(Self.notice(for: choice, command: approval.shortCommand, reason: reason))
+        if choice == .session, !allowedInChat.contains(approval.shortCommand) {
+            allowedInChat.append(approval.shortCommand)
+        }
+        guard let channel else { return }
+        var result: [String: JSONValue] = ["choice": .string(choice.rawValue)]
+        if let reason { result["reason"] = .string(reason) }
+        Task { await channel.respond(to: approval.id, result: .object(result)) }
+    }
+
+    /// Hides the “Allowed in this chat” line. What Hermes allowed stays allowed.
+    public func hideAllowedInChat() {
+        allowedInChat = []
     }
 
     /// Answers the agent's questions. `picked` maps each question ID to the chosen or typed answers.
@@ -985,7 +1006,8 @@ public final class ChatThread {
         Task { await channel.respond(to: prompt.id, result: ["outcome": "cancelled"]) }
     }
 
-    static func notice(for choice: ApprovalPrompt.Choice, command: String) -> String {
+    static func notice(for choice: ApprovalPrompt.Choice, command: String, reason: String? = nil) -> String {
+        if choice == .deny, let reason { return String(localized: "You denied “\(command)”: \(reason)") }
         switch choice {
         case .once: return String(localized: "You allowed “\(command)” once")
         case .session: return String(localized: "You allowed “\(command)” and commands like it in this chat")

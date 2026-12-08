@@ -55,6 +55,10 @@ public final class RoomThread {
     public private(set) var unreadCount = 0
     /// Whether the gateway's room service is running; rooms can't be used without it.
     public private(set) var driverRunning = true
+    #if DEBUG
+        /// The demo: approvals answer with no gateway to tell.
+        var answersLocally = false
+    #endif
 
     var isVisible = false {
         didSet {
@@ -340,10 +344,16 @@ public final class RoomThread {
 
     /// Answers an agent's approval request. Rooms offer only "once" and "deny".
     public func answer(_ approval: RoomApproval, with choice: ApprovalPrompt.Choice) {
-        guard let channel = channel() else { return }
+        let channel = channel()
+        #if DEBUG
+            guard channel != nil || answersLocally else { return }
+        #else
+            guard channel != nil else { return }
+        #endif
         approvals.removeAll { $0.id == approval.id }
         let command = approval.prompt.shortCommand
         state.addNotice(ChatThread.notice(for: choice, command: command))
+        guard let channel else { return }
         Task {
             do {
                 _ = try await channel.call(
@@ -460,9 +470,12 @@ public final class RoomThread {
         /// Tests and previews: a room already showing `events`.
         static func sample(
             _ summary: RoomSummary, events: [JSONValue], retries: [String: String?] = [:],
-            settings: RoomSettings? = nil, maxContinues: Int? = nil
+            settings: RoomSettings? = nil, maxContinues: Int? = nil, approvals: [JSONValue] = []
         ) -> RoomThread {
             let room = RoomThread(summary: summary, channel: { nil })
+            room.approvals = approvals.compactMap(RoomApproval.init)
+            // The demo's approvals answer with no gateway to tell.
+            room.answersLocally = !approvals.isEmpty
             room.settings = settings
             room.routingModes = settings == nil ? [] : RoomRouting.allCases
             room.maxContinues = maxContinues
