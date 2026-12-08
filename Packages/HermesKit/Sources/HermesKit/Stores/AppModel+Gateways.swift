@@ -169,6 +169,8 @@ extension AppModel {
         readSync.reset()
         contacts = []
         hiddenBots = []
+        // A limit's retry would otherwise send the old session's turn on whichever gateway comes next.
+        for thread in threads.values { thread.cancelRetryAtReset() }
         threads = [:]
         routineLists = [:]
         routineFeatureRead = nil

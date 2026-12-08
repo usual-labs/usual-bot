@@ -146,8 +146,13 @@ struct DemoTests {
         let model = AppModel.demo()
         model.showHomeDemo(now: .now)
         let activity = Dictionary(uniqueKeysWithValues: model.sidebarContacts.map { ($0.id, $0.activity) })
-        // Garden's routine is running; Hermes left a command running in the background.
-        #expect(activity == ["default": .working, "pantry": .idle, "garden": .working])
+        // Garden's routine is running; Hermes left a command running in the background. Travel, Post
+        // and Music only show failure cards.
+        #expect(
+            activity == [
+                "default": .working, "pantry": .idle, "garden": .working, "travel": .idle, "post": .idle,
+                "music": .idle,
+            ])
         model.showWorkDemo(now: .now, longConversations: false)
         #expect(model.runningRoutines.profiles.isEmpty)
     }

@@ -132,8 +132,11 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
 - **One action per card,** where Hermes's desktop card has a main action and a second. Sign-in →
   Sign In Again (or Update Key for a key), out of credit → its billing page or Switch Model, a limit
   with a reset under a week away → Continue When the Limit Resets, a model that can't take it →
-  Switch Model, cut off → Carry On, the rest → Try Again. `SESSION_OWNER_UNCONFIRMED` gets no
-  button: the message may already be queued.
+  Switch Model, cut off → Carry On, the rest → Try Again unless Hermes marks it not `retryable`:
+  then Switch Model, or nothing for a problem on the gateway (a full disk, a certificate). A plan's
+  used-up window arrives as `layer: "billing"` with a billing block, so `usage_window` and the rate
+  limits are read before billing. `billing_unverified` (or the block's `unverified`) is hedged in
+  the title: Hermes says it can be a content filter.
 - **Sign-ins and keys stay in Hermes** (Scope). Sign In Again and Update Key open the gateway's
   Webapp at `#/settings?tab=providers` or `?tab=keys&key=<env>` in the browser. The dashboard has
   no such page, so off the Webapp the card says where and offers Try Again. A billing link opens

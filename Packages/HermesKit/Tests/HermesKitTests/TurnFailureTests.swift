@@ -86,16 +86,27 @@ struct TurnFailureTests {
         #expect(script.action(now: now) == .switchModel)
     }
 
+    /// A plan's used-up window as Hermes sends it: the billing layer, with a billing block.
+    private let planBilling: [String: JSONValue] = [
+        "billing": [
+            "provider": "anthropic", "provider_label": "Anthropic", "model": "m",
+            "billing_url": "https://example.com/billing", "is_nous": false, "message": "m",
+        ],
+        "failure_reason": "billing",
+    ]
+
     @Test func aLimitWithAResetTriesAgainThen() throws {
         let resets = now.addingTimeInterval(40 * 60)
         let failure = try #require(
             failureOf(
-                failed([
-                    "layer": "provider", "code": "usage_window", "retryable": false, "provider_label": "Anthropic",
-                    "resets_at": .number(resets.timeIntervalSince1970),
-                ])))
+                failed(
+                    [
+                        "layer": "billing", "code": "usage_window", "retryable": true, "provider_label": "Anthropic",
+                        "resets_at": .number(resets.timeIntervalSince1970),
+                    ], extra: planBilling)))
         #expect(failure.reason == .limit(resetsAt: resets))
         #expect(failure.action(now: now) == .tryAgainAt(resets))
+        #expect(failure.title(now: now)?.hasPrefix("Anthropic's limit is used up until") == true)
         // Once it's passed, a plain Try Again.
         #expect(failure.action(now: resets.addingTimeInterval(1)) == .tryAgain)
         // A monthly window is too far off to wait for here.
@@ -105,16 +116,17 @@ struct TurnFailureTests {
     @Test func aPlanLimitsResetComesFromItsUsageLimit() throws {
         let failure = try #require(
             failureOf(
-                failed([
-                    "layer": "provider", "code": "usage_window", "retryable": false,
-                    "usage_limit": [
-                        "gauge_id": "g", "scope": "s", "limit_name": "weekly", "message": "m",
-                        "resets_at_ms": .number((now.timeIntervalSince1970 + 600) * 1000), "suggestions": [],
-                    ],
-                ])))
+                failed(
+                    [
+                        "layer": "billing", "code": "usage_window", "retryable": true,
+                        "usage_limit": [
+                            "gauge_id": "g", "scope": "s", "limit_name": "weekly", "message": "m",
+                            "resets_at_ms": .number((now.timeIntervalSince1970 + 600) * 1000), "suggestions": [],
+                        ],
+                    ], extra: planBilling)))
         #expect(failure.action(now: now) == .tryAgainAt(now.addingTimeInterval(600)))
         let noReset = try #require(
-            failureOf(failed(["layer": "provider", "code": "usage_window", "retryable": false])))
+            failureOf(failed(["layer": "billing", "code": "usage_window", "retryable": true], extra: planBilling)))
         #expect(noReset.action(now: now) == .switchModel)
     }
 
@@ -146,10 +158,32 @@ struct TurnFailureTests {
         #expect(!failure.keepsMessage)
     }
 
-    @Test func anUnconfirmedSendOffersNothingThatCouldRunItTwice() throws {
-        let failure = try #require(
-            failureOf(failed(["layer": "gateway", "code": "SESSION_OWNER_UNCONFIRMED", "retryable": false])))
-        #expect(failure.action(now: now) == nil)
+    /// Hermes says the same request would fail again: no Try Again.
+    @Test func aFailureHermesWontRetryOffersAnotherModelOrNothing() throws {
+        let blocked = try #require(
+            failureOf(failed(["layer": "provider", "code": "region_blocked", "retryable": false])))
+        #expect(blocked.action(now: now) == .switchModel)
+        let disk = try #require(failureOf(failed(["layer": "disk", "code": "disk_full", "retryable": false])))
+        #expect(disk.action(now: now) == nil)
+        let busy = try #require(failureOf(failed(["layer": "provider", "code": "overloaded", "retryable": true])))
+        #expect(busy.action(now: now) == .tryAgain)
+    }
+
+    /// The same refusal can be a content filter, so the card doesn't say it's credit.
+    @Test func anUnverifiedBillingFailureIsHedged() throws {
+        let hedged = try #require(
+            failureOf(
+                failed(
+                    [
+                        "layer": "billing", "code": "billing_unverified", "retryable": false,
+                        "provider_label": "Anthropic",
+                    ],
+                    extra: ["billing": ["provider": "anthropic", "unverified": true]])))
+        #expect(hedged.title(now: now)?.contains("may") == true)
+        let sure = try #require(
+            failureOf(
+                failed(["layer": "billing", "code": "billing", "retryable": false, "provider_label": "Anthropic"])))
+        #expect(sure.title(now: now) == "Anthropic is out of credit for this Bot.")
     }
 
     @Test func aStoredMessageIsKnownFromThePersistedTurn() throws {

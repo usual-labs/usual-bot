@@ -23,16 +23,17 @@
 
         static func failed(
             _ code: String, layer: String, error: String, provider: String = "anthropic", label: String = "Anthropic",
-            model: String = "claude-haiku-5-5", extra: [String: JSONValue] = [:], partial: Bool = false,
-            billing: JSONValue? = nil
+            model: String = "claude-haiku-5-5", retryable: Bool = false, extra: [String: JSONValue] = [:],
+            partial: Bool = false, reason: String? = nil, billing: JSONValue? = nil
         ) -> JSONValue {
             var surface: [String: JSONValue] = [
-                "layer": .string(layer), "code": .string(code), "retryable": .bool(layer != "auth"),
+                "layer": .string(layer), "code": .string(code), "retryable": .bool(retryable),
                 "provider": .string(provider), "provider_label": .string(label), "model": .string(model),
             ]
             surface.merge(extra) { $1 }
             var payload: [String: JSONValue] = [
-                "status": "error", "error": .string(error), "recoverable": true, "failure_reason": .string(code),
+                "status": "error", "error": .string(error), "recoverable": true,
+                "failure_reason": .string(reason ?? code),
                 "error_surface": .object(surface),
                 // Hermes stored your message, so Try Again takes it back first.
                 "persisted_turn": ["row_ids": [], "complete": false, "user_row_id": 1],
@@ -55,7 +56,8 @@
             fail(
                 threads["default"], asking: "Is the living room at 21° yet?",
                 with: failed(
-                    "overloaded", layer: "provider", error: "HTTP 529: Overloaded. Please try again shortly."))
+                    "overloaded", layer: "provider", error: "HTTP 529: Overloaded. Please try again shortly.",
+                    retryable: true))
             threads["default"]?.lostTurns = [
                 LostTurn(id: "demo-lost", text: "Turn the porch light on at sunset every day this week.")
             ]
@@ -68,7 +70,8 @@
             fail(
                 threads["garden"], asking: "Will it frost tonight? What should I cover?",
                 with: failed(
-                    "truncated", layer: "provider", error: "The model stopped at its output limit.", partial: true),
+                    "truncated", layer: "provider", error: "The model stopped at its output limit.", retryable: true,
+                    partial: true),
                 streamed: """
                     Frost tonight: cover the lemon tree. The low is −2° around 4:00, so bring the \
                     basil in too, and
@@ -88,12 +91,20 @@
                 with: failed(
                     "model_not_found", layer: "provider", error: "HTTP 404: model 'claude-haiku-4' not found",
                     model: "claude-haiku-4"))
-            // Anthropic's weekly limit, lifting in 40 minutes.
+            // Anthropic's weekly plan limit, lifting in 40 minutes, as Hermes sends it: a billing
+            // failure with a billing block, told apart by its code.
             fail(
                 threads["music"], asking: "Make a playlist for Sunday's dinner.",
                 with: failed(
-                    "usage_window", layer: "provider", error: "HTTP 429: weekly usage limit reached for this plan",
-                    extra: ["resets_at": .number(now.addingTimeInterval(40 * 60).timeIntervalSince1970)]))
+                    "usage_window", layer: "billing", error: "HTTP 429: weekly usage limit reached for this plan",
+                    retryable: true,
+                    extra: ["resets_at": .number(now.addingTimeInterval(40 * 60).timeIntervalSince1970)],
+                    reason: "billing",
+                    billing: [
+                        "provider": "anthropic", "provider_label": "Anthropic", "model": "claude-haiku-5-5",
+                        "billing_url": "https://claude.ai/settings/billing", "is_nous": false,
+                        "message": "Anthropic's weekly limit for this plan is used up.",
+                    ]))
         }
     }
 #endif

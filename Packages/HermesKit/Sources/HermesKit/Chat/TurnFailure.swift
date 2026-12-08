@@ -56,10 +56,14 @@ public struct TurnFailure: Equatable, Sendable {
     /// Hermes stored your message before the turn failed, so Try Again can take it back and send
     /// it again rather than leave it twice in the chat.
     public let keepsMessage: Bool
+    /// Hermes isn't sure it's credit: the same refusal can be a content filter
+    /// (`billing_unverified`, or the billing block's `unverified`).
+    let unverified: Bool
 
     init(
         noticeID: Int, reason: Reason, code: String? = nil, retryable: Bool = true, provider: String? = nil,
-        providerID: String? = nil, model: String? = nil, detail: String? = nil, keepsMessage: Bool = false
+        providerID: String? = nil, model: String? = nil, detail: String? = nil, keepsMessage: Bool = false,
+        unverified: Bool = false
     ) {
         self.noticeID = noticeID
         self.reason = reason
@@ -70,6 +74,7 @@ public struct TurnFailure: Equatable, Sendable {
         self.model = model
         self.detail = detail
         self.keepsMessage = keepsMessage
+        self.unverified = unverified
     }
 
     /// A failed turn's `message.complete`.
@@ -89,6 +94,7 @@ public struct TurnFailure: Equatable, Sendable {
             ?? providerID
         model = surface?["model"]?.stringValue?.nonBlank ?? billing?["model"]?.stringValue?.nonBlank
         keepsMessage = payload["persisted_turn"]?["user_row_id"]?.intValue != nil
+        unverified = code == "billing_unverified" || billing?["unverified"]?.boolValue == true
         let partial = payload["partial"]?.boolValue == true
         // With part of a reply, `text` is the reply and `error` what went wrong.
         detail =
@@ -116,16 +122,18 @@ public struct TurnFailure: Equatable, Sendable {
             let apiKey = kind.map { $0 == "api_key" } ?? !signInOnly.contains(providerID?.lowercased() ?? "")
             return .signIn(apiKey: apiKey, keyName: surface?["api_key_env"]?.stringValue?.nonBlank)
         }
+        // Before billing: Hermes sends a plan's used-up window as `layer: "billing"`, with a billing
+        // block, and the code is what tells it from an empty account (`agent/error_surface.py`).
+        if ["usage_window", "rate_limit", "upstream_rate_limit", "free_tier_rate_limited"].contains(code) {
+            let seconds =
+                surface?["resets_at"]?.numeric ?? surface?["usage_limit"]?["resets_at_ms"]?.numeric.map { $0 / 1000 }
+            return .limit(resetsAt: seconds.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil })
+        }
         if billing != nil || layer == "billing" || ["billing", "billing_unverified", "free_plan_limit"].contains(code) {
             let link = (billing?["billing_url"]?.stringValue ?? surface?["billing_url"]?.stringValue)
                 .flatMap(URL.init(string:))
             // Only a web page: the link comes from the gateway and opens on this device.
             return .billing(url: link.flatMap { ["https", "http"].contains($0.scheme) ? $0 : nil })
-        }
-        if ["usage_window", "rate_limit", "upstream_rate_limit", "free_tier_rate_limited"].contains(code) {
-            let seconds =
-                surface?["resets_at"]?.numeric ?? surface?["usage_limit"]?["resets_at_ms"]?.numeric.map { $0 / 1000 }
-            return .limit(resetsAt: seconds.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil })
         }
         if [
             "model_not_found", "context_overflow", "payload_too_large", "provider_policy_blocked",
@@ -139,11 +147,14 @@ public struct TurnFailure: Equatable, Sendable {
 
     // MARK: - What the card says and offers
 
+    /// Failures Hermes won't retry that are on the gateway, not the model.
+    private static let gatewayProblems: Set<String> = ["disk_full", "ssl_cert_verification", "interpreter_shutdown"]
+
     /// A limit further off than this isn't worth a timer on the device: a monthly window.
     static let longestWait: TimeInterval = 7 * 24 * 3600
 
-    /// The button, or `nil` when nothing here would help: Hermes couldn't confirm the message
-    /// reached the Bot, so sending it again could run it twice.
+    /// The button, or `nil` when nothing the app can do would help, such as a full disk on the
+    /// gateway.
     public func action(now: Date = .now) -> Action? {
         switch reason {
         case .signIn(let apiKey, _): return apiKey ? .updateKey : .signInAgain
@@ -158,8 +169,11 @@ public struct TurnFailure: Equatable, Sendable {
         case .model: return .switchModel
         case .cutOff, .stopped: return .carryOn
         case .other:
-            if code == "SESSION_OWNER_UNCONFIRMED" { return nil }
-            return .tryAgain
+            // Hermes says the same request would fail the same way: another model may get past it
+            // (a region, a guardrail, a data policy), but not a problem on the gateway itself.
+            // A gateway too old to give a code keeps Try Again.
+            guard !retryable, let code else { return .tryAgain }
+            return Self.gatewayProblems.contains(code) ? nil : .switchModel
         }
     }
 
@@ -173,7 +187,9 @@ public struct TurnFailure: Equatable, Sendable {
                 ? String(localized: "\(provider) turned down the Bot's API key.")
                 : String(localized: "The Bot's sign-in to \(provider) has ended.")
         case .billing:
-            return String(localized: "\(provider) is out of credit for this Bot.")
+            return unverified
+                ? String(localized: "\(provider) said no: it may be out of credit, or it refused this message.")
+                : String(localized: "\(provider) is out of credit for this Bot.")
         case .limit(let resetsAt):
             if let resetsAt, resetsAt > now {
                 return String(localized: "\(provider)'s limit is used up until \(Self.time(resetsAt, now: now)).")
@@ -202,8 +218,9 @@ public struct TurnFailure: Equatable, Sendable {
             case "disk_full": return String(localized: "The gateway's disk is full.")
             case "timeout": return String(localized: "\(provider) took too long to answer.")
             case "overloaded", "server_error": return String(localized: "\(provider) couldn't answer just now.")
-            case "SESSION_OWNER_UNCONFIRMED":
-                return String(localized: "Hermes couldn't confirm the Bot got your message. It may still answer.")
+            case "ssl_cert_verification":
+                return String(localized: "The gateway couldn't check \(provider)'s certificate.")
+            case "region_blocked": return String(localized: "\(provider) doesn't answer from the gateway's region.")
             default:
                 return code?.hasPrefix("free_tier_") == true
                     ? String(localized: "Nous's free tier couldn't answer this.")
