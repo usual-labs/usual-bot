@@ -173,7 +173,7 @@ enum LibraryScan {
         var rest = text.replacing(markdown) { _ in " " }
         // Inline code isn't a link.
         rest = rest.replacing(/`[^`\n]*`/) { _ in " " }
-        guard let detector else { return found }
+        guard let detector = TextDetectors.links else { return found }
         let range = NSRange(rest.startIndex..., in: rest)
         for result in detector.matches(in: rest, range: range) {
             guard let url = result.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { continue }
@@ -181,13 +181,6 @@ enum LibraryScan {
         }
         return found
     }
-}
-
-extension LibraryScan {
-    /// One for every message: making one compiles its patterns, far slower than a match. Matching
-    /// only reads it, from any thread.
-    nonisolated(unsafe) static let detector = try? NSDataDetector(
-        types: NSTextCheckingResult.CheckingType.link.rawValue)
 }
 
 /// Each chat's Library items. A transcript that grew is read only from its last message on (which

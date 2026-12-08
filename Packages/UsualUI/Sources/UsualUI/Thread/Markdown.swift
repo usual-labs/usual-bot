@@ -244,11 +244,35 @@ enum MarkdownBlock: Equatable {
 /// Renders a Markdown reply, block by block.
 struct MarkdownView: View {
     let blocks: [MarkdownBlock]
+    /// The Markdown the blocks came from, which a message's detected items are found in; `nil`
+    /// for blocks made some other way.
+    private let source: String?
     @Environment(\.messageTextSize) private var messageSize
+    @Environment(\.detectedText) private var detectedText
 
-    init(_ markdown: String) { blocks = MarkdownBlock.blocks(of: markdown) }
+    init(_ markdown: String) {
+        blocks = MarkdownBlock.blocks(of: markdown)
+        source = markdown
+    }
 
-    init(blocks: [MarkdownBlock]) { self.blocks = blocks }
+    init(blocks: [MarkdownBlock]) {
+        self.blocks = blocks
+        source = nil
+    }
+
+    /// The dates, places, numbers and paths found in this message, when this is its text rather
+    /// than other words shown inside it, such as a file it names.
+    private var found: [DetectedItem] {
+        guard let source, let detectedText, detectedText.text == source else { return [] }
+        return detectedText.items
+    }
+
+    /// The blocks with those marked.
+    private var shownBlocks: [MarkdownBlock] {
+        let items = found
+        guard let source, !items.isEmpty else { return blocks }
+        return DetectedText.marked(blocks, source: source, items: items)
+    }
 
     var body: some View {
         // As wide as its text, for a bubble around it.
@@ -269,6 +293,7 @@ struct MarkdownView: View {
         .messageFont()
         .foregroundStyle(Theme.ink)
         .messageTextSelection()
+        .detectedTextActions(found)
     }
 
     /// What the reply draws. On the Mac, paragraphs, headings, list items and quotes in a row are
@@ -286,7 +311,7 @@ struct MarkdownView: View {
     private var parts: [Part] {
         #if os(macOS)
             var parts: [Part] = []
-            for block in blocks {
+            for block in shownBlocks {
                 switch block {
                 case .paragraph, .heading, .listItem, .quote:
                     if case .flow(let run, let headed) = parts.last {
@@ -307,7 +332,7 @@ struct MarkdownView: View {
 
     private var textParts: [Part] {
         var parts: [Part] = []
-        for block in blocks {
+        for block in shownBlocks {
             let piece: AttributedString
             let headed: Bool
             switch block {

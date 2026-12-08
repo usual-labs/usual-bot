@@ -209,8 +209,11 @@ struct RoomPane: View {
                     }
                     // Files alone have no words to show.
                     if item.content != .user("") {
-                        ItemView(item: item, agentName: contact.name, author: item.memberID.flatMap(author))
-                            .equatable()
+                        ItemView(
+                            item: item, agentName: contact.name, author: item.memberID.flatMap(author),
+                            isWriting: room.isBusy && item.id == room.state.items.last?.id
+                        )
+                        .equatable()
                             .transition(.settle)
                             .accessibilityElement(children: .contain)
                     }

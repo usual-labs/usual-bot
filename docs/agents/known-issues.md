@@ -386,6 +386,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **A block that failed tries again only when the gateway connection comes back** (or the chat
   reopens): the app has no other signal that the web is reachable, so a diagram that failed on a
   network that reaches the gateway but not jsDelivr stays as written.
+- **"Tomorrow" in an old message means tomorrow from now.** `NSDataDetector` takes no reference
+  date, so a relative date in a reply from last week is read against today when you tap it. The
+  event sheet shows the date before anything is saved.
+- **A detected item split by formatting isn't underlined** (`Thursday at **3 PM**`): it's found in
+  the Markdown and marked by its words in the drawn text, which differ there. VoiceOver still
+  offers its actions.
 
 ## Inline widgets talking back
 

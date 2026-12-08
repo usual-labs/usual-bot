@@ -407,6 +407,12 @@ sending also puts the keyboard away; tap the message box to write again.
   addresses that Bot, and quoting several Bots addresses each of them.
 - **Links.** Web and email addresses in messages, yours included, are links: underlined, and blue in
   the Bot's replies.
+- **Dates, places, phone numbers and file paths.** These get a faint underline once a reply has
+  finished. Tap one on iPhone, or click or right-click it on the Mac, for what it can do: a date
+  goes to Calendar (you see the event before it's added) or is copied; an address opens in Maps
+  or is copied; a phone number is called, messaged or copied on iPhone, and called with FaceTime
+  or copied on the Mac; a file path is shown in Finder when it's a file on your Mac, and otherwise
+  copied. Nothing in code is underlined. With VoiceOver they're in the message's actions.
 - **Edit, Try Again and Undo.** These take the chat back to an earlier point; there's still one
   chat per Bot, with no branches.
   - **Edit**, on any message of yours, puts it back in the box. Send it to replace that message and

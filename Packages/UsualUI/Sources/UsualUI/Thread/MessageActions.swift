@@ -92,6 +92,9 @@ struct MessageRow<Content: View>: View {
     var readsAloud = false
     /// How far the bubble starts from the row's edge: a room member's avatar sits before it.
     var bubbleInset: CGFloat = 0
+    /// Dates, places, phone numbers and file paths in `text` act on a tap or click. Off while a
+    /// reply is still coming in, and for what isn't a message's words.
+    var detectsText = false
     @ViewBuilder let content: Content
 
     @Environment(\.messageActions) private var actions
@@ -105,6 +108,8 @@ struct MessageRow<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var leaving: Task<Void, Never>?
     @State private var picking = false
+    /// What detection found in `text`, once it has run.
+    @State private var detected: DetectedTextFound?
     #if os(iOS)
         @State private var menuShown = false
         @State private var pressing = false
@@ -181,15 +186,44 @@ struct MessageRow<Content: View>: View {
     }
 
     private var message: some View {
-        VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
+        let found = foundText
+        return VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
             content
                 .environment(\.quoteSelection, actions.map { QuoteSelection(actions: $0, item: item) })
+                .environment(\.detectedText, found)
                 .alignmentGuide(.messageMiddle) { $0[VerticalAlignment.center] }
             if isReading { stopReadingPill.padding(.leading, bubbleInset) }
             if !item.reactions.isEmpty { reactionPills }
         }
         // On each part of the message, so VoiceOver offers them wherever it lands.
-        .accessibilityActions { if let actions { accessibilityActions(actions) } }
+        .accessibilityActions {
+            if let actions { accessibilityActions(actions) }
+            ForEach(found?.items ?? []) { entry in
+                ForEach(entry.actions()) { action in
+                    Button("\(action.title): \(entry.text)") { action.run() }
+                }
+            }
+        }
+        .task(id: detectionKey) {
+            guard let key = detectionKey else { return }
+            let items = await DetectedText.detect(key)
+            let found = DetectedTextFound(text: key.text, items: items)
+            if detected != found { detected = found }
+        }
+    }
+
+    // MARK: Detected text
+
+    private var detectionKey: DetectedText.Key? {
+        detectsText ? DetectedText.Key(id: item.id, text: text) : nil
+    }
+
+    /// The items found in `text`: from detection once it has run here, or from what an earlier
+    /// row for the same message found, so a row drawn again shows them straight away.
+    private var foundText: DetectedTextFound? {
+        guard let key = detectionKey else { return nil }
+        if let detected, detected.text == key.text { return detected }
+        return DetectedText.cached(key).map { DetectedTextFound(text: key.text, items: $0) }
     }
 
     /// The menu's actions, for VoiceOver.

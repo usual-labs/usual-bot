@@ -1,4 +1,5 @@
 import Foundation
+import HermesKit
 import SwiftUI
 
 #if canImport(AppKit)
@@ -12,7 +13,7 @@ enum Links {
     /// `text` with its bare addresses linked. Inline code and existing links stay as they are.
     static func detect(in text: AttributedString) -> AttributedString {
         let string = String(text.characters)
-        guard let detector, string.contains(where: { $0 == "." || $0 == "@" }) else { return text }
+        guard let detector = TextDetectors.links, string.contains(where: { $0 == "." || $0 == "@" }) else { return text }
         var text = text
         for match in detector.matches(in: string, range: NSRange(string.startIndex..., in: string)) {
             guard let url = match.url, let found = Range(match.range, in: string),
@@ -42,8 +43,6 @@ enum Links {
         if url.scheme == "mailto" { return found.contains("@") }
         return lowered.contains("://") || lowered.hasPrefix("www.")
     }
-
-    private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 }
 
 extension Theme {
@@ -56,11 +55,12 @@ extension Theme {
 }
 
 extension AttributedString {
-    /// Underlines the links, so they stand out from the words around them in any colour.
+    /// Underlines the links, so they stand out from the words around them in any colour. A date,
+    /// place, number or path made tappable keeps its own quieter underline (`DetectedText`).
     func underliningLinks() -> AttributedString {
         var text = self
-        for (link, range) in text.runs[\.link] where link != nil {
-            text[range].underlineStyle = .single
+        for run in text.runs where run.link != nil && run[DetectedTextAttribute.self] == nil {
+            text[run.range].underlineStyle = .single
         }
         return text
     }

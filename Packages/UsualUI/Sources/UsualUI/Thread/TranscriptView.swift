@@ -201,7 +201,8 @@ struct TranscriptView: View, @MainActor Equatable {
                 item: shown, agentName: agentName, joinsAbove: joins.above, joinsBelow: joins.below,
                 spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
                 working: isLast ? working : nil,
-                sources: ThreadState.sources(in: items, replyAt: index)
+                sources: ThreadState.sources(in: items, replyAt: index),
+                isWriting: isLast && thread.state.isRunning
             )
             .equatable()
             .transition(item.arrival)
@@ -413,6 +414,9 @@ struct ItemView: View, Equatable {
     var author: MemberAuthor? = nil
     /// The pages the reply's turn searched or read (`ThreadState.sources`), shown under it.
     var sources: [WebSource] = []
+    /// The reply is still coming in. Its dates, places, numbers and paths are found once it's
+    /// done, not on each word.
+    var isWriting = false
     @Environment(\.highlightedItem) private var highlighted
     @Environment(\.editingFrom) private var editingFrom
     @Environment(\.waitingAsks) private var waitingAsks
@@ -420,7 +424,7 @@ struct ItemView: View, Equatable {
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.item == rhs.item && lhs.agentName == rhs.agentName && lhs.joinsAbove == rhs.joinsAbove
             && lhs.joinsBelow == rhs.joinsBelow && lhs.spokenTexts == rhs.spokenTexts && lhs.working == rhs.working
-            && lhs.author == rhs.author && lhs.sources == rhs.sources
+            && lhs.author == rhs.author && lhs.sources == rhs.sources && lhs.isWriting == rhs.isWriting
     }
 
     var body: some View {
@@ -455,7 +459,7 @@ struct ItemView: View, Equatable {
         case .user(let text):
             MessageRow(
                 item: item, text: QuotedMessage.split(AttachmentRef.split(text).text).text,
-                author: String(localized: "You"), agentName: agentName, isMine: true
+                author: String(localized: "You"), agentName: agentName, isMine: true, detectsText: !isWriting
             ) {
                 UserBubbleContent(text: text, itemID: item.id)
                     .background {
@@ -464,7 +468,8 @@ struct ItemView: View, Equatable {
             }
         case .assistant(let text):
             MessageRow(
-                item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true
+                item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true,
+                detectsText: !isWriting
             ) {
                 VStack(alignment: .leading, spacing: 8) {
                     AgentBubble(joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found) { MarkdownView(text) }
@@ -477,7 +482,7 @@ struct ItemView: View, Equatable {
         case .member(let id, let text):
             MessageRow(
                 item: item, text: text, author: author?.name ?? id, agentName: agentName, isMine: false,
-                readsAloud: true, bubbleInset: author == nil ? 0 : 38
+                readsAloud: true, bubbleInset: author == nil ? 0 : 38, detectsText: !isWriting
             ) {
                 HStack(alignment: .top, spacing: 10) {
                     if let author {
@@ -524,7 +529,8 @@ struct ItemView: View, Equatable {
             }
         case .background(let task, let result):
             MessageRow(
-                item: item, text: result, author: agentName, agentName: agentName, isMine: false, readsAloud: true
+                item: item, text: result, author: agentName, agentName: agentName, isMine: false, readsAloud: true,
+                detectsText: !isWriting
             ) {
                 VStack(alignment: .leading, spacing: 6) {
                     Label {
@@ -562,6 +568,8 @@ struct UserBubbleContent: View {
     @Environment(\.chatFinder) private var finder
     @Environment(\.sentImages) private var sentImages
     @Environment(\.messageTextSize) private var messageSize
+    /// Your message's dates, places, numbers and paths (`MessageRow`).
+    @Environment(\.detectedText) private var detectedText
 
     var body: some View {
         // Attachments travel as `@image:`/`@file:` lines after the text; they show above it.
@@ -597,13 +605,17 @@ struct UserBubbleContent: View {
                                 .padding(.top, index > 0 && !parts[index - 1].isQuote ? 4 : 0)
                         case .text(let words):
                             #if os(macOS)
-                                MessageText(content: .mine(words, size: messageSize))
+                                MessageText(content: .mine(words, size: messageSize, found: found))
                             #else
                                 // Links underlined in the bubble's own ink: the link colour wouldn't
                                 // read on the bubble.
-                                Text(Links.detect(in: words).underliningLinks())
-                                    .messageFont()
-                                    .tint(Theme.userBubbleInk)
+                                Text(
+                                    DetectedText.mark(Links.detect(in: words), with: found, ink: Theme.userBubbleInk)
+                                        .underliningLinks()
+                                )
+                                .messageFont()
+                                .tint(Theme.userBubbleInk)
+                                .detectedTextActions(found)
                             #endif
                         }
                     }
@@ -616,6 +628,8 @@ struct UserBubbleContent: View {
             }
         }
     }
+
+    private var found: [DetectedItem] { detectedText?.items ?? [] }
 
     /// What you replied to. In a chat or room it shows the message it came from, with a way back.
     @ViewBuilder private func quoteLine(_ quote: String) -> some View {

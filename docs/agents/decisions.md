@@ -331,6 +331,21 @@ read at Hermes `2bd378ed1b`.
   thing (the device's address) for the same reason (the Bot put the address there), and a card
   with a title is what people expect from a link. Settings › General turns them off. The demo
   fetches nothing: its cards use made-up titles.
+- **Dates, places, phone numbers and file paths act on a tap or click** (`DetectedText`), in
+  replies and your own messages, chats and rooms, the ⌥Space panel too. Found once per message
+  and text, off the main actor (the data detector is slow next to drawing a row), and not while a
+  reply is still coming in: the last row of a running turn waits until it's done
+  (`ItemView.isWriting`). Code, links, `MEDIA:` and widget lines aren't looked in. A quiet
+  underline in the words' own colour, not link blue, so a reply full of dates doesn't read as a
+  page of links. Paths only under folders that hold files (`/Users/…`, `/home/…`, `~/…`,
+  `file://…`), so routes and commands such as `/api/v1` or `/model` stay words.
+- **Add to Calendar never saves on its own and asks no permission.** iPhone shows EventKitUI's
+  new-event sheet, which runs outside the app since iOS 17 and needs no calendar access. macOS
+  has no such sheet, and EventKit there would ask for access and add the event unseen, so the
+  Mac writes an `.ics` to its temporary folder and opens it in Calendar, which asks which calendar
+  to add it to. No usage string or entitlement either way.
+- **Show in Finder only for a file this Mac has and the sandbox can read**; otherwise, and on
+  iPhone, the path is only copied. A path in a reply usually names a file on the gateway's machine.
 
 ## Commands
 
@@ -1916,6 +1931,13 @@ read at Hermes `2bd378ed1b`.
   `PluginCardTests` were written but not run. Unchecked: a real plugin's card on the Webapp, and
   whether the Webapp sends `message.reaction` at all (`desktop_ui.emit` needs an emitter, which the
   official app's gateway installs).
+
+- Tappable dates, places, numbers and paths were written without building or running anything
+  (the batch's rule); `DetectedTextTests` were written but not run. Unchecked: what
+  `NSDataDetector` takes on real replies, whether SwiftUI `Text` on iPhone honours the run's own
+  colour on a link (it may draw the detected words in the tint, link blue in a reply), the
+  confirmation dialog and the Calendar sheet presented after it, Calendar opening the Mac's `.ics`
+  from the sandbox's temporary folder, and VoiceOver reading the custom actions.
 
 - A bad network ran against fakes (a scripted gateway on the recorded chat turn) and in the demo
   (`--demo-link-down`, `--demo-no-network`). `session.events.since`, `omit_messages` and the ping

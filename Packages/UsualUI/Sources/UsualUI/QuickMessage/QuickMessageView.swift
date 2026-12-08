@@ -421,7 +421,8 @@ private struct QuickAnswer: View {
                     ItemView(
                         item: TranscriptView.shown(items, at: index), agentName: contact.name,
                         spokenTexts: TranscriptView.spokenTexts(in: items, at: index),
-                        sources: ThreadState.sources(in: items, replyAt: index))
+                        sources: ThreadState.sources(in: items, replyAt: index),
+                        isWriting: thread.state.isRunning && index == items.count - 1)
                 }
             case .exchange(let exchange, _):
                 let running = forABot && exchange.items.upperBound == items.count
@@ -464,7 +465,9 @@ private struct QuickAnswer: View {
         ForEach(
             room.state.items.dropFirst(min(start, room.state.items.count)).filter { showsTools || !$0.isToolActivity }
         ) { item in
-            ItemView(item: item, agentName: contact.name, author: item.memberID.flatMap { author(in: room, $0) })
+            ItemView(
+                item: item, agentName: contact.name, author: item.memberID.flatMap { author(in: room, $0) },
+                isWriting: room.isBusy && item.id == room.state.items.last?.id)
         }
         ForEach(room.pending) { message in
             UserBubble(text: message.text).opacity(0.6)
