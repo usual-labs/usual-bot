@@ -17,9 +17,15 @@ struct BotEditing: Equatable {
     let canDelete: (Contact) -> Bool
     /// The rooms a Bot is in, to say what deleting it does to them.
     let rooms: (Contact) -> [Contact]
+    /// Every Bot's name as a profile ID would spell it, so a quick start doesn't suggest a name a
+    /// Bot already shows under another ID.
+    var takenTitles: Set<String> = []
+
+    /// Names a quick start mustn't fill in: IDs and names in use.
+    var namesInUse: Set<String> { takenNames.union(takenTitles) }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.unavailable == rhs.unavailable && lhs.takenNames == rhs.takenNames
+        lhs.unavailable == rhs.unavailable && lhs.takenNames == rhs.takenNames && lhs.takenTitles == rhs.takenTitles
     }
 }
 
@@ -34,7 +40,9 @@ extension BotEditing {
             hide: { try await model.hideBot($0) },
             delete: { try await model.deleteBot($0) },
             canDelete: { model.canDeleteBot($0) },
-            rooms: { model.rooms(including: $0) })
+            rooms: { model.rooms(including: $0) },
+            takenTitles: Set(
+                (model.contacts + model.hiddenBots).filter { $0.kind == .agent }.map { BotName($0.name).profile }))
     }
 
     /// The same, for a Bot leaving the sidebar, hidden or deleted: `leaving` is asked while it's
@@ -53,7 +61,7 @@ extension BotEditing {
                 let gone = leaving(contact)
                 try await delete(contact)
                 gone()
-            }, canDelete: canDelete, rooms: rooms)
+            }, canDelete: canDelete, rooms: rooms, takenTitles: takenTitles)
     }
 }
 

@@ -9,7 +9,10 @@ struct DemoTests {
         let model = AppModel.demo()
         #expect(model.session == .signedIn(try GatewayAddress(parsing: "https://hermes.example.com")))
         let contacts = model.sidebarContacts
-        #expect(contacts.filter { $0.kind == .agent }.count == 7)
+        #expect(contacts.filter { $0.kind == .agent }.count == 8)
+        // Finch was just made, so its chat is empty and offers things to try.
+        let finch = try #require(contacts.first { $0.id == "finch" })
+        #expect(model.thread(for: finch).state.items.isEmpty)
         #expect(contacts.first { $0.id == "forge" }?.activity == .needsYou)
 
         let room = try #require(contacts.first { $0.kind != .agent })

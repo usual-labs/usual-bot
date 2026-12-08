@@ -185,6 +185,12 @@ Swipe a row right to mark it read or unread. Swipe it left for **Pin** or **Unpi
   a name, and if you like a picture and a line on what it's for. It starts with Hermes's own model,
   skills and tools, and the gateway's sign-ins; change those in the Hermes app. Its chat opens once
   it's made. If Hermes has no model it can use, the app says so before opening it.
+- **Quick starts:** the chips at the top of New Bot (Inbox & calendar, Research, Writing, Coding,
+  Home & errands, Just chat) fill in a name, a drawn picture and a one-line role, such as Pip, "Finds
+  things out and sums them up." Change any of them before you make it. The role becomes the Bot's
+  description. If you're new to Hermes, the same choice makes your first Bot after you sign in.
+- **An empty chat** shows the Bot's picture, name and role, and three things to try for its role.
+  Tap one to send it. A Bot made elsewhere, or whose role you changed, offers Just chat's three.
 - **Rename, change or remove its picture, hide or delete it:** right-click the Bot in the sidebar (touch
   and hold on iPhone), or use **…** in its profile. On iPhone, **Hide Bot** and **Delete Bot…**
   are at the bottom of the profile instead. On the Mac you can also drop a picture on the

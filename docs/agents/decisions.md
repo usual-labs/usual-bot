@@ -1023,6 +1023,16 @@ read at Hermes `2bd378ed1b`.
   profile's provider keys and model (`mirror_credentials`). `setup.runtime_check` on the new profile
   says whether it can reply; if not, the sheet says so instead of opening a chat that fails. No
   introduction turn: it would spend a model call.
+- **Quick starts fill in Create, they don't replace it** (`BotStarter`). A chip gives a name from
+  the drawn characters (the next one, then "Pip 2", when a Bot has the name as an ID or a title),
+  that character drawn on its colour as an uploaded picture, so it shows in every app, and a role
+  that is sent as the description. "What should it help with?" (`FirstBotView`) is the same thing as
+  one screen for "I'm new"; the integration hosts it.
+- **An empty chat's things to try are fixed text,** three per role: a welcome from the model would
+  spend a call. The role is found by matching the Bot's description to a starter's role, so a Bot
+  whose role was edited, or one made elsewhere, gets "Just chat"'s three. Nothing is stored for it.
+  Rooms keep their "Say hello" line: their Bots have different roles. The ⌥Space panel shows only
+  the answer to what you send there, so it has no empty state.
 - **Names follow the desktop's `slugifyProfileName`** (`BotName.slug`), so a Bot made here gets the
   same ID it would there. Validation checks the ID against Hermes's rule, its reserved names and the
   roster.

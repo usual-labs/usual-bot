@@ -276,7 +276,18 @@
                 agent(
                     "scout", "Scout", preview: "Three new leads for next week", minutesAgo: 3 * 1440,
                     about: "Finds leads: new companies to talk to, each week."),
+                finch,
             ]
+        }
+
+        /// Just made from New Bot's "Just chat", so its empty chat offers things to try. Its ID
+        /// draws the Finch character, as the uploaded picture would on a gateway.
+        var finch: Contact {
+            Contact(
+                id: "finch", name: "Finch", chatID: "demo-finch",
+                details: AgentDetails(
+                    profile: "finch", description: "Here to talk things through.", model: "claude-sonnet-5-5",
+                    provider: "anthropic", skillCount: 12))
         }
 
         var courier: Contact {
@@ -484,6 +495,7 @@
             if let ledger = threads["ledger"] {
                 ledger.markUnread(from: ledger.state.items.first { $0.isReply })
             }
+            threads["finch"] = ChatThread.sample("finch", state: ThreadState(history: [], running: false))
             for thread in threads.values { thread.playsDemoReplies = true }
             DemoApprovals.show(in: threads)
             return threads

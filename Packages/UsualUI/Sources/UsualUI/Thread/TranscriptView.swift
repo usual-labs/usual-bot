@@ -42,9 +42,8 @@ struct TranscriptView: View, @MainActor Equatable {
             if let banner = thread.banner {
                 NoticeLine(text: banner)
             }
-            if thread.state.items.isEmpty, !thread.state.isRunning {
-                NoticeLine(text: String(localized: "Say hello to \(agentName)."))
-                    .padding(.top, 40)
+            if thread.state.items.isEmpty, !thread.state.isRunning, thread.queue.isEmpty {
+                EmptyChatStart(agentName: agentName) { [thread] in thread.send($0) }
             }
             let items = thread.state.items
             // A hidden line's date goes to the next line shown.

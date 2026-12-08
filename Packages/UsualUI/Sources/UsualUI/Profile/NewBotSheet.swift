@@ -2,7 +2,8 @@ import HermesKit
 import SwiftUI
 
 /// Makes a Bot: what Grok's Create New Bot asks for, a name and a look, and what it's for if you
-/// like. Its model, skills and tools start from Hermes's defaults and are changed in the Hermes app.
+/// like, or a quick start that fills them in (`BotStarter`). Its model, skills and tools start from
+/// Hermes's defaults and are changed in the Hermes app.
 struct NewBotSheet: View {
     let editing: BotEditing
     /// Told the new Bot's contact ID, to open it.
@@ -19,6 +20,8 @@ struct NewBotSheet: View {
     @State private var problem: String?
     /// Made, with something to say before it opens.
     @State private var made: (bot: NewBot, note: String)?
+    /// The quick start picked last, while what it filled in stays as it was.
+    @State private var started: (starter: BotStarter, name: String, picture: Data?)?
 
     private static let previewID = "new-bot-preview"
 
@@ -33,12 +36,16 @@ struct NewBotSheet: View {
             form
         }
         #if os(macOS)
-            .zoomedFrame(width: 420, height: 560)
+            .zoomedFrame(width: 420, height: 620)
         #endif
     }
 
     private var form: some View {
         Form {
+            Section("Quick start") {
+                StarterChips(selected: starter, pick: start)
+                    .padding(.vertical, 4)
+            }
             Section {
                 VStack(spacing: 10) {
                     preview
@@ -116,6 +123,22 @@ struct NewBotSheet: View {
         .accessibilityAddTraits(.isImage)
     }
 
+    private var starter: BotStarter? {
+        guard let started, started.name == name, about == started.starter.role else { return nil }
+        return started.starter
+    }
+
+    /// Fills in what a quick start gives, leaving alone what you typed or chose yourself.
+    private func start(_ starter: BotStarter) {
+        let filled = starter.pick(avoiding: editing.namesInUse)
+        let square = BotStarter.picture(of: filled.character)
+        if name.isEmpty || name == started?.name { name = filled.name }
+        if about.isEmpty || about == started?.starter.role { about = starter.role }
+        if picture == nil || picture?.square == started?.picture { picture = square.map { (file: $0, square: $0) } }
+        started = (starter, filled.name, square)
+        problem = nil
+    }
+
     private func use(_ data: Data) {
         guard let square = BotPictureFile.prepare(data) else {
             problem = String(localized: "That file isn't a picture Usual Bot can read.")
@@ -162,7 +185,8 @@ struct NewBotSheet: View {
         dismiss()
     }
 
-    private static func note(for bot: NewBot, named name: String) -> String? {
+    /// What to say before the new Bot's chat opens, if anything.
+    static func note(for bot: NewBot, named name: String) -> String? {
         var notes: [String] = []
         if !bot.canReply {
             notes.append(
