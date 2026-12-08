@@ -327,6 +327,14 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   takes the user row before the last assistant row). A widget's turn often writes no reply, so a
   hidden row after that reply now skips the insert; a typed turn with no reply still has the bug.
 
+## Bot computer
+
+- **The "needs you at its computer" card is a guess from the reply's words** (`ComputerAsk`). English
+  cues only; a Bot that asks in other words or another language shows no card, and a reply that
+  mentions a sign-in it already did can show one (Skip puts it away). A skipped card comes back
+  after a relaunch: the skip isn't saved. Not yet seen against a real Bot Screen; built from Hermes's
+  source and docs.
+
 ## Bot browser
 
 - **On macOS, a gateway running as a launchd service can't read the browser's own profile folder.**

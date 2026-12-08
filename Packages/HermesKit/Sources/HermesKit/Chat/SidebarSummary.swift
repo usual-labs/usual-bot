@@ -17,6 +17,8 @@ public struct SidebarSummary: Equatable, Sendable {
     public var isRunning = false
     /// A helper can outlive its turn (`delegate_task` in the background).
     public var helperRunning = false
+    /// The newest reply asks you to do a step on the Bot's computer.
+    public var computerAsk: ComputerAsk?
     /// Hidden prompts as the roster would preview them (`ThreadState.isHiddenPreview`).
     var hiddenPreviews: [String] = []
 
@@ -27,6 +29,7 @@ public struct SidebarSummary: Equatable, Sendable {
         isRunning = state.isRunning
         helperRunning = state.live.helpers.contains { $0.status == .running }
         hiddenPreviews = state.hiddenPreviews
+        computerAsk = ComputerAsk(state)
         if forABot, let exchange = BotExchange.last(in: items) {
             isExchange = true
             line = Line(

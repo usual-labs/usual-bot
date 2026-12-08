@@ -34,7 +34,9 @@
     offline.
   - **Agent's computer, what's left:** the package install (`display.install`, with its masked sudo
     prompt), the sandbox image switch (`display.switchSandboxImage`), Stop, the clipboard (Hermes
-    turns the server's off; sending ours isn't wired) and Tight encoding. The viewer is in.
+    turns the server's off; sending ours isn't wired) and Tight encoding. The viewer is in. If
+    Hermes adds a real "needs a person" signal, the chat's computer card should use it in place of
+    reading the reply (`ComputerAsk`).
 
   - **Approvals, what's left:** taking back “Allow in this chat” and listing Always-allow rules
     need Hermes calls that don't exist yet. Rooms could offer Allow in this chat and Always allow

@@ -102,18 +102,31 @@ struct ThreadPane: View {
                     moreMenu
                 #endif
             } bottom: {
-                if let thread, thread.phase == .ready {
-                    Composer(
-                        thread: thread, chatID: contact.id, agentName: contact.name,
-                        attachments: $attachments, quotes: quotesBinding,
-                        editing: $editing, confirm: { rewindRequest = $0 },
-                        inCall: calling, startCall: { calling = true }
-                    )
-                    .environment(\.chatContact, contact)
-                    .zoomedFrame(maxWidth: Theme.columnWidth)
-                    // On the Mac, the context meter's row and gaps below the box add up to this margin too.
-                    .padding(.horizontal, Self.composerMargin)
+                // The Bot's reply asks you to its computer: the card waits over the message box.
+                VStack(spacing: 0) {
+                    if let thread, let screen, let ask = thread.computerAsk {
+                        ComputerAskCard(
+                            contact: contact, thread: thread, ask: ask, screen: screen, openScreen: openComputer
+                        )
+                        .zoomedFrame(maxWidth: Theme.columnWidth)
+                        .padding(.horizontal, Self.composerMargin)
+                        .padding(.bottom, 8)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                    if let thread, thread.phase == .ready {
+                        Composer(
+                            thread: thread, chatID: contact.id, agentName: contact.name,
+                            attachments: $attachments, quotes: quotesBinding,
+                            editing: $editing, confirm: { rewindRequest = $0 },
+                            inCall: calling, startCall: { calling = true }
+                        )
+                        .environment(\.chatContact, contact)
+                        .zoomedFrame(maxWidth: Theme.columnWidth)
+                        // On the Mac, the context meter's row and gaps below the box add up to this margin too.
+                        .padding(.horizontal, Self.composerMargin)
+                    }
                 }
+                .animation(.smooth(duration: 0.25), value: thread?.computerAsk?.id)
             }
             // Drop files anywhere on the chat to attach them.
             .onDrop(of: [.fileURL, .image], isTargeted: $isDropTarget) { providers in
@@ -314,16 +327,18 @@ struct ThreadPane: View {
     @ViewBuilder private var computerButton: some View {
         if let screen, screen.hasScreen {
             let working = thread?.state.isUsingComputer == true
-            LiveButton("Computer", systemImage: "display", working: working) {
-                #if os(macOS)
-                    openWindow(id: "bot-screen", value: contact.id)
-                #else
-                    showsComputer = true
-                #endif
-            }
-            .help(working ? "\(contact.name) is using its computer" : "\(contact.name)'s Computer")
-            .accessibilityLabel(Text("\(contact.name)'s Computer"))
+            LiveButton("Computer", systemImage: "display", working: working, action: openComputer)
+                .help(working ? "\(contact.name) is using its computer" : "\(contact.name)'s Computer")
+                .accessibilityLabel(Text("\(contact.name)'s Computer"))
         }
+    }
+
+    private func openComputer() {
+        #if os(macOS)
+            openWindow(id: "bot-screen", value: contact.id)
+        #else
+            showsComputer = true
+        #endif
     }
 
     /// Opens the agent's browser, for an agent that browses with your real browser profile: a window

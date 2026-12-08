@@ -63,7 +63,7 @@ struct DemoTests {
         #expect(
             activity == [
                 "Forge": .needsYou, "Atlas": .idle, "Scribe": .needsYou, "Ops": .working, "Ledger": .needsYou,
-                "Tutor": .idle, "Launch crew": .idle,
+                "Tutor": .needsYou, "Launch crew": .idle,
             ])
         #expect(contacts.first { $0.id == "atlas" }?.unreadCount == 1)
         #expect(contacts.first { $0.id == "ledger" }?.isMarkedUnread == true)

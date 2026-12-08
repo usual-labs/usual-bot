@@ -54,7 +54,15 @@ struct WaitingOnYou: View {
             let apps = thread.connection.map { card in
                 [WaitingRow.Row(id: card.request.id, contact: contact, title: connectTitle(card.request, contact))]
             }
-            return approvals + questions + secrets + vault + (apps ?? [])
+            // The step is done on the Bot's computer, which the card in its chat opens.
+            let computer = thread.computerAsk.map { ask in
+                [
+                    WaitingRow.Row(
+                        id: ask.id, contact: contact,
+                        title: String(localized: "\(contact.name) needs you at its computer"), detail: ask.why)
+                ]
+            }
+            return approvals + questions + secrets + vault + (apps ?? []) + (computer ?? [])
         }
     }
 

@@ -456,6 +456,8 @@ public final class AppModel {
                 link = .online(ready.dialect)
                 readSync.reconnected()
                 for screen in screens.values { screen.linkChanged() }
+                // A cached reply may be asking you to a computer this run hasn't looked at.
+                for (id, thread) in threads where thread.sidebar.computerAsk != nil { lookAtComputer(of: id) }
                 let events = Task { for await event in channel.events { route(event) } }
                 let requests = Task { for await request in channel.requests { await handle(request, on: channel) } }
                 // The chat on screen is what you're waiting for: it doesn't wait for push settings or
@@ -589,6 +591,8 @@ public final class AppModel {
         }
         thread.restoreOutbox(drafts[outbox: id])
         thread.outboxChanged = { [weak self] in self?.drafts[outbox: id] = $0 }
+        thread.computerReady = screens[id]?.offersHandoff ?? false
+        thread.computerAsked = { [weak self] in self?.lookAtComputer(of: id) }
         return thread
     }
 

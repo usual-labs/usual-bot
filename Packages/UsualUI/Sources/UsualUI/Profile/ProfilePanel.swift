@@ -46,6 +46,8 @@ struct ProfilePanel: View {
     @State private var showsWholeDescription = false
     @State private var showsBarTitle = false
     @Environment(\.botEditing) private var botEditing
+    /// Where the Machine page finds the Bot's computer.
+    @Environment(\.screens) private var screens
 
     /// The Mac panel's width until you drag it, and the narrowest it goes.
     static let width: CGFloat = 390
@@ -198,7 +200,8 @@ struct ProfilePanel: View {
             MachineView(
                 details: contact.details, gateway: gateway, link: link, gatewayDetails: gatewayDetails,
                 skillsOn: skills.phase == .ready ? skills.skills.filter(\.enabled).count : nil,
-                load: loadGatewayDetails, top: top)
+                load: loadGatewayDetails, computer: screens.map { (contact: contact, screen: $0.screen(for: contact)) },
+                top: top)
         }
     }
 

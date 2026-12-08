@@ -531,6 +531,25 @@ computer right now.
 - On a gateway reached over plain `http` outside Tailscale, the bar warns that what you type could be
   read on your network.
 
+**When the Bot needs you at its computer.** A Bot that reaches a step it shouldn't do itself (a
+sign-in, a code, a CAPTCHA, a payment) says so in its reply and stops. When that reply came after
+it used its computer, a card over the message box shows a picture of the screen and the Bot's
+sentence, and the Bot shows under **Waiting on you**:
+
+- **Open Screen** opens the computer. Take over, do the step, and hand back.
+- **I'm Done** hands the computer back if you still have it, and tells the Bot to carry on.
+- **Skip** puts the card away and sends nothing.
+
+The card comes from the reply's words, as Hermes sends nothing else when a Bot asks for you. It
+reads English, so a Bot that asks another way shows no card; its reply still says what it needs.
+
+**Machine** in the Bot's profile shows a still of the computer's screen, updated every 15 seconds
+while you're looking. Click or tap it to open the computer. Hermes sends no picture while a person
+is in control, since it could show what they type.
+
+The card and the still need a Hermes with screen pictures (`display.thumbnail`); on an older
+gateway neither shows, and the **Computer** button works as before.
+
 Hermes gives a Bot a computer when its gateway runs on Linux with the desktop packages installed,
 or when the Bot's terminal runs in a Docker or SSH sandbox whose image has them. Set that up in
 Hermes; Usual Bot only shows it. On the Mac, **Plugins** (the puzzle piece at the foot of the sidebar) lists each Bot's computer: On, Ready, Desktop

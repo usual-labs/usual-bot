@@ -37,6 +37,13 @@ public final class ChatThread {
     /// Apps the agent asked to connect, while Hermes waits on them. Kept while offline, with its
     /// answers held back, as a sign-in may be under way in the browser.
     public internal(set) var connection: ConnectionCard?
+    /// The Bot's screen is on and the gateway has a still of it (`BotScreen.offersHandoff`), so a
+    /// reply asking you to its computer becomes a card (`ChatThread+Computer.swift`).
+    public internal(set) var computerReady = false
+    /// The ask you skipped, by `ComputerAsk.id`.
+    var skippedComputerAsk: String?
+    /// A reply newly asks you to the Bot's computer; the app checks the computer is there.
+    @ObservationIgnored var computerAsked: (() -> Void)?
     /// Agent replies since you last had this chat on screen.
     public internal(set) var unreadCount = 0
     /// Goes up each time the gateway's copy of the transcript replaces the one on screen. Item
@@ -266,7 +273,9 @@ public final class ChatThread {
 
     /// What the sidebar shows for this agent.
     public var activity: Contact.Activity {
-        if !approvals.isEmpty || !questions.isEmpty || !secrets.isEmpty || !vaultPrompts.isEmpty || connection != nil {
+        if !approvals.isEmpty || !questions.isEmpty || !secrets.isEmpty || !vaultPrompts.isEmpty || connection != nil
+            || computerAsk != nil
+        {
             return .needsYou
         }
         return isBusy ? .working : .idle
@@ -515,7 +524,10 @@ public final class ChatThread {
     /// words as they come by polling `state.draft`.
     private func summarize() {
         let summary = SidebarSummary(state, forABot: turnIsForABot)
-        if summary != sidebar { sidebar = summary }
+        guard summary != sidebar else { return }
+        let newAsk = summary.computerAsk != nil && summary.computerAsk != sidebar.computerAsk
+        sidebar = summary
+        if newAsk { computerAsked?() }
     }
 
     private func applyUnseen(_ event: GatewayEvent) {
