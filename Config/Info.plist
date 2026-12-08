@@ -93,5 +93,10 @@
 	<!-- The App Group folder the share extension leaves what you shared in (ShareContainer). -->
 	<key>UsualShareGroup</key>
 	<string>$(USUAL_SHARE_GROUP)</string>
+	<!-- Messages you send are donated as this, so the share sheet suggests those Bots (App/ShareSuggestions.swift). -->
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INSendMessageIntent</string>
+	</array>
 </dict>
 </plist>

@@ -76,10 +76,12 @@ Child-local ideas stay in their package KBs.
   keychain (`kSecUseDataProtectionKeychain`), which has no per-app ACL prompts, but it needs a
   team-signed app with a keychain access group; ad-hoc builds get `errSecMissingEntitlement`.
   Only worth it together with a migration of the existing login-keychain items.
-- **Shared items the extension leaves for the app (iPhone).** The extension now sends itself when
-  it can (`decisions.md`, Sharing from other apps); what it leaves still waits for the app to be
-  in front. A local notification from the extension ("Open Usual Bot to send this to Forge") that
-  opens the app on a tap would close that gap for built-in Tailscale, rooms and large files.
+- **The share sheet's pictures.** The list the app leaves the extension (`ShareTargets`) has no
+  pictures, so Bots there wear the drawn characters, and a suggestion in the top row for a Bot
+  without a picture of its own shows initials. Small PNGs beside the list, and the drawn character
+  rendered for the donation, would match the sidebar.
+- **Shared files in the outbox.** Shared text the app can't send yet waits in the chat's outbox,
+  but files go in the message box (`AppModel.deliverShared`): the outbox holds text only.
 - **Goals: more than the bar.** Not built: a plainer way to set one than `/goal`; adding and
   removing criteria (`subgoal.add`, `subgoal.remove`); showing a contract and quality gates;
   pausing without stopping the reply; a push when a goal ends with the app closed (Hermes fires no

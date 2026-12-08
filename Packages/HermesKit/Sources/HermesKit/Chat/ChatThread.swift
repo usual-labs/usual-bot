@@ -125,6 +125,8 @@ public final class ChatThread {
     var alert: ((AgentAlert) -> Void)?
     /// Set by the app: a request alerted about is over, by its alert's ID.
     var alertWithdrawn: ((String) -> Void)?
+    /// Set by the app: you sent a message here (the share sheet's order and suggestions).
+    var messageSent: (() -> Void)?
     /// The requests already alerted about. The gateway sends waiting ones again on every attach.
     var announcedRequests: Set<String> = []
     /// Background tasks' answers, also kept apart from the transcript: the gateway's copy of the
@@ -682,6 +684,7 @@ public final class ChatThread {
             if canSend, runDemoGoalCommand(text) { return }
             if playsDemoReplies, canSend, !text.isEmpty, !state.isRunning {
                 state.sendLocally(text)
+                messageSent?()
                 playDemoReply()
                 return
             }
@@ -714,6 +717,7 @@ public final class ChatThread {
             answer(prompt, with: [prompt.questions[0].id: [text]])
             return
         }
+        messageSent?()
         if state.isRunning {
             steer(text, sessionID: sessionID, channel: channel)
             return
@@ -738,6 +742,7 @@ public final class ChatThread {
         #if DEBUG
             // No gateway to upload to: the files show by name, and queued ones wait as on one.
             if isDemo {
+                messageSent?()
                 guard queueing else {
                     sendDemo(text, attachments: attachments)
                     return true
@@ -770,6 +775,7 @@ public final class ChatThread {
         for (ref, attachment) in zip(sent, attachments) where ref.kind == .image {
             sentImages[ref.path] = attachment.data
         }
+        messageSent?()
         // Still running once the files are up: they wait with the message. Ended meanwhile: they
         // go now, as between turns.
         if queueing, canQueue {

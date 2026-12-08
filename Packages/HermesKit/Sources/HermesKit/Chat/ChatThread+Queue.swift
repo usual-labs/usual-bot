@@ -98,6 +98,7 @@ extension ChatThread {
     public func enqueue(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canQueue, !text.isEmpty, !text.hasPrefix("/") else { return send(text) }
+        messageSent?()
         // Behind what was written offline, which joins the same queue once it goes.
         if holdForLater(text) { return }
         enqueue(QueuedMessage(id: UUID().uuidString, text: text))

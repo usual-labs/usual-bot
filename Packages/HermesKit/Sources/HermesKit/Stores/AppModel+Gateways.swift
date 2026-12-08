@@ -151,6 +151,7 @@ extension AppModel {
         if let auth {
             if forgetting {
                 cache.delete(for: auth.gateway)
+                forgetShareRanking(for: auth.gateway)
                 // Off the gateway's push list first, while the sign-in still works.
                 Task { [push] in
                     await push.forget(on: auth)
@@ -188,6 +189,8 @@ extension AppModel {
             sections.unload()
             snoozes.unload()
             drafts.unload()
+            // The share sheet opens the app until the next gateway's Bots are listed.
+            shared.publish(nil)
         }
         push.clear()
         usage.clear()

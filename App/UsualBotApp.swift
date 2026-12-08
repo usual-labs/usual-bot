@@ -78,6 +78,10 @@ struct UsualBotApp: App {
         QuickActions.model = model
         let glance = GlanceWatcher(model: model, store: glanceStore)
         _glance = State(initialValue: glance)
+        model.messageSent = { contact, conversation, picture in
+            ShareSuggestions.donate(contact, conversation: conversation, picture: picture)
+        }
+        model.shareSuggestionsForgotten = { ShareSuggestions.forget(gateway: $0) }
         #if os(macOS)
             #if DEBUG
                 ScrollBench.startIfAsked()
@@ -92,6 +96,10 @@ struct UsualBotApp: App {
             glance.changed = { menuBarItem.show($0) }
             AgentNotifications.shared.watch(model, showApp: { quickPanel.showMainWindow() })
             ShortcutHost.shared = ShortcutHost(model: model, showApp: { quickPanel.showMainWindow() })
+            // What you shared couldn't be sent as it was: it waits in the window.
+            model.sharedNeedsYou = { quickPanel.showMainWindow() }
+            // The share extension left something to send; the app sends it without coming forward.
+            ShareSignal.observe { model.lookForSharedItems() }
             // The window has no title bar for tabs to sit under; this also removes the tab menu items.
             NSWindow.allowsAutomaticWindowTabbing = false
             // Drafts are written twice a second as you type; quitting writes the rest.
@@ -172,6 +180,8 @@ struct UsualBotApp: App {
                     // A link opens its chat in this window, not a new one.
                     .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 #else
+                    // The share extension can't use the built-in Tailscale, so it hands shares to the app.
+                    .onChange(of: tailscale.isOn, initial: true) { _, on in model.reachesGatewayOnlyInApp = on }
                     // iOS suspends a backgrounded app's sockets; reconnect on return instead.
                     .onChange(of: scenePhase) { _, phase in
                         backgroundLink.sceneChanged(to: phase)

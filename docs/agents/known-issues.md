@@ -117,6 +117,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   chat's `sidebar`, whose preview line changes as a reply streams. Anything outside a view that
   watches it (`GlanceWatcher`, `ReplyActivities`) waits a moment and looks once, or it would work
   out the rows, write a file and reload the widgets many times a second.
+- **Swiping the share sheet away while it sends ends the extension.** The sheet hides Cancel while
+  it sends, but iOS still lets you dismiss it, and the extension saves nothing before it sends (so
+  the app can't send it twice). The message then may or may not have reached the chat, and no copy
+  is kept.
+- **The share sheet's `NSExtensionContext.intent` is iOS only.** Code that reads it on the Mac
+  doesn't compile, which is why suggestions are iPhone only (`App/ShareSuggestions.swift`).
 - **AppKit fills menus when they open.** `NSApp.mainMenu` read at launch shows neither the tab items nor
   Enter Full Screen, so open the menu before checking its items.
 

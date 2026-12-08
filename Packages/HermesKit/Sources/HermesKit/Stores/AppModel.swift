@@ -206,6 +206,18 @@ public final class AppModel {
     @ObservationIgnored public let drafts: Drafts
     /// What you shared from other apps, waiting for you to choose a chat for it.
     @ObservationIgnored public let shared: SharedInbox
+    /// The app reaches the gateway through its own Tailscale device (iPhone), which the share
+    /// extension can't use: it then hands what you share to the app.
+    @ObservationIgnored public var reachesGatewayOnlyInApp = false {
+        didSet { if reachesGatewayOnlyInApp != oldValue { publishShareTargets() } }
+    }
+    /// You messaged a Bot or room: the contact, its conversation ID for the system's share
+    /// suggestions (`ShareTargets.conversationID`) and its picture, if it has one.
+    @ObservationIgnored public var messageSent: ((Contact, String, Data?) -> Void)?
+    /// Signing out of a gateway: the system's suggestions for its chats go (the `ShareTargets.key`).
+    @ObservationIgnored public var shareSuggestionsForgotten: ((String) -> Void)?
+    /// Something the share sheet sent through the app couldn't go as it was, and waits for you.
+    @ObservationIgnored public var sharedNeedsYou: (() -> Void)?
     /// How far each Bot Chat was read, shared with your other devices through the gateway.
     @ObservationIgnored lazy var readSync: ReadSync = {
         let sync = ReadSync(auth: { [weak self] in self?.auth }, chats: { [weak self] in self?.readableChats ?? [] })
@@ -503,6 +515,8 @@ public final class AppModel {
                     if firstRead { readSync.somethingChanged() } else { readSync.look() }
                     firstRead = false
                     saveCache(for: auth.gateway, later: true)
+                    publishShareTargets()
+                    deliverShared()
                     reportFocus()
                     try await waitForRosterRead()
                 }
@@ -622,6 +636,7 @@ public final class AppModel {
     private func wireAlerts(of thread: ChatThread, id: Contact.ID) {
         thread.alert = { [weak self] in self?.heard($0, from: id) }
         thread.alertWithdrawn = { [weak self] in self?.alertWithdrawn?($0) }
+        thread.messageSent = { [weak self] in self?.noteSent(to: id) }
         thread.backgroundTaskFinished = { [weak self] task, result in
             let alert = AgentAlert(
                 id: UUID().uuidString, kind: .taskFinished, subtitle: task, preview: AgentAlert.plain(result))
@@ -638,6 +653,7 @@ public final class AppModel {
     func wireAlerts(of room: RoomThread, id: Contact.ID) {
         room.alert = { [weak self] in self?.heard($0, from: id) }
         room.alertWithdrawn = { [weak self] in self?.alertWithdrawn?($0) }
+        room.messageSent = { [weak self] in self?.noteSent(to: id) }
     }
 
     private func heard(_ alert: AgentAlert, from id: Contact.ID) {

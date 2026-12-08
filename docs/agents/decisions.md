@@ -761,7 +761,7 @@ read at Hermes `2bd378ed1b`.
   saves no order, and writing one to each Bot would mean a write per Bot for every move. A new
   pin goes last, and a Bot first seen pinned (from another device, or from before the order was
   kept) joins the end by recency. Every list that puts pinned chats first (⌘1 to ⌘9, Quick
-  Message, the share sheet, search) reads the same order. Reordering is a drag on the Mac, in the
+  Message, search) reads the same order; the share sheet puts the chats you message most first. Reordering is a drag on the Mac, in the
   rail too, and Move Left and Move Right in the tile's menu everywhere; search, which shows pinned
   chats as rows, doesn't take drags.
 
@@ -1232,14 +1232,62 @@ read at Hermes `2bd378ed1b`.
 
 ## Sharing from other apps
 
-- **The extension opens the app; the app does the rest** (the developer's call, after T3 Code's
-  iPhone app). The extension has no picker: it copies what you shared into the App Group folder
-  (`ShareContainer`) and opens `<bundle ID>://share`. The app shows **Send to**
-  (`SharedItemSheet`), and the chat you pick gets the text in its message box after any draft, and
-  the files beside it (`AppModel.putShared`), for you to send. It replaced an extension that sent
-  from the share sheet, which couldn't when the gateway was reached through the app's built-in
-  Tailscale, for rooms, while a Bot was answering, or when the gateway was slow, and then left the
-  item until you next opened the app.
+- **You pick the chat in the share sheet, and it sends from there** (the developer's 2026-12 call,
+  reversing the open-the-app design of #106). The extension shows the Bots and rooms the app left
+  in the App Group folder (`targets.json`, `ShareTargets`), a message field and Send. A suggestion
+  from the share sheet's top row opens it with that chat picked.
+- **The list holds only what the picker and the send need:** each chat's ID, name, colour, pin,
+  room members, stored Bot Chat ID and profile, the gateway's address and hash, and whether the
+  app reaches it only through built-in Tailscale. No previews, pictures or messages, so avatars in
+  the sheet are the drawn characters. The app writes it after each roster read and each message
+  you send (`AppModel.publishShareTargets`), switching gateways removes it until the next gateway's
+  roster is read, and sign-out deletes the folder.
+- **The ones you message most come first,** then the rest in the sidebar's order (pinned first).
+  Every message you send from anywhere in the app (the window, Quick Message, a call, a queued
+  message, a room) adds one to that chat, and the total halves every 14 days (`ShareRanking`,
+  in the app's defaults, per gateway; sign-out deletes it). This is the one list that doesn't
+  put pinned chats first: in a share sheet, where you send is a better guess than what you pin.
+- **On iPhone the extension sends with the app's sign-in,** which has sat in the App Group's
+  keychain access group since #46 (`KeychainTokenStore.forApp`, `RefreshLock` around renewals in
+  either process). Nothing about the keychain changed for this: no new entitlement, no move,
+  existing sign-ins work as they are. It connects, opens the Bot Chat (`BotChat.open`), uploads
+  files one at a time (`ChatThread.upload`, as the message box does) and submits under the item's
+  UUID as `submission_id`. While a reply runs, the gateway queues it behind the reply, as the
+  app's own queue does. A room gets `groups.send`, text only.
+- **It hands the item to the app instead** (`ShareSender.handOffReason`, `Outcome.handOff`), saved
+  with the chat picked (`SharedItem.Target`) and the app opened, when:
+  - the app reaches a tailnet address through its built-in Tailscale, which lives in the app;
+  - the files are over 10 MB in all. An extension gets about 120 MB; a file goes as base64 in a
+    JSON frame (three or four copies in memory), and a HEIC is decoded whole to become a JPEG.
+    Files are read one at a time and never all at once;
+  - the gateway is the dashboard socket, which can't tell a retry from a second message;
+  - the gateway doesn't connect or open the chat within 15 s, wants a new sign-in, refuses an
+    upload, or the Bot is waiting on an answer from you (a message would answer it);
+  - a room's service isn't running.
+- **The app sends an item that has a chat** (`AppModel.deliverShared`), on activation, after each
+  roster read and every 5 s while one waits, once that chat can take it the way the message box
+  would: text waits in the queue during a reply rather than steering it, and in the chat's outbox
+  while the chat reconnects. It opens that chat when the app was opened for it. Files that can't
+  go, offline or not within 20 s (2 minutes for the Mac's background sends), go in the chat's
+  message box with a notice instead, and on the Mac the window comes forward (`sharedNeedsYou`).
+  Not from a background check-in, which iOS cuts off.
+- **Sent twice is ruled out where it can be.** The extension saves nothing before it sends, so a
+  killed extension leaves nothing for the app to send again. When the gateway stops answering
+  after `prompt.submit` or `groups.send` went out, the item is saved without a chat, saying it may
+  be in the chat already, and the sheet says to check before sending again.
+- **The Mac's extension never sends:** the sign-in is in the login keychain, whose item trusts
+  only the app, so the extension would ask for the Mac's password. It saves the item with the
+  chat picked and the app sends it without coming forward: a running app hears a Darwin
+  notification named after the App Group (`ShareSignal`), and one that isn't running is launched
+  with `activates = false` at the share link.
+- **Suggestions in the top row are iPhone only.** Each message you send donates an outgoing
+  `INSendMessageIntent` (`App/ShareSuggestions.swift`) with the chat's name, picture and a
+  conversation ID of `<gateway hash>/<chat ID>`, grouped by gateway so sign-out deletes them.
+  macOS doesn't give a share extension the suggestion picked (`NSExtensionContext.intent` is
+  unavailable there), so the Mac donates nothing. Only builds with the App Group donate.
+- **Before the app has written a list** (signed out, an older app, a build without a team), the
+  extension does what it did before: saves the item and opens the app, which shows **Send to**
+  (`SharedItemSheet`) and puts what you pick in the message box for you to send.
 - **Opening the app from the extension uses the responder chain.** iOS gives a share extension no
   supported way (`NSExtensionContext.open` answers no), so `ShareViewController` walks to the
   `UIApplication` and calls `openURL:options:completionHandler:` through the runtime, since the
@@ -1249,24 +1297,20 @@ read at Hermes `2bd378ed1b`.
 - **The link uses the build's own scheme,** its bundle ID, so a development build's extension opens
   that build, whose App Group holds the item, and not the released app. `usualbot://` stays for
   notifications.
-- **Nothing is sent without you.** Closing the sheet keeps the item and asks again when the app
-  next comes to the front; Don't Send deletes it. An item is deleted once it's in a message box.
 - **Rooms take shared text and links only,** like the room's message box: `groups.send` has no
   attachments here. The sheet greys a room out when files are shared.
-- **The folder holds only what was shared,** with complete protection and left out of backups, and
-  sign-out deletes it. Items aren't tied to a gateway: you pick the chat in whichever one is in
-  use. The app deletes the `roster.json` (your Bots and their pictures) and `last` that earlier
-  versions wrote there for the extension's picker.
-- **The sign-in still sits in the App Group's keychain access group on iPhone**
-  (`KeychainTokenStore.forApp`, and `RefreshLock` around renewals), from when the extension sent
-  with it. Nothing outside the app reads it now, but moving it back would touch every saved sign-in.
+- **The folder holds what was shared and the list above,** with complete protection and left out
+  of backups, and sign-out deletes it. The app deletes the `roster.json` (with pictures) and `last`
+  that versions before #106 wrote there.
 - **The demo leaves the folder alone** unless started with `USUALBOT_DEMO_SHARE=1` or
-  `--demo-share`, so a demo run doesn't pick up what you shared for your real gateway.
+  `--demo-share`. Then it writes the made-up Bots as the list (`isDemo`, Tutor and Ledger ranked
+  first), and the extension never connects: on iPhone the item waits for the demo app, which
+  sends it next time it's in front; over 10 MB it opens the app, as for real.
 - **One App Group ID on both platforms,** `group.<prefix>.UsualBot`. On the Mac the folder is asked
   for only when the build has the entitlement and a team (`ShareContainer.appGroup`): a build
   signed to run locally would get macOS's "access data from other apps" question instead.
-- **The extension copies files, never reads them into memory,** and the app converts photos to
-  JPEG when it puts them in the message box.
+- **The extension copies files, never reads them into memory** while you pick, and the app converts
+  photos to JPEG when it sends or puts them in the message box.
 
 ## Siri, Shortcuts and links
 
@@ -1461,6 +1505,11 @@ read at Hermes `2bd378ed1b`.
   run: any of it, the widget extension on either platform, `privacySensitive` on a locked iPhone's
   Lock Screen, the Stop intent from a Live Activity, and Xcode-managed signing making the
   `.Widgets` App ID with the App Group.
+- Sending from the share sheet (2026-12) was written without building or running anything: not
+  run in the Simulator, on an iPhone or on the Mac, and never against a gateway. Unverified: the
+  extension's memory with a 10 MB file or a large HEIC, the two processes renewing a sign-in at
+  once, Local Network access from the extension, the Darwin notification reaching a sandboxed Mac
+  app, a hidden launch from the Mac's Share menu, and suggestions showing in the top row.
 - Sharing from other apps, as the extension opening the app, ran on 2026-11-22 in the iPhone 18 Pro
   Simulator (iOS 27.0) with `--demo --demo-share`: a page from Safari opened Usual Bot on Send to,
   in light and dark, picking a Bot put the link in its message box, and Don't Send deleted it. Not

@@ -62,12 +62,14 @@ struct SharedItemSheet: View {
     }
 }
 
-/// One Bot or room to send to.
-private struct ShareTargetRow: View {
+/// One Bot or room to send to, here and in the share sheet (`ShareView`).
+struct ShareTargetRow: View {
     let contact: Contact
     let members: [Contact]
     /// Why what's shared can't go here; the row is then disabled and says so.
     let refusal: String?
+    /// Picked in the share sheet, which sends once you tap Send.
+    var isPicked = false
     let pick: () -> Void
 
     var body: some View {
@@ -96,6 +98,11 @@ private struct ShareTargetRow: View {
                     }
                 }
                 Spacer(minLength: 8)
+                if isPicked {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.semibold)
+                        .accessibilityHidden(true)
+                }
             }
             .contentShape(Rectangle())
             .opacity(refusal == nil ? 1 : 0.45)
@@ -104,6 +111,7 @@ private struct ShareTargetRow: View {
         .foregroundStyle(Theme.ink)
         .disabled(refusal != nil)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
         .accessibilityHint(Text(refusal ?? ""))
     }
 }

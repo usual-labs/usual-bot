@@ -48,7 +48,8 @@
 - `NotificationService/` — the notification service extension that opens sealed pushes, embedded in
   the app; its settings are `Config/NotificationService*`
 - `ShareExtension/` — the share extension (share sheet and the Mac's Share menu), embedded in the
-  app; only a host for UsualUI's `ShareView`. Its settings are `Config/ShareExtension*`
+  app; a host for UsualUI's `ShareView`, which sends with HermesKit's `ShareSender`. Its settings
+  are `Config/ShareExtension*`
 - `Widgets/` — the widget extension: "Waiting on you" on the Home Screen, Lock Screen and Mac
   desktop, and the iPhone's reply Live Activity. It links only HermesKit, for `GlanceStore`. Its
   settings are `Config/Widgets*`

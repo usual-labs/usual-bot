@@ -33,6 +33,7 @@
                 } else {
                     model.showWorkDemo(now: now, longConversations: longConversations)
                 }
+                model.publishShareTargets()
             }
             model.showWorkDemo(now: now, longConversations: longConversations)
             model.usage = .demo(
@@ -49,6 +50,8 @@
                 return DemoSearch.results(profile: profile, query: query)
             }
             model.media.demoMakers = DemoMedia.makers
+            model.rankDemoShareTargets(now: now)
+            model.publishShareTargets()
             model.lookForSharedItems()
             return model
         }
@@ -95,6 +98,20 @@
                 media?.demoFiles[DemoWidget.diskPath] = DemoWidget.diskAfterCleanup
             }
             addDemoPins()
+        }
+    }
+
+    extension AppModel {
+        /// The share sheet's order in the demo (with `--demo-share`): Tutor and Ledger, messaged most
+        /// lately, come before the pinned Bots.
+        func rankDemoShareTargets(now: Date) {
+            var ranking = ShareRanking()
+            // Oldest first, as they'd have been sent.
+            for (id, days) in [("forge", 6.0), ("ledger", 4), ("tutor", 3), ("tutor", 2), ("ledger", 1), ("tutor", 1)] {
+                ranking.record(id, at: now.addingTimeInterval(-days * 24 * 3600))
+            }
+            defaults.set(
+                try? JSONEncoder().encode(ranking), forKey: Self.rankingKey + ShareTargets.key(for: Demo.gateway))
         }
     }
 

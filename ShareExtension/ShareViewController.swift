@@ -2,17 +2,22 @@ import HermesKit
 import SwiftUI
 import UsualUI
 
-/// Usual Bot in the system share sheet (iPhone) and Share menu (Mac): it saves what you shared
-/// and opens the app, which asks which chat it goes to. All of it is `ShareView`; this only hosts
-/// it, hands over what was shared and opens the app.
+/// Usual Bot in the system share sheet (iPhone) and Share menu (Mac): you pick a Bot or room and it
+/// sends, from here on iPhone and through the app on the Mac. All of it is `ShareView`; this only
+/// hosts it, passes the Bot a suggestion picked, and hands items to the app.
 #if os(iOS)
+    import Intents
     import UIKit
 
     final class ShareViewController: UIViewController {
         override func viewDidLoad() {
             super.viewDidLoad()
             let host = UIHostingController(
-                rootView: shareView(for: extensionContext) { [weak self] in await self?.openApp() ?? false })
+                rootView: shareView(for: extensionContext) { [weak self] inFront in
+                    // Not in front only in the demo, whose app sends it when it's next open.
+                    guard inFront else { return true }
+                    return await self?.openApp() ?? false
+                })
             addChild(host)
             host.view.frame = view.bounds
             host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -24,6 +29,7 @@ import UsualUI
         /// answers no here), but the app's `UIApplication` is in this controller's responder chain.
         /// Its `open(_:options:completionHandler:)` is marked unavailable to extensions, so it's
         /// called through the runtime. Other apps' share extensions, such as T3 Code's, do the same.
+        /// Only the demo leaves an item without opening the app; the app sends it when next in front.
         private func openApp() async -> Bool {
             guard let url = appURL else { return false }
             var responder: UIResponder? = self
@@ -46,19 +52,34 @@ import UsualUI
 
     final class ShareViewController: NSViewController {
         override func loadView() {
-            let host = NSHostingView(rootView: shareView(for: extensionContext) { await Self.openApp() })
-            host.frame = NSRect(x: 0, y: 0, width: 360, height: 240)
+            let host = NSHostingView(rootView: shareView(for: extensionContext) { await Self.handOff(inFront: $0) })
+            host.frame = NSRect(x: 0, y: 0, width: 400, height: 520)
             view = host
             preferredContentSize = host.frame.size
         }
 
-        private static func openApp() async -> Bool {
+        /// In front: opens the app, which asks which chat it goes to. Otherwise the app sends it
+        /// without coming forward: a running app hears the signal, and one that isn't running is
+        /// launched in the background and finds it as it starts.
+        private static func handOff(inFront: Bool) async -> Bool {
             guard let url = appURL else { return false }
+            if !inFront, isAppRunning {
+                ShareSignal.post()
+                return true
+            }
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = inFront
             return await withCheckedContinuation { continuation in
-                NSWorkspace.shared.open(url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                NSWorkspace.shared.open(url, configuration: configuration) { _, error in
                     continuation.resume(returning: error == nil)
                 }
             }
+        }
+
+        /// The app's bundle ID is the extension's without `.Share`.
+        private static var isAppRunning: Bool {
+            guard let own = Bundle.main.bundleIdentifier, own.hasSuffix(".Share") else { return false }
+            return !NSRunningApplication.runningApplications(withBundleIdentifier: String(own.dropLast(6))).isEmpty
         }
     }
 #endif
@@ -70,10 +91,18 @@ private var appURL: URL? {
 }
 
 @MainActor
-private func shareView(for context: NSExtensionContext?, openApp: @escaping () async -> Bool) -> ShareView {
+private func shareView(for context: NSExtensionContext?, handOff: @escaping (Bool) async -> Bool) -> ShareView {
     let items = context?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
+    // A Bot the system suggested in the share sheet's top row (`App/ShareSuggestions.swift`).
+    // macOS doesn't hand a share extension the suggestion picked.
+    #if os(iOS)
+        let suggested = (context?.intent as? INSendMessageIntent)?.conversationIdentifier
+    #else
+        let suggested: String? = nil
+    #endif
     return ShareView(
-        providers: items.flatMap { $0.attachments ?? [] }, container: ShareContainer.appGroup(), openApp: openApp,
+        providers: items.flatMap { $0.attachments ?? [] }, container: ShareContainer.appGroup(),
+        suggested: suggested, handOff: handOff,
         done: { context?.completeRequest(returningItems: nil) },
         cancel: { context?.cancelRequest(withError: CocoaError(.userCancelled)) })
 }

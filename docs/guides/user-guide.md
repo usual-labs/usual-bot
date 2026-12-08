@@ -860,19 +860,30 @@ in the share sheet on iPhone, or in the **Share** menu on the Mac. If it isn't l
 scroll the row of apps to **More** and turn it on; on the Mac, turn it on in System Settings ›
 General › Login Items & Extensions › Sharing.
 
-- Usual Bot opens on **Send to**, with what you shared at the top. Pick a Bot or room: its chat
-  opens with the text in the message box, after anything you'd already typed there, and the files
-  attached. Add a note if you like, then send it as usual.
-- **Don't Send** deletes it. Closing **Send to** keeps it, and Usual Bot asks again the next time
-  you come back to it.
-- If Usual Bot doesn't open, the share sheet says so. Open Usual Bot yourself and **Send to**
-  appears.
+- Pick a Bot or room from the list, add a message if you like, and tap **Send**. The Bots and
+  rooms you message most are at the top. On iPhone, the Bots you message also show in the share
+  sheet's top row: picking one there opens Usual Bot's sheet with that Bot already picked.
+- On iPhone it sends from the share sheet, and the reply comes in Usual Bot as usual. If a reply is
+  running, your message waits behind it.
+- Sometimes Usual Bot opens to send it instead, and opens that chat: when Usual Bot reaches your
+  gateway through its built-in Tailscale, when the files are over 10 MB in all, when the gateway
+  doesn't answer or wants you to sign in again, or when the Bot is waiting for an answer from you.
+  Offline, text waits in the chat and goes once Usual Bot reconnects; files that can't be sent
+  after a few seconds go in the chat's message box for you to send.
+- On the Mac, Usual Bot sends it in the background, even with its window closed. If it can't, the
+  window opens on that chat with it in the message box.
+- If the gateway stopped answering while it went, the share sheet says it may not have arrived.
+  Check the chat before you send it again: Usual Bot keeps a copy under **Send to**.
+- Before you've signed in, Usual Bot opens on **Send to**, with what you shared at the top. Pick a
+  Bot or room: its chat opens with the text in the message box, after anything you'd already typed
+  there, and the files attached. **Don't Send** deletes it. Closing **Send to** keeps it, and Usual
+  Bot asks again the next time you come back to it. If Usual Bot doesn't open, the share sheet says
+  so.
 - Text, web links, images up to 25 MB and other files up to 50 MB, ten at a time. Anything larger,
-  or a kind Usual Bot can't take, is left out, and **Send to** says so.
+  or a kind Usual Bot can't take, is left out, and the share sheet says so.
 - Rooms take text and links only, so a room is greyed out when you're sharing a file.
-- What you share waits on this device only, until you put it in a chat or delete it. Signing out
-  deletes it.
-- You need to be signed in: **Send to** appears once you are.
+- The share sheet's list of Bots and rooms, and anything waiting to be sent, stay on this device
+  only. Signing out deletes them, and the suggestions in the top row.
 
 ## Siri, Shortcuts and the app icon
 

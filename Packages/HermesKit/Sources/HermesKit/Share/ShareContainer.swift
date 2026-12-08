@@ -1,16 +1,37 @@
 import Foundation
 import Security
 
-/// Something shared from another app, waiting in the app for you to choose a chat for it.
+/// Something shared from another app, waiting in the app: for you to choose a chat for it, or,
+/// with a `target`, for the app to send it to the chat the share sheet picked.
 public struct SharedItem: Codable, Identifiable, Equatable, Sendable {
+    /// The chat the share sheet picked, when it left the sending to the app.
+    public struct Target: Codable, Equatable, Sendable {
+        public let contactID: Contact.ID
+        public let name: String
+        /// `ShareTargets.key` of the gateway it was picked on.
+        public let gateway: String
+        /// The app was opened for it, so its chat opens too. Otherwise (the Mac) it's sent
+        /// without coming to the front.
+        public let shows: Bool
+
+        public init(contactID: Contact.ID, name: String, gateway: String, shows: Bool) {
+            self.contactID = contactID
+            self.name = name
+            self.gateway = gateway
+            self.shows = shows
+        }
+    }
+
     public let id: UUID
-    /// The shared text and links.
+    /// The shared text and links, after the note you added in the share sheet.
     public let text: String
     /// The names of its files, kept beside it.
     public let files: [String]
     /// What the share extension left out, and why, one sentence each.
-    public let problems: [String]?
+    public var problems: [String]?
     public let created: Date
+    /// Where it goes, when the share sheet picked a chat. Items from earlier versions have none.
+    public var target: Target?
 
     /// What it is in a few words: its first file, or the start of its text.
     public var title: String {
@@ -91,9 +112,12 @@ public struct ShareContainer: Sendable {
         .sorted { ($0.created, $0.id.uuidString) < ($1.created, $1.id.uuidString) }
     }
 
-    /// Saves what was shared, moving its files in. The item appears once it's whole.
+    /// Saves what was shared, moving its files in, with `note` before its text and the chat the
+    /// share sheet picked, if any. The item appears once it's whole.
     @discardableResult
-    public func add(_ content: SharedContent, now: Date = .now) throws -> SharedItem {
+    public func add(
+        _ content: SharedContent, note: String = "", target: SharedItem.Target? = nil, now: Date = .now
+    ) throws -> SharedItem {
         let id = UUID()
         let folder = folder(of: id)
         try prepare(folder)
@@ -108,14 +132,19 @@ public struct ShareContainer: Sendable {
                 names.append(name)
             }
             let item = SharedItem(
-                id: id, text: content.message, files: names,
-                problems: content.problems.isEmpty ? nil : content.problems, created: now)
-            try JSONEncoder().encode(item).write(to: folder.appending(path: Self.itemFile), options: Self.writing)
+                id: id, text: SharedContent.message(note: note, content.message), files: names,
+                problems: content.problems.isEmpty ? nil : content.problems, created: now, target: target)
+            try save(item)
             return item
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error
         }
+    }
+
+    /// Writes `item` over its saved copy, e.g. with its target dropped.
+    func save(_ item: SharedItem) throws {
+        try JSONEncoder().encode(item).write(to: folder(of: item.id).appending(path: Self.itemFile), options: Self.writing)
     }
 
     func remove(_ id: UUID) {
@@ -131,8 +160,28 @@ public struct ShareContainer: Sendable {
         try? FileManager.default.removeItem(at: directory)
     }
 
+    // MARK: - The share sheet's picker
+
+    /// The Bots and rooms the app last left for the share sheet, or `nil` before it has.
+    public func targets() -> ShareTargets? {
+        (try? Data(contentsOf: targetsURL)).flatMap { try? JSONDecoder().decode(ShareTargets.self, from: $0) }
+    }
+
+    func saveTargets(_ targets: ShareTargets) throws {
+        try prepare(directory)
+        try JSONEncoder().encode(targets).write(to: targetsURL, options: Self.writing)
+    }
+
+    /// Switching gateways or signing out: the sheet goes back to opening the app until the next
+    /// gateway's Bots are written.
+    func removeTargets() {
+        try? FileManager.default.removeItem(at: targetsURL)
+    }
+
+    private var targetsURL: URL { directory.appending(path: "targets.json") }
+
     /// Earlier versions kept a list of your Bots here, with their pictures, for the share sheet's
-    /// picker. Nothing reads it now.
+    /// picker (`roster.json`, before `targets.json`). Nothing reads it now.
     func removeLegacyFiles() {
         for name in ["roster.json", "last"] {
             try? FileManager.default.removeItem(at: directory.appending(path: name))
