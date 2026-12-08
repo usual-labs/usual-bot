@@ -34,6 +34,12 @@ public struct RoomState: Equatable, Sendable {
     /// What the items were built from, in order, to build them again under new names. A room's
     /// log is read whole anyway, so this costs about as much again.
     private var history: [Entry] = []
+    /// Files sent with messages, by transcript item.
+    public private(set) var files: [Int: [RoomFile]] = [:]
+    /// What member replies answer (`RoomReplies`).
+    private var replies = RoomReplies()
+    /// Members the room had before an edit, by ID: their messages keep their names.
+    private var formerMembers: [String: RoomMember] = [:]
 
     private enum Entry: Equatable, Sendable {
         case event(RoomEvent)
@@ -46,6 +52,21 @@ public struct RoomState: Equatable, Sendable {
 
     public func member(_ id: String) -> RoomMember? {
         members.first { $0.id == id }
+    }
+
+    /// A member, or one the room had before its members were changed.
+    public func anyMember(_ id: String) -> RoomMember? {
+        member(id) ?? formerMembers[id]
+    }
+
+    /// The member a Bot was when it was last in the room, to seat it again under the same ID.
+    func formerMember(profile: String) -> RoomMember? {
+        formerMembers.values.filter { $0.profile == profile }.min { $0.id < $1.id }
+    }
+
+    /// The message a member's reply answers, where the order doesn't already show it.
+    public func replyTo(_ itemID: Int) -> RoomReplyTo? {
+        replies.quotes[itemID]
     }
 
     /// Applies events after `cursor`, in order; anything at or before it was applied already.
@@ -92,12 +113,28 @@ public struct RoomState: Equatable, Sendable {
             choosingLead = goesToLead(text, thread: thread, from: event.actorID) ? settings.leadID : nil
             if let thread { threads.insert(thread) }
             (newestMessage, stopped, grants, pause) = (event.id, false, 0, nil)
-            if let text = text.nonBlank { append(.user(text)) }
+            let sent = RoomFile.list(payload["attachments"], eventID: event.id)
+            // Files alone are a message too: the gateway takes one with no words.
+            guard text.nonBlank != nil || !sent.isEmpty else { return }
+            let itemID = append(.user(text.nonBlank ?? ""))
+            if !sent.isEmpty { files[itemID] = sent }
+            replies.user(eventID: event.id, itemID: itemID, text: text)
         case "message.member":
             if let thread = payload["thread_id"]?.stringValue { threads.insert(thread) }
             guard let text = payload["text"]?.stringValue?.nonBlank else { return }
             let author = payload["member_id"]?.stringValue ?? event.actorID ?? ""
-            append(.member(id: author, text: text))
+            let itemID = append(.member(id: author, text: text))
+            let sent = RoomFile.list(payload["attachments"], eventID: event.id)
+            if !sent.isEmpty { files[itemID] = sent }
+            // Captures the handle, not the state being changed.
+            let handle = anyMember(author)?.handle.lowercased()
+            replies.member(
+                eventID: event.id, itemID: itemID, memberID: author, text: text,
+                discussion: payload["discussion_event_id"]?.stringValue, round: payload["round_index"]?.intValue,
+                mentions: { words in
+                    let said = Set(Self.mentions(in: words).map { $0.lowercased() })
+                    return said.contains("all") || said.contains("everyone") || handle.map(said.contains) == true
+                })
             let handedTo = mentionedMembers(in: text, excluding: author)
             if !handedTo.isEmpty {
                 let names = handedTo.map(name).joined(separator: ", ")
@@ -195,8 +232,20 @@ public struct RoomState: Equatable, Sendable {
                 append(.notice(String(localized: "Room renamed to “\(newName)”")))
             }
         case "room.members_changed":
+            var before = members
+            if case .array(let raw) = payload["previous_members"] { before = raw.compactMap(RoomMember.init) }
+            for member in before { formerMembers[member.id] = member }
             if case .array(let raw) = payload["members"] { members = raw.compactMap(RoomMember.init) }
-            append(.notice(String(localized: "Members changed")))
+            let now = Set(members.map(\.id))
+            let added = members.filter { !before.map(\.id).contains($0.id) }.map { name($0.id) }
+            let removed = before.filter { !now.contains($0.id) }.map { name($0.id) }
+            if !added.isEmpty {
+                append(.notice(String(localized: "\(ListFormatter.localizedString(byJoining: added)) joined the room")))
+            }
+            if !removed.isEmpty {
+                append(.notice(String(localized: "\(ListFormatter.localizedString(byJoining: removed)) left the room")))
+            }
+            if added.isEmpty, removed.isEmpty { append(.notice(String(localized: "Members changed"))) }
         case "room.disbanded":
             append(.notice(String(localized: "This room was closed")))
         default:
@@ -243,7 +292,7 @@ public struct RoomState: Equatable, Sendable {
 
     /// The name a member shows: its Bot's sidebar name where it's on this gateway, else the room's.
     public func name(_ memberID: String) -> String {
-        guard let member = member(memberID) else { return memberID }
+        guard let member = anyMember(memberID) else { return memberID }
         if let profile = member.profile, let name = agentNames[profile] { return name }
         return member.displayName ?? Contact.friendlyName(forProfile: member.profile ?? member.handle)
     }
@@ -273,8 +322,12 @@ public struct RoomState: Equatable, Sendable {
         self.members = members
     }
 
-    private mutating func append(_ content: TranscriptItem.Content, at date: Date? = nil) {
-        items.append(TranscriptItem(id: nextID, content: content, date: date ?? eventDate ?? .now))
+    /// Adds an item and returns its ID.
+    @discardableResult
+    private mutating func append(_ content: TranscriptItem.Content, at date: Date? = nil) -> Int {
+        let id = nextID
+        items.append(TranscriptItem(id: id, content: content, date: date ?? eventDate ?? .now))
         nextID += 1
+        return id
     }
 }

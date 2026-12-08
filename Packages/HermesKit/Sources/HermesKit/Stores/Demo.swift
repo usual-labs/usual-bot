@@ -843,21 +843,32 @@
 
         var roomContact: Contact {
             var contact = Contact(room: roomSummary)
-            contact.preview = "Scribe: Here's the teaser for the post"
+            contact.preview = "Forge: The migration ran on staging, so search is ready for Thursday."
             contact.lastActive = ago(30)
             return contact
         }
 
         var room: RoomThread {
             var seq = 0
-            func event(_ kind: String, from actor: JSONValue, _ text: String, minutesAgo: Double) -> JSONValue {
+            func event(
+                _ kind: String, from actor: JSONValue, _ text: String, minutesAgo: Double, id: String? = nil,
+                extra: [String: JSONValue] = [:]
+            ) -> JSONValue {
                 seq += 1
+                var payload: [String: JSONValue] = ["text": .string(text), "thread_id": "main"]
+                payload.merge(extra) { _, new in new }
+                if case .string(let author) = actor["id"], kind == "message.member" {
+                    payload["member_id"] = .string(author)
+                }
                 return [
-                    "room_id": "launch", "seq": .number(Double(seq)), "event_id": .string("demo-\(seq)"),
-                    "kind": .string(kind), "actor": actor, "authority_epoch": 1,
-                    "payload": ["text": .string(text), "thread_id": "main"],
+                    "room_id": "launch", "seq": .number(Double(seq)), "event_id": .string(id ?? "demo-\(seq)"),
+                    "kind": .string(kind), "actor": actor, "authority_epoch": 1, "payload": .object(payload),
                     "created_at": .number(ago(minutesAgo).timeIntervalSince1970),
                 ]
+            }
+            /// A reply to `question`, in its first round unless said.
+            func answering(_ question: String, round: Int = 0) -> [String: JSONValue] {
+                ["discussion_event_id": .string(question), "round_index": .number(Double(round))]
             }
             let you: JSONValue = ["kind": "user", "id": "you"]
             func member(_ id: String) -> JSONValue { ["kind": "member", "id": .string(id)] }
@@ -866,7 +877,21 @@
                     message.role == "user" ? "message.user" : "message.member",
                     from: message.role == "user" ? you : member("atlas"), message.text ?? "", minutesAgo: 60)
             }
-            events.append(event("message.user", from: you, "Launch is Thursday. What's left?", minutesAgo: 42))
+            // Scribe joined once the post was being written; the room says so.
+            seq += 1
+            events.append([
+                "room_id": "launch", "seq": .number(Double(seq)), "event_id": "demo-scribe-joined",
+                "kind": "room.members_changed", "actor": ["kind": "system", "id": "room-control"],
+                "payload": [
+                    "previous_members": .array(["forge", "atlas"].map(RoomMember.seat)),
+                    "members": .array(["forge", "atlas", "scribe"].map(RoomMember.seat)), "expected_revision": 1,
+                ],
+                "created_at": .number(ago(50).timeIntervalSince1970),
+            ])
+            events.append(
+                event(
+                    "message.user", from: you, "Launch is Thursday. What's left?", minutesAgo: 42,
+                    id: "demo-question"))
             // Forge leads: it read the question first and gave it to itself and Atlas.
             seq += 1
             events.append([
@@ -885,24 +910,39 @@
                     Search on Turbopuffer ships behind a flag tomorrow. Staging is waiting on one migration; \
                     the [launch checklist](https://docs.example.com/launch/checklist) has the rest.
                     """,
-                    minutesAgo: 40),
-                event("message.member", from: member("atlas"), DemoWidget.pricingReply, minutesAgo: 38),
-                event("message.user", from: you, "@scribe how's the post?", minutesAgo: 33),
+                    minutesAgo: 40, extra: answering("demo-question")),
+                event(
+                    "message.member", from: member("atlas"), DemoWidget.pricingReply, minutesAgo: 38,
+                    extra: answering("demo-question")),
+                // Sent with a picture and a checklist, which open from the room.
+                event(
+                    "message.user", from: you, "@scribe how's the post? Here's the hero image and the checklist.",
+                    minutesAgo: 33, id: "demo-post",
+                    extra: ["attachments": .array(DemoRoomFiles.sent.map(\.manifest))]),
                 event(
                     "message.member", from: member("scribe"),
                     """
                     The post is ready for a final read. I kept it under 600 words and led with the search demo.
                     MEDIA:\(DemoDocuments.launchPostPath)
                     """,
-                    minutesAgo: 31),
-                event("message.member", from: member("scribe"), DemoMedia.clipReply, minutesAgo: 30),
+                    minutesAgo: 31, extra: answering("demo-post")),
+                event(
+                    "message.member", from: member("scribe"), DemoMedia.clipReply, minutesAgo: 30,
+                    extra: answering("demo-post")),
+                // Forge's answer to the first question came after the talk moved on, so it quotes it.
+                event(
+                    "message.member", from: member("forge"),
+                    "The migration ran on staging, so search is ready for Thursday.", minutesAgo: 29,
+                    extra: answering("demo-question")),
             ]
-            return RoomThread.sample(
+            let room = RoomThread.sample(
                 roomSummary, events: events,
                 settings: RoomSettings(
                     purpose: "Ship the Thursday launch", notes: "Staging first. Pricing stays as it is.",
                     routing: .lead, leadID: "forge"),
                 approvals: [DemoApprovals.roomApproval])
+            room.downloaded = DemoRoomFiles.data
+            return room
         }
 
         private var roomSummary: RoomSummary {
@@ -911,7 +951,7 @@
             }
             return RoomSummary([
                 "room_id": "launch", "name": "Launch crew", "members": .array(members),
-                "updated_at": .number(ago(30).timeIntervalSince1970), "latest_seq": 6,
+                "updated_at": .number(ago(29).timeIntervalSince1970), "latest_seq": 6,
             ])!
         }
     }

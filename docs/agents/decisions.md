@@ -412,7 +412,42 @@ read at Hermes `2bd378ed1b`.
   (`RoomState.useNames`), and a room builds what it shows again from its log when one changes,
   since its notices are text. A Bot's own words keep the `@handle` it wrote: that's what you type to
   reach it.
-- Rooms have no attachments on either dialect: `groups.send` takes text only here.
+- **Files go up first, then the message names them.** `groups.attachment.upload` (Hermes 0.22.7)
+  stores one file and returns its manifest entry; `groups.send`'s payload lists the entries under
+  `attachments`, exactly the five fields (`attachment_id`, `kind`, `name`, `size`, `mime`), or the
+  gateway refuses it. Files come back by message event and attachment ID
+  (`groups.attachment.download`), not by path: members are other profiles, maybe on other machines.
+  Both show only where `groups.capabilities.methods` lists both. The gateway checks the bytes (an
+  `image` must sniff as its MIME, a `pdf` as a PDF, a `text/*` as UTF-8), so `RoomUpload` sniffs
+  the same way and sends anything that doesn't match as `application/octet-stream`. Limits are
+  Hermes's: 8 files, 15 MB each, 25 MB a message, said before anything goes up. Downloads are kept
+  in memory for the run, files you sent from the moment they're sent. Source finding; not run
+  against a gateway. The ⌥Space panel stays text only, as it is for chats.
+- **What a reply answers is inferred.** Hermes logs no reply-to: a member's message carries its
+  `discussion_event_id` and `round_index`. A first-round reply answers the discussion's message; a
+  later round answers the newest reply of the round before that @mentioned the member (what put it
+  in the round), else the discussion's message (`RoomReplies`). The quote shows only when something
+  other than another answer to the same message came between, so a run of replies to your question
+  carries none. The jump reuses search's (`ConversationScroll`'s `jump`).
+- **A member's colour is its Bot's avatar colour,** made readable on each pane (darkened for light,
+  lightened for dark; `MemberColor`), so the name over a reply, the quote and the member list match
+  the face beside it. Two Bots can share a colour (the palette has six); the name still tells them
+  apart.
+- **Members change only through `groups.members.update`** (Hermes `main` after 0.23.6), offered
+  only where `groups.capabilities.methods` lists it. Hermes takes it only while the room is idle and
+  at the `expected_revision` read from `groups.state`, so Change Members is off while anything runs
+  or waits, and says why. The rows sent are the ones `groups.state` listed, cut to the fields the
+  gateway takes back: a member on another gateway has a peer target this app can't make, and stays.
+  A Bot coming back reuses its old member ID and handle, from the log's `room.members_changed`
+  `previous_members`, which also name the Bots that left on their old messages. The lead can't be
+  removed in the sheet: Hermes refuses it, and the official app asks to change the lead first.
+- **`groups.changed` replaces polling where the room says it's pushed** (`change_events` in
+  `groups.state`, Hermes 0.23.3). A forwarding backend strips that key, because the owner's pushes
+  don't reach its clients, so its rooms keep the 2 s poll. With it, the event syncs the rooms it
+  names (all at work or on screen when it names none), the open room polls every 30 s as a
+  backstop, and the roster stops reading fast for those rooms. A sync asked for while one runs
+  reads once more when it ends, so a change told mid-read isn't missed. Source finding; not run
+  against a gateway.
 - **No live activity in rooms.** Members run on hidden sessions, so no tool or helper events reach a
   client; rooms keep "X is replying…" from `driver_status.member_activity`.
 - **On the dashboard, Dismiss is `groups.stop`.** `groups.discard` isn't on its method table, and a
@@ -1438,8 +1473,9 @@ read at Hermes `2bd378ed1b`.
   reconnects at once; a move while online probes the socket, which may have died with the old
   route. Backoff is jittered (0.5–1×), so many devices don't retry in step.
 - **The roster is read every 30 s,** and every 5 s while a room is on screen or at work, or during a
-  notification's check-in: rooms learn of new messages only from it. `sessions.changed` and coming
-  back to the app bring the next read forward, never closer than 5 s to the last.
+  notification's check-in, where the gateway doesn't push `groups.changed`: those rooms learn of new
+  messages only from it. `sessions.changed`, a `groups.changed` naming a room not listed yet, and
+  coming back to the app bring the next read forward, never closer than 5 s to the last.
 - **Messages written offline wait in the chat: the outbox** (`ChatThread+Outbox.swift`). A Bot's
   message box takes messages while the link is down or the chat is reconnecting (`canHold`: not
   attached, nothing wrong with the chat). They're entries in the same `queue` as the gateway's

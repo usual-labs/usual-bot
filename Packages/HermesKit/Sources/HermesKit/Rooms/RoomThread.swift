@@ -5,9 +5,10 @@ import os
 
 /// One room: its transcript, who is answering, the approvals its agents wait on, and sending.
 ///
-/// Rooms push nothing, so the room is read by polling: `sync()` reads the log after the last
-/// event it has, then the room's status. The room view calls it every 2 s while it's on screen,
-/// and the app calls it when the room list shows new events.
+/// `sync()` reads the log after the last event it has, then the room's status. A gateway that
+/// says a room moved (`groups.changed`, Hermes 0.23.3) has the app call it then, and the room view
+/// polls only as a backstop (`pollInterval`); an older one is polled every 2 s while the room is on
+/// screen, and when the room list shows new events.
 @MainActor
 @Observable
 public final class RoomThread {
@@ -19,7 +20,7 @@ public final class RoomThread {
 
     public let roomID: String
     public private(set) var name: String
-    public private(set) var state: RoomState
+    public internal(set) var state: RoomState
     public private(set) var phase: Phase = .loading
     /// Members answering right now, when the gateway names them (Hermes 0.22.4 and later).
     public private(set) var working: Set<String> = []
@@ -48,7 +49,7 @@ public final class RoomThread {
     /// Members with a turn running or queued at the last read.
     private var lastLive: Set<String> = []
     /// Your messages sent but not yet back in the log.
-    public private(set) var pending: [PendingMessage] = []
+    public internal(set) var pending: [PendingMessage] = []
     /// A message that didn't send, for the message box to take back so its text isn't lost.
     public var unsent: String?
     /// Member replies since you last had the room on screen.
@@ -59,6 +60,23 @@ public final class RoomThread {
         /// The demo: approvals answer with no gateway to tell.
         var answersLocally = false
     #endif
+    /// The room calls the gateway takes (`groups.capabilities`'s `methods`); empty where it
+    /// didn't say, which offers none of the calls that need it.
+    public internal(set) var methods: Set<String> = []
+    /// The gateway says when this room moves (`groups.state`'s `change_events`), so polling is
+    /// only a backstop.
+    public private(set) var pushesChanges = false
+    /// The room's revision at the last read, which a change of members must name.
+    @ObservationIgnored var revision: Int?
+    /// The members as `groups.state` sent them, to send back unchanged in a change of members:
+    /// a member on another gateway has a target this app can't make.
+    @ObservationIgnored var rosterRows: [JSONValue] = []
+    /// Files read from the gateway this run, by attachment ID.
+    @ObservationIgnored var downloaded: [String: Data] = [:]
+    /// A demo room: changes apply here, with no gateway.
+    var isSample = false
+    /// A change arrived while a sync ran: read again when it ends.
+    @ObservationIgnored private var syncAgain = false
 
     var isVisible = false {
         didSet {
@@ -99,6 +117,8 @@ public final class RoomThread {
         public let text: String
         /// The log event ID the gateway gives it: `user:` + SHA-256 of the client's event ID.
         let eventID: String
+        /// The names of files going with it.
+        public var files: [String] = []
     }
 
     func addNotice(_ text: String) { state.addNotice(text) }
@@ -146,11 +166,27 @@ public final class RoomThread {
 
     // MARK: - Reading
 
-    /// Reads new events and the room's status. Safe to call often; overlapping calls are skipped.
+    /// Reads new events and the room's status. Safe to call often: a call while one runs makes that
+    /// one read once more as it ends, so a change told meanwhile isn't missed.
     public func sync() async {
-        guard !syncing, let channel = channel() else { return }
+        guard let channel = channel() else { return }
+        // A change told while reading may have missed this read: read once more after it.
+        guard !syncing else {
+            syncAgain = true
+            return
+        }
         syncing = true
         defer { syncing = false }
+        repeat {
+            syncAgain = false
+            await read(on: channel)
+        } while syncAgain
+    }
+
+    /// How long the room view waits between reads while the room is on screen.
+    public var pollInterval: Duration { pushesChanges ? .seconds(30) : .seconds(2) }
+
+    private func read(on channel: JSONRPCChannel) async {
         do {
             var hasMore = true
             var newReplies = 0
@@ -235,7 +271,11 @@ public final class RoomThread {
         if let room = result["room"], case .array(let raw) = room["members"] {
             let members = raw.compactMap(RoomMember.init)
             if !members.isEmpty, members != state.members { state.replaceMembers(members) }
+            if raw != rosterRows { rosterRows = raw }
         }
+        revision = result["room"]?["revision"]?.intValue
+        let pushes = result["change_events"]?.boolValue == true
+        if pushes != pushesChanges { pushesChanges = pushes }
         readSettings(result)
         // The gateway leaves the status out when its room service isn't running.
         guard let status = result["driver_status"] else {
@@ -300,7 +340,7 @@ public final class RoomThread {
 
     // MARK: - Your actions
 
-    public var canSend: Bool { phase == .ready && driverRunning && channel() != nil }
+    public var canSend: Bool { phase == .ready && driverRunning && (channel() != nil || isSample) }
 
     /// Sends a message to the room. Without @mentions every member answers; with them, only
     /// those named.
@@ -318,6 +358,10 @@ public final class RoomThread {
     /// into the message box, and the room says why.
     private func startSending(_ text: String) -> Task<Bool, Never>? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isSample, !text.isEmpty {
+            postSample(text, files: [])
+            return Task { true }
+        }
         guard canSend, !text.isEmpty, let channel = channel() else { return nil }
         let clientID = UUID().uuidString.lowercased()
         let message = PendingMessage(id: clientID, text: text, eventID: Self.userEventID(clientID))
@@ -505,6 +549,8 @@ public final class RoomThread {
             room.retries = retries.keys.sorted()
             room.retryMembers = retries.compactMapValues { $0 }
             room.phase = .ready
+            room.isSample = true
+            room.methods = RoomThread.sampleMethods
             return room
         }
     #endif

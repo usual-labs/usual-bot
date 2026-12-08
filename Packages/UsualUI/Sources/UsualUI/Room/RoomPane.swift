@@ -30,6 +30,8 @@ struct RoomPane: View {
     @State private var jumpedTo: MessageJump?
     /// Find, pins and the other ways through this room.
     @State private var finder = ChatFinder()
+    /// Files waiting to go with the next message, where the gateway takes them.
+    @State private var attachments: [Attachment] = []
     @Environment(\.drafts) private var drafts
     @Environment(\.roomEditing) private var roomEditing
     @Environment(\.linkStatus) private var linkStatus
@@ -71,6 +73,7 @@ struct RoomPane: View {
                                 text: Binding(get: { drafts?[contact.id] ?? "" }, set: { drafts?[contact.id] = $0 }),
                                 placeholder: placeholder, isRunning: !room.working.isEmpty, canSend: room.canSend,
                                 stopLabel: String(localized: "Stop everyone in \(contact.name)"), mentions: mentions,
+                                attaching: attaching,
                                 quotes: Binding(get: { quotes }, set: { quotes = $0 }), commands: roomSkills,
                                 unsent: Binding(get: { room.unsent }, set: { room.unsent = $0 }),
                                 approvalKeys: approvalKeys, send: room.send, stop: room.stop
@@ -89,7 +92,10 @@ struct RoomPane: View {
             .onChange(of: room.working.isEmpty) { _, idle in
                 if idle { Task { await planLimits?.refresh(members) } }
             }
-            .onChange(of: room.roomID) { showsInfo = false }
+            .onChange(of: room.roomID) {
+                showsInfo = false
+                attachments = []
+            }
             // Inside the side panel's row: outside, the name drops below the window buttons' line.
             .paneChrome()
             .fileViewer(
@@ -117,11 +123,12 @@ struct RoomPane: View {
                     panel
                 }
             #endif
-            // Rooms push nothing: read new events while the room is on screen.
+            // Read new events while the room is on screen: often where the gateway doesn't say when
+            // the room moves, and now and then as a backstop where it does (`groups.changed`).
             .task(id: room.roomID) {
                 while !Task.isCancelled {
                     await room.sync()
-                    try? await Task.sleep(for: .seconds(2))
+                    try? await Task.sleep(for: room.pollInterval)
                 }
             }
     }
@@ -130,7 +137,9 @@ struct RoomPane: View {
     static let panelWidth: CGFloat = 300
 
     private var panel: some View {
-        RoomPanel(room: contact, members: members, thread: room, planLimits: planLimits, hidden: hidden)
+        RoomPanel(
+            room: contact, members: members, thread: room, planLimits: planLimits, hidden: hidden,
+            everyone: agents.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
     }
 
     @ViewBuilder private var content: some View {
@@ -189,18 +198,40 @@ struct RoomPane: View {
                 Group {
                     if item.id == newLineID { NewMessagesLine() }
                     if let date = dates[item.id] { DateLabel(text: date) }
-                    ItemView(item: item, agentName: contact.name, author: item.memberID.flatMap(author))
-                        .equatable()
-                        .transition(.settle)
-                        .accessibilityElement(children: .contain)
+                    if let quote = room.state.replyTo(item.id) { replyQuote(quote, in: item.id) }
+                    if let files = room.state.files[item.id] {
+                        RoomFilesRow(files: files, room: room, isMine: item.isYours)
+                            .padding(.leading, item.isYours ? 0 : Self.memberInset)
+                    }
+                    // Files alone have no words to show.
+                    if item.content != .user("") {
+                        ItemView(item: item, agentName: contact.name, author: item.memberID.flatMap(author))
+                            .equatable()
+                            .transition(.settle)
+                            .accessibilityElement(children: .contain)
+                    }
                 }
                 .row(of: item.id)
             }
             ForEach(room.pending) { message in
-                UserBubble(text: message.text)
-                    .opacity(0.6)
-                    .accessibilityLabel(Text("Sending: \(message.text)"))
-                    .transition(.rise)
+                VStack(alignment: .trailing, spacing: 6) {
+                    if !message.files.isEmpty {
+                        Label(
+                            message.files.count == 1
+                                ? String(localized: "Sending \(message.files[0])…")
+                                : String(localized: "Sending \(message.files.count) files…"),
+                            systemImage: "paperclip"
+                        )
+                        .scaledFont(size: 12.5)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    if !message.text.isEmpty { UserBubble(text: message.text) }
+                }
+                .opacity(0.6)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text("Sending: \(message.text)"))
+                .transition(.rise)
             }
             ForEach(room.working.sorted(), id: \.self) { memberID in
                 if let author = author(memberID) {
@@ -266,6 +297,30 @@ struct RoomPane: View {
         room.retries.isEmpty && room.approvals.isEmpty && !room.isBusy && room.pending.isEmpty ? room.pause : nil
     }
 
+    /// How far a member's words sit in from its avatar's edge (`ItemView`).
+    private static let memberInset: CGFloat = 38
+
+    /// Over a reply, what it answers; clicking it shows that message, with the way back to the reply.
+    private func replyQuote(_ quote: RoomReplyTo, in reply: Int) -> some View {
+        let writer = quote.memberID.flatMap(author)
+        return RoomReplyQuote(
+            author: writer?.name ?? quote.memberID.map(room.state.name) ?? String(localized: "You"),
+            text: quote.text, color: writer.map { MemberColor.color(for: $0.contact) } ?? Theme.secondaryInk
+        ) {
+            finder.follow(original: quote.itemID, from: reply)
+        }
+        .padding(.leading, Self.memberInset)
+    }
+
+    /// Files go with a message where the gateway takes them (Hermes 0.22.7 and later).
+    private var attaching: AttachmentSending? {
+        guard room.takesFiles else { return nil }
+        return AttachmentSending(
+            attachments: $attachments, canSend: room.canSend,
+            isUploading: room.pending.contains { !$0.files.isEmpty },
+            send: { await room.send($0, files: $1) })
+    }
+
     private func replyingRow(_ text: String, @ViewBuilder avatar: () -> some View) -> some View {
         HStack(spacing: 8) {
             avatar()
@@ -276,7 +331,8 @@ struct RoomPane: View {
 
     /// A member's name and avatar: the agent's own from the sidebar when it's on this gateway.
     private func author(_ memberID: String) -> MemberAuthor? {
-        guard let member = room.state.member(memberID) else { return nil }
+        // A Bot that has left still wrote its messages.
+        guard let member = room.state.anyMember(memberID) else { return nil }
         if let profile = member.profile, let agent = agents[profile] {
             var settled = agent
             settled.activity = .idle

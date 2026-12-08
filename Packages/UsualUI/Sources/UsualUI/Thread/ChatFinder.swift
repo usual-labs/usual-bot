@@ -168,6 +168,12 @@ import SwiftUI
         go(to: original)
     }
 
+    /// Follows a room reply's quote to the message it answers (`RoomReplies`), and offers the way back.
+    func follow(original: Int, from reply: Int) {
+        back = reply
+        go(to: original)
+    }
+
     /// Back to the message a quote was followed from.
     func goBack() {
         guard let back else { return }

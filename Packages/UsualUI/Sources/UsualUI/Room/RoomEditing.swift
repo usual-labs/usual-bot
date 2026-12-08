@@ -11,6 +11,8 @@ struct RoomEditing: Equatable {
     let delete: (Contact) async throws -> Void
     /// Saves who answers in a room, its purpose and its notes.
     var saveSettings: (Contact, RoomSettings) async throws -> Void = { _, _ in }
+    /// Seats these Bots of this gateway in a room, where the gateway can (`RoomThread.editsMembers`).
+    var updateMembers: (Contact, [Contact]) async throws -> Void = { _, _ in }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.unavailable == rhs.unavailable }
 }

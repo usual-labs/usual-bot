@@ -90,6 +90,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 newRoomRouting: { await model.newRoomRouting() },
                 roomsUnavailable: model.roomEditingUnavailable,
                 saveRoomSettings: { try await model.saveRoomSettings($0, $1) },
+                updateRoomMembers: { try await model.updateRoomMembers($0, to: $1) },
                 renameRoom: { try await model.renameRoom($0, to: $1) },
                 deleteRoom: { try await model.deleteRoom($0) },
                 botEditing: BotEditing(model),
@@ -314,6 +315,7 @@ struct ContactsSplitView<Footer: View>: View {
     /// Why rooms can't be changed right now, such as being offline.
     var roomsUnavailable: String?
     var saveRoomSettings: (Contact, RoomSettings) async throws -> Void = { _, _ in }
+    var updateRoomMembers: (Contact, [Contact]) async throws -> Void = { _, _ in }
     /// `nil` hides renaming and deleting rooms.
     var renameRoom: ((Contact, String) async throws -> Void)?
     var deleteRoom: ((Contact) async throws -> Void)?
@@ -470,7 +472,7 @@ struct ContactsSplitView<Footer: View>: View {
                 let gone = leave(contact)
                 try await deleteRoom(contact)
                 gone()
-            }, saveSettings: saveRoomSettings)
+            }, saveSettings: saveRoomSettings, updateMembers: updateRoomMembers)
     }
 
     /// Hiding or deleting the open Bot, or deleting the open room, closes its chat: on the Mac the

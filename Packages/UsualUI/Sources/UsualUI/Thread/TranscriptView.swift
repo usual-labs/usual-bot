@@ -455,9 +455,10 @@ struct ItemView: View, Equatable {
                         AgentAvatar(contact: author.contact, size: 28)
                     }
                     VStack(alignment: .leading, spacing: 4) {
+                        // Each Bot's own colour, as in the room's member list (`MemberColor`).
                         Text(author?.name ?? id)
                             .scaledFont(size: 12.5, weight: .semibold)
-                            .foregroundStyle(Theme.secondaryInk)
+                            .foregroundStyle(author.map { MemberColor.color(for: $0.contact) } ?? Theme.secondaryInk)
                         AgentBubble(found: found) {
                             MarkdownView(text)
                                 // Files a member names live in its own profile.

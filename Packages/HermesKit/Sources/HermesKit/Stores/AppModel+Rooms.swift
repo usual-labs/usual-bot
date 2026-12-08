@@ -10,9 +10,12 @@ extension AppModel {
             case .array(let rows) = result["rooms"], edits == roomEdits
         else { return nil }
         let summaries = rows.compactMap(RoomSummary.init)
+        let methods: Set<String> = summaries.isEmpty ? [] : await readRoomMethods(on: channel)
+        guard edits == roomEdits else { return nil }
         var listed: [Contact.ID: RoomThread] = [:]
         for summary in summaries {
             let room = roomThread(for: summary)
+            if room.methods != methods { room.methods = methods }
             listed[RoomSummary.contactID(summary.id)] = room
             // A room asking for approval writes no event, so one at work is read until it's done.
             if summary.latestSeq > room.cursor || room.phase != .ready || room.activity != .idle {
@@ -23,6 +26,64 @@ extension AppModel {
         for room in contacts where room.kind != .agent && listed[room.id] == nil { drafts.forget(room.id) }
         rooms = listed
         return summaries.map(Contact.init(room:))
+    }
+
+    /// The room calls the gateway takes, read once per link. A gateway that doesn't answer, or
+    /// lists none, gets none of the calls that need it: files and changing members stay hidden.
+    private func readRoomMethods(on channel: JSONRPCChannel) async -> Set<String> {
+        let link = ObjectIdentifier(channel)
+        if let known = roomMethods, known.link == link { return known.methods }
+        do {
+            let result = try await channel.call("groups.capabilities", params: [:])
+            var methods: Set<String> = []
+            if case .array(let listed) = result["methods"] { methods = Set(listed.compactMap(\.stringValue)) }
+            roomMethods = (link, methods)
+            return methods
+        } catch GatewayError.rpc(_, _) {
+            // A gateway without the call says so for good; anything else is asked again next time.
+            roomMethods = (link, [])
+            return []
+        } catch {
+            return []
+        }
+    }
+
+    /// `groups.changed`: rooms moved on the gateway. The rooms it names read again now; one it names
+    /// that isn't listed yet, or a change it doesn't place (no `room_ids`), brings the room list's
+    /// read forward too.
+    func roomsChanged(_ payload: JSONValue) {
+        guard case .array(let named) = payload["room_ids"] else {
+            for (id, room) in rooms where isShown(id) || room.activity != .idle { Task { await room.sync() } }
+            readRosterSoon()
+            return
+        }
+        var unknown = false
+        for roomID in named.compactMap(\.stringValue) {
+            if let room = rooms[RoomSummary.contactID(roomID)] {
+                Task { await room.sync() }
+            } else {
+                unknown = true
+            }
+        }
+        if unknown { readRosterSoon() }
+    }
+
+    /// Changes which of this gateway's Bots are in a room. The room keeps its messages.
+    public func updateRoomMembers(_ contact: Contact, to agents: [Contact]) async throws {
+        guard let room = rooms[contact.id] else { return }
+        let profiles = agents.map { $0.details?.profile ?? $0.id }
+        guard profiles != room.memberProfiles else { return }
+        if isDemo {
+            room.updateSampleMembers(to: profiles)
+        } else {
+            guard let channel else { throw GatewayError.disconnected }
+            try await room.updateMembers(to: profiles, on: channel)
+        }
+        roomEdits += 1
+        if let index = contacts.firstIndex(where: { $0.id == contact.id }) {
+            contacts[index].kind = .room(memberIDs: room.memberProfiles)
+        }
+        nameRoomMembers()
     }
 
     /// Gives every room the sidebar's names for its Bots, hidden ones included, so a member reads
@@ -47,6 +108,7 @@ extension AppModel {
 
     private func makeRoom(_ summary: RoomSummary, id: Contact.ID) -> RoomThread {
         let room = RoomThread(summary: summary, channel: { [weak self] in self?.channel })
+        room.methods = roomMethods?.methods ?? []
         wireAlerts(of: room, id: id)
         return room
     }

@@ -477,7 +477,7 @@ private struct QuickAnswer: View {
     }
 
     private func author(in room: RoomThread, _ memberID: String) -> MemberAuthor? {
-        guard let member = room.state.member(memberID) else { return nil }
+        guard let member = room.state.anyMember(memberID) else { return nil }
         if let profile = member.profile, var agent = agents[profile] {
             agent.activity = .idle
             return MemberAuthor(name: agent.name, contact: agent)

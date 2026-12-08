@@ -67,8 +67,11 @@ session, sends with `prompt.submit`, and applies streamed events (`message.*`, `
 side questions (`prompt.btw`), background tasks (`prompt.background`), usage and compression, and
 recovery: after a short drop it replays missed events with `session.events.since`.
 
-**Rooms** (`Rooms/`). Rooms don't push events, so `RoomThread` polls `groups.state` and
-`groups.log` every 2 seconds while a room is on screen.
+**Rooms** (`Rooms/`). `RoomThread` reads `groups.log` after the last event it has, then
+`groups.state`. Where the room's state says the gateway pushes `groups.changed` (`change_events`),
+that event starts the read and the open room polls only every 30 seconds as a backstop; otherwise it
+polls every 2 seconds while on screen. Files go up with `groups.attachment.upload` and come back with
+`groups.attachment.download`, both only where `groups.capabilities` lists them.
 
 **Routines, skills and media.** Routines and skills come from REST routes (`/api/cron/jobs`,
 `/api/cron/blueprints` for templates, `/api/skills`), and images in replies through the gateway's file routes (`MediaStore`).

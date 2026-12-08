@@ -69,7 +69,11 @@
   - **Rooms, what's left:** the demo can't show a paused discussion (no gateway to pause one), so
     the Continue card is seen only with a temporary change to the demo's events. A room's routine
     target (`deliver: room:<id>@<profile>`) isn't shown, and a routine's post reads as yours.
-    `auto` routing shows nothing while the gateway picks.
+    `auto` routing shows nothing while the gateway picks. A Bot-to-Bot exchange in a room can't
+    be opened as its own read-only view. The ⌥Space panel sends rooms text only, and shows no
+    reply quotes or files. A room picture that didn't load (offline) shows by name until the room
+    is opened again: thumbnails aren't retried on reconnect. Members on other gateways can't be
+    added in Change Members, only kept.
 
 Child-local ideas stay in their package KBs.
 

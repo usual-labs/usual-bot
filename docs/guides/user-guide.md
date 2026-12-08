@@ -732,11 +732,19 @@ like "Forge, Atlas & Scribe".
 - Room Settings also holds the room's **purpose**, one line on what it's for, and its **notes**,
   facts every Bot should keep in mind. Each Bot gets both with every message, starting with the
   next one. The panel shows them.
-- Each reply shows who wrote it. Bots can hand work to each other, shown as small lines in the
-  conversation.
+- Each reply shows who wrote it, its name in that Bot's own colour, the one its picture has; the
+  room's panel lists the members in the same colours. Bots can hand work to each other, shown as
+  small lines in the conversation.
+- When a reply answers a message further up, because others were said in between, a small line
+  above it quotes the start of that message. Click it (tap it on iPhone) to go to it.
 - Type `/` for the members' skills. ⌘I (or the room's name) shows its members and the model each
   answers with; on iPhone, so does flicking the room to the left. Click a member there (tap it on
   iPhone) to open its own chat.
+- **Change Members…** in the room's panel adds or removes Bots, two to six as when you made it.
+  The room keeps its messages and files, and a line says who joined or left; a Bot that joins
+  reads the recent conversation when it first answers. It works while nothing runs or waits in
+  the room, and the lead stays until you choose another in Room Settings. It needs a Hermes newer
+  than 0.23.6 on the gateway; on an older one the button isn't there.
 - To rename or delete a room, use **Rename Room…** or **Delete Room…** at the bottom of its panel,
   or right-click it in the sidebar (touch and hold on iPhone). Deleting stops any Bot still
   answering and removes the room and its messages for good; the Bots and their own chats stay. On
@@ -752,9 +760,17 @@ like "Forge, Atlas & Scribe".
   rounds again (as many times as Hermes allows for one message), and **Leave It**, which hides the card. Nothing
   went wrong and nothing waits on you; sending a new message moves on as well.
 
-Rooms are text only: you can't attach files or pictures in a room. A room's links, and the files its
-Bots name in their replies, are in the Library. Rooms can't be exported: Hermes keeps a room as a
-log, not a chat it can render.
+- **Files.** Attach files and pictures as in a chat: the paperclip, paste or drop them. Up to 8
+  go with a message, each up to 15 MB and 25 MB in all. Every Bot in the room gets them. Pictures
+  show in the conversation; click one, or a file, to open it, share it or save it on the Mac. This
+  needs Hermes 0.22.7 or later on the gateway; on an older one rooms are text only. The ⌥Space
+  panel sends text only.
+
+On a gateway with Hermes 0.23.3 or later a room updates as soon as something happens in it. On an
+older one the app checks for news every few seconds while you have the room open.
+
+A room's links, and the files its Bots name in their replies, are in the Library. Rooms can't be
+exported: Hermes keeps a room as a log, not a chat it can render.
 
 ## A Bot's profile: routines, skills, apps, vault and machine
 

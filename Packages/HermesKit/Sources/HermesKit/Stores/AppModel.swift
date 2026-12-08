@@ -148,6 +148,9 @@ public final class AppModel {
     @ObservationIgnored var rooms: [Contact.ID: RoomThread] = [:] {
         didSet { nameRoomMembers() }
     }
+    /// The room calls the gateway takes (`groups.capabilities`), read once per link: an update
+    /// restarts the gateway, and so the link.
+    @ObservationIgnored var roomMethods: (link: ObjectIdentifier, methods: Set<String>)?
     /// Agents' computers, once a chat asked about one.
     @ObservationIgnored var screens: [Contact.ID: BotScreen] = [:]
     /// Agents' browsers (`usual-bot` plugin), once a chat asked about one.
@@ -808,6 +811,10 @@ public final class AppModel {
             // Jobs changed somewhere on the gateway: reload the lists that are loaded.
             for list in routineLists.values where list.phase == .ready { Task { await list.refresh() } }
             runningRoutines.read()
+            return
+        }
+        if event.type == "groups.changed" {
+            roomsChanged(event.payload)
             return
         }
         if event.type == "sessions.changed" {
