@@ -406,8 +406,9 @@ read at Hermes `2bd378ed1b`.
   chat shows. Messages held on the device (the outbox, held queue items) go to the new chat.
 - **Earlier chats are kept on the device** (`Drafts`, per gateway), because Hermes leaves a retired
   chat untitled and lists it only as an ordinary archived session. Other devices learn of a start-over
-  from `session.updated` with `archived` on the attached chat and list it then; one offline past the
-  replay window doesn't. They read read-only through `/api/sessions/{id}/messages` (newest 500). Not
+  from `session.updated` with `archived` on the attached chat and list it then; one that wasn't
+  connected finds out at its first roster read (`checkRetiredChats`). The share sheet opens a Bot's
+  chat by title, never by a stored ID that may have been retired. They read read-only through `/api/sessions/{id}/messages` (newest 500). Not
   resumable: making one the Bot Chat again would need renaming it to "Bot Chat", which Hermes refuses
   while another chat holds the name.
 - **What's keyed by the chat:** pins go (they point into the earlier transcript); the draft, quotes,

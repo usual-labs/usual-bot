@@ -29,7 +29,7 @@ struct FreshChatTests {
         #expect(thread.offersNewChat)
         #expect(thread.newChatUnavailable(agentName: "Forge") == nil)
 
-        try await thread.startNewChat()
+        try await thread.startNewChat(agentName: "Forge")
 
         #expect(retired == ["old-chat"])
         #expect(kept.map(\.id) == ["old-chat"])
@@ -45,7 +45,7 @@ struct FreshChatTests {
     @Test func aGatewayThatRefusesLeavesTheChatAsItWas() async {
         let thread = openChat()
         thread.retireChat = { _ in throw FreshChatError.unsupported }
-        await #expect(throws: FreshChatError.unsupported) { try await thread.startNewChat() }
+        await #expect(throws: FreshChatError.unsupported) { try await thread.startNewChat(agentName: "Forge") }
         #expect(thread.state.items.count == 2)
         #expect(thread.earlierChats.isEmpty)
         #expect(thread.isAttached)
@@ -65,6 +65,24 @@ struct FreshChatTests {
                 id: "q", sessionID: "sample",
                 questions: [.init(id: "a", text: "Which?", choices: ["A", "B"], allowsMultiple: false)]))
         #expect(waiting.newChatUnavailable(agentName: "Forge") != nil)
+    }
+
+    @Test func aBotBusyByThenSaysWhyInsteadOfDoingNothing() async {
+        let thread = openChat()
+        var retired: [String] = []
+        thread.retireChat = { retired.append($0) }
+        thread.state.sendLocally("One more thing")
+        await #expect(throws: FreshChatError.self) { try await thread.startNewChat(agentName: "Forge") }
+        #expect(retired.isEmpty)
+    }
+
+    @Test func aMessageWrittenWhileItStartsOverWaitsForTheNewChat() async throws {
+        let thread = openChat()
+        var during: (canSend: Bool, canHold: Bool)?
+        thread.retireChat = { _ in during = (thread.canSend, thread.canHold) }
+        try await thread.startNewChat(agentName: "Forge")
+        #expect(during?.canSend == false)
+        #expect(during?.canHold == true)
     }
 
     @Test func theDashboardDoesntOfferIt() {

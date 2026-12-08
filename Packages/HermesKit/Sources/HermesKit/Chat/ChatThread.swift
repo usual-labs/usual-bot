@@ -220,6 +220,9 @@ public final class ChatThread {
     public internal(set) var earlierChats: [EarlierChat] = []
     /// `startNewChat()` is on its way to the gateway.
     public internal(set) var isStartingNewChat = false
+    /// The stored chat and the roster's chat last compared (`AppModel.checkRetiredChats`), so a
+    /// mismatch is looked up once.
+    @ObservationIgnored var retiredCheck: String?
     /// Set by the app: retires the stored chat on the gateway, so the next open makes a new one.
     @ObservationIgnored var retireChat: ((_ storedID: String) async throws -> Void)?
     /// Set by the app: the chat started over, here or on another device; it keeps `earlier` and
@@ -270,6 +273,9 @@ public final class ChatThread {
     public private(set) var newLine: NewLine?
 
     private var openTask: Task<Void, Never>?
+    /// Which open `openTask` is: one that started over mid-open starts another, which the first
+    /// mustn't clear when it ends.
+    @ObservationIgnored private var openToken = 0
     /// The next try after an open timed out (`openFailed`).
     @ObservationIgnored private var openRetry: Task<Void, Never>?
     @ObservationIgnored private var openFailures = 0
@@ -363,10 +369,14 @@ public final class ChatThread {
         let point = dialect == .canonical && phase == .ready ? rejoinPoint : nil
         let traced = Trace.begin(
             "chat.open", "chat=\(Trace.tag(contactID)) known=\(knownID != nil) catch_up=\(point != nil)")
+        openToken += 1
+        let token = openToken
         openTask = Task {
             defer {
-                openTask = nil
-                openEnded?()
+                if openToken == token {
+                    openTask = nil
+                    openEnded?()
+                }
             }
             await released?.value
             released = nil
@@ -438,9 +448,12 @@ public final class ChatThread {
         // Replayed all at once, missed events would time the running reply wrong.
         state.beginReplay(missed: !missed.isEmpty)
         for event in missed + (earlyEvents?(opened.sessionID) ?? []) where (event.seq ?? 0) > lastSeq {
+            // The chat started over in what was missed: the rest belongs to the retired session.
+            guard sessionID == opened.sessionID else { break }
             apply(event)
         }
         state.endReplay()
+        guard sessionID == opened.sessionID else { return }
         if isVisible { markViewed() }
         // The replay should have ended a reply that ended while away. If the chat still thinks it
         // runs, its copy is wrong somewhere, or the end is among the frames still on their way
@@ -535,9 +548,13 @@ public final class ChatThread {
         let early = earlyEvents?(opened.sessionID) ?? []
         if let since = opened.lastSequence {
             state.beginReplay(missed: false)
-            for event in early where (event.seq ?? 0) > since { apply(event) }
+            for event in early where (event.seq ?? 0) > since {
+                guard sessionID == opened.sessionID else { break }
+                apply(event)
+            }
             state.endReplay()
         }
+        guard sessionID == opened.sessionID else { return }
         recoverMissed(rejoined: rejoined)
         checkProcesses()
         checkHelpers()
@@ -784,7 +801,8 @@ public final class ChatThread {
 
     // MARK: - Your actions
 
-    public var canSend: Bool { phase == .ready && sessionID != nil }
+    /// Not while the chat starts over: a message then would go into the session being retired.
+    public var canSend: Bool { phase == .ready && sessionID != nil && !isStartingNewChat }
 
     /// Sends a message. While the agent works, the message steers the running turn instead.
     public func send(_ text: String) {

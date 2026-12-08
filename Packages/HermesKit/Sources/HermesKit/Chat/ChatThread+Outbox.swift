@@ -34,9 +34,9 @@ public enum OutboxStatus: Equatable, Sendable {
 /// survive quitting. Commands and files don't wait: a command does its work when you send it, and
 /// files go up to the gateway before the message, so both stay in the box.
 extension ChatThread {
-    /// Nothing can go now, but nothing's wrong with the chat: it's opening or reconnecting, and a
-    /// message can wait for it.
-    public var canHold: Bool { !canSend && isCatchingUp }
+    /// Nothing can go now, but nothing's wrong with the chat: it's opening, reconnecting or starting
+    /// over, and a message can wait for it (for the new chat, in the last case).
+    public var canHold: Bool { !canSend && (isCatchingUp || isStartingNewChat) }
 
     /// The messages waiting to send, in the order they'll go.
     public var outbox: [QueuedMessage] { queue.filter { $0.outbox != nil } }

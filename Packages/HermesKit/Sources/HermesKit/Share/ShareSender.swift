@@ -151,7 +151,9 @@ public struct ShareSender: Sendable {
     ) async -> Outcome {
         let profile = contact.details?.profile ?? contact.id
         let opening = Task {
-            try await BotChat.open(profile: profile, knownID: contact.chatID, dialect: .canonical, on: channel)
+            // By title, not the ID the app last saw: the chat may have started over since, and that
+            // ID would resume the archived one.
+            try await BotChat.open(profile: profile, knownID: nil, dialect: .canonical, on: channel)
         }
         guard case .success(let chat)? = await Self.result(of: opening, within: openTimeout) else {
             opening.cancel()

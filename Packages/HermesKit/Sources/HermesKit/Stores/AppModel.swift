@@ -1050,6 +1050,7 @@ public final class AppModel {
         let agents = all.filter { !hidden.contains($0.id) }
         contacts = agents + (await refreshRooms(on: channel) ?? contacts.filter { $0.kind != .agent })
         sections.reconcile(contacts)
+        checkRetiredChats()
         rosterReads += 1
         lastRosterRead = .now
         settlePauses()

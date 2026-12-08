@@ -33,8 +33,11 @@ extension ChatThread {
 
     /// Retires this chat on the gateway and opens the Bot's new one. The Bot no longer sees what
     /// was said; this device keeps the old chat in `earlierChats`, readable from the profile.
-    public func startNewChat() async throws {
-        guard offersNewChat, newChatUnavailable(agentName: "") == nil, let retireChat else { return }
+    /// Throws `FreshChatError.unavailable` with the reason when it can't start now, as when the
+    /// Bot got busy between asking and confirming.
+    public func startNewChat(agentName: String) async throws {
+        guard offersNewChat, let retireChat else { throw FreshChatError.unsupported }
+        if let reason = newChatUnavailable(agentName: agentName) { throw FreshChatError.unavailable(reason) }
         var id = storedSessionID
         if id == nil, isDemo { id = "demo-earlier-\(contactID)-\(UUID().uuidString.prefix(8))" }
         guard let id else { throw GatewayError.invalidResponse }
@@ -42,7 +45,11 @@ extension ChatThread {
             id: id, endedAt: .now, startedAt: state.items.lazy.compactMap(\.date).first,
             preview: sidebar.line?.text)
         isStartingNewChat = true
-        defer { isStartingNewChat = false }
+        defer {
+            isStartingNewChat = false
+            // What was written meanwhile waited in the outbox; if the chat stayed, it goes now.
+            flushOutbox()
+        }
         try await retireChat(id)
         startedOver(from: earlier)
     }

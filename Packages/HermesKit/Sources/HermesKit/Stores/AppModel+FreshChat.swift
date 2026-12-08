@@ -90,6 +90,54 @@ extension AppModel {
         }
     }
 
+    /// After a roster read: a chat attached to a stored chat the roster doesn't name may have
+    /// started over while this device was away (quit, asleep, or offline past the replay window),
+    /// attached again by the ID the last roster gave. Hermes leaves a retired chat archived and
+    /// untitled; a compressed segment isn't archived, so it isn't mistaken for one. Each pair is
+    /// looked up once.
+    func checkRetiredChats() {
+        guard !isDemo, let auth else { return }
+        for contact in contacts where contact.kind == .agent {
+            guard let thread = threads[contact.id], thread.isAttached, !thread.isStartingNewChat,
+                let stored = thread.storedSessionID, stored != contact.chatID
+            else { continue }
+            let pair = stored + "|" + (contact.chatID ?? "")
+            guard thread.retiredCheck != pair else { continue }
+            thread.retiredCheck = pair
+            let path =
+                "/api/sessions/\(Self.escapeComponent(stored))?profile=\(Self.escapeComponent(profile(of: contact.id)))"
+            Task { [weak thread] in
+                let record: JSONValue
+                do {
+                    record = try await auth.json(JSONValue.self, path: path)
+                } catch {
+                    // A lost link asks again at the next roster read; the gateway's answer stands.
+                    if let error = error as? GatewayError, case .http = error { return }
+                    thread?.retiredCheck = nil
+                    return
+                }
+                guard Self.isRetired(record), let thread, thread.storedSessionID == stored, !thread.isStartingNewChat
+                else { return }
+                thread.startedOver(
+                    from: EarlierChat(
+                        id: stored, endedAt: Self.date(record["ended_at"]) ?? .now,
+                        startedAt: Self.date(record["started_at"]), preview: thread.sidebar.line?.text))
+            }
+        }
+    }
+
+    /// Archived and without a title: a Bot Chat Hermes retired (`_retire_canonical_bot_chat_in_transaction`).
+    static func isRetired(_ record: JSONValue) -> Bool {
+        let archived = record["archived"] == .bool(true) || record["archived"] == .number(1)
+        let title = record["title"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return archived && title.isEmpty
+    }
+
+    private static func date(_ value: JSONValue?) -> Date? {
+        if case .number(let seconds)? = value, seconds > 0 { return Date(timeIntervalSince1970: seconds) }
+        return nil
+    }
+
     // MARK: - The gateway
 
     /// Archives the stored chat, as the official Desktop's Archive does (`PATCH /api/sessions/{id}`):
@@ -99,9 +147,15 @@ extension AppModel {
         guard let auth else { throw GatewayError.disconnected }
         let path = "/api/sessions/\(Self.escapeComponent(storedID))"
         for attempt in 0..<2 {
-            let snapshot = try await auth.json(
-                RevisionSnapshot.self,
-                path: path + "/mutation-snapshot?profile=\(Self.escapeComponent(profile))")
+            let snapshot: RevisionSnapshot
+            do {
+                snapshot = try await auth.json(
+                    RevisionSnapshot.self,
+                    path: path + "/mutation-snapshot?profile=\(Self.escapeComponent(profile))")
+            } catch GatewayError.http(let status, let message) where [404, 405].contains(status) {
+                // A Hermes without the route answers 404 or 405 too; one with it says `not_found`.
+                throw Self.isMissingChat(status, message) ? FreshChatError.chatGone : FreshChatError.unsupported
+            }
             let archive = Archive(
                 archived: archived, requestId: UUID().uuidString.lowercased(),
                 expectedRevision: snapshot.runtimeRevision, profile: profile)
@@ -110,8 +164,8 @@ extension AppModel {
                 return
             } catch GatewayError.http(status: 409, "revision_conflict") where attempt == 0 {
                 continue
-            } catch GatewayError.http(let status, _) where [400, 404, 405, 422].contains(status) {
-                throw FreshChatError.unsupported
+            } catch GatewayError.http(let status, let message) where [400, 404, 405, 422].contains(status) {
+                throw Self.isMissingChat(status, message) ? FreshChatError.chatGone : FreshChatError.unsupported
             }
         }
     }
@@ -134,6 +188,13 @@ extension AppModel {
             items: ThreadState(history: history, running: false).items, isCut: rows.count >= limit)
     }
 
+    /// A 404 about the session itself, not the route: Hermes says `not_found` from the mutation, or
+    /// "Session not found" from its reads. A missing route's 404 is FastAPI's "Not Found".
+    private static func isMissingChat(_ status: Int, _ message: String?) -> Bool {
+        guard status == 404, let message = message?.lowercased() else { return false }
+        return message.contains("not_found") || message.contains("session not found")
+    }
+
     private static func escapeComponent(_ text: String) -> String {
         text.addingPercentEncoding(withAllowedCharacters: .urlUnreservedCharacters) ?? text
     }
@@ -154,10 +215,17 @@ extension AppModel {
 public enum FreshChatError: LocalizedError, Equatable {
     /// The gateway doesn't take an archive through its sessions route.
     case unsupported
+    /// The gateway no longer has the chat being retired.
+    case chatGone
+    /// Not now, for this reason: the Bot is working or waiting for you, or the chat isn't connected.
+    case unavailable(String)
 
     public var errorDescription: String? {
         switch self {
         case .unsupported: String(localized: "This gateway can't start a new chat. Update Hermes, then try again.")
+        case .chatGone:
+            String(localized: "The gateway no longer has this chat. Wait for it to reconnect, then try again.")
+        case .unavailable(let reason): reason
         }
     }
 }

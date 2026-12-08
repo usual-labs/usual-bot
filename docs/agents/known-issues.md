@@ -450,8 +450,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **An earlier chat leaves the Library and in-chat search.** Both are built from the transcript this
   device holds, which is the new chat's. Gateway search still finds the earlier chat's messages, but
   they no longer match the Bot's chat, so they can't jump there; read it from the profile instead.
-- **A device offline past the gateway's replay window when the chat started over elsewhere** misses
-  the `session.updated` that says so. The chat on screen can attach to the earlier chat again by
-  the ID the last roster gave, and stays there until the next reconnect, which reads the new one;
-  the earlier chat isn't listed. Telling a retired chat from a compressed one by the roster's IDs
-  alone wasn't safe without a gateway to check how compression moves them.
+- **A device that wasn't connected when the chat started over elsewhere** (quit, asleep, or offline
+  past the replay window) misses the `session.updated` that says so, and on every such relaunch the
+  chat on screen attaches first by the ID the last roster gave: the archived chat. The first roster
+  read after that catches it (`checkRetiredChats`: the attached chat isn't the roster's, and
+  `GET /api/sessions/{id}` says archived and untitled), starts over there too and lists the earlier
+  chat. Until that read, seconds after connecting, the old chat shows; a message sent in that window
+  goes into the archived chat. The share sheet opens by title, so it never does.

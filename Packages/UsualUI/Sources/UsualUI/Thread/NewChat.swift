@@ -71,7 +71,7 @@ private struct NewChatConfirmation: ViewModifier {
         guard let thread else { return }
         Task {
             do {
-                try await thread.startNewChat()
+                try await thread.startNewChat(agentName: contact.name)
                 AccessibilityNotification.Announcement(String(localized: "New chat with \(contact.name)")).post()
             } catch {
                 problem = AppModel.describe(error)
