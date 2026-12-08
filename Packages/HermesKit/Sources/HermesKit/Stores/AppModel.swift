@@ -128,7 +128,7 @@ public final class AppModel {
     public internal(set) var returnGatewayID: SavedGateway.ID?
     /// Gateways not in use that have notifications waiting (`showNews(on:)`).
     public internal(set) var gatewaysWithNews: Set<SavedGateway.ID> = []
-    /// A scanned or linked gateway waiting for your yes (`acceptSetup(presenter:)`).
+    /// A scanned or linked gateway waiting for your yes (`acceptSetup(_:presenter:)`).
     public internal(set) var setupOffer: GatewaySetup?
     /// Why a `usualbot://setup` link couldn't be used.
     public internal(set) var setupProblem: String?

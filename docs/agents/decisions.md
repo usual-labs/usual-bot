@@ -1925,7 +1925,8 @@ read at Hermes `2bd378ed1b`.
 - **A setup code is the address and a name, never a sign-in** (`GatewaySetup`, a
   `usualbot://setup` link, so the iPhone Camera opens it too). Whoever scans it signs in in the
   browser as usual, and the app asks "Add …?" first: a link anyone can make never connects on its
-  own. The address must spell out `http://` or `https://`; a public `http` one is refused with the
+  own. The question names the host as the link encodes it; the link's name is anyone's choice, so
+  it shows only below, as one plain line, and one that looks like an address is dropped. The address must spell out `http://` or `https://`; a public `http` one is refused with the
   typed field's words, and a home-network `http` one is warned about in the question. Hermes has
   nothing better to build on: its `pairing.*` and `/api/pairing` approve users of messaging platforms
   (Telegram and the like), not devices, and the contract has no device-code sign-in.

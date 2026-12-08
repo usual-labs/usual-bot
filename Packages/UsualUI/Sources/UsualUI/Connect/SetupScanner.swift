@@ -12,6 +12,8 @@
         let model: AppModel
         @State private var scanning = false
         @State private var cameraDenied = false
+        /// Screen Time or a profile doesn't allow the camera, or it's busy: Settings can't help.
+        @State private var cameraUnavailable = false
         /// What the camera read, offered once the camera has gone, so the question isn't lost
         /// under it.
         @State private var scanned: GatewaySetup?
@@ -49,22 +51,38 @@
                 } message: {
                     Text("Allow the camera in Settings to scan a code, or type the address instead.")
                 }
+                .alert("The Camera Isn't Available", isPresented: $cameraUnavailable) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("This iPhone doesn't let Usual Bot use the camera right now. Type the address instead.")
+                }
             }
         }
 
         private func scan() {
             switch AVCaptureDevice.authorizationStatus(for: .video) {
             case .authorized:
-                scanned = nil
-                scanning = true
+                open()
             case .notDetermined:
                 Task {
                     let allowed = await AVCaptureDevice.requestAccess(for: .video)
-                    if allowed { scanning = true } else { cameraDenied = true }
+                    if allowed { open() } else { cameraDenied = true }
                 }
-            default:
+            case .denied:
                 cameraDenied = true
+            default:
+                cameraUnavailable = true
             }
+        }
+
+        /// The scanner, if the camera can be used now.
+        private func open() {
+            guard DataScannerViewController.isAvailable else {
+                cameraUnavailable = true
+                return
+            }
+            scanned = nil
+            scanning = true
         }
     }
 

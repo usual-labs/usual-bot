@@ -36,7 +36,7 @@
 
         @ViewBuilder private var code: some View {
             if let image = SetupCode.image(for: setup) {
-                Image(image, scale: 1, label: Text("Setup code for \(setup.displayName)"))
+                Image(image, scale: 1, label: Text("Setup code for \(setup.name ?? setup.host)"))
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()

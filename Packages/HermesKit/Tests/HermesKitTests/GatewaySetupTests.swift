@@ -60,8 +60,13 @@ struct GatewaySetupTests {
         let other = try GatewaySetup(address: "https://other.example.com", name: nil)
         #expect(model.setupChoice(for: other) == .full)
 
+        // On the connect screen, a saved gateway that lost its sign-in signs in again, and the one
+        // Cancel goes back to is switched to, not added twice.
         model.session = .signedOut
-        #expect(model.setupChoice(for: other) == .add)
+        #expect(model.setupChoice(for: home) == .add)
+        #expect(model.setupChoice(for: other) == .full)
+        model.returnGatewayID = "demo-home"
+        #expect(model.setupChoice(for: home) == .switchTo("demo-home"))
     }
 
     @Test func aBadLinkSaysWhyAndOffersNothing() {
@@ -81,5 +86,17 @@ struct GatewaySetupTests {
         model.setupName = (address: address, name: "Lab")
         #expect(model.takeSetupName(for: address) == "Lab")
         #expect(model.takeSetupName(for: address) == nil)
+    }
+
+    @Test func aLinksNameNeverPassesForAnAddress() throws {
+        let spoof = try GatewaySetup(
+            scanned: "usualbot://setup?address=https%3A%2F%2Fevil.example.net&name=hermes.example.com")
+        #expect(spoof.host == "evil.example.net")
+        #expect(spoof.name == nil)
+        let tricky = try GatewaySetup(address: "https://evil.example.net:8443", name: "Wo\u{202E}rk\nHome\u{0007}")
+        #expect(tricky.host == "evil.example.net:8443")
+        #expect(tricky.name == "Wo rk Home")
+        #expect(GatewaySetup.clean("Mac mini") == "Mac mini")
+        #expect(GatewaySetup.clean(" \u{200F}\n ") == nil)
     }
 }

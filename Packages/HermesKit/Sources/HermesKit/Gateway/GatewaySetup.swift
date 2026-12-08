@@ -57,12 +57,28 @@ public struct GatewaySetup: Equatable, Sendable {
         return parts.url!
     }
 
-    /// What the app calls this gateway: its name, or its host.
-    public var displayName: String { name ?? address.displayName }
+    /// The host and port as the link spells them, encoded: what the question names, since anyone
+    /// can make a link and choose its `name`. A look-alike non-ASCII host shows as its encoding.
+    public var host: String {
+        let host = address.baseURL.host() ?? address.baseURL.absoluteString
+        return address.baseURL.port.map { "\(host):\($0)" } ?? host
+    }
 
-    private static func clean(_ name: String?) -> String? {
-        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines).nonBlank else { return nil }
-        return String(name.prefix(nameLimit))
+    /// One line of plain text, at most `nameLimit` long: no line breaks, control or direction
+    /// characters. A name that looks like an address is dropped, so a link can't save
+    /// "hermes.example.com" as the name of a gateway somewhere else.
+    static func clean(_ name: String?) -> String? {
+        guard let name else { return nil }
+        let hidden: Set<Unicode.GeneralCategory> = [.control, .format, .lineSeparator, .paragraphSeparator]
+        let scalars = name.unicodeScalars.map { scalar -> Character in
+            if hidden.contains(scalar.properties.generalCategory) { return " " }
+            return scalar.properties.isWhitespace ? " " : Character(scalar)
+        }
+        let words = String(scalars).split(separator: " ", omittingEmptySubsequences: true)
+        guard !words.isEmpty else { return nil }
+        let line = words.joined(separator: " ")
+        if words.count == 1, line.contains(".") || line.contains(":") || line.contains("/") { return nil }
+        return String(line.prefix(nameLimit))
     }
 }
 
@@ -80,10 +96,11 @@ extension AppModel {
     }
 
     public func setupChoice(for setup: GatewaySetup) -> SetupChoice {
-        // Signed out, signing in decides: a saved gateway that lost its sign-in signs in again.
-        guard isSignedIn else { return .add }
         if let saved = gateways.first(where: { $0.address == setup.address }) {
-            return saved.id == activeGateway?.id ? .inUse : .switchTo(saved.id)
+            if isSignedIn { return saved.id == activeGateway?.id ? .inUse : .switchTo(saved.id) }
+            // On the connect screen: the gateway Cancel goes back to is still signed in; any other
+            // saved one lost its sign-in, and signs in again.
+            return saved.id == returnGatewayID ? .switchTo(saved.id) : .add
         }
         return canAddGateway ? .add : .full
     }
@@ -103,10 +120,11 @@ extension AppModel {
         }
     }
 
-    /// Yes to the offered gateway: signs in to it in the browser, after leaving the one in use for
-    /// the connect screen, whose Cancel comes back, as Add Gateway does.
-    public func acceptSetup(presenter: any SignInPresenter) {
-        guard let setup = setupOffer else { return }
+    /// Yes to `setup`, the offer the question showed: signs in to it in the browser, after leaving
+    /// the one in use for the connect screen, whose Cancel comes back, as Add Gateway does. Not
+    /// while the saved sign-in is still being read: `restore()` would then give up on it.
+    public func acceptSetup(_ setup: GatewaySetup, presenter: any SignInPresenter) {
+        guard !isRestoring else { return }
         setupOffer = nil
         switch setupChoice(for: setup) {
         case .add:
