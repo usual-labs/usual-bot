@@ -1,5 +1,7 @@
 import Foundation
+import ImageIO
 import Synchronization
+import UniformTypeIdentifiers
 
 /// Sends from the iPhone's share sheet, with the app's sign-in, so what you shared goes without
 /// opening the app. When it can't, or can't be sure, it says why and the share sheet hands the
@@ -19,6 +21,8 @@ public struct ShareSender: Sendable {
     /// file goes as base64 inside a JSON frame, so it's in memory three or four times over; a photo
     /// converted to JPEG is decoded whole first.
     public static let fileLimit = 10 * 1024 * 1024
+    /// A sign-in expiring within this is left to the app to renew, with room for a slow upload.
+    static let renewalMargin: TimeInterval = 5 * 60
     /// Connecting and opening the chat; past this it's left for the app.
     static let openTimeout: Duration = .seconds(15)
 
@@ -63,9 +67,30 @@ public struct ShareSender: Sendable {
         let size = files.reduce(0) { total, url in
             total + ((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? fileLimit + 1)
         }
-        if size > fileLimit { return String(localized: "It's too large to send from the share sheet.") }
+        if size > fileLimit || files.contains(where: decodesTooLarge) {
+            return String(localized: "It's too large to send from the share sheet.")
+        }
         if !canSend || targets.isDemo || (contact.kind != .agent && !files.isEmpty) { return "" }
         return nil
+    }
+
+    /// A photo converted to JPEG before it's sent (HEIC, HEIF, TIFF) is decoded whole, at 4 bytes a
+    /// pixel, whatever its file size: a 3 MB, 24 MP HEIC takes about 98 MB. Past 12 MP (about 48 MB)
+    /// the app sends it, where memory isn't the extension's.
+    static let convertedPixelLimit = 12_000_000
+
+    /// Whether converting the image at `url` could take more memory than the extension has. Read
+    /// from its header, by its content rather than its name, as `Attachment.converting` may name it.
+    static func decodesTooLarge(_ url: URL) -> Bool {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+            let identifier = CGImageSourceGetType(source) as String?, let type = UTType(identifier),
+            type.conforms(to: .heic) || type.conforms(to: .heif) || type.conforms(to: .tiff)
+        else { return false }
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let width = properties?[kCGImagePropertyPixelWidth] as? Int ?? 0
+        let height = properties?[kCGImagePropertyPixelHeight] as? Int ?? 0
+        // Unreadable dimensions: don't guess.
+        return width == 0 || height == 0 || width * height > convertedPixelLimit
     }
 
     /// Whether handing over for `reason` opens the app. The Mac's app sends in the background, and
@@ -86,7 +111,10 @@ public struct ShareSender: Sendable {
         } catch {
             return .handOff(Self.signIn)
         }
-        let auth = AuthSession(gateway: targets.gateway, tokens: tokens, store: store, http: http)
+        // The extension never renews the sign-in (`AuthSession.renews`): one about to need it goes
+        // to the app, which does.
+        if tokens.expires(within: Self.renewalMargin, now: .now) { return .handOff("") }
+        let auth = AuthSession(gateway: targets.gateway, tokens: tokens, store: store, http: http, renews: false)
         let connector = GatewayConnector(auth: auth, makeSocket: makeSocket)
         let connecting = Task { try await connector.connect() }
         guard let connected = await Self.result(of: connecting, within: openTimeout) else {
@@ -105,6 +133,8 @@ public struct ShareSender: Sendable {
             }
         case .failure(GatewayError.signInRequired):
             return .handOff(Self.signIn)
+        case .failure(let error) where error is AuthSession.RenewalLeftToApp:
+            return .handOff("")
         case .failure:
             return .handOff(Self.unreachable)
         }

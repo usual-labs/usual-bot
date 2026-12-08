@@ -947,8 +947,9 @@ General › Login Items & Extensions › Sharing.
 - On iPhone it sends from the share sheet, and the reply comes in Usual Bot as usual. If a reply is
   running, your message waits behind it.
 - Sometimes Usual Bot opens to send it instead, and opens that chat: when Usual Bot reaches your
-  gateway through its built-in Tailscale, when the files are over 10 MB in all, when the gateway
-  doesn't answer or wants you to sign in again, or when the Bot is waiting for an answer from you.
+  gateway through its built-in Tailscale, when the files are over 10 MB in all or a photo is a
+  large HEIC (most from recent iPhones), when the gateway doesn't answer, when your sign-in needs
+  renewing, or when the Bot is waiting for an answer from you.
   Offline, text waits in the chat and goes once Usual Bot reconnects; files that can't be sent
   after a few seconds go in the chat's message box for you to send.
 - On the Mac, Usual Bot sends it in the background, even with its window closed. If it can't, the

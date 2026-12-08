@@ -12,14 +12,22 @@ public actor AuthSession {
     private let http: any HTTPTransport
     private let now: @Sendable () -> Date
     private var refreshing: Task<TokenSet, any Error>?
+    /// Off in the share extension, which iOS can end mid-request: a renewal the gateway made but
+    /// this process never saved would leave the app replaying a spent refresh token, which signs
+    /// you out. There a renewal throws `RenewalLeftToApp` instead.
+    private let renews: Bool
+
+    /// What a session that doesn't renew throws where it would have renewed.
+    public struct RenewalLeftToApp: Error {}
 
     /// Refresh this long before the access token expires.
     static let refreshMargin: TimeInterval = 60
 
     public init(
         gateway: GatewayAddress, tokens: TokenSet, store: any TokenStore, http: any HTTPTransport,
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() }, renews: Bool = true
     ) {
+        self.renews = renews
         self.gateway = gateway
         self.tokens = tokens
         self.store = store
@@ -78,6 +86,7 @@ public actor AuthSession {
     /// Rotates the tokens. Concurrent callers share one request.
     @discardableResult
     func refresh() async throws -> TokenSet {
+        guard renews else { throw RenewalLeftToApp() }
         if let refreshing { return try await refreshing.value }
         let task = Task { try await performRefresh() }
         refreshing = task
@@ -92,8 +101,9 @@ public actor AuthSession {
         }
         let held = try await store.refreshLock?.acquire()
         defer { held?.release() }
-        // The share extension renews this sign-in too. When it has since the pair here was read,
-        // ours is spent: take its pair, and renew only if that's about to expire as well.
+        // Another process may have renewed since the pair here was read (the share extension
+        // doesn't any more, but an older one did): then ours is spent, so take its pair, and
+        // renew only if that's about to expire as well.
         if let stored = try? store.load(for: gateway), stored.refreshToken != tokens.refreshToken {
             tokens = stored
             if !stored.expires(within: Self.refreshMargin, now: now()) { return stored }

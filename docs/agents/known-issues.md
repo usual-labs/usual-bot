@@ -121,6 +121,9 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   it sends, but iOS still lets you dismiss it, and the extension saves nothing before it sends (so
   the app can't send it twice). The message then may or may not have reached the chat, and no copy
   is kept.
+- **Never renew a sign-in in an extension.** iOS can end it between the gateway rotating the
+  refresh token and the extension saving the new one; the app then replays the spent token and is
+  signed out. `ShareSender` uses `AuthSession(renews: false)` and hands such shares to the app.
 - **The share sheet's `NSExtensionContext.intent` is iOS only.** Code that reads it on the Mac
   doesn't compile, which is why suggestions are iPhone only (`App/ShareSuggestions.swift`).
 - **AppKit fills menus when they open.** `NSApp.mainMenu` read at launch shows neither the tab items nor

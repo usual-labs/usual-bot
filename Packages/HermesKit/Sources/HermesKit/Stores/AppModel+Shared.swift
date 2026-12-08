@@ -124,11 +124,10 @@ extension AppModel {
                 )
                 continue
             }
-            var item = item
-            if target.shows {
+            // Once: a later look mustn't take you back to it. `shows` stays, for the wait below.
+            if target.shows, !shared.opened.contains(item.id) {
+                shared.opened.insert(item.id)
                 requestedContactID = contact.id
-                item.target = .init(contactID: contact.id, name: target.name, gateway: key, shows: false)
-                shared.update(item)
             }
             if deliver(item, to: contact) { continue }
             let limit = target.shows ? Self.shownWait : Self.backgroundWait

@@ -1386,7 +1386,10 @@ read at Hermes `2bd378ed1b`.
 - **On iPhone the extension sends with the app's sign-in,** which has sat in the App Group's
   keychain access group since #46 (`KeychainTokenStore.forApp`, `RefreshLock` around renewals in
   either process). Nothing about the keychain changed for this: no new entitlement, no move,
-  existing sign-ins work as they are. It connects, opens the Bot Chat (`BotChat.open`), uploads
+  existing sign-ins work as they are. The extension never renews it (`AuthSession(renews: false)`):
+  iOS can end it mid-request, and a renewal the gateway made but the extension never saved would
+  leave the app replaying a spent refresh token, which signs you out. A sign-in expiring within
+  5 minutes, or a 401, goes to the app. It connects, opens the Bot Chat (`BotChat.open`), uploads
   files one at a time (`ChatThread.upload`, as the message box does) and submits under the item's
   UUID as `submission_id`. While a reply runs, the gateway queues it behind the reply, as the
   app's own queue does. A room gets `groups.send`, text only.
@@ -1396,6 +1399,9 @@ read at Hermes `2bd378ed1b`.
   - the files are over 10 MB in all. An extension gets about 120 MB; a file goes as base64 in a
     JSON frame (three or four copies in memory), and a HEIC is decoded whole to become a JPEG.
     Files are read one at a time and never all at once;
+  - a HEIC, HEIF or TIFF is over 12 MP, read from its header (`ShareSender.decodesTooLarge`):
+    converting it to JPEG decodes it whole at 4 bytes a pixel, whatever the file's size, so a
+    3 MB, 24 MP photo needs about 98 MB. Most photos from recent iPhones (24 or 48 MP) go this way;
   - the gateway is the dashboard socket, which can't tell a retry from a second message;
   - the gateway doesn't connect or open the chat within 15 s, wants a new sign-in, refuses an
     upload, or the Bot is waiting on an answer from you (a message would answer it);
@@ -1424,6 +1430,8 @@ read at Hermes `2bd378ed1b`.
 - **Before the app has written a list** (signed out, an older app, a build without a team), the
   extension does what it did before: saves the item and opens the app, which shows **Send to**
   (`SharedItemSheet`) and puts what you pick in the message box for you to send.
+- **The extension allows plain http like the app** (`NSAppTransportSecurity` in
+  `Config/ShareExtension-Info.plist`): ATS is read per bundle, and a tailnet gateway is often http.
 - **Opening the app from the extension uses the responder chain.** iOS gives a share extension no
   supported way (`NSExtensionContext.open` answers no), so `ShareViewController` walks to the
   `UIApplication` and calls `openURL:options:completionHandler:` through the runtime, since the

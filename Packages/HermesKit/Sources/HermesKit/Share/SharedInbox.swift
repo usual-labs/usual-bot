@@ -18,6 +18,8 @@ public final class SharedInbox {
     @ObservationIgnored private var published: ShareTargets?
     /// Items with a chat on their way to it now.
     @ObservationIgnored var delivering: Set<UUID> = []
+    /// Items whose chat the app already opened, having been opened for them (`SharedItem.Target.shows`).
+    @ObservationIgnored var opened: Set<UUID> = []
     /// Looks again while an item waits for its chat with the link down.
     @ObservationIgnored var retry: Task<Void, Never>?
 
@@ -69,6 +71,7 @@ public final class SharedInbox {
         published = nil
         retry?.cancel()
         retry = nil
+        opened = []
     }
 }
 
