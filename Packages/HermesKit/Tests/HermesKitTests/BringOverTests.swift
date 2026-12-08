@@ -92,6 +92,8 @@ struct BringOverTests {
         let scout = try bots(DemoBringOver.scout, file: "Scout.json").get()
         let message = BringOverMessage.grokBotImport(scout)
         #expect(message.contains("hermes profile create scout --clone --no-alias"))
+        // The clone's SOUL.md would turn Scout's role into a memory.
+        #expect(message.contains("delete the SOUL.md it copied (only if you just made it)"))
         #expect(message.contains(#"hermes -p scout migrate grok-bot --source <Scout.json> --bot "Scout" --yes"#))
         #expect(message.contains("don't pass --activate-routines"))
         #expect(BringOverMessage.localImport(.openClaw).contains("--migrate-secrets"))

@@ -49,7 +49,7 @@ struct BringOverArrivalSheet: View {
                 }
             }
         }
-        .task { await model.loadRoutines(of: arrival.bots) }
+        .task { await model.welcomeArrivals(arrival.bots) }
         #if os(macOS)
             .zoomedFrame(width: 440, height: 480)
         #endif

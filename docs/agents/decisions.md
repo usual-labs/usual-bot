@@ -1101,7 +1101,11 @@ read at Hermes `2bd378ed1b`.
 - **One Bot per exported Bot, made by the main Bot** with `hermes profile create <slug> --clone
   --no-alias`, then `hermes -p <slug> migrate grok-bot --source <file> --bot "<name>" --yes`,
   never `--activate-routines`. The slug is the importer's (`BringOverNames.profile`), and the
-  arrival screen finds the Bots by it or by name.
+  arrival screen finds the Bots by it or by name. A profile made just now loses the SOUL.md the
+  clone copied, as the importer's own `_create_bot_profile` does: a Bot's role only replaces
+  Hermes's default SOUL.md, and otherwise becomes a memory (Hermes issue #265).
+- **Imported Bots get the plugin when they arrive,** as a Bot made in the app does
+  (`installPlugin(into:on:)`, only when the gateway's Bots have this build's).
 - **"<Names> are here" waits for the roster and the main Bot.** The pending import
   (`BringingOver`) is kept on the device until every exported name is in the roster and the main
   Bot's reply has ended, then shown once. Turn On resumes the routines that are off through the

@@ -86,12 +86,15 @@ public enum BringOverMessage {
         """
 
     /// For the main Bot, with the export files attached: a Bot for each exported one, then the
-    /// importer into each, routines left paused (no `--activate-routines`).
+    /// importer into each, routines left paused (no `--activate-routines`). `--clone` copies the main
+    /// Bot's SOUL.md, and a Bot's role only replaces Hermes's default one (otherwise it becomes a
+    /// memory, Hermes issue #265), so a new profile loses that copy first, as the importer's own does.
     public static func grokBotImport(_ bots: [GrokBotExport.Bot]) -> String {
         let lines = bots.map { bot in
             let profile = BringOverNames.profile(for: bot.name)
             return """
-                - \(bot.name), from \(bot.file): `hermes profile create \(profile) --clone --no-alias`, then \
+                - \(bot.name), from \(bot.file): `hermes profile create \(profile) --clone --no-alias`, \
+                delete the SOUL.md it copied (only if you just made it), then \
                 `hermes -p \(profile) migrate grok-bot --source <\(bot.file)> --bot "\(bot.name)" --yes`
                 """
         }

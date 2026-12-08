@@ -80,8 +80,16 @@ extension AppModel {
         bringingOver = nil
     }
 
-    /// Reads the routines of `bots` afresh, for how many are paused.
-    public func loadRoutines(of bots: [Contact]) async {
+    /// Once the import's Bots are here: gives each the plugin, as a Bot made in the app gets it
+    /// (`installPlugin(into:on:)` checks the gateway's Bots have this build's), and reads their
+    /// routines afresh, for how many are paused.
+    public func welcomeArrivals(_ bots: [Contact]) async {
+        if !isDemo, let channel {
+            for bot in bots {
+                let profile = bot.details?.profile ?? bot.id
+                Task { await installPlugin(into: profile, on: channel) }
+            }
+        }
         for bot in bots { await routines(for: bot).refresh() }
     }
 
