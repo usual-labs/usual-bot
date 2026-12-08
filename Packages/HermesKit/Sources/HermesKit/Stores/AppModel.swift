@@ -749,7 +749,7 @@ public final class AppModel {
         if let list = routineLists[contact.id] { return list }
         let list = RoutineList(
             profile: contact.details?.profile ?? contact.id, auth: { [weak self] in self?.auth },
-            features: { [weak self] in await self?.routineFeatures() ?? .none })
+            features: { [weak self] in await self?.routineFeatures() })
         routineLists[contact.id] = list
         return list
     }

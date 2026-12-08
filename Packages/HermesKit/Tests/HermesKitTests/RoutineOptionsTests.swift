@@ -87,6 +87,12 @@ struct RoutineOptionTests {
         let interval = RoutineSchedule.Choice("every 120m")
         #expect(interval.preset == .interval && interval.amount == 2 && interval.unit == .hours)
         #expect(interval.expression == "every 2h")
+        // Saved untouched, it isn't sent again: that would move its next run.
+        #expect(RoutineSchedule.same("every 2h", "every 120m"))
+        #expect(RoutineSchedule.same("in 3h", "in 180m"))
+        #expect(!RoutineSchedule.same("every 2h", "every 3h"))
+        #expect(!RoutineSchedule.same("every monday 9am", "every monday 10am"))
+        #expect(!RoutineSchedule.same("0 9 * 1 *", "0 9 * * *"))
         let once = RoutineSchedule.Choice("in 30m")
         #expect(once.preset == .once && once.amount == 30 && once.unit == .minutes)
         #expect(RoutineSchedule.isOneOff("in 30m"))

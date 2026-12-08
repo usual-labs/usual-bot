@@ -12,7 +12,8 @@ extension EnvironmentValues {
 }
 
 /// A routine page's frame: `SheetForm` in a sheet; in a side panel, the title at the top and the
-/// buttons along the bottom, since a panel has no sheet bar to put them in.
+/// buttons along the bottom, since a panel has no sheet bar to put them in, and without the
+/// sheet's keys.
 struct RoutineForm<Content: View>: View {
     let title: Text
     var back: SheetBack? = nil
@@ -64,12 +65,13 @@ struct RoutineForm<Content: View>: View {
                 }
         }
 
+        // No Return or Esc here, unlike a sheet: the panel sits beside the chat, and Return
+        // typed in the message box would press Save or Done.
         private var buttons: some View {
             HStack(spacing: 8) {
                 if let back {
                     Button("Back", systemImage: "chevron.backward", action: back.perform)
                         .accessibilityLabel(back.label)
-                        .keyboardShortcut(cancel == nil ? .cancelAction : nil)
                         .disabled(busy != nil)
                 }
                 Spacer(minLength: 8)
@@ -82,12 +84,10 @@ struct RoutineForm<Content: View>: View {
                 }
                 if let cancel {
                     Button("Cancel", role: .cancel, action: cancel)
-                        .keyboardShortcut(.cancelAction)
                         .disabled(busy != nil)
                 }
                 if let action {
                     Button(action.title, role: action.role, action: action.perform)
-                        .keyboardShortcut(action.isDefault ? .defaultAction : nil)
                         .disabled(!action.isEnabled || busy != nil)
                         .buttonStyle(.inkProminent)
                 }

@@ -12,8 +12,8 @@ protocol RoutineBackend: AnyObject {
     func trigger(id: String) async throws -> Routine?
     /// Stops the routine's run in flight. Answers whether there was one to stop.
     func cancel(id: String) async throws -> Bool
-    /// What the gateway's cron routes take beyond the basics.
-    func features() async -> RoutineFeatures
+    /// What the gateway's cron routes take beyond the basics; `nil` when it couldn't be read.
+    func features() async -> RoutineFeatures?
     func runs(id: String) async throws -> [RoutineRun]
     func messages(runID: String) async throws -> [HistoryMessage]
     /// The fill-in templates New Routine offers. Empty on a gateway without them.
@@ -33,11 +33,11 @@ final class GatewayRoutines: RoutineBackend {
 
     private let profile: String
     private let auth: @MainActor () -> AuthSession?
-    private let readFeatures: @MainActor () async -> RoutineFeatures
+    private let readFeatures: @MainActor () async -> RoutineFeatures?
 
     init(
         profile: String, auth: @escaping @MainActor () -> AuthSession?,
-        features: @escaping @MainActor () async -> RoutineFeatures
+        features: @escaping @MainActor () async -> RoutineFeatures?
     ) {
         self.profile = profile
         self.auth = auth
@@ -76,7 +76,7 @@ final class GatewayRoutines: RoutineBackend {
         return answer["cancelled"]?.boolValue ?? true
     }
 
-    func features() async -> RoutineFeatures { await readFeatures() }
+    func features() async -> RoutineFeatures? { await readFeatures() }
 
     func runs(id: String) async throws -> [RoutineRun] {
         let page = try await call("/api/cron/jobs/\(Self.escape(id))/runs", query: "&limit=\(Self.runLimit)")

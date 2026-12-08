@@ -86,7 +86,8 @@ public enum RoutineSchedule {
                 (amount, self.unit) = Self.largest(count * unit.minutes)
                 return
             }
-            guard let cron = Cron(text) else { return }
+            // A month or a year of its own is Custom: no preset keeps it.
+            guard let cron = Cron(text), cron.month == "*" else { return }
             switch (cron.minute, cron.hour, cron.day, cron.weekday) {
             case ("0", "*", "*", "*"): preset = .hourly
             case ("*/15", "*", "*", "*"): preset = .every15Minutes
@@ -115,6 +116,17 @@ public enum RoutineSchedule {
             if minutes % Unit.hours.minutes == 0 { return (minutes / Unit.hours.minutes, .hours) }
             return (minutes, .minutes)
         }
+    }
+
+    /// The same schedule however it's written: Hermes stores "every 120m" and the form writes
+    /// "every 2h". Sending one that only reads differently would move the routine's next run.
+    public static func same(_ a: String, _ b: String) -> Bool {
+        let (x, y) = (
+            a.trimmingCharacters(in: .whitespacesAndNewlines), b.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        if x == y { return true }
+        let (p, q) = (Choice(x), Choice(y))
+        return p.preset != .custom && p.expression == q.expression
     }
 
     /// Runs once: a delay ("in 30m") or a date ("2026-03-15T09:00").

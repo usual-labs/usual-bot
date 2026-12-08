@@ -75,7 +75,7 @@ public struct RoutineDraft: Equatable, Sendable {
         var updates: [String: JSONValue] = [:]
         if let name = name.nonBlank, name.trimmed != routine.name { updates["name"] = .string(name.trimmed) }
         if prompt.trimmed != routine.prompt.trimmed { updates["prompt"] = .string(prompt.trimmed) }
-        if schedule.trimmed != routine.scheduleText.trimmed { updates["schedule"] = .string(schedule.trimmed) }
+        if !RoutineSchedule.same(schedule, routine.scheduleText) { updates["schedule"] = .string(schedule.trimmed) }
         let deliver = delivery.value(profile: profile)
         if delivery != RoutineDelivery(deliver: routine.deliver, profile: profile) {
             updates["deliver"] = .string(deliver)

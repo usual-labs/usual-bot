@@ -22,10 +22,10 @@ extension AppModel {
     }
 
     /// What the gateway's cron routes take, from the Hermes version it names. Read once per
-    /// gateway; a failed read is tried again next time.
-    func routineFeatures() async -> RoutineFeatures {
+    /// gateway; `nil` when it couldn't be read, so the list asks again next time.
+    func routineFeatures() async -> RoutineFeatures? {
         if let read = routineFeatureRead, let features = await read.value { return features }
-        guard let auth else { return .none }
+        guard let auth else { return nil }
         let http = http
         let read = Task<RoutineFeatures?, Never> {
             guard let status = try? await GatewayStatus.fetch(auth.gateway, http: http) else { return nil }
@@ -34,7 +34,7 @@ extension AppModel {
         routineFeatureRead = read
         guard let features = await read.value else {
             if routineFeatureRead == read { routineFeatureRead = nil }
-            return .none
+            return nil
         }
         return features
     }

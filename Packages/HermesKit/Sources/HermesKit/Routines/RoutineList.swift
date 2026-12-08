@@ -56,7 +56,7 @@ public final class RoutineList {
 
     init(
         profile: String, auth: @escaping @MainActor () -> AuthSession?,
-        features: @escaping @MainActor () async -> RoutineFeatures = { .none }
+        features: @escaping @MainActor () async -> RoutineFeatures? = { RoutineFeatures.none }
     ) {
         self.profile = profile
         self.backend = GatewayRoutines(profile: profile, auth: auth, features: features)
@@ -80,9 +80,9 @@ public final class RoutineList {
             // A stop is done once its run is.
             let done = stopping.filter { id in !loaded.contains { $0.id == id && $0.isRunningNow } }
             if !done.isEmpty { stopping.subtract(done) }
-            if !featuresSettled {
+            // Settled only by an answer: a failed read leaves the options hidden until the next refresh.
+            if !featuresSettled, let read = await backend.features() {
                 featuresSettled = true
-                let read = await backend.features()
                 if read != features { features = read }
             }
         } catch GatewayError.disconnected {
@@ -202,7 +202,7 @@ public final class RoutineList {
                 if let after { replace(after) }
                 outcomes[routine.id] = Self.outcome(of: after ?? routine)
                 await refresh()
-            } catch where stopped.contains(routine.id) {
+            } catch  where stopped.contains(routine.id) {
                 await refresh()
             } catch GatewayError.http(status: 409, _) {
                 outcomes[routine.id] = RunOutcome(
@@ -235,6 +235,14 @@ public final class RoutineList {
         Task {
             do {
                 let hadRun = try await backend.cancel(id: routine.id)
+                if !hadRun, running.contains(routine.id) {
+                    // Run Now is still waiting for the gateway to claim the run: there's nothing
+                    // to stop yet, and the run's own answer is still to come.
+                    stopping.remove(routine.id)
+                    outcomes[routine.id] = RunOutcome(
+                        succeeded: false, message: String(localized: "It hasn't started yet. Try again in a moment."))
+                    return
+                }
                 stopped.insert(routine.id)
                 outcomes[routine.id] = RunOutcome(
                     succeeded: true,
@@ -242,7 +250,22 @@ public final class RoutineList {
                         ? String(localized: "Stopped. It runs again at its next time.")
                         : String(localized: "It had already finished."))
                 running.remove(routine.id)
-            } catch GatewayError.http(status: 404, _), GatewayError.http(status: 405, _) {
+            } catch GatewayError.http(status: 404, _) {
+                // Hermes answers 404 for a routine it no longer has; a gateway without the route
+                // answers 404 too, so the list tells them apart.
+                await refresh()
+                stopping.remove(routine.id)
+                guard routines.contains(where: { $0.id == routine.id }) else {
+                    running.remove(routine.id)
+                    problem = String(localized: "That routine is gone: it was deleted on the gateway.")
+                    return
+                }
+                features.stop = false
+                outcomes[routine.id] = RunOutcome(
+                    succeeded: false,
+                    message: String(localized: "This gateway can't stop a run. Hermes 0.22.6 and later can."))
+                return
+            } catch GatewayError.http(status: 405, _) {
                 stopping.remove(routine.id)
                 features.stop = false
                 outcomes[routine.id] = RunOutcome(

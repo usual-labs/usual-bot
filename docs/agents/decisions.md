@@ -1033,7 +1033,8 @@ read at Hermes `2bd378ed1b`.
   what the cron routes take, and an older gateway drops an unknown field on create or stores it on
   edit, so a choice it can't honour isn't shown. A gateway that names no version gets none. The
   thresholds come from the report on Hermes's history and its 0.22.7 contract; neither is tried
-  against those versions. A Stop answered 404/405 turns Stop off for that list and says why.
+  against those versions. A Stop answered 405, or 404 for a routine the list still holds, turns Stop off for that list and says why; a 404 for one that's gone says it was deleted. A failed version read hides the options until a later refresh reads it, rather than for good.
+  Edits compare schedules by meaning (`RoutineSchedule.same`): Hermes stores "every 120m", the form writes "every 2h", and sending it would move the next run.
 - **Edits send `repeat` in its stored shape,** `{"times", "completed"}` with the count so far, so a
   gateway that stores updates as they come keeps it readable. Continuity is sent as the whole
   `context_from` list, so other routines it reads from stay.

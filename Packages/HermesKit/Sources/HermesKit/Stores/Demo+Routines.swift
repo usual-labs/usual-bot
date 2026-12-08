@@ -40,7 +40,7 @@
             }
         }
 
-        func features() async -> RoutineFeatures { .all }
+        func features() async -> RoutineFeatures? { .all }
 
         func cancel(id: String) async throws -> Bool {
             guard let index = routines.firstIndex(where: { $0.id == id }) else { throw Self.notFound }
@@ -132,7 +132,8 @@
         func trigger(id: String) async throws -> Routine? {
             guard let routine = routines.first(where: { $0.id == id }) else { throw Self.notFound }
             guard !live.contains(id) else {
-                throw GatewayError.http(status: 409, message: "Job is already running or was claimed by another scheduler")
+                throw GatewayError.http(
+                    status: 409, message: "Job is already running or was claimed by another scheduler")
             }
             let started = Date.now
             live.insert(id)
@@ -149,7 +150,8 @@
                     reason: "cancelled on request (Stop)", ended: .now)
                 runsByRoutine[id, default: []].insert(DemoRun(run: run, messages: []), at: 0)
                 return try change(id) { routine in
-                    var stopped = routine.copy(isOn: true, nextRun: routine.nextRun, lastRun: started, lastRunFailed: false)
+                    var stopped = routine.copy(
+                        isOn: true, nextRun: routine.nextRun, lastRun: started, lastRunFailed: false)
                     stopped.lastRunCancelled = true
                     return stopped
                 }
