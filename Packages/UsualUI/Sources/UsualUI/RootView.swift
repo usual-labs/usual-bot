@@ -80,7 +80,12 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
         case .signedOut where model.isRestoring:
             SplashView()
         case .signedOut, .signingIn:
-            ConnectView(model: model, presenter: presenter, options: connectOptions)
+            if model.returnGatewayID != nil {
+                // Add Gateway, or signing in again with another gateway to go back to: the address screen.
+                ConnectView(model: model, presenter: presenter, options: connectOptions)
+            } else {
+                FirstRunFlow(model: model, presenter: presenter, options: connectOptions)
+            }
         case .signedIn(let gateway):
             ContactsSplitView(
                 contacts: model.sidebarContacts, sections: model.sections, hiddenBots: model.hiddenBots,

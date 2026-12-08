@@ -166,7 +166,23 @@ sign-in for apps that Usual Bot uses. If it's missing, update Hermes on the gate
 
 ## 3. Sign in
 
-1. Open Usual Bot and enter the gateway's address. The port is part of it, for example
+Usual Bot opens on **Welcome**, which asks how you're starting:
+
+- **I use Hermes** goes to the address screen below.
+- **I'm moving from another bot** goes there too, as your bot moves into a Hermes you're signed in to.
+- **I'm new to this** helps you get Hermes. On the Mac, **Get Hermes** links to Hermes's download
+  and waits: once you turn on **Web Access** in Hermes (Settings › Web Access › Start), it signs in
+  by itself. Prefer Terminal? It copies Hermes's install command. On iPhone, Hermes runs on a
+  computer: send yourself the Mac app's link and scan its code, paste a Hermes Cloud machine's
+  address from [Nous Portal](https://portal.nousresearch.com/), or follow Hermes's
+  [installation guide](https://hermes-agent.nousresearch.com/docs/getting-started/installation)
+  for a server of your own.
+
+On the Mac, Welcome first asks this Mac's Hermes (`127.0.0.1`, ports 9120 then 9119) for its public
+status. If it answers and offers sign-in, **Hermes is on this Mac** shows on top with **Connect**.
+If it answers without sign-in, the card says to turn on Web Access. Nothing is sent but that request.
+
+1. Open Usual Bot, choose **I use Hermes**, and enter the gateway's address. The port is part of it, for example
    `100.101.102.103:9120` or `https://hermes.example.com`. Without a scheme, private and tailnet
    addresses use `http` and everything else `https`.
 2. Usual Bot checks the gateway and opens its sign-in page: on the Mac in your default browser, so
@@ -179,10 +195,10 @@ The app keeps your sign-in in the Keychain and refreshes it as it goes, so you w
 unless the gateway ends your session.
 
 **Scan the address instead of typing it.** Once the Mac is signed in, open **Settings ›
-Connection › Show Code for iPhone…**. On the iPhone, tap **Scan Code** on the sign-in screen (or in
+Connection › Show Code for iPhone…**. On the iPhone, tap **Scan Code** on Welcome or the sign-in screen (or in
 Add Gateway), or point the Camera app at the code. On the Mac, **Read Code from Picture…** or
 **Paste Picture** on the sign-in screen reads a code from a screenshot or photo, and you can drop the
-picture there too. The code holds only the gateway's address and its name, never your sign-in, so
+picture there or on Welcome too. The code holds only the gateway's address and its name, never your sign-in, so
 the app asks "Add hermes.example.com?" and you sign in as above. A code with plain `http` to a public
 address is refused, as when you type it; one with `http` on your home network says others there
 could read what you send.

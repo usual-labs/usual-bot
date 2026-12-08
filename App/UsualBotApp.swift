@@ -54,6 +54,7 @@ struct UsualBotApp: App {
                 ProcessInfo.processInfo.environment["USUALBOT_DEMO"] == "1"
                 || ProcessInfo.processInfo.arguments.contains("--demo")
                 || ProcessInfo.processInfo.arguments.contains("--demo-long-chat")
+                || ProcessInfo.processInfo.arguments.contains("--demo-first-run")
             let model =
                 demo
                 ? AppModel.demo(
@@ -61,7 +62,9 @@ struct UsualBotApp: App {
                     // USUALBOT_DEMO_SHARE=1 (or --demo-share) puts what you share into the demo's
                     // chats. Without it the demo leaves the shared folder to the real sign-in.
                     share: ProcessInfo.processInfo.environment["USUALBOT_DEMO_SHARE"] == "1"
-                        || ProcessInfo.processInfo.arguments.contains("--demo-share") ? .appGroup() : nil)
+                        || ProcessInfo.processInfo.arguments.contains("--demo-share") ? .appGroup() : nil,
+                    // --demo-first-run shows the Welcome screen; signing in from it enters the demo.
+                    firstRun: ProcessInfo.processInfo.arguments.contains("--demo-first-run"))
                 : live()
             // The demo leaves the widgets to the real sign-in unless asked: USUALBOT_DEMO_WIDGETS=1
             // (or --demo-widgets) shows its Bots there, until the real app writes again.

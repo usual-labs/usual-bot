@@ -1,12 +1,16 @@
 import HermesKit
 import SwiftUI
 
-/// First run: type the gateway's address, or scan it (iPhone) or read it from a picture (Mac), then
-/// finish signing in in the browser. `options` are the app's own settings for reaching it, such as
-/// the iPhone's built-in Tailscale.
+/// The address screen: type the gateway's address, or scan it (iPhone) or read it from a picture
+/// (Mac), then finish signing in in the browser. `options` are the app's own settings for reaching
+/// it, such as the iPhone's built-in Tailscale.
 struct ConnectView<Options: View>: View {
     @Bindable var model: AppModel
     let presenter: any SignInPresenter
+    /// Why the Welcome screen sent you here, in place of the line under the title.
+    var note: ConnectNote?
+    /// Back to the Welcome screen's step before this one.
+    var back: (() -> Void)?
     @ViewBuilder let options: () -> Options
 
     @FocusState private var addressFocused: Bool
@@ -64,9 +68,7 @@ struct ConnectView<Options: View>: View {
             }
             Section {
             } footer: {
-                Text("An independent app, not made by or affiliated with Nous Research.")
-                    .frame(maxWidth: .infinity)
-                    .multilineTextAlignment(.center)
+                IndependentLine()
             }
         }
         .formStyle(.grouped)
@@ -82,22 +84,42 @@ struct ConnectView<Options: View>: View {
 
     private var heading: some View {
         VStack(spacing: 6) {
+            if let back {
+                // In the page, not over it: the Mac's window buttons sit in the top corner.
+                Button(action: back) {
+                    Label("Back", systemImage: "chevron.left")
+                }
+                .buttonStyle(.clickable(.borderless))
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
             HermesMark().zoomedFrame(width: 96, height: 96).padding(.bottom, 18)
             Text(isAdding ? "Add a Gateway" : "Connect to Hermes")
                 .scaledFont(size: 22, weight: .semibold)
                 .foregroundStyle(Theme.ink)
-            Text(
-                isAdding
-                    ? "Sign in to another Hermes gateway. You can switch between them at any time."
-                    : "Sign in to your Hermes gateway to see your Bots."
-            )
+            Group {
+                if let note {
+                    Text(note.text)
+                } else {
+                    Text(
+                        isAdding
+                            ? "Sign in to another Hermes gateway. You can switch between them at any time."
+                            : "Sign in to your Hermes gateway to see your Bots."
+                    )
+                }
+            }
             .scaledFont(size: 14)
             .foregroundStyle(Theme.secondaryInk)
             .multilineTextAlignment(.center)
+            if let link = note?.link {
+                Link(destination: link.url) { Text(link.title) }
+                    .scaledFont(size: 14, weight: .medium)
+                    .foregroundStyle(Theme.ink)
+            }
         }
         .textCase(nil)
         .frame(maxWidth: .infinity)
-        .padding(.top, 32)
+        .padding(.top, back == nil ? 32 : 12)
         .padding(.bottom, 8)
     }
 
@@ -133,6 +155,12 @@ struct ConnectView<Options: View>: View {
         guard !model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         model.signIn(presenter: presenter)
     }
+}
+
+/// A line over the address screen saying why you're there, and maybe where to find the address.
+struct ConnectNote {
+    let text: LocalizedStringKey
+    var link: (title: LocalizedStringKey, url: URL)?
 }
 
 /// The Hermes doodle, the app's icon character, drawn without a background.

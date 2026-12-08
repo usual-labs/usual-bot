@@ -11,7 +11,7 @@
         /// with a scripted reply. With `share`, what you share from other apps can go into the demo's
         /// chats; without it the demo leaves the shared folder alone.
         public static func demo(
-            now: Date = .now, longConversations: Bool = false, share: ShareContainer? = nil
+            now: Date = .now, longConversations: Bool = false, share: ShareContainer? = nil, firstRun: Bool = false
         ) -> AppModel {
             let model = AppModel(
                 tokenStore: KeychainTokenStore(), http: URLSession.shared,
@@ -54,7 +54,28 @@
             model.rankDemoShareTargets(now: now)
             model.publishShareTargets()
             model.lookForSharedItems()
+            if firstRun {
+                // `--demo-first-run`: the Welcome screen, as on a device nobody has signed in on. Signing
+                // in, however it's started, enters the demo.
+                model.demoEnter = { [weak model] in
+                    model?.gateways = [work, home]
+                    model?.activate(work)
+                }
+                model.showDemoFirstRun()
+            }
             return model
+        }
+
+        /// Signed out with no gateways, as before the first sign-in.
+        func showDemoFirstRun() {
+            session = .signedOut
+            gateways = []
+            gatewaysWithNews = []
+            gatewayList.activeAddress = nil
+            gatewayInput = ""
+            contacts = []
+            threads = [:]
+            rooms = [:]
         }
 
         /// The demo's main gateway: the made-up team, its room, routines and a hidden Bot.

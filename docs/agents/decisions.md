@@ -22,6 +22,23 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
 - Fast mode isn't built. Only a message that starts with a command runs it; a `/skill` later in the
   text is sent as written, as in the official app.
 
+## First run
+
+- **Welcome asks how you're starting** (I use Hermes, I'm moving, I'm new) whenever nobody is signed
+  in. A gateway that asked you to sign in again, a sign-in under way, and Add Gateway open on the
+  address screen instead. The choice stays in `AppModel.firstRunPath` for what follows sign-in; a
+  setup code leaves it `nil`.
+- **The Mac looks before asking.** `LocalHermes` reads `GET /api/status` (public) on `127.0.0.1`,
+  port 9120 (the Webapp) then 9119 (the dashboard), with a 2-second timeout, and counts only a body
+  with a `version`. `auth_flows` containing `native_pkce` gives Connect; otherwise the card says to
+  turn on Web Access, as a Hermes without a sign-in takes only its own web page. A signed-out
+  Webapp hides `profiles`, so the card can't count Bots. The iPhone never probes.
+- **Get Hermes signs in by itself only when Hermes becomes ready while it waits.** One ready at the
+  first look waits for Connect, so Back from a sign-in you stopped doesn't start another.
+- **The app can't install Hermes**: the Mac app is sandboxed and an iPhone can't run it. It links to
+  Hermes's download, its installer command and its guide. "Send Me the Mac Link" shares the public
+  TestFlight link, the only public Mac link the project has.
+
 ## Messages
 
 - **PDFs go through `file.attach`**, as the official Bot Chat does. `pdf.attach` needs `pdftoppm` on

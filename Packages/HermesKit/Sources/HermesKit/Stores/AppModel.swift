@@ -128,6 +128,8 @@ public final class AppModel {
     public internal(set) var gateways: [SavedGateway] = []
     /// Where Cancel goes back to while you add a gateway (`addGateway()`).
     public internal(set) var returnGatewayID: SavedGateway.ID?
+    /// How you said you're starting on the Welcome screen, for what follows the first sign-in.
+    public var firstRunPath: FirstRunPath?
     /// Gateways not in use that have notifications waiting (`showNews(on:)`).
     public internal(set) var gatewaysWithNews: Set<SavedGateway.ID> = []
     /// A scanned or linked gateway waiting for your yes (`acceptSetup(_:presenter:)`).
@@ -216,6 +218,8 @@ public final class AppModel {
     #if DEBUG
         /// Shows the demo's other made-up gateway (`AppModel.demo()`), which nothing connects to.
         @ObservationIgnored var demoSwitch: ((SavedGateway) -> Void)?
+        /// `--demo-first-run`'s way in: any sign-in from the Welcome screen enters the demo.
+        @ObservationIgnored var demoEnter: (() -> Void)?
     #endif
     /// Images and files agents name in chats, read from the gateway.
     @ObservationIgnored public private(set) lazy var media = MediaStore(
@@ -369,6 +373,9 @@ public final class AppModel {
 
     /// Signs in to the gateway typed into `gatewayInput` through the browser.
     public func signIn(presenter: any SignInPresenter) {
+        #if DEBUG
+            if let demoEnter { return demoEnter() }
+        #endif
         problem = nil
         let gateway: GatewayAddress
         do {

@@ -285,6 +285,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   After rebuilding, delete the test address's item and sign in again. A scratch `HOME` also hides
   the login Keychain from `security`; to let a test gateway borrow the Claude Code sign-in, link
   only `~/Library/Keychains` into it.
+- **Connect on Welcome saves the gateway as `http://127.0.0.1:<port>`,** the address it found. Not
+  verified against a real Hermes: whether Nous sign-in finishes there when Web Access registered its
+  callback for the LAN address (`webapp_access.sign_in_address`). The setup code this Mac then shows
+  an iPhone names the loopback address too, which the iPhone can't reach.
 
 ## Calls
 
