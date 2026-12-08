@@ -65,8 +65,19 @@ extension ChatThread {
                     "subagent.interrupt",
                     params: ["session_id": .string(sessionID), "subagent_id": .string(subagentID)])
                 if result["found"]?.boolValue == false {
-                    // It ended before Stop got there, and its end didn't reach this app.
-                    state.live.removeHelper(id)
+                    // Either it ended and its end didn't reach this app, or Hermes lists it but
+                    // can't reach it from this session: the list follows a chat's lineage, Stop
+                    // needs the exact live session (a reattach, a compressed chat).
+                    let asked = Date.now
+                    let list = try await channel.call("subagent.list", params: ["session_id": .string(sessionID)])
+                    state.live.adoptHelpers(list["subagents"], asked: asked)
+                    if state.live.helpers.contains(where: { $0.id == id && $0.isRunning }) {
+                        state.addNotice(
+                            String(
+                                localized:
+                                    "“\(helper.goal)” is still working, but Hermes can't stop it from this chat."
+                            ))
+                    }
                 } else {
                     // Hermes's own end for it, which follows, says how it ended.
                     state.live.changeHelper(id) { $0.end(.stopped, at: .now) }

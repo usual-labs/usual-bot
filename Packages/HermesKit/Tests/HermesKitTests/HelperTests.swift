@@ -155,6 +155,37 @@ struct HelperTests {
         }
     }
 
+    @Test func aStopThatFindsNothingKeepsAHelperHermesStillLists() async throws {
+        let gateway = ScriptedGateway()
+        gateway.socket.helpers.withLock { $0 = [["subagent_id": "sa-1", "goal": "Read", "status": "running"]] }
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
+        await channel.start()
+        let thread = ChatThread(contactID: "forge", channel: { channel })
+        thread.open(knownID: "stored-1", dialect: .legacy)
+        _ = try await gateway.answer(
+            0, method: "session.resume", result: ["session_id": "live-1", "running": false, "messages": .array([])])
+        try await waitUntilOnMain { !thread.state.live.helpers.isEmpty }
+
+        thread.stopHelper("sa-1")
+        _ = try await gateway.answer(1, method: "subagent.interrupt", result: ["found": false, "subagent_id": "sa-1"])
+        try await waitUntilOnMain { thread.busyHelpers.isEmpty }
+        #expect(thread.state.live.helpers.first?.status == .running)
+        #expect(
+            thread.state.items.contains {
+                if case .notice(let text) = $0.content { text.contains("can't stop it from this chat") } else { false }
+            })
+    }
+
+    @Test func stoppingTheReplyKeepsItsHelpersAsStopped() throws {
+        let model = AppModel.demo()
+        let ops = model.thread(for: try #require(model.sidebarContacts.first { $0.id == "ops" }))
+        ops.stop()
+        let kept = ops.state.items.compactMap { item -> [LiveActivity.Helper]? in
+            if case .progress(_, let helpers) = item.content { helpers } else { nil }
+        }
+        #expect(kept.last?.map(\.status) == [.stopped, .stopped, .done])
+    }
+
     @Test func theDemoHasTwoHelpersRunningAndOneFinished() throws {
         let model = AppModel.demo()
         let ops = model.thread(for: try #require(model.sidebarContacts.first { $0.id == "ops" }))

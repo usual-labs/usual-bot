@@ -100,8 +100,9 @@ extension LiveActivity {
         change(&helpers[index])
     }
 
-    mutating func removeHelper(_ id: String) {
-        helpers.removeAll { $0.id == id }
+    /// The reply was stopped, and Hermes stops its helpers with it.
+    mutating func stopRunningHelpers(at date: Date) {
+        for index in helpers.indices where helpers[index].isRunning { helpers[index].end(.stopped, at: date) }
     }
 
     private mutating func upsert(_ helper: Helper) {

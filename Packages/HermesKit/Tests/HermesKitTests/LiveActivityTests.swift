@@ -169,7 +169,8 @@ struct LiveActivityTests {
         }
         #expect(kept.count == 1)
         #expect(kept.first?.0 == ["Read"])
-        #expect(kept.first?.1 == ["Look"])
+        // Stopping the reply stopped the helper still going, which is kept as stopped.
+        #expect(kept.first?.1 == ["Look", "Still going"])
         // After the reply, as the lines were shown under it; before the notice the end adds.
         guard state.items.count == 4 else { Issue.record("\(state.items.map(\.content))"); return }
         #expect(state.items[1].content == .assistant("Done"))

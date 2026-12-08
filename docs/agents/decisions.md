@@ -647,7 +647,8 @@ read at Hermes `2bd378ed1b`.
   Events only tell what happens after the attach, so helpers already running would show only once
   they next did something. A gateway that answers it gets Stop (`subagent.interrupt`), a message to
   one helper (`subagent.steer`) and its recent output (`subagent.tail`, read every 4 s only while
-  the helper is open); one that refuses it (the dashboard, an older gateway) shows the lines alone.
+  the helper is open); one that refuses it (a gateway older than the call) shows the lines alone.
+  The dashboard answers it too (`tui_gateway/methods_subagents.py`).
   A helper with no `subagent_id` has no controls either. All four take `profile`. The list drops a
   running helper it doesn't name only when this app heard of it before asking, so one that started
   meanwhile isn't lost. Contract from v0.22.7 source; not run against a gateway.
@@ -656,8 +657,14 @@ read at Hermes `2bd378ed1b`.
   chat's helpers. The second counts without attaching, but every Bot Chat is attached
   (`attachChats`), so the sidebar's "2 helpers working" comes from each chat's own list, and
   Hermes answers the roster from an older handler, not the canonical owner.
-- **A Stop that finds nothing removes the helper.** `found: false` means it ended and its
-  `subagent.complete` didn't reach this app; its outcome is unknown, so it isn't kept in the fold.
+- **A Stop that finds nothing reads the list again.** `subagent.list` reaches more helpers than
+  Stop, Steer and the output can: it follows the chat's lineage, and lists helpers of an evicted
+  agent or a compressed chat (`gateway/session_ancillary.py`), while the controls need the exact live
+  session, which a reattach (a new live ID on the dashboard) or a compression changes. So
+  `found: false` keeps the helper and asks again: one still listed stays, with a notice that it
+  can't be stopped from this chat; one gone has ended unseen and goes. Steer and the output fail
+  the same way for such a helper, as "may be finishing" and "Nothing written yet".
+- **Stopping the reply keeps its running helpers as Stopped** in the fold: Hermes stops them with it.
 - **A steer shows as "You told it: …" until the helper ends.** `queued` isn't delivered: a helper
   past its last tool batch misses it, and Hermes says so only to the Bot. `rejected` adds a notice.
 - **`reasoning.available` is ignored.** With no reasoning, Hermes sends the reply's own text through

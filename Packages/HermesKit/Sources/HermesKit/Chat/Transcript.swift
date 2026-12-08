@@ -579,6 +579,8 @@ public struct ThreadState: Equatable, Sendable, Codable {
             // Providers that don't stream send the whole reply here.
             append(.assistant(text))
         }
+        // Stopping a reply stops its helpers too, so they're kept as stopped, not left out.
+        if status == "interrupted" { live.stopRunningHelpers(at: .now) }
         keepProgress()
         switch status {
         case "interrupted":
