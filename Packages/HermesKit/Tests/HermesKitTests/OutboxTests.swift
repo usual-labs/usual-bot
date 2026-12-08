@@ -139,4 +139,63 @@ struct OutboxTests {
         again.load(for: testGateway)
         #expect(again[outbox: "scout"].isEmpty)
     }
+
+    @Test func aTimeoutOrARestartIsNotARefusalOnTheWebapp() {
+        #expect(ChatThread.isTemporary(GatewayError.timedOut, resendable: true))
+        #expect(!ChatThread.isTemporary(GatewayError.timedOut, resendable: false))
+        let draining = GatewayError.rpc(
+            code: -32000, message: CanonicalRefusal.describe("runtime_draining", detail: nil))
+        #expect(ChatThread.isTemporary(draining, resendable: true))
+        let full = GatewayError.rpc(code: -32000, message: CanonicalRefusal.describe("queue_full", detail: nil))
+        #expect(!ChatThread.isTemporary(full, resendable: true))
+        #expect(ChatThread.isTemporary(GatewayError.disconnected, resendable: false))
+    }
+
+    @Test func aTimedOutMessageWaitsAgainAndKeepsItsID() async throws {
+        let (thread, gateway, routing) = try await reconnecting()
+        defer { routing.cancel() }
+        thread.send("First")
+        thread.send("Second")
+        let id = thread.outbox[0].id
+        try await attach(thread, gateway)
+        _ = try await gateway.answer(
+            1, method: "prompt.submit", error: (4001, "runtime_draining"), data: ["reason": "runtime_draining"])
+        try await waitUntilOnMain { thread.outbox.first?.outbox == .waiting && !thread.isSendingOutbox }
+        #expect(thread.outbox.allSatisfy { $0.outbox == .waiting })
+        // It goes again by itself, under the same ID.
+        let again = try await gateway.answer(2, method: "prompt.submit", result: ["status": "started"])
+        #expect(again["submission_id"]?.stringValue == id)
+    }
+
+    @Test func stoppingAReplyHoldsWhatWaitsUntilYouSendSomething() {
+        let thread = ChatThread(contactID: "scout", cached: cached, channel: { nil })
+        thread.send("Later")
+        thread.outboxAfterReply(["status": "interrupted"])
+        #expect(thread.outboxPaused)
+        thread.send("Now")
+        #expect(!thread.outboxPaused)
+        #expect(thread.outbox.map(\.text) == ["Later", "Now"])
+    }
+
+    @Test func filesDontGoAheadOfWhatWaits() {
+        let thread = ChatThread.sample("scout", state: ThreadState())
+        #expect(thread.canSendAttachments)
+        thread.queue.append(QueuedMessage(id: "q1", text: "Hi", outbox: .failed, failure: "No"))
+        #expect(!thread.canSendAttachments)
+        #expect(!thread.takesAttachments)
+    }
+
+    @Test func draftsThatCantBeReadAreNotSavedOver() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "usualbot-outbox-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        // Something there that can't be read as a file, as a locked phone's would be.
+        let file = directory.appending(path: testGateway.fileName)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        let drafts = Drafts(directory: directory)
+        drafts.load(for: testGateway)
+        drafts["forge"] = "Typed while locked"
+        drafts.save()
+        var isFolder: ObjCBool = false
+        #expect(FileManager.default.fileExists(atPath: file.path, isDirectory: &isFolder) && isFolder.boolValue)
+    }
 }

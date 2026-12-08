@@ -53,15 +53,20 @@ struct Composer: View {
             if !thread.allowedInChat.isEmpty {
                 AllowedInChat(commands: thread.allowedInChat, hide: thread.hideAllowedInChat).padding(.bottom, 6)
             }
-            if thread.canHold, !attachments.isEmpty {
-                // Files go up to the gateway before their message, so they can't wait with it.
-                Text("Files can't wait to send. They stay here until you're connected.")
-                    .scaledFont(size: 12)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 6)
+            if thread.canHold || !thread.outbox.isEmpty, !attachments.isEmpty {
+                // Files go up to the gateway before their message, so they can't wait with it, nor
+                // go ahead of what does.
+                Text(
+                    thread.canHold
+                        ? LocalizedStringKey("Files can't wait to send. They stay here until you're connected.")
+                        : LocalizedStringKey("Files go once the messages waiting in the chat have sent.")
+                )
+                .scaledFont(size: 12)
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 6)
             }
             box
         }

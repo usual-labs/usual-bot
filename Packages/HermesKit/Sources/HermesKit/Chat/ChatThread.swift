@@ -106,6 +106,8 @@ public final class ChatThread {
     var outboxChanged: (([QueuedMessage]) -> Void)?
     /// The outbox is on its way out, one message after another.
     @ObservationIgnored var isSendingOutbox = false
+    /// A reply was stopped while messages waited: they don't go until you send something.
+    var outboxPaused = false
     /// Turns the gateway lost when it stopped partway through them, which hold up the queue
     /// until you let them go (`ChatThread+Failures.swift`).
     public internal(set) var lostTurns: [LostTurn] = []
@@ -667,7 +669,7 @@ public final class ChatThread {
             }
         #endif
         // On the dashboard the next message written offline waits for this.
-        if event.type == "message.complete" { flushOutbox() }
+        if event.type == "message.complete" { outboxAfterReply(event.payload) }
         if isVisible {
             lastViewed = Date()
             if event.type == "message.complete", !isMarkedUnread { wasRead?() }
@@ -871,10 +873,11 @@ public final class ChatThread {
     }
 
     /// Attachments go out only between turns, one message at a time.
-    public var canSendAttachments: Bool { canSend && !state.isRunning && !isUploading }
+    /// Not while messages written offline wait: files would go ahead of them.
+    public var canSendAttachments: Bool { canSend && !state.isRunning && !isUploading && outbox.isEmpty }
 
     /// The message box can take files now: between turns, or into the queue behind a reply.
-    public var takesAttachments: Bool { canSendAttachments || (canQueue && !isUploading) }
+    public var takesAttachments: Bool { canSendAttachments || (canQueue && !isUploading && outbox.isEmpty) }
 
     /// Sends one file to the gateway: an image into the next turn's queue, anything else into the
     /// chat's workspace. Larger files get longer, at roughly 100 KB/s at worst.

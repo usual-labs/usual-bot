@@ -171,6 +171,8 @@ extension AppModel {
         hiddenBots = []
         // A limit's retry would otherwise send the old session's turn on whichever gateway comes next.
         for thread in threads.values { thread.cancelRetryAtReset() }
+        // A send under way stops with the link, rather than finishing against the next gateway.
+        for thread in threads.values { thread.detach() }
         threads = [:]
         routineLists = [:]
         routineFeatureRead = nil

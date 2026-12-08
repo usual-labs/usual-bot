@@ -1035,6 +1035,9 @@ the app; signing out deletes them.
 - If your gateway turns one down, it says **Not sent** and why, with **Retry**, **Edit** and
   **Delete**. Messages written after it wait for it, so they still go in order.
 - A message written while others are still waiting goes after them, even once you're connected.
+  Files wait until those have gone.
+- **Stop** holds waiting messages, as it holds the queue: they go with your next message, or when
+  you choose **Send** under them.
 - Commands (anything starting with `/`) and files can't wait: they need the gateway when you send
   them, so they stay in the message box until you're connected.
 - Rooms don't hold messages: their message box waits for the connection, as before. Neither do

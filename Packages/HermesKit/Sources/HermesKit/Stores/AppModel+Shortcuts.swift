@@ -156,7 +156,8 @@ extension AppModel {
         let running = thread.state.isRunning
         let queued = thread.canQueue
         if queued { thread.enqueue(text) } else { thread.send(text) }
-        await settle { !thread.queue.contains(where: \.isSending) }
+        // Written offline, it isn't on its way: it waits in the chat.
+        await settle { !thread.queue.contains { $0.isSending && $0.outbox == nil } }
         if Self.isBehindUnsent(text, in: thread.queue) { return .behindUnsent }
         return running ? (queued ? .queued : .joinedReply) : .sent
     }

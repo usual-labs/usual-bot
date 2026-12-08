@@ -287,6 +287,7 @@ public final class AppModel {
         gatewayInput = active?.baseURL.absoluteString ?? ""
         isRestoring = active != nil
         gateways = list.load()
+        drafts.recovered = { [weak self] in self?.restoreOutboxes() }
         sections.save = { [weak self] profile, placement in
             guard let channel = self?.channel else { throw GatewayError.disconnected }
             try await BotMetaWrite.setSection(placement, profile: profile, on: channel)
@@ -444,6 +445,8 @@ public final class AppModel {
         isForeground = foreground
         Trace.event(foreground ? "app.foreground" : "app.background", Trace.fields("link=\(link.traceName)"))
         resumedAt = foreground ? .now : nil
+        // Started while the phone was locked, the drafts may only be readable now.
+        if foreground { drafts.readAgainIfUnreadable() }
         showVisibleChat()
         guard let auth else { return }
         if !foreground { saveCache(for: auth.gateway) }
@@ -637,7 +640,12 @@ public final class AppModel {
             Task { await UsualPlugin.noteChat(sessionID, on: auth) }
         }
         thread.restoreOutbox(drafts[outbox: id])
-        thread.outboxChanged = { [weak self] in self?.drafts[outbox: id] = $0 }
+        // Only while it's this gateway's chat: one let go of can still finish a send, and the
+        // drafts loaded by then may be another gateway's, with a Bot of the same name.
+        thread.outboxChanged = { [weak self, weak thread] outbox in
+            guard let self, let thread, self.threads[id] === thread else { return }
+            self.drafts[outbox: id] = outbox
+        }
         thread.computerReady = screens[id]?.offersHandoff ?? false
         thread.computerAsked = { [weak self] in self?.lookAtComputer(of: id) }
         return thread

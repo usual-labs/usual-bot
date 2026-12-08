@@ -1566,10 +1566,20 @@ read at Hermes `2bd378ed1b`.
     up there like any queued message.
   - **Kept with the drafts, not the offline cache.** The cache is in Caches, which the system may
     empty, and a sent message is gone from the box, so this is its only copy. `Drafts` writes the
-    outbox at once rather than half a second later, and sign-out deletes it.
+    outbox at once rather than half a second later, and sign-out deletes it. The file's protection
+    is "until first unlock", not "complete": iOS starts the app locked for background refresh and
+    pushes, and a file it couldn't read then was taken for empty and saved over. A file that's there
+    but unreadable still isn't saved over; it's read again at the next save or on coming forward.
+    On the dashboard a message stays in the file as "sending" until `prompt.submit` answers.
   - **In order, always.** A message written while others wait goes behind them even online, and
     one the gateway turns down ("Not sent", with Retry, Edit and Delete) holds the ones behind it
-    until you retry or delete it. A dropped link isn't a refusal: that message waits again.
+    until you retry or delete it. A dropped link isn't a refusal: that message waits again. On the
+    Webapp neither is a timeout or `runtime_draining`, which retry by themselves shortly under the
+    same ID; on the dashboard a timeout is "Not sent", as it may have gone. Files sent while
+    messages wait are refused rather than going ahead of them.
+  - **Stop holds the outbox too.** A stopped reply's end would otherwise send the next waiting
+    message at once (the dashboard sends them between replies). They wait, saying so, until you
+    send something or choose Send.
   - **Commands and files don't wait.** A command does its work when sent (`/model` an hour late
     is a surprise), and files upload before their message, which needs the gateway. Both stay in
     the box, and the chat says why.

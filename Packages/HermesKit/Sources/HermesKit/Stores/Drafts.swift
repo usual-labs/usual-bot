@@ -44,6 +44,12 @@ public final class Drafts {
     private var gateway: GatewayAddress?
     /// A change waiting to be written.
     private var pendingSave: Task<Void, Never>?
+    /// The file is there but couldn't be read, as when iOS starts the app before the phone was
+    /// first unlocked: it isn't saved over, as it may hold the only copy of a message waiting to
+    /// send, and it's read again at the next save.
+    private var unreadable = false
+    /// Set by the app: what couldn't be read at first was read now, waiting messages included.
+    var recovered: (() -> Void)?
 
     private static let log = Logger(subsystem: "UsualBot", category: "drafts")
 
@@ -135,6 +141,10 @@ public final class Drafts {
         pendingSave?.cancel()
         pendingSave = nil
         guard let url = fileURL, var directory else { return }
+        guard !unreadable || recover(from: url) else {
+            Self.log.error("Drafts aren't readable yet, so they weren't saved")
+            return
+        }
         // Spaces and line breaks alone aren't a draft worth keeping.
         let kept = Stored(
             texts: entries.compactMapValues { $0.text.nonBlank != nil ? $0.text : nil },
@@ -152,7 +162,10 @@ public final class Drafts {
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             try? directory.setResourceValues(values)
-            try JSONEncoder().encode(kept).write(to: url, options: [.atomic, .completeFileProtection])
+            // Readable once the phone has been unlocked since it started, so a background launch
+            // doesn't find it empty.
+            try JSONEncoder().encode(kept).write(
+                to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } catch {
             Self.log.error("Couldn't save drafts: \(error.localizedDescription, privacy: .public)")
         }
@@ -163,6 +176,7 @@ public final class Drafts {
         self.gateway = gateway
         guard let url = fileURL else { return }
         let data = try? Data(contentsOf: url)
+        unreadable = data == nil && FileManager.default.fileExists(atPath: url.path)
         if let data, let stored = try? JSONDecoder().decode(Stored.self, from: data) {
             show(
                 texts: stored.texts, quotes: stored.quotes, outboxes: stored.outbox ?? [:], pins: stored.pins ?? [:])
@@ -173,10 +187,31 @@ public final class Drafts {
         }
     }
 
+    /// Reads the file again if it couldn't be read at load.
+    func readAgainIfUnreadable() {
+        guard unreadable, let url = fileURL else { return }
+        _ = recover(from: url)
+    }
+
+    /// Reads the file that couldn't be read at load, keeping what changed since where both have
+    /// something. `false` while it still can't be read.
+    private func recover(from url: URL) -> Bool {
+        guard let data = try? Data(contentsOf: url) else { return false }
+        unreadable = false
+        guard let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return true }
+        for (id, text) in stored.texts where entry(id).text.isEmpty { entry(id).text = text }
+        for (id, quotes) in stored.quotes where entry(id).quotes.isEmpty { entry(id).quotes = quotes }
+        for (id, pins) in stored.pins ?? [:] where entry(id).pins.isEmpty { entry(id).pins = pins }
+        for (id, waiting) in stored.outbox ?? [:] where outboxes[id] == nil { outboxes[id] = waiting }
+        recovered?()
+        return true
+    }
+
     /// Forgets everything on signing out.
     func clear() {
         pendingSave?.cancel()
         pendingSave = nil
+        unreadable = false
         if let url = fileURL { try? FileManager.default.removeItem(at: url) }
         show(texts: [:], quotes: [:])
         gateway = nil
@@ -185,6 +220,7 @@ public final class Drafts {
     /// Lets go of this gateway's, saved for coming back to it.
     func unload() {
         save()
+        unreadable = false
         show(texts: [:], quotes: [:])
         gateway = nil
     }

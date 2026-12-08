@@ -38,6 +38,8 @@ private struct OutboxBubble: View {
             if thread.canChange(message) {
                 if isNotSent(status) {
                     Button("Retry", systemImage: "arrow.clockwise") { thread.retry(message) }
+                } else if thread.canRetry(message) {
+                    Button("Send", systemImage: "arrow.up") { thread.retry(message) }
                 }
                 Button("Edit", systemImage: "pencil") { thread.editUnsent(message) }
                 Button("Delete", systemImage: "trash", role: .destructive) { thread.deleteUnsent(message) }
@@ -70,6 +72,19 @@ private struct OutboxBubble: View {
                     action("Delete", hint: "Deletes it without sending") { thread.deleteUnsent(message) }
                 }
             }
+        } else if status == .heldByStop {
+            VStack(alignment: .trailing, spacing: 3) {
+                HStack(spacing: 4) {
+                    Image(systemName: "pause.circle")
+                    Text(words(for: status))
+                }
+                .scaledFont(size: 12)
+                .foregroundStyle(Theme.secondaryInk)
+                .accessibilityHidden(true)
+                if thread.canRetry(message) {
+                    action("Send", hint: "Sends the waiting messages now, in order") { thread.retry(message) }
+                }
+            }
         } else {
             HStack(spacing: 4) {
                 if status == .sending {
@@ -95,6 +110,7 @@ private struct OutboxBubble: View {
         case .waitingForGateway: String(localized: "Waiting to send. It goes once you're connected.")
         case .waitingBehind: String(localized: "Waiting for the message above to send")
         case .waitingForReply: String(localized: "Sends when the reply ends")
+        case .heldByStop: String(localized: "Held because you stopped the reply. It goes with your next message.")
         case .sending, nil: String(localized: "Sending…")
         case .notSent(let reason): String(localized: "Not sent. \(reason)")
         }

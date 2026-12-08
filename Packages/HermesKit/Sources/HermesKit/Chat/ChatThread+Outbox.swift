@@ -18,6 +18,8 @@ public enum OutboxStatus: Equatable, Sendable {
     case waitingBehind
     /// A reply runs on a gateway without a queue (the dashboard): it goes when the reply ends.
     case waitingForReply
+    /// You stopped the reply before it: it goes with your next message, or Send.
+    case heldByStop
     case sending
     /// With why, in the gateway's words.
     case notSent(String)
@@ -51,6 +53,7 @@ extension ChatThread {
             guard canSend else { return .waitingForGateway }
             let before = queue.prefix { $0.id != item.id }
             if before.contains(where: { $0.outbox == .failed }) { return .waitingBehind }
+            if outboxPaused { return .heldByStop }
             if state.isRunning, !queuesOnGateway { return .waitingForReply }
             return .sending
         }
@@ -75,6 +78,8 @@ extension ChatThread {
             return true
         }
         queue.append(QueuedMessage(id: UUID().uuidString, text: text, outbox: .waiting))
+        // Something new from you: what Stop held back goes again, before it.
+        outboxPaused = false
         flushOutbox()
         #if DEBUG
             comeBackInDemo()
@@ -82,11 +87,28 @@ extension ChatThread {
         return true
     }
 
-    /// Tries a message that wasn't sent again, in its place: the ones behind it wait for it.
+    /// Tries a message that wasn't sent again, in its place: the ones behind it wait for it. For one
+    /// Stop held back, sends what waits.
     public func retry(_ item: QueuedMessage) {
-        guard let index = queue.firstIndex(where: { $0.id == item.id }), queue[index].outbox == .failed else { return }
+        guard let index = queue.firstIndex(where: { $0.id == item.id }), canRetry(queue[index]) else { return }
         queue[index].outbox = .waiting
         queue[index].failure = nil
+        outboxPaused = false
+        flushOutbox()
+    }
+
+    /// Not sent, or held back by Stop.
+    public func canRetry(_ item: QueuedMessage) -> Bool {
+        item.outbox == .failed || (item.outbox == .waiting && outboxPaused && canSend)
+    }
+
+    /// A reply ended: the next message waits for it on the dashboard. One you stopped holds them
+    /// back, as Stop holds the queue, until you send something or choose Send.
+    func outboxAfterReply(_ payload: JSONValue) {
+        if payload["status"]?.stringValue == "interrupted", !outbox.isEmpty {
+            outboxPaused = true
+            return
+        }
         flushOutbox()
     }
 
@@ -116,7 +138,7 @@ extension ChatThread {
     /// when a message joins the outbox. Stops at a message that wasn't sent: the ones behind it
     /// wait for you to retry or delete it.
     func flushOutbox() {
-        guard canSend, !isSendingOutbox, let first = queue.first(where: { $0.outbox != nil }),
+        guard canSend, !isSendingOutbox, !outboxPaused, let first = queue.first(where: { $0.outbox != nil }),
             first.outbox == .waiting
         else { return }
         #if DEBUG
@@ -139,33 +161,59 @@ extension ChatThread {
 
     /// The dashboard has no queue and no IDs to send under: one message, between replies. The next
     /// goes when its reply ends.
+    /// It stays in the outbox, on disk, as "sending" until the gateway answers, so a quit meanwhile
+    /// doesn't lose it; it shows as sent once taken, where its turn began.
     private func submitOutbox() async {
         guard canSend, !state.isRunning, let sessionID = liveSessionID, let channel = channel(),
             let index = queue.firstIndex(where: { $0.outbox != nil }), queue[index].outbox == .waiting
         else { return }
-        let item = queue.remove(at: index)
-        state.sendLocally(item.text)
-        let shown = state.items.last?.id
+        queue[index].outbox = .sending
+        let item = queue[index]
+        let start = state.items.count
+        state.beginTurn()
         do {
             _ = try await channel.call(
                 "prompt.submit", params: ["session_id": .string(sessionID), "text": .string(item.text)])
+            queue.removeAll { $0.id == item.id }
+            state.insertPrompt(HistoryMessage(role: "user", text: item.text), at: min(start, state.items.count))
         } catch {
-            if let shown { state.rewind(from: shown) }
-            queue.insert(item, at: min(index, queue.count))
+            state.endTurnLocally()
             if let back = queue.firstIndex(where: { $0.id == item.id }) { notSent(at: back, error) }
         }
     }
 
     /// A try that didn't go: back to waiting when the link went, "Not sent" with why otherwise.
+    /// On the gateway's listener a timeout or a restarting Hermes waits too, and tries again
+    /// shortly: sent under the same ID, a message the gateway did take can't go twice. The
+    /// dashboard has no such ID, so there a timeout is "Not sent", as it may have gone.
     func notSent(at index: Int, _ error: any Error) {
         queue[index].admissionID = nil
-        if case .disconnected = error as? GatewayError {
+        if Self.isTemporary(error, resendable: queuesOnGateway) {
             queue[index].outbox = .waiting
-        } else if case .unreachable = error as? GatewayError {
-            queue[index].outbox = .waiting
+            if case .disconnected = error as? GatewayError { return }
+            if case .unreachable = error as? GatewayError { return }
+            // The link may still be up, so nothing else would start it again.
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(5))
+                self?.flushOutbox()
+            }
         } else {
             queue[index].outbox = .failed
             queue[index].failure = AppModel.describe(error)
+        }
+    }
+
+    /// Errors that say nothing about the message: the link went, the answer didn't come, or Hermes
+    /// is restarting. `resendable`: the same message can safely go again.
+    nonisolated static func isTemporary(_ error: any Error, resendable: Bool) -> Bool {
+        switch error as? GatewayError {
+        case .disconnected, .unreachable: return true
+        case .timedOut: return resendable
+        case .rpc(_, let message):
+            return resendable
+                && (message == "runtime_draining"
+                    || message == CanonicalRefusal.describe("runtime_draining", detail: nil))
+        default: return false
         }
     }
 
