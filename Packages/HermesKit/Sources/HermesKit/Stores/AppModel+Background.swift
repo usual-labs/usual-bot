@@ -2,11 +2,12 @@ import Foundation
 
 /// What keeps iPhone notifications going once the app has left the screen.
 extension AppModel {
-    /// Tells the push plugin which chat you're reading, and what the chats are called.
+    /// Tells the push plugin which chat you're reading, and what the chats are called. Its
+    /// presence names one chat: the one in the window in front, a chat's own or the main one.
     func reportFocus() {
         guard isSignedIn else { return }
         let names = Dictionary(contacts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        let visible = visibleContactID
+        let visible = keyChatWindow.flatMap { windowChats[$0] } ?? visibleContactID
         Task { await push.report(visible: visible, names: names) }
         reportActivity()
     }
@@ -21,8 +22,9 @@ extension AppModel {
             // The main window's chat, and those in windows of their own (`windowChats`).
             var shown = [visibleContactID].compactMap(\.self)
             for id in windowChats.values.sorted() where !shown.contains(id) { shown.append(id) }
+            // The contract takes at most 16 (`maxItems`); more and the whole report is refused.
             let sessions: [JSONValue] =
-                isFocused ? shown.compactMap { threads[$0]?.sessionID }.map { .string($0) } : []
+                isFocused ? shown.compactMap { threads[$0]?.sessionID }.prefix(16).map { .string($0) } : []
             // Saying "none" again changes nothing.
             guard !sessions.isEmpty || lastActivityHadSessions else { return }
             lastActivityHadSessions = !sessions.isEmpty

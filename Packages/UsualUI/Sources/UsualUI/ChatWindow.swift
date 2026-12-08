@@ -64,6 +64,8 @@ extension ChatLinking {
         /// This window, to the model: which chat it shows, and whether you're at it.
         @State private var token = UUID().uuidString
         @State private var isLooking = false
+        /// This is the window in front, whose chat the push plugin hears you're reading.
+        @Environment(\.appearsActive) private var appearsActive
 
         public init(model: AppModel, id: ChatWindowID, showMainWindow: @escaping () -> Void) {
             self.model = model
@@ -72,7 +74,10 @@ extension ChatLinking {
         }
 
         public var body: some View {
-            content
+            // A container that stays put while `content` switches from the spinner to the chat:
+            // the branch going would otherwise take its `onDisappear`, and the window's place in
+            // `windowChats`, with it.
+            ZStack { content }
                 .modelEnvironment(model)
                 .environment(\.chatLinking, linking)
                 .environment(\.readMarking, ReadMarking(model))
@@ -90,6 +95,9 @@ extension ChatLinking {
                 .tracksLooking($isLooking)
                 .onChange(of: isLooking, initial: true) { report() }
                 .onChange(of: contact?.id) { report() }
+                .onChange(of: appearsActive, initial: true) { _, isKey in
+                    model.setKeyWindow(isKey, window: token)
+                }
                 .task {
                     // macOS reopened this window at launch without the main one, which is where the
                     // sign-in is read: that opens too, once restoring has had a moment to bring it.
@@ -100,6 +108,7 @@ extension ChatLinking {
                 .onDisappear {
                     model.windowShows(nil, window: token)
                     model.setWindowFocused(false, window: token)
+                    model.setKeyWindow(false, window: token)
                     MediaPlayback.shared.stop(in: scope)
                     ReadAloud.shared.stop(in: scope)
                 }

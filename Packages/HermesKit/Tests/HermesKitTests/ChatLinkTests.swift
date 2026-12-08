@@ -66,9 +66,21 @@ struct ChatLinkTests {
     @Test func aLinkToAGatewayNotAddedSaysSo() throws {
         let model = AppModel.demo()
         let other = try GatewayAddress(parsing: "https://elsewhere.example.com").linkTag
-        model.open(try #require(ChatLink(chat: "forge", gateway: other).url))
+        model.open(try #require(ChatLink(chat: "no-such-bot", gateway: other).url))
         #expect(model.linkNotice == "That link is for a gateway that isn't added on this device.")
         #expect(model.requestedContactID == nil)
+        #expect(model.activeGateway?.id == "demo-work")
+    }
+
+    @Test func anUnknownTagOpensAChatTheGatewayInUseLists() throws {
+        // The device that copied it reached the same gateway at another address.
+        let model = AppModel.demo()
+        let listed = try #require(model.contacts.first { $0.kind == .agent }).id
+        let other = try GatewayAddress(parsing: "http://100.101.102.103:9119").linkTag
+        model.open(try #require(ChatLink(chat: listed, message: .row(3), gateway: other).url))
+        #expect(model.linkNotice == nil)
+        #expect(model.requestedContactID == listed)
+        #expect(model.requestedMessage?.message == .row(3))
         #expect(model.activeGateway?.id == "demo-work")
     }
 

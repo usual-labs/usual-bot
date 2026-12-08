@@ -65,6 +65,8 @@ struct MessageBox: View {
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.conversationTaps) private var conversationTaps
+    /// Whether this box's window is the one you're at (`takePrefill`).
+    @Environment(\.appearsActive) private var appearsActive
     @State private var dictation = Dictation()
     /// A voice note being recorded, and the transcripts of those waiting in the box.
     @State private var voiceNotes = VoiceNoteRecorder()
@@ -229,14 +231,21 @@ struct MessageBox: View {
             .onChange(of: quotes?.wrappedValue.count ?? 0) { old, new in
                 if new > old { focused = true }
             }
-            // Initial too: the Plugins sheet fills a chat's box before the chat opens. Ahead of a
-            // draft, as an unsent message is; an edit starts from the message alone.
-            .onChange(of: commands?.prefill, initial: true) { _, prefill in
-                guard let prefill else { return }
-                replaceText(with: isEmpty || editing?.wrappedValue == true ? prefill : prefill + "\n\n" + text)
-                commands?.prefill = nil
-                focused = true
-            }
+            // Initial too: the Plugins sheet fills a chat's box before the chat opens.
+            .onChange(of: commands?.prefill, initial: true) { takePrefill() }
+            // Left for the window you're at, which may come to the front after it was set.
+            .onChange(of: appearsActive) { _, active in if active { takePrefill() } }
+    }
+
+    /// Takes the text Edit, the Plugins sheet or Siri left for this chat's box: ahead of a draft,
+    /// as an unsent message is; an edit starts from the message alone. A chat can be open in two
+    /// Mac windows (`ChatWindow`), and only the box in the window you're at takes it, so an edit
+    /// lands in the window you chose Edit in, and the text isn't added twice.
+    private func takePrefill() {
+        guard appearsActive, let prefill = commands?.prefill else { return }
+        replaceText(with: isEmpty || editing?.wrappedValue == true ? prefill : prefill + "\n\n" + text)
+        commands?.prefill = nil
+        focused = true
     }
 
     #if os(iOS)

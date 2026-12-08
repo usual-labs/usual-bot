@@ -75,7 +75,7 @@ public final class AppModel {
         didSet {
             guard windowChats != oldValue else { return }
             showVisibleChat()
-            reportActivity()
+            reportFocus()
             for id in Set(windowChats.values).subtracting(oldValue.values) {
                 alertsCleared?(id)
                 if let contact = contacts.first(where: { $0.id == id }), contact.kind == .agent, contact.chatID != nil {
@@ -86,6 +86,8 @@ public final class AppModel {
     }
     /// The Mac windows you're at (`setWindowFocused(_:window:)`).
     @ObservationIgnored var focusedWindows: Set<String> = []
+    /// The chat window in front (`setKeyWindow(_:window:)`); `nil` while it's the main window.
+    @ObservationIgnored var keyChatWindow: String?
     /// A chat to open, say because you tapped its notification. The window clears it.
     public var requestedContactID: Contact.ID?
     /// A message to show once its chat is open, from a copied link (`ChatLink`). The window clears it.

@@ -26,11 +26,13 @@ extension AppModel {
         if let tag = link.gateway, let active = activeGateway, active.address.linkTag != tag {
             if let other = gateways.first(where: { $0.address.linkTag == tag }) {
                 switchTo(other.id)
-            } else if gateways.count > 1 {
+            } else if gateways.count > 1, !lists(link.chat) {
                 linkNotice = String(localized: "That link is for a gateway that isn't added on this device.")
                 return
             }
-            // With one gateway, it may be this one reached at another address: the chat is tried here.
+            // No tag matches, but the gateway in use may be the same one reached at another address
+            // (`localhost` here, a tailnet address on the device that copied it): the chat is
+            // tried here when there's one gateway, or when this one lists the chat.
         }
         let id = currentID(for: link.chat)
         requestedContactID = id
@@ -84,6 +86,24 @@ extension AppModel {
         #endif
         if let reason = await loadFullHistory(of: contact) { return .unavailable(reason) }
         return request.message.itemID(in: thread.state.items).map(MessageLocation.item) ?? gone
+    }
+
+    /// Whether the gateway in use lists `chat`, as a chat or a hidden Bot.
+    func lists(_ chat: Contact.ID) -> Bool {
+        let id = currentID(for: chat)
+        return contacts.contains { $0.id == id } || hiddenBots.contains { $0.id == id }
+    }
+
+    /// A chat window is in front (`isKey`), or no longer; the push plugin hears its chat then.
+    public func setKeyWindow(_ isKey: Bool, window: String) {
+        if isKey {
+            keyChatWindow = window
+        } else if keyChatWindow == window {
+            keyChatWindow = nil
+        } else {
+            return
+        }
+        reportFocus()
     }
 
     /// A Mac window of its own (`window`) shows `chat` while you're at the app, or nothing (`nil`).

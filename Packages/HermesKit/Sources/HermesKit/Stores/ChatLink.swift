@@ -3,8 +3,8 @@ import Foundation
 
 /// A link you copied to a chat or room, or to one message in it (Copy Link):
 /// `usualbot://chat/<id>?gateway=<tag>&row=<row>`, or `…&at=<time>` for a message the gateway
-/// hasn't numbered here yet. It holds IDs only, never words or the gateway's address, so it's safe
-/// to paste anywhere; it works only on a device signed in to that gateway.
+/// hasn't numbered here yet. It holds IDs and a hash of the gateway's address, never words, so it
+/// can't leak a conversation; it works only on a device signed in to that gateway.
 public struct ChatLink: Equatable, Sendable {
     public var chat: Contact.ID
     /// One message in it; `nil` for the chat itself.
@@ -104,9 +104,10 @@ extension TranscriptItem {
 }
 
 extension GatewayAddress {
-    /// The gateway's name in a link: the first 12 hex digits of a hash of its address, so a link
-    /// can say which gateway it's for without saying where that is. Another device knows it only
-    /// if it signed in at the same address.
+    /// The gateway's name in a link: the first 12 hex digits of an unsalted hash of its address.
+    /// It doesn't spell the address out, but it doesn't hide it either: an IP address, such as a
+    /// tailnet one, is found again from the tag by trying every one. Another device knows it only
+    /// if it signed in at the same address. `SavedGateway.id` is random, but made on each device.
     public var linkTag: String {
         var parts = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
         parts?.scheme = parts?.scheme?.lowercased()

@@ -1763,7 +1763,10 @@ read at Hermes `2bd378ed1b`.
 - **What's on screen is more than one chat.** `visibleContactID` stays the main window's; windows
   add theirs to `windowChats` while you're at the app (`isShown`, `isReading`, `client.activity`).
   Focus is counted per window (`setWindowFocused(_:window:)`), so closing one doesn't speak for
-  another. The push plugin still hears only the main window's chat (known-issues.md).
+  another. The push plugin's presence names one chat, so it hears the one in the window in front
+  (`keyChatWindow`, from the chat window's `appearsActive`), else the main window's.
+- **Edit and other box text go to the window in front.** `ChatThread.prefill` is the chat's, so
+  every box showing it watches it; only one in the window you're at (`appearsActive`) takes it.
 - **Links open in the main window** (`handlesExternalEvents(matching: [])` on the chat group).
 
 ## Siri, Shortcuts and links
@@ -1807,11 +1810,15 @@ read at Hermes `2bd378ed1b`.
   a link, so it stops at the box. Text over 10,000 characters is cut. The link formats are in the
   user guide; `AppLink` reads them.
 - **Copied links hold IDs only** (`ChatLink`): the chat ID, the gateway's `linkTag` (12 hex digits
-  of a SHA-256 of its normalised address, never the address) and the message's gateway row, or
+  of an unsalted SHA-256 of its normalised address) and the message's gateway row, or
   for a message that arrived live and has no row here yet, its time (`MessageRef`, matched to the
-  nearest message within 90 s). No words, so a pasted link can't leak a conversation. A tag naming
-  another gateway signed in here switches to it; one naming none says so when two are added, and
-  with one gateway the chat is tried anyway, as it may be the same gateway at another address.
+  nearest message within 90 s). No words, so a pasted link can't leak a conversation. The tag
+  doesn't hide the address: an IP address (a tailnet's has about four million) is found from it by
+  trying each, which is accepted, as an address isn't a credential; the user guide says so. A
+  random tag would need every device to share it, and the gateway keeps nothing for one. A tag
+  naming another gateway signed in here switches to it. One naming none opens the chat on the
+  gateway in use when there's one gateway or this one lists the chat, as it may be the same gateway
+  reached at another address (`localhost` on its own Mac), and otherwise says it isn't added.
   The message is found the way search finds one (`MessageJump`, `loadFullHistory`), never a third
   jump; one that isn't there says "That message is no longer here."
 - **No preview of a pasted link** in your message: the Bot receives the bare `usualbot://` text,

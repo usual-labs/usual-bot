@@ -4,8 +4,8 @@
 
 - **Notifications that open at the message.** The push plugin could seal the message's row into
   each notification; the app's link jump (`MessageRequest`, `AppModel.locate`) would then show it.
-- **Tell the push plugin about chats open in their own Mac windows** (known-issues.md › Mac), if
-  its report grows a list of chats.
+- **Tell the push plugin about every chat on screen** (known-issues.md › Mac), if its presence
+  grows a list of chats; today it hears the one in the window in front.
 
 - **Control Center controls** (iOS 18's `ControlWidget`) for the Shortcut actions, Quick Message
   or a Bot's chat would live in the widget extension (`Widgets/`). Left out of the first widget batch.

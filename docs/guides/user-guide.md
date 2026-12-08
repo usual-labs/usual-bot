@@ -1197,9 +1197,12 @@ Mac, touch and hold on iPhone), by right-clicking the name at the top of a chat 
 Opening the link opens that chat, on the Mac or on iPhone, and a message link scrolls to the
 message and outlines it for a moment. A message no longer in the chat says "That message is no
 longer here." With two gateways, a link opens on the gateway it came from, switching to it, or says
-that gateway isn't added on this device. A link holds only IDs: never a message's words or your
-gateway's address, so it's safe to paste anywhere, and it works only for someone signed in to the
-same gateway. Another device knows the gateway only if it signed in at the same address.
+that gateway isn't added on this device. A link holds IDs, never a message's words, and works only
+for someone signed in to the same gateway. It names the gateway by a code made from its address:
+not the address itself, but someone determined could work an IP address out from it, so treat a
+link like the address when you paste it somewhere public. Another device knows the gateway only if
+it signed in at the same address; if not, the link opens on the gateway in use when that one has
+the chat.
 A link pasted into a message, yours or a Bot's, can be clicked or tapped to open it here.
 
 | Link | Opens |
