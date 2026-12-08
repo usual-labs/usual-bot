@@ -133,28 +133,28 @@ struct ConversationScroll<Content: View>: View {
                         .coordinateSpace(.named(FoldReveal.space))
                         .environment(\.foldReveal, foldReveal)
                 }
-                    .gesture(timesSwipe)
-                    .scrollPosition($position)
-                    .scrollDismissesKeyboard(.interactively)
-                    .defaultScrollAnchor(.bottom, for: .initialOffset)
-                    // No size-change anchor: only this policy moves the viewport as the content changes.
-                    .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
-                        ConversationViewport(
-                            contentHeight: geometry.contentSize.height, height: geometry.containerSize.height,
-                            offset: geometry.contentOffset.y + geometry.contentInsets.top)
-                    } action: { _, viewport in
-                        viewportChanged(viewport) { scrollTo($0, with: proxy) }
-                    }
-                    .onScrollPhaseChange { _, phase in
-                        let byHand = phase == .tracking || phase == .interacting || phase == .decelerating
-                        // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
-                        let touching = phase == .tracking || phase == .interacting
-                        let lifted = scroll.isTouching && !touching
-                        apply { $0.scrollingByHand(byHand, touching: touching) }
-                        // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
-                        // Only then: when coasting stops, the last geometry can be from before a move.
-                        if lifted, scroll.nearsTop { addEarlier() }
-                    },
+                .gesture(timesSwipe)
+                .scrollPosition($position)
+                .scrollDismissesKeyboard(.interactively)
+                .defaultScrollAnchor(.bottom, for: .initialOffset)
+                // No size-change anchor: only this policy moves the viewport as the content changes.
+                .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
+                    ConversationViewport(
+                        contentHeight: geometry.contentSize.height, height: geometry.containerSize.height,
+                        offset: geometry.contentOffset.y + geometry.contentInsets.top)
+                } action: { _, viewport in
+                    viewportChanged(viewport) { scrollTo($0, with: proxy) }
+                }
+                .onScrollPhaseChange { _, phase in
+                    let byHand = phase == .tracking || phase == .interacting || phase == .decelerating
+                    // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
+                    let touching = phase == .tracking || phase == .interacting
+                    let lifted = scroll.isTouching && !touching
+                    apply { $0.scrollingByHand(byHand, touching: touching) }
+                    // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
+                    // Only then: when coasting stops, the last geometry can be from before a move.
+                    if lifted, scroll.nearsTop { addEarlier() }
+                },
                 reach: { scrollTo($0, with: proxy) }
             )
             .onChange(of: foldReveal.frame) { _, frame in

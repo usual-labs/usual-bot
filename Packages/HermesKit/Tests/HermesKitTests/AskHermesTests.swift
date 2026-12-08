@@ -62,11 +62,11 @@ struct AskHermesTests {
     @Test func aHiddenOrPausedMainBotIsSaidSo() async throws {
         let model = AppModel.demo()
         model.showHomeDemo(now: .now)
-        let bot = try #require(model.contacts.first(where: \.isMainBot))
+        let bot = try #require(model.contacts.first(where: { $0.isMainBot }))
         try await model.hideBot(bot)
         #expect(model.mainBotState == .hidden(bot))
         try await model.showBot(bot)
-        let index = try #require(model.contacts.firstIndex(where: \.isMainBot))
+        let index = try #require(model.contacts.firstIndex(where: { $0.isMainBot }))
         model.contacts[index].pausedSince = .now
         #expect(model.mainBotState == .paused(model.contacts[index]))
     }
@@ -76,7 +76,7 @@ struct AskHermesTests {
         model.showHomeDemo(now: .now)
         try await model.sendAskHermes(model.askHermesMessage(.email))
         #expect(model.requestedContactID == "default")
-        let thread = model.thread(for: try #require(model.contacts.first(where: \.isMainBot)))
+        let thread = model.thread(for: try #require(model.contacts.first(where: { $0.isMainBot })))
         // It looks first: its plan comes after, too late to wait for here.
         try await waitUntilOnMain {
             thread.state.items.contains {

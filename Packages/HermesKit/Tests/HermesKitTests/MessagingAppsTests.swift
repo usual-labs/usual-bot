@@ -11,8 +11,10 @@ struct MessagingAppsTests {
         var failures: [String: GatewayError] = [:]
         var sent: [(route: String, body: JSONValue?)] = []
 
+        /// Holds the fake strongly: a test's last use of it can come before the calls it answers,
+        /// and Swift may free it there. It holds no closure back, so nothing cycles.
         var call: MessagingCall {
-            { [unowned self] method, path, body, _ in
+            { method, path, body, _ in
                 let route = "\(method) \(path)"
                 self.sent.append((route, body))
                 if let failure = self.failures[route] { throw failure }

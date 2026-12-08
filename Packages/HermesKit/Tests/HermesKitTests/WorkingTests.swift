@@ -153,7 +153,7 @@ struct WorkingTests {
         gateway.socket.processes.withLock {
             $0 = [["session_id": "proc_1", "command": "gh pr checks --watch", "status": "running"]]
         }
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "forge", channel: { channel })
         thread.open(knownID: "stored-1", dialect: .legacy)
@@ -175,7 +175,7 @@ struct WorkingTests {
         gateway.socket.processes.withLock {
             $0 = [["session_id": "proc_1", "command": "make", "status": "running"]]
         }
-        let channel = JSONRPCChannel(socket: gateway.socket, probeAfter: .noProbe)
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
         let thread = ChatThread(contactID: "forge", channel: { channel })
         thread.open(knownID: "stored-1", dialect: .legacy)

@@ -125,6 +125,8 @@ struct BarStrip<Bar: View>: View {
         .glassEffect(.regular.interactive(), in: Capsule())
         .accessibilityLabel(isOpen ? Text("Show fewer") : Text("\(count) more"))
         .accessibilityHint(
-            isOpen ? Text("Hides the other bars above the message box") : Text("Shows the other bars above the message box"))
+            isOpen
+                ? Text("Hides the other bars above the message box")
+                : Text("Shows the other bars above the message box"))
     }
 }
