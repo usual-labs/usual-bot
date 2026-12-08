@@ -13,7 +13,9 @@ enum Links {
     /// `text` with its bare addresses linked. Inline code and existing links stay as they are.
     static func detect(in text: AttributedString) -> AttributedString {
         let string = String(text.characters)
-        guard let detector = TextDetectors.links, string.contains(where: { $0 == "." || $0 == "@" }) else { return text }
+        guard let detector = TextDetectors.links, string.contains(where: { $0 == "." || $0 == "@" }) else {
+            return text
+        }
         var text = text
         for match in detector.matches(in: string, range: NSRange(string.startIndex..., in: string)) {
             guard let url = match.url, let found = Range(match.range, in: string),

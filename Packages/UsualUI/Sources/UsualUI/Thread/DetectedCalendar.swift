@@ -90,7 +90,8 @@ struct DetectedEvent: Equatable {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = timeZone ?? .current
             start = calendar.startOfDay(for: date)
-            end = calendar.date(byAdding: .day, value: max(1, Int((duration / 86_400).rounded(.up))), to: start) ?? start
+            let days = max(1, Int((duration / 86_400).rounded(.up)))
+            end = calendar.date(byAdding: .day, value: days, to: start) ?? start
         } else {
             start = date
             end = date.addingTimeInterval(duration > 0 ? duration : 3600)

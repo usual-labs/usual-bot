@@ -157,7 +157,8 @@ extension DetectedItem {
             switch match.resultType {
             case .date:
                 guard let date = match.date, isDate(written) else { continue }
-                add(match.range, .date(date, duration: match.duration, timeZone: match.timeZone, allDay: !hasTime(written)))
+                let allDay = !hasTime(written)
+                add(match.range, .date(date, duration: match.duration, timeZone: match.timeZone, allDay: allDay))
             case .address:
                 add(match.range, .address)
             case .phoneNumber:

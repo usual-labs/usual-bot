@@ -46,7 +46,7 @@ struct DetectedTextTests {
     }
 
     @Test func pathsNeedAFolderThatHoldsFiles() {
-        #expect(kinds("Use /model or GET /api/v1/users, and/or ~/notes.md")== ["path: ~/notes.md"])
+        #expect(kinds("Use /model or GET /api/v1/users, and/or ~/notes.md") == ["path: ~/notes.md"])
         #expect(kinds("Open file:///Users/me/a%20b.txt").first == "path: file:///Users/me/a%20b.txt")
         #expect(DetectedItem.expandedPath("file:///Users/me/a%20b.txt") == "/Users/me/a b.txt")
     }

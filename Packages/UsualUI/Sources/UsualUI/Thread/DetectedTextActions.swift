@@ -108,6 +108,14 @@ private struct DetectedTextActions: ViewModifier {
     let items: [DetectedItem]
     @State private var shown: DetectedItem?
 
+    private var isShowing: Binding<Bool> {
+        Binding {
+            shown != nil
+        } set: {
+            if !$0 { shown = nil }
+        }
+    }
+
     func body(content: Content) -> some View {
         #if os(iOS)
             content
@@ -120,7 +128,7 @@ private struct DetectedTextActions: ViewModifier {
                     }
                 )
                 .confirmationDialog(
-                    shown?.text ?? "", isPresented: Binding { shown != nil } set: { if !$0 { shown = nil } },
+                    shown?.text ?? "", isPresented: isShowing,
                     titleVisibility: .visible, presenting: shown
                 ) { item in
                     ForEach(item.actions()) { action in

@@ -214,8 +214,8 @@ struct RoomPane: View {
                             isWriting: room.isBusy && item.id == room.state.items.last?.id
                         )
                         .equatable()
-                            .transition(.settle)
-                            .accessibilityElement(children: .contain)
+                        .transition(.settle)
+                        .accessibilityElement(children: .contain)
                     }
                 }
                 .row(of: item.id)
