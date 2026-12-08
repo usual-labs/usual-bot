@@ -36,6 +36,8 @@ struct BringOverStep<Trailing: View, Below: View>: View {
                 }
                 below()
             }
+            // The row's line starts under the title, not under a trailing button's text.
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             Spacer(minLength: 8)
             trailing()
         }
