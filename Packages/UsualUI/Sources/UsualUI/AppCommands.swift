@@ -218,6 +218,12 @@ struct ChatHistory: Equatable {
             CommandGroup(replacing: .importExport) {
                 // Off behind Settings › Privacy's lock, like the window they act on.
                 Group {
+                    // Over the main window, signed in or not: before sign-in it asks for Hermes first.
+                    Button("Bring Over from Another Bot…") {
+                        model?.requestedBringOver = true
+                        BringOverWindow.showMain(openWindow)
+                    }
+                    .disabled(model == nil)
                     Button("Export Chat…") { exportChat?.open() }
                         .keyboardShortcut("e", modifiers: [.command, .shift])
                         .disabled(exportChat == nil)

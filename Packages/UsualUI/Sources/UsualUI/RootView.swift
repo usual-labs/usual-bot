@@ -67,6 +67,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             #else
                 .asksHermes(model: model)
             #endif
+            // File › Bring Over from Another Bot…, the Welcome, and "<Names> are here".
+            .bringsOver(model: model)
             .appPreferences()
             // iPhone's cover is a window of its own above this one (`LockCover` in the app), so
             // this only tells what's beneath that it isn't seen.

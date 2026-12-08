@@ -116,6 +116,8 @@ public struct SettingsView: View {
             // Over Settings, which is itself a sheet, and closes once a message is sent, so its
             // chat shows.
             .asksHermes(model: model) { dismiss() }
+            // Bring Over, from Settings › Gateway, closes Settings onto the chat it opens.
+            .environment(\.closeSettings, { dismiss() })
             .appPreferences()
             // Over Settings, which is itself a sheet.
             .reportsProblems(model: model)

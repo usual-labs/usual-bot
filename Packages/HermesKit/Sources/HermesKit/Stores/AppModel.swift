@@ -106,6 +106,13 @@ public final class AppModel {
     public var youreIn: SavedGateway.ID?
     /// Open Settings › Gateway, from the Mac's Check Hermes… The Settings window clears it.
     public var requestedCheckup = false
+    /// Show Bring Over, asked for by the Mac's File menu or the Welcome. The window clears it.
+    public var requestedBringOver = false
+    /// A Grok Bot import the main Bot is running, until its Bots are here and you've seen them
+    /// (`AppModel+BringOver.swift`). Kept on this device, never in the demo.
+    public internal(set) var bringingOver: BringingOver? {
+        didSet { if !isDemo { BringingOver.save(bringingOver, to: defaults) } }
+    }
     /// Version, health and account, once the Machine tab asked for them.
     public internal(set) var gatewayDetails: GatewayDetails?
     /// The last sign-in or connection problem, for the connect screen.
@@ -362,6 +369,7 @@ public final class AppModel {
         sections = SidebarSections(defaults: defaults)
         snoozes = ChatSnoozes(defaults: defaults)
         pauses = BotPauses(defaults: defaults)
+        bringingOver = BringingOver.load(from: defaults)
         drafts = Drafts(directory: draftsDirectory)
         shared = SharedInbox(container: share)
         // The real app's is the Keychain; the demo's and the tests' are kept in memory.

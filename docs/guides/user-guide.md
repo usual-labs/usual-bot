@@ -238,6 +238,35 @@ Pause a Bot when it's doing the wrong thing, or while you're away: right-click i
   restarts.
 - Rooms have no Pause of their own: a paused Bot still answers in a room when you write there.
 
+### Bringing Bots over from another bot
+
+Moving from OpenClaw, Grok Bot, OpenBot, Claude Code, Codex or Cursor? Hermes's own importer
+(`hermes migrate`) brings over your Bots, what they know about you, their skills and their
+routines. Your main Bot (Hermes, the `default` profile) runs it in its chat, so you see each
+command and approve it as usual. Open it from Settings › Gateway › **Bring over another bot**,
+or on the Mac from **File › Bring Over from Another Bot…**.
+
+- **Grok Bot** keeps everything in its cloud account and has no export button, so each Bot packs
+  itself up. **Copy** Hermes's message, paste it into each Grok Bot's chat, and add the file each
+  one writes (or drop the files on the Mac's window). The app reads them and shows what comes
+  over before anything is sent: the Bots, how many notes they have about you, their skills and
+  their routines. **Bring Over** sends the files to your main Bot, which makes a Bot for each one
+  with the same name and runs the importer into it. Routines arrive **paused**, so nothing runs
+  twice while Grok Bot still has them.
+- An export with keys or passwords in it is refused, as Hermes would refuse it. Ask that Bot to
+  export again without them.
+- When the Bots are here, the app says so. **Turn On** starts their routines once you've turned
+  Grok Bot's off. Routines that start on an event (Slack, GitHub, email…) and app sign-ins can't
+  come over; **Ask Hermes** asks your main Bot to help rebuild them.
+- **OpenClaw, OpenBot, Claude Code, Codex and Cursor** keep their files on a computer, and Hermes
+  reads them there, so both need to be on the same one. **Show What Comes Over** asks your main
+  Bot to run the importer's preview and tell you what would come over. Nothing is written until you
+  tell it to go in the chat. For OpenClaw it asks first whether your keys and bot tokens come too.
+- **Something else:** copy a message for your old bot, which asks it to write down what it knows
+  about you, its role, its routines and its skills. Paste its answer, or add it as a file, and
+  your main Bot sets it up here, with routines paused.
+- If your main Bot is hidden or paused, the app says so, with **Show** or **Resume**.
+
 ## Chatting with a Bot
 
 Type in the message box and press Return to send (Shift-Return for a new line). On the Mac you

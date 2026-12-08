@@ -1086,6 +1086,33 @@ read at Hermes `2bd378ed1b`.
   that leaves the roster without a hold is forgotten locally: chat, cache entry, picture and
   section.
 
+## Bringing Bots over
+
+- **Imports run through the main Bot.** Hermes's importer (`hermes migrate <agent>`, from the
+  `agent-importers` plugin) has no Webapp route and no preview a program can read: `--dry-run`
+  prints text and `--yes` applies. So the app sends the `default` profile a prepared message naming
+  the commands, and the Bot runs them in its chat, where each asks for approval as usual. The
+  messages live in `BringOverMessage`.
+- **Grok Bot's preview is read on the device.** `GrokBotExport` follows the importer's
+  `parse_export` (fenced blocks, curly quotes, trailing commas, a split export merged per Bot) and
+  refuses what it refuses (`_secret_keys`), so the preview can say so before anything is sent. It
+  only counts: the importer does the import. The Copy text is the importer's `EXPORT_PROMPT`, word
+  for word; if Hermes changes it, change `BringOverMessage.grokBotExport`.
+- **One Bot per exported Bot, made by the main Bot** with `hermes profile create <slug> --clone
+  --no-alias`, then `hermes -p <slug> migrate grok-bot --source <file> --bot "<name>" --yes`,
+  never `--activate-routines`. The slug is the importer's (`BringOverNames.profile`), and the
+  arrival screen finds the Bots by it or by name.
+- **"<Names> are here" waits for the roster and the main Bot.** The pending import
+  (`BringingOver`) is kept on the device until every exported name is in the roster and the main
+  Bot's reply has ended, then shown once. Turn On resumes the routines that are off through the
+  routines API (`RoutineList.setOn`). Ask Hermes opens the Ask Hermes sheet, after this one has
+  gone, with what couldn't come over as its request.
+- **A paused main Bot is resumed first,** though it still answers: the import makes routines, and
+  `MainBotState.bringOverProblem` gives hidden, paused and missing one thing to do each.
+- **Not here:** the ⌥Space panel, the menu bar item and notifications have no Bring Over, and rooms
+  have none: an import is about Bots, and the main Bot's chat is where it runs. The Mac doesn't look
+  for OpenClaw and the others on disk: the app is sandboxed, and Hermes's preview says what it finds.
+
 ## Sidebar sections
 
 - **The official app's model, so both clients see the same groups.** A Bot's section is
@@ -2235,6 +2262,10 @@ read at Hermes `2bd378ed1b`.
 
 ## Not verified
 
+- Bring Over was written from source and not built or run, and never against a gateway: that a
+  main Bot runs `hermes migrate grok-bot --source <uploaded file> --bot <name> --yes` as asked,
+  that `hermes migrate` passes `--yes` and `--bot` on to the importer, and that the profiles it
+  makes show up in the roster under the importer's slug.
 - Setup codes were written from source and not built or run: the iPhone's `DataScannerViewController`
   (only on devices that have it, so never in the Simulator), the Mac's Vision read of a picture, the
   Camera app opening `usualbot://setup`, and the "Add …?" alert over the connect screen.

@@ -56,6 +56,7 @@ struct GatewaySettings: View {
                 #endif
             }
             AskHermesSection(model: model)
+            BringOverSection(model: model)
             gatewayRows(gateway)
         } else {
             Section { Text("You're not connected to a gateway. Sign in from the main window.") }
