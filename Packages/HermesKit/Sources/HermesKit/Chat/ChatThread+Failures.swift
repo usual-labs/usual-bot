@@ -148,7 +148,8 @@ extension ChatThread {
     }
 
     func announce(_ failure: TurnFailure) {
-        alert?(AgentAlert(id: UUID().uuidString, kind: .message, subtitle: nil, preview: failure.alertText))
+        alert?(
+            AgentAlert(id: UUID().uuidString, kind: .message, subtitle: nil, preview: failure.alertText, urgent: true))
     }
 
     /// `session.reclaimed`: its `reason` is a word for logs, so it's left out.

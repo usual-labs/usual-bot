@@ -21,6 +21,12 @@ public struct AgentAlert: Equatable, Sendable {
     public let preview: String
     /// The request a "needs you" alert can be answered about from the notification, if any.
     public var ask: NotificationAsk? = nil
+    /// Counts as needing you for a chat's notification level (`ChatAlerts`), though it shows as
+    /// its own kind: a run that failed, or a card that waits on you.
+    public var urgent = false
+
+    /// Whether "Only When It Needs Me" lets it through.
+    public var needsYou: Bool { kind == .needsYou || urgent }
 
     /// Markdown's words on one line, as a notification shows them: no heading, list, quote, table
     /// or code fence marks, bold and code as plain words, links by their text, and no widget lines

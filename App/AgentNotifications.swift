@@ -128,7 +128,7 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         // A chat's level and mute (`ChatAlerts`) hold here too: with an older plugin they're this
         // device's alone, and its own alerts are where they work.
         guard Self.isWanted(alert.kind), !Self.pushCovers(alert, model), model?.activeGateway?.notifies != false,
-            model?.push.allows(contact.id, needsYou: alert.kind == .needsYou) != false
+            model?.push.allows(contact.id, needsYou: alert.needsYou) != false
         else { return }
         let gateway = model?.activeGateway?.id
         Task { await Self.post(alert, from: contact, on: gateway) }
@@ -263,7 +263,11 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         Task { @MainActor in
             let here = gateway == nil || gateway == model?.activeGateway?.id
             let reading = here && model?.isFocused == true && model?.visibleContactID == chat
-            let silenced = here && model?.push.allows(chat, needsYou: kind == "needs_you") == false
+            // Only rules this device keeps: a gateway that keeps them already left this out, and
+            // this device's copy of them may be older than a change made on another.
+            let silenced =
+                here && model?.push.alertsOnGateway == false
+                && model?.push.allows(chat, needsYou: kind == "needs_you" || kind == "failed") == false
             completionHandler(reading || silenced ? [] : [.banner, .list, .sound])
             Trace.event(
                 "notification.presented",

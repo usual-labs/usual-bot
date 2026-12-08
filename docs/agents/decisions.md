@@ -674,7 +674,10 @@ read at Hermes `2bd378ed1b`.
   Needs Me, Nothing) and a mute (an hour, until 8:00 the next morning, or until turned off), kept in
   `settings.json` under `alerts` by plugin 0.17.0 and skipped in `deliver` for every device, checked
   again before the late devices hear. "Only when it needs me" lets through `needs_you`, and a
-  `failed` kind the plugin doesn't send yet. A mute silences "needs you" too: the chat still shows
+  `failed` kind the plugin doesn't send yet; on the device, an `AgentAlert` marked `urgent` (a run
+  that failed) counts as needing you. Levels can't change until the gateway has answered in this
+  session, so a change made offline isn't lost when the gateway's copy arrives. `willPresent` filters
+  only by rules this device keeps itself. A mute silences "needs you" too: the chat still shows
   what waits. The device works out when a mute ends and sends the time, so the gateway's time zone
   doesn't matter. Mute is not snooze: snooze (sidebar) hides a chat for a while, mute silences its
   notifications; the wording keeps them apart. The badge leaves out chats whose messages don't

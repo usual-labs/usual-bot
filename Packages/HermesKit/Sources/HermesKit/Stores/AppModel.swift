@@ -416,6 +416,8 @@ public final class AppModel {
         sections.reconcile(contacts)
         snoozes.load(for: auth.gateway)
         drafts.load(for: auth.gateway)
+        // Before the gateway answers, so the muted marks show offline too.
+        push.loadAlertsIfNeeded()
         restoreOutboxes()
         connect(auth)
     }

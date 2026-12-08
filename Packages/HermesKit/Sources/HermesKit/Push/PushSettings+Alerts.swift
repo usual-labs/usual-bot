@@ -44,14 +44,20 @@ extension PushSettings {
         if alertsOnGateway { return nil }
         if phase == .notInstalled {
             return String(
-                localized: "This applies to this device only. Install the Usual Bot plugin on your gateway to keep it the same on every device.")
+                localized:
+                    "This applies to this device only. Install the Usual Bot plugin on your gateway to keep it the same on every device."
+            )
         }
         if phase == .ready, isActive {
             return String(
-                localized: "This applies to this device only: your gateway's Usual Bot plugin is older. Update it to keep it the same on every device. Until then, what the gateway still sends here arrives quietly, without a sound or banner.")
+                localized:
+                    "This applies to this device only: your gateway's Usual Bot plugin is older. Update it to keep it the same on every device. Until then, what the gateway still sends here arrives quietly, without a sound or banner."
+            )
         }
         return String(
-            localized: "This applies to this device only. Update the Usual Bot plugin on your gateway to keep it the same on every device.")
+            localized:
+                "This applies to this device only. Update the Usual Bot plugin on your gateway to keep it the same on every device."
+        )
     }
 
     /// Sets a chat's level, keeping its mute.
@@ -70,7 +76,9 @@ extension PushSettings {
     }
 
     /// Saves a chat's rules where they're kept: on the gateway, for every device, or else here.
+    /// Not before the gateway has said which.
     public func setAlerts(_ rules: ChatAlerts, for chat: Contact.ID) async throws {
+        guard alertsSettled || isDemo else { throw AlertsError.unsettled }
         let rules = rules.settled()
         if alertsOnGateway, !isDemo {
             guard let auth = auth() else { throw GatewayError.disconnected }
@@ -89,6 +97,7 @@ extension PushSettings {
     /// What the gateway answered: its rules, or `nil` from a plugin that doesn't keep them (or no
     /// plugin), which leaves this device with its own.
     func heard(alerts entries: [AlertEntry]?) {
+        alertsSettled = true
         if let entries {
             let chats = Dictionary(entries.map { ($0.chat, $0.alerts) }, uniquingKeysWith: { _, last in last })
             showAlerts(chats.filter { $0.value.settled() != .all }, onGateway: true)
@@ -131,7 +140,16 @@ extension PushSettings {
         alertExpiry = nil
         alerts = [:]
         alertsOnGateway = false
+        alertsSettled = false
         loadedAlertsFor = nil
+    }
+
+    public enum AlertsError: LocalizedError {
+        case unsettled
+
+        public var errorDescription: String? {
+            String(localized: "Connect to your gateway to change this.")
+        }
     }
 
     /// The gateway is gone from this device: its rules go with it.

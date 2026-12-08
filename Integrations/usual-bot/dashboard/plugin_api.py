@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import logging
+import math
 import re
 import sys
 from pathlib import Path
@@ -94,6 +95,8 @@ def put_alerts(chat: str, new: Alerts) -> dict:
     """How much a Bot's chat (its profile) or a room (`room:<id>`) notifies, on every device."""
     if not _SESSION.match(chat):
         raise HTTPException(status_code=400, detail="That isn't a chat Usual Bot knows.")
+    if new.until is not None and not math.isfinite(new.until):
+        raise HTTPException(status_code=400, detail="A mute's end has to be a time.")
     if new.level not in store.LEVELS:
         raise HTTPException(status_code=400, detail="Choose All, Only When It Needs Me or Nothing.")
     return store.put_alerts(chat, new.model_dump())

@@ -80,6 +80,9 @@ public final class PushSettings {
     /// The gateway keeps `alerts` for every device (plugin 0.17.0 and later). Until it says, what
     /// this device last heard.
     public internal(set) var alertsOnGateway = false
+    /// The gateway answered this session, so where `alerts` are kept is known. Until then they
+    /// can't change: a change kept here would be lost when the gateway's own arrive.
+    public internal(set) var alertsSettled = false
     /// Moves on when a mute ends, so what shows it looks again.
     var alertsClock = Date()
     @ObservationIgnored var alertExpiry: Task<Void, Never>?
@@ -363,6 +366,7 @@ public final class PushSettings {
             isDemo = true
             // Each demo gateway sets its own; USUALBOT_DEMO_PLUGIN_UPDATE=1 keeps them on this device.
             showAlerts([:], onGateway: !older)
+            alertsSettled = true
         }
     #endif
 }

@@ -24,7 +24,7 @@ struct ChatAlertsSection: View {
     var body: some View {
         if let push {
             let rules = push.alerts(for: contact.id)
-            let locked = push.alertsOnGateway && !isOnline
+            let locked = !push.alertsSettled || (push.alertsOnGateway && !isOnline)
             Section {
                 Picker("Notify Me", selection: level(push, rules)) {
                     ForEach(ChatAlerts.Level.allCases, id: \.self) { level in
@@ -121,7 +121,7 @@ struct ChatAlertsItems: View {
 
     var body: some View {
         let rules = push.alerts(for: contact.id)
-        let locked = push.alertsOnGateway && !isOnline
+        let locked = !push.alertsSettled || (push.alertsOnGateway && !isOnline)
         if let summary = rules.summary() {
             Text(summary)
         }

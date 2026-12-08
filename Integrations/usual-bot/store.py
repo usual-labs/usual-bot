@@ -66,7 +66,7 @@ def devices() -> dict[str, dict]:
 
 def put_device(device_id: str, changes: dict) -> dict:
     """Adds a device or changes it. Fields left out stay as they were."""
-    with _lock:
+    with _shared("settings"):
         values = settings()
         device = CHOICES | {"muted": []} | values["devices"].get(device_id, {}) | changes
         values["devices"][device_id] = device
@@ -75,7 +75,7 @@ def put_device(device_id: str, changes: dict) -> dict:
 
 
 def remove_device(device_id: str) -> None:
-    with _lock:
+    with _shared("settings"):
         values = settings()
         if values["devices"].pop(device_id, None) is not None:
             _write("settings.json", values)
@@ -87,7 +87,7 @@ def remove_device(device_id: str) -> None:
 
 
 def set_names(names: dict[str, str]) -> None:
-    with _lock:
+    with _shared("settings"):
         _write("settings.json", settings() | {"names": names})
 
 
@@ -122,7 +122,9 @@ def alerts() -> dict[str, dict]:
 def put_alerts(chat: str, value: dict) -> dict:
     """Sets a chat's level and mute for every device. Answers what's kept now."""
     entry = _alerts_entry(value)
-    with _lock:
+    # Under the file lock: the gateway drops gone devices while the dashboard saves, and two
+    # devices can save at once.
+    with _shared("settings"):
         values = settings()
         kept = values["alerts"] if isinstance(values.get("alerts"), dict) else {}
         # Mutes that ended go as anything is saved, so the file doesn't grow.
@@ -223,7 +225,7 @@ def is_open(chat: str) -> bool:
 @contextmanager
 def _shared(name: str = "told"):
     """For a file both the gateway and the dashboard write: `told.json`, which the gateway writes as
-    it notifies and the dashboard as you read, and `chats.json`."""
+    it notifies and the dashboard as you read, `chats.json`, and `settings.json`."""
     with _lock:
         if fcntl is None:
             yield
