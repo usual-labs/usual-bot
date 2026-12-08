@@ -3,6 +3,10 @@ import Foundation
 import HermesKit
 import SwiftUI
 
+#if os(iOS)
+    import UIKit
+#endif
+
 /// Records a voice note for the message box, separate from dictation: the recording itself goes
 /// to the Bot, as a file, and the Bot's own speech-to-text writes down what it says
 /// (`VoiceNote`). Recorded on the device as 16 kHz AAC, as gateway dictation is.
@@ -44,6 +48,9 @@ import SwiftUI
     @ObservationIgnored private var add: (([Attachment]) -> Void)?
     @ObservationIgnored private var transcriber: GatewayTranscriber?
     @ObservationIgnored private var profile: String?
+    /// iPhone: a call or the app leaving the screen stops the microphone (there's no background
+    /// audio), so the note stops there and keeps what it has.
+    @ObservationIgnored private var observers: [any NSObjectProtocol] = []
 
     var isRecording: Bool { phase != .idle }
 
@@ -83,6 +90,7 @@ import SwiftUI
         seconds = 0
         phase = .recording
         AccessibilityNotification.Announcement(String(localized: "Recording a voice note")).post()
+        watchForInterruptions()
         ticker = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
@@ -96,6 +104,41 @@ import SwiftUI
         }
     }
 
+    private func watchForInterruptions() {
+        #if os(iOS)
+            let center = NotificationCenter.default
+            observers = [
+                center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) {
+                    [weak self] note in
+                    let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                    guard type == AVAudioSession.InterruptionType.began.rawValue else { return }
+                    MainActor.assumeIsolated {
+                        self?.stopEarly(String(localized: "Recording stopped for a call or another app. What you said is kept."))
+                    }
+                },
+                center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) {
+                    [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.stopEarly(String(localized: "Recording stopped when Usual Bot left the screen. What you said is kept."))
+                    }
+                },
+            ]
+        #endif
+    }
+
+    private func stopWatching() {
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
+    }
+
+    /// Keeps what was recorded before the microphone was taken, and says why it stopped.
+    private func stopEarly(_ why: String) {
+        guard phase == .recording else { return }
+        finish()
+        if problem == nil { problem = Problem(message: why, showsSettings: false) }
+        AccessibilityNotification.Announcement(why).post()
+    }
+
     private func heard(_ level: Double) {
         levels.append(level)
         if levels.count > 240 { levels.removeFirst(levels.count - 240) }
@@ -104,6 +147,7 @@ import SwiftUI
     /// Stops and puts the note in the box, where it waits for Send.
     func finish() {
         guard phase == .recording, let recording else { return cancel() }
+        stopWatching()
         ticker?.cancel()
         ticker = nil
         recording.stop()
@@ -128,6 +172,7 @@ import SwiftUI
 
     /// Stops and throws the recording away.
     func cancel() {
+        stopWatching()
         ticker?.cancel()
         ticker = nil
         if let recording {

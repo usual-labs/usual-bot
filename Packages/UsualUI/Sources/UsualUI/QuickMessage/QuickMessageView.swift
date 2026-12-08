@@ -212,7 +212,9 @@ public struct QuickMessageView: View {
                 .focused($fieldFocused)
                 .onSubmit(submit)
                 .onChange(of: text) { old, new in
-                    guard let paste = longPaste.changed(from: old, to: new, owner: "panel", typing: fieldFocused)
+                    guard
+                        let paste = longPaste.changed(
+                            from: old, to: new, owner: "panel", typing: fieldFocused && takesPastes)
                     else { return }
                     pastes.append(paste.attachment)
                     text = paste.restore
@@ -335,14 +337,18 @@ public struct QuickMessageView: View {
 
     private func submit() {
         // Selected text is quoted into the message; pictures go as attachments.
-        let (message, pictures) = ScreenContext.message(text, clips: screen?.clips ?? [])
+        let (quoted, pictures) = ScreenContext.message(text, clips: screen?.clips ?? [])
+        var message = quoted
         guard canSubmit, !message.isEmpty || !pictures.isEmpty || !pastes.isEmpty,
             let contact = sent.flatMap({ sent in contacts.first { $0.id == sent.contactID } }) ?? recipient
         else { return }
         problem = nil
         if model.room(for: contact) == nil { model.openThread(for: contact) }
+        // Long pastes alone that can't go up now go as their text, which can wait or steer.
+        let inlined = pictures.isEmpty && !pastes.isEmpty && !pastesGoAsFiles(to: contact)
+        if inlined { message = PastedText.inline(message, pastes) }
         // Pictures and long pastes go up as files, now or not at all.
-        guard pictures.isEmpty, pastes.isEmpty else {
+        guard pictures.isEmpty, pastes.isEmpty || inlined else {
             sendPictures(message, pictures + pastes, to: contact)
             return
         }
@@ -358,6 +364,23 @@ public struct QuickMessageView: View {
         recipientID = contact.id
         text = ""
         screen?.clear()
+        if inlined {
+            pastes = []
+            longPaste.forgetUndo()
+        }
+    }
+
+    /// The panel's recipient: a room on a gateway older than Hermes 0.22.7 takes no files, so a
+    /// long paste to it stays in the box, as in the main window.
+    private var takesPastes: Bool {
+        let contact = sent.flatMap { sent in contacts.first { $0.id == sent.contactID } } ?? recipient
+        return contact.flatMap(model.room(for:))?.takesFiles ?? true
+    }
+
+    /// Whether long pastes can go up as files now: the chat is open and connected, and takes them.
+    private func pastesGoAsFiles(to contact: Contact) -> Bool {
+        guard case .ready = readiness(of: contact) else { return false }
+        return picturesProblem(pastes, room: model.room(for: contact), contact: contact) == nil
     }
 
     private func send(_ message: String, to contact: Contact) {
@@ -501,6 +524,7 @@ public struct QuickMessageView: View {
 
     /// Each time the panel opens: a new message, unless the last answer is still coming.
     private func appeared() {
+        longPaste.begin("panel")
         if let sent, !isAnswering(sent) { self.sent = nil }
         fieldFocused = true
     }

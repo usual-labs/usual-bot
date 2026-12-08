@@ -42,6 +42,14 @@ enum PastedText {
         return Attachment(name: "pasted_content_\(stamp)_\(tag).txt", data: Data(text.utf8))
     }
 
+    /// `message` with pastes back in it as text, after what you wrote, for when they can't go as
+    /// files now.
+    nonisolated static func inline(_ message: String, _ pastes: [Attachment]) -> String {
+        let texts = pastes.map { String(decoding: $0.data, as: UTF8.self) }
+        let words = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ((words.isEmpty ? [] : [message]) + texts).joined(separator: "\n\n")
+    }
+
     /// What one change to the box added, and where: `nil` unless it only grew or replaced a stretch.
     struct Insertion: Equatable {
         let text: String

@@ -29,6 +29,12 @@ import Testing
         #expect(PastedText.summary(of: Data("\n  First line  \nsecond".utf8)).firstLine == "First line")
     }
 
+    @Test func pastesThatCantGoAsFilesGoAsTextAfterYourWords() {
+        let pastes = [PastedText.attachment("log one"), PastedText.attachment("log two")]
+        #expect(PastedText.inline("Why?", pastes) == "Why?\n\nlog one\n\nlog two")
+        #expect(PastedText.inline("  ", pastes) == "log one\n\nlog two")
+    }
+
     @Test func aLongPasteBecomesAFileAndCommandZPutsItBack() throws {
         let paste = LongPaste()
         paste.begin("chat")

@@ -57,7 +57,10 @@ struct Composer: View {
                 AllowedInChat(commands: thread.allowedInChat, hide: thread.hideAllowedInChat, open: showAllowed)
                     .padding(.bottom, 6)
             }
-            if thread.canHold || !thread.outbox.isEmpty, !attachments.isEmpty {
+            // Long pastes alone go as their text, which can wait (`MessageBox.pastesGoAsText`).
+            if thread.canHold || !thread.outbox.isEmpty, !attachments.isEmpty,
+                !attachments.allSatisfy({ PastedText.isPasted($0.name) })
+            {
                 // Files go up to the gateway before their message, so they can't wait with it, nor
                 // go ahead of what does.
                 Text(

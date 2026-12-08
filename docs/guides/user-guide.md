@@ -279,7 +279,9 @@ sending also puts the keyboard away; tap the message box to write again.
   text** attachment showing its first line and size, so the box stays yours to write in. The Bot
   still gets all of it. Click or tap the attachment to read or change the text, or **Put Back in
   Message** to have it inline; ⌘Z right after the paste does the same. Hermes's own desktop app
-  sends long pastes the same way, so either app shows the other's as pasted text.
+  sends long pastes the same way, so either app shows the other's as pasted text. Offline, or
+  while a reply runs, pasted text alone goes as text instead, so it can wait to send or steer the
+  reply. A paste into a message you're editing stays in it.
 - **Scanning a document (iPhone).** **+ › Scan Document** opens the camera's document scanner.
   The pages go as one PDF, with **Scan text.txt** beside it: the words on them, read on your
   iPhone, so the Bot can read them without its own OCR. Remove either before sending if you don't
@@ -1061,8 +1063,8 @@ you’re doing.
   Usual Bot reconnects, and the panel says so; a message to a room, or a command, stays in the box
   and the panel says why.
 - A long paste goes in as **Pasted text**, as in a chat; ⌘Z right after puts it back in the box.
-  Like a picture from the screen (below), it goes only when the chat is open and its Bot isn't
-  replying, and otherwise stays in the box with why. Other files, scans and voice notes are for
+  When it can't go up as a file (offline, the chat opening, a reply running), it goes as text,
+  as other messages do. To a room whose gateway takes no files it stays inline. Other files, scans and voice notes are for
   the main window.
 - ⌘Return opens the full chat; Esc closes the panel. Clicking an image or a document in the
   answer opens it beside its chat in the main window.

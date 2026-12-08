@@ -33,7 +33,9 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   Bot gets the whole text either way. The box has no paste hook on iPhone (before iOS 27), so the
   app watches the text for one change that adds a long stretch while the field has focus; text
   the app puts there itself (a draft, a prefill, dictation, an edit) is marked first so it isn't
-  taken for a paste.
+  taken for a paste. Pastes alone that can't go as files now (offline, a reply running) go as
+  their text, so they keep text's rules: wait in the outbox, or steer. A paste during an edit, or
+  to a room that takes no files, stays inline.
 - **A document scan is a PDF plus its text** (`Scan.pdf`, `Scan text.txt`). Hermes hands a PDF
   `@file:` to the model as a binary file to open with its tools, so the words Vision reads on the
   iPhone go beside it as text the Bot reads in the message. Pictures would reach the model

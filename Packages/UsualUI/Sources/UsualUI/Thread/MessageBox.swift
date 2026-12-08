@@ -194,6 +194,8 @@ struct MessageBox: View {
                 dictation.leave()
                 voiceNotes.cancel()
                 longPaste.begin(pasteOwner)
+                // Should this run before the text's own change, the next chat's draft isn't a paste.
+                longPaste.expect(text)
                 dictatingIn = nil
                 dismissedText = nil
                 selection = TextSelection(insertionPoint: text.endIndex)
@@ -272,7 +274,7 @@ struct MessageBox: View {
                 if let attaching, !attaching.attachments.isEmpty {
                     AttachmentChips(
                         attachments: attaching.$attachments, voiceNotes: voiceNotes, putBack: { putBack($0, $1) })
-                    if isRunning {
+                    if isRunning, !pastesGoAsText {
                         // Files can't join a running reply: they wait in the queue with the
                         // message, or, with no queue, for the reply to end.
                         Text(
@@ -551,7 +553,7 @@ struct MessageBox: View {
         } else {
             // While you dictate Send stays, waiting for words.
             // With files during a reply there's no steering: Queue is the one way they go.
-            let queuesOnly = queue != nil && isRunning && hasAttachments
+            let queuesOnly = queue != nil && isRunning && hasAttachments && !pastesGoAsText
             HStack(spacing: 6) {
                 if queue != nil {
                     RoundButton(
@@ -653,6 +655,7 @@ struct MessageBox: View {
     private var canSubmit: Bool {
         // Gateway words are still to come; sending now would leave them for the next message.
         if dictation.holdsSending || voiceNotes.isSending { return false }
+        if pastesGoAsText { return canSend }
         if let attaching, !attaching.attachments.isEmpty { return attaching.canSend }
         return canSend && !hasNothingToSay
     }
@@ -681,6 +684,19 @@ struct MessageBox: View {
         // they'd put the message back in the box.
         dictation.stop(keepingLateWords: false)
         let quoted = quotes?.wrappedValue ?? []
+        if let attaching, pastesGoAsText, editing?.wrappedValue != true {
+            // Long pastes that can't go as files now go as text: to wait offline, or to steer.
+            let pastes = attaching.attachments
+            attaching.attachments = []
+            longPaste.forgetUndo()
+            longPaste.expect("")
+            let message = PastedText.inline(quoted.message(text), pastes)
+            text = ""
+            if queueing, let queue { queue(message) } else { send(message) }
+            quotes?.wrappedValue = []
+            putKeyboardAway()
+            return
+        }
         if let attaching, !attaching.attachments.isEmpty, editing?.wrappedValue != true {
             // Text and files leave together once every file is up; a failure keeps both here.
             let draft = text
@@ -715,7 +731,9 @@ struct MessageBox: View {
     private func pasteChanged(from old: String, to new: String) {
         guard let attaching,
             let pasted = longPaste.changed(
-                from: old, to: new, owner: pasteOwner, typing: focused && !dictation.isActive && !transcribing)
+                from: old, to: new, owner: pasteOwner,
+                // An edit sends text alone, so a paste into one stays in it.
+                typing: focused && !dictation.isActive && !transcribing && editing?.wrappedValue != true)
         else { return }
         attaching.attachments.append(pasted.attachment)
         text = pasted.restore
@@ -745,10 +763,19 @@ struct MessageBox: View {
         focused = true
     }
 
-    /// The + menu's Record Voice Note, where a note can go: in a chat, with no call, dictation or
-    /// note already in the box.
+    /// Only long pastes wait in the box, and files can't go now (offline, or a reply running):
+    /// they go as their text, which can wait in the outbox or steer the reply.
+    private var pastesGoAsText: Bool {
+        guard let attaching, !attaching.attachments.isEmpty,
+            attaching.attachments.allSatisfy({ PastedText.isPasted($0.name) })
+        else { return false }
+        return isRunning || !attaching.canSend
+    }
+
+    /// The + menu's Record Voice Note, where a note can go: in a chat, with no call, dictation,
+    /// edit or note already in the box.
     private var recordVoiceNote: (() -> Void)? {
-        guard let attaching, attaching.takesVoiceNotes, !inCall, !dictation.isActive,
+        guard let attaching, attaching.takesVoiceNotes, !inCall, !dictation.isActive, editing?.wrappedValue != true,
             !VoiceNoteRecorder.hasNote(attaching.attachments)
         else { return nil }
         return {
