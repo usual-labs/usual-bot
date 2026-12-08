@@ -116,16 +116,15 @@ struct ThreadPane: View {
                     moreMenu
                 #endif
             } bottom: {
-                // The Bot's reply asks you to its computer: the card waits over the message box.
+                // The Bot's reply asks you to its computer: the card waits over the message box. On
+                // iPhone it leads the message box's strip of bars instead.
                 VStack(spacing: 0) {
-                    if let thread, let screen, let ask = thread.computerAsk {
-                        ComputerAskCard(
-                            contact: contact, thread: thread, ask: ask, screen: screen, openScreen: openComputer
-                        )
-                        .zoomedFrame(maxWidth: Theme.columnWidth)
-                        .padding(.horizontal, Self.composerMargin)
-                        .padding(.bottom, 8)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    if let card = computerAskCard, !ComposerBar.onPhone || thread?.phase != .ready {
+                        card
+                            .zoomedFrame(maxWidth: Theme.columnWidth)
+                            .padding(.horizontal, Self.composerMargin)
+                            .padding(.bottom, 8)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     if let thread, thread.phase == .ready {
                         Composer(
@@ -133,7 +132,8 @@ struct ThreadPane: View {
                             attachments: $attachments, quotes: quotesBinding,
                             editing: $editing, confirm: { rewindRequest = $0 },
                             inCall: calling, startCall: { calling = true },
-                            showAllowed: offersAllowed ? { showsAllowed = true } : nil
+                            showAllowed: offersAllowed ? { showsAllowed = true } : nil,
+                            computerAsk: ComposerBar.onPhone ? computerAskCard : nil
                         )
                         .environment(\.chatContact, contact)
                         // Its chips leave Escape to the find bar while it's open.
@@ -398,6 +398,12 @@ struct ThreadPane: View {
                 .help(working ? "\(contact.name) is using its computer" : "\(contact.name)'s Computer")
                 .accessibilityLabel(Text("\(contact.name)'s Computer"))
         }
+    }
+
+    /// The card for the Bot's ask to come to its computer, while its newest reply asks.
+    private var computerAskCard: ComputerAskCard? {
+        guard let thread, let screen, let ask = thread.computerAsk else { return nil }
+        return ComputerAskCard(contact: contact, thread: thread, ask: ask, screen: screen, openScreen: openComputer)
     }
 
     private func openComputer() {

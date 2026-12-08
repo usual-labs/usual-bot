@@ -1,0 +1,130 @@
+import HermesKit
+import SwiftUI
+
+/// What can sit above a chat's message box. On iPhone they fold into one strip (`BarStrip`): the
+/// first by `rank` shows in full, and "+N" shows the rest. Five stacked bars left a phone a few
+/// lines of chat. The Mac's window is taller, so it keeps them stacked in the order they had.
+enum ComposerBar: Hashable {
+    /// The Bot's reply asks you to its computer (`ComputerAskCard`).
+    case computerAsk
+    case connection
+    case paused
+    case queue
+    /// `/bg` tasks, working on the side.
+    case backgroundTasks
+    case goal
+    /// Commands the Bot left running (`ProcessesBar`).
+    case processes
+    /// A side question: once it has an answer (or failed) it waits for you to read it.
+    case sideQuestion(SideQuestion.ID, answered: Bool)
+    case planLimit
+    case allowed
+
+    /// Where it goes. iPhone: something waiting on you, then the connection, paused, running work,
+    /// and last the notices. Mac: the order the stack has always had.
+    func rank(onPhone: Bool) -> Int {
+        if onPhone {
+            switch self {
+            case .computerAsk: 0
+            case .sideQuestion(_, answered: true): 1
+            case .connection: 2
+            case .paused: 3
+            case .queue: 4
+            case .backgroundTasks: 5
+            case .goal: 6
+            case .processes: 7
+            case .sideQuestion(_, answered: false): 8
+            case .planLimit: 9
+            case .allowed: 10
+            }
+        } else {
+            switch self {
+            case .computerAsk: 0
+            case .connection: 1
+            case .paused: 2
+            case .planLimit: 3
+            case .goal: 4
+            case .backgroundTasks: 5
+            case .processes: 6
+            case .sideQuestion: 7
+            case .queue: 8
+            case .allowed: 9
+            }
+        }
+    }
+
+    /// `bars` in their order, side questions keeping theirs among themselves.
+    static func ordered(_ bars: [ComposerBar], onPhone: Bool) -> [ComposerBar] {
+        bars.enumerated()
+            .sorted { ($0.element.rank(onPhone: onPhone), $0.offset) < ($1.element.rank(onPhone: onPhone), $1.offset) }
+            .map(\.element)
+    }
+
+    static var onPhone: Bool {
+        #if os(iOS)
+            true
+        #else
+            false
+        #endif
+    }
+}
+
+/// iPhone: the bars above the message box as one strip. The first shows as it would alone, each
+/// keeping its own actions and ✕; "+N" beside it shows the rest above it, the next most important
+/// nearest, and scrolls them past a few. One bar alone looks as it always did.
+struct BarStrip<Bar: View>: View {
+    let bars: [ComposerBar]
+    @Binding var isOpen: Bool
+    @ViewBuilder let bar: (ComposerBar) -> Bar
+    /// About three bars before the list scrolls.
+    @ScaledSize(relativeTo: .body) private var listHeight: CGFloat = 200
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if let first = bars.first {
+            VStack(spacing: 6) {
+                if isOpen, bars.count > 1 {
+                    ScrollView {
+                        VStack(spacing: 6) {
+                            ForEach(Array(bars.dropFirst().reversed()), id: \.self) { bar($0) }
+                        }
+                    }
+                    .thinScroller()
+                    .scrollBounceBehavior(.basedOnSize)
+                    .defaultScrollAnchor(.bottom)
+                    .frame(maxHeight: listHeight)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+                HStack(alignment: .top, spacing: 6) {
+                    bar(first)
+                    if bars.count > 1 { moreButton(count: bars.count - 1) }
+                }
+            }
+            .padding(.bottom, 6)
+        }
+    }
+
+    private func moreButton(count: Int) -> some View {
+        Button {
+            withAnimation(.smooth(duration: 0.25)) { isOpen.toggle() }
+        } label: {
+            Group {
+                if isOpen {
+                    Image(systemName: "chevron.down").zoomedFont(size: 12, weight: .semibold)
+                } else {
+                    Text(verbatim: "+\(count)").scaledFont(size: 13, weight: .semibold).monospacedDigit()
+                }
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 10)
+            .zoomedFrame(minWidth: 44, minHeight: 34)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.clickable)
+        .glassEffect(.regular.interactive(), in: Capsule())
+        .accessibilityLabel(isOpen ? Text("Show fewer") : Text("\(count) more"))
+        .accessibilityHint(
+            isOpen ? Text("Hides the other bars above the message box") : Text("Shows the other bars above the message box"))
+    }
+}

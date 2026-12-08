@@ -267,6 +267,15 @@ A date such as "Yesterday 12:27 PM" sits above the first message and again after
 or an hour passes. Hover a message on the Mac to see its time. On iPhone, drag the conversation
 to the left to see every message's time beside it, or long-press a message.
 
+### Bars above the message box
+
+The goal, the queue, background work and notices sit in bars above the message box. On iPhone they
+share one strip: the most important bar shows, and **+N** beside it shows the rest. Each keeps its
+own buttons and ✕. First comes something waiting on you (the Bot asking you to its computer, an
+answered side question), then the connection note, a paused Bot, running work (the queue, `/bg`
+tasks, the goal, background commands) and last the notices (a plan limit, what you allowed in this
+chat). The Mac shows them stacked. Opening a fold near the bottom of a chat scrolls it into sight.
+
 A chat opens at its newest message and follows new replies while you’re at the end. Scroll up to
 read older messages without being pulled back down. The round arrow button above the message box
 takes you back to the newest message and follows replies again; it has a dot when something new

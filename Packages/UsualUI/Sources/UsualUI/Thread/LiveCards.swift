@@ -17,6 +17,9 @@ struct FoldedRow<Label: View, Rows: View>: View {
     @ViewBuilder let label: Label
     @ViewBuilder let rows: Rows
     @State private var chosen: Bool?
+    /// Opened by you: shown once laid out, if it opened under the message box (`FoldReveal`).
+    @State private var revealing = false
+    @Environment(\.foldReveal) private var foldReveal
     private var expanded: Bool { chosen ?? openByDefault }
     @ScaledSize(relativeTo: .footnote) private var iconWidth: CGFloat = 16
 
@@ -27,6 +30,7 @@ struct FoldedRow<Label: View, Rows: View>: View {
             if opens {
                 Button {
                     withAnimation(.smooth(duration: 0.2)) { chosen = !expanded }
+                    revealing = expanded && foldReveal != nil
                 } label: {
                     line
                 }
@@ -48,6 +52,7 @@ struct FoldedRow<Label: View, Rows: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .revealsInConversation($revealing)
     }
 
     private var line: some View {

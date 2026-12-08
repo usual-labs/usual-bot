@@ -63,6 +63,11 @@ struct ConversationScrollState {
     private(set) var releases = 0
     /// That space is out of sight: you've scrolled more than its most above the end.
     private var spaceHidden = false
+    /// iPhone: when the space for the conversation changes (the bars over the message box grow or
+    /// go, the keyboard comes up), what was at the bottom of the screen stays there, as in other
+    /// messengers. Anchored at the top, a taller strip of bars covered the last lines. The Mac's
+    /// window keeps what's at its top.
+    var keepsBottomOnResize = ComposerBar.onPhone
 
     /// Away from the newest message, so a button offers the way back.
     var isAwayFromEnd: Bool {
@@ -78,6 +83,7 @@ struct ConversationScrollState {
 
     mutating func update(_ viewport: ConversationViewport) -> CGFloat? {
         guard viewport.isUsable else { return nil }
+        let previous = self.viewport
         self.viewport = viewport
         if let moving = movingAbove, abs(viewport.offset - moving.to) < abs(viewport.offset - moving.from) {
             movingAbove = nil
@@ -85,6 +91,9 @@ struct ConversationScrollState {
         let hidden = !followsEnd && viewport.offset + viewport.height < viewport.contentHeight - GrowsOnly.limit
         if hidden, !spaceHidden { releases += 1 }
         spaceHidden = hidden
+        if keepsBottomOnResize, let previous, let offset = keepingBottom(from: previous, to: viewport) {
+            return offset
+        }
         if let before = heightBeforeAbove, viewport.contentHeight != before {
             heightBeforeAbove = nil
             // Even mid-gesture: what grew is above the reader, so this keeps them where they were.
@@ -95,6 +104,16 @@ struct ConversationScrollState {
             }
         }
         return correction
+    }
+
+    /// Where to scroll so what was at the bottom of the screen stays there, when only the space
+    /// for the conversation changed. Following the end, `correction` already shows the end.
+    private func keepingBottom(from previous: ConversationViewport, to viewport: ConversationViewport) -> CGFloat? {
+        guard !followsEnd, !isScrollingByHand, heightBeforeAbove == nil, movingAbove == nil,
+            viewport.contentHeight == previous.contentHeight, viewport.height != previous.height
+        else { return nil }
+        let offset = min(max(previous.offset + previous.height - viewport.height, 0), viewport.end)
+        return abs(offset - viewport.offset) > 1 ? offset : nil
     }
 
     /// How much of the conversation is built above what's shown.

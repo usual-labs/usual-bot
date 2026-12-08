@@ -186,6 +186,16 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   message and its answer; what it sends to a busy Bot steers, as before. Offline, though, the panel
   puts a message to a Bot in that chat's outbox and says so (below).
 
+- **On iPhone the bars above a chat's message box are one strip** (`ComposerBars`): the first by
+  importance shows, "+N" shows the rest above it. Five stacked bars (the demo's Ops) left a few
+  lines of chat. Each bar keeps its own view. The Mac keeps the stack: at the default window the
+  column is wide enough for one line a bar and more than half the chat stays in sight. A room has
+  at most two (connection, plan limit), so it keeps its stack. The note that files can't wait stays
+  outside the strip: it's about what's in the box.
+- **The iPhone conversation keeps its bottom line in place when its room changes** while you read
+  above the end (the strip, the keyboard), and a fold you open under the bars scrolls into sight
+  (`FoldReveal`). The Mac keeps what's at the top of its window.
+
 ## Failed turns
 
 - **The card reads Hermes's own reason** (`message.complete`'s `error_surface`, `failure_reason`,
@@ -2100,6 +2110,11 @@ read at Hermes `2bd378ed1b`.
 - Setup codes were written from source and not built or run: the iPhone's `DataScannerViewController`
   (only on devices that have it, so never in the Simulator), the Mac's Vision read of a picture, the
   Camera app opening `usualbot://setup`, and the "Add …?" alert over the connect screen.
+
+- The iPhone strip of bars was written without building or running anything (the batch's rule);
+  `ComposerBarTests` and the resize tests in `ConversationScrollTests` were written but not run.
+  Unchecked: that `onGeometryChange` reports a newly attached reader's first frame (the fold
+  reveal relies on it), the strip's look with the computer card first, and VoiceOver's order.
 
 - Pausing Bots was written from Hermes `main` source and the contract, not built or run (the
   batch's rule); `BotPauseTests` were written but not run. Unchecked against a gateway: `process.stop`
