@@ -419,6 +419,8 @@ public final class ChatThread {
         phase = .ready
         loadingSince = nil
         openFailures = 0
+        // Replayed all at once, missed events would time the running reply wrong.
+        if !missed.isEmpty { state.missedReplyEvents() }
         for event in missed + (earlyEvents?(opened.sessionID) ?? []) where (event.seq ?? 0) > lastSeq {
             apply(event)
         }

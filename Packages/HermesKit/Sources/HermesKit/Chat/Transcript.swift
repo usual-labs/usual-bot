@@ -238,8 +238,14 @@ public struct ThreadState: Equatable, Sendable, Codable {
     /// Why the last turn ended without a whole reply, while nothing has followed it. Not cached:
     /// its actions mean something only on the gateway's live chat.
     public private(set) var failure: TurnFailure?
+    /// The running turn's time so far (`ReplyClock`). Not cached: a relaunch can't follow it.
+    var replyClock: ReplyClock?
+    /// `replyTimes`, optional so caches written before it existed still load.
+    var storedReplyTimes: [Int: ReplyTime]?
 
-    private enum CodingKeys: String, CodingKey { case items, streamed = "draft", isRunning, nextID, turnStart }
+    private enum CodingKeys: String, CodingKey {
+        case items, streamed = "draft", isRunning, nextID, turnStart, storedReplyTimes = "replyTimes"
+    }
 
     public init() {}
 
@@ -334,6 +340,8 @@ public struct ThreadState: Equatable, Sendable, Codable {
         copy.isRunning = false
         copy.turnStart = copy.items.count
         copy.live = LiveActivity()
+        copy.replyClock = nil
+        copy.dropStaleReplyTimes()
         return copy
     }
 
@@ -397,6 +405,8 @@ public struct ThreadState: Equatable, Sendable, Codable {
         streamed = ""
         isRunning = false
         live.endTurn()
+        replyClock = nil
+        dropStaleReplyTimes()
         turnStart = items.count
     }
 
@@ -437,11 +447,13 @@ public struct ThreadState: Equatable, Sendable, Codable {
         finishSteps(as: .failed)
         isRunning = false
         live.endTurn()
+        replyClock = nil
     }
 
-    /// Applies one gateway event for this chat's session. Unknown events are ignored.
-    mutating func apply(_ event: GatewayEvent) {
+    /// Applies one gateway event for this chat's session, arrived `now`. Unknown events are ignored.
+    mutating func apply(_ event: GatewayEvent, at now: Date = .now) {
         let payload = event.payload
+        time(event, at: now)
         switch event.type {
         case "message.start":
             // A turn Hermes started itself may say why, for a viewer that didn't submit it.
@@ -481,7 +493,9 @@ public struct ThreadState: Equatable, Sendable, Codable {
         case "tool.complete":
             completeStep(payload)
         case "message.complete":
+            let began = turnStart
             complete(payload)
+            finishReplyTime(since: began, at: now)
         case "error":
             if let message = payload["message"]?.stringValue?.nonBlank { addNotice(message) }
         case "notification.show":

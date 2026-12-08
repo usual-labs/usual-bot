@@ -317,6 +317,10 @@
             threads["atlas"]?.unreadCount = 1
             // History keeps what a search was for, not what it found.
             threads["atlas"]?.state.changeSteps { DemoRichReplies.addSources(to: &$0) }
+            // Nor how long a reply took: these show how many steps and how long.
+            for (id, totals) in [("atlas", [38.0, 71]), ("forge", [46.0, 132])] {
+                if let thread = threads[id] { DemoReplyTimes.add(totals, to: &thread.state) }
+            }
             threads["ops"] = ChatThread.sample(
                 "ops",
                 state: ThreadState(
@@ -328,6 +332,8 @@
                 task: "Check last night's backups on all three servers",
                 result: "All three backups finished between 02:10 and 02:40 and **restore-tested** clean.")
             threads["ops"]?.state.sendLocally(Self.opsTask)
+            // Its reply has been running a while, so the working line says how long.
+            threads["ops"]?.state.showReplyBegan(now.addingTimeInterval(-84))
             // Two of its replies are unread too, so Mark All as Read and the unread pill have more
             // than one chat to act on.
             threads["ops"]?.unreadCount = 2

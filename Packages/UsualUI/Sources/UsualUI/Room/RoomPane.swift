@@ -1,3 +1,4 @@
+import Foundation
 import HermesKit
 import SwiftUI
 
@@ -243,7 +244,8 @@ struct RoomPane: View {
                     replyingRow(
                         picking
                             ? String(localized: "\(author.name) is picking who answers…")
-                            : String(localized: "\(author.name) is replying…")
+                            : String(localized: "\(author.name) is replying…"),
+                        since: room.workingSince[memberID]
                     ) {
                         AgentAvatar(contact: author.contact.with(activity: .working), size: 24, showsStatus: false)
                     }
@@ -325,10 +327,12 @@ struct RoomPane: View {
             send: { await room.send($0, files: $1) })
     }
 
-    private func replyingRow(_ text: String, @ViewBuilder avatar: () -> some View) -> some View {
+    /// `since`: when the gateway says the member's turn began, for how long it has gone.
+    private func replyingRow(_ text: String, since: Date? = nil, @ViewBuilder avatar: () -> some View) -> some View {
         HStack(spacing: 8) {
             avatar()
             WorkingWords(text: text)
+            if let since { ReplyElapsed(since: since) }
         }
         .padding(.leading, 8)
     }

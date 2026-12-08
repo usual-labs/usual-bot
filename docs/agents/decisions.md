@@ -608,6 +608,36 @@ read at Hermes `2bd378ed1b`.
   shown. Rooms keep "X is replying…": their events don't carry a member's mood.
   `tool.generating` and `tool.output_risk` are ignored.
 
+## Reply times
+
+- **Times are what this device saw.** The gateway sends no time for a turn: canonical snapshots have
+  no `turn_started_at` (only the legacy `session.resume` did), events carry none, and history's row
+  `timestamp`s say when a row was stored, not when the turn or a step ran. So a reply's time runs
+  from `message.start` to `message.complete` as they arrived here, a call's time is the gateway's
+  `duration_s`, and thinking runs from `thinking.delta`/`reasoning.delta` to whatever followed
+  (`ReplyClock`). A call with no `duration_s` shows no time rather than one this device measured.
+- **Only a turn watched whole gets a line.** Joined halfway (running when the chat attached) there
+  is no start; across a drop the caught-up events replay all at once, so their steps would read as
+  instant (`missedReplyEvents`). The working line still counts in both cases when it knows the
+  start. Not derived from history either, so another device's replies have none.
+- **What's too short to matter is left out:** a reply under 5 s gets no line, thinking under 1 s
+  isn't a step, and a step under 1 s shows no time (`ReplyTime.shortestReply`/`shortestStep`).
+- **It goes under the turn's last reply, as its own folded row,** not in a tool line: a reply can
+  have several tool lines between its messages, or none. A turn that ended with no reply (stopped
+  before saying anything, failed) has nothing to put it under, and the failure card says enough.
+  It hides with Settings' tool activity, as what the Bot did on the way.
+- **Cached, and carried over a reload by the reply's words and time** (`ReturnPoint`), as the
+  Stopped line is. A running turn's clock isn't cached: a relaunch can't follow it.
+- **The working line moves every 5 s** (`ReplyElapsed`, a `TimelineView` round the time alone), and
+  stands still with the pulse in a window nobody can see. It says nothing for the first 5 s.
+- **Rooms count each member's running turn from `member_activity.started_at`,** Unix seconds, read
+  with the status. A finished room reply gets no line: a room's transcript holds members' replies,
+  not their steps, and nothing pairs a reply with its start. A `started_at` more than a minute ahead
+  or a day back is ignored.
+- **⌥Space shows the running time** (its working row is the chat's), **not the finished line**: the
+  panel shows the answer, and a time under it is the chat's detail. Notifications and the menu bar
+  don't show times. Helpers' own times are the helpers view's, not this line's.
+
 ## Working
 
 - **A Bot works for as long as anything of its runs, not only a reply.** Its chat counts a goal
@@ -1770,6 +1800,12 @@ read at Hermes `2bd378ed1b`.
   batch's rule); `BotPauseTests` were written but not run. Unchecked against a gateway: `process.stop`
   and `subagent.interrupt` on the shared owner, `delegation.pause` from a remote client
   (`session:control`), and a `ui_meta` namespace other than `hermes-bots` riding `profiles.list`.
+
+- Reply times were written without building or running anything (the batch's rule);
+  `ReplyTimeTests` and `ReplyTimeWordsTests` were written but not run. Unchecked: how
+  `Duration.formatted`'s narrow units read in other languages, that `member_activity.started_at` is
+  Unix seconds on a real gateway (the contract says only "number"), and the `TimelineView` staying
+  still in a covered Mac window.
 
 - Approval cards (the Mac default, Return, 1 and 2, the “Allowed in this chat” line, folder and site
   cards), What You've Allowed and the answered-approvals line were written from source and the

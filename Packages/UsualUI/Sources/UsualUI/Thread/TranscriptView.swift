@@ -195,6 +195,11 @@ struct TranscriptView: View, @MainActor Equatable {
             .equatable()
             .transition(item.arrival)
             .accessibilityElement(children: .contain)
+            // How long the reply took and in how many steps: what the Bot did on the way, so it
+            // goes with tool activity when Settings hides that.
+            if showsTools, let time = thread.state.replyTimes[item.id] {
+                ReplyTimeLine(time: time).equatable().transition(.settle)
+            }
         }
     }
 
@@ -644,7 +649,8 @@ private struct ActivityLine: View {
     var working: WorkingRow.Words? = nil
 
     var body: some View {
-        let now = ActivitySummary.current(in: steps).map { WorkingRow.Words(text: $0) } ?? working
+        let now =
+            ActivitySummary.current(in: steps).map { WorkingRow.Words(text: $0, since: working?.since) } ?? working
         let failed = steps.contains { $0.state == .failed }
         FoldedRow(
             symbol: now == nil ? ActivitySummary.symbol(for: steps) : nil,

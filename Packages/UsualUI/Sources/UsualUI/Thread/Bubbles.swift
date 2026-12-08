@@ -1,3 +1,4 @@
+import Foundation
 import HermesKit
 import SwiftUI
 
@@ -122,9 +123,11 @@ extension AnyTransition {
 /// What the agent is doing, under the last message: its avatar with the working dot, and the words.
 struct WorkingRow: View {
     /// The words, and what VoiceOver reads when that differs: it leaves Hermes's faces out.
+    /// `since`: when the reply began, for how long it has gone (`ReplyElapsed`); `nil` when unknown.
     struct Words: Equatable {
         let text: String
         var spoken: String?
+        var since: Date?
     }
 
     let words: Words
@@ -140,6 +143,7 @@ struct WorkingRow: View {
             }
             WorkingWords(text: words.text)
                 .accessibilityLabel(words.spoken ?? words.text)
+            if let since = words.since { ReplyElapsed(since: since) }
         }
         .padding(.leading, 8)
         .zoomedFrame(minHeight: 28)
@@ -154,6 +158,12 @@ struct WorkingRow: View {
     /// agent's reasoning first, then the kind of tool running, then the face and verb Hermes
     /// picked for this model call.
     nonisolated static func words(for state: ThreadState) -> Words {
+        var words = activity(in: state)
+        words.since = state.replyBegan
+        return words
+    }
+
+    private nonisolated static func activity(in state: ThreadState) -> Words {
         if !state.draft.isEmpty { return Words(text: typing) }
         if let said = state.live.status ?? state.live.thought { return Words(text: said) }
         if case .activity(let steps) = state.items.last?.content,

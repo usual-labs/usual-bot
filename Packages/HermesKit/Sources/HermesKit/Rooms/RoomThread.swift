@@ -24,6 +24,8 @@ public final class RoomThread {
     public private(set) var phase: Phase = .loading
     /// Members answering right now, when the gateway names them (Hermes 0.22.4 and later).
     public private(set) var working: Set<String> = []
+    /// When each member answering began, where the gateway says (`member_activity.started_at`).
+    public private(set) var workingSince: [String: Date] = [:]
     /// Whether any agent is answering; older gateways report only this, not who.
     public private(set) var isBusy = false
     /// Commands the room's agents wait on, with who asked.
@@ -288,6 +290,7 @@ public final class RoomThread {
         guard let status = result["driver_status"] else {
             driverRunning = false
             working = []
+            if !workingSince.isEmpty { workingSince = [:] }
             isBusy = false
             approvals = []
             retries = []
@@ -304,8 +307,11 @@ public final class RoomThread {
             working = Set(
                 activity.filter { $0["status"]?.stringValue != "queued" }.compactMap { $0["member_id"]?.stringValue })
             live = Set(activity.compactMap { $0["member_id"]?.stringValue })
+            let since = Self.startTimes(activity)
+            if since != workingSince { workingSince = since }
         } else {
             working = []
+            if !workingSince.isEmpty { workingSince = [:] }
         }
         isBusy = !working.isEmpty || status["working"]?.boolValue == true
         let earlier = Set(retries)

@@ -232,6 +232,16 @@ what kind of tool it's using ("Reading…", "Running a command…") or, between 
 word Hermes picked, such as "(¬‿¬) pondering…". A wait on the provider or the Bot's own reasoning
 shows first.
 
+Once a reply has run a few seconds, that line also says how long it has been going, such as
+"Running a command… · 25s". It moves on every few seconds rather than ticking. In a room, each
+Bot's "is replying…" line says the same, where the gateway says when its turn began. When the reply
+is done, a quiet line under it says how many steps it took and how long, such as "6 steps · 46s".
+Click it to see each step with its own time: each tool call and each stretch of thinking. Replies
+that took under 5 seconds don't get one. Times come from what this device saw the reply do, so a
+reply that was already running when you opened the chat, or that ran while the app was away from
+the gateway, has none. The times are kept with the chat on this device; your other devices only have
+the ones they saw. Turning off **Show what Bots do with tools** hides these lines too.
+
 A date such as "Yesterday 12:27 PM" sits above the first message and again after a new day starts
 or an hour passes. Hover a message on the Mac to see its time. On iPhone, drag the conversation
 to the left to see every message's time beside it, or long-press a message.

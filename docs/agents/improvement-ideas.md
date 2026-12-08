@@ -133,3 +133,8 @@ Child-local ideas stay in their package KBs.
   action (Try Again after Sign In Again, Compress for a long chat) and switches straight to a plan's
   suggested model (`usage_limit.suggestions`). The sidebar line could say a reply failed, and the
   limit's retry could survive a relaunch as a scheduled notification.
+- **Reply times on every device.** A reply's time is only what the device that watched it saw
+  (`decisions.md`, Reply times). Hermes sending a turn's start and end, and each call's duration, in
+  history would give every device the line, and a reply joined halfway its time. A room reply's
+  line would need the room log to pair it with its task's start. The iPhone's reply Live Activity
+  could show the running time with `Text(timerInterval:)`.
