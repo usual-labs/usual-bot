@@ -26,9 +26,14 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
 
 - **Welcome asks how you're starting** (I use Hermes, I'm moving, I'm new) whenever nobody is signed
   in. A gateway that asked you to sign in again, a sign-in under way, and Add Gateway open on the
-  address screen instead. The choice stays in `AppModel.firstRunPath` for what follows sign-in; a
-  setup code leaves it `nil`.
-- **The Mac looks before asking.** `LocalHermes` reads `GET /api/status` (public) on `127.0.0.1`,
+  address screen instead. The choice stays in `AppModel.firstRunPath` for what follows sign-in
+  (`startAfterSignIn`): moving reopens Bring Over, new shows "What should it help with?", and only
+  I use Hermes (or a setup code, which leaves it `nil`) gets "You're in". One sheet after sign-in,
+  not two.
+- **"I'm moving" starts in Bring Over, before sign-in.** Its Hermes step's Connect and Get Hermes
+  hand over to the Welcome's own screens (`requestedWelcomeStep`), so there is one address screen
+  and one Get Hermes.
+- **The Mac looks before asking.** `HermesProbe.thisMac` (shared by the Welcome and the connect screen's This Mac row) reads `GET /api/status` (public) on `127.0.0.1`,
   port 9120 (the Webapp) then 9119 (the dashboard), with a 2-second timeout, and counts only a body
   with a `version`. `auth_flows` containing `native_pkce` gives Connect; otherwise the card says to
   turn on Web Access, as a Hermes without a sign-in takes only its own web page. A signed-out
@@ -1061,7 +1066,7 @@ read at Hermes `2bd378ed1b`.
   the drawn characters (the next one, then "Pip 2", when a Bot has the name as an ID or a title),
   that character drawn on its colour as an uploaded picture, so it shows in every app, and a role
   that is sent as the description. "What should it help with?" (`FirstBotView`) is the same thing as
-  one screen for "I'm new"; the integration hosts it.
+  one screen for "I'm new", shown as a sheet after sign-in with Not Now.
 - **An empty chat's things to try are fixed text,** three per role: a welcome from the model would
   spend a call. The role is found by matching the Bot's description to a starter's role, so a Bot
   whose role was edited, or one made elsewhere, gets "Just chat"'s three. Nothing is stored for it.

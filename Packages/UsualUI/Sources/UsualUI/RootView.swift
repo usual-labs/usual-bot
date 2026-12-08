@@ -60,6 +60,10 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                         .zoomedFrame(width: 440, height: 560)
                     #endif
             }
+            // "I'm new", once Hermes is connected (`AppModel.requestedFirstBot`).
+            .sheet(isPresented: firstBot) {
+                FirstBotSheet(model: model)
+            }
             // Inside `appPreferences()`, so the sheet has the window's zoom. On iPhone, Settings
             // shows it while it's up.
             #if os(iOS)
@@ -234,6 +238,12 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             // Another gateway's chats start afresh: its own selection, search and panels.
             .id(model.activeGateway?.id)
         }
+    }
+
+    private var firstBot: Binding<Bool> {
+        Binding(
+            get: { model.requestedFirstBot && model.isSignedIn },
+            set: { if !$0 { model.requestedFirstBot = false } })
     }
 
     private var youreIn: Binding<Bool> {

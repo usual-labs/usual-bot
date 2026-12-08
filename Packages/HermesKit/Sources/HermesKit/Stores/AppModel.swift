@@ -108,6 +108,11 @@ public final class AppModel {
     public var requestedCheckup = false
     /// Show Bring Over, asked for by the Mac's File menu or the Welcome. The window clears it.
     public var requestedBringOver = false
+    /// Bring Over, before sign-in, asks the Welcome for one of its screens. The Welcome clears it.
+    public var requestedWelcomeStep: FirstRunDetour?
+    /// Show "What should it help with?" (`FirstBotView`), after "I'm new" signs in. The window
+    /// clears it.
+    public var requestedFirstBot = false
     /// A Grok Bot import the main Bot is running, until its Bots are here and you've seen them
     /// (`AppModel+BringOver.swift`). Kept on this device, never in the demo.
     public internal(set) var bringingOver: BringingOver? {

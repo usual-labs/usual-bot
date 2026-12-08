@@ -87,7 +87,7 @@ public final class ModelSetup {
         case failed(String)
     }
 
-    public private(set) var phase: Phase = .loading
+    public internal(set) var phase: Phase = .loading
     /// The model new chats on the main Bot run on.
     public internal(set) var current: Choice?
     /// The providers Hermes can use now, with their models.

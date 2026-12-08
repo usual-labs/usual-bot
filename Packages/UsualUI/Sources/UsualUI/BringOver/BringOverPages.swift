@@ -53,7 +53,7 @@ struct LocalBotPage: View {
         progress.isSending = true
         Task {
             defer { progress.isSending = false }
-            do {
+            do throws(BringOverFailure) {
                 opened(try await model.sendToMainBot(BringOverMessage.localImport(source)).id)
             } catch {
                 progress.problem = error.text
@@ -143,7 +143,7 @@ struct WrittenDownPage: View {
         let files = progress.writtenFiles
         Task {
             defer { progress.isSending = false }
-            do {
+            do throws(BringOverFailure) {
                 opened(try await model.sendToMainBot(text, attachments: files).id)
             } catch {
                 progress.problem = error.text

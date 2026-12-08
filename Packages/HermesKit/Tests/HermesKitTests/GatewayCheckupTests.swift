@@ -79,6 +79,35 @@ struct GatewayCheckupTests {
         model.defaults.removeObject(forKey: "youreInShown")
     }
 
+    @Test func theWelcomesChoiceDecidesWhatFollowsSignIn() throws {
+        let model = AppModel.demo()
+        let gateway = SavedGateway(address: try GatewayAddress(parsing: "https://hermes.example.com"))
+
+        model.firstRunPath = .moving
+        model.startAfterSignIn(gateway, firstTime: true)
+        #expect(model.requestedBringOver)
+        #expect(model.youreIn == nil)
+        #expect(model.firstRunPath == nil)
+
+        model.firstRunPath = .new
+        model.startAfterSignIn(gateway, firstTime: false)
+        #expect(model.requestedFirstBot)
+        #expect(model.youreIn == nil)
+
+        model.firstRunPath = .hermes
+        model.startAfterSignIn(gateway, firstTime: false)
+        #expect(model.youreIn == nil)
+        model.startAfterSignIn(gateway, firstTime: true)
+        #expect(model.youreIn == gateway.id)
+    }
+
+    @Test func reachFollowsTheAddress() throws {
+        #expect(GatewayReach(try GatewayAddress(parsing: "http://127.0.0.1:9120")) == .thisMachineOnly)
+        #expect(GatewayReach(try GatewayAddress(parsing: "http://100.101.102.103:9120")) == .tailnet)
+        #expect(GatewayReach(try GatewayAddress(parsing: "http://192.168.1.20:9120")) == .localNetwork)
+        #expect(GatewayReach(try GatewayAddress(parsing: "https://hermes.example.com")) == .internet)
+    }
+
     @Test func aLoopbackGatewayIsThisMacOnly() throws {
         #expect(try GatewayAddress(parsing: "http://127.0.0.1:9119").isLoopback)
         #expect(try GatewayAddress(parsing: "http://localhost:9119").isLoopback)

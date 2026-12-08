@@ -54,6 +54,21 @@ public enum HermesProbe {
         return nil
     }
 
+    /// The Hermes on this Mac, at `127.0.0.1` on both ports, preferring one that offers sign-in.
+    /// Short: a closed port refuses at once, and nothing else on this Mac should take long.
+    public static func thisMac(session: any HTTPTransport = URLSession.shared, timeout: TimeInterval = 2) async
+        -> Answer?
+    {
+        guard let here = try? GatewayAddress(parsing: "http://127.0.0.1") else { return nil }
+        var answered: Answer?
+        for candidate in candidates(for: here) {
+            guard let answer = await ask(candidate, session: session, timeout: timeout) else { continue }
+            if answer.nativeSignIn { return answer }
+            if answered == nil { answered = answer }
+        }
+        return answered
+    }
+
     /// Asks each machine, `limit` at a time, and lists those where Hermes answered, by name.
     public static func find(
         on machines: [Machine], session: any HTTPTransport, limit: Int = 8,

@@ -162,7 +162,7 @@ struct GrokBotPreviewPage: View {
         progress.isSending = true
         Task {
             defer { progress.isSending = false }
-            do {
+            do throws(BringOverFailure) {
                 let bot = try await model.bringOverGrokBots(preview, files: progress.readable)
                 opened(bot.id)
             } catch {

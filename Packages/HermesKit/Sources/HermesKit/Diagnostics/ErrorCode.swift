@@ -102,6 +102,7 @@ extension TurnFailure {
         case .billing: ErrorCode("REPLY", "CREDIT")
         case .limit: ErrorCode("REPLY", "LIMIT")
         case .model: ErrorCode("REPLY", "MODEL")
+        case .noModel: ErrorCode("REPLY", "NOMODEL")
         case .cutOff: ErrorCode("REPLY", "CUTOFF")
         case .stopped: nil
         case .other: ErrorCode("REPLY", "OTHER")

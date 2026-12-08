@@ -41,6 +41,16 @@ struct FirstRunFlow<Options: View>: View {
             guard case .signingIn = session, !isOnAddress else { return }
             steps.append(.address(model.firstRunPath == .moving ? .moving : .hermes))
         }
+        // Bring Over's Connect or Get Hermes, before sign-in.
+        .onChange(of: model.requestedWelcomeStep) { _, step in
+            guard let step else { return }
+            model.requestedWelcomeStep = nil
+            model.firstRunPath = .moving
+            switch step {
+            case .connect: if !isOnAddress { steps.append(.address(.moving)) }
+            case .getHermes: steps.append(.getHermes)
+            }
+        }
     }
 
     private var isOnAddress: Bool {
@@ -57,10 +67,10 @@ struct FirstRunFlow<Options: View>: View {
         }
     }
 
-    /// "I'm moving from another bot". Moving needs a Hermes to move into, so for now it's the address
-    /// screen with a line saying so; bringing the bot over comes after sign-in.
+    /// "I'm moving from another bot": Bring Over, whose first step connects Hermes or gets it
+    /// (`requestedWelcomeStep`). Signing in brings it back (`AppModel.startAfterSignIn`).
     private func startMoving() {
-        steps.append(.address(.moving))
+        model.requestedBringOver = true
     }
 
     private func back() {

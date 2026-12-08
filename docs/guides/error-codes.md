@@ -59,5 +59,6 @@ too; the code is only the kind.
 | `UB-REPLY-CREDIT` | The provider says the account is out of credit, or refused the message. | **Add Credit** with the provider, or switch model. |
 | `UB-REPLY-LIMIT` | A rate or usage limit is used up. | Wait for it to reset (the card can try again then), or switch model. |
 | `UB-REPLY-MODEL` | The model can't take this: it's gone, the chat is too long for it, or it refused. | **Switch Model**, or compress the chat. |
+| `UB-REPLY-NOMODEL` | Hermes has no model it can use: none is set up, or the one named is unknown. | **Set Up Model**: sign in or add a key in Settings › Gateway › Model. |
 | `UB-REPLY-CUTOFF` | The reply stopped partway. | **Carry On**. |
 | `UB-REPLY-OTHER` | Anything else, or a gateway too old to say. | **Try Again**; report it if it keeps happening. |

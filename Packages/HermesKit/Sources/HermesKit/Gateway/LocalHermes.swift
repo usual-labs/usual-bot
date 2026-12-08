@@ -11,6 +11,13 @@ public enum FirstRunPath: String, Sendable {
     case new
 }
 
+/// A Welcome screen that Bring Over, opened before sign-in, asks for: the address screen to
+/// connect, or Get Hermes. The Welcome shows it and clears the request.
+public enum FirstRunDetour: Sendable {
+    case connect
+    case getHermes
+}
+
 /// A Hermes running on this Mac, found by asking its public `GET /api/status`, which needs no sign-in.
 public struct LocalHermes: Equatable, Sendable {
     public var address: GatewayAddress
@@ -24,25 +31,13 @@ public struct LocalHermes: Equatable, Sendable {
         self.canSignIn = canSignIn
     }
 
-    /// The Webapp's port first (`webapp.port`'s default), then the standalone dashboard's.
-    static let ports = [9120, 9119]
+    init(_ answer: HermesProbe.Answer) {
+        self.init(address: answer.address, version: answer.version, canSignIn: answer.nativeSignIn)
+    }
 
-    /// The Hermes on this Mac, preferring one that offers sign-in; `nil` when nothing answers.
+    /// The Hermes on this Mac (`HermesProbe.thisMac`); `nil` when nothing answers.
     static func find(http: any HTTPTransport) async -> LocalHermes? {
-        var answered: LocalHermes?
-        for port in ports {
-            guard let address = try? GatewayAddress(parsing: "http://127.0.0.1:\(port)") else { continue }
-            // Short: a closed port refuses at once, and nothing else on this Mac should take long.
-            let request = URLRequest.json(address.url("/api/status"), timeout: 2)
-            guard let status = try? await http.json(GatewayStatus.self, for: request),
-                // Every Hermes sends its version, so another program's JSON on the port doesn't count.
-                status.version != nil
-            else { continue }
-            let found = LocalHermes(address: address, version: status.version, canSignIn: status.supportsNativeSignIn)
-            if found.canSignIn { return found }
-            if answered == nil { answered = found }
-        }
-        return answered
+        await HermesProbe.thisMac(session: http).map(LocalHermes.init)
     }
 }
 

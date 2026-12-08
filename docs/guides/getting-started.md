@@ -169,14 +169,16 @@ sign-in for apps that Usual Bot uses. If it's missing, update Hermes on the gate
 Usual Bot opens on **Welcome**, which asks how you're starting:
 
 - **I use Hermes** goes to **Find your Hermes** below.
-- **I'm moving from another bot** goes to Find your Hermes too, as your bot moves into a Hermes you're signed in to.
+- **I'm moving from another bot** opens **Where are you coming from?** Its first step connects your
+  Hermes, or gets it, and the rest follows once you're signed in.
 - **I'm new to this** helps you get Hermes. On the Mac, **Get Hermes** links to Hermes's download
   and waits: once you turn on **Web Access** in Hermes (Settings › Web Access › Start), it signs in
   by itself. Prefer Terminal? It copies Hermes's install command. On iPhone, Hermes runs on a
   computer: send yourself the Mac app's link and scan its code, paste a Hermes Cloud machine's
   address from [Nous Portal](https://portal.nousresearch.com/), or follow Hermes's
   [installation guide](https://hermes-agent.nousresearch.com/docs/getting-started/installation)
-  for a server of your own.
+  for a server of your own. Once you're signed in, **What should it help with?** makes your first
+  Bot in one tap.
 
 On the Mac, Welcome first asks this Mac's Hermes (`127.0.0.1`, ports 9120 then 9119) for its public
 status. If it answers and offers sign-in, **Hermes is on this Mac** shows on top with **Connect**.

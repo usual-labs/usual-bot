@@ -64,9 +64,7 @@ public final class HermesFinder {
     /// The Hermes on this Mac, if `127.0.0.1` answers.
     public static func thisMac() -> HermesFinder {
         HermesFinder(place: .thisMac) {
-            guard let address = try? GatewayAddress(parsing: "http://127.0.0.1"),
-                let answer = await HermesProbe.probe(address)
-            else { return [] }
+            guard let answer = await HermesProbe.thisMac() else { return [] }
             return [FoundHermes(name: String(localized: "This Mac"), answer: answer)]
         }
     }

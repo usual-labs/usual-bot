@@ -66,7 +66,7 @@
                     model?.gateways = [work, home]
                     model?.activate(work)
                     // As after a real first sign-in.
-                    model?.youreIn = work.id
+                    model?.startAfterSignIn(work, firstTime: true)
                 }
                 model.showDemoFirstRun()
             }

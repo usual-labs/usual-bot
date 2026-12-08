@@ -202,16 +202,16 @@ extension EnvironmentValues {
 extension View {
     /// Shows Bring Over when `model.requestedBringOver` is set (File › Bring Over from Another Bot…,
     /// the Welcome), and "<Names> are here" once an import's Bots arrive. Before sign-in, Connect
-    /// sets the flow aside and it comes back once Hermes is connected. Apply inside the window's
-    /// `appPreferences()`, so the sheets take its look and zoom.
-    public func bringsOver(model: AppModel, getHermes: (() -> Void)? = nil) -> some View {
-        modifier(BringsOver(model: model, getHermes: getHermes))
+    /// and Get Hermes set the flow aside for the Welcome's screens (`requestedWelcomeStep`), and it
+    /// comes back once Hermes is connected. Apply inside the window's `appPreferences()`, so the
+    /// sheets take its look and zoom.
+    public func bringsOver(model: AppModel) -> some View {
+        modifier(BringsOver(model: model))
     }
 }
 
 private struct BringsOver: ViewModifier {
     @Bindable var model: AppModel
-    let getHermes: (() -> Void)?
     @State private var progress = BringOverProgress()
     /// Set aside to connect: shown again once signed in.
     @State private var comesBack = false
@@ -225,11 +225,8 @@ private struct BringsOver: ViewModifier {
             .sheet(isPresented: $model.requestedBringOver) {
                 BringOverFlow(
                     model: model, progress: progress,
-                    connect: {
-                        comesBack = true
-                        model.requestedBringOver = false
-                    },
-                    getHermes: getHermes,
+                    connect: { setAside(for: .connect) },
+                    getHermes: { setAside(for: .getHermes) },
                     opened: { id in
                         model.requestedBringOver = false
                         model.requestedContactID = id
@@ -242,6 +239,7 @@ private struct BringsOver: ViewModifier {
                 )
             }
             .onChange(of: model.isSignedIn) { _, signedIn in
+                // Signed in from the Welcome, `startAfterSignIn` asks again; this covers the rest.
                 guard signedIn, comesBack else { return }
                 comesBack = false
                 model.requestedBringOver = true
@@ -262,5 +260,13 @@ private struct BringsOver: ViewModifier {
                     model.finishBringOver()
                 }
             }
+    }
+
+    /// Before sign-in: closes, for the Welcome's address screen or Get Hermes, and comes back once
+    /// Hermes is connected.
+    private func setAside(for step: FirstRunDetour) {
+        comesBack = true
+        model.requestedBringOver = false
+        model.requestedWelcomeStep = step
     }
 }

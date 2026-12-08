@@ -123,10 +123,10 @@ struct GatewaySettings: View {
     }
 
     private var routeName: String? {
-        switch model.gatewayRoute {
-        case .tailscale: String(localized: "Tailscale")
-        case .thisMac: String(localized: "This Mac")
-        case .network: String(localized: "Your network")
+        switch model.gatewayReach {
+        case .tailnet: String(localized: "Tailscale")
+        case .thisMachineOnly: String(localized: "This Mac")
+        case .localNetwork: String(localized: "Your network")
         case .internet: String(localized: "Internet")
         case nil: nil
         }
@@ -149,18 +149,18 @@ struct GatewaySettings: View {
     /// The Mac's row: on iPhone, being connected says it already.
     private var reachesOtherDevices: Bool {
         #if os(macOS)
-            model.otherDevicesCanConnect
+            model.gatewayReach?.reachesOtherDevices == true
         #else
             false
         #endif
     }
 
     private var reachRoute: String? {
-        switch model.gatewayRoute {
-        case .tailscale: String(localized: "Over Tailscale")
-        case .network: String(localized: "Over your network")
+        switch model.gatewayReach {
+        case .tailnet: String(localized: "Over Tailscale")
+        case .localNetwork: String(localized: "Over your network")
         case .internet: String(localized: "Over the internet")
-        case .thisMac, nil: nil
+        case .thisMachineOnly, nil: nil
         }
     }
 

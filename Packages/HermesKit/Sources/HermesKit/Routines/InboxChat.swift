@@ -15,7 +15,7 @@ public final class InboxChat: Identifiable {
     }
 
     public let result: InboxResult
-    public var id: InboxResult.ID { result.id }
+    nonisolated public var id: InboxResult.ID { result.id }
     public private(set) var state = ThreadState()
     public private(set) var phase: Phase = .loading
     /// Why the last reply didn't go, until the next one.

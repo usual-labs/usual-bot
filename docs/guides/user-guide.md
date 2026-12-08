@@ -1497,7 +1497,8 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
   removes the saved sign-in and cached chats for that gateway from this device, so the app asks
   first; with two gateways, the app goes on to the other one.
 
-After you sign in to a gateway for the first time on a device, **You're in** shows its Bots and up
+After you sign in to a gateway for the first time on a device, having chosen **I use Hermes** on the
+Welcome (or with a setup code), **You're in** shows its Bots and up
 to three of the same things worth doing. **Start Chatting** closes it; Settings › Gateway keeps the
 list.
 

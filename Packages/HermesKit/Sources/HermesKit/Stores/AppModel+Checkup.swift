@@ -20,16 +20,6 @@ public enum WorthDoing: Hashable, Sendable, Identifiable {
     }
 }
 
-/// How this device reaches the gateway.
-public enum GatewayRoute: Sendable {
-    case tailscale
-    /// A loopback address: this Mac only.
-    case thisMac
-    /// A home or office network's own address.
-    case network
-    case internet
-}
-
 extension AppModel {
     /// What's missing on the gateway in use, most useful first. Empty while offline: nothing can be
     /// checked then. A row stays while its job runs or just finished, so its outcome shows.
@@ -61,20 +51,9 @@ extension AppModel {
         }
     }
 
-    /// Whether the iPhone can reach the gateway in use: anything but this Mac's own address. Until
-    /// a real check from another device exists, that's all the Mac can tell.
-    public var otherDevicesCanConnect: Bool { activeGateway?.address.isLoopback == false }
-
-    /// How the gateway in use is reached, for the top of Settings › Gateway.
-    public var gatewayRoute: GatewayRoute? {
-        guard let address = activeGateway?.address else { return nil }
-        if address.isTailnet { return .tailscale }
-        if address.isLoopback { return .thisMac }
-        if let host = address.baseURL.host(percentEncoded: false), GatewayAddress.isPrivate(host: host) {
-            return .network
-        }
-        return .internet
-    }
+    /// How other devices reach the gateway in use, for the top of Settings › Gateway. Until a
+    /// real check from another device exists, the address is all the Mac can tell.
+    public var gatewayReach: GatewayReach? { activeGateway.map { GatewayReach($0.address) } }
 
     /// The usual-bot plugin is missing or older than this build's.
     var needsPlugin: Bool {
@@ -82,16 +61,30 @@ extension AppModel {
         return push.phase == .notInstalled || push.needsUpdate
     }
 
-    /// Shows "You're in" for a gateway just added, unless this device has shown it for that
-    /// address before.
+    /// After a gateway is added: what the Welcome's choice leads to (`startAfterSignIn`), with
+    /// "You're in" only on the gateway's first sign-in on this device.
     func offerYoureIn(_ gateway: SavedGateway) {
         let key = "youreInShown"
         var shown = Set(defaults.stringArray(forKey: key) ?? [])
         let address = gateway.address.baseURL.absoluteString
-        guard !shown.contains(address) else { return }
-        shown.insert(address)
-        defaults.set(Array(shown), forKey: key)
-        youreIn = gateway.id
+        let firstTime = !shown.contains(address)
+        if firstTime {
+            shown.insert(address)
+            defaults.set(Array(shown), forKey: key)
+        }
+        startAfterSignIn(gateway, firstTime: firstTime)
+    }
+
+    /// How they said they're starting decides what follows sign-in: moving opens Bring Over, new
+    /// their first Bot, and otherwise "You're in".
+    func startAfterSignIn(_ gateway: SavedGateway, firstTime: Bool) {
+        let path = firstRunPath
+        firstRunPath = nil
+        switch path {
+        case .moving: requestedBringOver = true
+        case .new: requestedFirstBot = true
+        case .hermes, nil: if firstTime { youreIn = gateway.id }
+        }
     }
 
     /// After a restart the app reconnects by itself; this reads what the restart changed.
