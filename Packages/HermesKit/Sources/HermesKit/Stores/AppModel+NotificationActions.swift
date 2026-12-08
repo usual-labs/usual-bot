@@ -25,6 +25,9 @@ extension AppModel {
         return outcome
     }
 
+    /// Whether a notification's action is being answered, so the link it uses stays up.
+    public var isAnsweringNotification: Bool { answeringNotifications > 0 }
+
     /// Why a notification from `gateway` can't be answered here, or `nil` when it can. Answering
     /// on another gateway would switch the app to it, which you didn't ask for.
     private func notAnswerable(on gateway: String?) -> String? {
@@ -64,7 +67,16 @@ extension AppModel {
                         if !chatThread.isWaiting(on: response), ContinuousClock.now < loaded + Self.requestGrace {
                             break
                         }
-                        return await chatThread.answer(response)
+                        // A reply would answer a question you haven't seen, as the message box does.
+                        if case .reply(let text) = response, !chatThread.questions.isEmpty {
+                            keepUnsent(text, in: chat)
+                            return .failed(
+                                String(
+                                    localized:
+                                        "\(contact.name) is waiting on a question. Open the chat to answer it; your message is in its message box."
+                                ))
+                        }
+                        return await Self.finish(by: deadline) { await chatThread.answer(response) }
                     }
                     openThread(for: contact)
                 case .room:
@@ -73,8 +85,10 @@ extension AppModel {
                         return .failed(String(localized: "Open the room to answer."))
                     }
                     if let room = rooms[chat], room.canSend {
-                        return await room.post(text)
-                            ? .done : .failed(String(localized: "The gateway didn't take it. The room says why."))
+                        return await Self.finish(by: deadline) {
+                            await room.post(text)
+                                ? .done : .failed(String(localized: "The gateway didn't take it. The room says why."))
+                        }
                     }
                 }
             }
@@ -85,10 +99,30 @@ extension AppModel {
         guard case .reply(let text) = response else { return .failed(reason) }
         // A Bot's chat that's reconnecting keeps it in its outbox, which sends it once it's back.
         if threads[chat]?.holdForLater(text) == true {
-            return .failed(reason + " " + String(localized: "It's waiting in the chat and sends once you're connected."))
+            let waiting = String(localized: "It's waiting in the chat and sends once you're connected.")
+            return .failed(reason + " " + waiting)
         }
         keepUnsent(text, in: chat)
         return .failed(reason + " " + String(localized: "Your message is waiting in the chat's message box."))
+    }
+
+    /// Runs the answer's last call, but says how it went by `deadline` at the latest: iOS gives an
+    /// action about 30 s in all, and the call's own timeout is 30 s. The call itself goes on.
+    private static func finish(
+        by deadline: ContinuousClock.Instant, _ work: @escaping @MainActor @Sendable () async -> NotificationOutcome
+    ) async -> NotificationOutcome {
+        let late = NotificationOutcome.failed(
+            String(localized: "The gateway didn't confirm it in time. Open the chat to see whether it went."))
+        guard ContinuousClock.now < deadline else { return late }
+        return await withCheckedContinuation { continuation in
+            let first = FirstOutcome(continuation)
+            Task { @MainActor in first.resume(with: await work()) }
+            Task { @MainActor in
+                // sleep-ok: the deadline the answer must meet.
+                try? await Task.sleep(until: deadline)
+                first.resume(with: late)
+            }
+        }
     }
 
     /// A reply that never reached the chat, nor its outbox, waits in its message box, so it isn't
@@ -130,5 +164,18 @@ extension NotificationOutcome {
         case .settled: "settled"
         case .failed: "failed"
         }
+    }
+}
+
+/// Hands on whichever of the answer and its deadline comes first. Only the main actor's tasks in
+/// `finish(by:_:)` resume it.
+private final class FirstOutcome: @unchecked Sendable {
+    private var continuation: CheckedContinuation<NotificationOutcome, Never>?
+
+    init(_ continuation: CheckedContinuation<NotificationOutcome, Never>) { self.continuation = continuation }
+
+    func resume(with outcome: NotificationOutcome) {
+        continuation?.resume(returning: outcome)
+        continuation = nil
     }
 }

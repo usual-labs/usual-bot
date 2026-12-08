@@ -9,8 +9,9 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
 
 ## One-time setup
 
-1. A **paid Apple Developer Program membership**, with Push Notifications on for the App ID
-   `labs.usual.UsualBot`.
+1. A **paid Apple Developer Program membership**, with Push Notifications and Time Sensitive
+   Notifications on for the App ID `labs.usual.UsualBot` (an approval's notification is
+   time-sensitive).
 2. For sharing from other apps and for the widgets, in the
    [developer portal](https://developer.apple.com/account/resources/identifiers/list): the App
    Group `group.labs.usual.UsualBot`, the App IDs `labs.usual.UsualBot.Share` and
@@ -142,9 +143,9 @@ An Admin or the Account Holder makes these on a Mac, in the
    | App Store Connect (iOS) | `labs.usual.UsualBot.Widgets` | `PROFILE_IOS_WIDGETS` |
    | Mac App Store Connect | `labs.usual.UsualBot.Widgets` | `PROFILE_MAC_WIDGETS` |
 
-   The app's App ID needs Push Notifications on, and it, the share extension's and the widgets' need App Groups
+   The app's App ID needs Push Notifications and Time Sensitive Notifications on, and it, the share extension's and the widgets' need App Groups
    with `group.labs.usual.UsualBot` (setup step 2). A profile made before a capability was turned on
-   doesn't carry it: make the app's two profiles again after adding the group. The workflow reads
+   doesn't carry it: make the app's two profiles again after adding the group or Time Sensitive Notifications. The workflow reads
    each profile's name from the file, so name them as you like.
 
    **Before the next TestFlight run** after the widgets were added, the workflow needs the App ID

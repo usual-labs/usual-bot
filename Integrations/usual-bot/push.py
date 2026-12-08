@@ -164,6 +164,10 @@ def _send(
             payload["prompt"] = prompt
             if ask:
                 payload["ask"] = _sealed_ask(ask, device.get("previews", True))
+                # Choices in a script JSON escapes (6 bytes a character) can pass what the relay
+                # takes: the typed answer still fits.
+                if len(json.dumps(payload)) > _READ_ROOM and payload["ask"].get("choices"):
+                    payload["ask"] = {"kind": "question", "choices": []}
         if read := _fitting(payload, chat, store.owed_clears(device_id)):
             payload["read"] = carried[device_id] = read
         pushes.append((device["relay"], relay.push(device_id, device, kind, payload, chat)))
@@ -454,7 +458,10 @@ def on_prompt(session_id="", kind="", prompt_id="", params=None, **_) -> None:
         return
     chat = _profile()
     prompts.opened(prompt_id, chat)
-    _push_unless_hidden("needs_you", "{name} needs you", asks, chat, prompt=prompt_id, ask=ask_for(kind, params))
+    # Only the app's own Bot Chat shows the request there; one asked in another app's chat is
+    # answered in that app, so its notification offers no answers.
+    ask = ask_for(kind, params) if store.is_app_chat(session_id) else None
+    _push_unless_hidden("needs_you", "{name} needs you", asks, chat, prompt=prompt_id, ask=ask)
 
 
 def on_prompt_settled(prompt_id="", **_) -> None:

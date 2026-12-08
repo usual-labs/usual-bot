@@ -139,6 +139,8 @@
         }
 
         private func letGo() {
+            // A notification's answer still running keeps the link; its own end lets go.
+            guard !model.isAnsweringNotification else { return }
             model.setForeground(false)
             suspend()
         }

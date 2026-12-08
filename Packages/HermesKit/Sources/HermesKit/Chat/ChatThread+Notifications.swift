@@ -35,8 +35,8 @@ extension ChatThread {
         }
     }
 
-    /// Sends `text` as a message typed in the chat would go: into the question the message box
-    /// answers, as a steer while a reply runs, or as the next turn.
+    /// Sends `text` as a message typed in the chat would go: behind messages written offline, as a
+    /// steer while a reply runs, or as the next turn.
     private func reply(_ text: String) async -> NotificationOutcome {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return .done }
@@ -47,11 +47,14 @@ extension ChatThread {
             return .done
         }
         // Messages written offline go first: this one waits behind them, as one typed would.
-        if !outbox.isEmpty, holdForLater(text) { return .done }
-        guard canSend, let sessionID, let channel = channel() else { return .failed(Self.offline) }
-        if let prompt = questionTheBoxAnswers {
-            return await answer(prompt, with: [prompt.questions[0].id: [text]])?.value ?? .failed(Self.offline)
+        if !outbox.isEmpty, holdForLater(text) {
+            messageSent?()
+            return .done
         }
+        guard canSend, let sessionID, let channel = channel() else { return .failed(Self.offline) }
+        // A waiting question isn't answered from here: you may not have seen it
+        // (`AppModel.answerWhenLoaded` says so first).
+        messageSent?()
         if state.isRunning {
             state.steerLocally(text)
             let taken = await deliverSteer(text, sessionID: sessionID, channel: channel)

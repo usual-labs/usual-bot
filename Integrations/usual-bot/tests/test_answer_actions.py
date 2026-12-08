@@ -82,10 +82,10 @@ class SealedAskTests(unittest.TestCase):
             self.sent.append((entry["device"], json.loads(entry["sealed"])))
         return {entry["device"]: "sent" for _, entry in pushes}
 
-    def deliver(self, ask, prompt="p1"):
+    def deliver(self, ask, prompt="p1", preview="Which?"):
         prompts.opened(prompt, "hermes")
         with mock.patch.object(push.time, "sleep", lambda _: None):
-            push.deliver("needs_you", "{name} needs you", "Which?", "hermes", prompt=prompt, ask=ask)
+            push.deliver("needs_you", "{name} needs you", preview, "hermes", prompt=prompt, ask=ask)
         return dict(self.sent)
 
     def test_the_choices_only_where_previews_show(self):
@@ -99,6 +99,14 @@ class SealedAskTests(unittest.TestCase):
             "mac": {"kind": "approval", "allows_once": True},
             "phone": {"kind": "approval", "allows_once": True},
         })
+
+    def test_choices_too_long_to_seal_leave_the_typed_answer(self):
+        persian = "کدام محیط را برای انتشار امروز آماده کنم و چه چیزی را اول بررسی کنیم؟ "
+        sealed = self.deliver(
+            {"kind": "question", "choices": [persian[:60] + str(n) for n in range(4)]}, prompt="p3",
+            preview=(persian * 4)[:240])
+        self.assertEqual(sealed["mac"]["ask"], {"kind": "question", "choices": []})
+        self.assertLessEqual(len(json.dumps(sealed["mac"])), push._READ_ROOM)
 
     def test_no_ask_without_a_prompt(self):
         with mock.patch.object(push.time, "sleep", lambda _: None):
