@@ -187,7 +187,7 @@ private struct BackFromQuote: View {
     var body: some View {
         HStack(spacing: 0) {
             Button(action: finder.goBack) {
-                Label("Back to your message", systemImage: "arrow.uturn.down")
+                Label(finder.backLabel, systemImage: "arrow.uturn.down")
                     .scaledFont(size: 12.5, weight: .medium)
                     .padding(.leading, 12)
                     .padding(.trailing, 4)
@@ -292,8 +292,9 @@ private struct PinnedBar: View {
         /// Hands the key being pressed to the text with the keyboard, when there is some; `false`
         /// when the menu item should do its own thing.
         static func passToText() -> Bool {
-            guard let text = NSApp.keyWindow?.firstResponder as? NSTextView, !text.string.isEmpty,
-                let event = NSApp.currentEvent, event.type == .keyDown
+            // Editable only: a message's words are a selectable text view too, and take focus when clicked.
+            guard let text = NSApp.keyWindow?.firstResponder as? NSTextView, text.isEditable,
+                !text.string.isEmpty, let event = NSApp.currentEvent, event.type == .keyDown
             else { return false }
             text.interpretKeyEvents([event])
             return true

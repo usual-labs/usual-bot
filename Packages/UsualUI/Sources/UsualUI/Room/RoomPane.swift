@@ -78,6 +78,8 @@ struct RoomPane: View {
                                 unsent: Binding(get: { room.unsent }, set: { room.unsent = $0 }),
                                 approvalKeys: approvalKeys, send: room.send, stop: room.stop
                             )
+                            // Its chips leave Escape to the find bar while it's open.
+                            .environment(\.chatFinder, finder)
                         }
                     }
                     // The box stays as you go from room to room; the next room's notice isn't news.

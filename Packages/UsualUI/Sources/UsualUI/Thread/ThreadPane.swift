@@ -128,6 +128,8 @@ struct ThreadPane: View {
                             inCall: calling, startCall: { calling = true }
                         )
                         .environment(\.chatContact, contact)
+                        // Its chips leave Escape to the find bar while it's open.
+                        .environment(\.chatFinder, finder)
                         .zoomedFrame(maxWidth: Theme.columnWidth)
                         // On the Mac, the context meter's row and gaps below the box add up to this margin too.
                         .padding(.horizontal, Self.composerMargin)

@@ -22,6 +22,9 @@ import SwiftUI
     private(set) var jump: MessageJump?
     /// Your message a quote was followed from, to go back to.
     private(set) var back: Int?
+    /// What the way back says: "Back to your message", or to the reply a room quote came from.
+    private(set) var backLabel = ""
+
     /// A line saying a jump couldn't happen, for a moment.
     private(set) var notice: String?
     /// Which pin the pinned bar shows, from 0 (the one pinned last).
@@ -37,6 +40,8 @@ import SwiftUI
     /// Where the last jump went: your previous and next messages count from there.
     @ObservationIgnored private var cursor: Int?
     @ObservationIgnored private var soon: Task<Void, Never>?
+    /// The newest match is waiting to be shown once typing pauses (`queryChanged`).
+    @ObservationIgnored private var showsSoon = false
     @ObservationIgnored private var noticeEnds: Task<Void, Never>?
 
     /// Starts over for another chat: the bar closes and the way back goes.
@@ -75,10 +80,12 @@ import SwiftUI
     func queryChanged() {
         refresh(keeping: false)
         soon?.cancel()
-        guard !matches.isEmpty else { return }
+        showsSoon = !matches.isEmpty
+        guard showsSoon else { return }
         soon = Task {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
+            showsSoon = false
             showCurrent()
         }
     }
@@ -93,7 +100,12 @@ import SwiftUI
     func step(by step: Int) {
         guard !matches.isEmpty else { return }
         soon?.cancel()
-        current = ((current + step) % matches.count + matches.count) % matches.count
+        // Return straight after typing shows the match it was about to, not the one after.
+        if showsSoon {
+            showsSoon = false
+        } else {
+            current = ((current + step) % matches.count + matches.count) % matches.count
+        }
         showCurrent()
     }
 
@@ -140,12 +152,17 @@ import SwiftUI
     /// Your message before (`by: -1`) or after (`by: 1`) the last place a jump went; from the end
     /// when nothing has jumped yet. `false` when there's none that way.
     @discardableResult func stepYours(by step: Int) -> Bool {
-        let yours = items().filter(\.isYours).map(\.id)
+        // By place in the chat, not ID: a prompt from another device or the queue can have a newer
+        // ID than the reply after it.
+        let items = items()
+        let yours = items.indices.filter { items[$0].isYours }
+        let from = cursor.flatMap { id in items.firstIndex { $0.id == id } }
         let target: Int? =
-            if let cursor {
-                step < 0 ? yours.last(where: { $0 < cursor }) : yours.first(where: { $0 > cursor })
+            if let from {
+                (step < 0 ? yours.last(where: { $0 < from }) : yours.first(where: { $0 > from }))
+                    .map { items[$0].id }
             } else {
-                step < 0 ? yours.last : nil
+                step < 0 ? yours.last.map { items[$0].id } : nil
             }
         guard let target else {
             say(
@@ -165,12 +182,14 @@ import SwiftUI
             return
         }
         back = item
+        backLabel = String(localized: "Back to your message")
         go(to: original)
     }
 
     /// Follows a room reply's quote to the message it answers (`RoomReplies`), and offers the way back.
-    func follow(original: Int, from reply: Int) {
+    func follow(original: Int, from reply: Int, label: String = String(localized: "Back to the reply")) {
         back = reply
+        backLabel = label
         go(to: original)
     }
 

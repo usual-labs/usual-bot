@@ -142,6 +142,8 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.chatPanel) private var panel
         @FocusedValue(\.stopReply) private var stopReply
         @FocusedValue(\.chatFind) private var chatFind
+        /// The terminal drawer's shell has the keyboard: ⌥↑ and ⌥↓ are its keys then.
+        @FocusedValue(\.shellHasFocus) private var shellHasFocus
         @FocusedValue(\.terminal) private var terminal
         @FocusedValue(\.chatAlerts) private var alerts
         @FocusedValue(\.exportChat) private var exportChat
@@ -258,10 +260,10 @@ struct ChatHistory: Equatable {
                 // With a draft in the box, the keys move through it as they always do.
                 Button("Your Previous Message") { if !TypedKeys.passToText() { chatFind?.yours(-1) } }
                     .keyboardShortcut(.upArrow, modifiers: .option)
-                    .disabled(chatFind == nil)
+                    .disabled(chatFind == nil || shellHasFocus == true)
                 Button("Your Next Message") { if !TypedKeys.passToText() { chatFind?.yours(1) } }
                     .keyboardShortcut(.downArrow, modifiers: .option)
-                    .disabled(chatFind == nil)
+                    .disabled(chatFind == nil || shellHasFocus == true)
                 Divider()
                 Button("Previous Chat") { window?.previousChat?() }
                     .keyboardShortcut(.tab, modifiers: [.control, .shift])
