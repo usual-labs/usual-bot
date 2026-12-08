@@ -18,6 +18,7 @@ struct MarkdownBlockTests {
             case .image(let url, let alt): return "img(\(alt)):" + url.absoluteString
             case .table(let table): return "table:" + table.lines.joined(separator: " / ")
             case .widget(let widget): return "widget:" + widget.file
+            case .math(let math): return (math.display ? "math$$:" : "math$:") + math.text
             }
         }
     }

@@ -355,6 +355,18 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   with `colorScheme` set, and `WidgetFrame` swaps the theme in again once the page has loaded, as a
   change made while it loads finds no style to swap.
 
+## Rich replies
+
+- **A paragraph with a formula in it is a web page, not native text** (`MathBlock`). On the Mac a
+  drag selects within it but not across it into the paragraphs around it, and its line spacing is
+  close to the reply's but set by CSS. Formulas in list items, headings, quotes and tables show as
+  their TeX for that reason (decisions.md › Rich replies).
+- **Read Aloud and voice calls speak a formula's TeX** (`SpokenReply` drops code fences, not `$…$`).
+  Mermaid source in a ```mermaid fence is skipped like any code.
+- **A block that failed tries again only when the gateway connection comes back** (or the chat
+  reopens): the app has no other signal that the web is reachable, so a diagram that failed on a
+  network that reaches the gateway but not jsDelivr stays as written.
+
 ## Inline widgets talking back
 
 - **A hidden prompt can still show once, as yours, after reattaching mid-turn.** The attach snapshot's

@@ -412,7 +412,8 @@ private struct QuickAnswer: View {
             case .item(let index, _):
                 ItemView(
                     item: TranscriptView.shown(items, at: index), agentName: contact.name,
-                    spokenTexts: TranscriptView.spokenTexts(in: items, at: index))
+                    spokenTexts: TranscriptView.spokenTexts(in: items, at: index),
+                    sources: ThreadState.sources(in: items, replyAt: index))
             case .exchange(let exchange, _):
                 let running = forABot && exchange.items.upperBound == items.count
                 BotExchangeLine(

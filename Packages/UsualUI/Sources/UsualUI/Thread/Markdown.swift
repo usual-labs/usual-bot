@@ -20,6 +20,8 @@ enum MarkdownBlock: Equatable {
     case table(MarkdownTable)
     /// An HTML page the agent wrote, run in the message (`::preview{file="…"}`).
     case widget(WidgetDirective)
+    /// A formula on its own lines, or a paragraph with formulas in it (`MathText`).
+    case math(MathSource)
 
     /// `parse`, remembered: a chat's views are made again on every change to it (each word of a
     /// reply being written), and parsing every message each time made long chats slow.
@@ -44,13 +46,41 @@ enum MarkdownBlock: Equatable {
         // the gateway strips them for its messaging platforms too.
         let voice = markdown.contains(voiceMarker)
         func flush() {
-            if !pending.isEmpty { blocks += parseMarkdown(keepingLineBreaks(pending)) }
+            for chunk in pending.isEmpty ? [] : MathText.chunks(pending) {
+                switch chunk {
+                case .markdown(let lines): blocks += parseMarkdown(keepingLineBreaks(lines))
+                case .math(let paragraph): blocks.append(.math(MathSource(text: paragraph, display: false)))
+                }
+            }
             pending = []
         }
+        // A display formula being read: its lines as written, in case it never closes, and its TeX.
+        var formula: (lines: [Substring], tex: [String], closer: String)?
         for line in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if var open = formula {
+                if let last = MathText.displayEnd(trimmed, closer: open.closer) {
+                    flush()
+                    let tex = (open.tex + [last]).joined(separator: "\n")
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !tex.isEmpty { blocks.append(.math(MathSource(text: tex, display: true))) }
+                    formula = nil
+                } else {
+                    open.lines.append(line)
+                    open.tex.append(String(line))
+                    formula = open
+                }
+                continue
+            }
             if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") { inFence.toggle() }
-            if !inFence, isDeliveryMarker(trimmed) {
+            if !inFence, let start = MathText.displayStart(trimmed) {
+                if start.closed {
+                    flush()
+                    blocks.append(.math(MathSource(text: start.tex, display: true)))
+                } else {
+                    formula = ([line], [start.tex], start.closer)
+                }
+            } else if !inFence, isDeliveryMarker(trimmed) {
                 continue
             } else if !inFence, let widget = WidgetDirective.parse(trimmed) {
                 flush()
@@ -70,6 +100,8 @@ enum MarkdownBlock: Equatable {
                 pending.append(line)
             }
         }
+        // A "$$" that never closed wasn't a formula.
+        if let open = formula { pending += open.lines }
         flush()
         return blocks
     }
@@ -90,6 +122,10 @@ enum MarkdownBlock: Equatable {
         }
         return path.isEmpty ? nil : path
     }
+
+    /// Markdown's own blocks, with no file lines, widgets or maths: what a paragraph with
+    /// formulas shows when they can't be typeset.
+    static func plainBlocks(_ markdown: String) -> [MarkdownBlock] { parseMarkdown(markdown) }
 
     /// Splits Markdown into blocks using Foundation's parser. Inline styling (bold, italic, links,
     /// inline code) stays in each block's `AttributedString` as presentation intents, which
@@ -230,6 +266,8 @@ struct MarkdownView: View {
 
     init(_ markdown: String) { blocks = MarkdownBlock.blocks(of: markdown) }
 
+    init(blocks: [MarkdownBlock]) { self.blocks = blocks }
+
     var body: some View {
         // As wide as its text, for a bubble around it.
         VStack(alignment: .leading, spacing: Theme.messageBlockSpacing) {
@@ -352,7 +390,11 @@ struct MarkdownView: View {
                 .padding(.leading, 12)
                 .overlay(alignment: .leading) { Capsule().fill(Theme.border).frame(width: 3) }
         case .code(let language, let code):
-            CodeBlock(language: language, code: code)
+            if language?.lowercased() == "mermaid" {
+                DiagramBlock(source: code)
+            } else {
+                CodeBlock(language: language, code: code)
+            }
         case .rule:
             Divider().overlay(Theme.border)
         case .media(let path, let voice):
@@ -360,10 +402,12 @@ struct MarkdownView: View {
         case .image(let url, let alt):
             ReplyImage(source: .web(url), name: alt.isEmpty ? url.lastPathComponent : alt)
         case .table(let table):
-            MarkdownTableView(table: table) { styled($0, weight: $1) }
+            ReplyTable(table: table) { styled($0, weight: $1) }
                 .tint(Theme.link)
         case .widget(let directive):
             InlineWidget(directive: directive)
+        case .math(let source):
+            MathBlock(source: source)
         }
     }
 
@@ -389,62 +433,6 @@ struct MarkdownView: View {
             text[range].font = font
         }
         return text
-    }
-}
-
-/// A fenced code block with a language label and a copy button.
-struct CodeBlock: View {
-    let language: String?
-    let code: String
-    @Environment(\.messageTextSize) private var messageSize
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(language ?? "code")
-                    .scaledFont(size: 12)
-                    .foregroundStyle(Theme.secondaryInk)
-                Spacer()
-                Button("Copy") { Clipboard.copy(code) }
-                    .buttonStyle(.clickable)
-                    .scaledFont(size: 12, weight: .medium)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .zoomedFrame(minHeight: 28)
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
-            ScrollView(.horizontal, showsIndicators: false) {
-                codeText
-                    .fixedSize()
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
-            }
-        }
-        .background(Theme.codeFill, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    /// On the Mac a text view, as the reply's words are, so the code selects by dragging and shows
-    /// the I-beam; a `Text` there showed the arrow and took no drag.
-    @ViewBuilder private var codeText: some View {
-        #if os(macOS)
-            // 13 pt at the default size, growing with the window's zoom as the message text does.
-            MessageText(content: .code(code, size: 13 * messageSize / Theme.messageSize))
-        #else
-            Text(code)
-                .scaledFont(size: 13 + messageSize - Theme.messageSize, design: .monospaced)
-                .foregroundStyle(Theme.ink)
-        #endif
-    }
-}
-
-enum Clipboard {
-    static func copy(_ text: String) {
-        #if canImport(AppKit)
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
-        #else
-            UIPasteboard.general.string = text
-        #endif
     }
 }
 

@@ -78,5 +78,7 @@ extension ToolStep {
         output = output ?? live.output
         exitCode = exitCode ?? live.exitCode
         audioFiles = audioFiles ?? live.audioFiles
+        // History keeps a call's arguments, not what it found: the live titles and passages win.
+        sources = live.sources ?? sources
     }
 }

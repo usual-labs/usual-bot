@@ -15,6 +15,8 @@ public enum AppPreferences {
     public static let showToolActivityKey = "showToolActivity"
     /// Off: a routine's result folds into one line you click to read (`RoutineLine`).
     public static let showRoutineResultsKey = "showRoutineResults"
+    /// Off: replies show no cards for the pages they link to (`LinkPreviewRow`).
+    public static let linkPreviewsKey = "linkPreviews"
 }
 
 extension EnvironmentValues {

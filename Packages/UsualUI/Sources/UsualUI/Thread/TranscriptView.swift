@@ -184,7 +184,8 @@ struct TranscriptView: View, @MainActor Equatable {
         ItemView(
             item: shown, agentName: agentName, joinsAbove: joins.above, joinsBelow: joins.below,
             spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
-            working: isLast ? working : nil
+            working: isLast ? working : nil,
+            sources: ThreadState.sources(in: items, replyAt: index)
         )
         .equatable()
         .transition(item.arrival)
@@ -381,6 +382,8 @@ struct ItemView: View, Equatable {
     /// Rooms only: who wrote a member's reply. A value, not a way to look one up, so two rows
     /// can be compared.
     var author: MemberAuthor? = nil
+    /// The pages the reply's turn searched or read (`ThreadState.sources`), shown under it.
+    var sources: [WebSource] = []
     @Environment(\.highlightedItem) private var highlighted
     @Environment(\.editingFrom) private var editingFrom
     @Environment(\.waitingAsks) private var waitingAsks
@@ -388,7 +391,7 @@ struct ItemView: View, Equatable {
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.item == rhs.item && lhs.agentName == rhs.agentName && lhs.joinsAbove == rhs.joinsAbove
             && lhs.joinsBelow == rhs.joinsBelow && lhs.spokenTexts == rhs.spokenTexts && lhs.working == rhs.working
-            && lhs.author == rhs.author
+            && lhs.author == rhs.author && lhs.sources == rhs.sources
     }
 
     var body: some View {
@@ -434,8 +437,12 @@ struct ItemView: View, Equatable {
             MessageRow(
                 item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true
             ) {
-                AgentBubble(joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found) { MarkdownView(text) }
-                    .environment(\.spokenTexts, spokenTexts)
+                VStack(alignment: .leading, spacing: 8) {
+                    AgentBubble(joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found) { MarkdownView(text) }
+                        .environment(\.spokenTexts, spokenTexts)
+                    LinkPreviewRow(text: text, excluding: sources)
+                    if !sources.isEmpty { SourcesRow(sources: sources) }
+                }
             }
             .joined(joinsAbove)
         case .member(let id, let text):
@@ -457,6 +464,7 @@ struct ItemView: View, Equatable {
                                 .environment(
                                     \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
                         }
+                        LinkPreviewRow(text: text)
                     }
                 }
             }

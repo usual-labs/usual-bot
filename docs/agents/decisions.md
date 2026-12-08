@@ -234,6 +234,46 @@ read at Hermes `2bd378ed1b`.
   roster preview is the newest message, hidden or not (`_latest_message_preview`), so the sidebar
   shows the chat's own newest message instead when the preview is a hidden prompt it knows of.
 
+## Rich replies
+
+- **Diagrams and maths load their renderer from a CDN, as widgets do.** No package or bundled
+  library (AGENTS.md: dependency-free). A ```mermaid block, a `$$…$$`/`\[…\]` formula, and a plain
+  paragraph with `$…$`/`\(…\)` in it each draw in a `WKWebView` of the app's own page
+  (`RenderedPage`), which fetches pinned Mermaid 11.4.1 or KaTeX 0.16.11 from jsDelivr only when a
+  reply has one. **This is a fetch the app makes on its own**: opening a chat with such a reply tells
+  jsDelivr the device's address, nothing else (the source stays in the page). The views share one
+  persistent `WKWebsiteDataStore` of their own (not sign-in pages'), so WebKit's cache keeps the
+  scripts and a block draws offline after the first time. No SRI hashes: they'd need fetching the
+  files to compute, and the page holds nothing a swapped script could take but the agent's own text.
+- **The block as written is the fallback.** It shows until the page reports it drew, and stays when
+  the script can't load, the source doesn't parse (`throwOnError`, Mermaid's rejected promise), 12 s
+  pass, or WebKit's page process dies. Mermaid runs `securityLevel: strict`, KaTeX `trust: false`;
+  the frame never navigates and a tapped link opens in the browser.
+- **Which `$` is maths.** Pandoc's rule, so prices stay text: an opening `$` with no space after,
+  a closing `$` with no space before and no digit after. Code spans and `\$` are skipped. Only a
+  plain paragraph is set in the page (its bold, italic, code and links carried into the HTML); a
+  formula in a list item, heading, quote or table shows as written, because typesetting those
+  would move them out of the native text the Mac selects across. An unclosed `$$` stays text.
+- **Memory.** In a conversation a block's page runs only on screen and stops 20 s after it scrolls
+  away, leaving a placeholder of its height, as widgets do. Elsewhere (the ⌥Space panel, rooms,
+  files, routine runs) it always runs.
+- **JSON trees** are native, parsed by the app's own reader so keys keep their written order
+  (`JSONSerialization` doesn't); over 200 KB a block stays code.
+- **Tables** sort numbers as numbers (past "~", "$" and thousands commas) before words, empty cells
+  last; copying takes the order shown.
+- **Sources come from the turn's tool events.** `web_search`'s `data.web` and `web_extract`'s
+  `results` on `tool.complete`, and `browser_navigate`'s `url`, are kept on the step (excerpts cut to
+  1,200 characters: steps go in the offline cache). History keeps a call's arguments but not its
+  result, so a reloaded chat has only `web_extract`'s and `browser_navigate`'s addresses; a live
+  turn's richer sources survive the reload (`keepLiveDetails`). They show under the last reply of a
+  turn. Rooms don't show them: a room's transcript holds members' replies, not their tool steps.
+- **Link previews are on by default.** The device fetches each page itself with LinkPresentation
+  (no proxy, nothing through the gateway), at most three a reply, not for pages Sources already
+  shows. On, because replies already load their web images directly, which tells a site the same
+  thing (the device's address) for the same reason (the Bot put the address there), and a card
+  with a title is what people expect from a link. Settings › General turns them off. The demo
+  fetches nothing: its cards use made-up titles.
+
 ## Commands
 
 - The `/` menu offers skills, quick and plugin commands, and the built-ins the official app offers
@@ -1498,6 +1538,12 @@ read at Hermes `2bd378ed1b`.
   demo, when written. Unchecked: that an older Webapp without `session.export` answers -32601 (any
   other refusal is shown as an error and Export stays), how long a big chat takes to render, and
   Quick Look of a gateway file from inside the Library sheet on both platforms.
+
+- Rich replies were written without building or running anything (the batch's rule). Not run: any
+  of it. In particular unverified are Mermaid's `suppressErrorRendering` and SVG sizing in the
+  frame, KaTeX's fonts loading under a `loadHTMLString` page with no base URL, WebKit's cache in
+  `WKWebsiteDataStore(forIdentifier:)` keeping the CDN scripts offline, `LPMetadataProvider` from
+  the Mac app's sandbox, and the Sources cards' popover on iPhone.
 
 - A bad network ran against fakes (a scripted gateway on the recorded chat turn) and in the demo
   (`--demo-link-down`, `--demo-no-network`). `session.events.since`, `omit_messages` and the ping

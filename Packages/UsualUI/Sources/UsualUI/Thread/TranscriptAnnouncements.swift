@@ -14,6 +14,7 @@ enum TranscriptAnnouncement {
                 case .paragraph(let text), .heading(_, let text), .listItem(_, _, let text), .quote(let text):
                     String(text.characters)
                 case .table(let table): table.lines.joined(separator: " ")
+                case .math(let math): math.text
                 default: nil
                 }
             }

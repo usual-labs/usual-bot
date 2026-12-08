@@ -114,3 +114,9 @@ Child-local ideas stay in their package KBs.
 - **Silence a snoozed chat's notifications.** Snoozes are on the device only; the notification
   extension would need to read them (app group defaults) to hold a push back until the snooze ends.
 - **Snoozed chats in the Mac's rail.** The rail has no heading to unfold, so it leaves them out.
+- **Rendered blocks as pictures.** A diagram or formula keeps a `WKWebView` while on screen. Taking a
+  snapshot once it has drawn, kept per appearance and width, would let a long chat of maths scroll
+  with no web views at all, at the cost of VoiceOver reading KaTeX's MathML.
+- **Sources in rooms and inline citations.** Rooms leave Sources out; a member's tool steps would
+  need carrying into the room transcript. Numbered citation chips in the reply's text would need
+  agents to cite in a known form.

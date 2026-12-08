@@ -50,6 +50,7 @@
                 return DemoSearch.results(profile: profile, query: query)
             }
             model.media.demoMakers = DemoMedia.makers
+            model.media.isDemo = true
             model.rankDemoShareTargets(now: now)
             model.publishShareTargets()
             model.lookForSharedItems()
@@ -274,6 +275,7 @@
                     "atlas",
                     state: ThreadState(
                         history: dated(olderHistory, from: ago(4 * 1440), to: ago(2 * 1440))
+                            + dated(DemoRichReplies.turn, from: ago(1440 + 60), to: ago(1440 + 52))
                             + dated(Array(atlasChat.prefix(5)), from: ago(1440 + 20), to: ago(1440 + 14))
                             + dated(Array(atlasChat.dropFirst(5)), from: ago(16), to: ago(14)),
                         running: false)),
@@ -309,6 +311,8 @@
             // The list shows a mix, not only Bots that need you: Atlas's last reply is unread
             // and Ops is in the middle of one.
             threads["atlas"]?.unreadCount = 1
+            // History keeps what a search was for, not what it found.
+            threads["atlas"]?.state.changeSteps { DemoRichReplies.addSources(to: &$0) }
             threads["ops"] = ChatThread.sample(
                 "ops",
                 state: ThreadState(
@@ -688,9 +692,13 @@
                 HistoryMessage(
                     role: "user",
                     text: "Compare the three vector databases we shortlisted for docs search and pick one."),
-                HistoryMessage(role: "tool", name: "web_search", context: "pgvector vs Qdrant vs Turbopuffer pricing"),
+                HistoryMessage(
+                    role: "tool", name: "web_search", context: "pgvector vs Qdrant vs Turbopuffer pricing",
+                    toolCallId: DemoRichReplies.pricingSearch),
                 HistoryMessage(role: "tool", name: "read_file", context: "docs/search/requirements.md"),
-                HistoryMessage(role: "tool", name: "web_search", context: "Turbopuffer namespace limits"),
+                HistoryMessage(
+                    role: "tool", name: "web_search", context: "Turbopuffer namespace limits",
+                    toolCallId: DemoRichReplies.limitsSearch),
                 HistoryMessage(role: "tool", name: "delegate_task", context: "3 helpers"),
                 // Helpers' results, as Hermes stores them: one notice for the batch, one block a task.
                 HistoryMessage(

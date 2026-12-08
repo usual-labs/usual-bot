@@ -199,7 +199,7 @@ Type in the message box and press Return to send (Shift-Return for a new line). 
 can just start typing: after you click a Bot in the sidebar or somewhere in the chat, typing goes
 into the message box. On Mac, Settings can change sending to ⌘Return, leaving Return for new lines. A reply shows
 whole once the Bot has written it, with "Typing…" under the last message meanwhile, and has
-Markdown, code blocks you can copy, and tables. While the Bot uses
+Markdown, code blocks you can copy, tables, diagrams and maths (below). While the Bot uses
 tools, one line such as "Forge edited a file and ran a command" sums them up; click it to see each
 step. Turn off **Show what Bots do with tools** in Settings › General for a plainer chat: those
 lines, to-do lists, helpers and finished background commands go, and only messages, Bots talking
@@ -240,6 +240,23 @@ sending also puts the keyboard away; tap the message box to write again.
   can remove it. Offline, or on the dashboard while the Bot is replying, the widget is told it
   wasn't sent. Widgets in rooms can't send. A widget sends only when you tap it or press a key in
   it, so a page can't ask the Bot for things on its own.
+- **Diagrams and maths.** A Mermaid code block shows as its diagram, with **Copy** and **Show
+  Code** above it. Maths between `$…$` or `$$…$$` (or `\(…\)` and `\[…\]`) is typeset. The app
+  fetches the drawing code (Mermaid or KaTeX) from the web the first time a reply needs it, then
+  keeps it; until it has, or if the Bot's diagram or formula has a mistake, you see the block as
+  the Bot wrote it. Maths in a list or a heading stays as written.
+- **JSON.** A JSON code block has **Show Tree**: the same data as a tree whose objects and lists
+  open and close with a click or tap. **Show Code** goes back.
+- **Tables.** Under a table, **Sort** orders it by a column (pick it again to reverse, or
+  **Original Order**), the arrows open it at full size in its own window, and **Copy Table** copies
+  it as Markdown or CSV, sorted as shown.
+- **Sources.** When the Bot searched the web or read pages to answer, a row of cards under its reply
+  names each page and its site. Click or tap one to read what the Bot read there and open the page.
+  A chat reloaded from the gateway knows only the pages the Bot read, not their titles or what it
+  found in a search. Rooms don't show sources.
+- **Link previews.** Links in a reply get a card with the page's title and icon, which your device
+  fetches from the site itself (so the site sees your address, as it does for a reply's web images).
+  Turn them off in Settings › General with **Show link previews**.
 - **Viewing files.** Click an image, a PDF or a Markdown file (`.md`) in a chat or room, whether a
   Bot sent it, named it in its reply or you attached it, to read it beside the conversation. On
   the Mac it opens on the right, where the profile opens, and you can drag its edge to make it
@@ -989,7 +1006,8 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   the window bigger or smaller, from 80% to 150%: text, pictures, the sidebar, the message column
   and the side panels. **View › Zoom In** (⌘+), **Zoom Out** (⌘−) and **Actual Size** (⌘0) do the
   same, and the quick message panel and sheets follow it. Switches, pop-up menus and the toolbar's
-  buttons, which the Mac draws itself, keep their size. **Hidden Bots** lists the Bots
+  buttons, which the Mac draws itself, keep their size. **Show link previews** turns the cards for
+  links in replies on or off. **Hidden Bots** lists the Bots
   you've hidden, with **Show** to put each back in the sidebar. On Mac, choose Return or ⌘Return to send messages, and whether to launch at login.
 - **Quick Message (Mac):** in General, click the keyboard shortcut and press a new combination
   including Control, Option or Command. Esc cancels. A shortcut macOS refuses leaves your previous
