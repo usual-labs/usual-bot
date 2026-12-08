@@ -119,15 +119,12 @@ enum RoutineRefresh {
     /// `templates`: also load New Routine's templates, for a page that offers it.
     @MainActor static func keep(_ lists: [RoutineList], templates: Bool = true) async {
         while !Task.isCancelled {
-            await withTaskGroup(of: Void.self) { group in
-                for list in lists {
-                    group.addTask { @MainActor in
-                        await list.refresh()
-                        // Ready before New Routine opens, so a gateway without templates goes
-                        // straight to the blank form.
-                        if templates, list.phase == .ready { await list.loadTemplates() }
-                    }
-                }
+            // One list after another: a task group here trips the compiler's isolation checker.
+            for list in lists {
+                await list.refresh()
+                // Ready before New Routine opens, so a gateway without templates goes straight to
+                // the blank form.
+                if templates, list.phase == .ready { await list.loadTemplates() }
             }
             let busy = lists.contains { list in list.routines.contains { list.isRunning($0) } }
             try? await Task.sleep(for: .seconds(busy ? 5 : 30))

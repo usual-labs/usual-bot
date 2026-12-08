@@ -25,7 +25,7 @@ public final class ChatSnoozes {
     @ObservationIgnored var now: () -> Date = { .now }
 
     /// The hour the next day and the next week start at.
-    static let morning = 9
+    nonisolated static let morning = 9
     /// How long a chat stays at the top after it comes back, unless something newer comes first.
     static let returnLasts: TimeInterval = 7 * 24 * 3600
 

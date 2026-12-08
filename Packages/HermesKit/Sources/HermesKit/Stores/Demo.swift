@@ -198,7 +198,7 @@
     }
 
     @MainActor
-    private struct Demo {
+    struct Demo {
         static let gateway = try! GatewayAddress(parsing: "https://hermes.example.com")
 
         let now: Date

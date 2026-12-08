@@ -121,7 +121,7 @@
             let item = NSMenuItem(title: row.title, action: nil, keyEquivalent: "")
             let submenu = NSMenu()
             submenu.autoenablesItems = false
-            let online = model.isOnline
+            let online = model.link.isOnline
             if let detail = row.detail {
                 let line = NSMenuItem(title: detail, action: nil, keyEquivalent: "")
                 line.isEnabled = false

@@ -121,7 +121,7 @@ extension ThreadState {
         guard items.indices.contains(index), case .assistant = items[index].content else { return [] }
         var steps: [ToolStep] = []
         var after = index + 1
-        while after < items.count, !items[after].startsTurn {
+        while after < items.count, !items[after].startsSourcesTurn {
             switch items[after].content {
             // A later reply in the same turn shows them.
             case .assistant: return []
@@ -131,7 +131,7 @@ extension ThreadState {
             after += 1
         }
         var before = index - 1
-        while before >= 0, !items[before].startsTurn {
+        while before >= 0, !items[before].startsSourcesTurn {
             if case .activity(let more) = items[before].content { steps = more + steps }
             before -= 1
         }
@@ -142,7 +142,7 @@ extension ThreadState {
 
 extension TranscriptItem {
     /// Something that starts a turn of the Bot's: your message, another Bot's, or their answers.
-    fileprivate var startsTurn: Bool {
+    fileprivate var startsSourcesTurn: Bool {
         switch content {
         case .user, .botMessage, .botAnswer, .routine: true
         default: false

@@ -111,7 +111,7 @@ extension AgentNotifications {
             if let chat { open(chat, on: gateway) } else { showApp() }
             return
         }
-        let answer = { @MainActor in
+        let answer: @MainActor @Sendable () async -> NotificationOutcome = {
             await model.answer(response, in: chat, on: gateway, within: Self.answerLimit)
         }
         let outcome: NotificationOutcome

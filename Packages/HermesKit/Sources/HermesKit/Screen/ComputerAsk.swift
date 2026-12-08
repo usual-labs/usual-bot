@@ -26,7 +26,7 @@ public struct ComputerAsk: Equatable, Sendable {
                 if steps.contains(where: { Self.usesScreen($0.name) }) { usedScreen = true }
                 continue
             }
-            if item.startsTurn { break }
+            if item.startsAskTurn { break }
         }
         guard usedScreen, let why = Self.sentence(in: AgentAlert.plain(text)) else { return nil }
         id = "\(items[reply].date?.timeIntervalSince1970 ?? 0) \(why)"
@@ -65,7 +65,7 @@ extension TranscriptItem {
     }
 
     /// Something that starts a turn: your message, or one the Bot was sent.
-    fileprivate var startsTurn: Bool {
+    fileprivate var startsAskTurn: Bool {
         switch content {
         case .user, .botMessage, .botAnswer, .routine, .background: true
         default: false

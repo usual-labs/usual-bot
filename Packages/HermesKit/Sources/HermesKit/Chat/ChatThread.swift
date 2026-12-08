@@ -198,7 +198,7 @@ public final class ChatThread {
     var liveSessionID: String? { sessionID }
     /// The transcript holds the whole chat as the gateway last sent it, not the offline cache's
     /// last messages or an attach without the history (`historyOmitted`).
-    var hasFullHistory = false
+    public internal(set) var hasFullHistory = false
     /// The gateway attached without the history, as it was over its size limit.
     private(set) var historyOmitted = false
     /// When you last had this chat on screen, or read it on another device (`adoptRead(at:)`).

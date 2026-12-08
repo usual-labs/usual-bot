@@ -1,3 +1,4 @@
+import Foundation
 import HermesKit
 
 /// What VoiceOver says for the sidebar. A row's dot, count and moving avatar are each one fact,
