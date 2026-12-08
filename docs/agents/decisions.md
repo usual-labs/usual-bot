@@ -282,8 +282,10 @@ read at Hermes `2bd378ed1b`.
   reply has one. **This is a fetch the app makes on its own**: opening a chat with such a reply tells
   jsDelivr the device's address, nothing else (the source stays in the page). The views share one
   persistent `WKWebsiteDataStore` of their own (not sign-in pages'), so WebKit's cache keeps the
-  scripts and a block draws offline after the first time. No SRI hashes: they'd need fetching the
-  files to compute, and the page holds nothing a swapped script could take but the agent's own text.
+  scripts and a block draws offline after the first time. The page holds the agent's words, so a
+  swapped CDN file mustn't run there: the script and stylesheet carry SRI hashes computed from the
+  pinned files (`RenderedPage.integrity`, changed with the versions), and a CSP lets the page load
+  only those, KaTeX's fonts and `data:` images, and connect nowhere.
 - **The block as written is the fallback.** It shows until the page reports it drew, and stays when
   the script can't load, the source doesn't parse (`throwOnError`, Mermaid's rejected promise), 12 s
   pass, or WebKit's page process dies. Mermaid runs `securityLevel: strict`, KaTeX `trust: false`;
@@ -293,9 +295,8 @@ read at Hermes `2bd378ed1b`.
   plain paragraph is set in the page (its bold, italic, code and links carried into the HTML); a
   formula in a list item, heading, quote or table shows as written, because typesetting those
   would move them out of the native text the Mac selects across. An unclosed `$$` stays text.
-- **Memory.** In a conversation a block's page runs only on screen and stops 20 s after it scrolls
-  away, leaving a placeholder of its height, as widgets do. Elsewhere (the ⌥Space panel, rooms,
-  files, routine runs) it always runs.
+- **Memory.** A block's page runs only on screen and stops 20 s after it scrolls away, leaving a
+  placeholder of its height, as widgets do, in rooms and the ⌥Space panel too.
 - **JSON trees** are native, parsed by the app's own reader so keys keep their written order
   (`JSONSerialization` doesn't); over 200 KB a block stays code.
 - **Tables** sort numbers as numbers (past "~", "$" and thousands commas) before words, empty cells

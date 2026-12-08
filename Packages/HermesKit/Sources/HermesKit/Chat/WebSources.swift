@@ -35,12 +35,14 @@ public struct WebSource: Identifiable, Equatable, Sendable, Codable {
     /// description}]}}`, `web_extract` `{results: [{url, title, content, error}]}`, and
     /// `browser_navigate` takes a `url`.
     static func read(tool: String, args: JSONValue?, result: JSONValue?) -> [WebSource]? {
+        let result = result == .null ? nil : result
         var sources: [WebSource] = []
         switch tool {
         case "web_search":
             guard case .array(let rows)? = result?["data"]?["web"] else { return nil }
             sources = rows.compactMap { row in
-                source(url: row["url"]?.stringValue, title: row["title"]?.stringValue,
+                source(
+                    url: row["url"]?.stringValue, title: row["title"]?.stringValue,
                     excerpt: row["description"]?.stringValue)
             }
         case "web_extract":
@@ -48,10 +50,12 @@ public struct WebSource: Identifiable, Equatable, Sendable, Codable {
                 sources = rows.compactMap { row in
                     // A page it couldn't read wasn't read.
                     if let error = row["error"]?.stringValue, !error.isEmpty { return nil }
-                    return source(url: row["url"]?.stringValue, title: row["title"]?.stringValue,
+                    return source(
+                        url: row["url"]?.stringValue, title: row["title"]?.stringValue,
                         excerpt: row["content"]?.stringValue)
                 }
-            } else if case .array(let urls)? = args?["urls"] {
+            } else if result == nil, case .array(let urls)? = args?["urls"] {
+                // Only before it ends, or in history: a result says which pages it really read.
                 sources = urls.compactMap {
                     source(url: $0.stringValue ?? $0["url"]?.stringValue, title: nil, excerpt: nil)
                 }
@@ -107,9 +111,10 @@ public struct WebSource: Identifiable, Equatable, Sendable, Codable {
 
 extension ToolStep {
     /// Keeps the pages this call found or read (`WebSource.read`). A result replaces what the
-    /// arguments alone said.
+    /// arguments alone said, even when it read none: a page that answered 404 isn't a source.
     mutating func readSources(args: JSONValue?, result: JSONValue? = nil) {
-        if let found = WebSource.read(tool: name, args: args, result: result) { sources = found }
+        let found = WebSource.read(tool: name, args: args, result: result)
+        if found != nil || (result != nil && result != .null) { sources = found }
     }
 }
 

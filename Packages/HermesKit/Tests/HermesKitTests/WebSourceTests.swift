@@ -92,6 +92,28 @@ struct WebSourceTests {
         #expect(replies.map { ThreadState.sources(in: state.items, replyAt: $0).count } == [0, 1, 0])
     }
 
+    @Test func aPageThatCouldntBeReadIsNoSource() {
+        var state = ThreadState()
+        state.sendLocally("Read it")
+        state.apply(event("message.start", [:]))
+        let args: JSONValue = ["urls": ["https://gone.example.com"]]
+        state.apply(event("tool.start", ["tool_id": "e", "name": "web_extract", "args": args]))
+        state.apply(
+            event(
+                "tool.complete",
+                [
+                    "tool_id": "e", "name": "web_extract", "args": args,
+                    "result": ["results": [["url": "https://gone.example.com", "error": "404"]]],
+                ]))
+        let page: JSONValue = ["url": "https://x.example.com"]
+        state.apply(event("tool.start", ["tool_id": "n", "name": "browser_navigate", "args": page]))
+        state.apply(
+            event("tool.complete", ["tool_id": "n", "name": "browser_navigate", "result": ["error": "timed out"]]))
+        state.apply(event("message.complete", ["text": "It's gone."]))
+
+        #expect(ThreadState.sources(in: state.items, replyAt: lastReply(state)).isEmpty)
+    }
+
     @Test func aLongPageKeepsAPassageCutAtAWord() {
         let page = String(repeating: "word ", count: 1000)
         let kept = WebSource.kept(page)

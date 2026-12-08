@@ -54,32 +54,16 @@ enum MarkdownBlock: Equatable {
             }
             pending = []
         }
-        // A display formula being read: its lines as written, in case it never closes, and its TeX.
-        var formula: (lines: [Substring], tex: [String], closer: String)?
-        for line in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
+        let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false)
+        // Lines a display formula took, which the loop passes over.
+        var skipUntil = 0
+        for (index, line) in lines.enumerated() where index >= skipUntil {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if var open = formula {
-                if let last = MathText.displayEnd(trimmed, closer: open.closer) {
-                    flush()
-                    let tex = (open.tex + [last]).joined(separator: "\n")
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !tex.isEmpty { blocks.append(.math(MathSource(text: tex, display: true))) }
-                    formula = nil
-                } else {
-                    open.lines.append(line)
-                    open.tex.append(String(line))
-                    formula = open
-                }
-                continue
-            }
             if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") { inFence.toggle() }
-            if !inFence, let start = MathText.displayStart(trimmed) {
-                if start.closed {
-                    flush()
-                    blocks.append(.math(MathSource(text: start.tex, display: true)))
-                } else {
-                    formula = ([line], [start.tex], start.closer)
-                }
+            if !inFence, let formula = MathText.displayFormula(in: lines, at: index) {
+                flush()
+                if !formula.tex.isEmpty { blocks.append(.math(MathSource(text: formula.tex, display: true))) }
+                skipUntil = formula.end
             } else if !inFence, isDeliveryMarker(trimmed) {
                 continue
             } else if !inFence, let widget = WidgetDirective.parse(trimmed) {
@@ -100,8 +84,6 @@ enum MarkdownBlock: Equatable {
                 pending.append(line)
             }
         }
-        // A "$$" that never closed wasn't a formula.
-        if let open = formula { pending += open.lines }
         flush()
         return blocks
     }

@@ -31,6 +31,21 @@ struct MathTextTests {
         #expect(blocks.allSatisfy { if case .math = $0 { false } else { true } })
     }
 
+    @Test func aLineThatGoesOnAfterAFormulaIsProse() {
+        let blocks = MarkdownBlock.parse("$$x$$ is the score.\nMore.\n$$")
+        #expect(blocks.allSatisfy { if case .math(let math) = $0 { !math.display } else { true } })
+    }
+
+    @Test func linesAfterAnUnclosedFormulaStillWork() {
+        let blocks = MarkdownBlock.parse("$$\nx^2\nMEDIA:/home/h/chart.png")
+        #expect(blocks.last == .media(path: "/home/h/chart.png"))
+    }
+
+    @Test func aFormulaInAListItemsParagraphKeepsTheListWhole() {
+        let blocks = MarkdownBlock.parse("1. Step\n\n   We set $k=60$.\n\n2. Next")
+        #expect(blocks.allSatisfy { if case .math = $0 { false } else { true } })
+    }
+
     @Test func onlyTheParagraphWithAFormulaIsTypeset() {
         let blocks = MarkdownBlock.parse("First, plain.\n\nWith $k = 60$, it's **fine**.\n\n- a list with $x$")
         #expect(blocks.count == 3)

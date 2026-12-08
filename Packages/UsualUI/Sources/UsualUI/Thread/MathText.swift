@@ -19,30 +19,33 @@ enum MathText {
 
     // MARK: - Formulas on their own lines
 
-    /// The TeX of a display formula that starts on `line` and, if it ends there too, the rest;
-    /// `nil` when the line doesn't open one. `closed`: the formula ended on this line.
-    static func displayStart(_ line: String) -> (tex: String, closed: Bool, closer: String)? {
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
+    /// The display formula starting at `lines[index]`: its TeX and the index after its last line.
+    /// `nil` unless the line is only an opener (`$$` or `\[`), or a whole formula ("$$x$$"), and
+    /// a line ending in the closer follows. So "$$x$$ is the score." stays a paragraph, and an
+    /// unclosed "$$" leaves every line after it to the parser, `MEDIA:` lines included.
+    static func displayFormula(in lines: [Substring], at index: Int) -> (tex: String, end: Int)? {
+        let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
         for (opener, closer) in [("$$", "$$"), (#"\["#, #"\]"#)] where trimmed.hasPrefix(opener) {
-            let rest = String(trimmed.dropFirst(opener.count))
-            if rest.hasSuffix(closer), rest.count >= closer.count {
-                let tex = String(rest.dropLast(closer.count)).trimmingCharacters(in: .whitespaces)
-                // "$$" alone opens a block; "$$x$$" is one whole; "$$ $$" is nothing.
-                if rest.trimmingCharacters(in: .whitespaces) == closer && opener == closer { return nil }
-                return tex.isEmpty ? nil : (tex, true, closer)
+            let rest = trimmed.dropFirst(opener.count)
+            if rest.isEmpty {
+                var tex: [String] = []
+                for next in (index + 1)..<lines.count {
+                    let line = lines[next].trimmingCharacters(in: .whitespaces)
+                    if line.hasSuffix(closer) {
+                        tex.append(String(line.dropLast(closer.count)))
+                        return (tex.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines), next + 1)
+                    }
+                    tex.append(String(lines[next]))
+                }
+                return nil
             }
-            // A line of prose that happens to start with "$$5" isn't maths.
-            if opener == "$$", let first = rest.first, first.isNumber { return nil }
-            return (rest, false, closer)
+            guard rest.hasSuffix(closer), rest.count > closer.count else { return nil }
+            let tex = rest.dropLast(closer.count).trimmingCharacters(in: .whitespaces)
+            // "$$5 and $$6" in prose isn't a formula.
+            guard !tex.isEmpty, !tex.contains(opener) else { return nil }
+            return (tex, index + 1)
         }
         return nil
-    }
-
-    /// Whether `line` ends a display formula opened with `closer`'s partner, and the TeX on it.
-    static func displayEnd(_ line: String, closer: String) -> String? {
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
-        guard trimmed.hasSuffix(closer) else { return nil }
-        return String(trimmed.dropLast(closer.count))
     }
 
     // MARK: - Formulas in a paragraph
@@ -173,9 +176,9 @@ enum MathText {
     /// keep their own rendering (a formula in them shows as its TeX).
     static func isPlainParagraph(_ lines: [Substring]) -> Bool {
         lines.allSatisfy { line in
-            let indent = line.prefix { $0 == " " }.count
+            // Indented, it may belong to a list item above it: taking it out would split the list.
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if indent >= 4 || trimmed.isEmpty { return false }
+            if line.first?.isWhitespace == true || trimmed.isEmpty { return false }
             if ["#", ">", "|", "```", "~~~", "- ", "* ", "+ ", "::"].contains(where: { trimmed.hasPrefix($0) }) {
                 return false
             }

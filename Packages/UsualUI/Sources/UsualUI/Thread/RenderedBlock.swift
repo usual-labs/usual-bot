@@ -2,8 +2,8 @@ import SwiftUI
 
 /// A diagram or formula drawn in a web page (`RenderedFrame`), showing `fallback` (the block as
 /// written) until the page says it's drawn, and for good if it fails: offline before the
-/// renderer was ever fetched, a syntax error, or too slow. In a conversation the page runs only
-/// on screen, as a widget's does, and a placeholder of its size stands in after it scrolls away.
+/// renderer was ever fetched, a syntax error, or too slow. The page runs only on screen, as a
+/// widget's does, and a placeholder of its size stands in after it scrolls away.
 struct RenderedBlock<Fallback: View>: View {
     let kind: RenderedPage.Kind
     /// Set while the page shows the block drawn, for chrome that belongs to the drawing.
@@ -62,8 +62,9 @@ struct RenderedBlock<Fallback: View>: View {
         }
     }
 
-    /// Outside a conversation (the ⌥Space panel, a file, a routine's run) it always runs.
-    private var wanted: Bool { sight == nil || isVisible && sight.isShown }
+    /// On screen, as a widget's page: rooms, the ⌥Space panel and files hold no kept conversation,
+    /// and `onInSight` falls back to the scroll view's own visibility there.
+    private var wanted: Bool { isVisible && sight.isShown }
 
     private var html: String {
         RenderedPage.html(

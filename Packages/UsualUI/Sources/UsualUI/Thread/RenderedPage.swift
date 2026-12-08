@@ -19,6 +19,22 @@ enum RenderedPage {
     static let katex = URL(string: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js")!
     static let katexStyle = URL(string: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css")!
 
+    /// Subresource integrity of the pinned files, computed from them: WebKit refuses a file that
+    /// changed, so a swapped CDN file can't run in a page that holds the agent's words. Change
+    /// these with the versions.
+    static let integrity: [URL: String] = [
+        mermaid: "sha384-rbtjAdnIQE/aQJGEgXrVUlMibdfTSa4PQju4HDhN3sR2PmaKFzhEafuePsl9H/9I",
+        katex: "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg",
+        katexStyle: "sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+",
+    ]
+
+    /// The page loads only the renderer, its style and fonts from jsDelivr, and connects nowhere:
+    /// no `fetch`, images only from `data:`, no forms or base URL.
+    static let contentSecurityPolicy =
+        "default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; "
+        + "style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; "
+        + "img-src data:; base-uri 'none'; form-action 'none'"
+
     /// How long the renderer has to load and draw before the block stays as its code.
     static let timeout = 12
 
@@ -68,9 +84,13 @@ enum RenderedPage {
             body = html
             render = renderMath
         }
-        let styleLink = library == katex ? "<link rel=\"stylesheet\" href=\"\(katexStyle.absoluteString)\">" : ""
+        let styleLink =
+            library == katex
+            ? "<link rel=\"stylesheet\" href=\"\(katexStyle.absoluteString)\" "
+                + "integrity=\"\(integrity[katexStyle] ?? "")\" crossorigin=\"anonymous\">" : ""
         return """
             <!doctype html><html><head><meta charset="utf-8">\
+            <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">\
             <meta name="viewport" content="width=device-width,initial-scale=1">\(styleLink)\
             <style>\(theme.css)#c{line-height:1.45;overflow-wrap:anywhere}\
             a{color:var(--accent)}code{font:0.9em ui-monospace,Menlo,monospace;background:var(--card);\
@@ -102,7 +122,8 @@ enum RenderedPage {
         function done(){if(over)return;over=true;measure();\
         if(typeof ResizeObserver==="function")new ResizeObserver(measure).observe(document.getElementById("c"))}\
         setTimeout(fail,\(timeout * 1000));\
-        var s=document.createElement("script");s.src=\(js(library.absoluteString));s.onerror=fail;\
+        var s=document.createElement("script");s.integrity=\(js(integrity[library] ?? ""));\
+        s.crossOrigin="anonymous";s.src=\(js(library.absoluteString));s.onerror=fail;\
         s.onload=function(){try{\(render)}catch(e){fail()}};document.head.appendChild(s)})()
         """
     }

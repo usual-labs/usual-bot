@@ -643,7 +643,8 @@ public struct ThreadState: Equatable, Sendable, Codable {
             if case .number(let seconds) = payload["duration_s"] { step.duration = seconds }
             if !failed { step.readSpeech(args: payload["args"], result: result) }
             step.readCommand(args: payload["args"], result: result)
-            if !failed { step.readSources(args: payload["args"], result: result) }
+            // A failed call read nothing, whatever its arguments asked for.
+            if failed { step.sources = nil } else { step.readSources(args: payload["args"], result: result) }
         }
         if questionTimedOut { addQuestionTimedOut() }
     }

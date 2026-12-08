@@ -25,6 +25,16 @@ indirect enum JSONNode: Equatable {
     /// Bigger than this, a block stays code: a tree of it would be slower to draw than to read.
     static let sizeLimit = 200_000
 
+    /// `parse`, remembered: a code block's view is made again on every change to its chat.
+    @MainActor static func tree(of text: String) -> JSONNode? {
+        if let known = parsed.value(text) { return known }
+        let tree = parse(text)
+        parsed.keep(tree, for: text)
+        return tree
+    }
+
+    @MainActor private static var parsed = RecentCache<String, JSONNode?>(limit: 50)
+
     /// `text` as a tree; `nil` unless it's one whole JSON value.
     static func parse(_ text: String) -> JSONNode? {
         guard text.utf8.count <= sizeLimit else { return nil }
@@ -191,7 +201,7 @@ struct JSONTreeView: View {
     init(root: JSONNode) {
         self.root = root
         var open: Set<String> = ["$"]
-        for child in root.children where child.node.isContainer { open.insert("$/\(child.label)") }
+        for (index, child) in root.children.enumerated() where child.node.isContainer { open.insert("$/\(index)") }
         _open = State(initialValue: open)
     }
 
@@ -202,14 +212,15 @@ struct JSONTreeView: View {
         let depth: Int
     }
 
-    /// The rows showing: each open container's children under it.
+    /// The rows showing: each open container's children under it. A row's ID is its index path,
+    /// which keys can't make collide ("a/b", a key written twice).
     private var rows: [Row] {
         var rows: [Row] = []
         func add(_ label: String?, _ node: JSONNode, path: String, depth: Int) {
             rows.append(Row(id: path, label: label, node: node, depth: depth))
             guard open.contains(path) else { return }
-            for child in node.children {
-                add(child.label, child.node, path: path + "/" + child.label, depth: depth + 1)
+            for (index, child) in node.children.enumerated() {
+                add(child.label, child.node, path: path + "/\(index)", depth: depth + 1)
             }
         }
         add(nil, root, path: "$", depth: 0)

@@ -10,8 +10,8 @@ struct CodeBlock: View {
     @State private var showsTree = false
 
     var body: some View {
-        // Parsed for a JSON block only, to offer a tree when it is one.
-        let tree = isJSON ? JSONNode.parse(code) : nil
+        // Parsed for a JSON block only, to offer a tree when it is one, and remembered.
+        let tree = isJSON ? JSONNode.tree(of: code) : nil
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
                 Text(language ?? "code")
