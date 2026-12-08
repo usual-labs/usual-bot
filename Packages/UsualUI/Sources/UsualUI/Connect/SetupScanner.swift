@@ -119,7 +119,7 @@
         }
 
         private static var hint: String {
-            String(localized: "Point the camera at the code in Usual Bot on your Mac, in Settings › Connection.")
+            String(localized: "Point the camera at the code in Usual Bot on your Mac, in Settings › Gateway.")
         }
 
         private func read(_ payload: String) {

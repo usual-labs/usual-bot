@@ -3,7 +3,7 @@
     import HermesKit
     import SwiftUI
 
-    /// Settings › Connection › Show Code for iPhone: the gateway in use as a setup code, for the
+    /// Settings › Gateway › Show Code for iPhone: the gateway in use as a setup code, for the
     /// iPhone's Camera or its Scan Code. It holds the address and name, never the sign-in.
     struct SetupCodeSheet: View {
         let setup: GatewaySetup

@@ -11,7 +11,7 @@ one; [Troubleshooting](troubleshooting.md) has more on most of these.
 ## Connection: `UB-CONN-…`
 
 Shown while the app can't keep its link to the gateway: in the gateway menu (the Mac sidebar's
-footer, the iPhone's gateway button) and in Settings › Connection. The app keeps retrying by
+footer, the iPhone's gateway button) and in Settings › Gateway. The app keeps retrying by
 itself; the code is the last reason it got.
 
 | Code | What it means | What to do |

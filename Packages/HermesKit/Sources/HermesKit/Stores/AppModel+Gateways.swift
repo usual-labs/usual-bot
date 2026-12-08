@@ -217,6 +217,7 @@ extension AppModel {
         for terminal in terminals.values { terminal.stop() }
         terminals = [:]
         gatewayDetails = nil
+        checkup.reset()
         lastSaved = nil
         visibleContactID = nil
         linkStartsAfresh()

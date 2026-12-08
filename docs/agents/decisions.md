@@ -1999,8 +1999,38 @@ read at Hermes `2bd378ed1b`.
   nothing better to build on: its `pairing.*` and `/api/pairing` approve users of messaging platforms
   (Telegram and the like), not devices, and the contract has no device-code sign-in.
 - **The plugin's dashboard page shows no code.** It's a hidden 4 KB tab, a QR encoder in it isn't
-  small, and the Webapp setup runs with the dashboard off. The Mac's Settings › Connection shows it.
+  small, and the Webapp setup runs with the dashboard off. The Mac's Settings › Gateway shows it.
 - **The Mac reads a code from a picture, not the screen,** which would need Screen Recording.
+
+## Settings › Gateway (the checkup)
+
+- **The plugin installs with `plugins.manage` per profile, not `POST /api/dashboard/agent-plugins/install`.**
+  Both run Hermes's `dashboard_install_plugin` and take the same source (`_resolve_git_url` reads
+  `owner/repo#subdir` and `owner/repo/subdir` alike), but the REST route installs only into the
+  dashboard's own profile (`_plugin_mutation` → `_config_profile_scope(None)`), and the plugin
+  belongs in every profile (The gateway plugin, above). For the same reason Update installs again
+  rather than calling `/agent-plugins/{name}/update`.
+- **The gateway restarts only when Hermes says so** (`restart_required`). A running gateway loads
+  the plugin itself, and `POST /api/gateway/restart` runs `hermes gateway restart --interrupt`,
+  which stops running replies. After a restart the app polls the public `/api/status` until it goes
+  quiet and answers again (or answers for 16 seconds straight). A Hermes without the route gets
+  "Restart Hermes to finish".
+- **A Hermes update is offered only when `can_apply`** (git installs) and isn't a step back
+  (`rollback_to`). Before it starts, `active-work`'s count says what stops. Progress is the newest
+  receipt, counted only when its `action_id` is this run's, plus the `active-work` count while
+  Hermes waits for idle; a poll that fails reads as the restart. Cancel shows until then: Hermes
+  answers 409 once files change, and the row keeps following the update. Once done, the check runs
+  again with `force=true`, past Hermes's day-long cache.
+- **The model row is the main Bot's** (`/api/model/info?profile=default`). Providers show by the
+  name people know (`MainModelInfo.providerName`).
+- **"iPhone can connect" is "the address isn't loopback"** until a check from another device
+  exists. A loopback gateway is a Worth Doing row on the Mac instead.
+- **A route a Hermes doesn't have hides its row**: a failed read leaves `mainModel` or `update`
+  `nil`. Offline, the page and You're In say they'll check when you're back.
+- **You're In shows once per address on a device** (`youreInShown` in defaults), when sign-in adds
+  a gateway that wasn't saved. Signing in again to a saved one doesn't show it.
+- **The demo's plugin is missing only in the checkup** (`GatewayCheckup.demoNeedsPlugin`): the
+  Plugins sheet and Notifications keep showing it installed, which other demo states rely on.
 
 ## Built-in Tailscale (iPhone)
 
@@ -2268,6 +2298,10 @@ read at Hermes `2bd378ed1b`.
   "caution", then installed with `force`). Not run: `plugins.manage` over the Webapp with the app's
   sign-in, a running gateway reloading it, a model's turn reading the context, compression moving
   a Bot Chat to a new session, and the app's Install button against a gateway.
+- Settings › Gateway and You're In were written against Hermes's source and not built, run or
+  tried: none of `/api/model/info`, `/api/hermes/update*`, `/api/gateway/restart` has been called by
+  the app, and whether the Webapp takes the app's bearer on the update and restart routes is
+  unchecked. The receipt's `outcome` values and `active-work`'s shape are from source only.
 - The terminal drawer ran in the demo on the Mac (shell, commands, a running command's dot, light
   and dark), and the plugin's shell ran as a real `/bin/sh` on a pty in `test_terminal.py`. Not run:
   the shell route under Hermes's dashboard or Webapp (`_ws_auth_ok`, the router mounting), the app

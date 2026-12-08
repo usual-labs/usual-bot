@@ -1,14 +1,11 @@
 import HermesKit
 import SwiftUI
 
-#if os(macOS)
-    import AppKit
-#endif
-
-/// Preferences for this device; agent and gateway administration stay in Hermes.
+/// Preferences for this device, and Settings › Gateway: what works on the gateway and what's
+/// worth doing there.
 public struct SettingsView: View {
     private enum Page: String, CaseIterable, Identifiable {
-        case general, notifications, voice, privacy, connection, usage
+        case general, notifications, voice, privacy, gateway, usage
         var id: Self { self }
         var title: LocalizedStringKey {
             switch self {
@@ -16,7 +13,7 @@ public struct SettingsView: View {
             case .notifications: "Notifications"
             case .voice: "Voice"
             case .privacy: "Privacy"
-            case .connection: "Connection"
+            case .gateway: "Gateway"
             case .usage: "Usage"
             }
         }
@@ -26,7 +23,7 @@ public struct SettingsView: View {
             case .notifications: "bell"
             case .voice: "waveform"
             case .privacy: "lock"
-            case .connection: "network"
+            case .gateway: "server.rack"
             case .usage: "chart.bar"
             }
         }
@@ -38,10 +35,6 @@ public struct SettingsView: View {
     private let connectionControls: AnyView?
     #if os(macOS)
         @State private var page = Page.general
-    #endif
-    @State private var confirmsSignOut = false
-    #if os(macOS)
-        @State private var showsSetupCode = false
     #endif
     @Environment(\.dismiss) private var dismiss
 
@@ -61,7 +54,15 @@ public struct SettingsView: View {
                     } label: {
                         Label(page.title, systemImage: page.icon)
                     }
+                    // Something's worth doing on the gateway.
+                    .badge(page == .gateway ? model.worthDoingCount : 0)
                 }
+            }
+            // Check Hermes… in the app menu.
+            .onChange(of: model.requestedCheckup, initial: true) { _, requested in
+                guard requested else { return }
+                page = .gateway
+                model.requestedCheckup = false
             }
             .frame(width: 640, height: 560)
             // The app's ink, as in the main window, not the system's blue; switches take the
@@ -121,20 +122,20 @@ public struct SettingsView: View {
         private static let symbolWidth: CGFloat = 44
         private static let symbolSpacing: CGFloat = 14
 
-        /// Each gateway: the one in use opens Connection, another switches to it. Then Add Gateway.
+        /// Each gateway: the one in use opens Gateway, another switches to it. Then Add Gateway.
         @ViewBuilder private var gatewayRows: some View {
             if model.gateways.isEmpty || !model.isSignedIn {
-                NavigationLink(value: Page.connection) {
+                NavigationLink(value: Page.gateway) {
                     gatewayCard(
                         name: String(localized: "Not connected"), status: connectionStatus, dot: model.link.dotColor)
                 }
             } else {
                 ForEach(model.gateways) { gateway in
                     if gateway.id == model.activeGateway?.id {
-                        NavigationLink(value: Page.connection) {
+                        NavigationLink(value: Page.gateway) {
                             gatewayCard(
                                 name: gateway.displayName, status: connectionStatus, dot: model.link.dotColor,
-                                isChecked: model.gateways.count > 1)
+                                isChecked: model.gateways.count > 1, worthDoing: model.worthDoingCount)
                         }
                     } else {
                         Button {
@@ -175,7 +176,8 @@ public struct SettingsView: View {
 
         /// A gateway, and whether it's reachable.
         private func gatewayCard(
-            name: String, status: String, dot: Color, isChecked: Bool = false, hasNews: Bool = false
+            name: String, status: String, dot: Color, isChecked: Bool = false, hasNews: Bool = false,
+            worthDoing: Int = 0
         ) -> some View {
             HStack(spacing: Self.symbolSpacing) {
                 Image(systemName: "server.rack")
@@ -202,6 +204,7 @@ public struct SettingsView: View {
                 }
                 Spacer(minLength: 0)
                 if hasNews { NewsDot() }
+                if worthDoing > 0 { WorthDoingMark(count: worthDoing) }
                 if isChecked {
                     Image(systemName: "checkmark")
                         .foregroundStyle(Theme.ink)
@@ -248,8 +251,8 @@ public struct SettingsView: View {
                 VoiceSettings()
             case .privacy:
                 PrivacySettings(lock: model.lock)
-            case .connection:
-                connection
+            case .gateway:
+                GatewaySettings(model: model, connectionControls: connectionControls)
             case .usage:
                 EmptyView()
             }
@@ -258,116 +261,7 @@ public struct SettingsView: View {
         .thinScroller()
     }
 
-    @ViewBuilder private var connection: some View {
-        if case .signedIn(let gateway) = model.session {
-            #if os(macOS)
-                // On iPhone these are at the top of Settings.
-                Section {
-                    ForEach(model.gateways) { saved in
-                        LabeledContent {
-                            if saved.id == model.activeGateway?.id {
-                                Text("In use")
-                            } else {
-                                Button("Switch") { model.switchTo(saved.id) }
-                            }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Text(saved.displayName)
-                                if model.gatewaysWithNews.contains(saved.id) {
-                                    NewsDot()
-                                    Text("New notifications").foregroundStyle(Theme.secondaryInk)
-                                }
-                            }
-                        }
-                    }
-                    Button("Add Gateway…") { model.addGateway() }
-                        .disabled(!model.canAddGateway)
-                } header: {
-                    Text("Gateways")
-                } footer: {
-                    if !model.canAddGateway { Text("Usual Bot connects to two gateways at most.") }
-                }
-            #endif
-            Section {
-                if let saved = model.activeGateway {
-                    LabeledContent("Name") {
-                        TextField("Name", text: name(of: saved), prompt: Text(saved.address.displayName))
-                            .labelsHidden()
-                            .multilineTextAlignment(.trailing)
-                            .textInputTint()
-                    }
-                    Toggle("Notifications", isOn: notifies(saved))
-                    if model.pushPluginNeedsUpdate {
-                        Text("Update the Usual Bot plugin on this gateway so its notifications open the right chat.")
-                            .foregroundStyle(Theme.secondaryInk)
-                    }
-                }
-                LabeledContent("Address") {
-                    Text(gateway.baseURL.absoluteString).textSelection(.enabled)
-                }
-                #if os(macOS)
-                    // The address (and name) as a code, so the iPhone needn't type it.
-                    Button("Show Code for iPhone…") { showsSetupCode = true }
-                        .sheet(isPresented: $showsSetupCode) {
-                            SetupCodeSheet(
-                                setup: GatewaySetup(address: gateway, name: model.activeGateway?.name),
-                                done: { showsSetupCode = false })
-                        }
-                #endif
-                LabeledContent("Status", value: connectionStatus)
-                if !model.link.isOnline, let code = model.linkCode { ErrorCodeLine(code: code) }
-                if let version = model.gatewayDetails?.version {
-                    LabeledContent("Hermes version", value: version)
-                }
-                if let account = model.gatewayDetails?.account {
-                    LabeledContent("Signed in as", value: account)
-                }
-                #if os(macOS)
-                    if let url = URL(string: "hermes://open/settings"),
-                        NSWorkspace.shared.urlForApplication(toOpen: url) != nil
-                    {
-                        Link("Open Hermes for advanced settings", destination: url)
-                    }
-                #endif
-            } header: {
-                Text("Gateway")
-            } footer: {
-                if model.gateways.count > 1 { Text("Its name and notifications are for this device only.") }
-            }
-            .task(id: model.activeGateway?.id) { await model.loadGatewayDetails() }
-            if let connectionControls { connectionControls }
-            Section {
-                Button("Sign Out…", role: .destructive) { confirmsSignOut = true }
-                    .signOutConfirmation(
-                        isPresented: $confirmsSignOut, name: model.activeGateway?.displayName ?? gateway.displayName,
-                        signOut: model.signOut)
-            } footer: {
-                SignOutNote()
-            }
-        } else {
-            Section { Text("You're not connected to a gateway. Sign in from the main window.") }
-        }
-    }
-
-    private func name(of gateway: SavedGateway) -> Binding<String> {
-        Binding(get: { model.activeGateway?.name ?? "" }, set: { model.rename(gateway.id, to: $0) })
-    }
-
-    private func notifies(_ gateway: SavedGateway) -> Binding<Bool> {
-        Binding(
-            get: { model.activeGateway?.notifies ?? true },
-            set: { on in Task { await model.setNotifications(on) } })
-    }
-
-    private var connectionStatus: String {
-        switch model.link {
-        case .connecting: String(localized: "Connecting…")
-        case .offline(let reason): String(localized: "Offline, retrying…") + " " + reason
-        case .online:
-            model.gatewayDetails?.isHealthy == false
-                ? String(localized: "Connected, some parts need attention") : String(localized: "Connected")
-        }
-    }
+    private var connectionStatus: String { GatewaySettings.status(of: model) }
 
     private var about: some View {
         Section("About Usual Bot") {

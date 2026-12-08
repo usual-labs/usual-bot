@@ -157,6 +157,7 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.pictureZoom) private var pictureZoom
         @FocusedValue(\.chatLink) private var chatLink
         @Environment(\.openWindow) private var openWindow
+        @Environment(\.openSettings) private var openSettings
         @AppStorage(Zoom.key) private var zoom = Zoom.initialLevel(
             chatTextSize: UserDefaults.standard.integer(forKey: AppPreferences.textSizeKey))
 
@@ -355,6 +356,12 @@ struct ChatHistory: Equatable {
             CommandGroup(after: .appSettings) {
                 // Off behind Settings › Privacy's lock, like the window they act on.
                 Group {
+                    // Settings › Gateway: what works on Hermes and what's worth doing.
+                    Button("Check Hermes…") {
+                        model?.requestedCheckup = true
+                        openSettings()
+                    }
+                    .disabled(model?.isSignedIn != true)
                     Divider()
                     Button("Pause Every Bot") { window?.pauseAll?() }
                         .disabled(window?.pauseAll == nil)

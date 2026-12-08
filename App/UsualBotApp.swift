@@ -73,6 +73,8 @@ struct UsualBotApp: App {
                     || ProcessInfo.processInfo.arguments.contains("--demo-widgets") ? GlanceStore.appGroup() : nil
             // --demo-locked starts the demo behind Settings › Privacy's lock, for screenshots.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-locked") { model.lock.lockForDemo() }
+            // --demo-youre-in opens on "You're in", as after a gateway's first sign-in.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-youre-in") { model.showDemoYoureIn() }
             // --demo-link-down and --demo-no-network show the demo as a bad network would.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-link-down") {
                 model.showDemoLinkDown(hasNetwork: true)

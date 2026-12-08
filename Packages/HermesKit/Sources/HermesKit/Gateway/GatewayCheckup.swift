@@ -1,0 +1,278 @@
+import Foundation
+import Observation
+
+/// Settings › Gateway's checkup: the main Bot's model, whether a newer Hermes is out, and the two
+/// jobs the app does itself, installing the usual-bot plugin and updating Hermes. A route the
+/// gateway doesn't have (an older Hermes answers 404) hides its row rather than failing.
+@MainActor
+@Observable
+public final class GatewayCheckup {
+    /// What installing or updating the plugin has got to.
+    public enum PluginProgress: Equatable, Sendable {
+        case installing
+        /// Hermes asked for a restart before the plugin runs, and the app restarted it.
+        case restarting
+        /// Installed, but this Hermes can't be restarted from here.
+        case needsRestart
+        case done
+        case failed(String)
+
+        public var isRunning: Bool { self == .installing || self == .restarting }
+    }
+
+    /// Whether the checkup has read the gateway since it connected.
+    public private(set) var hasChecked = false
+    /// `nil` until read, or when this Hermes doesn't say.
+    public private(set) var mainModel: MainModelInfo?
+    /// `nil` until read, or when this Hermes has no update check.
+    public private(set) var update: HermesUpdateCheck?
+    public private(set) var updateProgress: HermesUpdateProgress?
+    public private(set) var pluginProgress: PluginProgress?
+
+    private let auth: @MainActor () -> AuthSession?
+    /// Installs or updates the plugin in every Bot (`AppModel.installPlugin()`); true when Hermes
+    /// needs a restart before it runs.
+    private let installPlugin: @MainActor () async throws -> Bool
+    /// Reads the plugin, version and the rest again once the gateway is back from a restart.
+    private let gatewayCameBack: @MainActor () async -> Void
+    /// Between reads while waiting on Hermes. Tests make it short.
+    var pollInterval: Duration = .seconds(2)
+    private var updateTask: Task<Void, Never>?
+    private var actionID: String?
+    var isDemo = false
+    /// The demo's gateway has no plugin until its Install runs.
+    private(set) var demoNeedsPlugin = false
+
+    init(
+        auth: @escaping @MainActor () -> AuthSession?, installPlugin: @escaping @MainActor () async throws -> Bool,
+        gatewayCameBack: @escaping @MainActor () async -> Void
+    ) {
+        self.auth = auth
+        self.installPlugin = installPlugin
+        self.gatewayCameBack = gatewayCameBack
+    }
+
+    /// Reads the model and the update check. Parts the gateway doesn't answer stay hidden.
+    /// `fresh` skips Hermes's day-long cache of its upstream look, as after an update.
+    public func refresh(fresh: Bool = false) async {
+        if isDemo {
+            hasChecked = true
+            return
+        }
+        guard let auth = auth() else { return }
+        let model = try? await auth.json(MainModelInfo.self, path: "/api/model/info?profile=default", timeout: 15)
+        let check = try? await auth.json(
+            HermesUpdateCheck.self, path: "/api/hermes/update/check\(fresh ? "?force=true" : "")", timeout: 30)
+        // Another gateway since: what this read is about isn't on screen.
+        guard self.auth() === auth else { return }
+        mainModel = model
+        if updateProgress?.isRunning != true { update = check }
+        hasChecked = true
+    }
+
+    /// Forgets what was read, for another gateway.
+    func reset() {
+        updateTask?.cancel()
+        updateTask = nil
+        hasChecked = false
+        mainModel = nil
+        update = nil
+        updateProgress = nil
+        pluginProgress = nil
+    }
+
+    // MARK: - The plugin
+
+    /// Installs (or updates) the plugin with Hermes's installer, restarts the gateway when Hermes
+    /// says it must, and waits for it to come back.
+    public func installThePlugin() async {
+        guard pluginProgress?.isRunning != true else { return }
+        pluginProgress = .installing
+        if isDemo { return await demoInstall() }
+        do {
+            let needsRestart = try await installPlugin()
+            guard needsRestart else {
+                pluginProgress = .done
+                return
+            }
+            pluginProgress = .restarting
+            guard try await restartGateway() else {
+                pluginProgress = .needsRestart
+                return
+            }
+            await waitForGateway()
+            await gatewayCameBack()
+            pluginProgress = .done
+        } catch {
+            pluginProgress = .failed(AppModel.describe(error))
+        }
+    }
+
+    /// `POST /api/gateway/restart`. False when this Hermes has no such route.
+    private func restartGateway() async throws -> Bool {
+        struct Reply: Decodable, Sendable {}
+        guard let auth = auth() else { throw GatewayError.disconnected }
+        do {
+            _ = try await auth.json(Reply.self, path: "/api/gateway/restart", method: "POST", timeout: 30)
+            return true
+        } catch GatewayError.http(status: 404, _), GatewayError.http(status: 405, _) {
+            return false
+        }
+    }
+
+    /// Until `/api/status` answers again after going quiet, or a while passes with it never going
+    /// quiet (a restart quicker than a poll).
+    private func waitForGateway() async {
+        guard let auth = auth() else { return }
+        var wentQuiet = false
+        var answered = 0
+        for _ in 0..<90 {
+            try? await Task.sleep(for: pollInterval)
+            if Task.isCancelled { return }
+            do {
+                struct Status: Decodable, Sendable {}
+                _ = try await auth.json(Status.self, path: "/api/status", timeout: 5)
+                answered += 1
+                if wentQuiet || answered >= 8 { return }
+            } catch {
+                wentQuiet = true
+                answered = 0
+            }
+        }
+    }
+
+    // MARK: - Updating Hermes
+
+    /// How many replies and routines an update would wait for, to say so before it starts.
+    public func runningWork() async -> Int? {
+        if isDemo { return 1 }
+        guard let auth = auth() else { return nil }
+        return try? await auth.json(UpdateActiveWork.self, path: "/api/hermes/update/active-work", timeout: 15).count
+    }
+
+    /// Starts `hermes update` on the gateway and follows it to the end. The gateway restarts on the
+    /// way, and the app reconnects as it does after any drop.
+    public func startUpdate() {
+        guard updateProgress?.isRunning != true else { return }
+        updateProgress = .starting
+        updateTask = Task { [weak self] in await self?.runUpdate() }
+    }
+
+    /// Asks Hermes to stop the update. It refuses once it has started changing files.
+    public func cancelUpdate() async {
+        guard updateProgress?.canCancel == true else { return }
+        if isDemo {
+            updateTask?.cancel()
+            updateProgress = .cancelled
+            return
+        }
+        struct Body: Encodable, Sendable { let actionId: String? }
+        struct Reply: Decodable, Sendable {}
+        guard let auth = auth() else { return }
+        do {
+            _ = try await auth.json(
+                Reply.self, path: "/api/hermes/update/cancel", method: "POST", body: Body(actionId: actionID),
+                timeout: 30)
+            updateTask?.cancel()
+            updateProgress = .cancelled
+        } catch GatewayError.http(status: 409, _) {
+            // Too late: the update goes on, and this keeps following it.
+        } catch {
+            // The poll goes on; Cancel stays for another try.
+        }
+    }
+
+    /// Clears a finished, cancelled or failed update's line.
+    public func dismissUpdateProgress() {
+        guard updateProgress?.isRunning != true else { return }
+        updateProgress = nil
+    }
+
+    private func runUpdate() async {
+        if isDemo { return await demoUpdate() }
+        guard let auth = auth() else {
+            updateProgress = .failed(GatewayError.disconnected.localizedDescription)
+            return
+        }
+        let started: UpdateStarted
+        do {
+            started = try await auth.json(UpdateStarted.self, path: "/api/hermes/update", method: "POST", timeout: 60)
+        } catch {
+            updateProgress = .failed(AppModel.describe(error))
+            return
+        }
+        guard started.ok, let id = started.actionId else {
+            updateProgress = .failed(
+                started.message?.nonBlank ?? String(localized: "Hermes didn't start the update."))
+            return
+        }
+        actionID = id
+        // About 40 minutes: Hermes may wait 30 for running work before it changes anything.
+        for _ in 0..<1200 {
+            try? await Task.sleep(for: pollInterval)
+            if Task.isCancelled { return }
+            let progress = await poll(auth, actionID: id)
+            updateProgress = progress
+            if !progress.isRunning { return await finished(progress) }
+        }
+        updateProgress = .failed(String(localized: "Hermes didn't say whether it finished. Check again later."))
+    }
+
+    private func poll(_ auth: AuthSession, actionID: String) async -> HermesUpdateProgress {
+        do {
+            let receipt = try await auth.json(UpdateReceiptReply.self, path: "/api/hermes/update/receipt", timeout: 10)
+            let work = try? await auth.json(UpdateActiveWork.self, path: "/api/hermes/update/active-work", timeout: 10)
+            return .read(receipt: receipt.summary, actionID: actionID, waitingOn: work?.count)
+        } catch GatewayError.http(status: 404, _) {
+            // No receipt yet: the run hasn't written one.
+            return .starting
+        } catch {
+            return .restarting
+        }
+    }
+
+    private func finished(_ progress: HermesUpdateProgress) async {
+        guard case .done = progress else { return }
+        await gatewayCameBack()
+        await refresh(fresh: true)
+    }
+
+    // MARK: - Demo
+
+    #if DEBUG
+        /// The demo's gateway: an older Hermes with 0.23.7 out. Nothing is contacted.
+        func showDemo() {
+            isDemo = true
+            hasChecked = true
+            demoNeedsPlugin = true
+            mainModel = MainModelInfo(model: "Hermes 4", provider: "nous")
+            update = HermesUpdateCheck(
+                currentVersion: "0.23.6", sourceVersion: "0.23.7", updateAvailable: true, canApply: true)
+        }
+    #endif
+
+    private func demoInstall() async {
+        // sleep-ok: the demo's installer takes a moment, so its progress shows.
+        try? await Task.sleep(for: pollInterval)
+        pluginProgress = .restarting
+        // sleep-ok: and so does the restart.
+        try? await Task.sleep(for: pollInterval)
+        demoNeedsPlugin = false
+        pluginProgress = .done
+    }
+
+    private func demoUpdate() async {
+        let steps: [HermesUpdateProgress] = [.waiting(count: 1), .updating, .restarting]
+        for step in steps {
+            // sleep-ok: the demo's update moves along so each step shows.
+            try? await Task.sleep(for: pollInterval)
+            if Task.isCancelled { return }
+            updateProgress = step
+        }
+        // sleep-ok: the last step, the restart, takes a moment too.
+        try? await Task.sleep(for: pollInterval)
+        if Task.isCancelled { return }
+        updateProgress = .done(version: "0.23.7")
+        update = HermesUpdateCheck(currentVersion: "0.23.7", updateAvailable: false, canApply: true)
+    }
+}

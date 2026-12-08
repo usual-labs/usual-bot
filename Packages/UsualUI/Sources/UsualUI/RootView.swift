@@ -52,6 +52,14 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     .zoomedFrame(width: 520, height: 600)
                 }
             #endif
+            // After a gateway's first sign-in here (`AppModel.youreIn`).
+            .sheet(isPresented: youreIn) {
+                YoureInSheet(model: model) { model.youreIn = nil }
+                    .environment(\.botPictures, model.pictures)
+                    #if os(macOS)
+                        .zoomedFrame(width: 440, height: 560)
+                    #endif
+            }
             .appPreferences()
             // iPhone's cover is a window of its own above this one (`LockCover` in the app), so
             // this only tells what's beneath that it isn't seen.
@@ -64,7 +72,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             .reportsProblems(model: model)
             #if os(iOS)
                 .sheet(isPresented: $showsSettings) {
-                    // The gateway menu's items, such as Tailscale, live on Settings' Connection page.
+                    // The gateway menu's items, such as Tailscale, live on Settings' Gateway page.
                     SettingsView(model: model, connectionControls: AnyView(gatewayMenu()))
                 }
                 .overlay(alignment: .topTrailing) {
@@ -208,6 +216,12 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
         }
     }
 
+    private var youreIn: Binding<Bool> {
+        Binding(
+            get: { model.youreIn != nil && model.isSignedIn },
+            set: { if !$0 { model.youreIn = nil } })
+    }
+
     /// Copy Link, and on the Mac, chats in windows of their own (`ChatWindow`).
     private var chatLinking: ChatLinking {
         #if os(macOS)
@@ -271,6 +285,14 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(Theme.secondaryInk)
                 .zoomedFrame(width: 32, height: 32)
+                // Settings › Gateway has something worth doing.
+                .overlay(alignment: .bottomTrailing) {
+                    if model.isSignedIn, model.worthDoingCount > 0 {
+                        WorthDoingMark(count: model.worthDoingCount)
+                            .offset(x: -5, y: -5)
+                            .allowsHitTesting(false)
+                    }
+                }
             #else
                 // It floats over the connect screen.
                 .buttonStyle(.clickable(.glass))

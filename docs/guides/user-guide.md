@@ -101,12 +101,12 @@ A chat on the gateway that isn't in use offers to switch to it.
 
 Usual Bot signs in to two gateways and uses one at a time: the sidebar, search, Quick Message and
 sharing show only the one in use. Switch from the gateway's menu at the bottom of the Mac sidebar,
-or from the top of Settings (on the Mac, its Connection tab). The gateway you leave disconnects; a
+or from the top of Settings (on the Mac, its Gateway tab). The gateway you leave disconnects; a
 reply still running there carries on. Each gateway reopens the chat you left open in it.
 
 The other gateway still notifies you, with its name under the Bot's, and tapping a notification
-switches to it. A dot by the gateway's name says it has notifications waiting. In its Connection
-settings, give a gateway a name of your own (it's for this device only) or turn its notifications
+switches to it. A dot by the gateway's name says it has notifications waiting. In Settings ›
+Gateway, give a gateway a name of your own (it's for this device only) or turn its notifications
 off. Notifications from a gateway whose push plugin is older than 0.5.0 can't say which gateway they
 came from: tapping one opens the app, and that gateway's settings ask you to update the plugin.
 On iPhone, Built-in Tailscale is one device in one tailnet, so a second gateway must be on the same
@@ -810,7 +810,8 @@ first and marks this one "caution", because it reads your browser's version and 
 mention sudo; Usual Bot says so and installs only once you agree. A Bot you make in Usual Bot gets
 the plugin too. If your gateway won't install it, the same place has the commands to run on the
 gateway's computer, or **Ask a Bot** to run them. The plugin replaces the two older ones,
-`usual-push` and `usual-browser`, and keeps your devices.
+`usual-push` and `usual-browser`, and keeps your devices. [Settings › Gateway](#settings--gateway)
+offers the same install on Mac and iPhone, and restarts Hermes when it needs to.
 
 ## A Bot's computer
 
@@ -1364,10 +1365,7 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   Notifications. Widgets and Live Activities never show message text. Siri and Shortcuts can still
   send a message or run a routine while the app is locked, but **Ask a Bot** won't give an answer
   until you unlock; **Start a Voice Chat** waits behind the cover until you do.
-- **Connection:** see the gateway address, status, version and identity when available, name it,
-  turn its notifications off, or sign out. Signing out removes the saved sign-in and cached chats
-  for that gateway from this device, so the app asks first; with two gateways, the app goes on to
-  the other one. On the Mac, the gateways to switch between and Add Gateway are here too.
+- **Gateway:** see [Settings › Gateway](#settings--gateway) below.
 - **Usage:** see where your Bots' tokens went over the last 7, 30 or 90 days: a chart per day,
   the total, the cost when Hermes knows it, and the share each Bot used. On iPhone it's the row
   under your gateway. **Where the tokens went** splits them into what the model wrote, what was
@@ -1381,8 +1379,48 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   nothing. An older Hermes doesn't report usage; updating it on the gateway adds it.
 
 The About section has the app version, guide, source and license links, and
-[Report a Problem](#reporting-a-problem). Most Bot settings,
-provider keys and gateway administration stay in Hermes.
+[Report a Problem](#reporting-a-problem). Most Bot settings and provider keys stay in Hermes.
+
+### Settings › Gateway
+
+The top names your gateway, with its Hermes version, how many Bots it has and how you reach it:
+Tailscale, your network, the internet or, for an address like `localhost`, this Mac only. On the
+Mac, **Check Hermes…** in the Usual Bot menu opens this page.
+
+- **Working** lists what works: the model your main Bot uses, and on the Mac, whether your iPhone
+  can connect.
+- **Worth doing** lists only what's missing, each with one button. A yellow dot on the Gateway tab
+  (Mac), on the gear at the foot of the sidebar (Mac) and by your gateway at the top of Settings
+  (iPhone) says something's there.
+  - **Notifications with the app closed** installs the [Usual Bot plugin](#the-usual-bot-plugin),
+    or updates it. Hermes installs it into every Bot from Usual Bot's GitHub. If Hermes says it
+    needs a restart, Usual Bot restarts it and waits for it to come back; a Hermes that can't be
+    restarted from the app says to restart it yourself.
+  - **Hermes 0.23.7 is out** updates Hermes, when Hermes can update itself (a git install; Docker
+    and package installs update where they run). Before it starts, Usual Bot says what stops:
+    replies that are running finish first, then Hermes restarts and Bots stop answering for about a
+    minute. While it runs, the row shows where it's got to, with **Cancel** until Hermes starts
+    changing files. Usual Bot reconnects by itself afterwards.
+  - **iPhone can't connect** shows on the Mac when Hermes answers only this Mac. **How** opens
+    [Reach Hermes from your iPhone](#reach-hermes-from-your-iphone).
+- Install and Update each ask first, in one sentence. Offline, the page says it checks again when
+  you're back. Parts an older Hermes can't do don't show.
+- Below the checkup: on the Mac, the gateways to switch between and **Add Gateway…**; then the
+  gateway's name (for this device only), its notifications on this device, its address, **Show
+  Code for iPhone…** (Mac), its status, who you're signed in as, and **Sign Out…**. Signing out
+  removes the saved sign-in and cached chats for that gateway from this device, so the app asks
+  first; with two gateways, the app goes on to the other one.
+
+After you sign in to a gateway for the first time on a device, **You're in** shows its Bots and up
+to three of the same things worth doing. **Start Chatting** closes it; Settings › Gateway keeps the
+list.
+
+#### Reach Hermes from your iPhone
+
+Hermes at `localhost` or `127.0.0.1` answers only the Mac it runs on. To use it from your iPhone,
+reach it over Tailscale (turn on Web Access in Hermes, or serve it with `tailscale serve`) and sign
+in on the iPhone with that address. On the Mac, **Show Code for iPhone…** in Settings › Gateway
+gives the iPhone the address to scan.
 
 ### Updates
 
@@ -1418,7 +1456,7 @@ that collects reports.
 Where the app shows an error (signing in, the gateway being offline, a reply that failed) it also
 shows a short code such as `UB-CONN-401`, with **Copy** and **Report a Problem…**, which opens the
 form with the code filled in. On the Mac the gateway menu in the sidebar has them while offline;
-on iPhone, Settings › Connection does. [Error codes](error-codes.md) lists every code, what it
+on iPhone, Settings › Gateway does. [Error codes](error-codes.md) lists every code, what it
 means and what to do.
 
 In the demo (`USUALBOT_DEMO=1`) the form shows made-up details, with the private parts already taken

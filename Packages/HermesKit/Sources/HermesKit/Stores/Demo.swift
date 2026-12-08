@@ -36,6 +36,9 @@
                 model.publishShareTargets()
             }
             model.showWorkDemo(now: now, longConversations: longConversations)
+            // Settings › Gateway: the plugin missing and Hermes 0.23.7 out, with fake installs.
+            model.checkup.showDemo()
+            model.gatewayDetails = GatewayDetails(version: "0.23.6", isHealthy: true, account: "Sam")
             model.usage = .demo(
                 agents: { [weak model] in model?.contacts.filter { $0.kind == .agent } ?? [] }, now: now)
             model.planLimits = PlanLimitOverview(

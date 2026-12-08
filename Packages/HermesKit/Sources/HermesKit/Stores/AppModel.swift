@@ -102,6 +102,10 @@ public final class AppModel {
     /// Show "Waiting on you", asked for by a `usualbot://waiting` link, the app icon's Waiting on You
     /// or a widget. The window clears it.
     public var requestedWaiting = false
+    /// The gateway whose "You're in" shows, once, after its first sign-in on this device.
+    public var youreIn: SavedGateway.ID?
+    /// Open Settings › Gateway, from the Mac's Check Hermes… The Settings window clears it.
+    public var requestedCheckup = false
     /// Version, health and account, once the Machine tab asked for them.
     public internal(set) var gatewayDetails: GatewayDetails?
     /// The last sign-in or connection problem, for the connect screen.
@@ -240,6 +244,11 @@ public final class AppModel {
     @ObservationIgnored public internal(set) lazy var relay = PushRelay.fromMainBundle()
     /// A newer TestFlight build, in TestFlight builds; other builds never ask.
     @ObservationIgnored public private(set) lazy var update = AppUpdate.fromMainBundle()
+    /// What works on the gateway and what's worth doing there, for Settings › Gateway.
+    @ObservationIgnored public private(set) lazy var checkup = GatewayCheckup(
+        auth: { [weak self] in self?.auth },
+        installPlugin: { [weak self] in try await self?.installPlugin() ?? false },
+        gatewayCameBack: { [weak self] in await self?.gatewayCameBack() })
     /// Token use across Bots, for Settings › Usage.
     @ObservationIgnored public internal(set) lazy var usage = UsageOverview(
         auth: { [weak self] in self?.auth },
@@ -400,7 +409,11 @@ public final class AppModel {
                 guard status.supportsNativeSignIn else { throw GatewayError.signInUnsupported }
                 let tokens = try await NativeSignIn.run(gateway: gateway, http: http, presenter: presenter)
                 try? tokenStore.save(tokens, for: gateway)
-                if saved == nil { gateways.append(SavedGateway(address: gateway, name: takeSetupName(for: gateway))) }
+                if saved == nil {
+                    let added = SavedGateway(address: gateway, name: takeSetupName(for: gateway))
+                    gateways.append(added)
+                    offerYoureIn(added)
+                }
                 gatewayList.save(gateways)
                 gatewayList.activeAddress = gateway
                 returnGatewayID = nil
@@ -575,6 +588,11 @@ public final class AppModel {
                 // The chat on screen is what you're waiting for: it doesn't wait for push settings or
                 // the roster, the slowest read.
                 let pushRefresh = Task { await push.refresh() }
+                // Settings › Gateway's mark, and the version an update changed.
+                Task {
+                    await checkup.refresh()
+                    await loadGatewayDetails()
+                }
                 attachVisibleChat()
                 defer {
                     pushRefresh.cancel()
