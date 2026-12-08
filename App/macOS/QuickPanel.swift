@@ -101,7 +101,7 @@
             model.setPanelOpen(false)
             QuickMessageView.panelClosed()
             // Used from another app, the lock's time away starts again from here.
-            if !NSApp.isActive { model.lock.wentAway() }
+            if !NSApp.isActive { model.lock.restartAway() }
         }
 
         /// Brings the main window forward, opening it again if it was closed.

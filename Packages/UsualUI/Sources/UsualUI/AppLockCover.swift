@@ -20,19 +20,39 @@ public struct AppLockCover: View {
                     .buttonStyle(.clickable(.glassProminent))
                     .controlSize(.large)
                     .disabled(lock.isAsking)
+                if !lock.canAsk {
+                    Text(Self.noPasscode)
+                        .font(.callout)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 320)
+                }
             }
         }
+        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.window)
         .ignoresSafeArea()
         .tint(Theme.ink)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(lock.isLocked ? Text("Usual Bot is locked. Unlock") : Text("Usual Bot"))
+        .accessibilityHint(lock.isLocked && !lock.canAsk ? Text(Self.noPasscode) : Text(verbatim: ""))
         .accessibilityAddTraits(lock.isLocked ? .isButton : [])
         .accessibilityAction {
             guard lock.isLocked else { return }
             Task { await lock.unlock() }
         }
+    }
+}
+
+extension AppLockCover {
+    /// The lock is on but the device has no passcode now, so there's nothing to ask for.
+    fileprivate static var noPasscode: LocalizedStringKey {
+        #if os(macOS)
+            return "This Mac has no login password, so Unlock opens Usual Bot without asking."
+        #else
+            return "This iPhone has no passcode, so Unlock opens Usual Bot without asking."
+        #endif
     }
 }
 

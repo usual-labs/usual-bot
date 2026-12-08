@@ -167,6 +167,9 @@ struct ChatHistory: Equatable {
             self.model = model
         }
 
+        /// Settings › Privacy's lock is closed: the commands are off, like the window they act on.
+        private var isLocked: Bool { model?.lock.isLocked == true }
+
         /// The system's Quit did nothing while a window showed a sheet: SwiftUI puts a closed sheet
         /// back while its state says it's open, and refuses to quit while one is up. So this
         /// closes the sheets and quits, and if that's refused, exits: the app keeps nothing that
@@ -191,71 +194,87 @@ struct ChatHistory: Equatable {
             // Replaces New Window: a second main window would share the first one's open chat. A chat
             // opens in a window of its own instead (`ChatWindow`).
             CommandGroup(replacing: .newItem) {
-                Button("New Bot…") { window?.newBot?() }
-                    .keyboardShortcut("n")
-                    .disabled(window?.newBot == nil)
-                Button("New Room…") { window?.newRoom?() }
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
-                    .disabled(window?.newRoom == nil)
-                Button(newChatTitle) { newChat?.open?() }
-                    .keyboardShortcut("n", modifiers: [.command, .option])
-                    .disabled(newChat?.open == nil)
-                Divider()
-                Button("Open in New Window") { chatLink?.openWindow?() }
-                    .keyboardShortcut("o", modifiers: [.command, .option])
-                    .disabled(chatLink?.openWindow == nil)
-                Button("Copy Link to Chat") { chatLink?.copy() }
-                    .disabled(chatLink == nil)
+                // Off behind Settings › Privacy's lock, like the window they act on.
+                Group {
+                    Button("New Bot…") { window?.newBot?() }
+                        .keyboardShortcut("n")
+                        .disabled(window?.newBot == nil)
+                    Button("New Room…") { window?.newRoom?() }
+                        .keyboardShortcut("n", modifiers: [.command, .shift])
+                        .disabled(window?.newRoom == nil)
+                    Button(newChatTitle) { newChat?.open?() }
+                        .keyboardShortcut("n", modifiers: [.command, .option])
+                        .disabled(newChat?.open == nil)
+                    Divider()
+                    Button("Open in New Window") { chatLink?.openWindow?() }
+                        .keyboardShortcut("o", modifiers: [.command, .option])
+                        .disabled(chatLink?.openWindow == nil)
+                    Button("Copy Link to Chat") { chatLink?.copy() }
+                        .disabled(chatLink == nil)
+                }
+                .disabled(isLocked)
             }
             CommandGroup(replacing: .importExport) {
-                Button("Export Chat…") { exportChat?.open() }
-                    .keyboardShortcut("e", modifiers: [.command, .shift])
-                    .disabled(exportChat == nil)
+                // Off behind Settings › Privacy's lock, like the window they act on.
+                Group {
+                    Button("Export Chat…") { exportChat?.open() }
+                        .keyboardShortcut("e", modifiers: [.command, .shift])
+                        .disabled(exportChat == nil)
+                }
+                .disabled(isLocked)
             }
             CommandGroup(after: .pasteboard) {
-                Divider()
-                // In the open chat or room; with none open, search everything (⌘K).
-                Button(chatFind == nil ? "Find…" : "Find in Chat…") {
-                    if let chatFind { chatFind.find() } else { window?.search() }
+                // Off behind Settings › Privacy's lock, like the window they act on.
+                Group {
+                    Divider()
+                    // In the open chat or room; with none open, search everything (⌘K).
+                    Button(chatFind == nil ? "Find…" : "Find in Chat…") {
+                        if let chatFind { chatFind.find() } else { window?.search() }
+                    }
+                    .keyboardShortcut("f")
+                    .disabled(window == nil && chatFind == nil)
+                    Button("Find Next") { chatFind?.step(1) }
+                        .keyboardShortcut("g")
+                        .disabled(chatFind == nil)
+                    Button("Find Previous") { chatFind?.step(-1) }
+                        .keyboardShortcut("g", modifiers: [.command, .shift])
+                        .disabled(chatFind == nil)
                 }
-                .keyboardShortcut("f")
-                .disabled(window == nil && chatFind == nil)
-                Button("Find Next") { chatFind?.step(1) }
-                    .keyboardShortcut("g")
-                    .disabled(chatFind == nil)
-                Button("Find Previous") { chatFind?.step(-1) }
-                    .keyboardShortcut("g", modifiers: [.command, .shift])
-                    .disabled(chatFind == nil)
+                .disabled(isLocked)
             }
             CommandGroup(replacing: .sidebar) {
-                Button(window?.sidebar?.title ?? "Collapse Sidebar") { window?.sidebar?.toggle() }
-                    .keyboardShortcut("s", modifiers: [.command, .control])
-                    .disabled(window?.sidebar == nil)
-                Toggle("Show Unread Only", isOn: window?.unreadOnly ?? .constant(false))
-                    .disabled(window?.unreadOnly == nil)
-                Button("Mark All as Read") { window?.markAllRead?() }
-                    .disabled(window?.markAllRead == nil)
-                Button(panel?.title ?? "Show Profile") { panel?.toggle() }
-                    .keyboardShortcut("i")
-                    .disabled(panel == nil)
-                Button(terminal?.isShown == true ? "Hide Terminal" : "Show Terminal") { terminal?.toggle() }
-                    .keyboardShortcut("j")
-                    .disabled(terminal == nil)
-                if let alerts {
-                    Menu("Notifications") {
-                        ChatAlertsItems(contact: alerts.contact, push: alerts.push, isOnline: alerts.isOnline)
+                // Off behind Settings › Privacy's lock, like the window they act on.
+                Group {
+                    Button(window?.sidebar?.title ?? "Collapse Sidebar") { window?.sidebar?.toggle() }
+                        .keyboardShortcut("s", modifiers: [.command, .control])
+                        .disabled(window?.sidebar == nil)
+                    Toggle("Show Unread Only", isOn: window?.unreadOnly ?? .constant(false))
+                        .disabled(window?.unreadOnly == nil)
+                    Button("Mark All as Read") { window?.markAllRead?() }
+                        .disabled(window?.markAllRead == nil)
+                    Button(panel?.title ?? "Show Profile") { panel?.toggle() }
+                        .keyboardShortcut("i")
+                        .disabled(panel == nil)
+                    Button(terminal?.isShown == true ? "Hide Terminal" : "Show Terminal") { terminal?.toggle() }
+                        .keyboardShortcut("j")
+                        .disabled(terminal == nil)
+                    if let alerts {
+                        Menu("Notifications") {
+                            ChatAlertsItems(contact: alerts.contact, push: alerts.push, isOnline: alerts.isOnline)
+                        }
+                    } else {
+                        Menu("Notifications") {}.disabled(true)
                     }
-                } else {
-                    Menu("Notifications") {}.disabled(true)
+                    Button("What You've Allowed…") { showAllowed?.open() }
+                        .disabled(showAllowed == nil)
+                    Divider()
+                    // Where Safari keeps Stop, on the same key.
+                    Button("Stop Reply") { stopReply?.stop?() }
+                        .keyboardShortcut(".")
+                        .disabled(stopReply?.stop == nil)
+                    Divider()
                 }
-                Button("What You've Allowed…") { showAllowed?.open() }
-                    .disabled(showAllowed == nil)
-                Divider()
-                // Where Safari keeps Stop, on the same key.
-                Button("Stop Reply") { stopReply?.stop?() }
-                    .keyboardShortcut(".")
-                    .disabled(stopReply?.stop == nil)
-                Divider()
+                .disabled(isLocked)
             }
             CommandGroup(after: .toolbar) {
                 Divider()
@@ -283,67 +302,83 @@ struct ChatHistory: Equatable {
                 }
             }
             CommandGroup(before: .windowList) {
-                Button("Library") { window?.library?() }
-                    .keyboardShortcut("l", modifiers: [.command, .shift])
-                    .disabled(window?.library == nil)
-                Divider()
+                // Off behind Settings › Privacy's lock, like the window they act on.
+                Group {
+                    Button("Library") { window?.library?() }
+                        .keyboardShortcut("l", modifiers: [.command, .shift])
+                        .disabled(window?.library == nil)
+                    Divider()
+                }
+                .disabled(isLocked)
             }
             CommandMenu("Go") {
-                Button("Search…") { window?.search() }
-                    .keyboardShortcut("k")
-                    .disabled(window == nil)
-                Divider()
-                Button("Back") { window?.back?() }
-                    .keyboardShortcut("[")
-                    .disabled(window?.back == nil)
-                Button("Forward") { window?.forward?() }
-                    .keyboardShortcut("]")
-                    .disabled(window?.forward == nil)
-                Divider()
-                // With a draft in the box, the keys move through it as they always do.
-                Button("Your Previous Message") { if !TypedKeys.passToText() { chatFind?.yours(-1) } }
-                    .keyboardShortcut(.upArrow, modifiers: .option)
-                    .disabled(chatFind == nil || shellHasFocus == true)
-                Button("Your Next Message") { if !TypedKeys.passToText() { chatFind?.yours(1) } }
-                    .keyboardShortcut(.downArrow, modifiers: .option)
-                    .disabled(chatFind == nil || shellHasFocus == true)
-                Divider()
-                Button("Previous Chat") { window?.previousChat?() }
-                    .keyboardShortcut(.tab, modifiers: [.control, .shift])
-                    .disabled(window?.previousChat == nil)
-                Button("Next Chat") { window?.nextChat?() }
-                    .keyboardShortcut(.tab, modifiers: .control)
-                    .disabled(window?.nextChat == nil)
-                Divider()
-                Button("Routines") { openWindow(id: RoutinesWindow.id) }
-                    .keyboardShortcut("r", modifiers: [.command, .shift])
-                if let chats = window?.numberedChats, !chats.isEmpty {
+                // Off behind Settings › Privacy's lock, like the window they act on.
+                Group {
+                    Button("Search…") { window?.search() }
+                        .keyboardShortcut("k")
+                        .disabled(window == nil)
                     Divider()
-                    ForEach(Array(chats.enumerated()), id: \.offset) { index, chat in
-                        Button(chat.name, action: chat.open)
-                            .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+                    Button("Back") { window?.back?() }
+                        .keyboardShortcut("[")
+                        .disabled(window?.back == nil)
+                    Button("Forward") { window?.forward?() }
+                        .keyboardShortcut("]")
+                        .disabled(window?.forward == nil)
+                    Divider()
+                    // With a draft in the box, the keys move through it as they always do.
+                    Button("Your Previous Message") { if !TypedKeys.passToText() { chatFind?.yours(-1) } }
+                        .keyboardShortcut(.upArrow, modifiers: .option)
+                        .disabled(chatFind == nil || shellHasFocus == true)
+                    Button("Your Next Message") { if !TypedKeys.passToText() { chatFind?.yours(1) } }
+                        .keyboardShortcut(.downArrow, modifiers: .option)
+                        .disabled(chatFind == nil || shellHasFocus == true)
+                    Divider()
+                    Button("Previous Chat") { window?.previousChat?() }
+                        .keyboardShortcut(.tab, modifiers: [.control, .shift])
+                        .disabled(window?.previousChat == nil)
+                    Button("Next Chat") { window?.nextChat?() }
+                        .keyboardShortcut(.tab, modifiers: .control)
+                        .disabled(window?.nextChat == nil)
+                    Divider()
+                    Button("Routines") { openWindow(id: RoutinesWindow.id) }
+                        .keyboardShortcut("r", modifiers: [.command, .shift])
+                    if let chats = window?.numberedChats, !chats.isEmpty {
+                        Divider()
+                        ForEach(Array(chats.enumerated()), id: \.offset) { index, chat in
+                            Button(chat.name, action: chat.open)
+                                .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+                        }
                     }
                 }
+                .disabled(isLocked)
             }
             CommandGroup(after: .appSettings) {
-                Divider()
-                Button("Pause Every Bot") { window?.pauseAll?() }
-                    .disabled(window?.pauseAll == nil)
-                if let resume = window?.resumeAll {
-                    Button("Resume All (\(resume.count))", action: resume.run)
+                // Off behind Settings › Privacy's lock, like the window they act on.
+                Group {
+                    Divider()
+                    Button("Pause Every Bot") { window?.pauseAll?() }
+                        .disabled(window?.pauseAll == nil)
+                    if let resume = window?.resumeAll {
+                        Button("Resume All (\(resume.count))", action: resume.run)
+                    }
                 }
+                .disabled(isLocked)
             }
             CommandGroup(replacing: .help) {
-                Link("Usual Bot Help", destination: Self.guide)
-                Button("Keyboard Shortcuts") { window?.showShortcuts?() }
-                    .keyboardShortcut("/")
-                    .disabled(window?.showShortcuts == nil)
-                Divider()
-                // Shows everything a report would include; nothing is sent from the app.
-                Button("Report a Problem…") {
-                    if let model { ProblemReportWindow.ask(model) }
-                    openWindow(id: ProblemReportWindow.id)
+                // Off behind Settings › Privacy's lock, like the window they act on.
+                Group {
+                    Link("Usual Bot Help", destination: Self.guide)
+                    Button("Keyboard Shortcuts") { window?.showShortcuts?() }
+                        .keyboardShortcut("/")
+                        .disabled(window?.showShortcuts == nil)
+                    Divider()
+                    // Shows everything a report would include; nothing is sent from the app.
+                    Button("Report a Problem…") {
+                        if let model { ProblemReportWindow.ask(model) }
+                        openWindow(id: ProblemReportWindow.id)
+                    }
                 }
+                .disabled(isLocked)
             }
         }
 

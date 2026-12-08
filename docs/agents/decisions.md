@@ -2001,20 +2001,37 @@ read at Hermes `2bd378ed1b`.
 - **Off by default, behind `LAContext`'s `.deviceOwnerAuthentication`,** so biometrics fall back to
   the passcode or login password and the system handles repeated failures; the app adds no lockout.
   `AppLock` (HermesKit) holds the policy: every launch starts locked while it's on; time away counts
-  from when the app left the screen (iPhone) or stopped being active or the screen slept (Mac);
-  turning it off asks first. It asks by itself once per lock (`askIfDue`): Face ID's own sheet
-  takes the app off the screen and back, and asking again on that return would loop after a
-  cancel. Leaving while it asks doesn't count as away, for the same reason.
+  from the first time the app left the screen (iPhone), lost the focus beside another app (iPad),
+  or stopped being active or the screen slept (Mac), on `ContinuousClock`, which counts sleep and
+  ignores the wall clock; only using the ⌥Space panel starts it again. A timer locks once the time
+  is up, so a Mac window left in view behind another app is covered too. Turning it off asks first.
+  It asks by itself once per lock (`askIfDue`): Face ID's own sheet takes the app off the screen
+  and back, and asking again on that return would loop after a cancel. Leaving while it asks
+  doesn't count as away, for the same reason.
+- **The setting is in the Keychain** (`KeychainAppLockStore`, an item of its own), not
+  `UserDefaults`, where a launch argument (`-appLock NO`) or `defaults write` would turn it off
+  without asking. It's readable after the first unlock; a launch that can't read it yet starts
+  locked and reads it again on the next return. The demo and tests keep it in memory.
+- **No passcode, no question.** With the lock on and the passcode later removed, `check` opens
+  without asking and the cover says why: otherwise the app would stay locked with Settings under
+  the cover, and removing the passcode took the passcode anyway.
 - **Only the view locks.** The model, the link, notifications and the outbox keep running. iPhone
   covers with a window of its own above the app's (`App/LockCover.swift`), so sheets and alerts are
   covered without being closed; the Mac overlays each window's root (`coveredWhileLocked`), keeps it
-  running so a voice chat or a reply carries on, disables it so it takes no typing, and covers open
-  sheets with AppKit (`LockedSheets`), since a sheet is a window above its window's cover. Behind
+  running so a voice chat or a reply carries on, disables it so it takes no typing, and covers
+  sheets and popovers with AppKit (`LockedSheets`), since each is a window above its window's
+  cover: those open when it locks and any that show while it's locked. Quick Look closes. Links
+  (`AppModel.open`, so `usualbot://`, the app icon's quick actions and setup codes) wait for the
+  unlock rather than open a sheet behind the cover, except a share, which only sends. The menu
+  bar's commands are off while locked (`UsualBotCommands`). Behind
   the cover nothing counts as seen (`appIsLocked` in `LooksAtWindow`), so the open chat still
   notifies and isn't marked read, and Siri's voice chat waits (`ThreadPane.callAsked`).
 - **The app switcher cover is on even with the lock off** (iPhone): the window is covered in
   `didEnterBackground`, before iOS takes its picture. The cost is a glimpse of the cover on return.
-  With the lock on it also covers on resigning active, as the switcher shows a live app as it is.
+  With the lock off, swiping up into the switcher from a chat still shows it live: covering on
+  resigning active would also flash the cover for Control Center and every banner, for everyone.
+  With the lock on it does cover then, on iPhone only: on iPad another app beside this one takes
+  the focus while this one is still on screen, so there the time away starts instead.
 - **Mac:** the ⌥Space panel and the push-to-talk key ask before they open or listen, and the
   panel doesn't count as being away; the menu bar keeps
   its count but swaps "Waiting on you" for an Unlock item, as the rows name commands.
@@ -2026,8 +2043,8 @@ read at Hermes `2bd378ed1b`.
 - **Siri and Shortcuts:** sending and running a routine still work while locked (they show
   nothing back). Ask a Bot refuses while locked (`ShortcutHost.checkUnlocked`), as Shortcuts and
   Siri would show the answer with nobody unlocking anything.
-- **Demo:** `--demo-locked` starts the demo locked without saving the setting. The demo unlocks
-  without asking where the device has no passcode, such as a fresh Simulator.
+- **Demo:** `--demo-locked` starts the demo locked without saving the setting. A fresh Simulator
+  has no passcode, so Unlock opens without asking there.
 
 ## Reporting a problem
 
@@ -2077,8 +2094,11 @@ read at Hermes `2bd378ed1b`.
 - The app lock was written without building or running anything (the batch's rule);
   `AppLockTests` were written but not run. Unchecked: the switcher picture with the cover, the
   cover window over sheets, the keyboard and VoiceOver on iPhone; whether the Mac's
-  LocalAuthentication prompt shows while another app is in front (the ⌥Space panel asks then); and
-  an `NSHostingView` added over a SwiftUI sheet's content view on the Mac.
+  LocalAuthentication prompt shows while another app is in front (the ⌥Space panel asks then); an
+  `NSHostingView` added over a SwiftUI sheet's or popover's content view on the Mac, and spotting
+  popovers by their window's class name; whether `UsualBotCommands` redraws when the lock changes
+  (an `@Observable` read in a `Commands` body); and the Keychain item on a Mac build whose signature
+  changed, which may ask before it's read, as the sign-in's does.
 
 - The ⌥Space panel's screen grabs were written without building or running anything (the batch's
   rule). Unchecked: the Accessibility read in the sandboxed, TestFlight-signed app (Mac App Store

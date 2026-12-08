@@ -153,7 +153,8 @@ struct UsualBotApp: App {
                 forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
             ) { _ in
                 MainActor.assumeIsolated {
-                    guard NSApp.isActive else { return }
+                    // Behind another app too: a window left in view still shows its chats.
+                    guard NSApp.isActive else { return model.lock.refresh() }
                     model.lock.cameBack()
                     Task { await model.lock.askIfDue() }
                 }

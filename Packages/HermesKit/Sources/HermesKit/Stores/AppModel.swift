@@ -296,7 +296,7 @@ public final class AppModel {
         self.init(
             tokenStore: KeychainTokenStore.forApp(), http: URLSession.shared, defaults: .standard,
             cache: OfflineCache(), draftsDirectory: Drafts.deviceDirectory, share: .appGroup(),
-            selectionDefaults: .standard)
+            selectionDefaults: .standard, lockStore: KeychainAppLockStore())
     }
 
     /// Sends all gateway traffic, requests and the socket alike, through the session `session`
@@ -305,13 +305,15 @@ public final class AppModel {
         self.init(
             tokenStore: KeychainTokenStore.forApp(), http: SessionTransport(session: session), defaults: .standard,
             cache: OfflineCache(), draftsDirectory: Drafts.deviceDirectory, share: .appGroup(),
-            selectionDefaults: .standard, makeSocket: { URLSessionWebSocket(url: $0, session: try await session()) },
+            selectionDefaults: .standard, lockStore: KeychainAppLockStore(),
+            makeSocket: { URLSessionWebSocket(url: $0, session: try await session()) },
             makeScreenSocket: { URLSessionScreenSocket(url: $0, session: try await session()) })
     }
 
     init(
         tokenStore: any TokenStore, http: any HTTPTransport, defaults: UserDefaults, cache: OfflineCache,
         draftsDirectory: URL? = nil, share: ShareContainer? = nil, selectionDefaults: UserDefaults? = nil,
+        lockStore: (any AppLockStore)? = nil,
         makeSocket: @escaping GatewayConnector.SocketFactory = { URLSessionWebSocket(url: $0) },
         makeScreenSocket: @escaping ScreenSocketFactory = { URLSessionScreenSocket(url: $0) }
     ) {
@@ -329,7 +331,8 @@ public final class AppModel {
         pauses = BotPauses(defaults: defaults)
         drafts = Drafts(directory: draftsDirectory)
         shared = SharedInbox(container: share)
-        lock = AppLock(defaults: defaults)
+        // The real app's is the Keychain; the demo's and the tests' are kept in memory.
+        lock = AppLock(store: lockStore ?? MemoryAppLockStore())
         let active = list.activeAddress
         gatewayInput = active?.baseURL.absoluteString ?? ""
         isRestoring = active != nil

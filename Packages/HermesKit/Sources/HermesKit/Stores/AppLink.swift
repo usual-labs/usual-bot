@@ -83,6 +83,13 @@ extension AppModel {
     }
 
     public func open(_ link: AppLink) {
+        // Behind Settings › Privacy's lock, a link waits for the unlock: on the Mac a sheet it
+        // opens, such as Waiting on you, would show above the window's cover. What you shared
+        // still sends.
+        if lock.isLocked, link != .share {
+            lock.afterUnlock { [weak self] in self?.open(link) }
+            return
+        }
         switch link {
         case .share:
             lookForSharedItems()

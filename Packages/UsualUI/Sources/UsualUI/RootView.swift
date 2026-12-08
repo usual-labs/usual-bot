@@ -56,6 +56,10 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             // iPhone's cover is a window of its own above this one (`LockCover` in the app), so
             // this only tells what's beneath that it isn't seen.
             .environment(\.appIsLocked, model.lock.isLocked)
+            #if os(iOS)
+                // VoiceOver can move between windows: the cover's is modal only within its own.
+                .accessibilityHidden(model.lock.isLocked)
+            #endif
             // Errors' Report links: the Report a Problem window on the Mac, a sheet on iPhone.
             .reportsProblems(model: model)
             #if os(iOS)

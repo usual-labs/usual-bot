@@ -40,10 +40,16 @@
                 })
         }
 
-        /// Control Center, a call or the app switcher: with the lock on, covered at once, as the
-        /// switcher shows the app as it is. Not while asking: Face ID's own sheet does this too.
+        /// Control Center, a call or the app switcher: with the lock on, covered at once on iPhone,
+        /// as the switcher shows the app as it is. Not while asking: Face ID's own sheet does this
+        /// too. On iPad another app beside this one takes the focus while this one stays on screen,
+        /// so it isn't covered then: the time away starts, and the lock covers it once that's up.
         private func resignedActive() {
             guard lock.isOn, !lock.isAsking else { return }
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                lock.wentAway()
+                return
+            }
             isAway = true
             update()
         }

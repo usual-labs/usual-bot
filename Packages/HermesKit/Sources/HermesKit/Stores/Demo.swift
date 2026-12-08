@@ -51,8 +51,6 @@
             }
             model.media.demoMakers = DemoMedia.makers.merging(DemoSending.makers) { $1 }
             model.media.isDemo = true
-            // Settings › Privacy's lock works in a Simulator with no passcode set.
-            model.lock.unlocksWithoutPasscode = true
             model.rankDemoShareTargets(now: now)
             model.publishShareTargets()
             model.lookForSharedItems()

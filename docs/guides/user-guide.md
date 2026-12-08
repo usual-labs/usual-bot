@@ -1334,12 +1334,16 @@ and Settings opens with your gateway at the top. Preferences stay on this device
 - **Privacy:** **Require Face ID** (Touch ID, Optic ID, the passcode or your Mac's password,
   whichever the device has) locks Usual Bot behind a plain cover with its icon and **Unlock**. It's
   off until you turn it on. **Lock** chooses when: immediately, or after 1 minute, 15 minutes or an
-  hour away; it always locks when the app opens. Face ID or Touch ID falls back to the passcode, and
-  cancelling leaves the cover up with **Unlock**. Turning the lock off asks first. While locked,
+  hour away, even if a Mac window stays in view behind another app; it always locks when the app
+  opens. Face ID or Touch ID falls back to the passcode, and cancelling leaves the cover up with
+  **Unlock**. If the device no longer has a passcode, **Unlock** opens without asking and the cover
+  says so. Turning the lock off asks first. While locked,
   replies still arrive, notifications still come and messages waiting to send still go: only the
-  screen is covered. On the Mac, Quick Message and the push-to-talk key ask to unlock first, every window and
-  sheet is covered, and the menu bar shows how many things wait but not what they are. On iPhone the
-  app switcher shows the cover instead of your chats, whether or not the lock is on. The lock doesn't
+  screen is covered, and a link you open waits until you unlock. On the Mac, Quick Message and the
+  push-to-talk key ask to unlock first, windows, sheets and popovers are covered, the menu bar's
+  commands are off, and its menu shows how many things wait but not what they are. On iPhone, once
+  you've left the app, the app switcher shows the cover instead of your chats, whether or not the
+  lock is on; with the lock on it's covered as soon as you swipe up. The lock doesn't
   hide notifications: to keep what Bots say off the Lock Screen, set Show Previews to When Unlocked
   in the system's notification settings for Usual Bot, or turn off **Show previews** in
   Notifications. Widgets and Live Activities never show message text. Siri and Shortcuts can still
