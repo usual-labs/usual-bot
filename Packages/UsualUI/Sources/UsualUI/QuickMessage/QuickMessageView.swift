@@ -410,10 +410,14 @@ private struct QuickAnswer: View {
         ForEach(rows.filter { $0.items != nil }, id: \.id) { row in
             switch row {
             case .item(let index, _):
-                ItemView(
-                    item: TranscriptView.shown(items, at: index), agentName: contact.name,
-                    spokenTexts: TranscriptView.spokenTexts(in: items, at: index),
-                    sources: ThreadState.sources(in: items, replyAt: index))
+                if let failure = thread.state.failure, failure.noticeID == items[index].id {
+                    TurnFailureCard(thread: thread, failure: failure, agentName: contact.name)
+                } else {
+                    ItemView(
+                        item: TranscriptView.shown(items, at: index), agentName: contact.name,
+                        spokenTexts: TranscriptView.spokenTexts(in: items, at: index),
+                        sources: ThreadState.sources(in: items, replyAt: index))
+                }
             case .exchange(let exchange, _):
                 let running = forABot && exchange.items.upperBound == items.count
                 BotExchangeLine(
@@ -429,6 +433,9 @@ private struct QuickAnswer: View {
             thread.vaultPrompts.isEmpty, thread.connection == nil
         {
             WorkingRow(WorkingRow.words(for: thread.state))
+        }
+        ForEach(thread.lostTurns) { turn in
+            LostTurnCard(turn: turn) { Task { await thread.discard(turn) } }
         }
         VaultCards(thread: thread, agentName: contact.name)
         if let card = thread.connection { ConnectCard(thread: thread, card: card, agentName: contact.name) }

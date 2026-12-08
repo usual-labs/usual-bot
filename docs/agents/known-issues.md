@@ -296,6 +296,15 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   lets only the latest write or end; after Stop the final words go only into a box still as
   dictation left it, and after Send or ✕ not at all (`DictationRecordingTests`).
 
+## Failed turns
+
+- **Continue When the Limit Resets waits in the app.** Quit it, or let iOS end it, and the retry
+  never goes; the card is gone after a relaunch too, as it isn't cached.
+- **Sign In Again opens the gateway's address in the browser.** With Built-in Tailscale on iPhone
+  the browser isn't on the tailnet, so a tailnet gateway's page doesn't load there.
+- **Reloading a chat from the gateway drops the card.** Its history doesn't have the failure; Hermes
+  keeps it only in the running turn's resume payload, which the app doesn't read.
+
 ## Push notifications
 
 - **A Mac notification extension needs `NSExtension` › `Subsystems` = `NSExtensionService_Subsystem`.**

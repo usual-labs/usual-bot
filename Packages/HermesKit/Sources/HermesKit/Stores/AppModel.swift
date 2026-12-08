@@ -827,7 +827,9 @@ public final class AppModel {
             for screen in screens.values { screen.apply(event) }
             return
         }
-        guard let sessionID = event.sessionID else { return }
+        // `session.reclaimed` is broadcast, naming its session only in the payload.
+        let named = event.type == "session.reclaimed" ? event.payload["session_id"]?.stringValue : nil
+        guard let sessionID = event.sessionID ?? named else { return }
         guard let thread = threads.values.first(where: { $0.sessionID == sessionID }) else {
             // A chat attaching knows its session only once the reply so far is read; a turn can end
             // meanwhile. Numbered events only, so the chat can tell which its snapshot already has.

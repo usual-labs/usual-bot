@@ -179,17 +179,23 @@ struct TranscriptView: View, @MainActor Equatable {
         if item.id == newLine { NewMessagesLine() }
         if let date = dates[item.id] { DateLabel(text: date) }
         let isLast = index + 1 == items.count
-        let shown = Self.shown(items, at: index)
-        let joins = Self.joins(items, at: index, dates: dates, showingTools: showsTools)
-        ItemView(
-            item: shown, agentName: agentName, joinsAbove: joins.above, joinsBelow: joins.below,
-            spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
-            working: isLast ? working : nil,
-            sources: ThreadState.sources(in: items, replyAt: index)
-        )
-        .equatable()
-        .transition(item.arrival)
-        .accessibilityElement(children: .contain)
+        if let failure = thread.state.failure, failure.noticeID == item.id {
+            // The last turn's failure, with what to do about it, where its notice would be.
+            TurnFailureCard(thread: thread, failure: failure, agentName: agentName)
+                .transition(item.arrival)
+        } else {
+            let shown = Self.shown(items, at: index)
+            let joins = Self.joins(items, at: index, dates: dates, showingTools: showsTools)
+            ItemView(
+                item: shown, agentName: agentName, joinsAbove: joins.above, joinsBelow: joins.below,
+                spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
+                working: isLast ? working : nil,
+                sources: ThreadState.sources(in: items, replyAt: index)
+            )
+            .equatable()
+            .transition(item.arrival)
+            .accessibilityElement(children: .contain)
+        }
     }
 
     /// Whether a reply joins the replies shown either side of it: a date between them parts them,
@@ -246,6 +252,13 @@ struct TranscriptView: View, @MainActor Equatable {
     }
 
     @ViewBuilder private var cards: some View {
+        // Not waiting on you, as the rest are: it holds up only what's queued.
+        ForEach(thread.lostTurns) { turn in
+            LostTurnCard(
+                turn: turn, unavailable: thread.canSend ? nil : String(localized: "Not connected to the gateway.")
+            ) { Task { await thread.discard(turn) } }
+            .transition(.settle)
+        }
         VaultCards(thread: thread, agentName: agentName).transition(.settle)
         if let card = thread.connection {
             ConnectCard(thread: thread, card: card, agentName: agentName).transition(.settle)
@@ -282,6 +295,7 @@ struct TranscriptView: View, @MainActor Equatable {
             thread.connection == nil ? 0 : 1,
             thread.state.live.todos.isEmpty ? 0 : 1, thread.state.live.helpers.isEmpty ? 0 : 1,
             thread.outbox.count,
+            thread.lostTurns.count,
         ]
     }
 

@@ -29,6 +29,9 @@ public struct RoomState: Equatable, Sendable {
     /// When the event being applied happened. Set only while applying it, so equal logs give
     /// equal states.
     private var eventDate: Date?
+    /// Hermes's code for why each member's last turn failed (`reason_code`), by member ID, until
+    /// it next replies. The retry card says why from it.
+    public private(set) var failures: [String: String] = [:]
     /// What the sidebar calls each Bot, by profile (`useNames`).
     public private(set) var agentNames: [String: String] = [:]
     /// What the items were built from, in order, to build them again under new names. A room's
@@ -123,6 +126,7 @@ public struct RoomState: Equatable, Sendable {
             if let thread = payload["thread_id"]?.stringValue { threads.insert(thread) }
             guard let text = payload["text"]?.stringValue?.nonBlank else { return }
             let author = payload["member_id"]?.stringValue ?? event.actorID ?? ""
+            failures[author] = nil
             let itemID = append(.member(id: author, text: text))
             let sent = RoomFile.list(payload["attachments"], eventID: event.id)
             if !sent.isEmpty { files[itemID] = sent }
@@ -143,7 +147,10 @@ public struct RoomState: Equatable, Sendable {
         case "turn.failed":
             if payload["discussion_event_id"]?.stringValue == newestMessage { choosingLead = nil }
             let who = payload["member_id"]?.stringValue.map(name) ?? String(localized: "A Bot")
-            let error = payload["error"]?.stringValue?.nonBlank
+            let code = payload["reason_code"]?.stringValue
+            if let member = payload["member_id"]?.stringValue { failures[member] = code ?? "unknown" }
+            // The plain reason when Hermes gave one it knows (`bots/failure_reasons.py`), else its text.
+            let error = TurnFailure.roomReason(code) ?? payload["error"]?.stringValue?.nonBlank
             append(
                 .notice(
                     error.map { String(localized: "\(who) couldn't answer: \($0)") }

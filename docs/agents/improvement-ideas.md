@@ -124,3 +124,7 @@ Child-local ideas stay in their package KBs.
 - **Sources in rooms and inline citations.** Rooms leave Sources out; a member's tool steps would
   need carrying into the room transcript. Numbered citation chips in the reply's text would need
   agents to cite in a known form.
+- **Failed turns: Hermes's second action and one-click fixes.** Hermes's desktop card adds a second
+  action (Try Again after Sign In Again, Compress for a long chat) and switches straight to a plan's
+  suggested model (`usage_limit.suggestions`). The sidebar line could say a reply failed, and the
+  limit's retry could survive a relaunch as a scheduled notification.

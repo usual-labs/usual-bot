@@ -98,6 +98,14 @@ public final class ChatThread {
     var outboxChanged: (([QueuedMessage]) -> Void)?
     /// The outbox is on its way out, one message after another.
     @ObservationIgnored var isSendingOutbox = false
+    /// Turns the gateway lost when it stopped partway through them, which hold up the queue
+    /// until you let them go (`ChatThread+Failures.swift`).
+    public internal(set) var lostTurns: [LostTurn] = []
+    /// When the failed turn is tried again by itself, once its limit lifts. On this device only.
+    public internal(set) var retryAt: Date?
+    @ObservationIgnored var retryTimer: Task<Void, Never>?
+    /// Lost turns on their way to being let go: the gateway's lists may still have them.
+    @ObservationIgnored var discarding: Set<String> = []
     /// The goal the Bot is working toward by itself, as the gateway last reported it
     /// (`ChatThread+Goal.swift`). `nil` with none, and on a gateway without goals.
     public internal(set) var goal: Goal?
@@ -162,6 +170,9 @@ public final class ChatThread {
     var queuesOnGateway = false
     /// The gateway answered that it has no `session.export`, so Export isn't offered again.
     var exportUnsupported = false
+    /// The gateway serves Hermes's own Webapp, where provider sign-ins and keys are set: one on
+    /// the canonical protocol does.
+    var servesWebapp = false
     /// Submission IDs of messages sent as turns, not queued. The gateway lists every message as
     /// queued for a moment before it starts, these included.
     var sentDirectly: Set<String> = []
@@ -307,6 +318,7 @@ public final class ChatThread {
         guard sessionID == nil, openTask == nil else { return }
         guard let channel = channel() else { return }
         queuesOnGateway = dialect == .canonical
+        servesWebapp = queuesOnGateway
         if case .failed = phase { phase = .loading }
         if phase == .loading, loadingSince == nil { loadingSince = .now }
         openRetry?.cancel()
@@ -555,6 +567,12 @@ public final class ChatThread {
             detach()
             return
         }
+        if event.type == "session.reclaimed" {
+            // Hermes took the live chat back, for every app attached; the stored chat is fine.
+            state.addNotice(Self.reclaimedNotice)
+            detach()
+            return
+        }
         if event.type == "request.cancel" {
             withdraw(event.payload)
             announceRequests()
@@ -613,7 +631,13 @@ public final class ChatThread {
         {
             unreadCount += 1
             if !widgetTurnRunning { announce(reply) }
+        } else if event.type == "message.complete", wasRunning, !isVisible, !forABot, !widgetTurnRunning,
+            let failure = state.failure, failure.reason != .stopped
+        {
+            // No reply to show, but you'd otherwise wait for one.
+            announce(failure)
         }
+        if event.type == "message.complete" { cancelRetryIfStale() }
         // A queued message taken back sends one too, with no status: no turn ended.
         if event.type == "message.complete", event.payload["status"] != nil || event.payload["outcome"] != "cancelled" {
             widgetTurnRunning = false

@@ -335,6 +335,15 @@ public final class RoomThread {
     /// The member whose turn `taskID` is, when it could be told.
     public func retryMember(_ taskID: String) -> String? { retryMembers[taskID] }
 
+    /// Why `taskID`'s turn failed, in words, and whether trying again can help; `nil` when the
+    /// room's log didn't say.
+    public func retryReason(_ taskID: String) -> (text: String, helps: Bool)? {
+        guard let member = retryMembers[taskID] ?? retryTasks[taskID]?.member, let code = state.failures[member],
+            let text = TurnFailure.roomReason(code)
+        else { return nil }
+        return (text, TurnFailure.roomRetryHelps(code))
+    }
+
     /// Dismissing `taskID` also stops every other turn running or waiting in the room.
     public func dismissStopsOthers(_ taskID: String) -> Bool { !(discards && retryTasks[taskID] != nil) }
 

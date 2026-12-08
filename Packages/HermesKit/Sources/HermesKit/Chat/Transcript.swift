@@ -219,6 +219,9 @@ public struct ThreadState: Equatable, Sendable, Codable {
 
     /// The hidden prompts in this chat (`GatewayTurn.hiddenKind`), newest last. Not cached.
     private(set) var hiddenPrompts: [String] = []
+    /// Why the last turn ended without a whole reply, while nothing has followed it. Not cached:
+    /// its actions mean something only on the gateway's live chat.
+    public private(set) var failure: TurnFailure?
 
     private enum CodingKeys: String, CodingKey { case items, streamed = "draft", isRunning, nextID, turnStart }
 
@@ -309,6 +312,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
     /// Keeps only the last `limit` items, for the offline cache. A running turn is cut off.
     func trimmed(to limit: Int) -> ThreadState {
         var copy = self
+        copy.failure = nil
         copy.items = Array(items.suffix(limit))
         copy.streamed = ""
         copy.isRunning = false
@@ -319,6 +323,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
 
     /// The gateway accepted a new turn without a local echo first (a steer that arrived too late).
     mutating func beginTurn() {
+        failure = nil
         isRunning = true
         turnStart = items.count
     }
@@ -331,6 +336,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
 
     /// Shows the user's message right away, before the gateway confirms the turn.
     mutating func sendLocally(_ text: String) {
+        failure = nil
         sealDraft()
         append(.user(text))
         isRunning = true
@@ -371,6 +377,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
     mutating func rewind(from itemID: Int) {
         guard let index = items.firstIndex(where: { $0.id == itemID }) else { return }
         items.removeSubrange(index...)
+        failure = nil
         streamed = ""
         isRunning = false
         live.endTurn()
@@ -391,6 +398,11 @@ public struct ThreadState: Equatable, Sendable, Codable {
     mutating func addNotice(_ text: String) {
         sealDraft()
         append(.notice(text))
+    }
+
+    /// The failure card was dismissed or acted on.
+    mutating func clearFailure() {
+        failure = nil
     }
 
     mutating func endTurnLocally() {
@@ -417,6 +429,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
             }
             if !isRunning { turnStart = items.count }
             isRunning = true
+            failure = nil
         case "message.delta":
             if let text = payload["text"]?.stringValue { streamed += text }
             live.moveOn()
@@ -498,9 +511,23 @@ public struct ThreadState: Equatable, Sendable, Codable {
         let status = payload["status"]?.stringValue ?? "complete"
         let text = payload["text"]?.stringValue?.nonBlank
         let failed = status == "error" || status == "failed"
+        failure = nil
         if failed {
-            streamed = ""
-            append(.notice(text ?? String(localized: "The reply failed.")))
+            // Hermes says when `text` is the reply so far (`partial`), kept so Carry On can go on
+            // from it; otherwise it's Hermes's account of the failure, and what streamed is a
+            // fragment.
+            let partial = payload["partial"]?.boolValue == true
+            if partial, !streamed.isEmpty {
+                sealDraft()
+            } else if partial, let text, !turnHasReply {
+                streamed = ""
+                append(.assistant(text))
+            } else {
+                streamed = ""
+            }
+            let error = payload["error"]?.stringValue?.nonBlank
+            append(.notice((partial ? error : text ?? error) ?? String(localized: "The reply failed.")))
+            failure = TurnFailure(failed: payload, noticeID: nextID - 1)
         } else if !streamed.isEmpty {
             sealDraft()
         } else if let text, !turnHasReply {
@@ -510,9 +537,14 @@ public struct ThreadState: Equatable, Sendable, Codable {
         keepProgress()
         switch status {
         case "interrupted":
+            // Carry On only once it said something, and not when whoever stopped it goes on
+            // with it themselves (`paused`).
+            let saidSomething = turnHasReply
             append(.notice(Self.stopped))
+            if saidSomething, payload["paused"]?.boolValue != true { failure = .stopped(noticeID: nextID - 1) }
         case "partial":
             append(.notice(String(localized: "The reply may be incomplete.")))
+            failure = TurnFailure(noticeID: nextID - 1, reason: .cutOff)
         default:
             break
         }

@@ -270,7 +270,13 @@ extension ChatThread {
         guard case .array(let rows) = info?["pending"] else { return }
         let running = info?["running"]?.boolValue ?? state.isRunning
         var waiting: [QueuedMessage] = []
+        var lost: [LostTurn] = []
         for row in rows {
+            // Lost in a restart, whoever sent it: it holds up everything behind it.
+            if row["status"]?.stringValue == "unknown" {
+                if let turn = LostTurn(row) { lost.append(turn) }
+                continue
+            }
             // A message being steered into the reply is listed as started; it isn't a turn.
             guard let id = row["input_id"]?.stringValue, let text = row["text"]?.stringValue,
                 !sentDirectly.contains(id), !takenBack.contains(id), row["steering"]?.boolValue != true
@@ -295,6 +301,7 @@ extension ChatThread {
                 break
             }
         }
+        lostTurns = lost.filter { !discarding.contains($0.id) }
         // Held ones first: they're older. One not listed any more has gone out or been taken back,
         // unless the gateway hasn't answered for it yet.
         let listed = Set(waiting.map(\.id))

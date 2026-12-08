@@ -376,6 +376,33 @@ sending also puts the keyboard away; tap the message box to write again.
   are, and the Bot may do them again. All three wait for a reply to end and need the gateway, and
   are greyed out with the reason otherwise. Rooms don't have them: there, **Try Again** on a reply
   that stopped partway is the way to ask again.
+- **When a reply fails.** A card takes the place of the error and says what happened, with one
+  button for what to do next:
+  - **Sign In Again** when the Bot's sign-in to its provider has ended, or **Update Key** when the
+    provider turned down its key. These open Hermes's settings on your gateway in the browser,
+    where sign-ins and keys live; on a gateway without the Webapp the card says where instead and
+    offers Try Again.
+  - **Add Credit** when the provider is out of credit and Hermes knows its billing page, or
+    **Switch Model** when it doesn't, when the model is gone, or when the chat has grown too long
+    for it.
+  - **Continue When the Limit Resets**, when a usage limit is used up and the provider said when
+    it lifts. Your message goes again by itself then, from this device while the app is running
+    (a phone that's asleep sends it once it wakes); the card shows the time, with **Cancel**.
+  - **Carry On** when a reply stopped partway: it sends "continue", which is how Hermes picks up
+    where it left off. It's also under **Stopped** when you stop a reply that had said something.
+  - **Try Again** for the rest: it sends your message again, taking the failed one back first
+    when Hermes kept it, so it isn't in the chat twice.
+
+  ✕ hides the card and leaves the error line. Sending anything else moves on too. A Bot you aren't
+  looking at alerts you when its reply fails. An older gateway gives no reason, so the card shows
+  Hermes's words with Try Again.
+- **Turn lost during restart.** If the gateway stopped while the Bot was working on a message,
+  Hermes can't tell whether it finished and won't run it again, and messages queued behind it wait.
+  A card shows the message with **Discard**, which lets it go so the queue moves on. Send it again
+  yourself if you still want an answer. Gateways on the dashboard don't report these.
+- If Hermes closes a chat's live session on the gateway (to free it up, say), the chat says so
+  and reconnects by itself. Nothing you sent is lost, though a reply that was running may have
+  stopped.
 
 ### Exporting a chat
 
@@ -754,7 +781,10 @@ like "Forge, Atlas & Scribe".
 - If a reply stops partway, say because the gateway restarted, the room shows the needs-you dot and a
   card naming the Bot, when it can tell, with **Try Again** and **Dismiss**. The room waits until
   you choose. The Bot may have done part of the work already, so trying again can repeat it.
-  Dismiss gives up on that reply, and also stops any other reply still running in the room.
+  Dismiss gives up on that reply, and also stops any other reply still running in the room. When
+  the room's log says why the Bot couldn't answer (its sign-in or key was turned down, it ran out of
+  credit, its model is gone), the card and the line in the room say so in plain words, and say
+  when trying again won't help until it's fixed in Hermes.
 - Hermes stops Bots that keep replying to each other after a few rounds, so they don't go round in
   circles. The room then shows **The Bots paused** with **Continue**, which gives them as many
   rounds again (as many times as Hermes allows for one message), and **Leave It**, which hides the card. Nothing
@@ -873,6 +903,7 @@ you’re doing.
   and the panel says why.
 - ⌘Return opens the full chat; Esc closes the panel. Clicking an image or a document in the
   answer opens it beside its chat in the main window.
+- If the answer fails, the panel shows the same card as the chat, with its one button.
 - **Waiting on you** lists what every Bot and room is waiting for: approvals, with Allow and
   Deny; room replies that stopped partway, with Try Again; and questions, passwords, sign-ins and
   apps to connect, with Open.

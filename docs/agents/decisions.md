@@ -122,6 +122,45 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   message and its answer; what it sends to a busy Bot steers, as before. Offline, though, the panel
   puts a message to a Bot in that chat's outbox and says so (below).
 
+## Failed turns
+
+- **The card reads Hermes's own reason** (`message.complete`'s `error_surface`, `failure_reason`,
+  `billing`, `partial`, `persisted_turn`; Hermes 0.23.0 on). A gateway that sends none gets Hermes's
+  text with Try Again, as the notice was before. The card stands in for the turn's notice, which
+  stays in the transcript and the cache; the card itself isn't cached, as its actions need the live
+  chat.
+- **One action per card,** where Hermes's desktop card has a main action and a second. Sign-in →
+  Sign In Again (or Update Key for a key), out of credit → its billing page or Switch Model, a limit
+  with a reset under a week away → Continue When the Limit Resets, a model that can't take it →
+  Switch Model, cut off → Carry On, the rest → Try Again. `SESSION_OWNER_UNCONFIRMED` gets no
+  button: the message may already be queued.
+- **Sign-ins and keys stay in Hermes** (Scope). Sign In Again and Update Key open the gateway's
+  Webapp at `#/settings?tab=providers` or `?tab=keys&key=<env>` in the browser. The dashboard has
+  no such page, so off the Webapp the card says where and offers Try Again. A billing link opens
+  only as `http(s)`: it comes from the gateway.
+- **Try Again takes your message back only when Hermes says it kept it** (`persisted_turn.user_row_id`),
+  then sends it the way Edit does. Otherwise it sends it again plainly: an undo there would take the
+  exchange before it instead. It's offered only when the failed turn answered your last message.
+- **Carry On is a plain `continue` turn,** as Hermes's desktop sends for a cut-off reply.
+  `prompt.resume_queue` releases a queue a Stop held on the gateway (`hold_queue`), which the app
+  never asks for, and `session.resume_progress` is about loading a chat. A reply with `partial`
+  keeps its words; without it what streamed is a fragment and goes, as before. A stopped reply that
+  had said something offers Carry On too, unless the turn is `paused` (whoever stopped it goes on).
+- **The wait for a limit runs in the app,** not as a notification: it sends five seconds after the
+  reset, once, and only while the card's limit is still the newest failure. It doesn't survive a
+  relaunch.
+- **A lost turn is a `pending` row with status `unknown`,** let go with `prompt.resolve_unknown` and
+  the row's `execution_generation` (the session's newest when the row has none). `/discard
+  <admission_id>` is the terminal's command for the same thing; the app doesn't send it. The
+  dashboard has no admissions, so no card there.
+- **`session.reclaimed` adds a notice and detaches;** the next roster refresh attaches again. Its
+  `reason` is a word for logs and isn't shown. It's broadcast, so `AppModel.route` finds the chat by
+  the payload's `session_id`.
+- **A failed reply alerts** like a reply when the chat isn't on screen; Stopped doesn't.
+- **Rooms** read `turn.failed`'s `reason_code` (Hermes's `bots/failure_reasons.py`) into the room's
+  line and the retry card, which says when trying again won't help until it's fixed in Hermes.
+  Room events carry no `error_surface`, so rooms get no Sign In Again or Switch Model.
+
 ## Inline widgets
 
 A `::preview{file="…"}` line runs that HTML file live in the message. Hermes's desktop renderer
@@ -1580,6 +1619,11 @@ read at Hermes `2bd378ed1b`.
   frame, KaTeX's fonts loading under a `loadHTMLString` page with no base URL, WebKit's cache in
   `WKWebsiteDataStore(forIdentifier:)` keeping the CDN scripts offline, `LPMetadataProvider` from
   the Mac app's sandbox, and the Sources cards' popover on iPhone.
+- Failed turns, lost turns and `session.reclaimed` are read from Hermes `main` five days past
+  v0.23.6 (`tui_gateway/prompt_turn.py`, `agent/error_surface.py`, the contract) and not built or
+  run when written, not even in the demo; `TurnFailureTests` were written but not run. Unchecked: a
+  real provider failure, a gateway restarted mid-turn, the Webapp's settings routes opening from the
+  card, and a room's `turn.failed` with `reason_code`.
 
 - A bad network ran against fakes (a scripted gateway on the recorded chat turn) and in the demo
   (`--demo-link-down`, `--demo-no-network`). `session.events.since`, `omit_messages` and the ping

@@ -37,6 +37,15 @@
                 agent(
                     "garden", "Garden", preview: "Frost tonight: cover the lemon tree", minutesAgo: 8 * 60,
                     about: "Keeps the watering schedule and warns about the weather."),
+                agent(
+                    "travel", "Travel", preview: "Find me a train to Lyon on Friday morning.", minutesAgo: 30,
+                    about: "Books trains and hotels, and keeps the trip plans."),
+                agent(
+                    "post", "Post", preview: "Did the parcel from Berlin arrive?", minutesAgo: 70,
+                    about: "Tracks parcels and the post."),
+                agent(
+                    "music", "Music", preview: "Make a playlist for Sunday's dinner.", minutesAgo: 20,
+                    about: "Plays music around the house and makes playlists."),
             ]
         }
 
@@ -91,7 +100,12 @@
                                 """, timestamp: ago(50).timeIntervalSince1970),
                     ], running: false))
             pantry.playsDemoReplies = true
-            return ["default": hermes, "pantry": pantry]
+            var threads = ["default": hermes, "pantry": pantry]
+            for id in ["garden", "travel", "post", "music"] {
+                threads[id] = ChatThread.sample(id, state: ThreadState(history: [], running: false))
+            }
+            DemoFailures.showHome(threads, now: now)
+            return threads
         }
     }
 #endif

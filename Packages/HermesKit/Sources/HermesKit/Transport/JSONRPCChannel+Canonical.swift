@@ -112,6 +112,13 @@ extension JSONRPCChannel {
                 fields["replay_epoch"] = .string(epoch)
             }
             return try await routedSend(method, .object(fields), timeout: timeout)
+        case ("prompt.resolve_unknown", let session?) where params["execution_generation"] == nil:
+            // The lost turn's own generation, when its row didn't carry one: the session's newest.
+            var fields = Self.fields(params)
+            if let generation = canonical.session(session)?.generation {
+                fields["execution_generation"] = .number(Double(generation))
+            }
+            return try await send(method, params: .object(fields), timeout: timeout)
         case ("config.set", let session?) where params["key"] == "model":
             return try await switchModel(params, session: session, timeout: timeout)
         default:

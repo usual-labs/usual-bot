@@ -262,6 +262,7 @@ struct RoomPane: View {
                     canRetry: !room.unretryable.contains(taskID),
                     othersBusy: room.dismissStopsOthers(taskID)
                         && (room.isBusy || !room.pending.isEmpty || room.retries.count > 1),
+                    reason: room.retryReason(taskID),
                     retry: { room.retry(taskID) },
                     dismiss: { room.dismiss(taskID) })
             }
