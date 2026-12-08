@@ -95,11 +95,17 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   no call that cuts a room's transcript.
 - **Reactions are display-only in Hermes.** The agent's model never sees them, and rooms have no
   reaction call.
-- **A Bot's reaction paints live from `message.reaction`** (already in Hermes 0.22.7's contract;
-  the Bot reacts with `react_to_message`, which the official app's Appearance switch turns on). The
-  event carries the row's whole list, so it replaces what the message shows. A message sent since
-  the chat opened has no row, so the newest message of the event's `role` without one takes the
-  row, as the official app does; anything else waits for the next load. A reaction never
+- **A Bot's reaction paints live from `message.reaction`** (which Hermes version added it is
+  unverified: it's in `main`'s contract past 0.23.6, and wasn't among what the research found new
+  after 0.22.7; the Bot reacts with `react_to_message`, which the official app's Appearance switch
+  turns on). The event carries the row's whole list, so it replaces what the message shows. A
+  message sent since the chat opened has no row, and the Bot can aim at an earlier message
+  (`messages_back`) or at a row Hermes stored as a user's (a card, a routine's result). So a
+  message without a row takes the event's only when it's the newest of its role, counting those
+  rows, and the only one without a row; anything else waits for the next load. A wrong row would
+  aim Edit's cut and later reactions at another message. The official app guesses the newest
+  without a row instead. Your own reaction by `newest_role` follows the same newest rule
+  (`ThreadState.newestIndex`), so React isn't offered on a message a card came after. A reaction never
   notifies and never counts as unread: it isn't news.
 - **A plugin's card (`plugin.card`, Hermes 0.23.6) shows its words, as a quiet card named for the
   plugin.** Hermes's card has `text` and an optional directive, a component the plugin's own half

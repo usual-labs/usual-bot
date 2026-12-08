@@ -197,12 +197,15 @@
                 (0.1, "thinking.delta", ["text": "٩(๑❛ᴗ❛๑)۶ formulating..."]),
             ]
             // The first words wait a moment, so the last mood shows.
-            // The Bot reacts to a message you just sent, as `react_to_message` does. It has no row yet,
-            // so the event's row is new each time. A goal's next step has no message to react to.
-            if case .user = state.items.last?.content {
+            // The Bot reacts to a message you just sent, as `react_to_message` does. The demo's rows
+            // have no IDs, so a message without one isn't certain to be the Bot's target
+            // (`receiveReaction`); the sent message gets its row first, as a reload would give it.
+            // A goal's next step has no message to react to.
+            if let sent = state.items.last, case .user = sent.content {
+                let row = 900_000 + state.items.count
+                state.setReactions(sent.reactions, rowID: row, on: sent.id)
                 let reaction: JSONValue = [
-                    "row_id": .number(Double(900_000 + state.items.count)), "role": "user",
-                    "reactions": [["emoji": "👀", "author": "agent"]],
+                    "row_id": .number(Double(row)), "role": "user", "reactions": [["emoji": "👀", "author": "agent"]],
                 ]
                 script.insert((0.2, "message.reaction", reaction), at: 1)
             }

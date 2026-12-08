@@ -907,10 +907,11 @@ public final class ChatThread {
     }
 
     /// Whether `item` can take a reaction: a message in the store, or the newest of its kind, which
-    /// the gateway finds without a row.
+    /// the gateway finds without a row. Not when a row Hermes stores as yours (a card, a routine's
+    /// result) came after it: the gateway's newest would be that one.
     public func canReact(to item: TranscriptItem) -> Bool {
         guard canSend, let role = Self.role(of: item) else { return false }
-        return item.rowID != nil || state.items.last(where: { Self.role(of: $0) == role })?.id == item.id
+        return item.rowID != nil || state.newestIndex(of: role).map { state.items[$0].id } == item.id
     }
 
     /// Reacts to a message with `emoji`, or clears your reaction with `nil`. The same emoji again

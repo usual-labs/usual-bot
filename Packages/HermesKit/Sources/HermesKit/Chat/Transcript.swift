@@ -78,6 +78,17 @@ extension TranscriptItem {
         default: nil
         }
     }
+
+    /// Whether Hermes stores this as a `user` row: your message, and the turns and notes it writes
+    /// itself (a routine's or process's result, another Bot's message, a goal's step, a card).
+    /// "The newest user message" on the gateway means the newest of these.
+    var isUserRow: Bool {
+        switch content {
+        case .user, .routine, .botMessage, .botAnswer, .result, .pluginCard: true
+        case .notice(let text): text == GatewayTurn.goalStep || text == GatewayTurn.resumedNotice
+        default: false
+        }
+    }
 }
 
 /// An emoji on a message. Hermes keeps one per author (you, or the agent) and shows them on every
@@ -644,10 +655,22 @@ public struct ThreadState: Equatable, Sendable, Codable {
         if let rowID { items[index].rowID = rowID }
     }
 
+    /// The message the gateway means by the newest of `role` (`newest_role`, and where
+    /// `react_to_message` aims by default), when it's one that takes a reaction. `nil` when the
+    /// gateway's newest row of that role is something else, such as a card after your message.
+    func newestIndex(of role: String) -> Int? {
+        let index =
+            role == "user" ? items.lastIndex(where: \.isUserRow) : items.lastIndex(where: { $0.reactionRole == role })
+        guard let index, items[index].reactionRole == role else { return nil }
+        return index
+    }
+
     /// The Bot reacted (`message.reaction`), or took its reaction back: the event carries the
-    /// message's whole list. A message that arrived live has no row yet, and the Bot reacts to the
-    /// newest message of a kind unless told otherwise, so that one takes the row, as in the
-    /// official app. Anything else waits for the chat's next load.
+    /// message's whole list. A message that arrived live has no row yet. The Bot reacts to the
+    /// newest message of a kind unless told otherwise (`messages_back`, an explicit row), so a
+    /// message without a row takes the event's only when that's certain: it's the newest of its
+    /// role, and the only one without a row. A wrong row would aim Edit and later reactions at
+    /// another message. Anything else waits for the chat's next load.
     private mutating func receiveReaction(_ payload: JSONValue) {
         guard let rowID = payload["row_id"]?.intValue else { return }
         let reactions = Reaction.list(payload["reactions"])
@@ -656,7 +679,9 @@ public struct ThreadState: Equatable, Sendable, Codable {
             return
         }
         let role = payload["role"]?.stringValue == "assistant" ? "assistant" : "user"
-        guard let index = items.lastIndex(where: { $0.reactionRole == role }), items[index].rowID == nil else { return }
+        guard let index = newestIndex(of: role), items[index].rowID == nil,
+            items.lazy.filter({ $0.reactionRole == role && $0.rowID == nil }).count == 1
+        else { return }
         items[index].reactions = reactions
         items[index].rowID = rowID
     }

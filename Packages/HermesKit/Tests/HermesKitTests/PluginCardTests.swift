@@ -109,6 +109,32 @@ struct PluginCardTests {
             event("message.reaction", ["row_id": 3, "role": "user", "reactions": [["emoji": "❤️", "author": "agent"]]]))
         #expect(state.items.last?.reactions == [Reaction(emoji: "👀", byAgent: true)])
     }
+
+    @Test func twoMessagesWithoutRowsLeaveTheReactionForTheNextLoad() {
+        // `messages_back: 1` aims at A; B mustn't take A's row, or Edit on B would cut from A.
+        var state = ThreadState(history: [HistoryMessage(role: "assistant", text: "Hi", rowId: 7)], running: false)
+        state.sendLocally("A")
+        state.sendLocally("B")
+        state.apply(
+            event("message.reaction", ["row_id": 8, "role": "user", "reactions": [["emoji": "😂", "author": "agent"]]]))
+        #expect(state.items.allSatisfy { $0.reactions.isEmpty })
+        #expect(state.items.suffix(2).allSatisfy { $0.rowID == nil })
+    }
+
+    @Test func aCardAfterYourMessageIsTheGatewaysNewestUserRow() {
+        var state = ThreadState(history: [HistoryMessage(role: "assistant", text: "Hi", rowId: 7)], running: false)
+        state.sendLocally("A")
+        #expect(state.newestIndex(of: "user") == 1)
+        state.apply(event("plugin.card", ["plugin_id": "pr-watch", "card_id": "c", "text": "Checks passed."]))
+        // Reacting to A by `newest_role` would land on the card's row, so A can't.
+        #expect(state.newestIndex(of: "user") == nil)
+        #expect(state.newestIndex(of: "assistant") == 0)
+        // The Bot's default reaction is on the card's row too: A stays as it was.
+        state.apply(
+            event("message.reaction", ["row_id": 9, "role": "user", "reactions": [["emoji": "👍", "author": "agent"]]]))
+        #expect(state.items[1].rowID == nil)
+        #expect(state.items[1].reactions.isEmpty)
+    }
 }
 
 @MainActor
