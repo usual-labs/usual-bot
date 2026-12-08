@@ -105,7 +105,7 @@ struct TurnFailureCard: View {
                     action == .signInAgain ? Text("Sign In Again") : Text("Update Key")
                 }
                 .cardButton(prominent: true)
-                    .accessibilityHint(Text("Opens Hermes's settings on your gateway in the browser"))
+                .accessibilityHint(Text("Opens Hermes's settings on your gateway in the browser"))
             } else {
                 tryAgainButton
             }
