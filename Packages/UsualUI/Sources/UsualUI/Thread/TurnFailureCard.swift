@@ -91,7 +91,7 @@ struct TurnFailureCard: View {
         } else if let action = failure.action() {
             button(for: action)
                 .disabled(thread.failureActionUnavailable != nil)
-                .help(thread.failureActionUnavailable ?? "")
+                .tip(thread.failureActionUnavailable ?? "", hint: false)
         }
     }
 
@@ -206,7 +206,7 @@ struct LostTurnCard: View {
             Button("Discard", action: discard)
                 .cardButton(prominent: true)
                 .disabled(unavailable != nil)
-                .help(unavailable ?? "")
+                .tip(unavailable ?? "", hint: unavailable != nil)
         }
         .cardSurface()
     }
