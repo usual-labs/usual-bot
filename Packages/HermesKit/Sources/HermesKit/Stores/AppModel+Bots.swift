@@ -230,6 +230,8 @@ extension AppModel {
     /// again under the new ID, keeping what it showed; lists reload when next opened.
     func moveAgent(from old: Contact.ID, to new: Contact.ID) {
         renamedAgents[old] = new
+        // First, so the chat made under the new ID finds what waits to send.
+        drafts.move(from: old, to: new)
         if let thread = threads.removeValue(forKey: old) {
             let released = thread.release()
             if threads[new] == nil, thread.phase == .ready {
@@ -241,7 +243,6 @@ extension AppModel {
         dropLists(of: old)
         pictures.move(old, to: new)
         sections.renameAgent(from: old, to: new)
-        drafts.move(from: old, to: new)
         if let index = contacts.firstIndex(where: { $0.id == old }) {
             contacts[index] = contacts[index].renamed(to: new)
         }

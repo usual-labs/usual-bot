@@ -47,11 +47,21 @@ struct Composer: View {
                 SideQuestionCard(question: question) { thread.dismiss(question) }
                     .padding(.bottom, 6)
             }
-            if !thread.queue.isEmpty {
+            if !thread.queuedOnGateway.isEmpty {
                 QueuedMessages(thread: thread).padding(.bottom, 6)
             }
             if !thread.allowedInChat.isEmpty {
                 AllowedInChat(commands: thread.allowedInChat, hide: thread.hideAllowedInChat).padding(.bottom, 6)
+            }
+            if thread.canHold, !attachments.isEmpty {
+                // Files go up to the gateway before their message, so they can't wait with it.
+                Text("Files can't wait to send. They stay here until you're connected.")
+                    .scaledFont(size: 12)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 6)
             }
             box
         }
@@ -89,7 +99,8 @@ struct Composer: View {
             text: Binding(
                 get: { editing != nil ? edit : drafts?[chatID] ?? "" },
                 set: { if editing != nil { edit = $0 } else { drafts?[chatID] = $0 } }),
-            placeholder: placeholder, isRunning: thread.state.isRunning, canSend: thread.canSend,
+            // Offline or reconnecting, a message waits in the chat and goes once it's back.
+            placeholder: placeholder, isRunning: thread.state.isRunning, canSend: thread.canSend || thread.canHold,
             stopLabel: stopLabel,
             attaching: AttachmentSending(
                 attachments: $attachments, canSend: thread.takesAttachments, isUploading: thread.isUploading,
@@ -137,6 +148,11 @@ struct Composer: View {
     private func isLast(_ item: TranscriptItem) -> Bool { item.id == thread.lastSent?.id }
 
     private func send(_ text: String) {
+        // An edit replaces what's on the gateway, so it can't wait: it stays in the box.
+        if edited != nil, !thread.canSend {
+            edit = text
+            return
+        }
         guard let item = edited else {
             editing = nil
             return thread.send(text)
@@ -171,7 +187,10 @@ struct Composer: View {
 
     private var placeholder: String {
         // The word the gateway's capsule, the chat's header and the profile use meanwhile.
-        if !thread.isAttached { return String(localized: "Connecting…") }
+        if !thread.isAttached {
+            return thread.canHold
+                ? String(localized: "Connecting… Messages wait to send") : String(localized: "Connecting…")
+        }
         if let approval = thread.approvals.first { return ApprovalKeys.placeholder(for: approval) }
         if thread.questionTheBoxAnswers != nil { return String(localized: "Answer \(agentName)") }
         if thread.state.isRunning { return String(localized: "Steer \(agentName) while it works") }

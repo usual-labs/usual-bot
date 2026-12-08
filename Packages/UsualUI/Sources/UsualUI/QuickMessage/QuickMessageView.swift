@@ -271,6 +271,7 @@ public struct QuickMessageView: View {
         switch readiness(of: contact) {
         case .ready: send(message, to: contact)
         case .opening: queued = Queued(contactID: contact.id, text: message)
+        case .holds: guard hold(message, for: contact) else { return }
         case .blocked(let reason):
             problem = reason
             AccessibilityNotification.Announcement(reason).post()
@@ -291,6 +292,22 @@ public struct QuickMessageView: View {
         }
     }
 
+    /// Offline: the message waits in the chat, which shows it, and no answer is coming here yet.
+    /// A command can't wait, so it stays in the box, with why. `false` when it didn't go.
+    private func hold(_ message: String, for contact: Contact) -> Bool {
+        let held = !message.hasPrefix("/")
+        if held { model.thread(for: contact).send(message) }
+        let note =
+            held
+            ? String(
+                localized: "You're offline, so it waits in \(contact.name)'s chat and sends once Usual Bot reconnects.")
+            : String(
+                localized: "You're offline, and commands need the gateway. Send it again once Usual Bot reconnects.")
+        problem = note
+        AccessibilityNotification.Announcement(note).post()
+        return held
+    }
+
     private func readiness(of contact: Contact) -> QuickSend {
         if let room = model.room(for: contact) {
             return QuickSend.readiness(
@@ -298,7 +315,8 @@ public struct QuickMessageView: View {
                 roomServiceStopped: !room.driverRunning)
         }
         let thread = model.thread(for: contact)
-        return QuickSend.readiness(canSend: thread.canSend, link: model.link, failure: thread.phase.failure)
+        return QuickSend.readiness(
+            canSend: thread.canSend, link: model.link, failure: thread.phase.failure, canHold: thread.canHold)
     }
 
     private var queuedContact: Contact? {
@@ -315,6 +333,8 @@ public struct QuickMessageView: View {
         switch readiness {
         case .opening: return
         case .ready: send(queued.text, to: contact)
+        case .holds:
+            if !hold(queued.text, for: contact), text.isEmpty { text = queued.text }
         case .blocked(let reason):
             // Back in the box, with why.
             if text.isEmpty { text = queued.text }

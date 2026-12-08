@@ -115,6 +115,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Gateway
 
+- **The outbox can go twice on the dashboard if the app dies while the iPhone is locked.** `Drafts`
+  writes with complete file protection, so a send during a locked background check-in can't mark
+  the message gone on disk. The next background or quit saves again, but an app killed first
+  restores the message and sends it again. On the Webapp the submission ID makes that harmless;
+  the dashboard has none. Not seen, only read from the code.
 - **A chat attaching mid-reply learns its session ID only after a second call.** On the canonical
   protocol, the snapshot (`session.resume`) is followed by `session.events.since` for the reply so
   far, and `AppModel.route` used to drop the live events that came in between. A turn that ended

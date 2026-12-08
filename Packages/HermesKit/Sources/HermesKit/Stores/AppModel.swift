@@ -385,6 +385,7 @@ public final class AppModel {
         sections.load(for: auth.gateway)
         sections.reconcile(contacts)
         drafts.load(for: auth.gateway)
+        restoreOutboxes()
         connect(auth)
     }
 
@@ -586,7 +587,15 @@ public final class AppModel {
             guard let self, !self.isDemo, let auth = self.auth else { return }
             Task { await UsualPlugin.noteChat(sessionID, on: auth) }
         }
+        thread.restoreOutbox(drafts[outbox: id])
+        thread.outboxChanged = { [weak self] in self?.drafts[outbox: id] = $0 }
         return thread
+    }
+
+    /// Gives each chat what it held to send, once the drafts it's kept with are read: chats from
+    /// the offline cache are made before that.
+    func restoreOutboxes() {
+        for (id, thread) in threads { thread.restoreOutbox(drafts[outbox: id]) }
     }
 
     private func wireAlerts(of thread: ChatThread, id: Contact.ID) {

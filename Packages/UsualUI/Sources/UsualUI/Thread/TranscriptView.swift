@@ -60,6 +60,11 @@ struct TranscriptView: View, @MainActor Equatable {
                 }
                 .row(of: row.id)
             }
+            // What you wrote while the chat couldn't reach the gateway: last, as it goes last.
+            let outbox = thread.outbox
+            if !outbox.isEmpty {
+                OutboxBubbles(thread: thread, messages: outbox).row(of: -3)
+            }
         }
         .environment(\.waitingAsks, thread.waitingAsks)
         .onAppear { window.hold(items) }
@@ -275,6 +280,7 @@ struct TranscriptView: View, @MainActor Equatable {
             thread.vaultPrompts.count, thread.approvals.count, thread.questions.count, thread.secrets.count,
             thread.connection == nil ? 0 : 1,
             thread.state.live.todos.isEmpty ? 0 : 1, thread.state.live.helpers.isEmpty ? 0 : 1,
+            thread.outbox.count,
         ]
     }
 

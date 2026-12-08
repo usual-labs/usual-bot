@@ -45,6 +45,10 @@ struct QuickMessageTests {
         #expect(
             QuickSend.readiness(canSend: false, link: .offline("No route to host"), failure: nil)
                 == .blocked("You're offline, so this didn't send. Send it again once Usual Bot reconnects."))
+        // A Bot's chat keeps it to send once reconnected; a room doesn't.
+        #expect(
+            QuickSend.readiness(canSend: false, link: .offline("No route to host"), failure: nil, canHold: true)
+                == .holds)
         #expect(
             QuickSend.readiness(canSend: false, link: .online(.legacy), failure: "Chat isn't supported yet.")
                 == .blocked("Chat isn't supported yet."))

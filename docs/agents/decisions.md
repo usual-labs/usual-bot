@@ -119,7 +119,8 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   (`session.control`'s `loop` and `heartbeat`) and would be the same kind of bar.
 - **Rooms and the ⌥Space panel don't queue.** A room message already runs as its own task per
   member beside the replies under way, so there's nothing to wait behind. The panel is for one
-  message and its answer; what it sends to a busy Bot steers, as before.
+  message and its answer; what it sends to a busy Bot steers, as before. Offline, though, the panel
+  puts a message to a Bot in that chat's outbox and says so (below).
 
 ## Inline widgets
 
@@ -1134,6 +1135,32 @@ read at Hermes `2bd378ed1b`.
 - **The roster is read every 30 s,** and every 5 s while a room is on screen or at work, or during a
   notification's check-in: rooms learn of new messages only from it. `sessions.changed` and coming
   back to the app bring the next read forward, never closer than 5 s to the last.
+- **Messages written offline wait in the chat: the outbox** (`ChatThread+Outbox.swift`). A Bot's
+  message box takes messages while the link is down or the chat is reconnecting (`canHold`: not
+  attached, nothing wrong with the chat). They're entries in the same `queue` as the gateway's
+  queue, marked `outbox`, so there's one line of messages, not two: once back, each goes through
+  `admit` under the submission ID it was written with, starting a turn or joining the gateway's
+  queue behind the reply. That ID is what makes resending safe: the Webapp answers a second
+  submit of an ID it took with the first one's receipt, so a send whose answer was lost, or one
+  under way when the app quit, can be tried again. The dashboard has no IDs and no queue, so there
+  they go one at a time, between replies, as plain `prompt.submit`.
+  - **Shown at the end of the transcript, not in the queue above the box.** They haven't reached
+    the gateway, and they're your next messages in order; once on the gateway's queue they move
+    up there like any queued message.
+  - **Kept with the drafts, not the offline cache.** The cache is in Caches, which the system may
+    empty, and a sent message is gone from the box, so this is its only copy. `Drafts` writes the
+    outbox at once rather than half a second later, and sign-out deletes it.
+  - **In order, always.** A message written while others wait goes behind them even online, and
+    one the gateway turns down ("Not sent", with Retry, Edit and Delete) holds the ones behind it
+    until you retry or delete it. A dropped link isn't a refusal: that message waits again.
+  - **Commands and files don't wait.** A command does its work when sent (`/model` an hour late
+    is a surprise), and files upload before their message, which needs the gateway. Both stay in
+    the box, and the chat says why.
+  - **Rooms don't hold.** A room message fans out to every member at once and starts several
+    turns; held for an hour, it lands in a conversation among Bots that moved on. The room's box
+    stays disabled offline, as before, and a failed send goes back into the box (`unsent`).
+  - **Widgets don't either.** Offline a widget's prompt is refused at once (Inline widgets, below):
+    sent later it would answer a click from long before.
 - **Compression is the gateway's.** Hermes turns on permessage-deflate for non-loopback
   connections, and `URLSessionWebSocketTask` takes it, so nothing is needed here.
 

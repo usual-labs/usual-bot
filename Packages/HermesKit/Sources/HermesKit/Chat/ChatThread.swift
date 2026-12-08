@@ -76,8 +76,18 @@ public final class ChatThread {
     /// since can't be on that list yet, so it waits by the clock until the next read.
     var botDeliveriesChecked: Set<String> = []
     /// Messages waiting for the running reply to end, in the order they'll go, then any held on
-    /// this device (`ChatThread+Queue.swift`).
-    public internal(set) var queue: [QueuedMessage] = []
+    /// this device (`ChatThread+Queue.swift`), then the ones written while the chat couldn't reach
+    /// the gateway (`ChatThread+Outbox.swift`).
+    public internal(set) var queue: [QueuedMessage] = [] {
+        didSet {
+            let outbox = queue.filter { $0.outbox != nil }
+            if outbox != oldValue.filter({ $0.outbox != nil }) { outboxChanged?(outbox) }
+        }
+    }
+    /// Set by the app: the outbox changed, to keep on the device (`Drafts`).
+    var outboxChanged: (([QueuedMessage]) -> Void)?
+    /// The outbox is on its way out, one message after another.
+    @ObservationIgnored var isSendingOutbox = false
     /// The goal the Bot is working toward by itself, as the gateway last reported it
     /// (`ChatThread+Goal.swift`). `nil` with none, and on a gateway without goals.
     public internal(set) var goal: Goal?
@@ -186,6 +196,9 @@ public final class ChatThread {
             guard isVisible else { return }
             if !oldValue { newLines.cameOnScreen(unread: unreadCount, since: lastViewed) }
             markViewed()
+            #if DEBUG
+                comeBackInDemo()
+            #endif
         }
     }
     /// Opening a chat sets it each time; only a move of the line itself redraws the chat, which
@@ -388,6 +401,8 @@ public final class ChatThread {
         adoptQueue(from: opened.queue, attaching: true)
         Task { await loadGoal() }
         announceRequests()
+        // Once the attach is done and the chat ready: what was written meanwhile goes.
+        Task { flushOutbox() }
     }
 
     private func attach(_ opened: BotChat.Opened) {
@@ -598,6 +613,8 @@ public final class ChatThread {
                 continueDemoGoal(after: event.payload)
             }
         #endif
+        // On the dashboard the next message written offline waits for this.
+        if event.type == "message.complete" { flushOutbox() }
         if isVisible {
             lastViewed = Date()
             if event.type == "message.complete", !isMarkedUnread { wasRead?() }
@@ -643,6 +660,7 @@ public final class ChatThread {
             state.addNotice(notice)
             return
         }
+        if holdForLater(text) { return }
         #if DEBUG
             if canSend, runDemoGoalCommand(text) { return }
             if playsDemoReplies, canSend, !text.isEmpty, !state.isRunning {
@@ -694,7 +712,7 @@ public final class ChatThread {
     public func send(_ text: String, attachments: [Attachment]) async -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !attachments.isEmpty else {
-            guard canSend, !text.isEmpty else { return false }
+            guard canSend || canHold, !text.isEmpty else { return false }
             send(text)
             return true
         }
@@ -917,7 +935,7 @@ public final class ChatThread {
             // The demo's running reply has no gateway to interrupt it.
             if playsDemoReplies, state.isRunning, channel() == nil {
                 queue.removeAll(where: \.isFromWidget)
-                for index in queue.indices { queue[index].isHeld = true }
+                for index in queue.indices where queue[index].outbox == nil { queue[index].isHeld = true }
                 apply(
                     GatewayEvent(
                         type: "message.complete", sessionID: "sample", seq: nil, payload: ["status": "interrupted"]))
@@ -1041,6 +1059,28 @@ public final class ChatThread {
         /// The demo: the history a chat holding only its last messages loads when search opens an
         /// older one (`loadDemoHistory()`).
         var demoFullHistory: [HistoryMessage]?
+
+        /// The demo: this chat is reconnecting, and comes back a few seconds after you first look at
+        /// it or write to it, so what waits to send goes (`ChatThread+Outbox.swift`).
+        @ObservationIgnored var demoComesBack = false
+
+        func showDemoReconnecting() {
+            sessionID = nil
+            detachedAt = .now
+            demoComesBack = true
+        }
+
+        func comeBackInDemo() {
+            guard demoComesBack else { return }
+            demoComesBack = false
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(8))
+                guard let self, sessionID == nil else { return }
+                sessionID = "sample"
+                detachedAt = nil
+                flushOutbox()
+            }
+        }
 
         /// The demo: a message with files shows as sent, as there's no gateway to upload them to.
         func sendDemo(_ text: String, attachments: [Attachment]) {

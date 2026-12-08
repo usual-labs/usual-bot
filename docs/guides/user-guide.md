@@ -709,8 +709,9 @@ you’re doing.
 
 - Pick the Bot along the top (Tab moves to the next), type, and press Return to send. The answer
   shows in the panel. If that chat is still opening, the message waits and sends once it's open;
-  **Cancel** puts it back in the box. If it can't send, for example while you're offline, it stays
-  in the box and the panel says why.
+  **Cancel** puts it back in the box. Offline, a message to a Bot waits in its chat and sends once
+  Usual Bot reconnects, and the panel says so; a message to a room, or a command, stays in the box
+  and the panel says why.
 - ⌘Return opens the full chat; Esc closes the panel. Clicking an image or a document in the
   answer opens it beside its chat in the main window.
 - **Waiting on you** lists what every Bot and room is waiting for: approvals, with Allow and
@@ -753,6 +754,23 @@ While the connection is down, the chat stays as it was. Under the chat's name it
 **Connecting…** or **No network**, and after a few seconds a note above the message box says
 you're seeing the chat as it last loaded, with **Retry** to try again now. On iPhone, the chat list
 shows the same between its two buttons; tap it to see the connection in Settings.
+
+### Writing while offline
+
+You can still write to a Bot while the connection is down or its chat is reconnecting. What you
+send shows at the end of the chat, paler, with **Waiting to send** under it, and goes once the chat
+is back, in the order you wrote it. If a reply is running by then, it waits in the queue behind it.
+Waiting messages are kept on this device with your drafts, so they're still there after you quit
+the app; signing out deletes them.
+
+- **Edit** and **Delete** are in a waiting message's menu (right-click, or touch and hold).
+- If your gateway turns one down, it says **Not sent** and why, with **Retry**, **Edit** and
+  **Delete**. Messages written after it wait for it, so they still go in order.
+- A message written while others are still waiting goes after them, even once you're connected.
+- Commands (anything starting with `/`) and files can't wait: they need the gateway when you send
+  them, so they stay in the message box until you're connected.
+- Rooms don't hold messages: their message box waits for the connection, as before. Neither do
+  widgets: offline, a widget is told the app isn't connected.
 
 If an answer couldn't be recovered (for example, the gateway restarted meanwhile), the chat says
 so instead of leaving you waiting.

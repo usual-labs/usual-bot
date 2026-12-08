@@ -18,9 +18,14 @@ public struct QueuedMessage: Identifiable, Equatable, Sendable, Codable {
     /// The files as you picked them, so Edit can put them back in the box. In memory only: they
     /// can be large, and the gateway already has them.
     var originals: [Attachment] = []
+    /// Written while the chat couldn't reach the gateway, and not on it yet (`ChatThread+Outbox.swift`).
+    /// `nil` for the rest. Optional, so caches from before it still load.
+    public internal(set) var outbox: OutboxState?
+    /// Why the gateway didn't take it, when `outbox` is `.failed`.
+    public internal(set) var failure: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, text, isHeld, admissionID, widget, uploaded
+        case id, text, isHeld, admissionID, widget, uploaded, outbox, failure
     }
 
     /// A widget's prompt (`ChatThread+Widgets.swift`): sent hidden, shown as "From a widget", and
@@ -35,7 +40,7 @@ public struct QueuedMessage: Identifiable, Equatable, Sendable, Codable {
 
     init(
         id: String, text: String, isHeld: Bool = false, admissionID: String? = nil, isFromWidget: Bool = false,
-        files: [AttachmentRef] = [], originals: [Attachment] = []
+        files: [AttachmentRef] = [], originals: [Attachment] = [], outbox: OutboxState? = nil, failure: String? = nil
     ) {
         self.id = id
         self.text = text
@@ -44,6 +49,8 @@ public struct QueuedMessage: Identifiable, Equatable, Sendable, Codable {
         widget = isFromWidget ? true : nil
         uploaded = files.isEmpty ? nil : files
         self.originals = originals
+        self.outbox = outbox
+        self.failure = failure
     }
 
     /// On its way to the gateway: there's nothing to take back yet.
@@ -91,6 +98,8 @@ extension ChatThread {
     public func enqueue(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canQueue, !text.isEmpty, !text.hasPrefix("/") else { return send(text) }
+        // Behind what was written offline, which joins the same queue once it goes.
+        if holdForLater(text) { return }
         enqueue(QueuedMessage(id: UUID().uuidString, text: text))
     }
 
@@ -151,7 +160,7 @@ extension ChatThread {
         }
         #if DEBUG
             if isDemo {
-                for index in queue.indices { queue[index].admissionID = "demo" }
+                for index in queue.indices where queue[index].outbox == nil { queue[index].admissionID = "demo" }
                 if !state.isRunning { startNextDemoQueued() }
                 return
             }
@@ -180,7 +189,10 @@ extension ChatThread {
             case "started": began(item.id)
             // An earlier try that didn't hear back had gone out after all.
             case "terminal": queue.remove(at: index)
-            default: queue[index].admissionID = receipt["admission_id"]?.stringValue
+            default:
+                queue[index].admissionID = receipt["admission_id"]?.stringValue
+                // Written offline, it's in the gateway's queue now, behind the reply.
+                queue[index].outbox = nil
             }
             return nil
         } catch {
@@ -190,6 +202,10 @@ extension ChatThread {
                 return error
             }
             guard let index else { return error }
+            if item.outbox != nil {
+                notSent(at: index, error)
+                return error
+            }
             queue[index].isHeld = true
             queue[index].admissionID = nil
             state.addNotice(
@@ -268,6 +284,8 @@ extension ChatThread {
                 // Yours keeps what only this device knows: the text without file lines, the files.
                 var item = queue.first { $0.id == id } ?? QueuedMessage(id: id, text: text)
                 item.isHeld = false
+                item.outbox = nil
+                item.failure = nil
                 item.admissionID = row["admission_id"]?.stringValue
                 waiting.append(item)
             case "started" where mine:
@@ -312,7 +330,8 @@ extension ChatThread {
     #if DEBUG
         /// The demo has no gateway to send the next queued message when a reply ends.
         func startNextDemoQueued() {
-            guard isDemo, !state.isRunning, let index = queue.firstIndex(where: { !$0.isHeld }) else { return }
+            guard isDemo, !state.isRunning, let index = queue.firstIndex(where: { !$0.isHeld && $0.outbox == nil })
+            else { return }
             let item = queue.remove(at: index)
             if item.isFromWidget {
                 playDemoWidgetTurn(item.text)

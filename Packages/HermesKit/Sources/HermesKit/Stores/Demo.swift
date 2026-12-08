@@ -344,6 +344,18 @@
                         running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
+            // The outbox: Atlas has a message the gateway turned down, with Retry, Edit and Delete,
+            // and Tutor's chat is reconnecting with one waiting to send. Tutor comes back a few
+            // seconds after you open it or write to it, and what waits goes, in order.
+            threads["atlas"]?.queue.append(
+                QueuedMessage(
+                    id: "demo-not-sent", text: "Can you add the search numbers to Monday's update?",
+                    outbox: .failed, failure: "Your gateway turned it down: the chat's queue is full."))
+            threads["tutor"]?.queue.append(
+                QueuedMessage(
+                    id: "demo-waiting", text: "Can you give me five practice questions on what we covered?",
+                    outbox: .waiting))
+            threads["tutor"]?.showDemoReconnecting()
             threads["scribe"]?.receive(
                 ClarifyPrompt(
                     id: "demo-question", sessionID: "sample",

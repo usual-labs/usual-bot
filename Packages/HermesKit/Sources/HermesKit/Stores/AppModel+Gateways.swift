@@ -104,6 +104,7 @@ extension AppModel {
         sections.load(for: gateway)
         sections.reconcile(contacts)
         drafts.load(for: gateway)
+        restoreOutboxes()
         let store = tokenStore
         signInTask = Task {
             let tokens = await Task.detached { try? store.load(for: gateway) }.value

@@ -12,8 +12,10 @@ struct QueuedMessages: View {
     @ScaledSize(relativeTo: .body) private var listHeight: CGFloat = 136
 
     var body: some View {
-        let held = thread.queue.filter(\.isHeld)
-        let waiting = thread.queue.filter { !$0.isHeld }
+        // What you wrote offline shows in the chat instead (`OutboxBubbles`).
+        let queued = thread.queuedOnGateway
+        let held = queued.filter(\.isHeld)
+        let waiting = queued.filter { !$0.isHeld }
         VStack(alignment: .leading, spacing: 6) {
             if !held.isEmpty {
                 HStack(spacing: 8) {

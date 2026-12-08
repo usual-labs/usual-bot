@@ -20,9 +20,10 @@ public struct DraftQuote: Codable, Hashable, Sendable {
     }
 }
 
-/// What you've typed and not sent, and the quotes you're replying to, for each chat and room. It never goes to the gateway, so your
-/// other devices don't have it. On disk it lives in Application Support, because the system may
-/// empty Caches; it's left out of backups, and deleted on sign-out.
+/// What you've typed and not sent, and the quotes you're replying to, for each chat and room, and
+/// the messages each chat holds to send once it's connected (`ChatThread+Outbox.swift`). It never
+/// goes to the gateway, so your other devices don't have it. On disk it lives in Application
+/// Support, because the system may empty Caches; it's left out of backups, and deleted on sign-out.
 @MainActor
 public final class Drafts {
     /// One chat's draft, watched on its own: typing in one chat used to redraw the message box of
@@ -34,6 +35,8 @@ public final class Drafts {
 
     /// Made on first read, so a message box watches its entry before anything is typed in it.
     private var entries: [Contact.ID: Entry] = [:]
+    /// Messages waiting to send, by chat. Not watched: the chat shows its own copy.
+    private var outboxes: [Contact.ID: [QueuedMessage]] = [:]
     /// `nil` keeps drafts only while the app runs, as the demo does.
     private let directory: URL?
     private var gateway: GatewayAddress?
@@ -70,6 +73,18 @@ public final class Drafts {
         }
     }
 
+    /// The messages `id` holds to send, oldest first. Written at once, not half a second later: a
+    /// message that's been sent is gone from the box, so this is its only copy.
+    subscript(outbox id: Contact.ID) -> [QueuedMessage] {
+        get { outboxes[id] ?? [] }
+        set {
+            guard newValue != self[outbox: id] else { return }
+            outboxes[id] = newValue.isEmpty ? nil : newValue
+            saveSoon()
+            save()
+        }
+    }
+
     private func entry(_ id: Contact.ID) -> Entry {
         if let entry = entries[id] { return entry }
         let entry = Entry()
@@ -78,7 +93,10 @@ public final class Drafts {
     }
 
     /// Puts these drafts in place of all the others, telling only the message boxes whose draft changed.
-    private func show(texts: [Contact.ID: String], quotes: [Contact.ID: [DraftQuote]]) {
+    private func show(
+        texts: [Contact.ID: String], quotes: [Contact.ID: [DraftQuote]], outboxes: [Contact.ID: [QueuedMessage]] = [:]
+    ) {
+        self.outboxes = outboxes
         for id in Set(entries.keys).union(texts.keys).union(quotes.keys) {
             let entry = entry(id)
             entry.text = texts[id] ?? ""
@@ -91,6 +109,8 @@ public final class Drafts {
     private struct Stored: Codable {
         var texts: [Contact.ID: String]
         var quotes: [Contact.ID: [DraftQuote]]
+        /// Optional, so files from before the outbox still load.
+        var outbox: [Contact.ID: [QueuedMessage]]?
     }
 
     /// Writes a change that's still waiting, before the app goes away.
@@ -102,9 +122,10 @@ public final class Drafts {
         // Spaces and line breaks alone aren't a draft worth keeping.
         let kept = Stored(
             texts: entries.compactMapValues { $0.text.nonBlank != nil ? $0.text : nil },
-            quotes: entries.compactMapValues { $0.quotes.isEmpty ? nil : $0.quotes })
+            quotes: entries.compactMapValues { $0.quotes.isEmpty ? nil : $0.quotes },
+            outbox: outboxes.isEmpty ? nil : outboxes)
         do {
-            guard !kept.texts.isEmpty || !kept.quotes.isEmpty else {
+            guard !kept.texts.isEmpty || !kept.quotes.isEmpty || kept.outbox != nil else {
                 if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
                 return
             }
@@ -125,7 +146,7 @@ public final class Drafts {
         guard let url = fileURL else { return }
         let data = try? Data(contentsOf: url)
         if let data, let stored = try? JSONDecoder().decode(Stored.self, from: data) {
-            show(texts: stored.texts, quotes: stored.quotes)
+            show(texts: stored.texts, quotes: stored.quotes, outboxes: stored.outbox ?? [:])
         } else {
             show(
                 texts: data.flatMap { try? JSONDecoder().decode([Contact.ID: String].self, from: $0) } ?? [:],
@@ -151,6 +172,10 @@ public final class Drafts {
 
     /// A Bot renamed on the gateway keeps its draft.
     func move(from old: Contact.ID, to new: Contact.ID) {
+        if let waiting = outboxes.removeValue(forKey: old) {
+            outboxes[new, default: []] += waiting
+            saveSoon()
+        }
         guard let from = entries[old], !from.text.isEmpty || !from.quotes.isEmpty else { return }
         let to = entry(new)
         if to.text.isEmpty { to.text = from.text }
@@ -162,6 +187,7 @@ public final class Drafts {
 
     /// Drops the draft of a Bot or room that's gone.
     func forget(_ id: Contact.ID) {
+        if outboxes.removeValue(forKey: id) != nil { saveSoon() }
         guard let entry = entries[id], !entry.text.isEmpty || !entry.quotes.isEmpty else { return }
         entry.text = ""
         entry.quotes = []

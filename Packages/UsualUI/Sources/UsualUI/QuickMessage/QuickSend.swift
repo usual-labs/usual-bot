@@ -6,13 +6,17 @@ enum QuickSend: Equatable {
     case ready
     /// The chat is still opening, or the app is still connecting: send once it's open.
     case opening
+    /// Offline, and the chat can keep it: it waits there and goes once Usual Bot reconnects.
+    case holds
     case blocked(String)
 
+    /// `canHold`: the chat keeps messages written offline (Bot chats; rooms don't).
     static func readiness(
-        canSend: Bool, link: AppModel.Link, failure: String?, roomServiceStopped: Bool = false
+        canSend: Bool, link: AppModel.Link, failure: String?, roomServiceStopped: Bool = false, canHold: Bool = false
     ) -> QuickSend {
         if canSend { return .ready }
         if case .offline = link {
+            if canHold { return .holds }
             return .blocked(
                 String(localized: "You're offline, so this didn't send. Send it again once Usual Bot reconnects."))
         }
