@@ -63,6 +63,8 @@
                 model.demoEnter = { [weak model] in
                     model?.gateways = [work, home]
                     model?.activate(work)
+                    // As after a real first sign-in.
+                    model?.youreIn = work.id
                 }
                 model.showDemoFirstRun()
             }
