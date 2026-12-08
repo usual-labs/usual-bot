@@ -267,7 +267,7 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         let delay = Self.delay(content.userInfo)
         Task { @MainActor in
             let here = gateway == nil || gateway == model?.activeGateway?.id
-            let reading = here && model?.isFocused == true && model?.visibleContactID == chat
+            let reading = here && model?.isReading(chat) == true
             // Only rules this device keeps: a gateway that keeps them already left this out, and
             // this device's copy of them may be older than a change made on another.
             let silenced =

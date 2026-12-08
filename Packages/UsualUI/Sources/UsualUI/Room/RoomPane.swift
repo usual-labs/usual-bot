@@ -36,6 +36,7 @@ struct RoomPane: View {
     @Environment(\.drafts) private var drafts
     @Environment(\.roomEditing) private var roomEditing
     @Environment(\.linkStatus) private var linkStatus
+    @Environment(\.chatLinking) private var linking
     @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
 
     var body: some View {
@@ -54,6 +55,7 @@ struct RoomPane: View {
                 #if os(iOS)
                     if room.phase == .ready {
                         Menu("More", systemImage: "ellipsis") {
+                            ChatLinkItems(chat: contact.id)
                             Button("Find in Room", systemImage: "magnifyingglass", action: finder.open)
                             Button("Go To…", systemImage: "list.bullet.indent") { finder.showsOutline = true }
                         }
@@ -394,7 +396,8 @@ struct RoomPane: View {
                 case .user: String(localized: "You")
                 default: contact.name
                 }
-            })
+            },
+            copyLink: linking.map { linking in { linking.copy(contact.id, message: $0) } })
     }
 
     private var mentions: [Mention] {

@@ -153,6 +153,7 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.newChat) private var newChat
         /// An open picture: View's zoom items zoom it instead of the window.
         @FocusedValue(\.pictureZoom) private var pictureZoom
+        @FocusedValue(\.chatLink) private var chatLink
         @Environment(\.openWindow) private var openWindow
         @AppStorage(Zoom.key) private var zoom = Zoom.initialLevel(
             chatTextSize: UserDefaults.standard.integer(forKey: AppPreferences.textSizeKey))
@@ -180,7 +181,8 @@ struct ChatHistory: Equatable {
             CommandGroup(replacing: .appTermination) {
                 Button("Quit Usual Bot", action: Self.quit).keyboardShortcut("q")
             }
-            // Replaces New Window: a second window would share the first one's open chat.
+            // Replaces New Window: a second main window would share the first one's open chat. A chat
+            // opens in a window of its own instead (`ChatWindow`).
             CommandGroup(replacing: .newItem) {
                 Button("New Bot…") { window?.newBot?() }
                     .keyboardShortcut("n")
@@ -191,6 +193,12 @@ struct ChatHistory: Equatable {
                 Button(newChatTitle) { newChat?.open?() }
                     .keyboardShortcut("n", modifiers: [.command, .option])
                     .disabled(newChat?.open == nil)
+                Divider()
+                Button("Open in New Window") { chatLink?.openWindow?() }
+                    .keyboardShortcut("o", modifiers: [.command, .option])
+                    .disabled(chatLink?.openWindow == nil)
+                Button("Copy Link to Chat") { chatLink?.copy() }
+                    .disabled(chatLink == nil)
             }
             CommandGroup(replacing: .importExport) {
                 Button("Export Chat…") { exportChat?.open() }

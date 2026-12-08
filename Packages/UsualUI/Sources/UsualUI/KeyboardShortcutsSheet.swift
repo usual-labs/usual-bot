@@ -37,6 +37,7 @@
                         row("Profile or room details", keys: ["⌘I"])
                         row("Show or hide the terminal", keys: ["⌘J"])
                         row("Export the chat", keys: ["⇧⌘E"])
+                        row("Open in a new window", hint: "Or ⌘-double-click it in the sidebar", keys: ["⌥⌘O"])
                         row("Earlier / later match", hint: "While finding, ↵ and ⇧↵ too", keys: ["⌘G", "⇧⌘G"])
                         row("Your previous / next message", keys: ["⌥↑", "⌥↓"])
                     }

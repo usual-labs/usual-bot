@@ -18,8 +18,11 @@ extension AppModel {
     func reportActivity() {
         #if os(macOS)
             guard reportsActivity, let channel else { return }
-            let session = isFocused ? visibleContactID.flatMap { threads[$0]?.sessionID } : nil
-            let sessions: [JSONValue] = session.map { [.string($0)] } ?? []
+            // The main window's chat, and those in windows of their own (`windowChats`).
+            var shown = [visibleContactID].compactMap(\.self)
+            for id in windowChats.values.sorted() where !shown.contains(id) { shown.append(id) }
+            let sessions: [JSONValue] =
+                isFocused ? shown.compactMap { threads[$0]?.sessionID }.map { .string($0) } : []
             // Saying "none" again changes nothing.
             guard !sessions.isEmpty || lastActivityHadSessions else { return }
             lastActivityHadSessions = !sessions.isEmpty
@@ -34,8 +37,11 @@ extension AppModel {
     /// you are; others still do.
     public var isFocused: Bool { push.isFocused }
 
-    public func setWindowFocused(_ focused: Bool) {
-        push.isWindowFocused = focused
+    /// Whether you're at a window of the app. Each Mac window says so for itself, by `window`, so
+    /// one closing doesn't speak for another still in front.
+    public func setWindowFocused(_ focused: Bool, window: String = "main") {
+        if focused { focusedWindows.insert(window) } else { focusedWindows.remove(window) }
+        push.isWindowFocused = !focusedWindows.isEmpty
         reportFocus()
     }
 

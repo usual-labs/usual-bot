@@ -66,6 +66,7 @@ struct ThreadPane: View {
     @Environment(\.allowRules) private var allowRules
     /// Siri's voice chat waits behind the lock's cover until you unlock.
     @Environment(\.appIsLocked) private var appIsLocked
+    @Environment(\.chatLinking) private var linking
     #if os(macOS)
         @Environment(\.openWindow) private var openWindow
     #endif
@@ -304,7 +305,8 @@ struct ThreadPane: View {
             markUnread: readMarking.map { marking in { marking.markUnread(contact, $0) } },
             pins: MessagePins.kept(in: drafts, chat: contact.id) {
                 $0.isYours ? String(localized: "You") : contact.name
-            })
+            },
+            copyLink: linking.map { linking in { linking.copy(contact.id, message: $0) } })
     }
 
     /// The name opens the profile, as a contact's name does in Messages.
@@ -331,6 +333,7 @@ struct ThreadPane: View {
                     Button("Voice Call", systemImage: "waveform") { calling = true }
                 }
                 ChatAlertsMenu(contact: contact)
+                ChatLinkItems(chat: contact.id, divided: false)
                 if thread?.offersExport == true {
                     Button("Export Chat…", systemImage: "square.and.arrow.up") { showsExport = true }
                 }
@@ -696,7 +699,9 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
             conversation
                 .environment(\.composerRoom, composer)
                 .safeAreaBar(edge: .top, spacing: 0) {
-                    top.frame(maxWidth: .infinity)
+                    // Right-click the name: Open in New Window and Copy Link, as on its sidebar row.
+                    top.contextMenu { ChatLinkItems(chat: chat, divided: false) }
+                        .frame(maxWidth: .infinity)
                         // In a row: an overlay alone would stack the actions on top of each other.
                         .overlay(alignment: .trailing) {
                             HStack(spacing: 8) { actions }.padding(.trailing, ThreadPane.composerMargin)

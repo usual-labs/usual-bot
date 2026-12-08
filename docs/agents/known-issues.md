@@ -72,6 +72,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Mac
 
+- **A chat in a window of its own is read on the Mac, but the push plugin isn't told.** The plugin's
+  report names one chat (`PushSettings.report(visible:)`, the main window's), so your iPhone can
+  still be notified about a chat you're reading in its own Mac window. This Mac's banners and
+  Hermes's `client.activity` do know (`windowChats`). Not checked on a real gateway.
+- **A chat window counts as read whenever the app is active**, even behind other windows of the
+  app: `tracksLooking` follows the app, not the key window, as the main window's does.
+
 - **Carbon shares hot keys unless registration is exclusive.** A successful registration with
   options `0` can compete with another app for the same shortcut. Keep `kEventHotKeyExclusive` so
   conflicts are reported; `scripts/check-shortcuts.sh` reserves a key in a second process to check

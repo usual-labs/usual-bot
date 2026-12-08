@@ -246,6 +246,23 @@ struct UsualBotApp: App {
         #endif
 
         #if os(macOS)
+            // A chat or room in a window of its own: Open in New Window, or ⌘-double-click its row.
+            // Keyed by gateway and chat, so macOS reopens it after a relaunch.
+            WindowGroup("Chat", id: ChatWindowID.scene, for: ChatWindowID.self) { $id in
+                if let id {
+                    ChatWindow(model: model, id: id) { quickPanel.showMainWindow() }
+                        .providesMainWindow(to: quickPanel)
+                        .coveredWhileLocked(model.lock)
+                }
+            }
+            .windowStyle(.hiddenTitleBar)
+            .windowBackgroundDragBehavior(.enabled)
+            .defaultSize(width: 620, height: 760)
+            // Links open in the main window, never here.
+            .handlesExternalEvents(matching: [])
+            // Opened only for a chat: File › New would show an empty window.
+            .commandsRemoved()
+
             // An agent's computer, live, from the chat's Computer button.
             WindowGroup("Computer", id: "bot-screen", for: String.self) { $contactID in
                 if let contactID { BotScreenWindow(model: model, contactID: contactID).coveredWhileLocked(model.lock) }

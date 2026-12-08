@@ -83,6 +83,19 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   left; tap it to open Settings, where your gateways come first, and tap the one in use for its details, Built-in Tailscale and
   Sign Out.
 
+### A chat in its own window (Mac)
+
+Choose **Open in New Window** in a chat's or room's menu in the sidebar, by right-clicking the name
+at the top of the chat, or in the **File** menu (⌥⌘O); or ⌘-double-click it in the sidebar. The
+chat opens in a window of its own, titled with the Bot's or room's name: just the conversation and
+the message box. The main window keeps working beside it.
+
+It's the same chat in both windows: what you type shows in both, a message read in one is read in
+the other, and each window keeps its own place in the conversation. A chat open in its own window
+counts as read while you're in the app, and this Mac doesn't show its notifications. Close it as any window; the main
+window stays. macOS reopens these windows when you open Usual Bot again, if it reopens windows.
+A chat on the gateway that isn't in use offers to switch to it.
+
 ### Two gateways
 
 Usual Bot signs in to two gateways and uses one at a time: the sidebar, search, Quick Message and
@@ -1142,6 +1155,27 @@ into the message box, after anything you'd typed, for you to read and send.
 ID, such as `room:abc-123`. Encode the text as in a web address: spaces as `%20`, line breaks as
 `%0A`. Text longer than 10,000 characters is cut there.
 
+#### Copy Link
+
+**Copy Link** puts a link to a chat, a room or one message on the clipboard, to paste into a note,
+a reminder or another chat. Find it in a chat's or room's menu in the sidebar (right-click on the
+Mac, touch and hold on iPhone), by right-clicking the name at the top of a chat on the Mac, in the
+**…** menu at the top on iPhone, in a message's menu, and in the Mac's **File** menu.
+
+Opening the link opens that chat, on the Mac or on iPhone, and a message link scrolls to the
+message and outlines it for a moment. A message no longer in the chat says "That message is no
+longer here." With two gateways, a link opens on the gateway it came from, switching to it, or says
+that gateway isn't added on this device. A link holds only IDs: never a message's words or your
+gateway's address, so it's safe to paste anywhere, and it works only for someone signed in to the
+same gateway. Another device knows the gateway only if it signed in at the same address.
+A link pasted into a message, yours or a Bot's, can be clicked or tapped to open it here.
+
+| Link | Opens |
+|---|---|
+| `usualbot://chat/<id>?gateway=<tag>` | The chat or room, on that gateway |
+| `usualbot://chat/<id>?gateway=<tag>&row=<row>` | That chat, at one message |
+| `usualbot://chat/<id>?gateway=<tag>&at=<time>` | That chat, at the message from that moment (one not numbered by the gateway yet) |
+
 ## Offline and reconnecting
 
 The app caches your recent chats, so they open instantly and stay readable without a connection.
@@ -1320,6 +1354,7 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | ⌘I | Chat or room | Show the profile or room details |
 | ⌘J | Mac chat | Show or hide the terminal |
 | ⇧⌘E | Mac chat | Export the chat |
+| ⌥⌘O, or ⌘-double-click in the sidebar | Mac chat or room | Open it in a window of its own |
 | ⇧⌘L | Mac | Open the Library |
 | ⌘[ / ⌘] | Mac | Back / forward through the chats you opened |
 | ⌘+ / ⌘− / ⌘0 | Mac | Zoom the window in, out, or back to actual size |

@@ -1688,6 +1688,21 @@ read at Hermes `2bd378ed1b`.
 - **In the demo** the menu shows and a grab gives a made-up Safari window or selection
   (`DemoScreenGrabber`); no permission is asked.
 
+## Chats in windows of their own (Mac)
+
+- **One model, several views.** `ChatWindow` shows the same `ChatThread` or `RoomThread` as the
+  main window, so the draft (`Drafts`), messages and read state are one; each window keeps its own
+  scroll place, find bar, attachments and playback scope. Rooms open the same way.
+- **Keyed by gateway and chat** (`ChatWindowID`): every gateway has a `default`, so a bare chat ID
+  would show another gateway's Bot after a switch. A window on the gateway not in use offers to
+  switch. The value is Codable, so macOS restores the windows; one restored without the main window
+  opens it, since the main window is where `restore()` reads the sign-in.
+- **What's on screen is more than one chat.** `visibleContactID` stays the main window's; windows
+  add theirs to `windowChats` while you're at the app (`isShown`, `isReading`, `client.activity`).
+  Focus is counted per window (`setWindowFocused(_:window:)`), so closing one doesn't speak for
+  another. The push plugin still hears only the main window's chat (known-issues.md).
+- **Links open in the main window** (`handlesExternalEvents(matching: [])` on the chat group).
+
 ## Siri, Shortcuts and links
 
 - **One model for the window and every intent.** The App Intents live in the app target
@@ -1728,6 +1743,21 @@ read at Hermes `2bd378ed1b`.
   draft, as sharing does (`AppModel.prefill`), and ignores text already there; anyone can make such
   a link, so it stops at the box. Text over 10,000 characters is cut. The link formats are in the
   user guide; `AppLink` reads them.
+- **Copied links hold IDs only** (`ChatLink`): the chat ID, the gateway's `linkTag` (12 hex digits
+  of a SHA-256 of its normalised address, never the address) and the message's gateway row, or
+  for a message that arrived live and has no row here yet, its time (`MessageRef`, matched to the
+  nearest message within 90 s). No words, so a pasted link can't leak a conversation. A tag naming
+  another gateway signed in here switches to it; one naming none says so when two are added, and
+  with one gateway the chat is tried anyway, as it may be the same gateway at another address.
+  The message is found the way search finds one (`MessageJump`, `loadFullHistory`), never a third
+  jump; one that isn't there says "That message is no longer here."
+- **No preview of a pasted link** in your message: the Bot receives the bare `usualbot://` text,
+  which means nothing to it, and a preview would have to read the linked words from this device's
+  cache into a message going to the gateway. The link stays tappable in the chat instead.
+- **Notifications open the chat, not the message**: the push plugin's payload carries no row, so
+  there's nothing for the message jump to find.
+- **⌥Space doesn't follow links.** The panel is for writing; a link opens the main window, which
+  is where the jump and its notice show.
 - **New Message is the ⌥Space panel on the Mac** and a chat picker on iPhone (`NewMessageSheet`).
 - **Waiting on you opens the first chat in the sidebar that needs an answer.** A Waiting on you
   list on iPhone would be the better target (improvement-ideas.md).

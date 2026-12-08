@@ -48,6 +48,7 @@ struct ContactList: View {
     @Environment(\.readMarking) private var readMarking
     @Environment(\.chatSnoozing) private var chatSnoozing
     @Environment(\.botPausing) private var botPausing
+    @Environment(\.chatLinking) private var chatLinking
     /// "Waiting on you" above the chats, while anything is (`WaitingSheet`).
     @Environment(\.waitingEntry) private var waitingEntry
 
@@ -421,6 +422,7 @@ struct ContactList: View {
     /// once it's unpinned. A tile moves among the other `pinned` chats; the rail and a search,
     /// which list them as rows, leave that out.
     @ViewBuilder private func rowMenu(_ contact: Contact, pinned: [Contact.ID] = []) -> some View {
+        ChatLinkItems(chat: contact.id)
         if let readMarking, contact.kind == .agent || contact.hasUnread {
             readMarking.rowItem(for: contact)
         }
@@ -547,6 +549,11 @@ struct ContactList: View {
                     .contentShape(RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(OpensOnPress { selection = contact.id })
+            // ⌘-double-click opens the chat in a window of its own, as a Finder folder in a new tab.
+            .simultaneousGesture(
+                TapGesture(count: 2).modifiers(.command).onEnded { chatLinking?.openWindow?(contact.id) },
+                isEnabled: chatLinking?.openWindow != nil
+            )
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .contextMenu { rowMenu(contact) }
             .onScrollVisibilityChange(threshold: 0.6) { setVisible(contact.id, $0) }

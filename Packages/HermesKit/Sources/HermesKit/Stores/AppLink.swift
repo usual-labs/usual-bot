@@ -8,6 +8,9 @@ public enum AppLink: Equatable, Sendable {
     /// `usualbot://chat/<id>`, or `usualbot://chat/<id>?text=…`: opens a chat or room, with the text
     /// in its message box.
     case chat(Contact.ID, text: String?)
+    /// `usualbot://chat/<id>?gateway=…&row=…`: a link copied from a chat or a message
+    /// (`ChatLink`). Opens it on its gateway, and shows the message.
+    case copied(ChatLink)
     /// `usualbot://new`: choose who to write to.
     case newMessage
     /// `usualbot://waiting`: "Waiting on you", the list of what every chat waits on you for.
@@ -38,8 +41,12 @@ public enum AppLink: Equatable, Sendable {
             guard scheme == "usualbot", url.pathComponents.count == 2 else { return nil }
             let id = url.pathComponents[1]
             guard !id.isEmpty else { return nil }
-            let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-                .queryItems?.first { $0.name == "text" }?.value
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            if let copied = ChatLink(chat: id, query: query) {
+                self = .copied(copied)
+                return
+            }
+            let text = query.first { $0.name == "text" }?.value
             self = .chat(id, text: text.flatMap(Self.prefill))
         case "setup":
             guard scheme == "usualbot" else { return nil }
@@ -86,6 +93,8 @@ extension AppModel {
                 if isSignedIn { prefill(text, in: id) } else { pendingPrefills.append((id: id, text: text)) }
             }
             requestedContactID = id
+        case .copied(let link):
+            open(link)
         case .newMessage:
             requestedNewMessage = true
         case .setup(let address, let name):

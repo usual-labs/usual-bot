@@ -66,8 +66,29 @@ public final class AppModel {
             }
         }
     }
+    /// Chats on screen in Mac windows of their own (`ChatWindow`), by window, while you're at the
+    /// app. Their replies don't count as unread either.
+    public internal(set) var windowChats: [String: Contact.ID] = [:] {
+        didSet {
+            guard windowChats != oldValue else { return }
+            showVisibleChat()
+            reportActivity()
+            for id in Set(windowChats.values).subtracting(oldValue.values) {
+                alertsCleared?(id)
+                if let contact = contacts.first(where: { $0.id == id }), contact.kind == .agent, contact.chatID != nil {
+                    openThread(for: contact)
+                }
+            }
+        }
+    }
+    /// The Mac windows you're at (`setWindowFocused(_:window:)`).
+    @ObservationIgnored var focusedWindows: Set<String> = []
     /// A chat to open, say because you tapped its notification. The window clears it.
     public var requestedContactID: Contact.ID?
+    /// A message to show once its chat is open, from a copied link (`ChatLink`). The window clears it.
+    public var requestedMessage: MessageRequest?
+    /// Why a link couldn't be followed, for the window to show until you dismiss it.
+    public var linkNotice: String?
     /// A file to show beside its chat, asked for from the ⌥Space panel. The window clears it.
     public var requestedFile: FileRequest?
     /// Choose who to write to, asked for by a `usualbot://new` link or the app icon's New Message.
@@ -480,7 +501,9 @@ public final class AppModel {
 
     /// Whether a chat is on screen. Not while the app is away: a chat that loads in the background,
     /// say for a notification, isn't read just because it was the one open when you left.
-    func isShown(_ id: Contact.ID) -> Bool { isForeground && id == visibleContactID }
+    func isShown(_ id: Contact.ID) -> Bool {
+        isForeground && (id == visibleContactID || windowChats.values.contains(id))
+    }
 
     private func showVisibleChat() {
         for (id, thread) in threads { thread.isVisible = isShown(id) }

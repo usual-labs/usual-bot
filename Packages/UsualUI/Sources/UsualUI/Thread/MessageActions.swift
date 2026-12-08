@@ -34,6 +34,8 @@ struct MessageActions: Equatable {
     var markUnread: ((TranscriptItem) -> Void)?
     /// Pin and Unpin, kept on this device; `nil` hides them.
     var pins: MessagePins?
+    /// Copy Link: a `usualbot://` link to the message (`ChatLink`); `nil` hides it.
+    var copyLink: ((TranscriptItem) -> Void)?
 
     struct Owner: Hashable {
         let chatID: String
@@ -44,7 +46,7 @@ struct MessageActions: Equatable {
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.owner != nil && lhs.owner == rhs.owner && (lhs.markUnread == nil) == (rhs.markUnread == nil)
-            && (lhs.pins == nil) == (rhs.pins == nil)
+            && (lhs.pins == nil) == (rhs.pins == nil) && (lhs.copyLink == nil) == (rhs.copyLink == nil)
     }
 }
 
@@ -231,6 +233,7 @@ struct MessageRow<Content: View>: View {
         if canReact(actions) { Button("React") { picking = true } }
         Button("Reply") { actions.reply(item) }
         Button("Copy", action: copy)
+        if let copyLink = actions.copyLink, item.isLinkable { Button("Copy Link") { copyLink(item) } }
         if canRead { Button(readLabel, action: readAloud) }
         if actions.markUnread != nil { Button("Mark as Unread") { markUnread(actions) } }
         if let pins = actions.pins, pins.canPin(item) {
@@ -375,6 +378,7 @@ struct MessageRow<Content: View>: View {
                 barButton("arrowshape.turn.up.left", String(localized: "Reply")) { actions.reply(item) }
                 Menu {
                     Button("Copy", systemImage: "doc.on.doc", action: copy)
+                    copyLinkButton(actions)
                     readButton
                     markUnreadButton(actions)
                     pinButton(actions)
@@ -453,6 +457,7 @@ struct MessageRow<Content: View>: View {
             }
             Button("Reply", systemImage: "arrowshape.turn.up.left") { actions.reply(item) }
             Button("Copy", systemImage: "doc.on.doc", action: copy)
+            copyLinkButton(actions)
             readButton
             markUnreadButton(actions)
             pinButton(actions)
@@ -479,6 +484,9 @@ struct MessageRow<Content: View>: View {
             var words: [MessageMenuItem] = [
                 MessageMenuItem(title: Text("Copy"), systemImage: "doc.on.doc", action: copy)
             ]
+            if let copyLink = actions.copyLink, item.isLinkable {
+                words.append(MessageMenuItem(title: Text("Copy Link"), systemImage: "link") { copyLink(item) })
+            }
             // The Mac selects within the message itself; iPhone shows its words in a sheet.
             if let selectText, !text.isEmpty {
                 words.append(
@@ -548,6 +556,12 @@ struct MessageRow<Content: View>: View {
             action?()
         }
     #endif
+
+    @ViewBuilder private func copyLinkButton(_ actions: MessageActions) -> some View {
+        if let copyLink = actions.copyLink, item.isLinkable {
+            Button("Copy Link", systemImage: "link") { copyLink(item) }
+        }
+    }
 
     @ViewBuilder private func markUnreadButton(_ actions: MessageActions) -> some View {
         if actions.markUnread != nil {

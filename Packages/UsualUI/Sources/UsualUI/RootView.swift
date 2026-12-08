@@ -89,6 +89,10 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 settings: showSettings,
                 requested: model.requestedContactID,
                 openedRequested: { model.requestedContactID = nil },
+                requestedMessage: model.requestedMessage,
+                openedRequestedMessage: { model.requestedMessage = nil },
+                linkNotice: model.linkNotice,
+                dismissLinkNotice: { model.linkNotice = nil },
                 requestedFile: model.requestedFile,
                 openedRequestedFile: { model.requestedFile = nil },
                 createRoom: { try await model.createRoom(named: $0, agents: $1, routing: $2, lead: $3) },
@@ -104,7 +108,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 currentID: { model.currentID(for: $0) },
                 search: MessageSearching(
                     hits: { model.searchMessages($0) }, status: { model.messageSearchStatus($0) },
-                    lookUp: { model.lookUpMessages($0) }, locate: { await model.locate($0) }),
+                    lookUp: { model.lookUpMessages($0) }, locate: { await model.locate($0) },
+                    loadedLinked: { model.loadedItem(for: $0) }, locateLinked: { await model.locate($0) }),
                 library: LibraryReading(
                     contents: { model.library() }, revision: { model.libraryRevision() },
                     roomFile: { try await model.libraryData($0) }, pictures: { model.pictures(in: $0) }),
@@ -146,19 +151,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     phoneSettingsButton
                 #endif
             }
-            .environment(\.media, model.media)
-            .environment(\.botPictures, model.pictures)
-            .environment(\.voiceLive, model.voiceLive)
-            .environment(\.transcriber, model.transcriber)
-            .environment(\.speaker, model.speaker)
-            .environment(\.screens, model)
-            .environment(\.allowRules, AllowRules { model.allowed(for: $0) })
-            .environment(\.drafts, model.drafts)
-            .environment(\.gatewayOnline, model.isOnline)
-            .environment(\.pushSettings, model.push)
-            .environment(\.botPausing, BotPausing(model))
-            .environment(\.linkStatus, model.linkStatus)
-            .environment(\.linkRetry, LinkRetry { model.reconnect() })
+            .modelEnvironment(model)
+            .environment(\.chatLinking, chatLinking)
             .environment(
                 \.waitingEntry,
                 WaitingEntry(count: WaitingOnYou.rows(in: model).count) { model.requestedWaiting = true }
@@ -201,6 +195,15 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             // Another gateway's chats start afresh: its own selection, search and panels.
             .id(model.activeGateway?.id)
         }
+    }
+
+    /// Copy Link, and on the Mac, chats in windows of their own (`ChatWindow`).
+    private var chatLinking: ChatLinking {
+        #if os(macOS)
+            ChatLinking(model) { openWindow(id: ChatWindowID.scene, value: $0) }
+        #else
+            ChatLinking(model)
+        #endif
     }
 
     private func showSettings() {
@@ -314,6 +317,12 @@ struct ContactsSplitView<Footer: View>: View {
     /// A chat to open from outside the list, such as a tapped notification.
     var requested: Contact.ID?
     var openedRequested: () -> Void = {}
+    /// A message to show, from a copied link (`ChatLink`), once its chat is open.
+    var requestedMessage: MessageRequest?
+    var openedRequestedMessage: () -> Void = {}
+    /// Why a link couldn't be followed, until it's dismissed.
+    var linkNotice: String?
+    var dismissLinkNotice: () -> Void = {}
     /// A file to show beside its chat, from the ⌥Space panel.
     var requestedFile: FileRequest?
     var openedRequestedFile: () -> Void = {}
@@ -399,6 +408,7 @@ struct ContactsSplitView<Footer: View>: View {
     @Environment(\.pushSettings) private var pushSettings
     @Environment(\.gatewayOnline) private var isOnline
     @Environment(\.botPausing) private var botPausing
+    @Environment(\.chatLinking) private var chatLinking
     /// The open chat, for `leave`: the Bot menu that hides a Bot keeps the `botEditing` this view
     /// made before you opened the chat, and the selection read there was the chat open then.
     @State private var openChat = OpenChat()
@@ -476,6 +486,31 @@ struct ContactsSplitView<Footer: View>: View {
                 selection = currentID(requested)
                 openedRequested()
             }
+            .onChange(of: requestedMessage, initial: true) { _, requested in
+                guard let requested else { return }
+                openedRequestedMessage()
+                show(requested)
+            }
+            #if os(iOS)
+                .alert(
+                    "Can't Open the Link",
+                    isPresented: Binding(get: { linkNotice != nil }, set: { if !$0 { dismissLinkNotice() } })
+                ) {
+                    Button("OK", role: .cancel) { dismissLinkNotice() }
+                } message: {
+                    Text(verbatim: linkNotice ?? "")
+                }
+            #else
+                // Over the chat, long enough to read; Dismiss clears it sooner.
+                .task(id: linkNotice) {
+                    guard let linkNotice else { return }
+                    AccessibilityNotification.Announcement(linkNotice).post()
+                    try? await Task.sleep(for: .seconds(8))
+                    // A newer notice restarted this wait.
+                    guard !Task.isCancelled else { return }
+                    dismissLinkNotice()
+                }
+            #endif
             // A closed window shows nothing, and it may not get a last scene phase.
             .onDisappear {
                 select(nil)
@@ -837,17 +872,31 @@ struct ContactsSplitView<Footer: View>: View {
         private static var chatMinWidth: Double { 360 }
     #endif
 
-    /// The chat, with word of a message search is loading it for.
+    /// The chat, with word of a message search or a link is loading it for.
     private var detailPane: some View {
-        detail.findingNotice(finding, dismiss: stopFinding)
+        let shown = contacts.first { $0.id == selection }
+        #if os(macOS)
+            let notice = finding ?? linkNotice.map(FindingNotice.State.unavailable)
+        #else
+            // iPhone may be at the list, where the chat's column isn't: its alert says it instead.
+            let notice = finding
+        #endif
+        return detail.findingNotice(notice, dismiss: dismissNotice)
             #if os(macOS)
+                // File ▸ Open in New Window and Copy Link to Chat.
+                .chatLinkCommand(shown?.id, linking: chatLinking)
                 // The open chat's Notifications in the menu bar's View menu.
                 .focusedSceneValue(
                     \.chatAlerts,
-                    contacts.first(where: { $0.id == selection }).flatMap { contact in
+                    shown.flatMap { contact in
                         pushSettings.map { ChatAlertsCommand(contact: contact, push: $0, isOnline: isOnline) }
                     })
             #endif
+    }
+
+    private func dismissNotice() {
+        stopFinding()
+        dismissLinkNotice()
     }
 
     @ViewBuilder private var detail: some View {
@@ -945,6 +994,35 @@ struct ContactsSplitView<Footer: View>: View {
         stopFinding()
         jump = MessageJump(contactID: item.contactID, itemID: item.itemID)
         selection = item.contactID
+    }
+
+    /// A copied link's message: its chat opens and shows it, as a search result does, or says
+    /// it's no longer there.
+    private func show(_ request: MessageRequest) {
+        stopFinding()
+        selection = request.chat
+        // Most links find their message in what's loaded, without a word over the chat.
+        if let itemID = search.loadedLinked(request) {
+            jump = MessageJump(contactID: request.chat, itemID: itemID)
+            return
+        }
+        findingContact = request.chat
+        finding = .finding
+        findingTask = Task {
+            let location = await search.locateLinked(request)
+            guard !Task.isCancelled else { return }
+            findingTask = nil
+            switch location {
+            case .item(let itemID):
+                finding = nil
+                jump = MessageJump(contactID: request.chat, itemID: itemID)
+            case .unavailable(let reason):
+                finding = .unavailable(reason)
+                AccessibilityNotification.Announcement(reason).post()
+                try? await Task.sleep(for: .seconds(8))
+                if finding == .unavailable(reason) { finding = nil }
+            }
+        }
     }
 
     private func stopFinding() {
