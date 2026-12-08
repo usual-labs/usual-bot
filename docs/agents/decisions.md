@@ -1527,6 +1527,37 @@ read at Hermes `2bd378ed1b`.
   needs no global-event routing. Disconnect removes every live account of that app from the Nous
   Portal, so it says it affects every agent. Hidden when `available` is false or the gate says 4031.
 
+## Messaging apps
+
+- **Dashboard routes, the gateway's own profile.** `/api/messaging/platforms`, `…/{id}/test`,
+  `…/telegram/onboarding/*`, `…/whatsapp/onboarding/*`, `PUT /api/messaging/platforms/telegram` (a
+  @BotFather token) and `/api/pairing*`, read from Hermes `main` (`hermes_cli/web_routers/messaging.py`,
+  `ops.py`). None is told a profile, so each answers for the gateway's own, the main Bot's
+  (`default`); other profiles' messaging apps aren't shown. A 404 or 405 on the list hides the
+  Settings row and the pairing rows.
+- **Telegram's token never reaches the app on the QR path.** Hermes's setup service makes the bot
+  and hands Hermes the token; the app shows the link and its QR, polls every 2 s, then applies
+  with the allowed user IDs (the maker's ID filled in). The @BotFather path sends a token in a
+  `SecureField` to `PUT`, scrubbed from errors, never kept; an unencrypted address asks first,
+  as Apps do.
+- **Apply restarts Hermes** (`_restart_gateway_after`) for both Telegram and WhatsApp, so Connect
+  asks first. The token path's `PUT` applies live when Hermes can and says so when it can't; the
+  app never restarts Hermes itself.
+- **Deny is local.** Hermes has no per-request deny, only `clear-pending` for all, and drops a
+  code after an hour. Deny hides that request ID on this device, per gateway, and forgets it once
+  Hermes stops listing it. Requests from before Hermes gave them IDs (code only) aren't shown.
+- **Pairing requests join Waiting on you,** under the main Bot (its messaging apps are the ones
+  asked on), with Approve and Deny in place, in the sidebar, iPhone list, ⌥Space panel and menu
+  bar. No main Bot in the roster, no rows; the page still lists them. They don't notify: the
+  push plugin doesn't send them, and `pairing.changed` arrives only while the app is connected.
+- **Kept current by events.** `pairing.changed` rereads pairing; `platforms.changed` rereads the
+  platforms once Settings has loaded them. Pairing is read each time the link comes up.
+- **Other platforms go through the main Bot.** Their setup needs credentials from elsewhere, so
+  Set up with Hermes opens Ask Hermes on "Connect <app> so I can message my Bots there.", with
+  `hermes gateway setup` for a main Bot that can't change Hermes. Turning a platform on
+  or off, catalog installs, Team Gateway relay links and home channels aren't offered.
+- **Rooms have none.** Messaging apps belong to the gateway's main profile, not to a room.
+
 ## The gateway plugin
 
 - **One plugin, `usual-bot`, in every profile.** Push and the browser view were two plugins

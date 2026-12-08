@@ -149,7 +149,7 @@
         }
 
         /// An approval opens to its command, Allow Once and Deny; a room's reply that stopped, to
-        /// Try Again. Each can open its chat, and the rest open it when chosen. Offline, only
+        /// Try Again; a pairing request, to Approve and Deny. Each can open its chat, and the rest open it when chosen. Offline, only
         /// opening works.
         private func menuItem(_ row: WaitingRow.Row) -> NSMenuItem {
             let id = row.contact.id
@@ -172,8 +172,16 @@
                 submenu.addItem(ActionItem(String(localized: "Deny"), enabled: online) { answer(.deny) })
             case .retry(let retry):
                 submenu.addItem(ActionItem(String(localized: "Try Again"), enabled: online, retry))
+            case .pairing(let approve, let deny):
+                submenu.addItem(ActionItem(String(localized: "Approve"), enabled: online, approve))
+                submenu.addItem(ActionItem(String(localized: "Deny"), enabled: online, deny))
             case .open:
                 break
+            }
+            // A pairing request isn't in the main Bot's chat, so there's nothing there to open.
+            if case .pairing = row.action {
+                item.submenu = submenu
+                return item
             }
             submenu.addItem(.separator())
             submenu.addItem(ActionItem(open, openChat))

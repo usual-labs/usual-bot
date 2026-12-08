@@ -1457,6 +1457,8 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
   Keys and sign-ins are the main Bot's. Bots made in Usual Bot share its sign-ins but got a copy
   of its keys when they were made. Offline, the page shows what it last read and changes wait. On
   a Hermes without these settings the row doesn't show.
+- **Messaging apps** says what's connected, or how many people wait for your OK. Its page (in
+  place on the Mac, with **Gateway** to go back) is described in [Messaging apps](#messaging-apps).
 - Install and Update each ask first, in one sentence. Offline, the page says it checks again when
   you're back. Parts an older Hermes can't do don't show.
 - Below the checkup: on the Mac, the gateways to switch between and **Add Gateway…**; then the
@@ -1476,6 +1478,39 @@ Hermes at `localhost` or `127.0.0.1` answers only the Mac it runs on. To use it 
 reach it over Tailscale (turn on Web Access in Hermes, or serve it with `tailscale serve`) and sign
 in on the iPhone with that address. On the Mac, **Usual Bot › Add iPhone…** (or **Add iPhone…** in Settings › Gateway)
 gives the iPhone the address to scan.
+
+### Messaging apps
+
+Your Bots can also be reached from Telegram, WhatsApp, Discord, Slack, Signal and other apps,
+through Hermes. Settings › Gateway › **Messaging apps** lists the ones set up on your gateway,
+each **Connected**, **Off**, or not working with Hermes's reason in one line. It keeps up as
+they change.
+
+- **Test** asks Hermes whether the app works and whether anyone can reach your Bots there. It
+  sends no message.
+- **Telegram › Connect…** gives a link, and a code to scan with your phone. Open it and tap
+  Start in Telegram: Telegram makes a new bot for Hermes, and Hermes receives its token itself.
+  Then enter the Telegram user IDs that may message it (yours is filled in) and **Connect**.
+  Hermes restarts to start it, so the app asks first. If you already have a bot from
+  @BotFather, choose **Bot token** instead: the token goes to Hermes in a hidden field and isn't
+  kept in Usual Bot. On a gateway without encryption (plain `http://` and not Tailscale), the app
+  asks before sending it.
+- **WhatsApp › Connect…** asks which number answers: a separate one, or your own (you then message
+  yourself). Scan the code in WhatsApp › Settings › Linked Devices › Link a Device, then
+  **Connect**; Hermes restarts. The first time, Hermes may take a few minutes to fetch what it
+  needs.
+- **Other apps** (under **More apps**) need details only you have, so **Set up with Hermes…**
+  opens [Ask Hermes](#ask-hermes) on a message asking your main Bot to walk you through
+  it. You can change it before **Send**.
+- **Waiting for your OK:** when someone messages one of your Bots on an app and isn't allowed
+  yet, Hermes gives them a code and the request shows here, and in **Waiting on you** (sidebar,
+  iPhone list, ⌥Space panel and menu bar) under your main Bot. **Approve** lets them message
+  your Bots on that app. Hermes has no way to turn one person down, so **Deny** hides the request
+  on this device; Hermes drops it after an hour. Requests don't send notifications.
+- **Allowed people** lists who you let in. **Remove…** takes their access away.
+
+Offline, the page shows what it last knew and its buttons wait for the gateway. A gateway whose
+Hermes predates these routes doesn't show Messaging apps.
 
 ### Updates
 

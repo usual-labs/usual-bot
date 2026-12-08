@@ -53,6 +53,7 @@
                 try await Task.sleep(for: .milliseconds(900))
                 return DemoSearch.results(profile: profile, query: query)
             }
+            model.messaging = .demo(defaults: model.defaults)
             model.media.demoMakers = DemoMedia.makers.merging(DemoSending.makers) { $1 }
             model.media.isDemo = true
             model.rankDemoShareTargets(now: now)
