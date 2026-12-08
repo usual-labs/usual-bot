@@ -156,7 +156,7 @@ public final class AppModel {
     }
     /// The room calls the gateway takes (`groups.capabilities`), read once per link: an update
     /// restarts the gateway, and so the link.
-    @ObservationIgnored var roomMethods: (link: ObjectIdentifier, methods: Set<String>)?
+    @ObservationIgnored var roomCalls: RoomCalls?
     /// Agents' computers, once a chat asked about one.
     @ObservationIgnored var screens: [Contact.ID: BotScreen] = [:]
     /// Agents' browsers (`usual-bot` plugin), once a chat asked about one.

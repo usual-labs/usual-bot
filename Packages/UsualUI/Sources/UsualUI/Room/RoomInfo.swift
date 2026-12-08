@@ -85,7 +85,7 @@ struct RoomPanel: View {
         .sheet(isPresented: $changesMembers) {
             if let editing {
                 RoomMembersSheet(
-                    agents: everyone, current: members.map(\.id),
+                    agents: seatable, current: members.map(\.id),
                     others: max(thread.state.members.count - members.count, 0),
                     lead: thread.leadID.flatMap(contact(of:))?.id, locked: thread.membersLocked
                 ) { try await editing.updateMembers(room, $0) }
@@ -176,6 +176,12 @@ struct RoomPanel: View {
             if let reason = editing.unavailable { Text(reason) }
         }
         .disabled(editing.unavailable != nil)
+    }
+
+    /// The Bots Change Members lists: those the gateway would seat, and the members, which can be
+    /// taken out. A member not listed (its Bot gone from this device, say) stays in the room.
+    private var seatable: [Contact] {
+        everyone.filter { thread.offers($0.details?.profile ?? $0.id) }
     }
 
     /// A member's name: its Bot's sidebar name where it's on this gateway.

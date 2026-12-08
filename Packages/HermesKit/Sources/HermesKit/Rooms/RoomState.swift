@@ -15,7 +15,8 @@ public struct RoomState: Equatable, Sendable {
     private var threads: Set<String> = []
     /// The newest message from you or a routine, by its event ID.
     private var newestMessage: String?
-    /// Everyone was stopped after `newestMessage`, so its discussion can't carry on.
+    /// Everyone was stopped, or the members changed, after `newestMessage`, so its discussion
+    /// can't carry on.
     private var stopped = false
     /// How many times the newest message's discussion was carried on.
     private var grants = 0
@@ -239,6 +240,9 @@ public struct RoomState: Equatable, Sendable {
                 append(.notice(String(localized: "Room renamed to “\(newName)”")))
             }
         case "room.members_changed":
+            // Hermes ends any discussion before a change of members: Continue has nothing to reopen,
+            // even after a cap written late.
+            (stopped, pause, choosingLead) = (true, nil, nil)
             var before = members
             if case .array(let raw) = payload["previous_members"] { before = raw.compactMap(RoomMember.init) }
             for member in before { formerMembers[member.id] = member }

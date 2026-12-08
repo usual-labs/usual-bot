@@ -63,6 +63,9 @@ public final class RoomThread {
     /// The room calls the gateway takes (`groups.capabilities`'s `methods`); empty where it
     /// didn't say, which offers none of the calls that need it.
     public internal(set) var methods: Set<String> = []
+    /// The Bots the gateway would seat (`groups.capabilities`'s `seatable_profiles`); `nil` where
+    /// it didn't say, which offers every Bot.
+    public internal(set) var seatable: Set<String>?
     /// The gateway says when this room moves (`groups.state`'s `change_events`), so polling is
     /// only a backstop.
     public private(set) var pushesChanges = false
@@ -73,6 +76,10 @@ public final class RoomThread {
     @ObservationIgnored var rosterRows: [JSONValue] = []
     /// Files read from the gateway this run, by attachment ID.
     @ObservationIgnored var downloaded: [String: Data] = [:]
+    /// Each file's upload ID while its message hasn't gone, by the box's attachment: sending again
+    /// reuses it, so the gateway files a retry over the first try instead of keeping both against
+    /// the room's quota for unattached uploads.
+    @ObservationIgnored var uploadIDs: [Attachment.ID: String] = [:]
     /// A demo room: changes apply here, with no gateway.
     var isSample = false
     /// A change arrived while a sync ran: read again when it ends.

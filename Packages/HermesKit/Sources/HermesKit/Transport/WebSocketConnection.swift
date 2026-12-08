@@ -16,7 +16,9 @@ final class URLSessionWebSocket: WebSocketConnection, @unchecked Sendable {
         var request = URLRequest(url: url)
         request.timeoutInterval = 30
         task = session.webSocketTask(with: request)
-        task.maximumMessageSize = 16 * 1024 * 1024
+        // A room file comes back as base64 in one frame: 15 MB is about 20 MB on the wire, and a
+        // frame over this limit fails the receive, which drops the whole link.
+        task.maximumMessageSize = 32 * 1024 * 1024
         task.resume()
     }
 

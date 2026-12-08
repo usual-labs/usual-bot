@@ -69,7 +69,10 @@ extension RoomThread {
                     ],
                 ])
             // What you sent is on this device already: it shows without being read back.
-            for (file, room) in zip(files, sent) { downloaded[room.attachmentID] = file.data }
+            for (file, room) in zip(files, sent) {
+                downloaded[room.attachmentID] = file.data
+                uploadIDs[file.id] = nil
+            }
             Task { await sync() }
             return true
         } catch {
@@ -85,13 +88,15 @@ extension RoomThread {
 
     private func upload(_ file: Attachment, on channel: JSONRPCChannel) async throws -> RoomFile {
         let shape = RoomUpload(file)
+        let uploadID = uploadIDs[file.id] ?? "up-\(UUID().uuidString.lowercased())"
+        uploadIDs[file.id] = uploadID
         let result = try await channel.call(
             "groups.attachment.upload",
             params: [
-                "room_id": .string(roomID), "upload_id": .string("up-\(UUID().uuidString.lowercased())"),
+                "room_id": .string(roomID), "upload_id": .string(uploadID),
                 "kind": .string(shape.kind.rawValue), "name": .string(shape.name), "mime": .string(shape.mime),
                 "data_base64": .string(file.data.base64EncodedString()),
-            ])
+            ], timeout: Self.transferTimeout(file.data.count))
         guard let id = result["attachment_id"]?.stringValue else { throw GatewayError.invalidResponse }
         // As the gateway filed it, which the message must name exactly.
         let kind = result["kind"]?.stringValue.flatMap(RoomFile.Kind.init(rawValue:)) ?? shape.kind
@@ -100,7 +105,12 @@ extension RoomThread {
             size: result["size"]?.intValue ?? file.data.count, mime: result["mime"]?.stringValue ?? shape.mime)
     }
 
-    /// A file's bytes: from this device when it has them, else from the gateway, kept for the run.
+    /// Time for a file to go up or come down: a chat's upload allowance (`ChatThread.upload`),
+    /// roughly 100 KB/s at worst.
+    nonisolated static func transferTimeout(_ bytes: Int) -> Duration { .seconds(30 + bytes / 100_000) }
+
+    /// A file's bytes: from this device when it has them, else from the gateway. Files of 4 MB or
+    /// less are kept for the run.
     public func data(of file: RoomFile) async throws -> Data {
         if let data = downloaded[file.attachmentID] { return data }
         guard let channel = channel() else { throw GatewayError.disconnected }
@@ -109,7 +119,7 @@ extension RoomThread {
             params: [
                 "room_id": .string(roomID), "event_id": .string(file.eventID),
                 "attachment_id": .string(file.attachmentID),
-            ])
+            ], timeout: Self.transferTimeout(file.size))
         guard let encoded = result["data_base64"]?.stringValue, let data = Data(base64Encoded: encoded) else {
             throw GatewayError.invalidResponse
         }

@@ -3,13 +3,13 @@ import SwiftUI
 
 /// Changes which of this gateway's Bots are in a room. The room keeps its name, messages and files;
 /// a Bot that joins reads the recent conversation on its first turn. As when making one, a room
-/// seats two to six Bots, and Bots on another gateway (`others`) stay and count toward that.
+/// seats two to six Bots, and members not listed here (`others`) stay and count toward that.
 struct RoomMembersSheet: View {
-    /// The Bots on this gateway, hidden ones included: they can sit in rooms.
+    /// The Bots on this gateway the gateway would seat, hidden ones included, and the members.
     let agents: [Contact]
     /// The room's Bots on this gateway now, by contact ID.
     let current: [Contact.ID]
-    /// Members from other gateways, which this sheet keeps.
+    /// Members not listed, which this sheet keeps: on other gateways, or Bots gone from this device.
     var others = 0
     /// The lead, which can't leave while it leads.
     var lead: Contact.ID?
@@ -37,6 +37,9 @@ struct RoomMembersSheet: View {
                     VStack(alignment: .leading, spacing: 4) {
                         if let note = Self.note(seated: picked.count + others) {
                             Text(note).foregroundStyle(Theme.ink)
+                        }
+                        if others > 0 {
+                            Text("^[\(others) member](inflect: true) not listed here stays in the room.")
                         }
                         if lead != nil {
                             Text(

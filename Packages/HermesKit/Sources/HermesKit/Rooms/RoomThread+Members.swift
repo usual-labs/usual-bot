@@ -31,16 +31,26 @@ extension RoomThread {
     /// The profiles of the members on this gateway, in room order.
     public var memberProfiles: [String] { state.members.compactMap(\.profile) }
 
-    /// Seats `profiles` as the room's Bots on this gateway. A member on another gateway stays, as
-    /// do the members kept, exactly as the gateway listed them. A Bot that was in the room before
-    /// comes back under its old member ID and handle, which its old messages are filed under.
-    func updateMembers(to profiles: [String], on channel: JSONRPCChannel) async throws {
+    /// Whether Change Members offers the Bot with `profile`: one the gateway would seat, or one
+    /// already in the room, which can be taken out.
+    public func offers(_ profile: String) -> Bool {
+        (seatable?.contains(profile) ?? true) || memberProfiles.contains(profile)
+    }
+
+    /// Seats `profiles` as the room's Bots on this gateway, out of the `offered` ones. A member on
+    /// another gateway, or one whose Bot wasn't offered (say it's gone from this device), stays,
+    /// as do the members kept, exactly as the gateway listed them. A Bot that was in the room
+    /// before comes back under its old member ID and handle, which its old messages are filed under.
+    func updateMembers(
+        to profiles: [String], offered: Set<String>, on channel: JSONRPCChannel
+    ) async throws {
         guard let revision else { throw GatewayError.invalidResponse }
         let result = try await channel.call(
             "groups.members.update",
             params: [
                 "room_id": .string(roomID), "event_id": .string("members-\(UUID().uuidString.lowercased())"),
-                "expected_revision": .number(Double(revision)), "members": .array(roster(for: profiles)),
+                "expected_revision": .number(Double(revision)),
+                "members": .array(roster(for: profiles, offered: offered)),
             ])
         if case .array(let raw) = result["room"]?["members"] {
             rosterRows = raw
@@ -51,14 +61,15 @@ extension RoomThread {
         await sync()
     }
 
-    /// The rows `groups.members.update` takes for `profiles`.
-    func roster(for profiles: [String]) -> [JSONValue] {
+    /// The rows `groups.members.update` takes for `profiles`. Only an `offered` Bot can leave;
+    /// `nil` offers every Bot of this gateway.
+    func roster(for profiles: [String], offered: Set<String>? = nil) -> [JSONValue] {
         let kept = rosterRows.isEmpty ? state.members.map(\.row) : rosterRows.map(Self.input)
         var rows = kept.filter { row in
             // Members on other gateways aren't offered here, so they stay.
-            guard row["target"]?["kind"]?.stringValue != "peer", let profile = row["profile"]?.stringValue else {
-                return true
-            }
+            guard row["target"]?["kind"]?.stringValue != "peer", let profile = row["profile"]?.stringValue,
+                offered?.contains(profile) ?? true
+            else { return true }
             return profiles.contains(profile)
         }
         let seated = Set(rows.compactMap { $0["profile"]?.stringValue })
@@ -75,9 +86,9 @@ extension RoomThread {
     }
 
     /// The same for the demo, with no gateway: the change shows as Hermes logs it.
-    func updateSampleMembers(to profiles: [String]) {
+    func updateSampleMembers(to profiles: [String], offered: Set<String>) {
         let previous = state.members.map(\.row)
-        let members = roster(for: profiles)
+        let members = roster(for: profiles, offered: offered)
         let event: JSONValue = [
             "seq": .number(Double(cursor + 1)), "event_id": .string("demo-\(UUID().uuidString.lowercased())"),
             "kind": "room.members_changed", "actor": ["kind": "system", "id": "room-control"],

@@ -155,4 +155,13 @@ struct RoomMemberChangeTests {
         #expect(rows[1]["joined_at"] == nil)
         #expect(rows[2]["target"]?["kind"] == "local")
     }
+
+    @Test func aMemberWhoseBotWasntOfferedStays() {
+        let summary = RoomSummary(["room_id": "r1", "name": "Room", "members": .array(roster)])!
+        let room = RoomThread(summary: summary, channel: { nil })
+        room.rosterRows = roster
+        // Scout's Bot isn't on this device, so the sheet didn't list it: only Writer could leave.
+        let rows = room.roster(for: ["ops"], offered: ["writer", "ops"])
+        #expect(rows.compactMap { $0["member_id"]?.stringValue } == ["m-scout", "ops"])
+    }
 }

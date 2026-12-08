@@ -463,9 +463,14 @@ read at Hermes `2bd378ed1b`.
   Both show only where `groups.capabilities.methods` lists both. The gateway checks the bytes (an
   `image` must sniff as its MIME, a `pdf` as a PDF, a `text/*` as UTF-8), so `RoomUpload` sniffs
   the same way and sends anything that doesn't match as `application/octet-stream`. Limits are
-  Hermes's: 8 files, 15 MB each, 25 MB a message, said before anything goes up. Downloads are kept
-  in memory for the run, files you sent from the moment they're sent. Source finding; not run
-  against a gateway. The ⌥Space panel stays text only, as it is for chats.
+  Hermes's: 8 files, 15 MB each, 25 MB a message, said before anything goes up. Downloads of 4 MB
+  or less are kept in memory for the run (a larger one is fetched each time it's opened); files you
+  sent are kept from the moment they're sent. A download comes back as base64 in one WebSocket
+  frame, about 20 MB for a 15 MB file, so the socket takes frames up to 32 MiB: a frame over the
+  limit fails the receive and drops the link. Uploads and downloads get a chat upload's time
+  (30 s plus 1 s per 100 KB). Each file keeps its `upload_id` until its message goes, so sending
+  again files over the first try: every new ID is a copy the gateway keeps, unattached, for an
+  hour against the room's 100 MB. Source finding; not run against a gateway. The ⌥Space panel stays text only, as it is for chats.
 - **What a reply answers is inferred.** Hermes logs no reply-to: a member's message carries its
   `discussion_event_id` and `round_index`. A first-round reply answers the discussion's message; a
   later round answers the newest reply of the round before that @mentioned the member (what put it
@@ -484,6 +489,13 @@ read at Hermes `2bd378ed1b`.
   A Bot coming back reuses its old member ID and handle, from the log's `room.members_changed`
   `previous_members`, which also name the Bots that left on their old messages. The lead can't be
   removed in the sheet: Hermes refuses it, and the official app asks to change the lead first.
+  The sheet lists the Bots in `groups.capabilities.seatable_profiles` (every Bot where it isn't
+  given), plus the members; a member it doesn't list, such as one whose Bot is gone from this
+  device, stays and the sheet says so. A change of members ends the discussion before it for good,
+  so Continue goes with it (from the review; not in the Hermes source on this Mac, which predates
+  the call). The capabilities are cached per link (a weak reference, as a new channel can take an
+  old one's address); only method-not-found is cached as "none", so `runtime_draining` is asked
+  again.
 - **`groups.changed` replaces polling where the room says it's pushed** (`change_events` in
   `groups.state`, Hermes 0.23.3). A forwarding backend strips that key, because the owner's pushes
   don't reach its clients, so its rooms keep the 2 s poll. With it, the event syncs the rooms it
