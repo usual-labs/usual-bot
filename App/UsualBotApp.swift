@@ -43,9 +43,17 @@ struct UsualBotApp: App {
             let tailscale = BuiltInTailscale()
             _tailscale = State(initialValue: tailscale)
             _tailnetSignIn = State(initialValue: TailnetSignInPresenter(tailnet: tailscale.tailnet))
-            let live = { AppModel(session: { try await tailscale.session() }) }
+            let live: () -> AppModel = {
+                let model = AppModel(session: { try await tailscale.session() })
+                model.hermesFinder = tailscale.finder()
+                return model
+            }
         #else
-            let live = { AppModel() }
+            let live: () -> AppModel = {
+                let model = AppModel()
+                model.hermesFinder = .thisMac()
+                return model
+            }
         #endif
         #if DEBUG
             // USUALBOT_DEMO=1 (or --demo) shows made-up agents instead of signing in, for screenshots and for
@@ -76,6 +84,8 @@ struct UsualBotApp: App {
             // --demo-youre-in opens on "You're in", as after a gateway's first sign-in (--demo-first-run
             // shows it after Connect).
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-youre-in") { model.showDemoYoureIn() }
+            // --demo-tailnet opens the connect screen with made-up Hermes machines to pick from.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-tailnet") { model.showDemoFindHermes() }
             // --demo-link-down and --demo-no-network show the demo as a bad network would.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-link-down") {
                 model.showDemoLinkDown(hasNetwork: true)
@@ -301,6 +311,13 @@ struct UsualBotApp: App {
                 ProblemReportWindow(model: model).coveredWhileLocked(model.lock)
             }
             .defaultSize(width: 560, height: 720)
+            .commandsRemoved()
+
+            // Usual Bot › Add iPhone…: the gateway as a code for the iPhone, and whether it can connect.
+            Window("Add iPhone", id: AddPhoneWindow.id) {
+                AddPhoneWindow(model: model).coveredWhileLocked(model.lock)
+            }
+            .windowResizability(.contentSize)
             .commandsRemoved()
 
             Settings {

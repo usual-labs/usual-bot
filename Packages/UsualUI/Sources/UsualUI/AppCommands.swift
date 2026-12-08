@@ -362,6 +362,9 @@ struct ChatHistory: Equatable {
                         openSettings()
                     }
                     .disabled(model?.isSignedIn != true)
+                    // The Hermes in use as a code for the iPhone to scan.
+                    Button("Add iPhone…") { openWindow(id: AddPhoneWindow.id) }
+                        .disabled(model?.isSignedIn != true)
                     Divider()
                     Button("Pause Every Bot") { window?.pauseAll?() }
                         .disabled(window?.pauseAll == nil)

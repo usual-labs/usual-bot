@@ -118,6 +118,9 @@ public final class AppModel {
     public var requestedReport: ReportRequest?
     /// What the user last typed into the gateway field.
     public var gatewayInput: String
+    /// The Hermes machines the connect screen offers to connect to, set by the app: the tailnet's
+    /// on iPhone, this Mac's on the Mac. `nil` offers none.
+    public var hermesFinder: HermesFinder?
     /// Reading the saved sign-in at launch (the Keychain may ask first): a splash, not the connect
     /// screen, shows meanwhile.
     public private(set) var isRestoring: Bool
@@ -386,6 +389,13 @@ public final class AppModel {
             if let demoEnter { return demoEnter() }
         #endif
         problem = nil
+        #if DEBUG
+            // The demo's machines are made up, and the demo never contacts anything.
+            if isDemo {
+                problem = String(localized: "The demo doesn't connect to Hermes. Cancel goes back to it.")
+                return
+            }
+        #endif
         let gateway: GatewayAddress
         do {
             gateway = try GatewayAddress(parsing: gatewayInput)

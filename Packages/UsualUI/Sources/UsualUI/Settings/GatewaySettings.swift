@@ -177,11 +177,9 @@ struct GatewaySettings: View {
             }
             #if os(macOS)
                 // The address (and name) as a code, so the iPhone needn't type it.
-                Button("Show Code for iPhone…") { showsSetupCode = true }
+                Button("Add iPhone…") { showsSetupCode = true }
                     .sheet(isPresented: $showsSetupCode) {
-                        SetupCodeSheet(
-                            setup: GatewaySetup(address: gateway, name: model.activeGateway?.name),
-                            done: { showsSetupCode = false })
+                        AddPhoneSheet(model: model, done: { showsSetupCode = false })
                     }
             #endif
             LabeledContent("Status", value: Self.status(of: model))

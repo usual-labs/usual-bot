@@ -1201,7 +1201,7 @@ into the message box, after anything you'd typed, for you to read and send.
 | `usualbot://chat/<id>?text=<text>` | That chat, with the text in its message box |
 | `usualbot://new` | New Message on iPhone; the ⌥Space panel on the Mac |
 | `usualbot://waiting` | **Waiting on you**: everything that waits on you, across chats and rooms |
-| `usualbot://setup?address=<url>&name=<name>` | Asks to add that gateway, then signs in as usual. What **Show Code for iPhone…** shows |
+| `usualbot://setup?address=<url>&name=<name>` | Asks to add that gateway, then signs in as usual. What **Add iPhone…** shows |
 
 `<id>` is the Bot's profile name on the gateway, such as `forge` (`default` for Hermes), or a room's
 ID, such as `room:abc-123`. Encode the text as in a web address: spaces as `%20`, line breaks as
@@ -1406,8 +1406,9 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
 - Install and Update each ask first, in one sentence. Offline, the page says it checks again when
   you're back. Parts an older Hermes can't do don't show.
 - Below the checkup: on the Mac, the gateways to switch between and **Add Gateway…**; then the
-  gateway's name (for this device only), its notifications on this device, its address, **Show
-  Code for iPhone…** (Mac), its status, who you're signed in as, and **Sign Out…**. Signing out
+  gateway's name (for this device only), its notifications on this device, its address, **Add
+  iPhone…** (Mac, also in the **Usual Bot** menu: the code your iPhone scans, and whether it can
+  connect), its status, who you're signed in as, and **Sign Out…**. Signing out
   removes the saved sign-in and cached chats for that gateway from this device, so the app asks
   first; with two gateways, the app goes on to the other one.
 
@@ -1419,7 +1420,7 @@ list.
 
 Hermes at `localhost` or `127.0.0.1` answers only the Mac it runs on. To use it from your iPhone,
 reach it over Tailscale (turn on Web Access in Hermes, or serve it with `tailscale serve`) and sign
-in on the iPhone with that address. On the Mac, **Show Code for iPhone…** in Settings › Gateway
+in on the iPhone with that address. On the Mac, **Usual Bot › Add iPhone…** (or **Add iPhone…** in Settings › Gateway)
 gives the iPhone the address to scan.
 
 ### Updates

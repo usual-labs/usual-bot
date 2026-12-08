@@ -10,6 +10,8 @@
     /// before adding its gateway. The camera is asked for only here, the first time it's used.
     struct SetupScanButton: View {
         let model: AppModel
+        /// The connect screen's main way in, with where the Mac shows its code under it.
+        var prominent = false
         @State private var scanning = false
         @State private var cameraDenied = false
         /// Screen Time or a profile doesn't allow the camera, or it's busy: Settings can't help.
@@ -21,14 +23,15 @@
         var body: some View {
             // No camera that reads codes (the Simulator, some iPads): no button.
             if DataScannerViewController.isSupported {
-                Button(action: scan) {
-                    Label("Scan Code", systemImage: "qrcode.viewfinder")
-                        .frame(maxWidth: .infinity)
+                VStack(spacing: 8) {
+                    scanButton
+                    if prominent {
+                        Text("On your Mac: Usual Bot › Add iPhone")
+                            .scaledFont(size: 13)
+                            .foregroundStyle(Theme.secondaryInk)
+                            .multilineTextAlignment(.center)
+                    }
                 }
-                .buttonStyle(.clickable(.bordered))
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .accessibilityHint(Text("Reads a gateway's setup code with the camera"))
                 .fullScreenCover(
                     isPresented: $scanning,
                     onDismiss: {
@@ -57,6 +60,24 @@
                     Text("This iPhone doesn't let Usual Bot use the camera right now. Type the address instead.")
                 }
             }
+        }
+
+        @ViewBuilder private var scanButton: some View {
+            let button = Button(action: scan) {
+                Label("Scan Code", systemImage: "qrcode.viewfinder")
+                    .font(prominent ? .body.weight(.semibold) : nil)
+                    .frame(maxWidth: .infinity)
+            }
+            Group {
+                if prominent {
+                    button.buttonStyle(.inkProminent)
+                } else {
+                    button.buttonStyle(.clickable(.bordered))
+                }
+            }
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .accessibilityHint(Text("Reads a Hermes setup code with the camera"))
         }
 
         private func scan() {
@@ -119,7 +140,7 @@
         }
 
         private static var hint: String {
-            String(localized: "Point the camera at the code in Usual Bot on your Mac, in Settings › Gateway.")
+            String(localized: "Point the camera at the code from Usual Bot › Add iPhone on your Mac.")
         }
 
         private func read(_ payload: String) {

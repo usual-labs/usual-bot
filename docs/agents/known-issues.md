@@ -449,6 +449,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   provider in Safari, and the provider returns to the gateway's own callback, which Safari can reach
   only through the VPN. Untested.
 
+- **Find your Hermes lists a tailnet machine by the first address that answers** (source finding,
+  unverified live). It asks `http://<tailnet IP>` on 9120 then 9119, then `https://<MagicDNS name>`
+  (Tailscale Serve). A Webapp that answers on its IP but whose `webapp.public_url` names another
+  address may refuse that sign-in; type the public address instead. The rows can't show a Bot count
+  as the design did: `/api/status` lists no profiles before sign-in.
+
 ## Starting a chat over
 
 - **An earlier chat leaves the Library and in-chat search.** Both are built from the transcript this

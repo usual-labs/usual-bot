@@ -1,9 +1,10 @@
 import HermesKit
 import SwiftUI
 
-/// The address screen: type the gateway's address, or scan it (iPhone) or read it from a picture
-/// (Mac), then finish signing in in the browser. `options` are the app's own settings for reaching
-/// it, such as the iPhone's built-in Tailscale.
+/// Find your Hermes: pick it from the machines the app found (the tailnet's on iPhone, this
+/// Mac's on the Mac), scan its code (iPhone) or read it from a picture (Mac), or type its
+/// address, then finish signing in in the browser. `options` are the app's own settings for
+/// reaching it, such as the iPhone's built-in Tailscale, shown where the tailnet's machines go.
 struct ConnectView<Options: View>: View {
     @Bindable var model: AppModel
     let presenter: any SignInPresenter
@@ -25,10 +26,18 @@ struct ConnectView<Options: View>: View {
             if case .signingIn(let gateway) = model.session {
                 Section { waiting(for: gateway) }
             } else {
+                HermesList(finder: model.hermesFinder, connect: connect, options: options)
+                #if os(iOS)
+                    Section {
+                    } footer: {
+                        // Or the address from another device's setup code, asked about before use.
+                        SetupScanButton(model: model, prominent: true)
+                    }
+                #endif
                 Section {
                     TextField(
-                        "Gateway address", text: $model.gatewayInput,
-                        prompt: Text("100.64.0.1:9119 or hermes.example.com")
+                        "Hermes address", text: $model.gatewayInput,
+                        prompt: Text("hermes.example.com")
                     )
                     .textInputTint()
                     .autocorrectionDisabled()
@@ -38,7 +47,8 @@ struct ConnectView<Options: View>: View {
                     #endif
                     .focused($addressFocused)
                     .onSubmit(signIn)
-                    options()
+                } header: {
+                    Text("Or type its address")
                 } footer: {
                     if let problem = model.problem {
                         VStack(alignment: .leading, spacing: 6) {
@@ -51,10 +61,7 @@ struct ConnectView<Options: View>: View {
                 } footer: {
                     VStack(spacing: 12) {
                         signInButton
-                        // Or the address from another device's setup code, asked about before use.
-                        #if os(iOS)
-                            SetupScanButton(model: model)
-                        #else
+                        #if os(macOS)
                             SetupPictureReader(model: model)
                         #endif
                         if model.returnGatewayID != nil {
@@ -79,7 +86,13 @@ struct ConnectView<Options: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .zoomedFrame(maxWidth: 480)
         .frame(maxWidth: .infinity)
-        .onAppear { addressFocused = true }
+        // Looks again whenever looking becomes possible, such as built-in Tailscale coming on.
+        .task(id: model.hermesFinder?.isAvailable) { model.hermesFinder?.look() }
+        .onDisappear { model.hermesFinder?.stop() }
+        #if os(macOS)
+            // On iPhone the field comes last, under the machines: the keyboard would cover them.
+            .onAppear { addressFocused = true }
+        #endif
     }
 
     private var heading: some View {
@@ -94,23 +107,15 @@ struct ConnectView<Options: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             HermesMark().zoomedFrame(width: 96, height: 96).padding(.bottom, 18)
-            Text(isAdding ? "Add a Gateway" : "Connect to Hermes")
+            Text(isAdding ? "Add a Gateway" : "Find your Hermes")
                 .scaledFont(size: 22, weight: .semibold)
                 .foregroundStyle(Theme.ink)
-            Group {
-                if let note {
-                    Text(note.text)
-                } else {
-                    Text(
-                        isAdding
-                            ? "Sign in to another Hermes gateway. You can switch between them at any time."
-                            : "Sign in to your Hermes gateway to see your Bots."
-                    )
-                }
-            }
-            .scaledFont(size: 14)
-            .foregroundStyle(Theme.secondaryInk)
-            .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            // The Welcome screen's reason for sending you here replaces the usual line.
+            Text(note?.text ?? "Pick it, scan it or type it.")
+                .scaledFont(size: 14)
+                .foregroundStyle(Theme.secondaryInk)
+                .multilineTextAlignment(.center)
             if let link = note?.link {
                 Link(destination: link.url) { Text(link.title) }
                     .scaledFont(size: 14, weight: .medium)
@@ -154,6 +159,18 @@ struct ConnectView<Options: View>: View {
     private func signIn() {
         guard !model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         model.signIn(presenter: presenter)
+    }
+
+    /// Signs in to a machine from the list as a setup code would: one already signed in is
+    /// switched to, and the new entry takes the machine's name.
+    private func connect(_ found: FoundHermes) {
+        let name = model.hermesFinder?.place == .tailnet ? found.name : nil
+        model.gatewayInput = found.address.baseURL.absoluteString
+        model.acceptSetup(GatewaySetup(address: found.address, name: name), presenter: presenter)
+        // Not taken, say as a third gateway: signing in says why.
+        if case .signedOut = model.session, model.problem == nil, !model.isRestoring {
+            model.signIn(presenter: presenter)
+        }
     }
 }
 
