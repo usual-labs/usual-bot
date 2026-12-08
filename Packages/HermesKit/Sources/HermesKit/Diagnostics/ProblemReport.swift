@@ -75,23 +75,40 @@ public struct ProblemReport: Equatable, Sendable {
         return parts.joined(separator: "\n")
     }
 
-    /// A new GitHub issue with the report in it, for the user to read and submit in the browser.
-    /// The oldest events go first if it's too long for a link; a screenshot can't go in a link.
-    public func issueURL(whatHappened: String) -> URL? {
+    /// A new GitHub issue, for the user to read and submit in the browser.
+    public struct Issue: Equatable, Sendable {
+        public let url: URL
+        /// The report is in the link. When it isn't, the issue asks for it to be pasted: the
+        /// user's own words alone were too long for a link, so the caller copies the report.
+        public let carriesReport: Bool
+    }
+
+    /// The report as a new GitHub issue, dropping the oldest events, then all of them, to fit a
+    /// link; a screenshot can't go in one. Too long even so, an issue that asks for it pasted.
+    public func issue(whatHappened: String) -> Issue {
         let title =
             errorCode.map { String(localized: "Problem report: \($0.rawValue)") }
             ?? String(localized: "Problem report")
-        for dropped in stride(from: 0, through: events.count, by: 10) {
-            // Encoded by hand: `queryItems` leaves `+` as is, which GitHub reads as a space.
-            let query = [("title", title), ("body", text(whatHappened: whatHappened, leavingOut: dropped))]
-                .map { "\($0.0)=\(Self.encoded($0.1))" }.joined(separator: "&")
-            if let url = URL(string: Self.issuesURL.absoluteString + "?" + query),
-                url.absoluteString.count <= Self.issueURLLimit
-            {
-                return url
+        var drops = Array(stride(from: 0, to: events.count, by: 10))
+        drops.append(events.count)
+        for dropped in drops {
+            if let url = Self.issueURL(title: title, body: text(whatHappened: whatHappened, leavingOut: dropped)) {
+                return Issue(url: url, carriesReport: true)
             }
         }
-        return nil
+        let paste = String(
+            localized: "The report was too long for a link. Usual Bot copied it: paste it here, and read it before you submit.")
+        return Issue(url: Self.issueURL(title: title, body: paste) ?? Self.issuesURL, carriesReport: false)
+    }
+
+    /// The new-issue link with `title` and `body`, or `nil` when it's longer than `issueURLLimit`.
+    static func issueURL(title: String, body: String) -> URL? {
+        // Encoded by hand: `queryItems` leaves `+` as is, which GitHub reads as a space.
+        let query = "title=\(encoded(title))&body=\(encoded(body))"
+        guard let url = URL(string: issuesURL.absoluteString + "?" + query),
+            url.absoluteString.count <= issueURLLimit
+        else { return nil }
+        return url
     }
 
     /// RFC 3986's unreserved characters; everything else is percent-encoded.

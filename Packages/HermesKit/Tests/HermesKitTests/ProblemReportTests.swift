@@ -34,6 +34,13 @@ struct ReportRedactionTests {
         #expect(ReportRedaction.traceLine("link.dropped reason=100.101.102.103") == "link.dropped")
         #expect(ReportRedaction.traceLine("link.dropped reason=hermes.example.com") == "link.dropped")
         #expect(ReportRedaction.traceLine("link.dropped reason=1.example.com") == "link.dropped")
+        #expect(ReportRedaction.traceLine("link.dropped reason=fd7a:115c:a1e0::1") == "link.dropped")
+        #expect(ReportRedaction.traceLine("link.dropped reason=[2001:db8::1]:9119") == "link.dropped")
+        #expect(ReportRedaction.traceLine("link.dropped reason=ada@example.com") == "link.dropped")
+        #expect(ReportRedaction.traceLine("upload kind=/Users/ada/Documents/notes.txt") == "upload")
+        #expect(ReportRedaction.traceLine("upload kind=notes.txt") == "upload")
+        #expect(ReportRedaction.traceLine("link.dropped reason=hermes.tail1234.ts.net") == "link.dropped")
+        #expect(ReportRedaction.traceLine("rpc method=hermes.tail1234.ts.net ok") == "rpc ok")
         #expect(ReportRedaction.traceLine("rpc method=hermes.example.com ok") == "rpc ok")
         #expect(ReportRedaction.traceLine("rpc error=Bearer%20abc ok") == "rpc ok")
     }
@@ -130,11 +137,39 @@ struct ProblemReportTests {
         let many = (0..<400).map {
             Trace.Line(at: now.addingTimeInterval(-Double(400 - $0)), text: "rpc ms=\($0) method=session.history ok")
         }
-        let url = try #require(report(events: many).issueURL(whatHappened: "Slow."))
-        #expect(url.absoluteString.count <= ProblemReport.issueURLLimit)
-        #expect(url.absoluteString.hasPrefix("https://github.com/usual-labs/usual-bot/issues/new?"))
+        let issue = report(events: many).issue(whatHappened: "Slow.")
+        #expect(issue.carriesReport)
+        #expect(issue.url.absoluteString.count <= ProblemReport.issueURLLimit)
+        #expect(issue.url.absoluteString.hasPrefix("https://github.com/usual-labs/usual-bot/issues/new?"))
         // The newest stays.
-        #expect(url.absoluteString.contains("ms%3D399"))
+        #expect(issue.url.absoluteString.contains("ms%3D399"))
+    }
+
+    @Test func fewerThanTenEventsAllGoBeforeTheReportLeavesTheLink() throws {
+        let events = (0..<3).map {
+            Trace.Line(at: now.addingTimeInterval(-Double(3 - $0)), text: "rpc ms=\($0) method=session.history ok")
+        }
+        let report = report(events: events)
+        let title = "Problem report: UB-CONN-401"
+        // Words that fit in a link only without the events.
+        let words = try #require(
+            (5_000...7_000).lazy.map { String(repeating: "a", count: $0) }.first { words in
+                ProblemReport.issueURL(title: title, body: report.text(whatHappened: words)) == nil
+                    && ProblemReport.issueURL(title: title, body: report.text(whatHappened: words, leavingOut: 3)) != nil
+            })
+        let issue = report.issue(whatHappened: words)
+        #expect(issue.carriesReport)
+        #expect(issue.url.absoluteString.contains(words))
+        #expect(!issue.url.absoluteString.contains("ms%3D2"))
+    }
+
+    @Test func wordsTooLongForALinkAskForThePastedReport() {
+        // Persian takes six encoded characters a letter.
+        let words = String(repeating: "س", count: 1_200)
+        let issue = report(events: []).issue(whatHappened: words)
+        #expect(!issue.carriesReport)
+        #expect(issue.url.absoluteString.count <= ProblemReport.issueURLLimit)
+        #expect(issue.url.absoluteString.contains("paste"))
     }
 
     @Test func theTraceKeepsWhatItLogs() {
@@ -145,9 +180,9 @@ struct ProblemReportTests {
 
 @MainActor
 struct DemoReportTests {
-    @Test func theDemosReportIsAlreadyRedacted() async {
+    @Test func theDemosReportIsAlreadyRedacted() {
         let model = AppModel.demo()
-        let report = await model.problemReport(code: nil)
+        let report = model.problemReport(code: nil)
         let text = report.text(whatHappened: "")
         #expect(report.gateway?.first?.contains("hermes.example.com") == true)
         #expect(!text.contains("fdee430d"))

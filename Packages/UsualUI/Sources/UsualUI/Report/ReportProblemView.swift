@@ -13,15 +13,17 @@ import UniformTypeIdentifiers
 /// user shares, saves or copies the report, or opens a GitHub issue to read and submit there.
 struct ReportProblemView: View {
     let model: AppModel
-    /// The error the report was opened from.
-    let code: ErrorCode?
-    let screenshot: Data?
+    /// What asked: the error the report was opened from, and the window then. Each new one reads
+    /// the report again.
+    let request: ReportRequest
 
     @State private var whatHappened = ""
     @State private var includesScreenshot = false
     @State private var picture: Image?
     @State private var report: ProblemReport?
     @State private var copied = false
+    /// The report was too long for a GitHub link, so it was copied for pasting there.
+    @State private var copiedForIssue = false
     #if os(macOS)
         @State private var saved: ReportFile?
         @State private var saving = false
@@ -48,8 +50,15 @@ struct ReportProblemView: View {
         .formStyle(.grouped)
         .thinScroller()
         .navigationTitle(Text("Report a Problem"))
-        .task(id: code) { report = await model.problemReport(code: code) }
-        .task(id: screenshot) { picture = screenshot.flatMap(Self.image) }
+        .task(id: request.id) {
+            // At once, so Share and Copy work while a slow gateway is asked its version.
+            report = model.problemReport(code: request.code)
+            copiedForIssue = false
+            if report?.gateway != nil, let version = await model.reportedHermesVersion() {
+                report = model.problemReport(code: request.code, version: version)
+            }
+        }
+        .task(id: request.id) { picture = request.screenshot.flatMap(Self.image) }
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(2))
@@ -137,7 +146,7 @@ struct ReportProblemView: View {
                     saved = ReportFile(data: Data(text.utf8), isImage: false)
                     saving = true
                 }
-                if includesScreenshot, let screenshot {
+                if includesScreenshot, let screenshot = request.screenshot {
                     Button("Save Screenshot…", systemImage: "photo") {
                         saved = ReportFile(data: screenshot, isImage: true)
                         saving = true
@@ -149,15 +158,24 @@ struct ReportProblemView: View {
                 copied = true
             }
             Button("Open a GitHub Issue…", systemImage: "arrow.up.right.square") {
-                if let url = report?.issueURL(whatHappened: whatHappened) { openURL(url) }
+                guard let issue = report?.issue(whatHappened: whatHappened) else { return }
+                if !issue.carriesReport { ReportPasteboard.copy(text) }
+                copiedForIssue = !issue.carriesReport
+                openURL(issue.url)
             }
             .accessibilityHint(Text("Opens a new issue in the browser, filled in, for you to read and submit"))
         } header: {
             Text("Send it yourself")
         } footer: {
-            Text(
-                "Nothing leaves this device until you choose here. A GitHub issue is public: anyone can read it. Usual Bot is an independent app, not made by Nous Research, so report Hermes's own problems to Hermes."
-            )
+            VStack(alignment: .leading, spacing: 6) {
+                if copiedForIssue {
+                    Text("The report was too long for a link, so it's copied: paste it into the issue.")
+                        .foregroundStyle(Theme.ink)
+                }
+                Text(
+                    "Nothing leaves this device until you choose here. Opening a GitHub issue puts the report in the link, so GitHub gets it and your browser's history keeps it even before you submit, and once submitted anyone can read it. Usual Bot is an independent app, not made by Nous Research, so report Hermes's own problems to Hermes."
+                )
+            }
         }
         .disabled(report == nil)
         .foregroundStyle(Theme.ink)
@@ -169,7 +187,9 @@ struct ReportProblemView: View {
 
     private var files: [ReportFile] {
         var files = [ReportFile(data: Data(text.utf8), isImage: false)]
-        if includesScreenshot, let screenshot { files.append(ReportFile(data: screenshot, isImage: true)) }
+        if includesScreenshot, let screenshot = request.screenshot {
+            files.append(ReportFile(data: screenshot, isImage: true))
+        }
         return files
     }
 
@@ -184,46 +204,46 @@ struct ReportProblemView: View {
 
 #if os(macOS)
     /// The Mac's Report a Problem window, from Help, the menu bar item, About in Settings, and an
-    /// error's Report link (`model.requestedReport`), whose code it fills in. It takes its
-    /// screenshot from the main window each time it's asked.
+    /// error's Report link. Each of them asks through `ask(_:code:)` before opening it, so a window
+    /// already open reads the report again, with the code and the window then.
     public struct ProblemReportWindow: View {
         /// The window's scene ID, for `openWindow`.
         public static let id = "report-problem"
 
         let model: AppModel
-        @State private var code: ErrorCode?
-        @State private var screenshot: Data?
+        @State private var request = ReportRequest()
 
         public init(model: AppModel) {
             self.model = model
         }
 
+        /// Asks for a report: `code` when an error asked, and the window in front as it is now.
+        public static func ask(_ model: AppModel, code: ErrorCode? = nil) {
+            model.requestedReport = ReportRequest(code: code, screenshot: WindowSnapshot.png(model))
+        }
+
         public var body: some View {
-            ReportProblemView(model: model, code: code, screenshot: screenshot)
+            ReportProblemView(model: model, request: request)
                 .appPreferences()
                 .zoomedFrame(minWidth: 460, minHeight: 520)
                 .onAppear {
-                    if !adopt(model.requestedReport) { screenshot = snapshot() }
+                    // Opened by macOS itself, say restored after a relaunch, without an ask.
+                    if !adopt(model.requestedReport) { request = ReportRequest(screenshot: WindowSnapshot.png(model)) }
                 }
-                .onChange(of: model.requestedReport) { _, request in adopt(request) }
-                // Opened while locked (the menu bar item), it takes the window once unlocked.
+                .onChange(of: model.requestedReport) { _, asked in adopt(asked) }
+                // Asked while locked (the menu bar item), it takes the window once unlocked.
                 .onChange(of: model.lock.isLocked) { _, locked in
-                    if !locked, screenshot == nil { screenshot = snapshot() }
+                    if !locked, request.screenshot == nil {
+                        request = ReportRequest(code: request.code, screenshot: WindowSnapshot.png(model))
+                    }
                 }
         }
 
-        /// Takes an error's request: its code, and the main window as it is now.
-        @discardableResult private func adopt(_ request: ReportRequest?) -> Bool {
-            guard let request else { return false }
-            code = request.code
-            screenshot = request.screenshot ?? snapshot()
+        @discardableResult private func adopt(_ asked: ReportRequest?) -> Bool {
+            guard let asked else { return false }
+            request = asked
             model.requestedReport = nil
             return true
-        }
-
-        /// The main window, unless the lock covers it.
-        private func snapshot() -> Data? {
-            model.lock.isLocked ? nil : WindowSnapshot.png()
         }
     }
 #endif

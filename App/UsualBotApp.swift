@@ -242,7 +242,7 @@ struct UsualBotApp: App {
             .handlesExternalEvents(matching: ["*"])
             .windowBackgroundDragBehavior(.enabled)
             .defaultSize(width: 1100, height: 720)
-            .commands { UsualBotCommands() }
+            .commands { UsualBotCommands(model: model) }
         #endif
 
         #if os(macOS)

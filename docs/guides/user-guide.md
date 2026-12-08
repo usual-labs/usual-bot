@@ -1390,8 +1390,10 @@ can also update the app on its own: turn on Automatic Updates for Usual Bot in T
 
 Nothing leaves your device until you send it yourself: **Share** (Save to Files, Mail, AirDrop and
 the rest), **Save Report** on the Mac, **Copy Report**, or **Open a GitHub Issue**, which opens a
-new issue in your browser, filled in, for you to read and submit. A GitHub issue is public, and
-can't carry the screenshot: attach it there yourself if you want it in. Usual Bot has no server
+new issue in your browser, filled in, for you to read and submit. The report travels in the
+link, so GitHub receives it and your browser's history keeps it as soon as the issue opens; once
+submitted, anyone can read it. If it's too long for a link, the app copies it and the issue asks
+you to paste it. The link can't carry the screenshot: attach it there yourself if you want it in. Usual Bot has no server
 that collects reports.
 
 Where the app shows an error (signing in, the gateway being offline, a reply that failed) it also

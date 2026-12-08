@@ -48,8 +48,9 @@ public enum ReportRedaction {
             }
             let key = String(part[..<equals])
             let value = String(part[part.index(after: equals)...])
-            guard keptFields.contains(key), isPlain(value) else { continue }
-            if key == "method", !isDotted(value, firstWordIn: keptMethods) { continue }
+            // A method is dotted words (`session.history`), which `isPlain` turns down as a host.
+            let allowed = key == "method" ? isDotted(value, firstWordIn: keptMethods) : isPlain(value)
+            guard keptFields.contains(key), allowed else { continue }
             kept.append(key + "=" + value)
         }
         return kept.joined(separator: " ")

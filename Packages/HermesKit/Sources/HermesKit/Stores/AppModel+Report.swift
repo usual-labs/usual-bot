@@ -17,9 +17,11 @@ public struct ReportRequest: Equatable, Sendable, Identifiable {
 
 extension AppModel {
     /// What a report says about this app, device, gateway and connection now, and the last
-    /// `minutes` of `Trace`, private details removed. Reads the gateway's Hermes version from its
-    /// public status when online and the Machine tab hasn't yet; nothing else is asked of it.
-    public func problemReport(code: ErrorCode?, minutes: Int = 5, now: Date = .now) async -> ProblemReport {
+    /// `minutes` of `Trace`, private details removed. Ready at once: the gateway's Hermes version
+    /// is the Machine tab's, or `version` once `reportedHermesVersion()` has read it.
+    public func problemReport(
+        code: ErrorCode?, version: String? = nil, minutes: Int = 5, now: Date = .now
+    ) -> ProblemReport {
         let app = ProblemReport.appVersion
         var report = ProblemReport(
             appVersion: app.version, build: app.build, system: ProblemReport.system, device: ProblemReport.device,
@@ -31,13 +33,23 @@ extension AppModel {
         }
         report.events = ProblemReport.events(Trace.recent(within: TimeInterval(minutes * 60), now: now), now: now)
         guard isSignedIn, let gateway = auth?.gateway else { return report }
-        var version = gatewayDetails?.version
-        // Offline, asking would only keep the form waiting.
-        if version == nil, link.isOnline {
-            version = try? await GatewayStatus.fetch(gateway, http: http).version
-        }
-        report.gateway = gatewayForReport(gateway, version: version)
+        report.gateway = gatewayForReport(gateway, version: version ?? gatewayDetails?.version)
         return report
+    }
+
+    /// The gateway's Hermes version from its public status, for a report the Machine tab hasn't
+    /// read it for. Gives up after a few seconds: a slow gateway is often why there's a report.
+    public func reportedHermesVersion() async -> String? {
+        if let known = gatewayDetails?.version { return known }
+        guard !isDemo, link.isOnline, let gateway = auth?.gateway else { return nil }
+        let http = http
+        let read = Task { try? await GatewayStatus.fetch(gateway, http: http).version }
+        let limit = Task {
+            try? await Task.sleep(for: .seconds(4))
+            read.cancel()
+        }
+        defer { limit.cancel() }
+        return await read.value
     }
 
     /// The gateway in general terms: what kind of address, its Hermes, its protocol and the

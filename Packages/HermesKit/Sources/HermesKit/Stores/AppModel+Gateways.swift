@@ -101,7 +101,7 @@ extension AppModel {
         #endif
         loadCache(for: gateway)
         session = .signedIn(gateway)
-        link = .connecting
+        linkStartsAfresh()
         sections.load(for: gateway)
         sections.reconcile(contacts)
         snoozes.load(for: gateway)
@@ -219,7 +219,14 @@ extension AppModel {
         gatewayDetails = nil
         lastSaved = nil
         visibleContactID = nil
+        linkStartsAfresh()
+    }
+
+    /// Another gateway's link, or none: the last one's drop, and how long it's been down, aren't this one's.
+    func linkStartsAfresh() {
         link = .connecting
+        linkCode = nil
+        offlineSince = nil
     }
 
     private func rememberSelection(for id: SavedGateway.ID) {

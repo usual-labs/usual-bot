@@ -118,7 +118,7 @@
         func report(_ code: ErrorCode? = nil) {
             close()
             NSApp.activate()
-            if let code { model.requestedReport = ReportRequest(code: code) }
+            ProblemReportWindow.ask(model, code: code)
             openReport()
         }
 

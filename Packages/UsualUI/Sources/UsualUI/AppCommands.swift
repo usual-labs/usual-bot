@@ -160,7 +160,12 @@ struct ChatHistory: Equatable {
         @AppStorage(Zoom.key) private var zoom = Zoom.initialLevel(
             chatTextSize: UserDefaults.standard.integer(forKey: AppPreferences.textSizeKey))
 
-        public init() {}
+        /// For Help › Report a Problem; without it the window opens with whatever it last read.
+        private let model: AppModel?
+
+        public init(model: AppModel? = nil) {
+            self.model = model
+        }
 
         /// The system's Quit did nothing while a window showed a sheet: SwiftUI puts a closed sheet
         /// back while its state says it's open, and refuses to quit while one is up. So this
@@ -335,7 +340,10 @@ struct ChatHistory: Equatable {
                     .disabled(window?.showShortcuts == nil)
                 Divider()
                 // Shows everything a report would include; nothing is sent from the app.
-                Button("Report a Problem…") { openWindow(id: ProblemReportWindow.id) }
+                Button("Report a Problem…") {
+                    if let model { ProblemReportWindow.ask(model) }
+                    openWindow(id: ProblemReportWindow.id)
+                }
             }
         }
 

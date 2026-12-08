@@ -2035,7 +2035,9 @@ read at Hermes `2bd378ed1b`.
   Files, Mail and AirDrop), Save on the Mac, Copy, or a prefilled GitHub issue opened in the browser
   for them to read and submit. No endpoint, and never the push relay: an upload would be a service
   holding users' diagnostics, which "private" rules out. Share comes first; GitHub second, as the
-  repository is public and an issue is public too, which the form says.
+  repository is public and an issue is public too, which the form says, along with the link itself
+  reaching GitHub and the browser's history before the user submits. A report too long for a link
+  even without its events is copied, and the issue opens asking for it to be pasted.
 - **The report is an allowlist.** Only fields and event names `ReportRedaction` lists, with plain
   values, go in; anything it doesn't know is left out. The gateway's address becomes its kind (a
   Tailscale, local network or public address, the last shown as `hermes.example.com`). The link's

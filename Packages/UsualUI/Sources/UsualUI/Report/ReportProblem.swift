@@ -42,7 +42,7 @@ private struct ReportsProblems: ViewModifier {
             content.environment(
                 \.reportProblem,
                 ReportProblemAction { [openWindow] code in
-                    model.requestedReport = ReportRequest(code: code)
+                    ProblemReportWindow.ask(model, code: code)
                     openWindow(id: ProblemReportWindow.id)
                 })
         }
@@ -55,12 +55,12 @@ private struct ReportsProblems: ViewModifier {
                     \.reportProblem,
                     ReportProblemAction { code in
                         // Before the sheet covers what the report is about.
-                        request = ReportRequest(code: code, screenshot: WindowSnapshot.png())
+                        request = ReportRequest(code: code, screenshot: WindowSnapshot.png(model))
                     }
                 )
                 .sheet(item: $request) { request in
                     NavigationStack {
-                        ReportProblemView(model: model, code: request.code, screenshot: request.screenshot)
+                        ReportProblemView(model: model, request: request)
                             .toolbar {
                                 ToolbarItem(placement: .topBarLeading) {
                                     Button(role: .close) { self.request = nil }
@@ -132,16 +132,22 @@ enum ReportPasteboard {
     }
 }
 
-/// The app's own window as a PNG, for a report: the main window on the Mac, the window in front
-/// on iPhone. Only this app's pixels, so it needs no screen-recording permission. While the app is
-/// locked the caller takes none: the window shows only the lock's cover.
+/// The app's own window as a PNG, for a report: on the Mac the window in front (a chat in its own
+/// window, Settings), else the main one; on iPhone the window in front. Only this app's pixels, so
+/// it needs no screen-recording permission. None while the app is locked: the window shows only the
+/// lock's cover.
 enum WindowSnapshot {
-    @MainActor static func png() -> Data? {
+    @MainActor static func png(_ model: AppModel) -> Data? {
+        guard !model.lock.isLocked else { return nil }
         #if os(macOS)
+            // Not the report's own window, nor a panel such as ⌥Space.
+            let shown = { (window: NSWindow) in
+                window.isVisible && !(window is NSPanel)
+                    && window.identifier?.rawValue.hasPrefix(ProblemReportWindow.id) != true
+            }
             guard
-                let window = NSApp.windows.first(where: {
-                    $0.identifier?.rawValue.hasPrefix("main") == true && $0.isVisible
-                }),
+                let window = NSApp.keyWindow.flatMap({ shown($0) ? $0 : nil })
+                    ?? NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && shown($0) }),
                 let view = window.contentView?.superview ?? window.contentView,
                 let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
             else { return nil }
