@@ -996,6 +996,10 @@ read at Hermes `2bd378ed1b`.
 - **Matches are marked in the margin, not in the words.** Marking words would mean reaching into
   each kind of message's text (Markdown, tables, the Mac's text views); a bar beside the message is
   one small view each, and the shown match gets the search outline.
+- **The Mac's rail is in Labs, off by default** (`FeatureFlag.chatOutline`, Settings › General ›
+  Labs). The developer tried it on the demo's Scribe: in a long chat the marks run together into a
+  dark smudge. Off, it isn't built and takes no room. Labs is where features being tried out go:
+  a flag is a `static let` in `FeatureFlag` and an `@AppStorage` where it's read.
 - **The rail is the Mac's; iPhone has Go To** (a sheet from the chat's menu). A date chip while
   scrolling would need the message under the scroll on every frame, which the conversation keeps
   out of SwiftUI's sight on purpose (UsualUI known issues, Conversation scrolling). The rail places

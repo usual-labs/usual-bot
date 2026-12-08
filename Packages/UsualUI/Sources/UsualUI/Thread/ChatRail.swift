@@ -108,6 +108,19 @@ private struct OutlineKey: Equatable {
 }
 
 #if os(macOS)
+    /// The rail, only while Labs has it on (`FeatureFlag.chatOutline`): in a long chat its marks
+    /// ran together. Off, it's not built at all, and the conversation has its side to itself.
+    struct ChatRailSlot: View {
+        let finder: ChatFinder
+        let items: () -> [TranscriptItem]
+        let hasAll: () -> Bool
+        @AppStorage(FeatureFlag.chatOutline.key) private var showsOutline = false
+
+        var body: some View {
+            if showsOutline { ChatRail(finder: finder, items: items, hasAll: hasAll) }
+        }
+    }
+
     /// Mac: a slim rail at the conversation's side, where there's room beside the messages. A line
     /// marks where each day starts and a dot each message of yours; a click goes there. Its top
     /// says when earlier messages aren't loaded.

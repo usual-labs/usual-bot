@@ -220,6 +220,7 @@ public struct SettingsView: View {
                 GeneralSettings()
                 if model.isSignedIn { HiddenBotsSection(model: model) }
                 BrowserSettings()
+                LabsSection()
                 if let desktopControls { desktopControls }
                 #if os(macOS)
                     about

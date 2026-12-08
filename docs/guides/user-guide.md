@@ -428,8 +428,9 @@ These work the same in a chat and a room.
   moment. Escape or **Done** closes it. It looks in what you and the Bots wrote, as search does, not
   in tool lines, command output or a reply's quote. To search all your chats at once, use ⌘K (or
   search on iPhone).
-- **Days and your messages.** On the Mac, when the window leaves room beside the messages, a slim
-  rail at the conversation's right marks where each day starts (a line) and each message of yours
+- **Days and your messages.** On the Mac, with **Show an outline beside long chats** on in Settings ›
+  General › Labs (it's off at first: in a long chat its marks crowd together), and when the window
+  leaves room beside the messages, a slim rail at the conversation's right marks where each day starts (a line) and each message of yours
   (a dot). Point at one to see the day or your words, and click to go there. On iPhone, **Go To…**
   in the **…** menu lists the days and your messages in each; tap one to go there.
 - **Your previous and next message.** On the Mac, ⌥↑ and ⌥↓ (or **Go › Your Previous Message** and
@@ -444,7 +445,7 @@ These work the same in a chat and a room.
   pins, so your other devices don't see them.
 - **What's loaded.** All of this reaches only the messages loaded on this device. A chat too long
   for the gateway to send, or one shown from the offline copy, holds its newest messages only: the
-  find bar says so, the Mac's rail shows **⋮** at its top, and Go To says so too. A quote or pin
+  find bar says so, the Mac's rail (when it's on) shows **⋮** at its top, and Go To says so too. A quote or pin
   from further back says it isn't loaded here.
 
 ### When Bots talk to each other
@@ -1063,6 +1064,8 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   buttons, which the Mac draws itself, keep their size. **Show link previews** turns the cards for
   links in replies on or off. **Hidden Bots** lists the Bots
   you've hidden, with **Show** to put each back in the sidebar. On Mac, choose Return or ⌘Return to send messages, and whether to launch at login.
+  **Labs** holds features being tried out, each off until you turn it on, with a line saying what
+  it does. For now it's the Mac's **Show an outline beside long chats**.
 - **Quick Message (Mac):** in General, click the keyboard shortcut and press a new combination
   including Control, Option or Command. Esc cancels. A shortcut macOS refuses leaves your previous
   choice in place. **Disable Shortcut** keeps Quick Message available from the menu bar;

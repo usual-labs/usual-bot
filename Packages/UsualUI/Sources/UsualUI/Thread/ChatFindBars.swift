@@ -24,7 +24,7 @@ private struct ChatFinding: ViewModifier {
         finder.items = items
         return content
             #if os(macOS)
-                .overlay(alignment: .trailing) { ChatRail(finder: finder, items: items, hasAll: hasAll) }
+                .overlay(alignment: .trailing) { ChatRailSlot(finder: finder, items: items, hasAll: hasAll) }
             #endif
             .environment(\.chatFinder, finder)
             .safeAreaBar(edge: .top, spacing: 0) {
