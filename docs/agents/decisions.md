@@ -1078,14 +1078,33 @@ read at Hermes `2bd378ed1b`.
   its Return sends; its box says to answer the card.
 - **“Allowed in this chat” has no Turn off.** Hermes (`main` past v0.23.6) has no call that takes a
   session grant back: `approval.gate.clear_session` runs only at a session boundary, and a restart
-  drops grants, which the app can't see. The line is what you chose in this app run, not read from
-  the gateway, and ✕ only hides it. A `session.approvals` read and revoke in Hermes would allow both.
+  drops grants, which the app can't see. The list (the line, and What You've Allowed's In This Chat)
+  is what you chose in this app run, not read from the gateway, and is emptied when the chat opens
+  on another session. ✕ only hides the line. A `session.approvals` read and revoke in Hermes would
+  allow both; until then the way back is a fresh chat.
+- **Always-allow rules are read and removed through `/api/config`,** the dashboard route the
+  official app's settings use (`GET ?profile=…&include_defaults=false`, then `PUT` with `config:
+  {command_allowlist}`). No advertised RPC exposes them: the canonical `config.get full` projects
+  only `display`, `approvals` and a few other keys (`gateway/session_config.py::_client_config`),
+  and no `config.set` key writes the list. They're per profile, so per Bot, with no gateway-wide
+  list and no Settings entry. Hermes re-reads the file on every approval check
+  (`_sync_permanent_from_disk`), so a removal holds at once without a restart. A removal reads the
+  list again and sends it back without the one rule, so it can only narrow; a rule Hermes saved in
+  between stays, and one already gone writes nothing. The GET returns the whole config file, which
+  can hold more than the list; only `command_allowlist` is kept. This narrows "agent configuration
+  stays in the official app" for one action, taking an allow away, as the developer asked; adding
+  rules stays out. Not run against a real gateway: the route's auth on the Webapp, a managed config
+  (409) and whether `save_config` keeps the file's comments are unverified.
+- **Answered approvals fold into one line per turn** (`TranscriptItem.Content.approvals`, built by
+  `addAnswered`), not a notice each: a new answer joins the approvals line since the turn began,
+  even with steps between. Rooms keep the answer in their rebuild log, so renames don't lose it.
 - **No Deny with a reason.** The contract documents `ApprovalResult.reason` for folder and site
   cards, but Hermes drops it: the dashboard's `on_result` (`tui_gateway/server.py`) and
   `approval.respond` (`methods_prompt.py`) resolve with the choice alone, the canonical
   `approval.respond` has no field for it, and `groups.approve` takes none. Offer it once Hermes
   passes it to the Bot.
-- **Rooms stay once or deny.** The canonical `groups.approve` takes only those. The dashboard's takes
+- **Rooms stay once or deny,** so a room has nothing wider to list and no What You've Allowed;
+  member Bots' Always-allow rules still apply there. The canonical `groups.approve` takes only those. The dashboard's takes
   all four for local members, but how a peer member's prompt lists its choices isn't verified.
 
 ## Routines
@@ -1719,7 +1738,8 @@ read at Hermes `2bd378ed1b`.
   Camera app opening `usualbot://setup`, and the "Add …?" alert over the connect screen.
 
 - Approval cards (the Mac default, Return, 1 and 2, the “Allowed in this chat” line, folder and site
-  cards) were written from source and the contract, not run. A
+  cards), What You've Allowed and the answered-approvals line were written from source and the
+  contract, not run. Removing an Always-allow rule has never reached a real gateway. A
   folder or site card has never come from a real sandbox; the demo makes one up.
 
 - Export and the Library were written from Hermes source (`main` five days past v0.23.6:

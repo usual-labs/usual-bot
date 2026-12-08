@@ -147,6 +147,7 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.terminal) private var terminal
         @FocusedValue(\.chatAlerts) private var alerts
         @FocusedValue(\.exportChat) private var exportChat
+        @FocusedValue(\.showAllowed) private var showAllowed
         @Environment(\.openWindow) private var openWindow
         @AppStorage(Zoom.key) private var zoom = Zoom.initialLevel(
             chatTextSize: UserDefaults.standard.integer(forKey: AppPreferences.textSizeKey))
@@ -219,6 +220,8 @@ struct ChatHistory: Equatable {
                 } else {
                     Menu("Notifications") {}.disabled(true)
                 }
+                Button("What You've Allowed…") { showAllowed?.open() }
+                    .disabled(showAllowed == nil)
                 Divider()
                 // Where Safari keeps Stop, on the same key.
                 Button("Stop Reply") { stopReply?.stop?() }

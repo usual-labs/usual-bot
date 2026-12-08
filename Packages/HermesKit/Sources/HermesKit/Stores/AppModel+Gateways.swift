@@ -181,6 +181,7 @@ extension AppModel {
         vaultLists = [:]
         appLists = [:]
         connectorLists = [:]
+        allowLists = [:]
         rosterHolds = RosterHolds()
         renamedAgents = [:]
         media.clear()

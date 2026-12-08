@@ -3,7 +3,7 @@ import Foundation
 /// The gateway asking whether the agent may run a dangerous command, or, in a sandbox, open a
 /// folder or reach a site.
 public struct ApprovalPrompt: Identifiable, Equatable, Sendable {
-    public enum Choice: String, CaseIterable, Sendable {
+    public enum Choice: String, CaseIterable, Sendable, Codable {
         /// Run it this time.
         case once
         /// Allow commands like it for the rest of this chat.

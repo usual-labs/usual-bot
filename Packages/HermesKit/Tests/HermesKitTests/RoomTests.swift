@@ -382,7 +382,12 @@ struct RoomThreadTests {
                 "room_id": "r1", "member_id": "m-writer", "task_id": "k1", "execution_generation": 2, "choice": "once",
                 "request_id": "req-1",
             ])
-        #expect(room.state.items.last?.content == .notice("You allowed “git push” once"))
+        guard case .approvals(let answers) = room.state.items.last?.content else {
+            Issue.record("No approvals line")
+            return
+        }
+        #expect(answers.map(\.command) == ["git push"])
+        #expect(answers.map(\.choice) == [.once])
     }
 }
 

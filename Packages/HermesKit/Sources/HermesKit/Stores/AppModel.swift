@@ -152,6 +152,7 @@ public final class AppModel {
     @ObservationIgnored var vaultLists: [Contact.ID: VaultList] = [:]
     @ObservationIgnored var appLists: [Contact.ID: MCPServerList] = [:]
     @ObservationIgnored var connectorLists: [Contact.ID: ConnectorList] = [:]
+    @ObservationIgnored var allowLists: [Contact.ID: AlwaysAllowList] = [:]
     /// Bots made, renamed, re-pictured or deleted here that a roster read may not show yet.
     @ObservationIgnored var rosterHolds = RosterHolds()
     /// Where Bots renamed on the gateway (`hermes profile rename`) went, old ID to new, so whatever

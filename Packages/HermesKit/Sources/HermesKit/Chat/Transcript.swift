@@ -33,6 +33,8 @@ public struct TranscriptItem: Identifiable, Equatable, Sendable, Codable {
         case progress(todos: [LiveActivity.Todo], helpers: [LiveActivity.Helper])
         /// A card a plugin posted (`PluginCard`): nobody's message, and no turn of the Bot's.
         case pluginCard(PluginCard)
+        /// Approvals you answered in a turn, folded into one line (`AnsweredApproval`).
+        case approvals([AnsweredApproval])
     }
 
     public let id: Int
@@ -412,6 +414,16 @@ public struct ThreadState: Equatable, Sendable, Codable {
     mutating func addNotice(_ text: String) {
         sealDraft()
         append(.notice(text))
+    }
+
+    /// Adds an answer to this turn's approvals line (`AnsweredApproval`), or starts one.
+    mutating func addAnswered(_ answer: AnsweredApproval) {
+        sealDraft()
+        if let index = items.approvalsLineInTurn, case .approvals(let answers) = items[index].content {
+            items[index].content = .approvals(answers + [answer])
+        } else {
+            append(.approvals([answer]))
+        }
     }
 
     /// The failure card was dismissed or acted on.

@@ -20,6 +20,8 @@ struct Composer: View {
     /// A call holds the microphone: no dictation or second call meanwhile.
     var inCall = false
     var startCall: (() -> Void)?
+    /// Opens What You've Allowed, from the line that says what's allowed in this chat.
+    var showAllowed: (() -> Void)? = nil
     @Environment(\.drafts) private var drafts
     /// The text while you rewrite a message. Your draft waits meanwhile, and is back in
     /// the box once the edit is sent or stopped.
@@ -50,8 +52,9 @@ struct Composer: View {
             if !thread.queuedOnGateway.isEmpty {
                 QueuedMessages(thread: thread).padding(.bottom, 6)
             }
-            if !thread.allowedInChat.isEmpty {
-                AllowedInChat(commands: thread.allowedInChat, hide: thread.hideAllowedInChat).padding(.bottom, 6)
+            if !thread.allowedInChat.isEmpty, !thread.hidesAllowedLine {
+                AllowedInChat(commands: thread.allowedInChat, hide: thread.hideAllowedInChat, open: showAllowed)
+                    .padding(.bottom, 6)
             }
             if thread.canHold || !thread.outbox.isEmpty, !attachments.isEmpty {
                 // Files go up to the gateway before their message, so they can't wait with it, nor
@@ -96,6 +99,7 @@ struct Composer: View {
         .animation(.smooth(duration: 0.2), value: thread.goal == nil)
         .animation(.smooth(duration: 0.2), value: thread.planLimitWarning)
         .animation(.smooth(duration: 0.2), value: thread.allowedInChat)
+        .animation(.smooth(duration: 0.2), value: thread.hidesAllowedLine)
     }
 
     private var box: some View {

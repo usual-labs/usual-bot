@@ -74,10 +74,12 @@ struct NotificationActionTests {
         // Only that card went; the folder card behind it still waits.
         #expect(!thread.approvals.contains { $0.id == "demo-approval" })
         #expect(thread.approvals.map(\.id) == ["demo-folder"])
-        // The chat says so, as when allowed there.
-        #expect(
-            thread.state.items.last?.content
-                == .notice(ChatThread.notice(for: .once, command: approval.shortCommand)))
+        // The chat's approvals line says so, as when allowed there.
+        guard case .approvals(let answers) = thread.state.items.last?.content else {
+            Issue.record("No approvals line")
+            return
+        }
+        #expect(answers.last == AnsweredApproval(command: approval.shortCommand, choice: .once))
     }
 
     @Test func aRequestTheChatDoesntShowIsSettled() async {

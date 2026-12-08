@@ -6,12 +6,13 @@ import SwiftUI
 #endif
 
 /// The agent's card beside the chat: who it is, this chat's model, thinking and context, a row for
-/// each of its pages (routines, skills, apps, vault, the machine it runs on) and its next routines.
+/// each of its pages (routines, skills, apps, vault, what it may do without asking, the machine it
+/// runs on) and its next routines.
 /// A trailing column on the Mac, where a row opens its page in place with a glass back button; on
 /// iPhone a list whose rows push each page, as in Settings.
 struct ProfilePanel: View {
     enum Tab: Hashable, CaseIterable {
-        case routines, skills, apps, vault, machine
+        case routines, skills, apps, vault, allowed, machine
 
         var title: LocalizedStringKey {
             switch self {
@@ -19,6 +20,7 @@ struct ProfilePanel: View {
             case .skills: "Skills"
             case .apps: "Apps"
             case .vault: "Vault"
+            case .allowed: "Allowed"
             case .machine: "Machine"
             }
         }
@@ -31,6 +33,8 @@ struct ProfilePanel: View {
     /// The apps it connects through the Nous Portal, shown on the Apps page.
     var connectors: ConnectorList? = nil
     let vault: VaultList
+    /// Its Always-allow rules.
+    let allowed: AlwaysAllowList
     let gateway: GatewayAddress
     let link: AppModel.Link
     let gatewayDetails: GatewayDetails?
@@ -164,7 +168,7 @@ struct ProfilePanel: View {
         #endif
         ChatAlertsSection(contact: contact)
         ProfileRows(
-            contact: contact, routines: routines, skills: skills, apps: apps, vault: vault,
+            contact: contact, routines: routines, skills: skills, apps: apps, vault: vault, allowed: allowed,
             open: { page = $0 }
         ) { tab in
             page(tab)
@@ -185,7 +189,8 @@ struct ProfilePanel: View {
         async let routinesLoad: Void = routines.refresh()
         async let skillsLoad: Void = skills.refresh()
         async let appsLoad: Void = apps.refresh()
-        _ = await (routinesLoad, skillsLoad, appsLoad)
+        async let allowedLoad: Void = allowed.refresh()
+        _ = await (routinesLoad, skillsLoad, appsLoad, allowedLoad)
         if isOnline { await vault.refresh() }
     }
 
@@ -206,6 +211,9 @@ struct ProfilePanel: View {
             // Per Bot, so nothing typed for one agent can carry over to the next.
             VaultView(list: vault, agentName: contact.name, isOnline: isOnline, top: top)
                 .id(vault.profile)
+        case .allowed:
+            AllowedView(list: allowed, thread: thread, agentName: contact.name, top: top)
+                .id(allowed.profile)
         case .machine:
             MachineView(
                 details: contact.details, gateway: gateway, link: link, gatewayDetails: gatewayDetails,

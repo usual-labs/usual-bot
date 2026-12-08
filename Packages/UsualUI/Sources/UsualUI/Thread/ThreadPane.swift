@@ -45,6 +45,7 @@ struct ThreadPane: View {
     @State private var showsComputer = false
     @State private var showsBrowser = false
     @State private var showsExport = false
+    @State private var showsAllowed = false
     /// Unobserved: the body keeps what `showing` says, which already counts the chat shown.
     @State private var recent = Unobserved(RecentChats())
     /// Which of the kept chats is on screen.
@@ -60,6 +61,7 @@ struct ThreadPane: View {
     @Environment(\.readMarking) private var readMarking
     @Environment(\.gatewayOnline) private var isOnline
     @Environment(\.linkStatus) private var linkStatus
+    @Environment(\.allowRules) private var allowRules
     #if os(macOS)
         @Environment(\.openWindow) private var openWindow
     #endif
@@ -125,7 +127,8 @@ struct ThreadPane: View {
                             thread: thread, chatID: contact.id, agentName: contact.name,
                             attachments: $attachments, quotes: quotesBinding,
                             editing: $editing, confirm: { rewindRequest = $0 },
-                            inCall: calling, startCall: { calling = true }
+                            inCall: calling, startCall: { calling = true },
+                            showAllowed: offersAllowed ? { showsAllowed = true } : nil
                         )
                         .environment(\.chatContact, contact)
                         // Its chips leave Escape to the find bar while it's open.
@@ -179,10 +182,19 @@ struct ThreadPane: View {
                 #endif
             }
             .chatExport(isPresented: $showsExport, contact: contact, thread: thread)
+            .sheet(isPresented: $showsAllowed) {
+                if let thread, let allowRules {
+                    AllowedSheet(list: allowRules.list(contact), thread: thread, agentName: contact.name)
+                }
+            }
+            #if os(macOS)
+                .focusedSceneValue(\.showAllowed, offersAllowed ? ShowAllowedCommand { showsAllowed = true } : nil)
+            #endif
             .onChange(of: contact.id) {
                 attachments = []
                 calling = false
                 showsExport = false
+                showsAllowed = false
                 editing = nil
                 rewindRequest = nil
             }
@@ -316,6 +328,9 @@ struct ThreadPane: View {
                 if thread?.offersExport == true {
                     Button("Export Chat…", systemImage: "square.and.arrow.up") { showsExport = true }
                 }
+                if offersAllowed {
+                    Button("What You've Allowed", systemImage: "checkmark.shield") { showsAllowed = true }
+                }
                 if thread?.phase == .ready {
                     Section {
                         Button("Find in Chat", systemImage: "magnifyingglass", action: finder.open)
@@ -325,6 +340,11 @@ struct ThreadPane: View {
             }
         }
     #endif
+
+    /// What You've Allowed: a Bot's chat, where the app can find its rules.
+    private var offersAllowed: Bool {
+        thread != nil && allowRules != nil && contact.kind == .agent
+    }
 
     /// The agent's computer, for agents only.
     private var screen: BotScreen? {

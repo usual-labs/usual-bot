@@ -16,7 +16,7 @@ iPhone unless a section says otherwise.
 - [A Bot's browser](#a-bots-browser)
 - [A Bot's terminal (Mac)](#a-bots-terminal-mac)
 - [Rooms](#rooms)
-- [A Bot's profile: routines, skills, apps, vault and machine](#a-bots-profile-routines-skills-apps-vault-and-machine)
+- [A Bot's profile: routines, skills, apps, vault, allowed and machine](#a-bots-profile-routines-skills-apps-vault-allowed-and-machine)
 - [Quick message (Mac)](#quick-message-mac)
 - [Sharing from other apps](#sharing-from-other-apps)
 - [Offline and reconnecting](#offline-and-reconnecting)
@@ -504,15 +504,28 @@ too). With anything typed in the box, or while you're composing text with an inp
 and the numbers go to your message as usual. When several cards wait, the keys answer the oldest.
 
 After **Allow in this chat**, a line above the message box says what you allowed, such as
-**Allowed in this chat: “docker system df” and commands like it**. Hermes can't take that back
-before the chat starts over, so there's no Turn off: **✕** only hides the line. It's gone after the
-app quits, though Hermes may still allow those commands.
+**Allowed in this chat: “docker system df” and commands like it**. Click or tap it for **What
+You've Allowed**, which is also in the chat's **…** menu on iPhone, under **View › What You've
+Allowed…** on the Mac, and on the Bot's profile as **Allowed**. It lists:
+
+- **In this chat:** what you allowed for this chat. Hermes can't take one back before the chat
+  starts over, so there's no Turn off: a fresh chat begins with none. **✕** on the line only hides
+  it; **Show Above the Message Box** brings it back. The list is gone after the app quits, though
+  Hermes may still allow those commands until the chat starts over.
+- **Always allowed:** the Bot's Always-allow rules, which hold in every chat, room and routine, each
+  with what it covers. **Remove** asks first, then takes the rule out of the Bot's settings on the
+  gateway, so the Bot asks again. Removing never allows anything new. If the gateway can't show
+  them, they're in `command_allowlist` in the Bot's `config.yaml`.
+
+Answered cards don't stay in the chat: each turn's answers fold into one quiet line, such as
+**Allowed 2 commands · Denied 1**, which opens to show each command and what you chose.
 
 In a sandbox, a Bot can also ask to read or change a folder, or to reach a site. There **Allow
 once** lasts until the sandbox is switched off. To tell the Bot why you denied something, write to
 it in the chat: Hermes doesn't pass a reason on with a Deny.
 
-Room approvals look and work the same, with **Allow once** and **Deny**.
+Room approvals look and work the same, with **Allow once** and **Deny**, and fold the same way once
+answered, saying which Bot asked. A room has nothing wider to allow, so it has no What You've Allowed.
 
 When a Bot asks you a question with choices, the same kind of card shows the options; pick one
 or type your own answer. When it asks one thing with one answer, the card is lighter: tap a choice,
@@ -820,7 +833,7 @@ older one the app checks for news every few seconds while you have the room open
 A room's links, the files sent in it and the files its Bots name in their replies are in the
 Library. Rooms can't be exported: Hermes keeps a room as a log, not a chat it can render.
 
-## A Bot's profile: routines, skills, apps, vault and machine
+## A Bot's profile: routines, skills, apps, vault, allowed and machine
 
 Click the Bot's name at the top of the chat (⌘I) to open its profile beside the chat. On iPhone,
 tap the name, **…** › **View Profile**, or flick the chat to the left. The profile shows this
@@ -879,6 +892,8 @@ button (or Esc, or ⌘[) returns to the profile.
   [Apps](#apps) below.
 - **Vault** lists what the Bot can sign in with; see
   [Approvals and questions](#approvals-and-questions).
+- **Allowed** is what the Bot may do without asking: what you allowed in this chat, and its
+  Always-allow rules, each with **Remove**. See [Approvals and questions](#approvals-and-questions).
 - **Machine** shows the Bot's model and provider, and the gateway's address, Hermes version,
   connection status and who you're signed in as. On the Mac, when the official Hermes app is
   installed, a button opens it for advanced settings.

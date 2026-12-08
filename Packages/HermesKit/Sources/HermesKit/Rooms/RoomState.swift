@@ -48,6 +48,7 @@ public struct RoomState: Equatable, Sendable {
     private enum Entry: Equatable, Sendable {
         case event(RoomEvent)
         case notice(String, Date)
+        case answered(AnsweredApproval, Date)
     }
 
     init(members: [RoomMember]) {
@@ -96,6 +97,8 @@ public struct RoomState: Equatable, Sendable {
                 renamed.cursor = event.seq
             case .notice(let text, let date):
                 renamed.append(.notice(text), at: date)
+            case .answered(let answer, let date):
+                renamed.fold(answer, at: date)
             }
         }
         renamed.history = history
@@ -327,6 +330,21 @@ public struct RoomState: Equatable, Sendable {
         let date = Date.now
         append(.notice(text), at: date)
         history.append(.notice(text, date))
+    }
+
+    /// Adds an answer to the approvals line since your last message, as a chat does.
+    mutating func addAnswered(_ answer: AnsweredApproval) {
+        let date = Date.now
+        fold(answer, at: date)
+        history.append(.answered(answer, date))
+    }
+
+    private mutating func fold(_ answer: AnsweredApproval, at date: Date) {
+        if let index = items.approvalsLineInTurn, case .approvals(let answers) = items[index].content {
+            items[index].content = .approvals(answers + [answer])
+        } else {
+            append(.approvals([answer]), at: date)
+        }
     }
 
     mutating func replaceMembers(_ members: [RoomMember]) {

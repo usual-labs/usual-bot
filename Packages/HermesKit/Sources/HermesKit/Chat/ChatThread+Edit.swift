@@ -89,7 +89,7 @@ extension ChatThread {
             case .activity(let steps): cost.steps += steps.count
             // A message to another Bot was delivered, and stays.
             case .botAsk: cost.steps += 1
-            case .notice, .progress: break
+            case .notice, .progress, .approvals: break
             }
         }
         return cost
@@ -258,7 +258,7 @@ extension TranscriptItem {
         switch content {
         case .user, .assistant, .member, .background, .output, .result, .routine, .botMessage, .botAnswer, .pluginCard:
             true
-        case .activity, .notice, .progress, .botAsk: false
+        case .activity, .notice, .progress, .botAsk, .approvals: false
         }
     }
 }

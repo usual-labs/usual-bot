@@ -28,8 +28,13 @@ public final class ChatThread {
     public private(set) var approvals: [ApprovalPrompt] = []
     /// What you allowed with “Allow in this chat”, while this app runs. Hermes has no call to read
     /// or take such a grant back; it ends when the chat starts over or the gateway restarts, which
-    /// the app can't see, so this is what you chose, not what's in force. Not cached.
+    /// the app can't see, so this is what you chose, not what's in force. Not cached. Emptied when
+    /// the chat opens on another stored session, whose grants start from none.
     public private(set) var allowedInChat: [String] = []
+    /// ✕ on the line above the message box hid it. The list stays in What You've Allowed.
+    public private(set) var hidesAllowedLine = false
+    /// The stored session `allowedInChat` was chosen in.
+    private var allowedSession: String?
     /// Questions the agent asked through its clarify tool, waiting for your answers.
     public private(set) var questions: [ClarifyPrompt] = []
     /// Secrets and sudo passwords the gateway is waiting for. Never cached.
@@ -464,6 +469,12 @@ public final class ChatThread {
         }
         elsewhereTurnStart = nil
         elsewherePrompt = nil
+        // Another stored session (a fresh chat) starts with no grants. Not the live ID: the
+        // dashboard gives each attach a new one.
+        if let stored = opened.storedID {
+            if stored != allowedSession { allowedInChat = [] }
+            allowedSession = stored
+        }
         sessionID = opened.sessionID
         lastSessionID = opened.sessionID
         if let stored = opened.storedID { chatOpened?(stored) }
@@ -1041,18 +1052,24 @@ public final class ChatThread {
         // The demo has no gateway; its cards answer all the same.
         guard channel != nil || isDemo else { return nil }
         approvals.remove(at: index)
-        state.addNotice(Self.notice(for: choice, command: approval.shortCommand))
+        state.addAnswered(AnsweredApproval(command: approval.shortCommand, choice: choice))
         if choice == .session, !allowedInChat.contains(approval.shortCommand) {
             allowedInChat.append(approval.shortCommand)
+            hidesAllowedLine = false
         }
         guard let channel else { return Task { .done } }
         let result: JSONValue = ["choice": .string(choice.rawValue)]
         return Task { await channel.respondConfirmed(to: approval.id, result: result) }
     }
 
-    /// Hides the “Allowed in this chat” line. What Hermes allowed stays allowed.
+    /// Hides the “Allowed in this chat” line. What Hermes allowed stays allowed, and listed.
     public func hideAllowedInChat() {
-        allowedInChat = []
+        hidesAllowedLine = true
+    }
+
+    /// Brings the line back after ✕.
+    public func showAllowedLine() {
+        hidesAllowedLine = false
     }
 
     /// Answers the agent's questions. `picked` maps each question ID to the chosen or typed answers.
@@ -1102,15 +1119,6 @@ public final class ChatThread {
         questions.remove(at: index)
         state.addNotice(String(localized: "You skipped the question"))
         Task { await channel.respond(to: prompt.id, result: ["outcome": "cancelled"]) }
-    }
-
-    static func notice(for choice: ApprovalPrompt.Choice, command: String) -> String {
-        switch choice {
-        case .once: return String(localized: "You allowed “\(command)” once")
-        case .session: return String(localized: "You allowed “\(command)” and commands like it in this chat")
-        case .always: return String(localized: "You allowed “\(command)” and commands like it from now on")
-        case .deny: return String(localized: "You denied “\(command)”")
-        }
     }
 
     /// A chat marked unread stays so while on screen; opening it again (`opened()`) reads it.

@@ -488,6 +488,8 @@ struct ItemView: View, Equatable {
             VStack(alignment: .leading, spacing: 12) { ProgressLines(todos: todos, helpers: helpers) }
         case .notice(let text):
             NoticeLine(text: text)
+        case .approvals(let answers):
+            AnsweredApprovalsLine(answers: answers)
         case .result(let title, let detail):
             ResultLine(title: title, detail: detail)
         case .routine(let name, let output):

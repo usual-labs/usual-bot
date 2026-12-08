@@ -110,7 +110,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     return ProfilePanel(
                         contact: contact, routines: model.routines(for: contact), skills: model.skills(for: contact),
                         apps: model.apps(for: contact), connectors: model.connectors(for: contact),
-                        vault: model.vault(for: contact), gateway: gateway,
+                        vault: model.vault(for: contact), allowed: model.allowed(for: contact), gateway: gateway,
                         link: model.link,
                         gatewayDetails: model.gatewayDetails, loadGatewayDetails: { await model.loadGatewayDetails() },
                         thread: model.thread(for: contact), close: close)
@@ -149,6 +149,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             .environment(\.transcriber, model.transcriber)
             .environment(\.speaker, model.speaker)
             .environment(\.screens, model)
+            .environment(\.allowRules, AllowRules { model.allowed(for: $0) })
             .environment(\.drafts, model.drafts)
             .environment(\.gatewayOnline, model.isOnline)
             .environment(\.pushSettings, model.push)

@@ -428,8 +428,9 @@ public final class RoomThread {
             guard channel != nil else { return }
         #endif
         approvals.removeAll { $0.id == approval.id }
-        let command = approval.prompt.shortCommand
-        state.addNotice(ChatThread.notice(for: choice, command: command))
+        state.addAnswered(
+            AnsweredApproval(
+                command: approval.prompt.shortCommand, choice: choice, asker: state.name(approval.memberID)))
         guard let channel else { return }
         Task {
             do {

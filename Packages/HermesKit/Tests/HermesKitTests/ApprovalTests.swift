@@ -47,13 +47,16 @@ struct ApprovalTests {
         #expect(approval.kind == .command)
     }
 
-    @Test func allowingInThisChatIsShownUntilHidden() async throws {
+    @Test func allowingInThisChatIsShownUntilHiddenAndStaysListed() async throws {
         let (thread, _) = try await openThread(waiting: request(command))
         let approval = try #require(thread.approvals.first)
         thread.answer(approval, with: .session)
         #expect(thread.allowedInChat == ["git push -u origin main"])
+        #expect(!thread.hidesAllowedLine)
         thread.hideAllowedInChat()
-        #expect(thread.allowedInChat.isEmpty)
+        #expect(thread.hidesAllowedLine)
+        // Hiding the line doesn't take it off the list of what you allowed.
+        #expect(thread.allowedInChat == ["git push -u origin main"])
     }
 
     @Test func allowingOnceShowsNoLine() async throws {

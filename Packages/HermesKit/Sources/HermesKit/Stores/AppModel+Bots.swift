@@ -270,6 +270,7 @@ extension AppModel {
         vaultLists[id] = nil
         appLists[id] = nil
         connectorLists[id] = nil
+        allowLists[id] = nil
         // Its computer belongs to the old profile; closing it hands control back if you had it.
         screens.removeValue(forKey: id)?.disconnect()
         browsers.removeValue(forKey: id)?.disconnect()

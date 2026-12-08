@@ -21,6 +21,7 @@ struct ProfileRows<Destination: View>: View {
     let skills: SkillList
     let apps: MCPServerList
     let vault: VaultList
+    let allowed: AlwaysAllowList
     /// The Mac opens a page in the panel.
     var open: (ProfilePanel.Tab) -> Void = { _ in }
     /// iPhone pushes the page.
@@ -84,6 +85,7 @@ struct ProfileRows<Destination: View>: View {
             case .skills: ("book.closed.fill", .blue)
             case .apps: ("square.grid.2x2.fill", .green)
             case .vault: ("key.fill", .gray)
+            case .allowed: ("checkmark.shield.fill", .indigo)
             case .machine: ("server.rack", .teal)
             }
         }
@@ -95,6 +97,7 @@ struct ProfileRows<Destination: View>: View {
         case .skills: "book.closed"
         case .apps: "square.grid.2x2"
         case .vault: "key"
+        case .allowed: "checkmark.shield"
         // An outline like the others: the computer symbols draw a filled screen.
         case .machine: "server.rack"
         }
@@ -115,6 +118,10 @@ struct ProfileRows<Destination: View>: View {
         case .vault:
             guard vault.phase == .ready else { return nil }
             return Self.count(vault.items.count)
+        case .allowed:
+            // Always-allow rules: what holds beyond this chat.
+            guard allowed.phase == .ready else { return nil }
+            return Self.count(allowed.rules.count)
         case .machine:
             // What it's doing is already under its name.
             return nil

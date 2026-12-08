@@ -60,10 +60,12 @@
     Hermes adds a real "needs a person" signal, the chat's computer card should use it in place of
     reading the reply (`ComputerAsk`).
 
-  - **Approvals, what's left:** taking back “Allow in this chat” and listing Always-allow rules
-    need Hermes calls that don't exist yet. Rooms could offer Allow in this chat and Always allow
-    for local members on the dashboard (`GroupsApproveParams` takes them) once a peer member's
-    prompt is seen to list only once and deny. `approval.received`, `approval.pending` and
+  - **Approvals, what's left:** taking back “Allow in this chat”, and listing what Hermes holds for
+    it rather than what this app run chose, need Hermes calls that don't exist yet. Always-allow
+    rules go through `/api/config` today; an advertised read and remove would be safer. Rooms
+    could offer Allow in this chat and Always allow for local members on the dashboard
+    (`GroupsApproveParams` takes them) once a peer member's prompt is seen to list only once and
+    deny. `approval.received`, `approval.pending` and
     `approval.cancelled` (timeout clock, replay, dropped by Stop) are unused.
 
   - **Rooms, what's left:** the demo can't show a paused discussion (no gateway to pause one), so
