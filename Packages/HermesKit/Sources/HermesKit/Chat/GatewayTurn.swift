@@ -38,6 +38,7 @@ enum GatewayTurn {
     /// wrote can disappear.
     static func content(text: String, kind: String?, title: String?) -> TranscriptItem.Content? {
         if kind == hiddenKind { return nil }
+        if kind == PluginCard.displayKind { return PluginCard.content(line: text, title: title) }
         let body = withoutFooter(text)
         if kind == "process_complete" || body.hasPrefix(processPrefix) {
             // The report keeps its first line: how the process ended and its exit code (`ProcessReport`).
@@ -108,6 +109,7 @@ enum GatewayTurn {
         if let (bot, _) = botMessage(text) { return String(localized: "Message from \(bot)") }
         if text.hasPrefix(goalPrefix) { return goalStep }
         if text.hasPrefix(steerPrefix) { return steerPreview }
+        if let plugin = PluginCard.plugin(inLine: text) { return PluginCard.preview(plugin: plugin) }
         return nil
     }
 

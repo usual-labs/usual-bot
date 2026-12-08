@@ -864,13 +864,7 @@ public final class ChatThread {
         }
     }
 
-    private static func role(of item: TranscriptItem) -> String? {
-        switch item.content {
-        case .user: "user"
-        case .assistant: "assistant"
-        default: nil
-        }
-    }
+    private static func role(of item: TranscriptItem) -> String? { item.reactionRole }
 
     /// Attachments go out only between turns, one message at a time.
     /// Not while messages written offline wait: files would go ahead of them.

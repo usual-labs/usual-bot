@@ -81,7 +81,7 @@ extension ChatThread {
             case .user:
                 cost.messages += 1
                 cost.reachesBack = true
-            case .result, .routine, .botMessage, .botAnswer:
+            case .result, .routine, .botMessage, .botAnswer, .pluginCard:
                 cost.messages += 1
                 cost.fromHermes += 1
                 cost.reachesBack = true
@@ -256,7 +256,8 @@ extension TranscriptItem {
     /// Something said, rather than a step, a notice or a list.
     fileprivate var isMessage: Bool {
         switch content {
-        case .user, .assistant, .member, .background, .output, .result, .routine, .botMessage, .botAnswer: true
+        case .user, .assistant, .member, .background, .output, .result, .routine, .botMessage, .botAnswer, .pluginCard:
+            true
         case .activity, .notice, .progress, .botAsk: false
         }
     }

@@ -31,6 +31,8 @@ public struct TranscriptItem: Identifiable, Equatable, Sendable, Codable {
         /// A finished turn's to-do list and the helpers it used. They stay where they were shown
         /// while it ran, so the end of a turn doesn't pull the conversation down.
         case progress(todos: [LiveActivity.Todo], helpers: [LiveActivity.Helper])
+        /// A card a plugin posted (`PluginCard`): nobody's message, and no turn of the Bot's.
+        case pluginCard(PluginCard)
     }
 
     public let id: Int
@@ -63,6 +65,17 @@ public struct TranscriptItem: Identifiable, Equatable, Sendable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey { case id, content, rowID, reactions, date }
+}
+
+extension TranscriptItem {
+    /// The role of the store row a reaction on this item addresses; `nil` for what can't take one.
+    var reactionRole: String? {
+        switch content {
+        case .user: "user"
+        case .assistant: "assistant"
+        default: nil
+        }
+    }
 }
 
 /// An emoji on a message. Hermes keeps one per author (you, or the agent) and shows them on every
@@ -462,6 +475,11 @@ public struct ThreadState: Equatable, Sendable, Codable {
             show(payload)
         case "notification.clear":
             clearNotice(payload)
+        case "plugin.card":
+            // Never a turn: Hermes writes it between them, so it changes nothing about the running one.
+            if let card = PluginCard(event: payload) { append(.pluginCard(card)) }
+        case "message.reaction":
+            receiveReaction(payload)
         default:
             if event.type == "status.update", LiveActivity.isFallback(payload),
                 let text = payload["text"]?.stringValue?.nonBlank
@@ -593,6 +611,23 @@ public struct ThreadState: Equatable, Sendable, Codable {
         guard let index = items.firstIndex(where: { $0.id == itemID }) else { return }
         items[index].reactions = reactions
         if let rowID { items[index].rowID = rowID }
+    }
+
+    /// The Bot reacted (`message.reaction`), or took its reaction back: the event carries the
+    /// message's whole list. A message that arrived live has no row yet, and the Bot reacts to the
+    /// newest message of a kind unless told otherwise, so that one takes the row, as in the
+    /// official app. Anything else waits for the chat's next load.
+    private mutating func receiveReaction(_ payload: JSONValue) {
+        guard let rowID = payload["row_id"]?.intValue else { return }
+        let reactions = Reaction.list(payload["reactions"])
+        if let index = items.firstIndex(where: { $0.rowID == rowID }) {
+            items[index].reactions = reactions
+            return
+        }
+        let role = payload["role"]?.stringValue == "assistant" ? "assistant" : "user"
+        guard let index = items.lastIndex(where: { $0.reactionRole == role }), items[index].rowID == nil else { return }
+        items[index].reactions = reactions
+        items[index].rowID = rowID
     }
 
     // MARK: - Tool steps

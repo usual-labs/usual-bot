@@ -42,6 +42,10 @@ public struct SidebarSummary: Equatable, Sendable {
             case .user(let text), .assistant(let text):
                 line = item.date.map { Line(text: RoomThread.readable(text), date: $0) }
                 return
+            case .pluginCard(let card):
+                // As the gateway's preview of the chat says it.
+                line = item.date.map { Line(text: PluginCard.preview(plugin: card.plugin), date: $0) }
+                return
             default: continue
             }
         }

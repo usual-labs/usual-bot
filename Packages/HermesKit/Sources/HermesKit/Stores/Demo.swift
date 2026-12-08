@@ -187,6 +187,15 @@
                 (0.1, "thinking.delta", ["text": "٩(๑❛ᴗ❛๑)۶ formulating..."]),
             ]
             // The first words wait a moment, so the last mood shows.
+            // The Bot reacts to a message you just sent, as `react_to_message` does. It has no row yet,
+            // so the event's row is new each time. A goal's next step has no message to react to.
+            if case .user = state.items.last?.content {
+                let reaction: JSONValue = [
+                    "row_id": .number(Double(900_000 + state.items.count)), "role": "user",
+                    "reactions": [["emoji": "👀", "author": "agent"]],
+                ]
+                script.insert((0.2, "message.reaction", reaction), at: 1)
+            }
             script += chunks.enumerated().map { ($0 == 0 ? 1.2 : 0.35, "message.delta", ["text": .string($1)]) }
             script.append((0.3, "message.complete", [:]))
             Task {
@@ -815,6 +824,12 @@
                         Started: the nightly job is in `jobs/index-docs.ts`, and the fallback has a test. The \
                         search index migration needs a database migration on staging, which I've asked for.
                         """),
+                // A card a plugin posted, as Hermes stores it: the line is for the model, the words for people.
+                HistoryMessage(
+                    role: "user", text: "[pr-watch posted a card 3f9a2c41d07be85e]", displayKind: "plugin_card",
+                    displayText:
+                        "Pull request #214 is open: lint, unit tests and typecheck passed. Two browser tests are still running."
+                ),
                 HistoryMessage(
                     role: "user",
                     text: "Add the search index migration and run it on staging.\n\n@file:\(DemoDocuments.specPath)"),

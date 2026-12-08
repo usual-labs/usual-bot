@@ -88,7 +88,7 @@ extension TranscriptItem {
     /// Something said: yours, an agent's or a room member's. A day starts at one of these.
     fileprivate var isMessage: Bool {
         switch content {
-        case .user, .assistant, .member, .routine, .botMessage, .background: true
+        case .user, .assistant, .member, .routine, .botMessage, .background, .pluginCard: true
         default: false
         }
     }

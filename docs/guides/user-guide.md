@@ -324,6 +324,15 @@ sending also puts the keyboard away; tap the message box to write again.
   message, drag across its text on the Mac, across paragraphs, headings and list items alike; on
   iPhone, long-press it, choose **Select Text**, and select what you want in the sheet that opens.
   With VoiceOver, each message starts with who wrote it, and these are in its actions.
+  A Bot can react too, when it's allowed to (the official app's Appearance settings). Its reaction
+  shows as soon as it's made, beside yours under the message; yours is outlined. Hovering it on the
+  Mac says whose it is, and VoiceOver reads "Atlas reacted 👍" or "You reacted 👍". A reaction
+  never sends a notification.
+- **Cards from plugins.** On Hermes 0.23.6 or later, a plugin on your gateway can post a card into
+  a chat, such as a pull request's checks finishing. It shows as a quiet card with the plugin's
+  name over its words, and nothing on it does anything: it's a note, and the Bot doesn't reply to
+  it. A card doesn't notify you or mark the chat unread. In the official app a plugin can draw its
+  own card; here you see its words. Rooms have no cards or reactions.
 - **Read aloud.** A Bot's message has **Read Aloud** in the same places: **…** beside it or a
   right-click on the Mac, a long-press on iPhone, and its VoiceOver actions. The app reads the
   words and leaves out code blocks, Markdown marks, file lines and the folders in a file path; a

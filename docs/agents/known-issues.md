@@ -173,6 +173,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   --run-delivery` (or `--fan-out`) whose last `{` line is JSON. If Hermes changes any of it, those
   turns fall back to how other notices look: nothing breaks, the fold and the push skip just stop.
   The app and the plugin (`turns.bot_sender`) each parse it; change both.
+- **A Bot's live reaction to a message sent this session lands on the newest of its kind.** The
+  Bot's `react_to_message` defaults to the newest `user` row, and a plugin's card, a routine's
+  result or another Bot's message is one too. If one of those came after your message, the
+  reaction shows on your message until the chat loads again (the official app guesses the same
+  way). The model's line on a card, `[<plugin id> posted a card <ref>]`, also stands for its
+  sidebar preview: if Hermes rewords it, the preview shows the line as it is.
 - **A long Bot answer can arrive empty** (Hermes 0.23.x, NousResearch/hermes-agent#152075 and
   #156513, fixes open). Hermes keeps a process's last 2000 characters and cuts back to a newline,
   and the runner prints the reply as one line, so nothing is left. The asking Bot's chat says the

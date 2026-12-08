@@ -353,7 +353,7 @@ extension TranscriptItem {
     /// A message someone else wrote, which the pill over a chat counts while you read further up.
     var isFromOthers: Bool {
         switch content {
-        case .assistant, .member, .routine, .botMessage: true
+        case .assistant, .member, .routine, .botMessage, .pluginCard: true
         default: false
         }
     }
@@ -498,6 +498,8 @@ struct ItemView: View, Equatable {
             BotAskLine(ask: ask, waiting: waitingAsks.contains(ask.id))
         case .botAnswer(let answers):
             BotAnswerLine(answers: answers)
+        case .pluginCard(let card):
+            PluginCardLine(card: card)
         case .output(let text):
             MessageRow(item: item, text: text, author: agentName, agentName: agentName, isMine: false) {
                 CommandOutput(text: text)

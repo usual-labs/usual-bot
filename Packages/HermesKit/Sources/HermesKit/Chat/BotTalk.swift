@@ -193,6 +193,8 @@ extension TranscriptItem {
     public var startsTurn: Bool {
         switch content {
         case .user, .botMessage, .botAnswer, .result, .routine, .background: true
+        // Not a turn, but Hermes writes it between turns, so it isn't part of the one before.
+        case .pluginCard: true
         // A goal's own turn; other notices belong to the turn they're in.
         case .notice(let text): text == GatewayTurn.goalStep
         default: false

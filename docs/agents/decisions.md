@@ -71,6 +71,21 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   no call that cuts a room's transcript.
 - **Reactions are display-only in Hermes.** The agent's model never sees them, and rooms have no
   reaction call.
+- **A Bot's reaction paints live from `message.reaction`** (already in Hermes 0.22.7's contract;
+  the Bot reacts with `react_to_message`, which the official app's Appearance switch turns on). The
+  event carries the row's whole list, so it replaces what the message shows. A message sent since
+  the chat opened has no row, so the newest message of the event's `role` without one takes the
+  row, as the official app does; anything else waits for the next load. A reaction never
+  notifies and never counts as unread: it isn't news.
+- **A plugin's card (`plugin.card`, Hermes 0.23.6) shows its words, as a quiet card named for the
+  plugin.** Hermes's card has `text` and an optional directive, a component the plugin's own half
+  of the official app draws; the app has no plugin halves, so it shows the words, which is the
+  card's fallback everywhere. The contract gives a card no buttons, so there are none, and the
+  words are plain text, not Markdown. Hermes stores it as a `user` row of kind `plugin_card` whose
+  text is the model's line (`[<plugin id> posted a card <ref>]`), read for the plugin's name and the
+  sidebar's preview; without that kind it would read as a message of yours. A card is a note, not
+  news: no notification, no unread, and it ends another Bot's folded exchange rather than joining
+  it. Rooms have neither cards nor reactions: both belong to one Bot's session.
 - **Send while a reply runs still steers; Queue is the second button.** The official app follows
   Hermes's `display.busy_input_mode`, whose default is `interrupt` (the terminal's is `queue`).
   Following either would change what Send has always done here without anyone asking, and
@@ -1690,6 +1705,13 @@ read at Hermes `2bd378ed1b`.
   run when written, not even in the demo; `TurnFailureTests` were written but not run. Unchecked: a
   real provider failure, a gateway restarted mid-turn, the Webapp's settings routes opening from the
   card, and a room's `turn.failed` with `reason_code`.
+
+- Plugin cards and a Bot's live reaction were written from Hermes `main` past v0.23.6
+  (`gateway/plugin_cards.py`, `gateway/session_completion_notes.py`,
+  `tools/react_to_message_tool.py`, the contract) without building or running anything;
+  `PluginCardTests` were written but not run. Unchecked: a real plugin's card on the Webapp, and
+  whether the Webapp sends `message.reaction` at all (`desktop_ui.emit` needs an emitter, which the
+  official app's gateway installs).
 
 - A bad network ran against fakes (a scripted gateway on the recorded chat turn) and in the demo
   (`--demo-link-down`, `--demo-no-network`). `session.events.since`, `omit_messages` and the ping
