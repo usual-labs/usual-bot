@@ -6,10 +6,12 @@ import Foundation
 /// Hermes has no event for this. Its Bot Screen guide says a Bot that reaches such a step "says
 /// so in its reply and ends its turn", and nothing on the gateway waits. So this is read from the
 /// chat: the newest turn has ended, used the screen (`computer_use` or a browser tool), and its
-/// reply has a sentence about one of those steps. English only; a miss shows no card, and a wrong
-/// card has Skip.
+/// reply has a sentence about one of those steps that asks you for it. English only; a miss shows
+/// no card, and a wrong card has Skip.
 public struct ComputerAsk: Equatable, Sendable {
-    /// Stable for one reply while the app runs, so a skipped card stays skipped.
+    /// Stable for one reply while the app runs, so a skipped card stays skipped. Made from the words
+    /// alone: a reply's date and row change when the chat attaches again (a live reply is dated when
+    /// it arrived, then by the gateway).
     public let id: String
     /// The reply's sentence that asks, in the Bot's words.
     public let why: String
@@ -21,15 +23,19 @@ public struct ComputerAsk: Equatable, Sendable {
         guard let reply = items.lastIndex(where: { !$0.isProgress }), case .assistant(let text) = items[reply].content
         else { return nil }
         var usedScreen = false
+        var prompt = ""
         for item in items[..<reply].reversed() {
             if case .activity(let steps) = item.content {
                 if steps.contains(where: { Self.usesScreen($0.name) }) { usedScreen = true }
                 continue
             }
-            if item.startsAskTurn { break }
+            if item.startsAskTurn {
+                if case .user(let text) = item.content { prompt = text }
+                break
+            }
         }
         guard usedScreen, let why = Self.sentence(in: AgentAlert.plain(text)) else { return nil }
-        id = "\(items[reply].date?.timeIntervalSince1970 ?? 0) \(why)"
+        id = "\(prompt)\n\(why)"
         self.why = why
     }
 
@@ -37,20 +43,32 @@ public struct ComputerAsk: Equatable, Sendable {
         tool == "computer_use" || tool.hasPrefix("browser")
     }
 
-    /// Words a Bot uses when a person has to act on its screen.
-    private static let cues = [
-        "log in", "login", "log into", "sign in", "sign-in", "signin", "2fa", "two-factor", "two factor",
-        "verification code", "one-time code", "captcha", "payment", "take over", "hand back", "hand it back",
-    ]
+    /// Words, whole, for a step a person has to do on the Bot's screen.
+    private static let cues =
+        #"\b(log ?in(to)?|sign[ -]?in|2fa|two[ -]factor|verification code|one-time code|captcha|payment|"#
+        + #"checkout|take over|hand (it )?back)\b"#
 
-    /// The first sentence of `text` with one of the cues, shortened to fit a card.
+    /// And that the sentence asks you for it, rather than reports it: a question, "please", "you
+    /// need/to/can…", or a sentence that starts by telling you to.
+    private static let asking =
+        #"\?|\bplease\b|\b(can|could|would|will) you\b|\byou(['’]ll| will)? (need|have) to\b|\byou must\b"#
+        + #"|\b(wants|needs|need|for) you( to)?\b|\byour turn\b|^(take over|sign in|log in|enter|complete|"#
+        + #"solve|approve|confirm)\b"#
+
+    /// Whether `sentence` asks you to do one of those steps.
+    static func asks(_ sentence: String) -> Bool {
+        sentence.range(of: cues, options: [.regularExpression, .caseInsensitive]) != nil
+            && sentence.range(of: asking, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// The first sentence of `text` that asks for one of those steps, shortened to fit a card.
     static func sentence(in text: String) -> String? {
         var found: String?
         text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { sentence, _, _, stop in
             guard let sentence else { return }
-            let lowered = sentence.lowercased()
-            if Self.cues.contains(where: { lowered.contains($0) }) {
-                found = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+            if Self.asks(trimmed) {
+                found = trimmed
                 stop = true
             }
         }

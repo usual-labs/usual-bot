@@ -8,6 +8,8 @@ struct ScreenStill: View {
     var height: CGFloat = 160
 
     @Environment(\.motionPaused) private var outOfSight
+    /// Counted among the screen's stills in sight (`BotScreen.stillShown`).
+    @State private var isCounted = false
 
     var body: some View {
         ZStack {
@@ -32,13 +34,18 @@ struct ScreenStill: View {
         .zoomedFrame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         // Nothing to keep fresh in a window nobody can see.
-        .task(id: outOfSight) {
-            guard !outOfSight else { return }
-            await screen.keepStillFresh()
-        }
+        .onAppear { count(!outOfSight) }
+        .onDisappear { count(false) }
+        .onChange(of: outOfSight) { _, hidden in count(!hidden) }
         .accessibilityElement()
         .accessibilityLabel(Text("Screen"))
         .accessibilityValue(Text(note ?? String(localized: "Picture of the screen")))
+    }
+
+    private func count(_ shown: Bool) {
+        guard shown != isCounted else { return }
+        isCounted = shown
+        screen.stillShown(shown)
     }
 
     /// The live picture is open, or Hermes sent no new still, so this one is older than it looks.

@@ -27,6 +27,9 @@ public struct AgentAlert: Equatable, Sendable {
 
     /// Whether "Only When It Needs Me" lets it through.
     public var needsYou: Bool { kind == .needsYou || urgent }
+    /// A reply that asks you to the Bot's computer (`ComputerAsk`). The gateway pushes it as an
+    /// ordinary message, which a chat set to notify only when it needs you holds back.
+    public var isComputerAsk = false
 
     /// Markdown's words on one line, as a notification shows them: no heading, list, quote, table
     /// or code fence marks, bold and code as plain words, links by their text, and no widget lines
@@ -67,7 +70,12 @@ public struct AgentAlert: Equatable, Sendable {
 extension ChatThread {
     func announce(_ reply: TranscriptItem) {
         guard case .assistant(let text) = reply.content else { return }
-        alert?(AgentAlert(id: UUID().uuidString, kind: .message, subtitle: nil, preview: AgentAlert.plain(text)))
+        // The turn's end already updated `sidebar`: a reply asking you to the Bot's computer needs you.
+        let asks = sidebar.computerAsk != nil
+        alert?(
+            AgentAlert(
+                id: UUID().uuidString, kind: asks ? .needsYou : .message, subtitle: nil,
+                preview: AgentAlert.plain(text), isComputerAsk: asks))
     }
 
     /// Alerts about the newest reply in `history`, which came in while the app wasn't connected.

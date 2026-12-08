@@ -397,9 +397,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 ## Bot computer
 
 - **The "needs you at its computer" card is a guess from the reply's words** (`ComputerAsk`). English
-  cues only; a Bot that asks in other words or another language shows no card, and a reply that
-  mentions a sign-in it already did can show one (Skip puts it away). A skipped card comes back
-  after a relaunch: the skip isn't saved. Not yet seen against a real Bot Screen; built from Hermes's
+  only, whole words, and the sentence must ask you; a Bot that asks in other words or another
+  language shows no card, and an odd report can still show one (Skip puts it away). A skipped card
+  comes back after a relaunch: the skip isn't saved. Push notifications for it reach the device
+  only as the reply, under that chat's level. Not yet seen against a real Bot Screen; built from Hermes's
   source and docs.
 
 ## Bot browser

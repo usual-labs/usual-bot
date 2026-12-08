@@ -30,6 +30,29 @@ struct ComputerAskTests {
         #expect(ComputerAsk(state(["computer_use"], reply: ask, running: true)) == nil)
     }
 
+    @Test func wordsInsideOtherWordsAndReportsAreNoAsk() {
+        for reply in [
+            "I finished designing the header.", "I'm assigning the tasks now.", "Pushed e2fa31c to the branch.",
+            "Your login worked.", "The payment is due on Friday.", "I used your login to finish the checkout.",
+            "You're signed in now, and the order is placed.",
+        ] {
+            #expect(ComputerAsk.sentence(in: reply) == nil, "\(reply)")
+        }
+        #expect(ComputerAsk.sentence(in: "Could you confirm the payment on my screen?") != nil)
+        #expect(ComputerAsk.sentence(in: "Please log in, then I'll carry on.") != nil)
+    }
+
+    @Test func skippingHoldsWhenTheReplyIsReloadedWithAnotherDate() {
+        let live = state(["computer_use"], reply: ask)
+        let reloaded = ThreadState(
+            history: [
+                HistoryMessage(role: "user", text: "Book it", timestamp: 1000),
+                HistoryMessage(role: "tool", name: "computer_use", context: "x"),
+                HistoryMessage(role: "assistant", text: ask, timestamp: 2000),
+            ], running: false)
+        #expect(ComputerAsk(live)?.id == ComputerAsk(reloaded)?.id)
+    }
+
     @Test func anEarlierTurnsScreenDoesntCount() {
         let state = ThreadState(
             history: [
@@ -54,11 +77,13 @@ struct ComputerAskTests {
         #expect(thread.activity == .idle)
     }
 
-    @Test func theDemoTutorAsksForItsComputer() throws {
+    @Test func theHomeDemosErrandsAsksForItsComputer() throws {
         let model = AppModel.demo()
-        let tutor = try #require(model.sidebarContacts.first { $0.id == "tutor" })
-        #expect(model.thread(for: tutor).computerAsk?.why.contains("sign in") == true)
-        #expect(model.screen(for: tutor).still != nil)
+        model.showHomeDemo(now: .now)
+        let errands = try #require(model.sidebarContacts.first { $0.id == "errands" })
+        #expect(errands.activity == .needsYou)
+        #expect(model.thread(for: errands).computerAsk?.why == DemoHome.errandsAsk)
+        #expect(model.screen(for: errands).still != nil)
     }
 
     @Test func aStillIsReadFromItsDataURL() throws {

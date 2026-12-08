@@ -1304,19 +1304,24 @@ read at Hermes `2bd378ed1b`.
   set only by the client that takes over. Its Bot Screen guide says a Bot at a sign-in, code,
   CAPTCHA or payment says so in its reply and ends its turn, and nothing waits. So `ComputerAsk`
   takes a finished newest turn that used the screen (`computer_use` or a `browser*` tool) and has
-  an English sentence about such a step, and the chat shows a card over the message box (the
-  developer can drop it if the guess misleads). Skip only puts it away; I'm Done hands back if you
-  hold control, then sends a plain "carry on" message, which is what the guide tells you to do.
+  an English sentence naming such a step in whole words and asking you for it (a question,
+  "please", "wants you to"…), and the chat shows a card over the message box (the developer can
+  drop it if the guess misleads). Skip only puts it away; Tell <Bot> to Carry On hands back if you
+  hold control, then sends a plain "carry on" message, which is what the guide tells you to do. The
+  button says it sends, since that starts a paid reply.
 - **The card and the still need `display.thumbnail`** and a screen that's on (`offersHandoff`). A
   gateway answering -32601 shows neither; the Computer button stays as it was. `refresh()` doesn't
   ask for a still, so opening a chat costs no extra call: the Machine page and a new ask do.
-- **A still, not a stream:** one `display.thumbnail` every 15 s while the Machine page or card is in
-  sight. Hermes's own app reads one per state change; ours has no screen events for Bots whose
-  chat isn't open, so it reads on a timer instead.
+- **A still, not a stream:** one `display.thumbnail` every 15 s while any still of that Bot is in
+  sight, shared by the card and the Machine page (`BotScreen.stillShown`). While the live picture
+  is open its newest frame is the still, and nothing is read. Hermes's own app reads one per state
+  change; ours has no screen events for Bots whose chat isn't open, so it reads on a timer instead.
 - **Where it shows:** the Bot's chat on Mac and iPhone, its Machine page, and Waiting on you (whose
   row opens the chat). Not in rooms (no Computer button there), not in the ⌥Space panel's answer
-  (its Waiting row opens the chat), and no notification of its own: the reply's notification already
-  carries the Bot's words.
+  (its Waiting row opens the chat). The reply's local notification is raised as "needs you", so a
+  chat set to notify only when it needs you still tells you, and a snoozed one comes back. Push
+  can't follow from the app: the gateway pushes the reply as a message, which that level holds
+  back, so with push on the app posts this one alert itself.
 
 ## A Bot's terminal
 

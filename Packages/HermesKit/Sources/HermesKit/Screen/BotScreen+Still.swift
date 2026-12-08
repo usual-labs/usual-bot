@@ -32,13 +32,38 @@ extension BotScreen {
         if offersStill == nil, hasScreen { await refreshStill() }
     }
 
-    /// Keeps the still fresh while something shows it: now, then every 15 seconds while the screen
-    /// is on. Ends when the task calling it is cancelled. A screen that's off answers with no
-    /// picture, which still says the gateway has stills.
-    public func keepStillFresh() async {
+    /// A still came into sight (`true`) or went (`false`). While any is in sight, one loop keeps
+    /// them all fresh, so the card and the Machine page don't each ask.
+    public func stillShown(_ shown: Bool) {
+        stillViewers = max(0, stillViewers + (shown ? 1 : -1))
+    }
+
+    func stillViewersChanged() {
+        if stillViewers == 0 {
+            stillLoop?.cancel()
+            stillLoop = nil
+        } else if stillLoop == nil {
+            stillLoopID += 1
+            let id = stillLoopID
+            stillLoop = Task {
+                await keepStillFresh()
+                if stillLoopID == id { stillLoop = nil }
+            }
+        }
+    }
+
+    /// Keeps the still fresh: now, then every 15 seconds while the screen is on. Ends when its task
+    /// is cancelled. A screen that's off answers with no picture, which still says the gateway has
+    /// stills. While the live picture is open, its newest frame is the still, at no cost.
+    func keepStillFresh() async {
         while !Task.isCancelled, offersStill != false {
             if status == nil { await refresh() }
-            if hasScreen, status?.running == true || offersStill == nil { await refreshStill() }
+            if connection == .live, let frame {
+                still = frame
+                stillDate = .now
+            } else if hasScreen, status?.running == true || offersStill == nil {
+                await refreshStill()
+            }
             // sleep-ok: a still, not the live picture; Hermes's own app reads one per change.
             try? await Task.sleep(for: .seconds(Self.stillInterval))
         }

@@ -94,6 +94,12 @@ public final class BotScreen {
     /// Hears `offersHandoff` change, so the Bot's chat knows whether it can ask you to its computer.
     @ObservationIgnored var handoffChanged: ((Bool) -> Void)?
     @ObservationIgnored private var lastHandoff = false
+    /// The stills on screen now; one loop keeps them fresh for all (`BotScreen+Still.swift`).
+    @ObservationIgnored var stillViewers = 0 {
+        didSet { stillViewersChanged() }
+    }
+    @ObservationIgnored var stillLoop: Task<Void, Never>?
+    @ObservationIgnored var stillLoopID = 0
 
     @ObservationIgnored let channel: @MainActor () -> JSONRPCChannel?
     @ObservationIgnored private let gateway: @MainActor () -> GatewayAddress?

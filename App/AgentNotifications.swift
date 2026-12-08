@@ -127,7 +127,8 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         // Another chat speaks up even while you're in the app; the one on screen never raises an alert.
         // A chat's level and mute (`ChatAlerts`) hold here too: with an older plugin they're this
         // device's alone, and its own alerts are where they work.
-        guard Self.isWanted(alert.kind), !Self.pushCovers(alert, model), model?.activeGateway?.notifies != false,
+        guard Self.isWanted(alert.kind), !Self.pushCovers(alert, model, chat: contact.id),
+            model?.activeGateway?.notifies != false,
             model?.push.allows(contact.id, needsYou: alert.needsYou) != false
         else { return }
         let gateway = model?.activeGateway?.id
@@ -135,8 +136,12 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// The gateway pushes messages and requests to this device, so an alert here would say it twice.
-    private static func pushCovers(_ alert: AgentAlert, _ model: AppModel?) -> Bool {
-        [.message, .needsYou].contains(alert.kind) && model?.push.isActive == true
+    /// Except a reply asking you to the Bot's computer in a chat set to notify only when it needs
+    /// you: the gateway pushes it as a message, which that level holds back.
+    private static func pushCovers(_ alert: AgentAlert, _ model: AppModel?, chat: Contact.ID) -> Bool {
+        guard [.message, .needsYou].contains(alert.kind), let model, model.push.isActive else { return false }
+        if alert.isComputerAsk, !model.push.allows(chat, needsYou: false) { return false }
+        return true
     }
 
     private static func isOn(_ key: String) -> Bool {

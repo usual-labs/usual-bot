@@ -60,11 +60,13 @@ struct ComputerAskCard: View {
             .frame(maxWidth: fill ? .infinity : nil)
             .cardButton(fill: fill)
             .accessibilityHint(Text("Puts this away. Nothing is sent to \(contact.name)."))
-        Button("I'm Done", action: finish)
+        // Says what it does: it sends a message, which starts a reply.
+        Button("Tell \(contact.name) to Carry On", action: finish)
             .frame(maxWidth: fill ? .infinity : nil)
             .cardButton(fill: fill)
             .disabled(isFinishing || !thread.canSend || !isOnline)
-            .accessibilityHint(Text("Hands the computer back and tells \(contact.name) to carry on"))
+            .accessibilityHint(
+                Text("Hands the computer back if you have it, and sends “I'm done on your computer. Please carry on.”"))
         Button("Open Screen", action: openScreen)
             .frame(maxWidth: fill ? .infinity : nil)
             .cardButton(prominent: true, fill: fill)

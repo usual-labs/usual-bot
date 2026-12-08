@@ -15,6 +15,8 @@
             // left a command running in the background.
             runningRoutines.showDemo(["garden"])
             snoozes.showDemo(until: [:])
+            // Every demo Bot has a computer that's on (`BotScreen.demo`); Errands' chat asks you to it.
+            for thread in threads.values { thread.computerReady = true }
         }
     }
 
@@ -44,10 +46,16 @@
                     "post", "Post", preview: "Did the parcel from Berlin arrive?", minutesAgo: 70,
                     about: "Tracks parcels and the post."),
                 agent(
+                    "errands", "Errands", preview: Self.errandsAsk, minutesAgo: 6,
+                    about: "Orders the shopping and household things online."),
+                agent(
                     "music", "Music", preview: "Make a playlist for Sunday's dinner.", minutesAgo: 20,
                     about: "Plays music around the house and makes playlists."),
             ]
         }
+
+        static let errandsAsk =
+            "The grocer's checkout wants you to sign in and confirm the payment before it places the order."
 
         private func agent(_ id: String, _ name: String, preview: String, minutesAgo: Double, about: String) -> Contact
         {
@@ -100,7 +108,24 @@
                                 """, timestamp: ago(50).timeIntervalSince1970),
                     ], running: false))
             pantry.playsDemoReplies = true
-            var threads = ["default": hermes, "pantry": pantry]
+            // Errands filled the basket on its computer and stopped at the shop's sign-in, so its chat
+            // asks you to the computer: the card over the message box, and Waiting on you.
+            let errands = ChatThread.sample(
+                "errands",
+                state: ThreadState(
+                    history: [
+                        HistoryMessage(
+                            role: "user", text: "Order the shopping list from the grocer for Saturday morning.",
+                            timestamp: ago(11).timeIntervalSince1970),
+                        HistoryMessage(role: "tool", name: "browser_navigate", context: "grocer.example.com"),
+                        HistoryMessage(role: "tool", name: "computer_use", context: "click “Checkout”"),
+                        HistoryMessage(
+                            role: "assistant",
+                            text: "Everything on the list is in the basket, and Saturday 9:00–10:00 is held. "
+                                + Self.errandsAsk + " Take over on my computer, then tell me to carry on.",
+                            timestamp: ago(6).timeIntervalSince1970),
+                    ], running: false))
+            var threads = ["default": hermes, "pantry": pantry, "errands": errands]
             for id in ["garden", "travel", "post", "music"] {
                 threads[id] = ChatThread.sample(id, state: ThreadState(history: [], running: false))
             }

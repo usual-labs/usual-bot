@@ -669,11 +669,14 @@ it used its computer, a card over the message box shows a picture of the screen 
 sentence, and the Bot shows under **Waiting on you**:
 
 - **Open Screen** opens the computer. Take over, do the step, and hand back.
-- **I'm Done** hands the computer back if you still have it, and tells the Bot to carry on.
+- **Tell <Bot> to Carry On** hands the computer back if you still have it, and sends the Bot "I'm
+  done on your computer. Please carry on." That starts a reply.
 - **Skip** puts the card away and sends nothing.
 
 The card comes from the reply's words, as Hermes sends nothing else when a Bot asks for you. It
 reads English, so a Bot that asks another way shows no card; its reply still says what it needs.
+Its notification counts as the Bot needing you, so it reaches you even when the chat notifies only
+then.
 
 **Machine** in the Bot's profile shows a still of the computer's screen, updated every 15 seconds
 while you're looking. Click or tap it to open the computer. Hermes sends no picture while a person

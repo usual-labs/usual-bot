@@ -63,7 +63,7 @@ struct DemoTests {
         #expect(
             activity == [
                 "Forge": .needsYou, "Atlas": .idle, "Scribe": .needsYou, "Ops": .working, "Ledger": .needsYou,
-                "Tutor": .needsYou, "Scout": .idle, "Launch crew": .idle,
+                "Tutor": .idle, "Scout": .idle, "Launch crew": .idle,
             ])
         #expect(contacts.first { $0.id == "atlas" }?.unreadCount == 1)
         // Snoozed, with nothing waiting that would bring it back.

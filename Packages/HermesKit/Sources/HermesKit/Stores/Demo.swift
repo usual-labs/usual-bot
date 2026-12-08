@@ -246,18 +246,6 @@
 
         static let tutorReply = "Tomorrow's lesson is ready: ordering at a café, 10 minutes."
 
-        static let tutorComputerTurn = [
-            HistoryMessage(
-                role: "user", text: "Can you book me into Thursday's Dutch conversation evening at the library?"),
-            HistoryMessage(role: "tool", name: "browser_navigate", context: "library.example.com/events"),
-            HistoryMessage(role: "tool", name: "computer_use", context: "click “Reserve a place”"),
-            HistoryMessage(
-                role: "assistant",
-                text: "I found Thursday's conversation evening at 19:00 and pressed Reserve a place. "
-                    + "The library's site wants you to sign in with your library card before it saves the booking. "
-                    + "Take over on my computer, sign in, then tell me to carry on."),
-        ]
-
         private static let product = ContactSection(id: "demo-product", name: "Product")
         private static let backOffice = ContactSection(id: "demo-back-office", name: "Back office")
 
@@ -391,13 +379,10 @@
                         DemoFinding.quoting(
                             DemoChats.history($0, endingAt: ago(minutesAgo + 5)), author: id.capitalized)
                     } ?? []
-                // Tutor went on to book a class on its computer and stopped at the site's sign-in,
-                // so its chat asks you to the computer.
-                let after = id == "tutor" ? dated(Self.tutorComputerTurn, from: ago(14), to: ago(9)) : []
                 threads[id] = ChatThread.sample(
                     id,
                     state: ThreadState(
-                        history: before + dated([message], from: ago(minutesAgo), to: ago(minutesAgo)) + after,
+                        history: before + dated([message], from: ago(minutesAgo), to: ago(minutesAgo)),
                         running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
