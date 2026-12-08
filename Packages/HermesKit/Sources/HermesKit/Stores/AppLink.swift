@@ -73,7 +73,10 @@ extension AppModel {
             lookForSharedItems()
         case .chat(let id, let text):
             let id = currentID(for: id)
-            if let text { prefill(text, in: id) }
+            if let text {
+                // Before the sign-in is read, `begin` would replace the box with the saved drafts.
+                if isSignedIn { prefill(text, in: id) } else { pendingPrefills.append((id: id, text: text)) }
+            }
             requestedContactID = id
         case .newMessage:
             requestedNewMessage = true

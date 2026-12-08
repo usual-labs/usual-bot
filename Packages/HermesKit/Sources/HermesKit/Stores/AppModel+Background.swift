@@ -74,8 +74,9 @@ extension AppModel {
         isCheckingIn = true
         let traced = Trace.begin("push.checkin")
         defer {
-            // A notification's answer still running keeps the link it uses.
-            if !isAnsweringNotification { isCheckingIn = false }
+            // A notification's answer or a Shortcut still running keeps the link it uses, and closes
+            // it itself when it ends.
+            if !isAnsweringNotification, shortcutsRunning == 0 { isCheckingIn = false }
             traced.end("online=\(link.isOnline) attached=\(allChatsAttached)")
         }
         connect(auth)
@@ -87,7 +88,7 @@ extension AppModel {
         }
         guard !isForeground else { return }
         saveCache(for: auth.gateway)
-        guard !isAnsweringNotification else { return }
+        guard !isAnsweringNotification, shortcutsRunning == 0 else { return }
         linkTask?.cancel()
         linkTask = nil
     }

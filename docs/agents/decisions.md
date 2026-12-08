@@ -1490,14 +1490,23 @@ read at Hermes `2bd378ed1b`.
   chat's outbox: on an iPhone in the background it would wait, unseen, until you next opened the
   app. A message to a chat whose outbox still holds earlier ones joins the outbox behind them, as
   typing would.
-- **Ask a Bot waits 25 s on iPhone and 90 s on the Mac** for the reply (`AskBotIntent.answerLimit`),
-  then says the answer is in the chat. The answer is the Bot's words after your message, without
+- **Ask a Bot has 25 s on iPhone and 90 s on the Mac in all** (`AskBotIntent.answerLimit`):
+  connecting, opening the chat and the reply share one deadline, as iOS gives a background run one
+  budget. Then it says the answer is in the chat. The answer is the Bot's words after your message, without
   tool steps (`AppModel.answer`).
 - **Siri's phrases name chats and Bots, not routines.** Learning routine names would read every
   Bot's routines from the gateway each time the phrases refresh; Siri asks which routine instead.
   Phrases and the iPhone quick actions refresh when the app leaves the screen, after a check-in or
   wake, and once at launch (`QuickActions.refresh`), not on every roster read.
 - **Hidden Bots aren't offered** to Shortcuts or the quick actions, as in Quick Message.
+- **Shortcut entities carry their gateway** (`<gateway>|<id>`, `ShortcutPlace`): every gateway has
+  a `default` profile, so a bare ID would reach another gateway's Bot after a switch. One chosen on
+  the gateway not in use is refused, naming it, and sends nothing; with two gateways the
+  confirmation names the gateway too. Run a Routine Now connects first, so offline it says why.
+- **A voice chat asked for by Siri lapses after two minutes** (`ChatThread.callAskLimit`): a chat
+  that couldn't open then mustn't start the microphone when you next open it.
+- **A text link opened before the sign-in is read waits for it** (`pendingPrefills`, applied in
+  `begin`): reading the drafts replaces every box with what was saved.
 - **Links never send.** `usualbot://chat/<id>?text=` puts the text in the message box after any
   draft, as sharing does (`AppModel.prefill`), and ignores text already there; anyone can make such
   a link, so it stops at the box. Text over 10,000 characters is cut. The link formats are in the

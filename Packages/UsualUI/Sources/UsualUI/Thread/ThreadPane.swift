@@ -190,7 +190,7 @@ struct ThreadPane: View {
             // after a switch to this chat has put the last one's call away.
             .onChange(of: callAsked, initial: true) { _, asked in
                 guard asked else { return }
-                thread?.wantsCall = false
+                thread?.callRequestedAt = nil
                 calling = true
             }
             // The message box goes while a chat reloads, and the edit in it.

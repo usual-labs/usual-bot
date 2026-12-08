@@ -976,7 +976,8 @@ setup. They use the gateway you're signed in to, and connect to it if the app is
   question and hands the answer back as text, for the next step of a shortcut or for Siri to read
   out. Both say what they'll send and wait for you to confirm. While a Bot is replying, your
   message waits in its queue, as in the chat. If the answer takes longer than about 25 seconds on
-  iPhone (90 on the Mac), the action says so and the answer is in the chat.
+  iPhone (90 on the Mac), the action says so and the answer is in the chat. An action made while
+  using your other gateway asks you to switch to it first.
 - **Open a Chat** and **Start a Voice Chat** open the app on that chat; a voice chat starts once
   the Bot has finished any reply it's writing.
 - **Run a Routine Now** runs one of a Bot's routines, as Run Now does, after you confirm. Its

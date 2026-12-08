@@ -60,9 +60,17 @@ public final class ChatThread {
     public var prefill: String?
     /// Files a queued message you're editing put back; the message box takes them.
     public var returnedAttachments: [Attachment] = []
-    /// A voice chat asked for from outside the chat (Siri, Shortcuts): the chat's pane starts one
-    /// once the chat is open and no reply is running, as its call button would, and clears this.
-    public var wantsCall = false
+    /// When a voice chat was asked for from outside the chat (Siri, Shortcuts): the chat's pane
+    /// starts one once the chat is open and no reply is running, as its call button would, and
+    /// clears this. An ask older than `callAskLimit` is let go, so a chat that couldn't open then
+    /// doesn't start the microphone when you next open it.
+    public var callRequestedAt: Date?
+    public static let callAskLimit: TimeInterval = 120
+
+    /// Whether a voice chat asked for from outside the chat still stands.
+    public var wantsCall: Bool {
+        callRequestedAt.map { Date.now.timeIntervalSince($0) < Self.callAskLimit } ?? false
+    }
     /// The model this chat runs on; `nil` until the gateway says.
     public internal(set) var model: ChatModel?
     /// The models this chat can switch to; loaded by `loadModels()`.

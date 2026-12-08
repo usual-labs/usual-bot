@@ -23,14 +23,19 @@ struct MessageBotIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let preview = ShortcutText.preview(text)
-        try await requestConfirmation(actionName: .send, dialog: "Send “\(preview)” to \(chat.name)?")
+        try ShortcutHost.check(chat.place)
+        try await requestConfirmation(
+            actionName: .send, dialog: "Send “\(preview)” to \(chat.name)\(chat.place.suffix)?")
         let delivery = try await ShortcutHost.run { model async throws(ShortcutProblem) in
-            try await model.sendFromShortcut(text, to: chat.id)
+            try await model.sendFromShortcut(text, to: chat.contactID, on: chat.place.gatewayID)
         }
         switch delivery {
         case .sent: return .result(dialog: "Sent to \(chat.name).")
         case .queued: return .result(dialog: "\(chat.name) is replying. Your message is next in the queue.")
         case .joinedReply: return .result(dialog: "\(chat.name) was replying, so your message went into that reply.")
+        case .behindUnsent:
+            return .result(
+                dialog: "Your message to \(chat.name) is waiting behind one that didn't send. Open the chat to send them.")
         }
     }
 }
@@ -64,9 +69,11 @@ struct AskBotIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let preview = ShortcutText.preview(text)
-        try await requestConfirmation(actionName: .send, dialog: "Ask \(bot.name) “\(preview)”?")
+        try ShortcutHost.check(bot.place)
+        try await requestConfirmation(actionName: .send, dialog: "Ask \(bot.name)\(bot.place.suffix) “\(preview)”?")
+        // One budget for connecting, opening the chat and the answer.
         let answer = try await ShortcutHost.run { model async throws(ShortcutProblem) in
-            try await model.askFromShortcut(text, of: bot.id, within: Self.answerLimit)
+            try await model.askFromShortcut(text, of: bot.contactID, on: bot.place.gatewayID, within: Self.answerLimit)
         }
         return .result(value: answer, dialog: "\(answer)")
     }
@@ -88,7 +95,8 @@ struct OpenChatIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let host = try ShortcutHost.current()
-        host.model.requestedContactID = chat.id
+        try ShortcutHost.check(chat.place)
+        host.model.requestedContactID = chat.contactID
         host.showApp()
         return .result()
     }
@@ -115,10 +123,12 @@ struct StartVoiceChatIntent: AppIntent {
         let model = host.model
         // Launched for this, the app may not have read its saved sign-in yet.
         await model.loadForShortcut()
-        guard let contact = model.shortcutChats.first(where: { $0.id == bot.id }), contact.kind == .agent else {
+        try ShortcutHost.check(bot.place)
+        guard let contact = model.shortcutChats.first(where: { $0.id == bot.contactID }), contact.kind == .agent
+        else {
             throw ShortcutFailure(ShortcutProblem.noSuchChat.errorDescription ?? "")
         }
-        model.thread(for: contact).wantsCall = true
+        model.thread(for: contact).callRequestedAt = .now
         model.requestedContactID = contact.id
         host.showApp()
         return .result()
@@ -141,9 +151,11 @@ struct RunRoutineIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        try await requestConfirmation(actionName: .run, dialog: "Run “\(routine.name)” for \(routine.botName) now?")
+        try ShortcutHost.check(routine.place)
+        try await requestConfirmation(
+            actionName: .run, dialog: "Run “\(routine.name)” for \(routine.botName)\(routine.place.suffix) now?")
         let name = try await ShortcutHost.run { model async throws(ShortcutProblem) in
-            try await model.runRoutineFromShortcut(routine.routineID, of: routine.botID)
+            try await model.runRoutineFromShortcut(routine.routineID, of: routine.botID, on: routine.place.gatewayID)
         }
         return .result(dialog: "Started “\(name)”. Its result goes where the routine sends it.")
     }

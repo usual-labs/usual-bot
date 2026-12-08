@@ -354,6 +354,9 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   unverified.
 - **iOS's time limit for an intent running in the background is a guess.** Ask a Bot waits 25 s on
   iPhone so it ends before iOS would; not measured.
+- **A check-in or notification wake mustn't close a Shortcut's link.** Both end by cancelling the
+  link they connected; `BackgroundLink` skips a check-in while a Shortcut runs, a wake doesn't let
+  go then, and `AppModel.checkIn` leaves the link up while `shortcutsRunning` counts one.
 - **The quick actions need a scene delegate class** (`QuickActionSceneDelegate`, named in
   `AppDelegate.application(_:configurationForConnecting:options:)`), as SwiftUI doesn't hand them
   over. SwiftUI keeps running the scene; check `onOpenURL` and notification taps still open chats

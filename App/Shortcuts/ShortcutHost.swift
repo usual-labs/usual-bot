@@ -48,14 +48,24 @@ final class ShortcutHost {
         return result
     }
 
-    /// The Bots and rooms to offer, from what the app last knew.
-    static func chats() async throws -> [Contact] {
+    /// The Bots and rooms to offer, from what the app last knew, and the gateway they're on.
+    static func chatsAndPlace() async throws -> ([Contact], ShortcutPlace) {
         let model = try current().model
         await model.loadForShortcut()
         guard model.isSignedIn else {
             throw ShortcutFailure(ShortcutProblem.signedOut.errorDescription ?? "")
         }
-        return model.shortcutChats
+        return (model.shortcutChats, ShortcutPlace(model))
+    }
+
+    /// Refuses an entity chosen on a gateway that isn't in use, for intents that don't go
+    /// through `run`.
+    static func check(_ place: ShortcutPlace) throws {
+        do {
+            try current().model.checkShortcutGateway(place.gatewayID)
+        } catch let problem as ShortcutProblem {
+            throw ShortcutFailure(problem.errorDescription ?? "")
+        }
     }
 }
 

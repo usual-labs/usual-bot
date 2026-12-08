@@ -99,4 +99,38 @@ struct ShortcutTests {
         guard let room = model.contacts.first(where: { $0.kind != .agent }) else { return }
         await #expect(throws: ShortcutProblem.self) { try await model.sendFromShortcut("Hi", to: room.id) }
     }
+
+    @Test func aLinkOpenedBeforeSignInKeepsItsText() async throws {
+        let model = AppModel.demo()
+        model.session = .signedOut
+        model.open(AppLink.url(chat: "forge", text: "Hi")!)
+        #expect(model.pendingPrefills.count == 1)
+        #expect(model.drafts["forge"].isEmpty)
+    }
+
+    @Test func aShortcutFromTheOtherGatewayIsRefused() throws {
+        let model = AppModel.demo()
+        #expect(throws: Never.self) { try model.checkShortcutGateway(model.shortcutGatewayID) }
+        #expect(throws: Never.self) { try model.checkShortcutGateway(nil) }
+        #expect(throws: ShortcutProblem.otherGateway("Home")) { try model.checkShortcutGateway("demo-home") }
+        #expect(throws: ShortcutProblem.otherGateway(nil)) { try model.checkShortcutGateway("gone") }
+    }
+
+    @Test func aMessageBehindAnUnsentOneSaysSo() {
+        let queue = [
+            QueuedMessage(id: "a", text: "Earlier", outbox: .failed),
+            QueuedMessage(id: "b", text: "From Siri", outbox: .waiting),
+        ]
+        #expect(AppModel.isBehindUnsent("From Siri", in: queue))
+        #expect(!AppModel.isBehindUnsent("From Siri", in: [QueuedMessage(id: "c", text: "From Siri")]))
+    }
+
+    @Test func anOldCallAskIsLetGo() {
+        let model = AppModel.demo()
+        let thread = model.thread(for: model.contacts.first { $0.kind == .agent }!)
+        thread.callRequestedAt = .now
+        #expect(thread.wantsCall)
+        thread.callRequestedAt = .now.addingTimeInterval(-ChatThread.callAskLimit - 1)
+        #expect(!thread.wantsCall)
+    }
 }

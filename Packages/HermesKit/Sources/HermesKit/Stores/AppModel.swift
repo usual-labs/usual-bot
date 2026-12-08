@@ -116,6 +116,12 @@ public final class AppModel {
     var isForeground = true
     /// iOS gave the app a moment in the background (`checkIn()`, `warmUp`, a notification's action).
     var isCheckingIn = false
+    /// Siri and Shortcuts actions using the link (iPhone, `BackgroundLink`): a check-in ending
+    /// meanwhile leaves the link to them.
+    @ObservationIgnored public var shortcutsRunning = 0
+    /// Text links (`usualbot://chat/<id>?text=`) opened before the drafts were read, which would
+    /// replace them: put in the box once they are (`begin`).
+    @ObservationIgnored var pendingPrefills: [(id: Contact.ID, text: String)] = []
     /// Notification actions being answered (`answer(_:in:on:within:)`), whose link stays up for them.
     @ObservationIgnored var answeringNotifications = 0
     /// Counts roster reads, so `checkIn()` knows when this link has read the gateway.
@@ -419,6 +425,8 @@ public final class AppModel {
         drafts.load(for: auth.gateway)
         // Before the gateway answers, so the muted marks show offline too.
         push.loadAlertsIfNeeded()
+        for pending in pendingPrefills { prefill(pending.text, in: pending.id) }
+        pendingPrefills = []
         restoreOutboxes()
         connect(auth)
     }

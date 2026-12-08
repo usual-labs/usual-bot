@@ -74,6 +74,8 @@
         /// iOS woke the app, which may have launched just for this.
         func checkIn() async {
             scheduleCheckIn()
+            // A Shortcut running now holds the link, and the check-in's reconnect would cut it.
+            guard shortcuts == 0 else { return }
             if UIApplication.shared.applicationState == .background { model.setForeground(false) }
             await model.checkIn()
             // A chat that started waiting on you shows on the app icon's quick actions.
@@ -95,7 +97,9 @@
             QuickActions.refresh()
             try? await Task.sleep(until: start + Self.wakeHold)
             // You came in, left again into `hold`, or a newer wake holds the link now.
-            guard wake == wakes, hold == nil, UIApplication.shared.applicationState == .background else { return }
+            // Nor while a Shortcut still uses it.
+            guard wake == wakes, shortcuts == 0, hold == nil, UIApplication.shared.applicationState == .background
+            else { return }
             if model.endWarmUp() { suspend() }
         }
 
@@ -106,10 +110,13 @@
             let away = UIApplication.shared.applicationState == .background && hold == nil
             if away { model.setForeground(false) }
             shortcuts += 1
+            model.shortcutsRunning = shortcuts
             defer {
                 shortcuts -= 1
-                if away, shortcuts == 0, hold == nil, UIApplication.shared.applicationState == .background,
-                    model.endShortcut()
+                model.shortcutsRunning = shortcuts
+                // Nor while a notification's answer still uses the link; its own end lets go.
+                if away, shortcuts == 0, hold == nil, !model.isAnsweringNotification,
+                    UIApplication.shared.applicationState == .background, model.endShortcut()
                 {
                     suspend()
                 }
