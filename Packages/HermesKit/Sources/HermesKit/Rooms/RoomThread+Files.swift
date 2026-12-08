@@ -6,9 +6,9 @@ import UniformTypeIdentifiers
 /// not from a path: a room's members are other profiles, perhaps on other machines.
 extension RoomThread {
     /// The gateway's limits (`session_rules/hosted_attachments.py`).
-    static let maxFiles = 8
-    static let maxFileBytes = 15_000_000
-    static let maxMessageBytes = 25_000_000
+    nonisolated static let maxFiles = 8
+    nonisolated static let maxFileBytes = 15_000_000
+    nonisolated static let maxMessageBytes = 25_000_000
 
     /// Whether files can go with a message here: the gateway lists both calls.
     public var takesFiles: Bool {
@@ -19,7 +19,7 @@ extension RoomThread {
     public var opensFiles: Bool { methods.contains("groups.attachment.download") }
 
     /// Why `files` can't go with a message, in the room's words; `nil` when they can.
-    public static func filesProblem(_ files: [Attachment]) -> String? {
+    nonisolated public static func filesProblem(_ files: [Attachment]) -> String? {
         if files.count > maxFiles {
             return String(localized: "A room message takes up to \(maxFiles) files. Remove some and send again.")
         }

@@ -68,7 +68,8 @@ struct RoomReplyQuoteTests {
                 4, "message.member", actor: member("m-scout"),
                 payload: reply("m-scout", "Numbers check out.", to: "q", round: 1)),
         ])
-        let quote = try #require(room.replyTo(try #require(room.items.last).id))
+        let last = try #require(room.items.last)
+        let quote = try #require(room.replyTo(last.id))
         #expect(quote.memberID == "m-writer")
     }
 }
