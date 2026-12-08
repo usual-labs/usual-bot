@@ -307,6 +307,20 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **A mute's end is the device's clock and time zone.** "Until tomorrow morning" is 8:00 where you
   set it; another device in another time zone shows the same moment in its own time.
 
+## Siri and Shortcuts
+
+- **A Shortcut's message to a Bot has no receipt here when nothing was running.** `prompt.submit`
+  for a direct send isn't tracked, so `AppModel.settle` keeps a link opened for the Shortcut up at
+  least a second (up to 8 s for a queued message to be admitted, or a room's to sync) before an
+  iPhone in the background lets it go. A slower gateway could lose the message with the link;
+  unverified.
+- **iOS's time limit for an intent running in the background is a guess.** Ask a Bot waits 25 s on
+  iPhone so it ends before iOS would; not measured.
+- **The quick actions need a scene delegate class** (`QuickActionSceneDelegate`, named in
+  `AppDelegate.application(_:configurationForConnecting:options:)`), as SwiftUI doesn't hand them
+  over. SwiftUI keeps running the scene; check `onOpenURL` and notification taps still open chats
+  after changing it.
+
 ## Inline widgets
 
 - **A view's first `@Environment(\.self)` can hold the system's appearance while `colorScheme`

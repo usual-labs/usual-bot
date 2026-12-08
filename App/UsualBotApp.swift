@@ -66,6 +66,7 @@ struct UsualBotApp: App {
             let model = live()
         #endif
         _model = State(initialValue: model)
+        QuickActions.model = model
         #if os(macOS)
             #if DEBUG
                 ScrollBench.startIfAsked()
@@ -77,6 +78,7 @@ struct UsualBotApp: App {
             _quickPanel = State(initialValue: quickPanel)
             _menuBarItem = State(initialValue: MenuBarItem(controller: quickPanel))
             AgentNotifications.shared.watch(model, showApp: { quickPanel.showMainWindow() })
+            ShortcutHost.shared = ShortcutHost(model: model, showApp: { quickPanel.showMainWindow() })
             // The window has no title bar for tabs to sit under; this also removes the tab menu items.
             NSWindow.allowsAutomaticWindowTabbing = false
             // Drafts are written twice a second as you type; quitting writes the rest.
@@ -95,18 +97,28 @@ struct UsualBotApp: App {
                     Task { await AgentNotifications.shared.lookForNews() }
                 }
             }
+            // Siri's Bot names, for while you're in another app.
+            NotificationCenter.default.addObserver(
+                forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { QuickActions.refresh() }
+            }
         #else
             AgentNotifications.shared.watch(model, showApp: {})
             let backgroundLink = BackgroundLink(model: model, suspend: { tailscale.suspend() })
             _backgroundLink = State(initialValue: backgroundLink)
             PushRegistration.woken = { await backgroundLink.woken(by: $0) }
+            ShortcutHost.shared = ShortcutHost(model: model, hold: { try await backgroundLink.shortcut($0) })
         #endif
     }
 
     var body: some Scene {
         WindowGroup(id: "main") {
             rootView
-                .task { await model.restore() }
+                .task {
+                    await model.restore()
+                    QuickActions.refresh()
+                }
                 .task { PushRegistration.start(model.relay) }
                 .task { await model.update.watch() }
                 // A network back, or a move to another one, tries the gateway at once.
@@ -118,6 +130,12 @@ struct UsualBotApp: App {
                 }
                 #if os(macOS)
                     .providesMainWindow(to: quickPanel)
+                    // A `usualbot://new` link: the Mac's way to write to anyone is the ⌥Space panel.
+                    .onChange(of: model.requestedNewMessage) { _, asked in
+                        guard asked else { return }
+                        model.requestedNewMessage = false
+                        quickPanel.show()
+                    }
                     // A link opens its chat in this window, not a new one.
                     .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 #else
@@ -128,6 +146,9 @@ struct UsualBotApp: App {
                         if phase == .active {
                             model.lookForSharedItems()
                             Task { await AgentNotifications.shared.lookForNews() }
+                        } else if phase == .background {
+                            // The app icon's quick actions, for when you next press it.
+                            QuickActions.refresh()
                         }
                     }
                 #endif

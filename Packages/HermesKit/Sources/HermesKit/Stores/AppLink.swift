@@ -1,0 +1,98 @@
+import Foundation
+
+/// What a `usualbot://` link asks for. Notifications, quick actions on the app icon and links you
+/// make yourself all come through here; the formats are in the user guide.
+///
+/// No link sends anything: text a link carries goes into the message box, for you to read and send.
+public enum AppLink: Equatable, Sendable {
+    /// `usualbot://chat/<id>`, or `usualbot://chat/<id>?text=…`: opens a chat or room, with the text
+    /// in its message box.
+    case chat(Contact.ID, text: String?)
+    /// `usualbot://new`: choose who to write to.
+    case newMessage
+    /// `usualbot://waiting`: the chat that's waiting on you.
+    case waiting
+    /// `usualbot://share`: the share extension left something in the shared folder.
+    case share
+
+    /// The most a link may put in a message box. A link is easy to make, and the box isn't meant
+    /// to take a document from one.
+    static let textLimit = 10_000
+
+    /// Reads `url`, which comes as `usualbot://` or as the build's own scheme (`ownScheme`), so a
+    /// development build's share extension opens that build and not the released app.
+    public init?(_ url: URL, ownScheme: String? = nil) {
+        guard let scheme = url.scheme?.lowercased(), scheme == "usualbot" || scheme == ownScheme else { return nil }
+        switch url.host()?.lowercased() {
+        case "share":
+            self = .share
+        case "new":
+            self = .newMessage
+        case "waiting":
+            self = .waiting
+        case "chat":
+            // Only the shared scheme names chats: the build's own carries the share extension's alone.
+            guard scheme == "usualbot", url.pathComponents.count == 2 else { return nil }
+            let id = url.pathComponents[1]
+            guard !id.isEmpty else { return nil }
+            let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "text" }?.value
+            self = .chat(id, text: text.flatMap(Self.prefill))
+        default:
+            return nil
+        }
+    }
+
+    /// The link that opens `id`, with `text` in its message box when there is any.
+    public static func url(chat id: Contact.ID, text: String? = nil) -> URL? {
+        var parts = URLComponents()
+        parts.scheme = "usualbot"
+        parts.host = "chat"
+        parts.path = "/" + id
+        if let text = text?.nonBlank { parts.queryItems = [URLQueryItem(name: "text", value: text)] }
+        return parts.url
+    }
+
+    /// Text worth putting in a box: not blank, and cut at `textLimit`.
+    private static func prefill(_ text: String) -> String? {
+        guard text.nonBlank != nil else { return nil }
+        return text.count > textLimit ? String(text.prefix(textLimit)) : text
+    }
+}
+
+extension AppModel {
+    /// Opens what a `usualbot://` link names. See `AppLink`.
+    public func open(_ url: URL) {
+        guard let link = AppLink(url, ownScheme: Self.ownScheme) else { return }
+        open(link)
+    }
+
+    public func open(_ link: AppLink) {
+        switch link {
+        case .share:
+            lookForSharedItems()
+        case .chat(let id, let text):
+            let id = currentID(for: id)
+            if let text { prefill(text, in: id) }
+            requestedContactID = id
+        case .newMessage:
+            requestedNewMessage = true
+        case .waiting:
+            // The chat highest in the sidebar that needs an answer. With none, the app just opens.
+            if let waiting = sections.ordered(sidebarContacts).first(where: { $0.activity == .needsYou }) {
+                requestedContactID = waiting.id
+            }
+        }
+    }
+
+    /// Puts `text` in a chat's message box, after anything already typed there, as sharing does.
+    /// It never sends.
+    func prefill(_ text: String, in id: Contact.ID) {
+        let typed = drafts[id]
+        guard !typed.contains(text) else { return }
+        drafts[id] = typed.nonBlank == nil ? text : typed + "\n\n" + text
+    }
+
+    /// The link scheme only this build answers to: its bundle identifier.
+    static var ownScheme: String? { Bundle.main.bundleIdentifier?.lowercased() }
+}

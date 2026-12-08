@@ -178,6 +178,13 @@ struct ThreadPane: View {
                 editing = nil
                 rewindRequest = nil
             }
+            // Siri or Shortcuts asked for a voice chat: it starts when the call button would show,
+            // after a switch to this chat has put the last one's call away.
+            .onChange(of: callAsked, initial: true) { _, asked in
+                guard asked else { return }
+                thread?.wantsCall = false
+                calling = true
+            }
             // The message box goes while a chat reloads, and the edit in it.
             .onChange(of: thread?.phase == .ready) { _, ready in
                 if !ready { editing = nil }
@@ -191,6 +198,11 @@ struct ThreadPane: View {
                     terminal.map { _ in TerminalCommand(isShown: showsTerminal) { showsTerminal.toggle() } })
             #endif
             .paneChrome()
+    }
+
+    private var callAsked: Bool {
+        guard let thread, thread.wantsCall else { return false }
+        return thread.phase == .ready && thread.isAttached && !thread.state.isRunning
     }
 
     /// What your next message quotes: messages you're replying to and words you added from them.

@@ -60,6 +60,9 @@ public final class ChatThread {
     public var prefill: String?
     /// Files a queued message you're editing put back; the message box takes them.
     public var returnedAttachments: [Attachment] = []
+    /// A voice chat asked for from outside the chat (Siri, Shortcuts): the chat's pane starts one
+    /// once the chat is open and no reply is running, as its call button would, and clears this.
+    public var wantsCall = false
     /// The model this chat runs on; `nil` until the gateway says.
     public internal(set) var model: ChatModel?
     /// The models this chat can switch to; loaded by `loadModels()`.

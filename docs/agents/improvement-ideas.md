@@ -2,6 +2,10 @@
 
 ## Planned/aspirational
 
+- **Waiting on you quick action and `usualbot://waiting` → the Waiting on you list** on iPhone once
+  it exists, instead of the first waiting chat (`AppLink.waiting` in `AppModel.open`).
+- **Control Center controls** for the Shortcut actions, in the WidgetKit extension.
+
 - **Reconnect when the route changes or the Mac wakes.** Nothing restarts the gateway link then, so
   a socket that died with Wi-Fi or sleep is found only by the 45 s heartbeat. `Trace` logs
   `network.path` and `mac.wake` beside `socket.closed`'s `quiet_ms`; measure how long that wait

@@ -158,6 +158,20 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 )
                 .environment(\.botPictures, model.pictures)
             }
+            #if os(iOS)
+                // The app icon's New Message, or a `usualbot://new` link. The Mac opens the ⌥Space panel.
+                .sheet(isPresented: $model.requestedNewMessage) {
+                    NewMessageSheet(
+                        contacts: model.shareTargets, hiddenBots: model.hiddenBots,
+                        pick: { contact in
+                            model.requestedNewMessage = false
+                            model.requestedContactID = contact.id
+                        },
+                        close: { model.requestedNewMessage = false }
+                    )
+                    .environment(\.botPictures, model.pictures)
+                }
+            #endif
             // Another gateway's chats start afresh: its own selection, search and panels.
             .id(model.activeGateway?.id)
         }

@@ -72,6 +72,16 @@ final class PushRegistration: NSObject {
     }
 #else
     final class AppDelegate: NSObject, UIApplicationDelegate {
+        /// The window's scene also hears the app icon's quick actions (`QuickActionSceneDelegate`).
+        func application(
+            _ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
+            options: UIScene.ConnectionOptions
+        ) -> UISceneConfiguration {
+            let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+            configuration.delegateClass = QuickActionSceneDelegate.self
+            return configuration
+        }
+
         func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
             PushRegistration.received(token)
         }

@@ -70,6 +70,9 @@ public final class AppModel {
     public var requestedContactID: Contact.ID?
     /// A file to show beside its chat, asked for from the ⌥Space panel. The window clears it.
     public var requestedFile: FileRequest?
+    /// Choose who to write to, asked for by a `usualbot://new` link or the app icon's New Message.
+    /// The window (iPhone) or the ⌥Space panel (Mac) clears it.
+    public var requestedNewMessage = false
     /// Version, health and account, once the Machine tab asked for them.
     public internal(set) var gatewayDetails: GatewayDetails?
     /// The last sign-in or connection problem, for the connect screen.

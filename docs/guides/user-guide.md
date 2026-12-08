@@ -784,6 +784,44 @@ General › Login Items & Extensions › Sharing.
   deletes it.
 - You need to be signed in: **Send to** appears once you are.
 
+## Siri, Shortcuts and the app icon
+
+Usual Bot's actions are in the Shortcuts app, in Spotlight and in Siri on iPhone and Mac, with no
+setup. They use the gateway you're signed in to, and connect to it if the app isn't running.
+
+- **Message a Bot** sends text to a Bot or room, as if you'd typed it. **Ask a Bot** sends a
+  question and hands the answer back as text, for the next step of a shortcut or for Siri to read
+  out. Both say what they'll send and wait for you to confirm. While a Bot is replying, your
+  message waits in its queue, as in the chat. If the answer takes longer than about 25 seconds on
+  iPhone (90 on the Mac), the action says so and the answer is in the chat.
+- **Open a Chat** and **Start a Voice Chat** open the app on that chat; a voice chat starts once
+  the Bot has finished any reply it's writing.
+- **Run a Routine Now** runs one of a Bot's routines, as Run Now does, after you confirm. Its
+  result goes wherever the routine sends it.
+- Say things like "Message Forge in Usual Bot", "Ask a Bot in Usual Bot" or "Talk to Forge in
+  Usual Bot". To run one from the Action button, make a shortcut with the action, then choose
+  **Shortcut** for the Action button in the iPhone's Settings.
+- If Usual Bot isn't signed in, or can't reach your gateway, the action says so and sends nothing.
+
+On iPhone, touch and hold the app icon for **Waiting on You** (when a chat needs an answer),
+**New Message**, and the Bots you talked to last.
+
+### Links
+
+A `usualbot://` link opens Usual Bot at a chat. Links never send anything: text a link carries goes
+into the message box, after anything you'd typed, for you to read and send.
+
+| Link | Opens |
+|---|---|
+| `usualbot://chat/<id>` | The chat with a Bot, or a room |
+| `usualbot://chat/<id>?text=<text>` | That chat, with the text in its message box |
+| `usualbot://new` | New Message on iPhone; the ⌥Space panel on the Mac |
+| `usualbot://waiting` | The first chat in the sidebar that's waiting on you |
+
+`<id>` is the Bot's profile name on the gateway, such as `forge` (`default` for Hermes), or a room's
+ID, such as `room:abc-123`. Encode the text as in a web address: spaces as `%20`, line breaks as
+`%0A`. Text longer than 10,000 characters is cut there.
+
 ## Offline and reconnecting
 
 The app caches your recent chats, so they open instantly and stay readable without a connection.

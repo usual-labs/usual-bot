@@ -1156,6 +1156,43 @@ read at Hermes `2bd378ed1b`.
 - **The extension copies files, never reads them into memory,** and the app converts photos to
   JPEG when it puts them in the message box.
 
+## Siri, Shortcuts and links
+
+- **One model for the window and every intent.** The App Intents live in the app target
+  (`App/Shortcuts`), not an extension, and reach the model through `ShortcutHost`, set in
+  `UsualBotApp.init`, which runs even when iOS launches the app in the background for one. An
+  extension would need its own sign-in, socket and cache. On iPhone, `BackgroundLink.shortcut`
+  holds the link it opens (`AppModel.connectForShortcut`, through the check-in path) and lets go
+  when the last intent ends, unless you came to the app.
+- **Anything that sends asks first.** Message a Bot, Ask a Bot and Run a Routine Now call
+  `requestConfirmation` with what they'll do before connecting. Open a Chat and Start a Voice Chat
+  only open the app.
+- **Same rules as the message box.** A message sent while a Bot replies is queued
+  (`ChatThread.enqueue`), or steers the reply where the gateway keeps no queue; slash commands run
+  as typed. Rooms take Message a Bot but not Ask a Bot or a voice chat, which need one Bot's answer.
+  A voice chat starts only when the call button would show (attached, no reply running).
+- **Offline, a Shortcut says why and sends nothing,** rather than leaving the message in the
+  chat's outbox: on an iPhone in the background it would wait, unseen, until you next opened the
+  app. A message to a chat whose outbox still holds earlier ones joins the outbox behind them, as
+  typing would.
+- **Ask a Bot waits 25 s on iPhone and 90 s on the Mac** for the reply (`AskBotIntent.answerLimit`),
+  then says the answer is in the chat. The answer is the Bot's words after your message, without
+  tool steps (`AppModel.answer`).
+- **Siri's phrases name chats and Bots, not routines.** Learning routine names would read every
+  Bot's routines from the gateway each time the phrases refresh; Siri asks which routine instead.
+  Phrases and the iPhone quick actions refresh when the app leaves the screen, after a check-in or
+  wake, and once at launch (`QuickActions.refresh`), not on every roster read.
+- **Hidden Bots aren't offered** to Shortcuts or the quick actions, as in Quick Message.
+- **Links never send.** `usualbot://chat/<id>?text=` puts the text in the message box after any
+  draft, as sharing does (`AppModel.prefill`), and ignores text already there; anyone can make such
+  a link, so it stops at the box. Text over 10,000 characters is cut. The link formats are in the
+  user guide; `AppLink` reads them.
+- **New Message is the ⌥Space panel on the Mac** and a chat picker on iPhone (`NewMessageSheet`).
+- **Waiting on you opens the first chat in the sidebar that needs an answer.** A Waiting on you
+  list on iPhone would be the better target (improvement-ideas.md).
+- **Quick actions show Bot names, never message text,** as they're seen on the Home Screen.
+- **No Control Center controls yet:** they belong in the WidgetKit extension.
+
 ## A bad network
 
 - **What's on screen stays.** A dropped link leaves every chat as it was, a strip above the message
@@ -1319,6 +1356,10 @@ read at Hermes `2bd378ed1b`.
   approval or question during a goal's turn; a goal parked on a background process; quality
   gates and contracts (`/goal gate`, `/goal draft`), which the bar doesn't show; and the official
   app showing the same goal.
+- Siri, Shortcuts, quick actions and `usualbot://` text links were written without building or
+  running them. Not run anywhere yet: the intents in Shortcuts and
+  Siri, a background run on an iPhone (how long iOS lets one wait, and the link it holds), the
+  quick actions' scene delegate beside SwiftUI's scene, and the Action button.
 - The message queue ran against a throwaway Hermes 0.23.1 gateway with a stand-in model, from a
   script on its socket (`canonical-protocol.md`), and in the app only in the demo, on the Mac and
   in the iPhone Simulator. Not run: the app itself on a real gateway, an iPhone device, a queued

@@ -24,6 +24,9 @@ at login and Quick Message shortcut controls. Shortcut recording suspends this a
 cancelling or leaving the window restores it, and a refused replacement keeps the previous choice.
 The menu bar labels the shortcut macOS accepted, which may be ⌃⌥Space rather than ⌥Space.
 
+Siri, Shortcuts and the iPhone's quick actions live in the app target (`App/Shortcuts`,
+`App/QuickActions.swift`); see decisions.md › Siri, Shortcuts and links.
+
 Source anchors: `App/UsualBotApp.swift`, `App/SignInPresenters.swift`.
 
 Icon and launch: `App/Assets.xcassets` holds `AppIcon` (the Hermes doodle on white, framed like the
