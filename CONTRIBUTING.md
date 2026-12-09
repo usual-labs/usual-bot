@@ -136,6 +136,7 @@ Debug builds read these environment variables:
 | `--demo-first-run` | Runs the demo signed out, on the Welcome screen. On the Mac a made-up "Hermes is on this Mac" card shows, and Get Hermes keeps looking. Any sign-in enters the demo. Never connects. |
 | `USUALBOT_DEMO_PLUGIN_UPDATE=1`, with the demo | The gateway has an older Usual Bot plugin: the Mac sidebar's Plugins button shows its yellow dot and the Plugins sheet offers Update. |
 | `USUALBOT_SHOW_QUICK_PANEL=1` | Opens the ⌥Space panel shortly after launch (Mac). |
+| `USUALBOT_OPEN_PLUGINS=1` | Opens the Plugins sheet shortly after sign-in (Mac, Debug builds). |
 | `USUALBOT_WINDOW_WIDTH=560` | Opens the main window at that width (Mac). |
 | `USUALBOT_OPEN_ROUTINE=health` | Opens that routine's sheet in the profile once routines load. `new` opens New Routine and `new/<template key>` a template's form; add `/edit`, `/run` (its latest run) or `/start` (Run Now). Use with `-showsProfile YES`. |
 | `USUALBOT_SCROLL_BENCH=<file>` | Scrolls the open chat up through its history and back down as a mouse wheel would, with events sent to the app itself, then writes how many frames the main thread missed to `<file>` (Mac). That's what the main thread did, not what the screen showed: AppKit scrolls from a thread of its own, so record the window to judge a scroll. Pair it with `--demo-long-chat` and `-selectedContact <id>`, which opens the chat it scrolls. |

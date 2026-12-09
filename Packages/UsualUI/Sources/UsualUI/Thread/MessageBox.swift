@@ -232,13 +232,13 @@ struct MessageBox: View {
             .onChange(of: quotes?.wrappedValue.count ?? 0) { old, new in
                 if new > old { focused = true }
             }
-            // Initial too: the Plugins sheet fills a chat's box before the chat opens.
+            // Initial too: the box can be filled before the chat opens.
             .onChange(of: commands?.prefill, initial: true) { takePrefill() }
             // Left for the window you're at, which may come to the front after it was set.
             .onChange(of: appearsActive) { _, active in if active { takePrefill() } }
     }
 
-    /// Takes the text Edit, the Plugins sheet or Siri left for this chat's box: ahead of a draft,
+    /// Takes the text Edit or Siri left for this chat's box: ahead of a draft,
     /// as an unsent message is; an edit starts from the message alone. A chat can be open in two
     /// Mac windows (`ChatWindow`), and only the box in the window you're at takes it, so an edit
     /// lands in the window you chose Edit in, and the text isn't added twice.

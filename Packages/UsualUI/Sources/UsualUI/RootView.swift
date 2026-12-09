@@ -1,3 +1,4 @@
+import Foundation
 import HermesKit
 import SwiftUI
 
@@ -12,9 +13,12 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
     #if os(macOS)
         @Environment(\.openSettings) private var openSettings
         @Environment(\.openWindow) private var openWindow
-        /// The browser and computer setup, from the footer's puzzle-piece button.
+        /// The plugin, browser and computer, from the footer's puzzle-piece button.
         @State private var showsPlugins = false
         @State private var pluginChecks = 0
+        /// What the Plugins sheet asked Hermes, opened once the sheet has gone: the Mac shows one
+        /// sheet at a time from here.
+        @State private var pluginsRequest: String?
     #else
         @State private var showsSettings = false
     #endif
@@ -35,21 +39,35 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             .setupConfirmation(model: model, presenter: presenter)
             #if os(macOS)
                 // Inside `appPreferences()`, so it has the window's zoom and pointing hands.
-                .sheet(isPresented: $showsPlugins) {
+                .sheet(
+                    isPresented: $showsPlugins,
+                    onDismiss: {
+                        guard let request = pluginsRequest else { return }
+                        pluginsRequest = nil
+                        model.askHermes(request)
+                    }
+                ) {
                     SheetForm(
                         title: Text("Plugins"), action: SheetAction(title: "Done") { showsPlugins = false },
                         extra: { Button("Check Again") { pluginChecks += 1 } }
                     ) {
                         Form {
-                            PluginsSettings(model: model, checks: pluginChecks) { bot, message in
-                                // Typed into the chat's box, unsent, and the chat opened.
-                                model.thread(for: bot).prefill = message
-                                model.requestedContactID = bot.id
+                            PluginsSettings(model: model, checks: pluginChecks) { request in
+                                pluginsRequest = request
                                 showsPlugins = false
                             }
                         }
                     }
-                    .zoomedFrame(width: 520, height: 600)
+                    .zoomedFrame(width: 520, height: 400)
+                }
+            #endif
+            #if os(macOS) && DEBUG
+                // USUALBOT_OPEN_PLUGINS=1 opens the Plugins sheet shortly after sign-in, for screenshots.
+                .task(id: model.isSignedIn) {
+                    guard model.isSignedIn, ProcessInfo.processInfo.environment["USUALBOT_OPEN_PLUGINS"] == "1"
+                    else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    if !Task.isCancelled { showsPlugins = true }
                 }
             #endif
             // After a gateway's first sign-in here (`AppModel.youreIn`).

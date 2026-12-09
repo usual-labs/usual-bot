@@ -120,6 +120,20 @@ public final class GatewayCheckup {
         }
     }
 
+    /// Restarts Hermes, as after an install that asks for it, and waits for it to come back. False
+    /// when this Hermes can't be restarted from here: it has no restart route.
+    public func restartHermes() async throws -> Bool {
+        if isDemo {
+            // sleep-ok: the demo's restart takes a moment, so its progress shows.
+            try? await Task.sleep(for: pollInterval)
+            return true
+        }
+        guard try await restartGateway() else { return false }
+        await waitForGateway()
+        await gatewayCameBack()
+        return true
+    }
+
     /// Until `/api/status` answers again after going quiet, or a while passes with it never going
     /// quiet (a restart quicker than a poll).
     private func waitForGateway() async {

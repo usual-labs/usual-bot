@@ -32,7 +32,7 @@ public final class BotBrowser {
     public let profile: String
     /// The Bot browses with your real profile, headless: there's a browser to watch.
     public private(set) var isAvailable = false
-    /// Whether the gateway has the plugin, once asked: Settings › Plugins tells a missing plugin
+    /// Whether the gateway has the plugin, once asked: the Plugins sheet tells a missing plugin
     /// from a Bot that doesn't browse with your real profile.
     public private(set) var hasPlugin: Bool?
     /// It answered from `usual-browser`, the plugin from before they merged into `usual-bot`.
@@ -231,13 +231,15 @@ public final class BotBrowser {
     }
 
     #if DEBUG
-        /// The demo's browser: a made-up page the agent has open.
+        /// The demo's browser: a made-up page the agent has open, for a Bot that browses with your
+        /// real profile (`Demo.browsingProfiles`). The rest have the plugin and no browser.
         static func demo(profile: String) -> BotBrowser {
             let browser = BotBrowser(
                 profile: profile, auth: { nil }, makeSocket: { _ in throw GatewayError.disconnected })
             browser.isDemo = true
-            browser.isAvailable = true
             browser.hasPlugin = true
+            guard Demo.browsingProfiles.contains(profile) else { return browser }
+            browser.isAvailable = true
             let page = DemoDesktop.page()
             browser.frame = page.image()
             browser.frameSize = CGSize(width: page.width, height: page.height)

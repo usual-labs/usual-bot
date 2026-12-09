@@ -252,6 +252,9 @@
     @MainActor
     struct Demo {
         static let gateway = try! GatewayAddress(parsing: "https://hermes.example.com")
+        /// The Bots that browse with your real profile, two on each gateway, so the Plugins sheet
+        /// names them. Errands' computer ask and the others' states don't depend on a browser.
+        static let browsingProfiles: Set<String> = ["atlas", "forge", "errands", "travel"]
 
         let now: Date
         let longConversations: Bool

@@ -834,19 +834,31 @@ instructions say otherwise) and what shows there: Markdown, files and widgets. I
 nothing about you or your device, and does nothing for chats in your other apps. Rooms get only
 the reminder to write like a chat.
 
-On the Mac, **Plugins** (the puzzle piece at the foot of the sidebar) says whether your gateway has
-it: Installed, Update available or Not installed. When an update is available, the puzzle piece
-has a yellow dot until you update. **Install in Every Bot…** asks Hermes to install
-one copy, in your main Bot, from Usual Bot's GitHub, and links each other Bot, hidden ones
-included, to it, so an update changes that one copy. A Bot with a different plugin of the same
-name keeps it. An older plugin can't link yet, so the first install gives each Bot its own copy,
-and the next update turns those into links. Hermes checks plugins
-first and marks this one "caution", because it reads your browser's version and its notifications
-mention sudo; Usual Bot says so and installs only once you agree. A Bot you make in Usual Bot is
-linked to it too. If your gateway won't install it, the same place has the commands to run on the
-gateway's computer, or **Ask a Bot** to run them. The plugin replaces the two older ones,
-`usual-push` and `usual-browser`, and keeps your devices. [Settings › Gateway](#settings--gateway)
-offers the same install on Mac and iPhone, and restarts Hermes when it needs to.
+### The Plugins sheet (Mac)
+
+**Plugins**, the puzzle piece at the foot of the sidebar, is one card with three rows: the Usual Bot
+plugin, Bot's Browser and Bot's Computer. Each says where it stands and has at most one button.
+**Check Again** looks again; **Done** closes it. A yellow dot on the puzzle piece means a plugin
+update is waiting.
+
+- **Usual Bot plugin** shows Installed, Update available, Older version, Not installed, or the
+  error Hermes gave. **Install** or **Update** asks once, then has Hermes install one copy, in
+  your main Bot, from Usual Bot's GitHub, and links each other Bot, hidden ones included, to it,
+  so an update changes that one copy. A Bot with a different plugin of the same name keeps it. An
+  older plugin can't link yet, so the first install gives each Bot its own copy, and the next
+  update turns those into links. Hermes checks plugins first and marks this one "caution",
+  because it reads your browser's version and its notifications mention sudo; agreeing accepts
+  that. A Bot you make in Usual Bot is linked to it too. When Hermes needs a
+  restart, the row says **Restart Hermes to finish**, with **Restart** if your Hermes can be
+  restarted from the app. If the install fails, the row shows Hermes's error and **Ask Hermes**,
+  which asks your main Bot to install the plugin and check it loaded.
+- **Bot's Browser** shows which Bots browse signed in as you. See [A Bot's browser](#a-bots-browser).
+- **Bot's Computer** shows whether your Hermes can give a Bot a computer. See
+  [A Bot's computer](#a-bots-computer).
+
+The plugin replaces the two older ones, `usual-push` and `usual-browser`, and keeps your devices.
+[Settings › Gateway](#settings--gateway) offers the same install on Mac and iPhone, and restarts
+Hermes when it needs to.
 
 ## Ask Hermes
 
@@ -911,8 +923,10 @@ gateway neither shows, and the **Computer** button works as before.
 
 Hermes gives a Bot a computer when its gateway runs on Linux with the desktop packages installed,
 or when the Bot's terminal runs in a Docker or SSH sandbox whose image has them. Set that up in
-Hermes; Usual Bot only shows it. On the Mac, **Plugins** (the puzzle piece at the foot of the sidebar) lists each Bot's computer: On, Ready, Desktop
-not installed, or Not on this gateway. Rooms have no Computer button: open the Bot's own chat.
+Hermes; Usual Bot only shows it. On the Mac, **Plugins** sums it up across your Bots: On or
+Ready (naming the Bots when it's one or two), Not installed, or Not on this gateway. When your
+Hermes could run one but hasn't the desktop installed, **Set Up…** asks your main Bot to install
+it and check it works. Rooms have no Computer button: open the Bot's own chat.
 
 ## A Bot's browser
 
@@ -921,13 +935,17 @@ that runs out of sight on your gateway (Hermes' `browser.use_real_profile`). Wit
 [Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway, its chat
 shows a **Browser** button (a globe) beside **Computer**, with a green dot while the Bot is browsing.
 
-On the Mac, **Plugins** (the puzzle piece at the foot of the sidebar, between the gateway and
-Settings) helps set it up. It says whether your gateway has the plugin and, for each Bot, whether
-it's Ready. **Set Up** beside a Bot that's Off copies the commands that turn real-profile browsing on
-for it and restart the gateway, or asks a Bot to run them: **Ask a Bot** opens that
-Bot's chat with the request typed in its box, for you to read and send. Pick a Bot whose terminal
-runs on the gateway's computer, not in a Docker or SSH sandbox. The restart drops the chat for a
-moment.
+On the Mac, **Plugins** (the puzzle piece at the foot of the sidebar) helps set it up. Its Bot's
+Browser row says Off, the Bots that browse signed in as you (by name for one or two), or "Needs
+the plugin". **Set Up…** asks "Who can browse signed in as you?" and lists every Bot, with the ones
+that do now checked and marked On. They get your browser's sign-ins, so check only Bots you trust
+with them. **Ask Hermes…** writes your main Bot a message to turn it on for the Bots you added and
+off for the ones you cleared; you read it before it goes. The message gives the goal, not
+commands: the main Bot works out what your Hermes needs (Hermes's `browser.use_real_profile`,
+for each Bot's profile, with the browser running headless), does it, checks it works, and asks
+you first if it needs you, such as closing your browser. It restarts Hermes last, which drops
+the chat for a moment. If its terminal runs in a sandbox that can't reach Hermes, it stops and
+says so.
 
 - **Watch.** The Mac opens the page in a window of its own; iPhone shows it full screen, and you
   pinch to zoom. The bar shows the open tab's title and address, and the view follows the tab the

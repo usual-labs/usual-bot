@@ -1731,19 +1731,20 @@ read at Hermes `2bd378ed1b`.
 - **Text and frames are told apart by their first byte.** `ScreenSocket` hands over text and binary
   messages alike, as bytes. The feed's text is always a JSON object (`{`), and JPEG and PNG never
   start with one.
-- **The Plugins sheet guides, it doesn't administer.** The developer asked for a home for the
-  browser and computer setup (November 2026): a puzzle-piece button in the Mac sidebar's footer,
-  between the gateway and Settings, not a Settings tab (tried, and turned down). Mac only; the rail
-  leaves it out, keeping Expand Sidebar and Settings. It reads the plugin's status (push from
-  `PushSettings.phase`, per Bot from `BotBrowser.hasPlugin`; 404 means no plugin) and
-  `display.status` per Bot. It installs and updates our own plugin and nothing else (see "One
-  plugin"); it never sets `browser.use_real_profile` itself; a Bot does, when you ask it.
-  The copied `hermes … config set browser.use_real_profile true` hasn't been run against a gateway,
-  and the headless requirement has no command here. **Ask a Bot** (the developer's pick
-  over an app-side shell, SSH or a setup route in our plugin) fills the chosen Bot's box with the
-  steps through `ChatThread.prefill` and opens its chat; it never sends. The request tells the Bot
-  to stop if its terminal is sandboxed, and to restart the gateway last, since the restart drops
-  the chat. Not yet run with a real Bot.
+- **The Plugins sheet: one card, and the main Bot does the setup.** A puzzle-piece button in the
+  Mac sidebar's footer, between the gateway and Settings, not a Settings tab (tried, and turned
+  down). Mac only; the rail leaves it out. Three rows (the plugin, Bot's Browser, Bot's Computer),
+  each with its status and at most one button (redesigned December 2026: the per-Bot rows, menus
+  and copied commands read as too much). It reads the plugin's status (`PushSettings.phase`, and
+  `BotBrowser.hasPlugin` per Bot; 404 means no plugin) and `display.status` per Bot. The app
+  installs and updates its own plugin through Hermes's installer and restarts Hermes on request
+  (`GatewayCheckup.restartHermes()`, hidden once a Hermes answers that it has no restart route);
+  it changes nothing else. Everything else goes to the main Bot through Ask Hermes (`PluginRequests`):
+  a failed install, a Bot's computer, and the browser picker's choice. The developer asked for a goal
+  rather than commands, so the browser request names each Bot's profile and gives only the facts a
+  Bot can't guess (`browser.use_real_profile` per profile, headless, restart last, stop if
+  sandboxed) and leaves the steps to the Bot. Not yet run with a real Bot. The sheet closes before
+  Ask Hermes opens: the Mac shows one sheet at a time from the main window.
 - **The Browser button shows only for a Bot whose status says `available`**: real profile on and
   headless. A gateway without the plugin answers 404, so the button stays hidden.
 
