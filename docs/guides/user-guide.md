@@ -234,6 +234,22 @@ Swipe a row right to mark it read or unread. Swipe it left for **Pin** or **Unpi
 
 These need the gateway: offline, they're greyed out and say why.
 
+### Backing up and restoring a Bot
+
+- **Back Up…** near the end of a Bot's profile saves it to one file, such as "Scout backup
+  2026-12-09.tar.gz". Hermes packs it first, which can take a while for a Bot with long chats; then
+  the Mac asks where to save it, and iPhone opens Files. It needs Hermes 1.0, and doesn't show on
+  older versions.
+- **What's in it:** the Bot's settings, SOUL.md, memory, skills, routines and chats. Hermes leaves
+  out its keys and sign-ins, and blanks secrets it finds in text files. The main Bot's backup has no
+  chats either. It still holds what your Bot knows about you, so keep it private.
+- **Restore from a Backup…** at the bottom of New Bot makes a new Bot from a backup file, `.tar.gz`
+  or `.tgz`, including one made with `hermes profile export`. It's named from the file; change the
+  name before you restore. A name a Bot already has is refused, so restoring never changes a Bot
+  that's there. Add the restored Bot's keys again in the Hermes app if it needs its own.
+- Restore sends the file to Hermes (up to 100 MB) through its Files route, has Hermes import it, then
+  deletes the copy it sent. It works on Hermes 0.23.6 and 1.0.
+
 ### Pausing a Bot
 
 Pause a Bot when it's doing the wrong thing, or while you're away: right-click it in the sidebar

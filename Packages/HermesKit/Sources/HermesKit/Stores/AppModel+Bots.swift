@@ -92,13 +92,18 @@ extension AppModel {
             contact.picture = Contact.Picture(revision: -1, isPhoto: true)
             pictures.show(png, for: contact.id)
         }
+        listNewBot(contact)
+        return NewBot(id: contact.id, canReply: canReply, pictureFailed: pictureFailed)
+    }
+
+    /// Shows a Bot just made at once, before the gateway's list has it.
+    func listNewBot(_ contact: Contact) {
         rosterHolds.add(contact)
         // Hermes lets a new profile take a renamed one's old ID; that ID is this Bot's now.
         renamedAgents[contact.id] = nil
         contacts.removeAll { $0.id == contact.id }
         contacts.append(contact)
         sections.reconcile(contacts)
-        return NewBot(id: contact.id, canReply: canReply, pictureFailed: pictureFailed)
     }
 
     /// Renames a Bot everywhere it shows, in every app. Only its name changes: its profile, and so

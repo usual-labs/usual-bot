@@ -1139,6 +1139,21 @@ read at Hermes `2bd378ed1b`.
   roster reads (`RosterHolds`), or a read from before the change would undo it on screen. A Bot
   that leaves the roster without a hold is forgotten locally: chat, cache entry, picture and
   section.
+- **Back Up and Restore are Hermes's profile export and import** (`BotBackupRoutes`). Back Up is
+  `POST /api/profiles/{name}/export/download` (1.0 only), the bytes handed to a save panel or Files.
+  Import takes a path on the gateway's disk, so Restore first writes the file into the Files page's
+  own folder with `/api/files/upload-stream` (`overwrite: false`, 100 MB cap), imports it, then
+  deletes it either way. `/api/chat/file-upload` would pick the path itself, but it caps at 16 MB
+  and exists only on the Webapp surface. Each action is shown only after its route answers a probe
+  Hermes refuses with a 400 before doing anything (the reserved name `sudo`, an empty archive path);
+  404 or 405 hides it. Asked from the profile and New Bot, again after ten minutes.
+- **Restore always names the new Bot,** from the file name ("Scout backup …" → Scout, then "Scout 2"
+  when taken), so it never lands on an existing Bot: the app refuses a taken name, and Hermes's import
+  refuses one too. The title is set as Create sets it. No separate confirmation: the page's one line
+  says a new Bot is made and nothing that's there changes.
+- **The backup line says what Hermes's source leaves out,** keys and sign-ins (`.env`, `auth.json`,
+  credential folders) with secrets in text files scrubbed; the main Bot's export is an allow-list
+  without `state.db`, so its chats aren't in it. Read in 1.0 source only, not checked on a file.
 
 ## Bringing Bots over
 

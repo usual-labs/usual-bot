@@ -1,5 +1,6 @@
 import HermesKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Makes a Bot: what Grok's Create New Bot asks for, a name and a look, and what it's for if you
 /// like, or a quick start that fills them in (`BotStarter`). Its model, skills and tools start from
@@ -23,21 +24,34 @@ struct NewBotSheet: View {
     /// The quick start picked last, while what it filled in stays as it was.
     @State private var started: (starter: BotStarter, name: String, picture: Data?)?
 
+    /// A backup picked to restore, which shows Restore in place of New Bot.
+    @State private var backup: PickedBackup?
+    @State private var choosingBackup = false
+
     private static let previewID = "new-bot-preview"
+    /// The most `/api/files/upload-stream` takes (`_MANAGED_FILE_MAX_BYTES`).
+    private static let largestBackup = 100 * 1024 * 1024
 
     var body: some View {
-        SheetForm(
-            title: Text("New Bot"), cancel: made == nil ? { dismiss() } : nil,
-            action: made != nil
-                ? SheetAction(title: "Open Chat", perform: finish)
-                : SheetAction(title: "Create", isEnabled: canCreate, perform: submit),
-            busy: isCreating ? "Creating…" : nil
-        ) {
-            form
+        Group {
+            if let backup {
+                RestoreBotForm(editing: editing, backup: backup, back: { self.backup = nil }, created: created)
+            } else {
+                SheetForm(
+                    title: Text("New Bot"), cancel: made == nil ? { dismiss() } : nil,
+                    action: made != nil
+                        ? SheetAction(title: "Open Chat", perform: finish)
+                        : SheetAction(title: "Create", isEnabled: canCreate, perform: submit),
+                    busy: isCreating ? "Creating…" : nil
+                ) {
+                    form
+                }
+            }
         }
         #if os(macOS)
             .zoomedFrame(width: 420, height: 620)
         #endif
+        .task { await editing.checkBackups() }
     }
 
     private var form: some View {
@@ -79,6 +93,14 @@ struct NewBotSheet: View {
                     Text("It starts with Hermes's own model, skills and tools. Change them in the Hermes app.")
                 }
             }
+            if editing.backups.canRestore, made == nil {
+                Section {
+                    Button("Restore from a Backup…") { choosingBackup = true }
+                        .buttonStyle(.clickable(.borderless))
+                } footer: {
+                    Text("Makes a new Bot from a file saved with Back Up.")
+                }
+            }
             if let note = made?.note {
                 Section {
                     Text(note).foregroundStyle(Theme.ink)
@@ -97,6 +119,23 @@ struct NewBotSheet: View {
         }
         .disabled(isCreating || made != nil)
         .botPicturePicker(isPresented: $choosingPicture, picked: use)
+        .fileImporter(isPresented: $choosingBackup, allowedContentTypes: UTType.botBackups) { result in
+            guard case .success(let url) = result else { return }
+            Task { await pick(url) }
+        }
+    }
+
+    private func pick(_ url: URL) async {
+        problem = nil
+        guard let picked = await PickedBackup.load(url) else {
+            problem = String(localized: "That file couldn't be read. Choose it again.")
+            return
+        }
+        guard picked.data.count <= Self.largestBackup else {
+            problem = String(localized: "That backup is over 100 MB, more than Hermes takes at once.")
+            return
+        }
+        backup = picked
     }
 
     /// The face it would get, or the picture you chose, cropped as it will be.

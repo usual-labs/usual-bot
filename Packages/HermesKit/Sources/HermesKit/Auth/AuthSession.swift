@@ -84,6 +84,16 @@ public actor AuthSession {
         }
     }
 
+    /// Sends the request `make` builds around a bearer token, and returns a 2xx body as it came: for
+    /// routes that take or answer something other than JSON. A 401 triggers one refresh and one retry.
+    func body(_ make: @Sendable (_ bearer: String) -> URLRequest) async throws -> Data {
+        do {
+            return try await http.body(for: make(try await accessToken()))
+        } catch GatewayError.http(status: 401, _) {
+            return try await http.body(for: make(try await refresh().accessToken))
+        }
+    }
+
     /// A single-use, 30-second ticket for opening the JSON-RPC socket.
     func webSocketTicket() async throws -> String {
         struct Ticket: Decodable { let ticket: String }

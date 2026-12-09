@@ -182,6 +182,7 @@ struct ProfilePanel: View {
                 #endif
         }
         NextRoutines(routines: routines) { page = .routines }
+        BackUpSection(contact: contact)
         #if os(iOS)
             removal
         #endif
@@ -195,6 +196,8 @@ struct ProfilePanel: View {
         async let appsLoad: Void = apps.refresh()
         async let allowedLoad: Void = allowed.refresh()
         _ = await (routinesLoad, skillsLoad, appsLoad, allowedLoad)
+        // For Back Up, which shows only once the gateway says it can.
+        await botEditing?.checkBackups()
         if isOnline { await vault.refresh() }
     }
 

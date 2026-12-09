@@ -154,6 +154,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   profile always answers `update_available: null` (it reads as self-cloned), so it isn't listed
   twice. `min_hermes` isn't judged by the app; an update held for a newer Hermes fails with
   Hermes's own error.
+- **Back Up and Restore hold the whole file in memory,** up and down: the transport returns a body,
+  not a stream, so there's no byte progress either, only a spinner. Fine for the 100 MB Restore
+  takes; a larger Bot's backup is refused before it's sent. Not run against a gateway yet.
+- **A Restore cut off mid-upload can leave `usual-bot-restore-<id>.tar.gz`** in the Files page's
+  folder (home, or `/opt/data` on hosted), as the delete runs only once the import answers.
 - **The outbox can go twice on the dashboard if the app dies mid-send.** A message stays on disk
   as "sending" until `prompt.submit` answers, so a quit then doesn't lose it, and the next launch
   sends it again. On the Webapp the submission ID makes that harmless; the dashboard has none.

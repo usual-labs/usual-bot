@@ -289,6 +289,9 @@ public final class AppModel {
     /// The default model, provider sign-ins and keys, for Settings › Model.
     @ObservationIgnored public private(set) lazy var modelSetup = ModelSetup(
         auth: { [weak self] in self?.auth }, channel: { [weak self] in self?.channel })
+    /// Whether this gateway can back up and restore Bots (`AppModel+Backups`).
+    @ObservationIgnored public private(set) lazy var backups = BotBackups(
+        auth: { [weak self] in self?.auth }, isDemo: { [weak self] in self?.isDemo ?? false })
     /// Agents' own pictures from the official app; agents without one keep the app's characters.
     @ObservationIgnored public let pictures = BotPictures()
     /// Which Bots have a routine running right now.
