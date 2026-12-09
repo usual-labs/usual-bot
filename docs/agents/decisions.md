@@ -748,6 +748,15 @@ read at Hermes `2bd378ed1b`.
   can't be stopped from this chat; one gone has ended unseen and goes. Steer and the output fail
   the same way for such a helper, as "may be finishing" and "Nothing written yet".
 - **Stopping the reply keeps its running helpers as Stopped** in the fold: Hermes stops them with it.
+- **Branches come from `session.worktrees` (Hermes 1.0), read on attach, on `subagent.start` and
+  `subagent.complete`, and on `message.complete`.** Hermes has no event for a lane entering a
+  checkout, and the desktop app's 10 s poll would cost a call per chat every 10 s. Reads 400 ms
+  apart fold into one, so a fan-out costs one. `-32601` (0.23.x) stops the reads until the next
+  attach, and the bar never shows. One row per folder, with every lane that worked there; the bar
+  shows from two folders on, as the desktop's chip does, since one is just where the chat runs.
+  Desktop's PR state and its "a subagent lists under the last folder it reached" folding are left
+  out. Rooms don't show branches: a room's turns run in each member's own session, and the room
+  has no composer bar for one member's work. Contract from v1.0.0 source; not run against a gateway.
 - **A steer shows as "You told it: …" until the helper ends.** `queued` isn't delivered: a helper
   past its last tool batch misses it, and Hermes says so only to the Bot. `rejected` adds a notice.
 - **`reasoning.available` is ignored.** With no reasoning, Hermes sends the reply's own text through

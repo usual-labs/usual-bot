@@ -38,7 +38,7 @@ struct Composer: View {
     @State private var showsAllBars = false
 
     var body: some View {
-        // The goal, the queue, background work and notices float above the box.
+        // The goal, the queue, background work, branches and notices float above the box.
         VStack(alignment: .trailing, spacing: 0) {
             #if os(iOS)
                 BarStrip(bars: bars, isOpen: $showsAllBars) { bar($0) }
@@ -91,6 +91,7 @@ struct Composer: View {
         .animation(.smooth(duration: 0.2), value: thread.sideQuestions)
         .animation(.smooth(duration: 0.2), value: thread.backgroundTasks)
         .animation(.smooth(duration: 0.2), value: thread.runningProcesses.map(\.id))
+        .animation(.smooth(duration: 0.2), value: thread.showsBranches)
         .animation(.smooth(duration: 0.2), value: thread.queue)
         .animation(.smooth(duration: 0.2), value: thread.goal == nil)
         .animation(.smooth(duration: 0.2), value: thread.planLimitWarning)
@@ -111,6 +112,7 @@ struct Composer: View {
         if thread.goal != nil, thread.goalPhase != nil { bars.append(.goal) }
         if !thread.backgroundTasks.isEmpty { bars.append(.backgroundTasks) }
         if !thread.runningProcesses.isEmpty { bars.append(.processes) }
+        if thread.showsBranches { bars.append(.branches) }
         for question in thread.sideQuestions {
             bars.append(.sideQuestion(question.id, answered: question.answer != .waiting))
         }
@@ -142,6 +144,8 @@ struct Composer: View {
         case .processes:
             // Opened in one chat, it stays closed in the next.
             ProcessesBar(thread: thread).id(chatID)
+        case .branches:
+            BranchesBar(branches: thread.branches).id(chatID)
         case .sideQuestion(let id, _):
             if let question = thread.sideQuestions.first(where: { $0.id == id }) {
                 SideQuestionCard(question: question) { thread.dismiss(question) }

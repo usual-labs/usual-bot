@@ -409,6 +409,12 @@ sending also puts the keyboard away; tap the message box to write again.
   on. It reads your message once its current step is done. Helpers a reply left finished stay in
   its line, each with how it ended and how long it took. A gateway on an older Hermes shows the
   helpers without these controls, and rooms don't show members' helpers.
+- **See the branches a chat works in.** When a Bot and its helpers work in separate git
+  checkouts, "2 branches" shows above the message box (Hermes 1.0 and later). Click it for each
+  branch, its repo and who works there: the chat itself or a helper, by what it was asked.
+  **Copy Branch Name** copies it, to check it out elsewhere. The folders are on the Hermes
+  machine, so they can't be opened from the app. A detached checkout says "Detached". Rooms
+  don't show branches.
 - **Stop and steer.** While a reply runs, the send button becomes Stop, and ⌘. stops it even once
   you've started typing (on the Mac it's also View ▸ Stop Reply). Or just send another message: it steers the running turn instead of
   waiting for it.

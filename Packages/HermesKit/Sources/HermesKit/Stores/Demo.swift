@@ -364,6 +364,8 @@
                         *  e2e (webkit)    pending
                         """)
             ]
+            // Forge and its helper work on two branches, so "2 branches" shows above the message box.
+            threads["forge"]?.branches = DemoBranches.forge
             threads["atlas"]?.sideQuestions = [
                 SideQuestion(
                     id: "demo-btw", question: "How many pages does docs search hold today?",
@@ -896,6 +898,8 @@
                     displayKind: "internal_notification"),
                 HistoryMessage(role: "tool", name: "read_file", context: "docs/search/turbopuffer-trial.md"),
                 HistoryMessage(role: "tool", name: "write_file", context: "jobs/index-docs.ts"),
+                // A helper writes the fallback's test in a worktree of its own (`DemoBranches`).
+                HistoryMessage(role: "tool", name: "delegate_task", context: "1 helper"),
                 HistoryMessage(role: "tool", name: "write_file", context: "search/fallback.test.ts"),
                 HistoryMessage(role: "tool", name: "terminal", context: "npm test -- search"),
                 HistoryMessage(

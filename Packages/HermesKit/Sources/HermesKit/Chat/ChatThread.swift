@@ -141,6 +141,12 @@ public final class ChatThread {
     var helperControls = false
     /// Helpers Stop or a message is on its way to the gateway for, by helper ID.
     public internal(set) var busyHelpers: Set<String> = []
+    /// The git checkouts this chat and its helpers work in (`ChatThread+Branches.swift`). Empty on
+    /// Hermes 0.23, which can't say.
+    public internal(set) var branches: [ChatBranch] = []
+    /// Hermes refused `session.worktrees`: it isn't asked again until the next attach.
+    @ObservationIgnored var branchesUnsupported = false
+    @ObservationIgnored var branchCheck: Task<Void, Never>?
     /// Set by the app: whether vault secrets would cross the network unencrypted. Assumes so until told.
     var gatewayIsUnencrypted: @MainActor () -> Bool = { true }
     /// The chat is open, under this stored session ID: the app tells the plugin it's one of its
@@ -471,6 +477,7 @@ public final class ChatThread {
         recoverMissed(rejoined: true, replayed: true)
         checkProcesses()
         checkHelpers()
+        checkBranchesOnAttach()
     }
 
     /// What every attach takes from the gateway's snapshot besides the transcript.
@@ -507,7 +514,10 @@ public final class ChatThread {
         // Another stored session (a fresh chat) starts with no grants. Not the live ID: the
         // dashboard gives each attach a new one.
         if let stored = opened.storedID {
-            if stored != allowedSession { allowedInChat = [] }
+            if stored != allowedSession {
+                allowedInChat = []
+                branches = []
+            }
             allowedSession = stored
         }
         sessionID = opened.sessionID
@@ -562,6 +572,7 @@ public final class ChatThread {
         recoverMissed(rejoined: rejoined)
         checkProcesses()
         checkHelpers()
+        checkBranchesOnAttach()
     }
 
     /// Shows the gateway's copy of the transcript in place of the one on screen.
@@ -627,6 +638,7 @@ public final class ChatThread {
         recovery?.cancel()
         processCheck?.cancel()
         processCheck = nil
+        branchCheck?.cancel()
         sessionID = nil
         // A reply that ends while the link is down isn't timed.
         turnTiming = TurnTiming()
@@ -729,6 +741,7 @@ public final class ChatThread {
             elsewhereTurnStart = state.items.count
             elsewherePrompt = nil
         }
+        noteBranchEvent(event.type)
         let wasRunning = state.isRunning
         let itemsBefore = state.items.count
         // A reply to another Bot goes back to it; that Bot's report to you is the news.

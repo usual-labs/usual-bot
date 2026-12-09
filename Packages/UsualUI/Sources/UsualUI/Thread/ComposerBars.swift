@@ -15,6 +15,8 @@ enum ComposerBar: Hashable {
     case goal
     /// Commands the Bot left running (`ProcessesBar`).
     case processes
+    /// The git branches the chat and its helpers work in (`BranchesBar`).
+    case branches
     /// A side question: once it has an answer (or failed) it waits for you to read it.
     case sideQuestion(SideQuestion.ID, answered: Bool)
     case planLimit
@@ -33,9 +35,10 @@ enum ComposerBar: Hashable {
             case .backgroundTasks: 5
             case .goal: 6
             case .processes: 7
-            case .sideQuestion(_, answered: false): 8
-            case .planLimit: 9
-            case .allowed: 10
+            case .branches: 8
+            case .sideQuestion(_, answered: false): 9
+            case .planLimit: 10
+            case .allowed: 11
             }
         } else {
             switch self {
@@ -46,9 +49,10 @@ enum ComposerBar: Hashable {
             case .goal: 4
             case .backgroundTasks: 5
             case .processes: 6
-            case .sideQuestion: 7
-            case .queue: 8
-            case .allowed: 9
+            case .branches: 7
+            case .sideQuestion: 8
+            case .queue: 9
+            case .allowed: 10
             }
         }
     }
