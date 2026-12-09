@@ -26,6 +26,8 @@ TOLD_LIMIT = 200
 CHOICES = {"message": True, "needs_you": True, "previews": True, "sound": True}
 # Kept here, never shown back: the relay's key to push to the device, and the key that seals for it.
 SECRETS = ("send_key", "seal_key")
+# The Bots this device answers phone tools for. Each Bot's request says only its own, as `phone`.
+PHONE_BOTS = "phone_bots"
 
 # A chat the app hasn't opened, nor a Bot used, in this long is forgotten: it gets no chat context.
 CHAT_LIFETIME = 30 * 24 * 3600
@@ -64,11 +66,17 @@ def devices() -> dict[str, dict]:
     return settings()["devices"]
 
 
-def put_device(device_id: str, changes: dict) -> dict:
-    """Adds a device or changes it. Fields left out stay as they were."""
+def put_device(device_id: str, changes: dict, bot: str = "default") -> dict:
+    """Adds a device or changes it. Fields left out stay as they were. `phone` says whether it gives
+    `bot` Phone access: the file is every Bot's, so it's kept as a list of them (`PHONE_BOTS`)."""
+    changes = dict(changes)
+    phone = changes.pop("phone", None)
     with _shared("settings"):
         values = settings()
         device = CHOICES | {"muted": []} | values["devices"].get(device_id, {}) | changes
+        if isinstance(phone, bool):
+            others = [known for known in _phone_bots(device) if known != bot]
+            device[PHONE_BOTS] = others + [bot] if phone else others
         values["devices"][device_id] = device
         _write("settings.json", values)
         return device
@@ -149,9 +157,21 @@ def allows(chat: str, kind: str) -> bool:
     return entry["level"] == "all" or kind in NEEDS_YOU_KINDS
 
 
-def public(device_id: str, device: dict) -> dict:
-    """A device without its keys, for the app to show."""
-    return {"id": device_id} | {key: value for key, value in device.items() if key not in SECRETS}
+def public(device_id: str, device: dict, bot: str = "default") -> dict:
+    """A device without its keys, for the app to show, and whether it gives `bot` Phone access."""
+    shown = {key: value for key, value in device.items() if key not in SECRETS and key != PHONE_BOTS}
+    return {"id": device_id} | shown | {"phone": bot in _phone_bots(device)}
+
+
+def _phone_bots(device: dict) -> list[str]:
+    """A device from before Phone access has none."""
+    bots = device.get(PHONE_BOTS)
+    return [known for known in bots if isinstance(known, str)] if isinstance(bots, list) else []
+
+
+def phone_devices(bot: str) -> list[str]:
+    """The devices that answer this Bot's phone tools."""
+    return [device_id for device_id, device in devices().items() if bot in _phone_bots(device)]
 
 
 def note_room(member: str, room: str) -> None:

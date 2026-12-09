@@ -55,6 +55,8 @@ class Device(BaseModel):
     muted: list[str] | None = None
     # Which of the device's gateways this is: its own ID for it, sealed into each notification.
     gateway: str | None = None
+    # Whether this device answers phone tools for the Bot (profile) this request is for. App 0.20.0+.
+    phone: bool | None = None
 
 
 class Presence(BaseModel):
@@ -84,7 +86,7 @@ class Alerts(BaseModel):
 def read_settings() -> dict:
     return {
         "version": plugin.VERSION,
-        "devices": [store.public(key, value) for key, value in store.devices().items()],
+        "devices": [store.public(key, value, plugin.phone.bot()) for key, value in store.devices().items()],
         # A list: the app's decoder would rewrite a dictionary's keys.
         "alerts": [{"chat": chat} | entry for chat, entry in store.alerts().items()],
     }
@@ -116,7 +118,8 @@ def put_device(device_id: str, new: Device) -> dict:
                 raise ValueError
         except ValueError:
             raise HTTPException(status_code=400, detail="That seal key isn't 32 bytes of base64.") from None
-    return store.public(device_id, store.put_device(device_id, changes))
+    bot = plugin.phone.bot()
+    return store.public(device_id, store.put_device(device_id, changes, bot), bot)
 
 
 @router.delete("/devices/{device_id}")

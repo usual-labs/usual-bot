@@ -4,6 +4,8 @@ A Hermes plugin with what Usual Bot needs from your gateway:
 
 - **Push.** Tells your devices when a Bot replies, messages you or needs you, even when Usual Bot is
   closed.
+- **Phone access.** Wakes your iPhone when a Bot uses one of Hermes Mobile's phone tools, so
+  Usual Bot answers it even when it's closed.
 - **A Bot's browser.** Lets you watch a Bot's browser live, while it runs headless on your gateway.
 - **A shell.** Opens a shell on your gateway's computer in a Bot's terminal drawer on the Mac.
 - **Where the Bot is.** Tells a Bot, in the chats Usual Bot opened, that it's talking through
@@ -93,6 +95,19 @@ device.
 A device signed in to two gateways gives each one its own ID, which the plugin seals into every
 notification, so the app can tell your gateways' `default` Bots apart and switch to the right
 gateway when you tap.
+
+## Phone access
+
+Hermes Mobile, Nous's phone connector, gives Bots tools that read your iPhone's Calendar,
+Reminders, Contacts and location. It wakes Nous's own app through Nous's relay, which can't reach
+Usual Bot. So from 0.20.0, when a Bot calls one of those tools (`mobile_*`, except `mobile_devices`
+and `mobile_request_result`), this plugin sends a silent push through Usual's relay to each device
+that gave that Bot Phone access. Usual Bot opens and answers the Bot's request. The push is sealed
+like the others and names only that Bot. Each device is woken at most once every 10 seconds per Bot.
+
+Usual Bot turns it on per Bot with `PUT /api/plugins/usual-bot/devices/<id>?profile=<Bot>` and
+`{"phone": true | false}`, and reads it back as that device's `phone`. A device that never sent it
+has no Phone access.
 
 ## A Bot's browser
 

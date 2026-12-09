@@ -5,6 +5,7 @@
   flags.py                  the Chrome flags a Bot's headless real-profile browser launches with
   context.py                tells a Bot, in the app's chats only, that it's talking through Usual Bot
   secret_prompt.py          request_secret: a Bot asks for a credential and Hermes saves it, unseen
+  phone.py                  wakes the iPhones that answer a Bot's phone tools (Hermes Mobile's)
   links.py                  one copy of this plugin, in the main Bot, linked into every other Bot
   dashboard/                the routes the app calls: devices, the chats it opened, the browser feed
 
@@ -15,12 +16,12 @@ from __future__ import annotations
 
 import logging
 
-from . import context, flags, links, push, secret_prompt, store
+from . import context, flags, links, phone, push, secret_prompt, store
 
 log = logging.getLogger(__name__)
 
 # As in plugin.yaml. The app reads it to offer an update.
-VERSION = "0.19.0"
+VERSION = "0.20.0"
 
 # Where a person talks to the agent. Leaves out helpers ("subagent"), routines ("cron") and rooms
 # ("bot_room"), whose sessions continue no chat of the app's. A gateway's own chats can say "local".
@@ -29,8 +30,13 @@ _ROOM_PLATFORM = "bot_room"
 
 
 def _before_tool(tool_name: str = "", **_) -> None:
-    """Before a browser tool runs (and so before the Bot's browser can launch), bring the flags up to
-    date. Never blocks the tool: Hermes treats a raising hook as a veto."""
+    """Before a phone tool runs, wake the iPhones that answer it. Before a browser tool runs (and so
+    before the Bot's browser can launch), bring the flags up to date. Never blocks the tool: Hermes
+    treats a raising hook as a veto. `pre_tool_call`, as Hermes 0.23 has no `on_tool_start`."""
+    try:
+        phone.on_tool(str(tool_name))
+    except Exception as exc:  # noqa: BLE001 - the tool runs; the phone just isn't woken
+        log.warning("usual-bot: couldn't wake a phone: %s", type(exc).__name__)
     if not str(tool_name).startswith("browser"):
         return None
     try:

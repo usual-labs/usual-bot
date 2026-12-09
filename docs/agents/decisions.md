@@ -1712,6 +1712,20 @@ read at Hermes `2bd378ed1b`.
 - **The app finds the plugin under its new name or the old ones.** `/api/plugins/usual-bot/…`
   first, then `usual-push` or `usual-browser` on a 404, so an old gateway keeps working until
   Update. An older version, or one that doesn't say, shows Update available.
+- **Phone access wakes the iPhone through our plugin and relay, not Hermes Mobile's** (December
+  2026, plugin 0.20.0). Hermes Mobile wakes Nous's app through Nous's relay, which can't reach Usual
+  Bot. Pairing Hermes Mobile with our relay instead would route its own notifications through us
+  too, doubling ours, and break Nous's app for anyone who uses both. So `phone.py` watches
+  `pre_tool_call` (0.23.6 has no `on_tool_start`) for Hermes Mobile's device tools (`mobile_*` but
+  `mobile_devices` and `mobile_request_result`) and sends a silent push on the relay's `clear` route,
+  sealed as `{"kind": "phone", "profile": <Bot>}` plus the gateway tag, to each device that gave that
+  Bot Phone access. The app then claims the Bot's requests; the plugin never touches Hermes Mobile's
+  queue. At most one wake per device and Bot every 10 s, in memory: iOS budgets silent pushes, and
+  per Bot because the app claims only the Bot its push names. Device records are shared by every
+  profile, so `PUT /devices/{id}` with `phone` changes only the Bot the request runs as (its
+  `?profile=` scope), kept as `phone_bots`; `public()` answers `phone` for the asking Bot. A record
+  without it has no Phone access. Read in source only: both 0.23.6 and 1.0 run a plugin route in the
+  `?profile=` profile's home and run `pre_tool_call` in the calling profile's home.
 
 ## Ask Hermes
 
