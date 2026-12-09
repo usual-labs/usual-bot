@@ -262,6 +262,8 @@ public final class AppModel {
         gateway: { [weak self] in self?.activeGateway }, defaults: defaults)
     /// This device's entry in Usual's push relay.
     @ObservationIgnored public internal(set) lazy var relay = PushRelay.fromMainBundle()
+    /// Bots using this iPhone's Calendar, Reminders, Contacts and location (`AppModel+Phone`).
+    @ObservationIgnored public private(set) lazy var phone = makePhoneAccess()
     /// A newer TestFlight build, in TestFlight builds; other builds never ask.
     @ObservationIgnored public internal(set) lazy var update = AppUpdate.fromMainBundle()
     /// What works on the gateway and what's worth doing there, for Settings › Gateway.
@@ -552,6 +554,7 @@ public final class AppModel {
         sections.reconcile(contacts)
         snoozes.load(for: auth.gateway)
         pauses.load(for: auth.gateway)
+        phone.load(for: auth.gateway)
         drafts.load(for: auth.gateway)
         // Before the gateway answers, so the muted marks show offline too.
         push.loadAlertsIfNeeded()
@@ -638,7 +641,12 @@ public final class AppModel {
                 let requests = Task { for await request in channel.requests { await handle(request, on: channel) } }
                 // The chat on screen is what you're waiting for: it doesn't wait for push settings or
                 // the roster, the slowest read.
-                let pushRefresh = Task { await push.refresh() }
+                // Phone access after it, so the plugin hears which Bots may wake this phone.
+                phone.reconnected()
+                let pushRefresh = Task {
+                    await push.refresh()
+                    await answerPhone()
+                }
                 // Settings › Gateway's mark, and the version an update changed.
                 Task {
                     await checkup.refresh()
@@ -793,6 +801,7 @@ public final class AppModel {
             guard !self.isDemo, let auth = self.auth else { return }
             Task { await UsualPlugin.noteChat(sessionID, on: auth) }
         }
+        thread.phoneToolStarted = { [weak self] in self?.phoneToolStarted(in: id) }
         thread.restoreOutbox(drafts[outbox: id])
         wireFreshChat(of: thread, id: id)
         // Only while it's this gateway's chat: one let go of can still finish a send, and the

@@ -488,6 +488,21 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   address may refuse that sign-in; type the public address instead. The rows can't show a Bot count
   as the design did: `/api/status` lists no profiles before sign-in.
 
+## Phone access
+
+- **Hermes Mobile's own text sends people to the wrong app.** When no device shares something,
+  the connector's tools tell the Bot to "Ask the user to open Hermes Agent Settings → Device
+  Access" (`setup_instruction` in `device/__init__.py`), and `mobile_devices`' description says
+  the same. That's Nous's app; in Usual Bot it's the Bot's Phone page. The app can't change the
+  connector's text. Its own `unavailable` answers name the Phone page instead; the guide says where
+  to look. Status: open; a line in the usual-bot plugin's chat context could correct it.
+- **Two iPhones sharing with one Bot** make the connector refuse a request that names no device
+  ("More than one device is available"); the Bot has to pick one from `mobile_devices`. Both
+  register as "iPhone". Unverified on a gateway.
+- **Signing out without forgetting keeps the registration** on the gateway, so the Bot still sees
+  the tools and its requests wait, unanswered, until they expire. Intended: signing back in
+  answers them again. Forgetting the gateway turns every Bot's access off first.
+
 ## Starting a chat over
 
 - **An earlier chat leaves the Library and in-chat search.** Both are built from the transcript this

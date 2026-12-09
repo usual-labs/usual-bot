@@ -26,7 +26,10 @@ enum ActivitySummary {
         case .run: return String(localized: "run")
         case .search: return String(localized: "search")
         case .web: return String(localized: "web")
-        case .other: return otherVerbs[tool] ?? tool.replacingOccurrences(of: "_", with: " ")
+        case .other:
+            // Hermes Mobile's tools, answered by the iPhone (Phone access).
+            if tool.hasPrefix("mobile_") { return String(localized: "iPhone") }
+            return otherVerbs[tool] ?? tool.replacingOccurrences(of: "_", with: " ")
         }
     }
 
@@ -75,7 +78,9 @@ enum ActivitySummary {
         case .run: return String(localized: "Running a command")
         case .search: return String(localized: "Searching")
         case .web: return String(localized: "Browsing the web")
-        case .other: return String(localized: "Using \(tool.replacingOccurrences(of: "_", with: " "))")
+        case .other:
+            if tool.hasPrefix("mobile_") { return String(localized: "Asking your iPhone") }
+            return String(localized: "Using \(tool.replacingOccurrences(of: "_", with: " "))")
         }
     }
 

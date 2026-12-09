@@ -10,9 +10,12 @@
             "Then draft a short intro email for the top three.",
         ]
 
-        @MainActor static func show(in threads: inout [Contact.ID: ChatThread], stoppedAt date: Date) {
+        /// `earlier` is what the chat shows before it (`DemoPhoneChat`).
+        @MainActor static func show(
+            in threads: inout [Contact.ID: ChatThread], stoppedAt date: Date, after earlier: [HistoryMessage] = []
+        ) {
             var state = ThreadState(
-                history: [
+                history: earlier + [
                     HistoryMessage(
                         role: "user", text: ask, timestamp: date.addingTimeInterval(-70).timeIntervalSince1970),
                     HistoryMessage(

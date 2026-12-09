@@ -17,6 +17,8 @@
             showDemoInbox(now: now)
             snoozes.showDemo(until: [:])
             pauses.showDemo([:])
+            // No Bot here uses the iPhone yet, so its Phone pages start with every switch off.
+            phone.showDemo([:])
             // Every demo Bot has a computer that's on (`BotScreen.demo`); Errands' chat asks you to it.
             for thread in threads.values { thread.computerReady = true }
             showDemoMainBotTerminal()

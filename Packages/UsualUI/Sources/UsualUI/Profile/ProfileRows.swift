@@ -22,6 +22,8 @@ struct ProfileRows<Destination: View>: View {
     let apps: MCPServerList
     let vault: VaultList
     let allowed: AlwaysAllowList
+    /// Phone access; nil, or a Mac, leaves its row out.
+    var phone: PhoneAccess? = nil
     /// The Mac opens a page in the panel.
     var open: (ProfilePanel.Tab) -> Void = { _ in }
     /// iPhone pushes the page.
@@ -29,7 +31,7 @@ struct ProfileRows<Destination: View>: View {
 
     var body: some View {
         Section {
-            ForEach(ProfilePanel.Tab.allCases, id: \.self) { tab in
+            ForEach(tabs, id: \.self) { tab in
                 #if os(iOS)
                     // A link to its view, not a value: no destination to register on the chat's stack.
                     NavigationLink {
@@ -59,6 +61,12 @@ struct ProfileRows<Destination: View>: View {
         }
     }
 
+    /// Phone only where this device answers a Bot's phone tools: the Mac would offer switches for
+    /// a phone it isn't.
+    private var tabs: [ProfilePanel.Tab] {
+        ProfilePanel.Tab.allCases.filter { $0 != .phone || phone?.isAvailable == true }
+    }
+
     private func label(_ tab: ProfilePanel.Tab) -> some View {
         // The list moves the value under the name at accessibility sizes.
         LabeledContent {
@@ -86,6 +94,7 @@ struct ProfileRows<Destination: View>: View {
             case .apps: ("square.grid.2x2.fill", .green)
             case .vault: ("key.fill", .gray)
             case .allowed: ("checkmark.shield.fill", .indigo)
+            case .phone: ("iphone", .pink)
             case .machine: ("server.rack", .teal)
             }
         }
@@ -98,6 +107,7 @@ struct ProfileRows<Destination: View>: View {
         case .apps: "square.grid.2x2"
         case .vault: "key"
         case .allowed: "checkmark.shield"
+        case .phone: "iphone"
         // An outline like the others: the computer symbols draw a filled screen.
         case .machine: "server.rack"
         }
@@ -122,6 +132,10 @@ struct ProfileRows<Destination: View>: View {
             // Always-allow rules: what holds beyond this chat.
             guard allowed.phase == .ready else { return nil }
             return Self.count(allowed.rules.count)
+        case .phone:
+            guard let phone else { return nil }
+            let kinds = phone.choices(for: contact.details?.profile ?? contact.id).kinds.count
+            return kinds == 0 ? String(localized: "Off") : String(localized: "\(kinds) on")
         case .machine:
             // What it's doing is already under its name.
             return nil

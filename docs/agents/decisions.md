@@ -1808,6 +1808,40 @@ read at Hermes `2bd378ed1b`.
   without it has no Phone access. Read in source only: both 0.23.6 and 1.0 run a plugin route in the
   `?profile=` profile's home and run `pre_tool_call` in the calling profile's home.
 
+## Phone access
+
+- **Bots use the iPhone through Hermes Mobile, Nous's connector, not tools of our own.** Hermes
+  installs `hermes-mobile-app-connector` on every profile from 0.23.6, so every Bot already has the
+  `mobile_*` tools once a device shares something with its profile. The app registers as that
+  device through the connector's dashboard routes (`openapi.yaml` is the contract) and answers its
+  queue. Detected by `GET …/setup` answering `protocol_version` 2, never by Hermes's version.
+- **Its own ID and token per gateway**, in the Keychain (`Usual Bot phone access`), not the push
+  relay's: phone access works without push, and the token goes only to that gateway.
+- **The switches live on this device, per gateway** (`phoneAccess-<gateway URL>`). The connector
+  treats the phone's registration as the truth but has no route to read it back, so the app
+  registers every Bot with access again once a connection, which also picks up calendars and iOS
+  permissions changed since. Forgetting a gateway registers every Bot with no grants first.
+- **Switching on asks; switching off doesn't.** Device access is an admin change on the gateway;
+  turning one off only withdraws, and the connector cancels what's queued. iOS asks once per kind.
+- **Contacts is one switch** that shares all four details (`CONTACT_FIELDS`); a Bot narrows each
+  search with `fields`. Calendar sharing starts with every calendar and narrows on its page.
+- **The app checks each request against its own switches again** before running it, whatever the
+  gateway thought, and answers what isn't shared `unavailable` with a sentence for the Bot.
+- **It advertises `reminders.query` and `reminders.update`**, so it answers filtered, paged
+  reminders, lists, priorities and edits. Health, alarms and timers aren't granted and aren't
+  answered (left for later, with the Mac).
+- **Location in the background is answered `unavailable`**, not left to wait out its lease: the
+  Bot hears to ask you to open the app.
+- **When it answers:** a wake-up push (below), the app coming to the front, a chat showing a
+  `mobile_*` tool start (the Bot's chat only: rooms don't show tool steps), and each new connection.
+- **Waking the phone is the usual-bot plugin's** (0.20.0 and later). The app sends
+  `PUT /api/plugins/usual-bot/devices/{push device}?profile=<Bot>` with `{"phone": true|false}`
+  after each registration, only to a plugin that new; the plugin then sends a silent push through
+  the relay's `clear` route, sealed `{"kind": "phone", "profile": …, "gateway": …}`, and the app
+  answers that Bot within the background time iOS gives. Only the gateway in use answers.
+- **The Mac has no Phone page** (and no Privacy section for it): it answers nothing, so a line
+  there would only point to the iPhone. The guide says so.
+
 ## Ask Hermes
 
 - **Setup the app has no screen for goes to the main Bot as a message you see first** (the
@@ -2442,6 +2476,12 @@ read at Hermes `2bd378ed1b`.
   and `/api/fs`, how long a pass lasts (`expires_in`; 300 s assumed when absent), how long Start
   takes (the app waits about three minutes), and whether a scale-to-zero machine that's
   `isSleeping` but `RUNNING` needs Start or wakes on its own when opened.
+
+- Phone access was written from the connector's source (v2.0.2) and not built or run;
+  `PhoneAccessTests` were written but not run. Unchecked: EventKit, Contacts and Core Location on a
+  device (permission prompts, reminders fetched off the main thread, a location fix within 15
+  seconds), the Webapp serving the connector's routes with `?profile=`, a wake-up push answered in
+  the background, and the connector on Hermes 1.0 still speaking protocol 2.
 
 - Bring Over was written from source and not built or run, and never against a gateway: that a
   main Bot runs `hermes migrate grok-bot --source <uploaded file> --bot <name> --yes` as asked,

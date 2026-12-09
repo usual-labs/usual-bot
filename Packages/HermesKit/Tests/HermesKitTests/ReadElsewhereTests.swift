@@ -30,6 +30,17 @@ struct ReadElsewhereTests {
         #expect(PushRelay.chatReadElsewhere(sealed: sealed, key: key) == nil)
     }
 
+    @Test func opensTheBotThatAskedThisPhone() throws {
+        let sealed = try seal(["kind": "phone", "profile": "scout", "gateway": "home"], with: key)
+        #expect(PushRelay.phoneWake(sealed: sealed, key: key) == .init(profile: "scout", gateway: "home"))
+        // A clear is no wake-up, and a wake-up no clear or news.
+        let clear = try seal(["kind": "read", "chat": "scout"], with: key)
+        #expect(PushRelay.phoneWake(sealed: clear, key: key) == nil)
+        #expect(PushRelay.chatReadElsewhere(sealed: sealed, key: key) == nil)
+        #expect(PushRelay.news(sealed: sealed, key: key) == nil)
+        #expect(PushRelay.phoneWake(sealed: try seal(["kind": "phone"], with: key), key: key) == nil)
+    }
+
     @Test func anotherDevicesKeyOpensNothing() throws {
         let sealed = try seal(["kind": "read", "chat": "ada"], with: Data(repeating: 8, count: 32))
         #expect(PushRelay.chatReadElsewhere(sealed: sealed, key: key) == nil)

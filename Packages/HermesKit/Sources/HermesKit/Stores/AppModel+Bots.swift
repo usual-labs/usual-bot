@@ -250,6 +250,7 @@ extension AppModel {
         sections.renameAgent(from: old, to: new)
         snoozes.renameAgent(from: old, to: new)
         pauses.renameAgent(from: old, to: new)
+        phone.renameAgent(from: old, to: new)
         if let index = contacts.firstIndex(where: { $0.id == old }) {
             contacts[index] = contacts[index].renamed(to: new)
         }
@@ -266,6 +267,7 @@ extension AppModel {
         sections.forget(id)
         snoozes.forget(id)
         pauses.forget(id)
+        phone.forgetAgent(id)
         drafts.forget(id)
         alertsCleared?(id)
         if visibleContactID == id { visibleContactID = nil }

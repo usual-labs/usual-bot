@@ -2,6 +2,10 @@ import HermesKit
 import SwiftUI
 import UsualUI
 
+#if os(iOS)
+    import UIKit
+#endif
+
 @main
 struct UsualBotApp: App {
     @State private var model: AppModel
@@ -195,6 +199,11 @@ struct UsualBotApp: App {
             _backgroundLink = State(initialValue: backgroundLink)
             _lockCover = State(initialValue: LockCover(lock: model.lock))
             PushRegistration.woken = { await backgroundLink.woken(by: $0) }
+            PushRegistration.phoneWoken = { wake in
+                // Launched just for this, the model still thinks it's on screen, which location needs.
+                if UIApplication.shared.applicationState == .background { model.setForeground(false) }
+                return await model.phoneWoken(wake)
+            }
             ShortcutHost.shared = ShortcutHost(model: model, hold: { try await backgroundLink.shortcut($0) })
             AgentNotifications.shared.whileAnswering = { await backgroundLink.whileAnswering($0) }
         #endif
@@ -247,6 +256,8 @@ struct UsualBotApp: App {
                         if phase == .active {
                             model.lookForSharedItems()
                             Task { await AgentNotifications.shared.lookForNews() }
+                            // What Bots asked of this phone while it was away (Phone access).
+                            Task { await model.answerPhone() }
                         } else if phase == .background {
                             // The app icon's quick actions, for when you next press it.
                             QuickActions.refresh()

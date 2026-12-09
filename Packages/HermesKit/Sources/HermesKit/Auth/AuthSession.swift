@@ -70,6 +70,26 @@ public actor AuthSession {
         }
     }
 
+    /// Sends `body` as it is, with `headers`, and returns a 2xx body as it came: for routes whose
+    /// JSON keys are data, which `json`'s snake_case conversion would rewrite (`calendar_ids` in
+    /// Hermes Mobile's request arguments). A 401 triggers one refresh and one retry.
+    func raw(path: String, method: String, body: Data? = nil, headers: [String: String] = [:]) async throws -> Data {
+        func request(_ bearer: String) -> URLRequest {
+            var request = URLRequest.json(gateway.url(path), method: method, bearer: bearer)
+            if let body {
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.httpBody = body
+            }
+            for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+            return request
+        }
+        do {
+            return try await http.body(for: request(try await accessToken()))
+        } catch GatewayError.http(status: 401, _) {
+            return try await http.body(for: request(try await refresh().accessToken))
+        }
+    }
+
     /// Downloads a file's bytes with the bearer token. A 401 triggers one refresh and one retry.
     func download(path: String, timeout: TimeInterval = 120) async throws -> Data {
         func request(_ bearer: String) -> URLRequest {

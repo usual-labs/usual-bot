@@ -1104,7 +1104,7 @@ older one the app checks for news every few seconds while you have the room open
 A room's links, the files sent in it and the files its Bots name in their replies are in the
 Library. Rooms can't be exported: Hermes keeps a room as a log, not a chat it can render.
 
-## A Bot's profile: routines, skills, apps, vault, allowed and machine
+## A Bot's profile: routines, skills, apps, vault, allowed, phone and machine
 
 Click the Bot's name at the top of the chat (⌘I) to open its profile beside the chat. On iPhone,
 tap the name, **…** › **View Profile**, or flick the chat to the left. The profile shows this
@@ -1176,9 +1176,43 @@ button (or Esc, or ⌘[) returns to the profile.
   [Approvals and questions](#approvals-and-questions).
 - **Allowed** is what the Bot may do without asking: what you allowed in this chat, and its
   Always-allow rules, each with **Remove**. See [Approvals and questions](#approvals-and-questions).
+- **Phone** (iPhone only) lets the Bot use this iPhone. See [Phone access](#phone-access) below.
 - **Machine** shows the Bot's model and provider, and the gateway's address, Hermes version,
   connection status and who you're signed in as. On the Mac, when the official Hermes app is
   installed, a button opens it for advanced settings.
+
+### Phone access
+
+A Bot can read your calendar, add events, read and complete reminders, look up a contact or ask
+where you are, through this iPhone. Each Bot has its own switches on its profile's **Phone** page:
+
+- **Calendar:** **Read Events** and **Add Events**, and **Calendars**, which of the iPhone's
+  calendars it sees and adds to (all of them to start with).
+- **Reminders:** **Read Reminders**, and **Add and Complete**, which also lets it edit one or move
+  it to another list.
+- **Contacts:** **Look Up Contacts** searches by name, email address or phone number and gives the
+  Bot that person's phone numbers, email addresses, birthday and address. There's no way for it to
+  list your whole address book.
+- **Location:** **Current Location**, only while Usual Bot is open on the iPhone.
+
+Switching one on asks you first; the first time for each kind, iOS asks too. If you said no to
+iOS, the switch stays off and **Open Settings** takes you to Usual Bot's page in the iPhone's
+Settings. Switching off takes effect at once: anything the Bot asked for that hadn't been answered
+is cancelled. What the Bot reads goes into the chat and to its model provider, like anything else
+it reads. Settings › Privacy lists the Bots that use the iPhone, with **Turn Off for All**.
+
+How it works: your Bots ask through Hermes Mobile, the phone connector Hermes installs on every
+Bot from 0.23.6. Usual Bot is the phone that answers. When a Bot asks, Hermes wakes the iPhone with
+a silent notification (with the Usual Bot plugin 0.20.0 or later), and Usual Bot answers in the
+background. It also answers whenever you open the app, and at once while you watch the chat. If
+iOS doesn't wake the app in time, the Bot hears its answer is pending and gets it a little later.
+A gateway without Hermes Mobile says **Needs Hermes 0.23.6 or later**, with **Ask Hermes…** to have
+the main Bot turn it on.
+
+- Hermes's own text for these tools tells the Bot to send you to "Hermes Agent Settings → Device
+  Access". In Usual Bot that's the Bot's **Phone** page.
+- Not yet: Health, alarms and timers, and the Mac. The Mac has no Phone page; set it up on the
+  iPhone.
 
 ### Apps
 
@@ -1489,7 +1523,9 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   the language, voice and speed for on-device speech. These
   preferences are shared with the controls inside a call, and Read Aloud uses the language, voice
   and speed too; Gateway and GPT-Live voices stay on the gateway.
-- **Privacy:** **Require Face ID** (Touch ID, Optic ID, the passcode or your Mac's password,
+- **Privacy:** on iPhone, **Phone Access** lists the Bots that use this iPhone and what each may
+  use, with **Turn Off for All** (see [Phone access](#phone-access)). **Require Face ID** (Touch
+  ID, Optic ID, the passcode or your Mac's password,
   whichever the device has) locks Usual Bot behind a plain cover with its icon and **Unlock**. It's
   off until you turn it on. **Lock** chooses when: immediately, or after 1 minute, 15 minutes or an
   hour away, even if a Mac window stays in view behind another app; it always locks when the app

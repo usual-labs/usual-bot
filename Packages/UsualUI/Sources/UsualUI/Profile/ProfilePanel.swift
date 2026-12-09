@@ -12,7 +12,7 @@ import SwiftUI
 /// iPhone a list whose rows push each page, as in Settings.
 struct ProfilePanel: View {
     enum Tab: Hashable, CaseIterable {
-        case routines, skills, apps, vault, allowed, machine
+        case routines, skills, apps, vault, allowed, phone, machine
 
         var title: LocalizedStringKey {
             switch self {
@@ -21,6 +21,7 @@ struct ProfilePanel: View {
             case .apps: "Apps"
             case .vault: "Vault"
             case .allowed: "Allowed"
+            case .phone: "Phone"
             case .machine: "Machine"
             }
         }
@@ -35,6 +36,10 @@ struct ProfilePanel: View {
     let vault: VaultList
     /// Its Always-allow rules.
     let allowed: AlwaysAllowList
+    /// What it may use on this iPhone; its row shows only where there's a phone to answer with.
+    var phone: PhoneAccess? = nil
+    /// Ask Hermes, for the Phone page on a gateway without Hermes Mobile.
+    var askHermes: (String) -> Void = { _ in }
     let gateway: GatewayAddress
     let link: AppModel.Link
     let gatewayDetails: GatewayDetails?
@@ -173,7 +178,7 @@ struct ProfilePanel: View {
         }
         ProfileRows(
             contact: contact, routines: routines, skills: skills, apps: apps, vault: vault, allowed: allowed,
-            open: { page = $0 }
+            phone: phone, open: { page = $0 }
         ) { tab in
             page(tab)
                 #if os(iOS)
@@ -221,6 +226,12 @@ struct ProfilePanel: View {
         case .allowed:
             AllowedView(list: allowed, thread: thread, agentName: contact.name, top: top)
                 .id(allowed.profile)
+        case .phone:
+            if let phone {
+                PhoneAccessPage(
+                    phone: phone, profile: contact.details?.profile ?? contact.id, agentName: contact.name,
+                    isOnline: isOnline, askHermes: askHermes, top: top)
+            }
         case .machine:
             MachineView(
                 details: contact.details, gateway: gateway, link: link, gatewayDetails: gatewayDetails,

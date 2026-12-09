@@ -49,6 +49,8 @@ public final class ChatThread {
     var skippedComputerAsk: String?
     /// A reply newly asks you to the Bot's computer; the app checks the computer is there.
     @ObservationIgnored var computerAsked: (() -> Void)?
+    /// The Bot started one of Hermes Mobile's `mobile_*` tools, which waits on the iPhone.
+    @ObservationIgnored var phoneToolStarted: (() -> Void)?
     /// Agent replies since you last had this chat on screen.
     public internal(set) var unreadCount = 0
     /// Goes up each time the gateway's copy of the transcript replaces the one on screen. Item
@@ -763,6 +765,9 @@ public final class ChatThread {
             applyUnseen(event)
         } else {
             state.apply(event)
+        }
+        if event.type == "tool.start", event.payload["name"]?.stringValue?.hasPrefix("mobile_") == true {
+            phoneToolStarted?()
         }
         if event.type == "message.complete", wasRunning, !isVisible, !forABot,
             let reply = state.items[min(itemsBefore, state.items.count)...].last(where: \.isReply)

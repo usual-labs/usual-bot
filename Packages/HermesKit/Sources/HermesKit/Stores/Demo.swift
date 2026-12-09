@@ -106,6 +106,8 @@
                 apps: Dictionary(
                     uniqueKeysWithValues: demo.agents.map { ($0.id, MCPServerList.demo(gateway: Demo.gateway)) }))
             runningRoutines.showDemo([])
+            // Scout reads your iPhone's calendar, and its chat shows the answer.
+            showDemoPhone()
             // Atlas and Ops have results in the Inbox, one unread; Home's Bots have none yet.
             showDemoInbox(now: now)
             // Notification levels: Atlas muted for an hour, Tutor only when it needs you, Ledger off.
@@ -520,7 +522,9 @@
             }
             threads["finch"] = ChatThread.sample("finch", state: ThreadState(history: [], running: false))
             // Scout's last reply was stopped, and two messages wait, held, behind it.
-            DemoHeldQueue.show(in: &threads, stoppedAt: ago(3 * 1440))
+            // An hour before, Scout found time for calls in your iPhone's calendar (Phone access).
+            DemoHeldQueue.show(
+                in: &threads, stoppedAt: ago(3 * 1440), after: DemoPhoneChat.history(endingAt: ago(3 * 1440 + 60)))
             for thread in threads.values { thread.playsDemoReplies = true }
             DemoApprovals.show(in: threads)
             return threads

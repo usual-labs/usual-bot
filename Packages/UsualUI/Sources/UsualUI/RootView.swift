@@ -168,7 +168,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     return ProfilePanel(
                         contact: contact, routines: model.routines(for: contact), skills: model.skills(for: contact),
                         apps: model.apps(for: contact), connectors: model.connectors(for: contact),
-                        vault: model.vault(for: contact), allowed: model.allowed(for: contact), gateway: gateway,
+                        vault: model.vault(for: contact), allowed: model.allowed(for: contact),
+                        phone: model.phone, askHermes: { model.askHermes($0) }, gateway: gateway,
                         link: model.link,
                         gatewayDetails: model.gatewayDetails, loadGatewayDetails: { await model.loadGatewayDetails() },
                         thread: model.thread(for: contact), close: close)

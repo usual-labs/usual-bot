@@ -257,6 +257,10 @@ public struct SettingsView: View {
                 VoiceSettings()
             case .privacy:
                 PrivacySettings(lock: model.lock)
+                // iPhone only: the Mac answers no Bot's phone tools.
+                if model.phone.isAvailable, model.isSignedIn {
+                    PhoneAccessSettings(phone: model.phone, bots: model.contacts + model.hiddenBots)
+                }
             case .gateway:
                 GatewaySettings(model: model, connectionControls: connectionControls)
             case .usage:

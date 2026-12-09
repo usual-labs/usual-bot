@@ -13,13 +13,19 @@ public enum UsualPlugin {
     static let oldPushPath = "/api/plugins/usual-push"
     static let oldBrowserPath = "/api/plugins/usual-browser"
     static let replaced = ["usual-push", "usual-browser"]
+    /// The first plugin that wakes the phone for a Bot's phone tools, and takes a device's `phone`
+    /// flag per Bot. An older one may refuse the key.
+    static let phoneWakeVersion = "0.20.0"
 
     /// What `plugins.manage` installs: this repository's folder, from its default branch. Hermes
     /// pins `ref` only to a full commit, and a build doesn't know its own.
     static let source = "usual-labs/usual-bot#Integrations/usual-bot"
 
     /// Whether `installed` is older than this build's plugin. A plugin that doesn't say is.
-    public static func isOlder(_ installed: String?) -> Bool {
+    public static func isOlder(_ installed: String?) -> Bool { isOlder(installed, than: version) }
+
+    /// Whether `installed` is older than `version`. A plugin that doesn't say is.
+    static func isOlder(_ installed: String?, than version: String) -> Bool {
         guard let installed else { return true }
         func parts(_ version: String) -> [Int] { version.split(separator: ".").map { Int($0) ?? 0 } }
         let mine = parts(version)
