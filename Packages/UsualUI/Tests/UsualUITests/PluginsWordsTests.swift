@@ -13,6 +13,7 @@ struct PluginsWordsTests {
         #expect(PluginSummary.browser(plugin: true, on: ["Juno"], of: 3) == .on("Juno"))
         #expect(PluginSummary.browser(plugin: true, on: ["Juno", "CMO"], of: 9) == .on("Juno, CMO"))
         #expect(PluginSummary.browser(plugin: true, on: ["A", "B", "C"], of: 9) == .on("3 of 9 Bots"))
+        #expect(PluginSummary.browser(plugin: true, on: ["A", "B", "C"], of: 3) == .on("All Bots"))
     }
 
     @Test func theComputerRowWaitsForTheFirstAnswer() {
@@ -33,7 +34,8 @@ struct PluginsWordsTests {
         #expect(computer(("Ops", off), ("Forge", missing)) == .ready("Ops"))
         #expect(computer(("Ops", on), ("Forge", off)) == .on("Ops"))
         let four = ["A", "B", "C", "D"].map { (name: $0, status: Optional(on)) }
-        #expect(PluginSummary.computer(four) == .on("4 of 4 Bots"))
+        #expect(PluginSummary.computer(four) == .on("all Bots"))
+        #expect(PluginSummary.computer(four + [(name: "E", status: Optional(off))]) == .on("4 of 5 Bots"))
     }
 
     private func computer(_ bots: (String, DisplayStatus?)...) -> PluginSummary.Computer {

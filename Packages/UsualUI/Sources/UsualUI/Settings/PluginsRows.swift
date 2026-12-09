@@ -100,7 +100,7 @@ struct BrowserPicker: View {
         SheetForm(
             title: Text("Who can browse signed in as you?"), cancel: close,
             action: SheetAction(
-                title: "Ask Hermes…", isEnabled: !turnsOn.isEmpty || !turnsOff.isEmpty, isDefault: false
+                title: "Ask Hermes…", isEnabled: !turnsOn.isEmpty || !turnsOff.isEmpty
             ) {
                 ask(PluginRequests.browser(on: turnsOn, off: turnsOff))
             }

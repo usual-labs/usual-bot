@@ -29,9 +29,11 @@ enum PluginSummary {
         case on(String)
     }
 
-    /// One or two Bots by name, more as a count.
-    static func who(_ names: [String], of total: Int) -> String {
-        names.count <= 2 ? names.joined(separator: ", ") : String(localized: "\(names.count) of \(total) Bots")
+    /// One or two Bots by name, more as a count, and `everyone` when that's all of them: "8 of 8
+    /// Bots" reads as a sum to check.
+    static func who(_ names: [String], of total: Int, everyone: String) -> String {
+        if names.count <= 2 { return names.joined(separator: ", ") }
+        return names.count == total ? everyone : String(localized: "\(names.count) of \(total) Bots")
     }
 
     /// `plugin` is whether Hermes has the plugin, `nil` until a Bot says.
@@ -39,7 +41,7 @@ enum PluginSummary {
         switch plugin {
         case nil: .checking
         case false?: .needsPlugin
-        case true?: names.isEmpty ? .off : .on(who(names, of: total))
+        case true?: names.isEmpty ? .off : .on(who(names, of: total, everyone: String(localized: "All Bots")))
         }
     }
 
@@ -49,9 +51,12 @@ enum PluginSummary {
         guard !known.isEmpty else { return bots.isEmpty ? .unsupported : .checking }
         let installed = known.filter { $0.status.supported && $0.status.installed }
         let running = installed.filter { $0.status.running }
-        if !running.isEmpty { return .on(who(running.map { $0.name }, of: bots.count)) }
+        if !running.isEmpty {
+            return .on(who(running.map { $0.name }, of: bots.count, everyone: String(localized: "all Bots")))
+        }
         if !installed.isEmpty {
-            return installed.count == bots.count ? .ready(nil) : .ready(who(installed.map { $0.name }, of: bots.count))
+            return installed.count == bots.count
+                ? .ready(nil) : .ready(who(installed.map { $0.name }, of: bots.count, everyone: ""))
         }
         return known.contains { $0.status.supported } ? .notInstalled : .unsupported
     }
