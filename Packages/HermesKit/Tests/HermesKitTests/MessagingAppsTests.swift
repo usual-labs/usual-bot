@@ -179,12 +179,13 @@ struct MessagingAppsTests {
         try await waitUntilOnMain { setup.step == .failed("Session refused.") }
     }
 
-    @Test func theDemoHasTelegramOnDiscordOffAndSomeoneWaiting() async throws {
+    @Test func theDemoHasDiscordOnSlackOffAndSomeoneWaiting() async throws {
         let model = AppModel.demo()
         let messaging = model.messaging
         try await waitUntilOnMain { messaging.phase == .ready && messaging.pairingPhase == .ready }
-        #expect(messaging.platform("telegram")?.status == .connected)
-        #expect(messaging.platform("discord")?.status == .off)
-        #expect(messaging.requests.map(\.platform) == ["telegram"])
+        #expect(messaging.platform("discord")?.status == .connected)
+        #expect(messaging.platform("slack")?.status == .off)
+        #expect(messaging.platform("telegram")?.isSetUp == false)
+        #expect(messaging.requests.map(\.platform) == ["discord"])
     }
 }

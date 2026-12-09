@@ -307,6 +307,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   verified against a real Hermes: whether Nous sign-in finishes there when Web Access registered its
   callback for the LAN address (`webapp_access.sign_in_address`). The setup code this Mac then shows
   an iPhone names the loopback address too, which the iPhone can't reach.
+- **A messaging app's live start is read from source only** (Hermes 1.0 and 0.23.6
+  `web_routers/messaging.py`, `gateway/run_platform_reconcile.py`). Not verified on a real gateway:
+  that `platforms.changed` (its watcher broadcasts at most every 5 s) arrives once the adapter
+  connects or fails, so Connecting… ends without leaving the page. If it doesn't, the row keeps
+  Connecting… until the page reloads the list; a fallback poll is the fix. Nor that a catalog
+  install's new platform shows in `platforms` in the same reply rather than after a restart.
 
 - **A message still on its way to the queue when you Stop lets the hold go (Hermes 1.0).** The
   gateway holds only rows queued at that moment, and a new `prompt.submit` after it releases the

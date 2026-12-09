@@ -3,8 +3,9 @@ import SwiftUI
 
 /// Settings › Gateway › Messaging apps: the apps Hermes answers on, who waits for your OK there
 /// and who's allowed. Telegram and WhatsApp connect here with Hermes's own steps; the others are
-/// set up by the main Bot in its chat. Offline, it's read-only. Sections, for the Mac's Gateway
-/// form to show in its place; iPhone pushes them in a form of their own (`MessagingAppsPage`).
+/// set up by the main Bot in its chat, and catalog apps (Hermes 1.0) install here first. Offline,
+/// it's read-only. Sections, for the Mac's Gateway form to show in its place; iPhone pushes them in
+/// a form of their own (`MessagingAppsPage`).
 struct MessagingAppsSections: View {
     let model: AppModel
     /// The Mac's way back to Gateway: its settings pane has no navigation stack.
@@ -12,6 +13,7 @@ struct MessagingAppsSections: View {
 
     @State private var connecting: MessagingSetup.Platform?
     @State private var removing: PairedUser?
+    @State private var installing: MessagingCatalogApp?
     /// Loaded since the page opened or the link came back.
     @State private var loaded = false
 
@@ -83,6 +85,14 @@ struct MessagingAppsSections: View {
                             "They can't message your Bots on \(apps.name(of: user.platform)) until you approve them again."
                         )
                     }
+                    .confirmationDialog(
+                        "Install \(installing?.title ?? "")?", isPresented: present($installing),
+                        titleVisibility: .visible, presenting: installing
+                    ) { app in
+                        Button("Install") { Task { await apps.install(app) } }
+                    } message: { app in
+                        Text(Self.installMessage(app))
+                    }
                 addSection
                 pairedSection
             }
@@ -107,7 +117,10 @@ struct MessagingAppsSections: View {
                 Text("No messaging apps yet.").foregroundStyle(Theme.secondaryInk)
             }
             ForEach(apps.setUp) { platform in
-                MessagingPlatformRow(platform: platform, check: apps.checks[platform.id], online: online) {
+                MessagingPlatformRow(
+                    platform: platform, status: apps.status(of: platform), check: apps.checks[platform.id],
+                    online: online
+                ) {
                     Task { await apps.test(platform) }
                 }
             }
@@ -121,7 +134,7 @@ struct MessagingAppsSections: View {
     @ViewBuilder private var addSection: some View {
         let others = apps.notSetUp.filter { !Self.builtIn.contains($0.id) }
         let builtIn = Self.builtIn.compactMap { id in apps.notSetUp.first { $0.id == id } }
-        if !builtIn.isEmpty || !others.isEmpty {
+        if !builtIn.isEmpty || !others.isEmpty || !apps.catalog.isEmpty {
             Section {
                 ForEach(builtIn) { platform in
                     LabeledContent(platform.name) {
@@ -129,7 +142,7 @@ struct MessagingAppsSections: View {
                             .disabled(!online)
                     }
                 }
-                if !others.isEmpty {
+                if !others.isEmpty || !apps.catalog.isEmpty {
                     DisclosureGroup("More apps") {
                         ForEach(others) { platform in
                             LabeledContent(platform.name) {
@@ -140,14 +153,47 @@ struct MessagingAppsSections: View {
                                 }
                             }
                         }
+                        ForEach(apps.catalog) { app in
+                            catalogRow(app)
+                        }
                     }
                 }
             } header: {
                 Text("Add an app")
             } footer: {
-                if !others.isEmpty { Text("Your main Bot sets up the others in its chat.") }
+                if !others.isEmpty || !apps.catalog.isEmpty { Text("Your main Bot sets up the others in its chat.") }
             }
         }
+    }
+
+    /// A catalog app: Install, or the main Bot when Hermes won't install from here.
+    private func catalogRow(_ app: MessagingCatalogApp) -> some View {
+        LabeledContent {
+            if apps.installing == app.id {
+                ProgressView().controlSize(.small)
+            } else if app.canInstall {
+                Button("Install…") { installing = app }
+                    .disabled(!online || apps.installing != nil)
+            } else {
+                Button("Set up with Hermes…") {
+                    model.askHermes(
+                        AppModel.messagingInstallRequest(for: app), command: "hermes plugins install \(app.name)")
+                }
+            }
+        } label: {
+            Text(app.title)
+            if apps.installing == app.id {
+                Text("Installing…")
+            } else if let summary = app.summary, !summary.isEmpty {
+                Text(summary)
+            }
+        }
+    }
+
+    /// Hermes's catalog note, when it has one, else what Install does.
+    static func installMessage(_ app: MessagingCatalogApp) -> String {
+        if let disclosure = app.disclosure, !disclosure.isEmpty { return disclosure }
+        return String(localized: "Hermes adds it from its plugin catalog. Then you set it up.")
     }
 
     @ViewBuilder private var pairedSection: some View {
@@ -211,6 +257,8 @@ private struct MessagingRequestsSection: View {
 /// A platform, its status and its Test.
 private struct MessagingPlatformRow: View {
     let platform: MessagingPlatform
+    /// Hermes's, or Connecting… while it starts the app live (`MessagingApps.status(of:)`).
+    let status: MessagingPlatform.Status
     let check: MessagingApps.Check?
     let online: Bool
     let test: () -> Void
@@ -227,7 +275,7 @@ private struct MessagingPlatformRow: View {
                 Text(platform.name)
                 HStack(spacing: 6) {
                     Circle().fill(dot).frame(width: 8, height: 8).accessibilityHidden(true)
-                    Text(status).lineLimit(2)
+                    Text(statusText).lineLimit(2)
                 }
             }
             if let result {
@@ -236,8 +284,8 @@ private struct MessagingPlatformRow: View {
         }
     }
 
-    private var status: String {
-        switch platform.status {
+    private var statusText: String {
+        switch status {
         case .connected: String(localized: "Connected")
         case .off: String(localized: "Off")
         case .starting(let detail), .failing(let detail): detail
@@ -245,7 +293,7 @@ private struct MessagingPlatformRow: View {
     }
 
     private var dot: Color {
-        switch platform.status {
+        switch status {
         case .connected: .green
         case .off: Theme.secondaryInk
         case .starting: .orange
@@ -323,7 +371,7 @@ struct MessagingAppsEntry: View {
 
     private func summary(_ apps: MessagingApps) -> String {
         if !apps.requests.isEmpty { return String(localized: "\(apps.requests.count) waiting") }
-        let connected = apps.setUp.filter { $0.status == .connected }.map(\.name)
+        let connected = apps.setUp.filter { apps.status(of: $0) == .connected }.map(\.name)
         if !connected.isEmpty { return connected.formatted(.list(type: .and)) }
         return apps.phase == .ready ? String(localized: "None") : ""
     }

@@ -61,6 +61,16 @@ public struct MessagingPlatform: Identifiable, Equatable, Sendable, Decodable {
     /// Set up at all: on, or switched off with its credentials kept.
     public var isSetUp: Bool { enabled || configured }
 
+    /// Hermes has said how a start went: up, off, or failed with a reason. Until its adapter
+    /// reports, a running Hermes lists it with no state, `pending_restart` or `connecting`.
+    var hasSettled: Bool {
+        if Self.firstLine(errorMessage) != nil { return true }
+        switch state {
+        case nil, "pending_restart", "connecting", "retrying": return false
+        default: return true
+        }
+    }
+
     /// Hermes's error text can run to several lines; the page shows the first.
     static func firstLine(_ text: String?) -> String? {
         guard let line = text?.split(whereSeparator: \.isNewline).first else { return nil }
@@ -119,16 +129,39 @@ public struct PairedUser: Identifiable, Equatable, Sendable, Decodable {
 public enum MessagingRestart: Equatable, Sendable {
     /// Hermes is restarting to start the app.
     case restarting
-    /// Hermes started the app without a restart.
+    /// Hermes started the app without a restart, and it's up.
     case applied
+    /// Hermes is starting the app without a restart; `platforms.changed` says when it's up.
+    case connecting
     /// Saved, but Hermes didn't restart; it starts the app on its next restart.
     case needsRestart(String?)
 
+    /// An onboarding apply, which restarts Hermes on 0.23 and 1.0 alike. `restart_busy`: Bots were
+    /// answering, so Hermes refused, and `restart_error` says so.
     init(_ reply: JSONValue) {
         if reply["restart_started"]?.boolValue == true || reply["needs_restart"]?.boolValue == false {
             self = .restarting
         } else {
             self = .needsRestart(MessagingPlatform.firstLine(reply["restart_error"]?.stringValue))
+        }
+    }
+
+    /// A save with `PUT /api/messaging/platforms/{id}`. A Hermes that starts channels itself answers
+    /// `live` (`hot_served` is its twin): `applied` false means only a restart applies the save, and
+    /// `detail` says why. No answer at all: an older Hermes, which starts it on its next restart.
+    init(saved reply: JSONValue) {
+        let live = reply["live"]
+        guard let applied = live?["applied"]?.boolValue ?? reply["hot_served"]?.boolValue else {
+            self = .needsRestart(nil)
+            return
+        }
+        guard applied else {
+            self = .needsRestart(MessagingPlatform.firstLine(live?["detail"]?.stringValue))
+            return
+        }
+        switch live?["state"]?.stringValue {
+        case "connected", "shared": self = .applied
+        default: self = .connecting
         }
     }
 }

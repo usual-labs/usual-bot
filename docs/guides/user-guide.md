@@ -1605,7 +1605,9 @@ they change.
   Hermes restarts to start it, so the app asks first. If you already have a bot from
   @BotFather, choose **Bot token** instead: the token goes to Hermes in a hidden field and isn't
   kept in Usual Bot. On a gateway without encryption (plain `http://` and not Tailscale), the app
-  asks before sending it.
+  asks before sending it. A Hermes that starts the bot without a restart (Hermes 1.0, and 0.23.6)
+  shows **Connecting…** until it's up, or says why it didn't connect, with **Try Again**. An older
+  Hermes saves it, and it starts the next time Hermes restarts.
 - **WhatsApp › Connect…** asks which number answers: a separate one, or your own (you then message
   yourself). Scan the code in WhatsApp › Settings › Linked Devices › Link a Device, then
   **Connect**; Hermes restarts. The first time, Hermes may take a few minutes to fetch what it
@@ -1613,6 +1615,10 @@ they change.
 - **Other apps** (under **More apps**) need details only you have, so **Set up with Hermes…**
   opens [Ask Hermes](#ask-hermes) on a message asking your main Bot to walk you through
   it. You can change it before **Send**.
+- **Apps from Hermes's catalog**, such as Feishu / Lark, show under **More apps** on Hermes 1.0.
+  **Install…** asks first, then Hermes adds the app from its plugin catalog, and it lists with
+  the other apps to set up. When Hermes has catalog installs turned off, **Set up with Hermes…**
+  asks your main Bot instead.
 - **Waiting for your OK:** when someone messages one of your Bots on an app and isn't allowed
   yet, Hermes gives them a code and the request shows here, and in **Waiting on you** (sidebar,
   iPhone list, ⌥Space panel and menu bar) under your main Bot. **Approve** lets them message

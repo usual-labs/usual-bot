@@ -37,12 +37,20 @@ public final class MessagingApps {
     public private(set) var busy: Set<String> = []
     /// The last action that didn't go through.
     public internal(set) var problem: String?
+    /// Apps Hermes is starting without a restart after a save here. They show Connecting… until
+    /// Hermes lists them up, or failed with its reason (`status(of:)`).
+    public internal(set) var startingLive: Set<MessagingPlatform.ID> = []
+    /// Apps Hermes can add from its plugin catalog (Hermes 1.0). Empty on an older Hermes.
+    public internal(set) var catalog: [MessagingCatalogApp] = []
+    /// The catalog app being added.
+    public internal(set) var installing: MessagingCatalogApp.ID?
 
     let call: MessagingCall
     private let defaults: UserDefaults
     private let gatewayKey: @MainActor () -> String?
     private var pending: [PairingRequest] = []
     private var refreshing = false
+    private var refreshAgain = false
     private var refreshingPairing = false
 
     init(call: @escaping MessagingCall, defaults: UserDefaults, gatewayKey: @escaping @MainActor () -> String?) {
@@ -65,20 +73,45 @@ public final class MessagingApps {
 
     public func platform(_ id: String) -> MessagingPlatform? { platforms.first { $0.id == id } }
 
+    /// What the page shows for a platform: Connecting… while Hermes starts it live, else Hermes's.
+    public func status(of platform: MessagingPlatform) -> MessagingPlatform.Status {
+        if startingLive.contains(platform.id), !platform.hasSettled {
+            return .starting(String(localized: "Connecting…"))
+        }
+        return platform.status
+    }
+
     /// The app's name for a platform ID, Hermes's own when it's listed.
     public func name(of platformID: String) -> String {
         platform(platformID)?.name ?? platformID.capitalized
     }
 
-    /// Reloads the platforms. Keeps the old list if the reload fails.
+    /// Reloads the platforms. Keeps the old list if the reload fails. Asked while a reload runs,
+    /// it reloads once more after: `platforms.changed` may come mid-read, as an app connects.
     public func refresh() async {
-        guard !refreshing else { return }
+        guard !refreshing else {
+            refreshAgain = true
+            return
+        }
         refreshing = true
         defer { refreshing = false }
+        repeat {
+            refreshAgain = false
+            await load()
+        } while refreshAgain
+    }
+
+    private func load() async {
         struct Listing: Decodable { let platforms: [MessagingPlatform] }
         do {
-            let loaded = try await call("GET", "/api/messaging/platforms", nil, 30).decode(Listing.self).platforms
+            let reply = try await call("GET", "/api/messaging/platforms", nil, 30)
+            let loaded = try reply.decode(Listing.self).platforms
             if loaded != platforms { platforms = loaded }
+            // A catalog row Hermes changes the shape of mustn't hide the apps.
+            let offered = (try? reply["available"]?.decode([MessagingCatalogApp].self)) ?? []
+            if offered != catalog { catalog = offered }
+            let starting = startingLive.filter { id in platform(id).map { !$0.hasSettled } ?? false }
+            if starting != startingLive { startingLive = starting }
             phase = .ready
         } catch {
             if UsageOverview.isMissingRoute(error) {
@@ -174,7 +207,8 @@ public final class MessagingApps {
     }
 
     /// A Telegram bot you made yourself with @BotFather: its token, and the Telegram user IDs that
-    /// may message it. Hermes starts it without a restart when it can. `nil` if it didn't save;
+    /// may message it. Hermes starts it without a restart when it can, and the app then shows
+    /// Connecting… until `platforms.changed` says how it went. `nil` if it didn't save;
     /// `problem` then says why, with the token taken out. The token is sent and never kept.
     public func connectTelegram(token: String, userIDs: [String]) async -> MessagingRestart? {
         let token = token.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -185,9 +219,10 @@ public final class MessagingApps {
         ]
         do {
             let reply = try await call("PUT", "/api/messaging/platforms/telegram", ["enabled": true, "env": env], 60)
+            let outcome = MessagingRestart(saved: reply)
+            if outcome == .connecting { startingLive.insert("telegram") }
             await refresh()
-            let live = reply["live"]?["applied"]?.boolValue ?? reply["hot_served"]?.boolValue ?? false
-            return live ? .applied : .needsRestart(MessagingPlatform.firstLine(reply["live"]?["detail"]?.stringValue))
+            return outcome
         } catch {
             problem = String(
                 localized:
@@ -207,6 +242,9 @@ public final class MessagingApps {
         checks = [:]
         busy = []
         problem = nil
+        startingLive = []
+        catalog = []
+        installing = nil
     }
 
     func show(pending: [PairingRequest], paired: [PairedUser]) {

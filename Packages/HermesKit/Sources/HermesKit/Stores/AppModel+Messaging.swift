@@ -33,4 +33,10 @@ extension AppModel {
     public static func messagingSetupRequest(for platform: MessagingPlatform) -> String {
         String(localized: "Connect \(platform.name) so I can message my Bots there.")
     }
+
+    /// What Ask Hermes asks the main Bot for a catalog app Hermes won't install from the app, such
+    /// as when its installs are turned off.
+    public static func messagingInstallRequest(for app: MessagingCatalogApp) -> String {
+        String(localized: "Install \(app.title) and connect it so I can message my Bots there.")
+    }
 }

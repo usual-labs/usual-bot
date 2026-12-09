@@ -2,30 +2,42 @@
     import Foundation
 
     /// The demo's messaging apps, answering Hermes's messaging and pairing routes without a gateway:
-    /// Telegram connected, Discord off, WhatsApp ready to link, and one person on Telegram waiting.
+    /// Discord connected, Slack off, Telegram and WhatsApp ready to connect, Feishu in the catalog,
+    /// and one person on Discord waiting. Telegram connects live, as on Hermes 1.0: Connecting…,
+    /// then connected when `changed` (the demo's `platforms.changed`) fires.
     @MainActor
     final class DemoMessaging {
+        /// Rereads the list, as `platforms.changed` does.
+        var changed: (@MainActor () -> Void)?
+
         private var platforms: [String: JSONValue] = [
             "telegram": DemoMessaging.platform(
-                "telegram", "Telegram", enabled: true, configured: true, state: "connected"),
+                "telegram", "Telegram", enabled: false, configured: false, state: "disabled"),
             "discord": DemoMessaging.platform(
-                "discord", "Discord", enabled: false, configured: true, state: "disabled"),
+                "discord", "Discord", enabled: true, configured: true, state: "connected"),
             "whatsapp": DemoMessaging.platform(
                 "whatsapp", "WhatsApp", enabled: false, configured: false, state: "disabled"),
-            "slack": DemoMessaging.platform("slack", "Slack", enabled: false, configured: false, state: "disabled"),
+            "slack": DemoMessaging.platform("slack", "Slack", enabled: false, configured: true, state: "disabled"),
             "signal": DemoMessaging.platform("signal", "Signal", enabled: false, configured: false, state: "disabled"),
             "email": DemoMessaging.platform("email", "Email", enabled: false, configured: false, state: "disabled"),
         ]
-        private let order = ["telegram", "discord", "whatsapp", "slack", "signal", "email"]
+        private var order = ["telegram", "discord", "whatsapp", "slack", "signal", "email"]
+        private var catalog: [JSONValue] = [
+            [
+                "name": "feishu", "title": "Feishu / Lark", "badge": "official",
+                "summary": "Chat with Hermes in Feishu or Lark.", "disclosure": "", "blocked": "",
+                "blocked_reason": "", "install_command": "",
+            ]
+        ]
         private var pending: [JSONValue] = [
             [
-                "platform": "telegram", "request_id": "demo-request", "user_id": "482913377",
+                "platform": "discord", "request_id": "demo-request", "user_id": "482913377",
                 "user_name": "Mira Jansen",
                 "age_minutes": 6,
             ]
         ]
         private var approved: [JSONValue] = [
-            ["platform": "telegram", "user_id": "100200300", "user_name": "You", "approved_at": 1_764_000_000]
+            ["platform": "discord", "user_id": "100200300", "user_name": "You", "approved_at": 1_764_000_000]
         ]
         /// Polls each setup has had: the other side answers on the second.
         private var polls: [String: Int] = [:]
@@ -43,7 +55,7 @@
             let route = path.split(separator: "?").first.map(String.init) ?? path
             switch (method, route) {
             case ("GET", "/api/messaging/platforms"):
-                return ["platforms": .array(order.compactMap { platforms[$0] })]
+                return ["platforms": .array(order.compactMap { platforms[$0] }), "available": .array(catalog)]
             case ("GET", "/api/pairing"):
                 return ["pending": .array(pending), "approved": .array(approved)]
             case ("POST", "/api/pairing/approve"):
@@ -53,7 +65,7 @@
                 }
                 pending.removeAll { $0["request_id"]?.stringValue == id }
                 approved.append([
-                    "platform": request["platform"] ?? "telegram", "user_id": request["user_id"] ?? "",
+                    "platform": request["platform"] ?? "discord", "user_id": request["user_id"] ?? "",
                     "user_name": request["user_name"] ?? "",
                 ])
                 return ["ok": true]
@@ -62,7 +74,13 @@
                 return ["ok": true]
             case ("PUT", "/api/messaging/platforms/telegram"):
                 connect("telegram")
-                return ["ok": true, "live": ["applied": true, "state": "connected"]]
+                return ["ok": true, "hot_served": true, "live": ["applied": true, "state": "connecting"]]
+            case ("POST", "/api/messaging/catalog/feishu/install"):
+                catalog = []
+                platforms["feishu"] = Self.platform(
+                    "feishu", "Feishu / Lark", enabled: true, configured: false, state: "not_configured")
+                order.append("feishu")
+                return ["ok": true, "plugin_name": "feishu", "platforms": ["feishu"], "warnings": []]
             case ("POST", "/api/messaging/telegram/onboarding/start"):
                 polls["telegram"] = 0
                 return [
@@ -90,23 +108,35 @@
                 return ["ok": true, "restart_started": true]
             case ("DELETE", _):
                 return ["ok": true]
-            case ("POST", "/api/messaging/platforms/telegram/test"):
-                return [
-                    "ok": true, "state": "connected", "message": "Connected. 1 user paired.", "auth_posture": "pairing",
-                ]
             case ("POST", let other) where other.hasSuffix("/test"):
+                let id = other.split(separator: "/").dropLast().last.map(String.init) ?? ""
+                let name = platforms[id]?["name"]?.stringValue ?? id
+                if platforms[id]?["state"] == "connected" {
+                    return [
+                        "ok": true, "state": "connected", "message": "Connected. 1 user paired.",
+                        "auth_posture": "pairing",
+                    ]
+                }
                 return [
                     "ok": false, "state": "disabled",
-                    "message": "Discord is disabled. Enable it, then restart the gateway.",
+                    "message": .string("\(name) is disabled. Enable it, then restart the gateway."),
                 ]
             default:
                 throw GatewayError.http(status: 404, message: "Not Found")
             }
         }
 
+        /// Connecting, then connected a moment later, as Hermes's own start goes.
         private func connect(_ id: String) {
             guard let name = platforms[id]?["name"]?.stringValue else { return }
-            platforms[id] = Self.platform(id, name, enabled: true, configured: true, state: "connected")
+            platforms[id] = Self.platform(id, name, enabled: true, configured: true, state: "connecting")
+            Task { [weak self] in
+                // sleep-ok: the adapter takes a moment to connect, so Connecting… shows.
+                try? await Task.sleep(for: .seconds(2))
+                guard let self else { return }
+                self.platforms[id] = Self.platform(id, name, enabled: true, configured: true, state: "connected")
+                self.changed?()
+            }
         }
     }
 
@@ -123,6 +153,10 @@
                     return try fake.answer(method, path, body)
                 },
                 defaults: defaults, gatewayKey: { "demo" })
+            fake.changed = { [weak apps] in
+                guard let apps else { return }
+                Task { await apps.refresh() }
+            }
             Task {
                 await apps.refresh()
                 await apps.refreshPairing()

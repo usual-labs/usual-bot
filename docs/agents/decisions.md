@@ -1648,9 +1648,23 @@ read at Hermes `2bd378ed1b`.
   with the allowed user IDs (the maker's ID filled in). The @BotFather path sends a token in a
   `SecureField` to `PUT`, scrubbed from errors, never kept; an unencrypted address asks first,
   as Apps do.
-- **Apply restarts Hermes** (`_restart_gateway_after`) for both Telegram and WhatsApp, so Connect
-  asks first. The token path's `PUT` applies live when Hermes can and says so when it can't; the
-  app never restarts Hermes itself.
+- **Apply restarts Hermes** (`_restart_gateway_after`) for both Telegram and WhatsApp, on 0.23 and
+  1.0 alike, so Connect asks first. A refused restart (`restart_busy`: Bots answering) reads as
+  "saved, didn't restart" with Hermes's line; the sheet still turns to connected if Hermes's own
+  config watcher starts it anyway.
+- **The token path doesn't ask.** `PUT /api/messaging/platforms/{id}` never restarts: Hermes
+  0.23.6 and 1.0 start the adapter live (`reconcile-platforms`) and answer `live.applied`/`state`
+  (`hot_served` its twin). Decided from that answer, never the version: applied → Connecting…
+  (`MessagingApps.startingLive`) until the list shows the platform settled (`hasSettled`: any
+  state but none, `pending_restart`, `connecting` or a message-less `retrying`); `platforms.changed`
+  rereads it. Right after a live save Hermes can still list it as `pending_restart`, which is why
+  the override exists. No `live` at all, or `applied` false → "starts when Hermes restarts" with
+  `detail`. The app never restarts Hermes itself.
+- **Catalog platforms** (1.0's `available` rows: official and verified only, not installed here)
+  show under More apps with Install…, confirmed, to `POST /api/messaging/catalog/{name}/install`
+  (600 s: it clones and fetches dependencies). A row with `blocked_reason` (lazy installs off)
+  goes to Ask Hermes instead. Hermes's `warnings` show in the page's problem line. `available`
+  decodes on its own, so a changed row shape hides the catalog, not the apps.
 - **Deny is local.** Hermes has no per-request deny, only `clear-pending` for all, and drops a
   code after an hour. Deny hides that request ID on this device, per gateway, and forgets it once
   Hermes stops listing it. Requests from before Hermes gave them IDs (code only) aren't shown.
@@ -1663,7 +1677,7 @@ read at Hermes `2bd378ed1b`.
 - **Other platforms go through the main Bot.** Their setup needs credentials from elsewhere, so
   Set up with Hermes opens Ask Hermes on "Connect <app> so I can message my Bots there.", with
   `hermes gateway setup` for a main Bot that can't change Hermes. Turning a platform on
-  or off, catalog installs, Team Gateway relay links and home channels aren't offered.
+  or off, Team Gateway relay links and home channels aren't offered.
 - **Rooms have none.** Messaging apps belong to the gateway's main profile, not to a room.
 
 ## The gateway plugin

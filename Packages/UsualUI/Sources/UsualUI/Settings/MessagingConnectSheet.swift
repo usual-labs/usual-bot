@@ -5,7 +5,8 @@ import SwiftUI
 
 /// Connect Telegram or WhatsApp with Hermes's own steps: a link or code to open on the phone,
 /// then Connect, which saves it and restarts Hermes after you say yes. Telegram can take a token
-/// from @BotFather instead, in a masked field; it goes to Hermes and nowhere else.
+/// from @BotFather instead, in a masked field; it goes to Hermes and nowhere else. A Hermes that
+/// starts the bot itself shows Connecting… until it's up, so that way doesn't ask.
 struct MessagingConnectSheet: View {
     let apps: MessagingApps
     let platform: MessagingSetup.Platform
@@ -124,7 +125,7 @@ struct MessagingConnectSheet: View {
                 }
             }
         case .done(let outcome):
-            Section { Text(Self.outcome(outcome, name: name)) }
+            outcomeSection(outcome)
         case .failed(let reason):
             Section {
                 Text(reason)
@@ -150,7 +151,7 @@ struct MessagingConnectSheet: View {
 
     @ViewBuilder private var tokenForm: some View {
         if let tokenOutcome {
-            Section { Text(Self.outcome(tokenOutcome, name: name)) }
+            outcomeSection(tokenOutcome)
         } else {
             Section {
                 SecureField("Bot token", text: $token)
@@ -161,6 +162,30 @@ struct MessagingConnectSheet: View {
             }
             if isUnencrypted {
                 Section { UnencryptedConsent(isAllowed: $allowsUnencrypted) }
+            }
+        }
+    }
+
+    /// What happened, kept current by the list: Hermes may connect it after the sheet said it
+    /// would wait for a restart, or say why a live start failed.
+    @ViewBuilder private func outcomeSection(_ outcome: MessagingRestart) -> some View {
+        let status = apps.platform(platform.rawValue).map { apps.status(of: $0) }
+        Section {
+            switch (outcome, status) {
+            case (_, .connected?):
+                Text("\(name) is connected.")
+            case (.connecting, .failing(let reason)?):
+                Text("\(name) didn't connect: \(reason)")
+                if way == .token {
+                    Button("Try Again") { tokenOutcome = nil }.disabled(!online)
+                }
+            case (.connecting, _):
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Connecting…").foregroundStyle(Theme.secondaryInk)
+                }
+            default:
+                Text(Self.outcome(outcome, name: name))
             }
         }
     }
@@ -222,7 +247,8 @@ struct MessagingConnectSheet: View {
     static func outcome(_ outcome: MessagingRestart, name: String) -> String {
         switch outcome {
         case .applied: String(localized: "\(name) is connected.")
-        case .restarting: String(localized: "\(name) is connected. Hermes is restarting to start it.")
+        case .connecting: String(localized: "Connecting…")
+        case .restarting: String(localized: "Saved. Hermes is restarting to start \(name).")
         case .needsRestart(let reason?):
             String(localized: "Saved, but Hermes didn't restart: \(reason). Restart Hermes to start \(name).")
         case .needsRestart(nil): String(localized: "Saved. \(name) starts when Hermes restarts.")
