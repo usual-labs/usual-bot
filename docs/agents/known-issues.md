@@ -245,6 +245,9 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   feature off rather than stopping a turn. 0.23.6 moved `human_wait_window` with no alias, which put
   typing a secret back on the tool's deadline until the plugin tried the new path first. Check the
   validator's import warnings after each Hermes release.
+- **Hermes 1.0 Apps behaviour is read from source only** (v1.0.0): the empty catalog, the 410, the
+  tools route's 404 for an unknown server, 0.23.6 answering that PUT with 405, and annotations on a
+  test's tool rows. A gateway whose dashboard answers that PUT some other way shows no tool switches.
 - **Removing an app keeps its secrets.** `_remove_mcp_server` deletes only the config entry: a key in
   the profile's `.env` and an OAuth token stay, and adding it again reuses them.
 - **Run Now's request lasts as long as the run.** `POST /api/cron/jobs/{id}/trigger` runs the job

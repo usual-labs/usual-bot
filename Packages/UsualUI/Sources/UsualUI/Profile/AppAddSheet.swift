@@ -1,8 +1,9 @@
 import HermesKit
 import SwiftUI
 
-/// Adds an app: one from Hermes's catalog with the keys it asks for, or one you describe. Keys
-/// and tokens live only in this sheet and go to the gateway when you add; closing clears them.
+/// Adds an app: one from Hermes's catalog with the keys it asks for, or one you describe. Hermes
+/// 1.0 has no catalog, so there it's Custom alone. Keys and tokens live only in this sheet and go
+/// to the gateway when you add; closing clears them.
 struct AppAddSheet: View {
     private enum Source: Hashable { case catalog, custom }
 
@@ -24,24 +25,27 @@ struct AppAddSheet: View {
     var body: some View {
         SheetForm(
             title: Text("New App"),
-            back: source == .catalog && entry != nil
+            back: shown == .catalog && entry != nil
                 ? SheetBack(label: Text("Back to the catalog")) { pick(nil) } : nil,
             cancel: close,
-            action: source == .custom || entry != nil
+            action: shown == .custom || entry != nil
                 ? SheetAction(title: "Add", isEnabled: canAdd, perform: add) : nil,
             busy: isAdding ? "Adding…" : nil
         ) {
             Form {
-                Section {
-                    Picker("Add from", selection: $source) {
-                        Text("Catalog").tag(Source.catalog)
-                        Text("Custom").tag(Source.custom)
+                // Shown once Hermes says it has a catalog, so 1.0 never flashes a tab it lacks.
+                if list.catalogPhase != .loading && !list.catalogRemoved {
+                    Section {
+                        Picker("Add from", selection: $source) {
+                            Text("Catalog").tag(Source.catalog)
+                            Text("Custom").tag(Source.custom)
+                        }
+                        .clickable()
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
                     }
-                    .clickable()
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
                 }
-                switch source {
+                switch shown {
                 case .catalog:
                     if let entry { entryForm(entry) } else { catalog }
                 case .custom: custom
@@ -65,6 +69,9 @@ struct AppAddSheet: View {
         }
     }
 
+    /// The tab showing: Custom once Hermes says it has no catalog.
+    private var shown: Source { list.catalogRemoved ? .custom : source }
+
     // MARK: - Catalog
 
     @ViewBuilder private var catalog: some View {
@@ -81,7 +88,7 @@ struct AppAddSheet: View {
             case .ready:
                 let shown = list.catalog.filter(matches)
                 if shown.isEmpty {
-                    Text(search.isEmpty ? "The catalog is empty. Use Custom instead." : "Nothing matches. Try Custom.")
+                    Text("Nothing matches. Try Custom.")
                         .foregroundStyle(Theme.secondaryInk)
                 }
                 ForEach(shown) { entry in
@@ -193,7 +200,7 @@ struct AppAddSheet: View {
 
     /// A token or key would go out with this add.
     private var sendsSecret: Bool {
-        switch source {
+        switch shown {
         case .custom: draft.hasSecret
         case .catalog: entry != nil && values.values.contains { !$0.isEmpty }
         }
@@ -201,7 +208,7 @@ struct AppAddSheet: View {
 
     private var canAdd: Bool {
         guard !isAdding, !list.isUnencrypted || !sendsSecret || allowsUnencrypted else { return false }
-        switch source {
+        switch shown {
         case .custom:
             return draft.isComplete
         case .catalog:
@@ -222,7 +229,7 @@ struct AppAddSheet: View {
         Task {
             let added: Bool
             var signInNext: MCPServer.ID?
-            switch source {
+            switch shown {
             case .custom:
                 added = await list.add(draft, allowingUnencrypted: allowsUnencrypted)
                 if draft.kind == .web, draft.auth == .signIn {

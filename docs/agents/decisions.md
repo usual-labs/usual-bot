@@ -1550,9 +1550,26 @@ read at Hermes `2bd378ed1b`.
   list; `MCPServer` keeps only the names. On an unencrypted address (`GatewayAddress.isUnencrypted`)
   the model refuses to send a token or key without that send's consent, as the vault does. Every
   catalog key shows in a secure field, since the catalog doesn't say which are secret.
-- **Out of scope:** toolsets, the plugin catalog, per-tool switches (`tools.configure`), editing a
-  server, env values for a custom program, and the whole-map `PUT /api/mcp/servers`. Rooms have no
-  apps view; apps belong to an agent, from its chat.
+- **Hermes 1.0 has no catalog.** `GET /api/mcp/catalog` answers an empty list and
+  `/catalog/install` 410 (`hermes_cli/web_routers/mcp.py`, v1.0.0). Either one sets
+  `catalogRemoved`, and New App is Custom alone. No preset list: 1.0's REST add
+  (`MCPServerCreate`) has no `preset` field. Only the socket's `mcp.servers.add` takes one, no route
+  lists them, and `_MCP_PRESETS` holds just `codex`, so a list of our own would go stale.
+- **Per-tool switches** use 1.0's `PUT /api/mcp/servers/{name}/tools` `{include?, exclude}`, keeping
+  the server's kind of filter (an `include` list stays one, even empty). Entries can be globs;
+  `MCPToolFilter` matches them with `fnmatch`, as Hermes does. Like the app's switch, a change asks
+  to apply. To find the route without a write, the app sends that PUT once for a server named
+  `usual-bot-route-check-0`: 1.0 answers 404 naming it before it saves anything; 0.23's SPA catch-all
+  answers 405, a listener without it 404 "Not Found". Tool labels come from the test's
+  `annotations`: `readOnlyHint` true reads "Reads only"; `readOnlyHint` false or `destructiveHint`
+  true reads "Can change things"; nothing else gets a label.
+- **Names with "/".** Hermes decodes `%2F` before routing, so escaping can't help: such a name
+  reaches only the `{name:path}` routes (`/auth`, the OAuth callback). `{name}` routes (test,
+  enabled, tools, delete) never match it. The app escapes every name the same way, and for a
+  slashed name skips the test and the tool switches with a line that says so.
+- **Out of scope:** toolsets, the plugin catalog, editing a server, env values for a custom program,
+  `refresh` on the test (live tools aren't filtered, so a test lists switched-off tools too), and the
+  whole-map `PUT /api/mcp/servers`. Rooms have no apps view; apps belong to an agent, from its chat.
 
 ## Connected apps (connectors)
 

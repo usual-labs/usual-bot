@@ -1141,8 +1141,13 @@ gateway's machine. The switch turns one on or off. One marked Plugin comes with 
 can't be changed here.
 
 - **See its tools.** Click an app. Usual Bot connects to it from the gateway and lists its tools.
-  Test Connection does that again.
-- **Add an app.** New App opens Hermes's catalog. Pick one, fill in any key it asks for, and add it.
+  Test Connection does that again. Where the server says so, a tool reads "Reads only" or "Can change
+  things".
+- **Switch single tools.** On Hermes 1.0 and later, each tool has its own switch. A tool that's off
+  isn't offered to the Bot. An app that comes with a plugin and has "/" in its name can't be tested
+  or switched tool by tool here.
+- **Add an app.** On Hermes 0.23, New App opens Hermes's catalog. Pick one, fill in any key it asks
+  for, and add it. Hermes 1.0 has no catalog, so New App opens straight on Custom there.
   Custom adds one by web address, with an optional token, or by a command and its arguments. Keys and
   tokens go to the gateway and are saved there, not on this device. On a plain http gateway away from
   this device and outside Tailscale, tick "Send it anyway" to send one.
