@@ -457,6 +457,15 @@ read at Hermes `2bd378ed1b`.
   gateway still records the pick, so it survives resume.
 - There's no way back to the provider's default thinking level, so the menu shows "Default" with
   nothing ticked.
+- **A model's own levels (Hermes 1.0).** `model.options` capabilities carry `reasoning_efforts`
+  (the levels a model declares; absent means all) and `can_disable_reasoning: false` (no Off). The
+  control offers only those, and every level the app sends or shows goes through
+  `ReasoningLevel.nearest(in:)`, which copies Hermes's `clamp_effort`: the nearest weaker level,
+  else the weakest, never Off. Read in source, not run against a 1.0 gateway; 0.23 sends neither
+  field, so it gets every level as before.
+- **`context_window` isn't used.** 1.0 sends it only for a Codex `-900k` variant's budget, and its
+  desktop app shows it only as a chip in the picker. The context bar needs the session's own
+  `context_used`, which always comes with `context_max`, so there's no gap for it to fill.
 - **Agent defaults use `profiles.configure` and `config.set … scope: global`.** `config.set` is scoped
   by `profile`, not by session: without `profile` it changes the gateway's main profile.
 - A chat's usage meter shows tokens, never cost: Hermes keeps no cost for a chat, and working one

@@ -120,11 +120,11 @@
         private func thinking(_ model: ChatModel) -> some View {
             Menu {
                 Picker("Thinking", selection: level(model)) {
-                    ForEach(ReasoningLevel.allCases, id: \.self) { level in
+                    ForEach(thread.reasoningLevels(for: model), id: \.self) { level in
                         Text(ModelControls.name(of: level)).tag(Optional(level))
                     }
                 }
-                if model.reasoning != nil {
+                if thread.shownReasoning(model) != nil {
                     Section {
                         Button("Make Default for \(agentName)", systemImage: "pin") {
                             Task { await thread.makeReasoningDefault() }
@@ -133,21 +133,22 @@
                 }
             } label: {
                 LabeledContent {
-                    MenuValue(text: ModelControls.levelName(model.reasoning))
+                    MenuValue(text: ModelControls.levelName(thread.shownReasoning(model)))
                 } label: {
                     ProfileRowLabel(title: "Thinking", systemName: "brain", color: .purple)
                 }
             }
             .accessibilityLabel(Text("Thinking"))
-            .accessibilityValue(Text(ModelControls.levelName(model.reasoning)))
+            .accessibilityValue(Text(ModelControls.levelName(thread.shownReasoning(model))))
             .accessibilityHint(Text("How hard the Bot thinks in this chat"))
         }
 
+        /// A saved level the model doesn't take shows as the one Hermes sends instead.
         private func level(_ model: ChatModel) -> Binding<ReasoningLevel?> {
             Binding(
-                get: { model.reasoning },
+                get: { thread.shownReasoning(model) },
                 set: { level in
-                    if let level, level != model.reasoning { thread.setReasoning(level) }
+                    if let level, level != thread.shownReasoning(model) { thread.setReasoning(level) }
                 })
         }
 

@@ -95,9 +95,10 @@ struct ContextGauge: View {
     private var approx: String { context.estimated ? "~" : "" }
 }
 
-/// How hard the Bot thinks in this chat, as a stepped slider over the levels, with the level's
-/// name beside it and Make Default once it's set. Nothing set reads Default, with the knob faded at
-/// Medium until you move it: the provider's own default isn't reported.
+/// How hard the Bot thinks in this chat, as a stepped slider over the levels the model takes, with
+/// the level's name beside it and Make Default once it's set. Nothing set reads Default, with the
+/// knob faded at Medium (or the level the model takes instead) until you move it: the provider's
+/// own default isn't reported.
 struct ThinkingControl: View {
     let thread: ChatThread
     let model: ChatModel
@@ -108,16 +109,18 @@ struct ThinkingControl: View {
     @State private var draft: Double?
     @State private var isDragging = false
 
-    private static let levels = ReasoningLevel.allCases
+    private var levels: [ReasoningLevel] { thread.reasoningLevels(for: model) }
+    /// A saved level the model doesn't take reads as the one Hermes sends instead.
+    private var shown: ReasoningLevel? { thread.shownReasoning(model) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Thinking")
                 Spacer(minLength: 8)
-                Text(ModelControls.levelName(model.reasoning))
-                    .foregroundStyle(model.reasoning == nil ? Theme.secondaryInk : Theme.ink)
-                if model.reasoning != nil {
+                Text(ModelControls.levelName(shown))
+                    .foregroundStyle(shown == nil ? Theme.secondaryInk : Theme.ink)
+                if shown != nil {
                     Button {
                         Task { await thread.makeReasoningDefault() }
                     } label: {
@@ -129,24 +132,27 @@ struct ThinkingControl: View {
                     .accessibilityLabel(Text("Make Default for \(agentName)"))
                 }
             }
-            // The ends beside the slider rather than as its value labels, which the Mac draws at
-            // their own size whatever the zoom.
-            HStack(spacing: 6) {
-                Text("Off").zoomedFont(.caption).foregroundStyle(Theme.secondaryInk)
-                    .accessibilityHidden(true)
-                Slider(value: index, in: 0...Double(Self.levels.count - 1), step: 1) {
-                    Text("Thinking")
-                } onEditingChanged: { editing in
-                    isDragging = editing
-                    if !editing { commit() }
+            // A model that takes one level has nothing to slide between.
+            if let lowest = levels.first, let highest = levels.last, levels.count > 1 {
+                // The ends beside the slider rather than as its value labels, which the Mac draws at
+                // their own size whatever the zoom.
+                HStack(spacing: 6) {
+                    Text(ModelControls.name(of: lowest)).zoomedFont(.caption).foregroundStyle(Theme.secondaryInk)
+                        .accessibilityHidden(true)
+                    Slider(value: index, in: 0...Double(levels.count - 1), step: 1) {
+                        Text("Thinking")
+                    } onEditingChanged: { editing in
+                        isDragging = editing
+                        if !editing { commit() }
+                    }
+                    .opacity(shown == nil && draft == nil ? 0.6 : 1)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .help("How hard the Bot thinks in this chat")
+                    .accessibilityValue(Text(ModelControls.levelName(shown)))
+                    Text(ModelControls.name(of: highest)).zoomedFont(.caption).foregroundStyle(Theme.secondaryInk)
+                        .accessibilityHidden(true)
                 }
-                .opacity(model.reasoning == nil && draft == nil ? 0.6 : 1)
-                .labelsHidden()
-                .controlSize(.small)
-                .help("How hard the Bot thinks in this chat")
-                .accessibilityValue(Text(ModelControls.levelName(model.reasoning)))
-                Text("Ultra").zoomedFont(.caption).foregroundStyle(Theme.secondaryInk)
-                    .accessibilityHidden(true)
             }
         }
     }
@@ -154,7 +160,7 @@ struct ThinkingControl: View {
     private var index: Binding<Double> {
         Binding(
             get: {
-                draft ?? Double(Self.levels.firstIndex(of: model.reasoning ?? .medium) ?? 0)
+                draft ?? Double(levels.firstIndex(of: shown ?? ReasoningLevel.medium.nearest(in: levels)) ?? 0)
             },
             set: { value in
                 draft = value
@@ -165,9 +171,9 @@ struct ThinkingControl: View {
 
     private func commit() {
         defer { draft = nil }
-        guard let draft else { return }
-        let level = Self.levels[min(max(Int(draft.rounded()), 0), Self.levels.count - 1)]
-        if level != model.reasoning { thread.setReasoning(level) }
+        guard let draft, !levels.isEmpty else { return }
+        let level = levels[min(max(Int(draft.rounded()), 0), levels.count - 1)]
+        if level != shown { thread.setReasoning(level) }
     }
 }
 

@@ -433,6 +433,11 @@
                     // Switched for this chat only, so its menu offers Make Default.
                     thread.model?.name = "claude-opus-5-5"
                 }
+                if thread.contactID == "scribe" {
+                    // A model that takes three thinking levels, with a saved level it doesn't
+                    // take: Thinking shows High, the level Hermes sends instead of Extra high.
+                    thread.model = ChatModel(name: "x-ai/grok-5", provider: "openrouter", reasoning: .xhigh)
+                }
                 thread.modelProviders = Demo.models(now: now)
                 thread.usage =
                     thread.usage
@@ -597,7 +602,8 @@
                     ]),
                 ModelProvider(
                     slug: "openrouter", name: "OpenRouter", models: ["x-ai/grok-5", "deepseek/deepseek-v4"],
-                    withoutReasoning: ["deepseek/deepseek-v4"]),
+                    withoutReasoning: ["deepseek/deepseek-v4"],
+                    declaredLevels: ["x-ai/grok-5": [.low, .medium, .high]]),
             ]
         }
 

@@ -766,7 +766,9 @@ Bot's name above the chat):
   the official Hermes app.
 - **Thinking** sets how hard the model reasons, from Off to Ultra (for models that can). On the
   Mac it's a slider, and the pin beside the level makes it the Bot's default. On iPhone it's a
-  menu, with **Make Default for <Bot>** under the levels.
+  menu, with **Make Default for <Bot>** under the levels. On Hermes 1.0 a model can list the
+  levels it takes, and only those are offered. A level saved earlier that the model doesn't take
+  shows as the one Hermes sends instead: the nearest lower level, or the lowest if none is lower.
 - **Context** shows how full the conversation's context window is, with the chat's totals. After
   the gateway restarts, Hermes doesn't know it again until the Bot's next reply, so it shows the
   last figure this device saw.
