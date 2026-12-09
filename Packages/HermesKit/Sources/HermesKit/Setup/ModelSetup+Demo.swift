@@ -1,7 +1,8 @@
 import Foundation
 
 /// The demo's Model page, kept in memory: Nous Portal signed in and the default, an Anthropic key
-/// saved, OpenRouter waiting for one. A key that doesn't start with `sk-` fails the check.
+/// saved, OpenRouter waiting for one, and the free model offered. A key that doesn't start with
+/// `sk-` fails the check.
 extension ModelSetup {
     /// Whether this is the demo's made-up setup, whose pages aren't opened.
     public var isSample: Bool { isDemo }
@@ -102,6 +103,7 @@ extension ModelSetup {
                     isInUse: false)
             ]
             notWorking = nil
+            showDemoFreeModel()
             phase = .ready
         }
     #endif

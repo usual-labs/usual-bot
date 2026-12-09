@@ -516,6 +516,17 @@ read at Hermes `2bd378ed1b`.
 - **Not verified against a gateway:** all of it was read from Hermes `main` and run against fakes
   and the demo only, including the device-code and PKCE sign-ins and Sign Out's
   `_require_token` with the app's native bearer.
+- **The free model (Hermes 1.0) is offered, never claimed.** Hermes claims Nous's free trial
+  only for its own Desktop app on that computer or a person at `hermes setup`
+  (`welcome_trial._CLAIM_SURFACES`, `on_local_desktop_backend`), so from Usual Bot
+  `free_tier.status` reads `enabled: false` until it's claimed there, and `free_tier.provision`
+  would do nothing: it isn't called. The app shows the free model when `available` is true, sets
+  it as Desktop does (`POST /api/model/set {provider: "nous", model: "nous/welcome"}`), and reads
+  "in use" from `setup.runtime_check.free_tier_route` or the default matching it. A required
+  browser check (`challenge.required`) opens in the device's browser; the app doesn't report
+  `free_tier.challenge_result` because it can't see the page's outcome (Hermes polls the service
+  itself). An optional check is never opened, as in Desktop. The limits line has no number:
+  Hermes gives none. Read in the v1.0.0 source only; not run against a 1.0 gateway.
 
 ## Side questions and background tasks
 

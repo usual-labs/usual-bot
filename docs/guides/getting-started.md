@@ -178,7 +178,8 @@ Usual Bot opens on **Welcome**, which asks how you're starting:
   address from [Nous Portal](https://portal.nousresearch.com/), or follow Hermes's
   [installation guide](https://hermes-agent.nousresearch.com/docs/getting-started/installation)
   for a server of your own. Once you're signed in, **What should it help with?** makes your first
-  Bot in one tap.
+  Bot in one tap. If Hermes says it has no model that works, **How should Hermes reply?** comes
+  first: **Use Free Model** when Hermes offers Nous's free model, or **Add a Key**.
 
 On the Mac, Welcome first asks this Mac's Hermes (`127.0.0.1`, ports 9120 then 9119) for its public
 status. If it answers and offers sign-in, **Hermes is on this Mac** shows on top with **Connect**.

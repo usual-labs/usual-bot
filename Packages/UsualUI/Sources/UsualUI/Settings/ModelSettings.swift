@@ -104,6 +104,7 @@ struct ModelSections: View {
                 Section { ProfileFailure(message: message) { await setup.refresh() } }
             case .ready:
                 status
+                FreeModelSection(setup: setup, isOnline: isOnline)
                 DefaultModelSection(setup: setup, isOnline: isOnline)
                 if let accounts = setup.accounts?.filter(\.isShown), !accounts.isEmpty {
                     AccountsSection(setup: setup, accounts: accounts, isOnline: isOnline)
@@ -119,6 +120,12 @@ struct ModelSections: View {
         .task(id: isOnline) { if isOnline { await setup.refresh() } }
     }
 
+    private var nextStep: LocalizedStringKey {
+        setup.freeModel != nil && !setup.usesFreeModel
+            ? "Use the free model, sign in or add a key below."
+            : "Sign in, add a key or choose another model below."
+    }
+
     /// Whether Hermes can reply, the last change, and being offline.
     @ViewBuilder private var status: some View {
         if setup.notWorking != nil || setup.problem != nil || setup.notice != nil || !isOnline {
@@ -132,7 +139,7 @@ struct ModelSections: View {
                         }
                         .font(.headline)
                         Text(reason).foregroundStyle(Theme.secondaryInk).fixedSize(horizontal: false, vertical: true)
-                        Text("Sign in, add a key or choose another model below.").foregroundStyle(Theme.ink)
+                        Text(nextStep).foregroundStyle(Theme.ink)
                     }
                     .accessibilityElement(children: .combine)
                 }

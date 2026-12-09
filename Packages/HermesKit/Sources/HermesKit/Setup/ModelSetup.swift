@@ -102,6 +102,10 @@ public final class ModelSetup {
     public internal(set) var endpoints: [Endpoint]?
     /// Hermes's reason it can't reply with the default model (`setup.runtime_check`).
     public internal(set) var notWorking: String?
+    /// The free model, when Hermes offers it (`ModelSetup+Free`).
+    public internal(set) var freeModel: FreeModel?
+    /// Whether Hermes replies on the free model now (`setup.runtime_check`'s `free_tier_route`).
+    var freeRoute = false
     public internal(set) var signIns: [Account.ID: SignIn] = [:]
     /// Keys being checked.
     public internal(set) var checking: Set<Key.ID> = []
@@ -169,6 +173,7 @@ public final class ModelSetup {
             provider.isEmpty && model.isEmpty
             ? nil : Choice(provider: provider, providerName: name(of: provider), model: model)
         await checkRuntime()
+        await readFreeModel()
         phase = .ready
     }
 
@@ -180,6 +185,7 @@ public final class ModelSetup {
             result["ok"]?.boolValue == false
             ? (result["error"]?.stringValue?.nonBlank ?? String(localized: "Hermes has no model it can use."))
             : nil
+        freeRoute = result["free_tier_route"]?.boolValue == true
     }
 
     /// Makes `choice` the main Bot's model, and so new Bots'. A pricier model asks first.
@@ -229,6 +235,8 @@ public final class ModelSetup {
         keys = nil
         endpoints = nil
         notWorking = nil
+        freeModel = nil
+        freeRoute = false
         signIns = [:]
         sessions = [:]
         checking = []

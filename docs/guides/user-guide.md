@@ -1502,6 +1502,12 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
 - **Model** shows what powers Hermes: the provider and model your main Bot uses, or **Not
   working** when Hermes says it can't reply. It replaces Working's Model line where Hermes has
   these settings. Its page (in place on the Mac, with **Gateway** to go back) has:
+  - **Free Model:** on Hermes 1.0, Nous's free model (`nous/welcome`), which needs no account or
+    key. It shows only when Hermes offers it, and Hermes offers it only once its own Desktop app
+    or `hermes setup` on that computer has claimed it; Usual Bot can't claim it. **Use Free
+    Model…** asks first, then makes it the default like **Make Default**. It's free with limits;
+    signing in to Nous Portal gives a bigger allowance. When Nous wants a quick check in the
+    browser, **Open Check** opens it.
   - **Default:** choose a provider Hermes can use now and one of its models, then **Make Default**.
     It asks first, as it's a real change on your gateway: your main Bot and Bots made from now on
     use it, while Bots with a model of their own keep it. To change one chat's model, use the
