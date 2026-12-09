@@ -58,7 +58,8 @@ struct DemoTests {
         #expect(forge.state.items.count > 60, "\(forge.state.items.count)")
         let exchange = BotExchange.all(in: forge.state.items).last
         #expect(exchange?.from == "Atlas")
-        #expect(exchange?.steps(in: forge.state.items) == 4)
+        // A helper's start counts too (`DemoBranches`).
+        #expect(exchange?.steps(in: forge.state.items) == 5)
         // Yesterday's marked-up screenshot and Forge's three, for the picture viewer.
         #expect(
             model.pictures(in: "forge").suffix(4).map(\.title) == [

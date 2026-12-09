@@ -32,6 +32,8 @@ extension AppModel {
     /// The silent push a Bot's phone tool sent (`PushRelay.phoneWake`): answered now, in the time
     /// iOS gives a woken app. Only the gateway in use: another's sign-in isn't loaded.
     public func phoneWoken(_ wake: PushRelay.PhoneWake) async -> Bool {
+        // Launched just for this, the saved sign-in isn't read yet.
+        await restore()
         guard wake.gateway == nil || wake.gateway == activeGateway?.id, auth != nil,
             !phone.choices(for: wake.profile).isEmpty
         else { return false }

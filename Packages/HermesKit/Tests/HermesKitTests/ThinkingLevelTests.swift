@@ -5,6 +5,7 @@ import Testing
 
 /// A model can declare the thinking levels it takes (Hermes 1.0's `reasoning_efforts`). The app
 /// offers only those, and maps any other level the way Hermes does before sending it.
+@MainActor
 struct ThinkingLevelTests {
     @Test func aLevelTheModelTakesStaysAsItIs() {
         let allowed: [ReasoningLevel] = [.off, .low, .medium, .high]
@@ -16,7 +17,7 @@ struct ThinkingLevelTests {
         let allowed: [ReasoningLevel] = [.off, .low, .medium, .high]
         #expect(ReasoningLevel.xhigh.nearest(in: allowed) == .high)
         #expect(ReasoningLevel.ultra.nearest(in: allowed) == .high)
-        // Kimi K3 takes low, high and max: medium goes down to low, never up to high.
+        // A model that takes low, high and max: medium goes down to low, never up to high.
         #expect(ReasoningLevel.medium.nearest(in: [.low, .high, .max]) == .low)
         #expect(ReasoningLevel.xhigh.nearest(in: [.low, .high, .max]) == .high)
     }

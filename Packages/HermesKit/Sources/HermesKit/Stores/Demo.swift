@@ -247,7 +247,7 @@
             script.append((0.3, "message.complete", [:]))
             Task {
                 for step in script {
-                    try? await Task.sleep(for: .seconds(step.pause))
+                    try? await Task.sleep(for: .seconds(step.pause * demoReplyPace))
                     apply(GatewayEvent(type: step.type, sessionID: "sample", seq: nil, payload: step.payload))
                 }
             }
@@ -440,11 +440,6 @@
                     // Switched for this chat only, so its menu offers Make Default.
                     thread.model?.name = "claude-opus-5-5"
                 }
-                if thread.contactID == "scribe" {
-                    // A model that takes three thinking levels, with a saved level it doesn't
-                    // take: Thinking shows High, the level Hermes sends instead of Extra high.
-                    thread.model = ChatModel(name: "x-ai/grok-5", provider: "openrouter", reasoning: .xhigh)
-                }
                 thread.modelProviders = Demo.models(now: now)
                 thread.usage =
                     thread.usage
@@ -480,6 +475,11 @@
                         running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
+            // Scribe's model takes three thinking levels, with a saved level it doesn't take:
+            // Thinking shows High, the level Hermes sends instead of Extra high. Set here, since
+            // its chat is made just above.
+            threads["scribe"]?.model = ChatModel(name: "x-ai/grok-5", provider: "openrouter", reasoning: .xhigh)
+            threads["scribe"]?.modelProviders = Demo.models(now: now)
             // The outbox: Atlas has a message the gateway turned down, with Retry, Edit and Delete,
             // and Tutor's chat is reconnecting with one waiting to send. Tutor comes back a few
             // seconds after you open it or write to it, and what waits goes, in order.

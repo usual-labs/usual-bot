@@ -109,7 +109,8 @@ enum BotBackupRoutes {
         // The Files page's own folder: home, or the hosted root a container locks it to.
         let folder = try await auth.json(Folder.self, path: "/api/files").path
         let separator = folder.contains("\\") && !folder.contains("/") ? "\\" : "/"
-        let target = folder + (folder.hasSuffix(separator) ? "" : separator)
+        let target =
+            folder + (folder.hasSuffix(separator) ? "" : separator)
             + "usual-bot-restore-\(UUID().uuidString.lowercased()).tar.gz"
         let form = MultipartForm(
             fields: [("path", target), ("overwrite", "false")],

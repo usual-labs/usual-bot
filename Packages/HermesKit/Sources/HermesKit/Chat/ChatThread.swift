@@ -764,6 +764,11 @@ public final class ChatThread {
         if event.type == "message.delta" {
             applyUnseen(event)
         } else {
+            // A gateway that can't list helpers stops them all with the reply. Marked before the
+            // reply ends, so they're kept in the chat as stopped rather than left out.
+            if event.type == "message.complete", event.payload["status"] == "interrupted", !helperControls {
+                state.live.stopRunningHelpers(at: .now)
+            }
             state.apply(event)
         }
         if event.type == "tool.start", event.payload["name"]?.stringValue?.hasPrefix("mobile_") == true {
@@ -1285,6 +1290,9 @@ public final class ChatThread {
     #if DEBUG
         /// The demo: a sent message gets a scripted reply, as there's no gateway to answer it.
         var playsDemoReplies = false
+        /// How the scripted reply's pauses scale: tests that only want its outcome set 0, so a
+        /// busy run can't stretch its ten seconds past their deadline. The steps keep their order.
+        var demoReplyPace = 1.0
         /// The demo: a widget's prompt was answered, so its page can change (`DemoWidget`).
         var demoWidgetAnswered: ((String) -> Void)?
         /// The demo keeps a file you send where its player can read it back (`MediaStore.demoFiles`).

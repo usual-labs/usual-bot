@@ -90,7 +90,10 @@ struct ShortcutTests {
             model.contacts.first {
                 $0.kind == .agent && model.thread(for: $0).canSend && !model.thread(for: $0).state.isRunning
             })
-        let answer = try await model.askFromShortcut("How's it going?", of: bot.id, within: .seconds(30))
+        // The reply's outcome, not its pace or the clock: the limit is wall time, and a full test
+        // run shares the main actor, so this took 21 seconds there with no pauses (0.7 alone).
+        model.thread(for: bot).demoReplyPace = 0
+        let answer = try await model.askFromShortcut("How's it going?", of: bot.id, within: .seconds(120))
         #expect(!answer.isEmpty)
     }
 
