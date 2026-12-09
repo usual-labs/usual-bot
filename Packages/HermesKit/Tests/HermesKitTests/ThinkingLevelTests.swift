@@ -111,3 +111,16 @@ struct ThinkingLevelTests {
         #expect(params["scope"] == "global")
     }
 }
+
+@MainActor
+struct DemoThinkingTests {
+    @Test func theDemoShowsAPickedLevelAsTheModelTakesIt() async throws {
+        let model = AppModel.demo()
+        let scribe = try #require(model.threads["scribe"])
+        let chat = try #require(scribe.model)
+        #expect(scribe.reasoningLevels(for: chat) == [.off, .low, .medium, .high])
+        #expect(scribe.shownReasoning(chat) == .high)
+        scribe.setReasoning(.max)
+        #expect(scribe.model?.reasoning == .high)
+    }
+}

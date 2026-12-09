@@ -205,9 +205,15 @@ extension ChatThread {
 
     /// Sets how hard this chat's agent thinks. Shows at once; a refusal puts the old level back.
     public func setReasoning(_ asked: ReasoningLevel) {
-        guard let sessionID, let channel = channel() else { return }
         // A level the model doesn't take goes as the one Hermes would send.
         let level = model.map { asked.nearest(in: reasoningLevels(for: $0)) } ?? asked
+        guard let sessionID, let channel = channel() else {
+            #if DEBUG
+                // The demo has no gateway: the pick just shows.
+                if playsDemoReplies { model?.reasoning = level }
+            #endif
+            return
+        }
         let before = model
         model?.reasoning = level
         Task {
