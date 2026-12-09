@@ -15,8 +15,11 @@ It does nothing for chats you have in a terminal, the Hermes app or anywhere els
 
 ## Install
 
-In Usual Bot, open **Plugins** from the sidebar's footer on a Mac and choose **Install**. It goes
-into every Bot, and into each Bot you make in the app afterwards.
+In Usual Bot, open **Plugins** from the sidebar's footer on a Mac and choose **Install**. Hermes
+installs one copy, in the main Bot (the default profile's `plugins/usual-bot`), and every other Bot's
+`plugins/usual-bot` becomes a link to it, turned on there. Update changes that one copy, and a Bot
+you make in the app afterwards gets a link. A folder by that name that isn't this plugin is left
+alone.
 
 Or, where your gateway runs:
 
@@ -26,9 +29,17 @@ sh usual-bot/Integrations/install-usual-bot.sh
 ```
 
 Then restart your gateway (`hermes gateway restart`), and its dashboard if you run one. The script
-adds the plugin to every profile, and running it again after adding a profile covers that one too.
+copies the plugin into the default profile and links every other profile to it; running it again
+after adding a profile links that one too, and turns older copies into links.
 It also removes `usual-push` and `usual-browser`, the two plugins this one replaces; your devices and
 settings stay.
+
+The app links profiles with `POST /api/plugins/usual-bot/links`, answered only in the default
+profile. It answers `{"ok", "profiles": [{"name", "result"}]}`, each `result` one of `linked`,
+`kept` (already a link to the main copy), `relinked` (a dangling or wrong link), `replaced` (an
+older copy), `foreign` (a folder by that name that isn't this plugin, left alone) or `failed`. Only the
+code is shared: what the plugin writes stays where it was, in each profile's home, and your devices
+in the Hermes root's `usual-push/`.
 
 ## Push
 

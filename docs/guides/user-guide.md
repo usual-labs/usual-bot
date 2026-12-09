@@ -837,10 +837,13 @@ the reminder to write like a chat.
 On the Mac, **Plugins** (the puzzle piece at the foot of the sidebar) says whether your gateway has
 it: Installed, Update available or Not installed. When an update is available, the puzzle piece
 has a yellow dot until you update. **Install in Every Bot…** asks Hermes to install
-it into each of your Bots, hidden ones included, from Usual Bot's GitHub. Hermes checks plugins
+one copy, in your main Bot, from Usual Bot's GitHub, and links each other Bot, hidden ones
+included, to it, so an update changes that one copy. A Bot with a different plugin of the same
+name keeps it. An older plugin can't link yet, so the first install gives each Bot its own copy,
+and the next update turns those into links. Hermes checks plugins
 first and marks this one "caution", because it reads your browser's version and its notifications
-mention sudo; Usual Bot says so and installs only once you agree. A Bot you make in Usual Bot gets
-the plugin too. If your gateway won't install it, the same place has the commands to run on the
+mention sudo; Usual Bot says so and installs only once you agree. A Bot you make in Usual Bot is
+linked to it too. If your gateway won't install it, the same place has the commands to run on the
 gateway's computer, or **Ask a Bot** to run them. The plugin replaces the two older ones,
 `usual-push` and `usual-browser`, and keeps your devices. [Settings › Gateway](#settings--gateway)
 offers the same install on Mac and iPhone, and restarts Hermes when it needs to.

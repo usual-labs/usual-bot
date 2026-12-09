@@ -1665,16 +1665,34 @@ read at Hermes `2bd378ed1b`.
   sections went from most replies to none, and bullets nearly so; a cost breakdown can still come
   as a table. Not yet seen on a real gateway, or with other models.
 - **The app installs our plugin, and only ours, with Hermes's installer.** The developer chose
-  one-tap install (November 2026). `plugins.manage install` takes `usual-labs/usual-bot#Integrations/usual-bot` per
-  profile, from the default branch: its `ref` has to be a full commit, which a build doesn't know.
+  one-tap install (November 2026). `plugins.manage install` takes `usual-labs/usual-bot#Integrations/usual-bot`
+  from the default branch: its `ref` has to be a full commit, which a build doesn't know.
   Hermes scans what it installs: `install.sh` inside the plugin's folder made the verdict
   "dangerous" (its `rm -rf "$home/plugins/…"`), which `force` can't override, so the installer
   lives outside it (`Integrations/install-usual-bot.sh`). Without it the verdict is "caution" (a
   `subprocess` in `flags.py`, "sudo" in push's text), which `force: true` accepts, so the app says
-  what Hermes found and installs only after you agree. Installing again replaces the copy, which is
-  Update. A running gateway loads it at once (`activate_plugin_now`); `restart_required` comes back
-  when none answered. New plugin routes mount on the dashboard's first request to them
-  (`_try_hot_mount_plugin_api`). Bots made in the app get it when the others have this build's.
+  what Hermes found and installs only after you agree. Keep `links.py` off the scan's patterns: no
+  `shutil.rmtree` of a literal path, no link inside the plugin's folder. A running gateway loads it at
+  once (`activate_plugin_now`); `restart_required` comes back when none answered. New plugin routes
+  mount on the dashboard's first request to them (`_try_hot_mount_plugin_api`).
+- **One copy, in the main Bot, and every other Bot links to it** (December 2026). Install and Update
+  run `plugins.manage install` (force, enable) into `default` only, then `POST …/links`, then
+  `toggle` enable in every other profile; Update touches one copy, a new Bot needs only a link.
+  Hermes refuses to install, update or remove a slot that's a link ("already installed outside the
+  catalog"), so a linked profile is only ever toggled; the app also toggles one whose install was
+  refused that way. The route answers only in the default profile (`get_hermes_home()` is the root),
+  since from a sibling it would relink the others; it replaces an older copy (a folder whose manifest
+  names usual-bot), relinks dangling or wrong links, and leaves a foreign folder alone, which the app
+  then neither copies over nor toggles. Where the route doesn't answer (a plugin from before 0.19.0,
+  which is what GitHub's default branch serves until this ships, or a Webapp serving another profile)
+  each profile gets its own copy as before, and a later Install or Update turns copies into links.
+  Read in Hermes's source, not seen on a gateway: discovery follows a linked folder
+  (`scan_directory`'s `is_dir()`); an update publishes with `os.replace` at the same path
+  (`pm/publication.py`), so relative links resolve again once it's done; a secondary profile's
+  dashboard also scans the root's `plugins/`. **Not verified on a real gateway:** a profile loading
+  the plugin through the link (hooks, tool and routes), `toggle` with `profile` turning it on there,
+  and Update keeping the links. Also unchecked: a replaced copy's row in that profile's
+  `.install-metadata.json` stays, so `hermes -p <profile> plugins update` there says it's a link.
 - **The app finds the plugin under its new name or the old ones.** `/api/plugins/usual-bot/…`
   first, then `usual-push` or `usual-browser` on a 404, so an old gateway keeps working until
   Update. An older version, or one that doesn't say, shows Update available.

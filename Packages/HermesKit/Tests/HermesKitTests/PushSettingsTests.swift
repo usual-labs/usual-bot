@@ -88,8 +88,8 @@ struct PushSettingsTests {
         #expect(!push.needsUpdate)
         #expect(UsualPlugin.isOlder("0.5.1"))
         #expect(UsualPlugin.isOlder(nil))
-        #expect(UsualPlugin.isOlder("0.17.0"))
-        #expect(!UsualPlugin.isOlder("0.18.0"))
+        #expect(UsualPlugin.isOlder("0.18.0"))
+        #expect(!UsualPlugin.isOlder("0.19.0"))
         #expect(!UsualPlugin.isOlder(UsualPlugin.version))
     }
 

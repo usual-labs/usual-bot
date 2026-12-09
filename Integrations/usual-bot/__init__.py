@@ -5,6 +5,7 @@
   flags.py                  the Chrome flags a Bot's headless real-profile browser launches with
   context.py                tells a Bot, in the app's chats only, that it's talking through Usual Bot
   secret_prompt.py          request_secret: a Bot asks for a credential and Hermes saves it, unseen
+  links.py                  one copy of this plugin, in the main Bot, linked into every other Bot
   dashboard/                the routes the app calls: devices, the chats it opened, the browser feed
 
 Hooks never stop a turn: anything going wrong here is logged and the turn goes on without it.
@@ -14,12 +15,12 @@ from __future__ import annotations
 
 import logging
 
-from . import context, flags, push, secret_prompt, store
+from . import context, flags, links, push, secret_prompt, store
 
 log = logging.getLogger(__name__)
 
 # As in plugin.yaml. The app reads it to offer an update.
-VERSION = "0.18.0"
+VERSION = "0.19.0"
 
 # Where a person talks to the agent. Leaves out helpers ("subagent"), routines ("cron") and rooms
 # ("bot_room"), whose sessions continue no chat of the app's. A gateway's own chats can say "local".

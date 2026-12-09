@@ -447,7 +447,7 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   sign-ins are as old as that copy. The plugin reads the tab layout from the copy instead.
 - **Plugin changes need both restarts.** The feed runs in the dashboard, and the flag hook in the
   Bot's agent. A cloned profile loads agent plugins only from its own `plugins/` folder, which is why
-  `Integrations/install-usual-bot.sh` copies the plugin into every profile.
+  every profile's `plugins/usual-bot` links to the default profile's copy.
 
 ## Built-in Tailscale (iPhone)
 

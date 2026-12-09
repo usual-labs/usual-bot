@@ -153,3 +153,16 @@ def put_chat(session_id: str) -> dict:
         raise HTTPException(status_code=400, detail="That isn't a chat's session ID.")
     store.note_chat(session_id)
     return {"ok": True}
+
+
+@router.post("/links")
+def link_profiles() -> dict:
+    """Makes every other Bot's usual-bot a link to the main Bot's copy. Answered only as the main Bot
+    (the default profile): from another, it would relink its siblings."""
+    root = plugin.links.main_root()
+    if root is None:
+        raise HTTPException(status_code=403, detail="Only the main Bot links the others.")
+    answer = plugin.links.link_profiles(root)
+    if "error" in answer:
+        raise HTTPException(status_code=409, detail=answer["error"])
+    return answer
