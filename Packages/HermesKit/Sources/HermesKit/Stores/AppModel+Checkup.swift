@@ -8,6 +8,10 @@ public enum WorthDoing: Hashable, Sendable, Identifiable {
     case notifications(isUpdate: Bool)
     /// A newer Hermes, which Hermes can install itself.
     case hermesUpdate(version: String?, current: String?)
+    /// Parts of the Bots' config Hermes ignores (Hermes 1.0), listed by Bot behind the row.
+    case configProblems(count: Int)
+    /// Other plugins with an update, or that Hermes won't update until fixed (Hermes 1.0).
+    case pluginUpdates(count: Int)
     /// The gateway answers only this Mac (a loopback address), so an iPhone can't connect.
     case thisMacOnly
 
@@ -15,6 +19,8 @@ public enum WorthDoing: Hashable, Sendable, Identifiable {
         switch self {
         case .notifications: "notifications"
         case .hermesUpdate: "hermes-update"
+        case .configProblems: "config-problems"
+        case .pluginUpdates: "plugin-updates"
         case .thisMacOnly: "this-mac-only"
         }
     }
@@ -34,6 +40,9 @@ extension AppModel {
         } else if checkup.updateProgress != nil {
             rows.append(.hermesUpdate(version: nil, current: nil))
         }
+        if checkup.config.count > 0 { rows.append(.configProblems(count: checkup.config.count)) }
+        // Stays while its updates run or just ran, so how they went shows.
+        if !checkup.plugins.rows.isEmpty { rows.append(.pluginUpdates(count: checkup.plugins.rows.count)) }
         #if os(macOS)
             if activeGateway?.address.isLoopback == true { rows.append(.thisMacOnly) }
         #endif
@@ -46,6 +55,8 @@ extension AppModel {
             switch row {
             case .notifications: needsPlugin && checkup.pluginProgress?.isRunning != true
             case .hermesUpdate: checkup.update?.isOffered == true && checkup.updateProgress == nil
+            case .configProblems: true
+            case .pluginUpdates: checkup.plugins.rows.contains { checkup.plugins.progress[$0.id] == nil }
             case .thisMacOnly: true
             }
         }
@@ -59,6 +70,41 @@ extension AppModel {
     var needsPlugin: Bool {
         if checkup.isDemo { return checkup.demoNeedsPlugin }
         return push.phase == .notInstalled || push.needsUpdate
+    }
+
+    /// A Bot's name from its Hermes profile, for the checkup's lists: "Main Bot" for `default` when
+    /// the roster hasn't got it, and the profile itself for one it doesn't know.
+    public func botName(profile: String) -> String {
+        let bot = (contacts + hiddenBots).first { $0.kind == .agent && ($0.details?.profile ?? $0.id) == profile }
+        return bot?.name ?? (profile == "default" ? String(localized: "Main Bot") : profile)
+    }
+
+    /// Every Bot's profile for the checkup, the main Bot's first: a Hermes without plugin checks or
+    /// config issues fails that one, and the rest aren't asked. Hermes's own list, so Bots the
+    /// roster hasn't loaded yet are there; the roster's when that fails.
+    func checkupProfiles() async -> [String] {
+        var names: [String] = []
+        if let channel, let list = try? await channel.call("profiles.list", params: ["include_sessions": false]),
+            case .array(let rows) = list["profiles"]
+        {
+            names = rows.compactMap { $0["name"]?.stringValue }
+        }
+        if names.isEmpty {
+            names = (contacts + hiddenBots).filter { $0.kind == .agent }.map { $0.details?.profile ?? $0.id }
+        }
+        var seen: Set<String> = ["default"]
+        return ["default"] + names.filter { seen.insert($0).inserted }
+    }
+
+    /// Opens Ask Hermes on fixing one config problem. Nothing goes until the user sends it.
+    public func askToFix(_ issue: ConfigIssue, profile: String) {
+        askHermes(ConfigProblems.fixRequest(issue, bot: botName(profile: profile), profile: profile))
+    }
+
+    /// Opens Ask Hermes on a plugin Hermes won't update, with Hermes's reason, or `problem`: what
+    /// its update said.
+    public func askToFix(_ row: PluginUpdateRow, problem: String? = nil) {
+        askHermes(PluginUpdates.fixRequest(row, bot: botName(profile: row.profile), problem: problem))
     }
 
     /// After a gateway is added: what the Welcome's choice leads to (`startAfterSignIn`), with

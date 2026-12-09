@@ -1497,6 +1497,16 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
     replies that are running finish first, then Hermes restarts and Bots stop answering for about a
     minute. While it runs, the row shows where it's got to, with **Cancel** until Hermes starts
     changing files. Usual Bot reconnects by itself afterwards.
+  - **Config problems** (Hermes 1.0) lists the parts of each Bot's `config.yaml` Hermes ignores,
+    such as a custom provider with no address or a timezone it doesn't know, grouped by Bot. Each
+    shows Hermes's message and hint, and **Ask Hermes to Fix** opens Ask Hermes with the problem
+    and its Bot filled in. You read the message, and can change it, before it goes.
+  - **Plugin updates** (Hermes 1.0) lists your other plugins with an update, in each Bot, with the
+    version you have and the newest. **Update** asks first, then Hermes updates the plugin from
+    where it came; **Update All…** does each in turn. An update that asks for more access, or that
+    Hermes's safety scan flags, changes nothing and offers **Ask Hermes**, as does a plugin whose
+    update address changed. If an update needs a restart, the list offers **Restart**. The Usual
+    Bot plugin isn't listed here: it has its own row.
   - **iPhone can't connect** shows on the Mac when Hermes answers only this Mac. **How** opens
     [Reach Hermes from your iPhone](#reach-hermes-from-your-iphone).
 - **Model** shows what powers Hermes: the provider and model your main Bot uses, or **Not

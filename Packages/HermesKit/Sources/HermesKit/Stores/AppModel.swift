@@ -263,7 +263,8 @@ public final class AppModel {
     @ObservationIgnored public internal(set) lazy var update = AppUpdate.fromMainBundle()
     /// What works on the gateway and what's worth doing there, for Settings › Gateway.
     @ObservationIgnored public private(set) lazy var checkup = GatewayCheckup(
-        auth: { [weak self] in self?.auth },
+        auth: { [weak self] in self?.auth }, channel: { [weak self] in self?.channel },
+        profiles: { [weak self] in await self?.checkupProfiles() ?? [] },
         installPlugin: { [weak self] in try await self?.installPlugin() ?? false },
         gatewayCameBack: { [weak self] in await self?.gatewayCameBack() })
     /// Token use across Bots, for Settings › Usage.

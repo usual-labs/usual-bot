@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 /// Settings › Gateway's checkup: the main Bot's model, whether a newer Hermes is out, and the two
-/// jobs the app does itself, installing the usual-bot plugin and updating Hermes. A route the
+/// jobs the app does itself, installing the usual-bot plugin and updating Hermes. On Hermes 1.0,
+/// also other plugins' updates and the parts of each Bot's config Hermes ignores. A route the
 /// gateway doesn't have (an older Hermes answers 404) hides its row rather than failing.
 @MainActor
 @Observable
@@ -28,6 +29,10 @@ public final class GatewayCheckup {
     public private(set) var update: HermesUpdateCheck?
     public private(set) var updateProgress: HermesUpdateProgress?
     public private(set) var pluginProgress: PluginProgress?
+    /// Other plugins' updates, on a Hermes with `plugins.manage check`.
+    public let plugins: PluginUpdates
+    /// The parts of each Bot's config Hermes ignores, on a Hermes with `/api/config/issues`.
+    public let config: ConfigProblems
 
     private let auth: @MainActor () -> AuthSession?
     /// Installs or updates the plugin in every Bot (`AppModel.installPlugin()`); true when Hermes
@@ -35,21 +40,31 @@ public final class GatewayCheckup {
     private let installPlugin: @MainActor () async throws -> Bool
     /// Reads the plugin, version and the rest again once the gateway is back from a restart.
     private let gatewayCameBack: @MainActor () async -> Void
+    /// Every Bot's Hermes profile, the main Bot's first.
+    private let profiles: @MainActor () async -> [String]
     /// Between reads while waiting on Hermes. Tests make it short.
     var pollInterval: Duration = .seconds(2)
     private var updateTask: Task<Void, Never>?
+    /// Plugin updates and config problems, read after the rest: a plugin check asks each source.
+    private var slowTask: Task<Void, Never>?
+    private var slowReadAt: Date?
     private var actionID: String?
     var isDemo = false
     /// The demo's gateway has no plugin until its Install runs.
     private(set) var demoNeedsPlugin = false
 
     init(
-        auth: @escaping @MainActor () -> AuthSession?, installPlugin: @escaping @MainActor () async throws -> Bool,
+        auth: @escaping @MainActor () -> AuthSession?, channel: @escaping @MainActor () -> JSONRPCChannel?,
+        profiles: @escaping @MainActor () async -> [String],
+        installPlugin: @escaping @MainActor () async throws -> Bool,
         gatewayCameBack: @escaping @MainActor () async -> Void
     ) {
         self.auth = auth
+        self.profiles = profiles
         self.installPlugin = installPlugin
         self.gatewayCameBack = gatewayCameBack
+        plugins = PluginUpdates(channel: channel)
+        config = ConfigProblems(auth: auth)
     }
 
     /// Reads the model and the update check. Parts the gateway doesn't answer stay hidden.
@@ -68,12 +83,35 @@ public final class GatewayCheckup {
         mainModel = model
         if updateProgress?.isRunning != true { update = check }
         hasChecked = true
+        refreshSlowParts()
+    }
+
+    /// Plugin updates and config problems, without holding up the rest. At most hourly unless
+    /// `force`d, since every reconnect refreshes the checkup. Not while plugins update: their rows
+    /// would go from under them.
+    public func refreshSlowParts(force: Bool = false) {
+        guard !isDemo, !plugins.isUpdatingAll, !plugins.progress.values.contains(where: \.isRunning) else { return }
+        if !force, let slowReadAt, Date.now.timeIntervalSince(slowReadAt) < 3600 { return }
+        slowReadAt = .now
+        slowTask?.cancel()
+        slowTask = Task { [weak self] in
+            guard let self else { return }
+            let profiles = await self.profiles()
+            guard !profiles.isEmpty, !Task.isCancelled else { return }
+            await self.config.refresh(profiles: profiles)
+            await self.plugins.refresh(profiles: profiles)
+        }
     }
 
     /// Forgets what was read, for another gateway.
     func reset() {
         updateTask?.cancel()
         updateTask = nil
+        slowTask?.cancel()
+        slowTask = nil
+        slowReadAt = nil
+        plugins.reset()
+        config.reset()
         hasChecked = false
         mainModel = nil
         update = nil
@@ -114,6 +152,7 @@ public final class GatewayCheckup {
         guard let auth = auth() else { throw GatewayError.disconnected }
         do {
             _ = try await auth.json(Reply.self, path: "/api/gateway/restart", method: "POST", timeout: 30)
+            plugins.restarted()
             return true
         } catch GatewayError.http(status: 404, _), GatewayError.http(status: 405, _) {
             return false
@@ -126,6 +165,7 @@ public final class GatewayCheckup {
         if isDemo {
             // sleep-ok: the demo's restart takes a moment, so its progress shows.
             try? await Task.sleep(for: pollInterval)
+            plugins.restarted()
             return true
         }
         guard try await restartGateway() else { return false }
@@ -262,6 +302,8 @@ public final class GatewayCheckup {
             mainModel = MainModelInfo(model: "Hermes 4", provider: "nous")
             update = HermesUpdateCheck(
                 currentVersion: "0.23.6", sourceVersion: "0.23.7", updateAvailable: true, canApply: true)
+            plugins.showDemo()
+            config.showDemo()
         }
     #endif
 

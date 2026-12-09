@@ -147,6 +147,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Gateway
 
+- **Plugin updates and config problems are read from 1.0's source only.** Not yet seen on a real
+  1.0 gateway: whether `check`'s `name` is always what `update` takes (both use the plugin's folder
+  name in the source), whether `/api/config/issues?profile=default` scopes like other profile
+  routes, how long `check` takes with many git plugins, and whether a linked plugin in another
+  profile always answers `update_available: null` (it reads as self-cloned), so it isn't listed
+  twice. `min_hermes` isn't judged by the app; an update held for a newer Hermes fails with
+  Hermes's own error.
 - **The outbox can go twice on the dashboard if the app dies mid-send.** A message stays on disk
   as "sending" until `prompt.submit` answers, so a quit then doesn't lose it, and the next launch
   sends it again. On the Webapp the submission ID makes that harmless; the dashboard has none.

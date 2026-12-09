@@ -56,14 +56,15 @@ struct GatewayCheckupTests {
 
     @Test func theDemoOffersThePluginAndAnUpdateUntilTheyRun() async throws {
         let model = AppModel.demo()
-        #expect(model.worthDoing.map(\.id) == ["notifications", "hermes-update"])
-        #expect(model.worthDoingCount == 2)
+        #expect(
+            model.worthDoing.map(\.id) == ["notifications", "hermes-update", "config-problems", "plugin-updates"])
+        #expect(model.worthDoingCount == 4)
 
         model.checkup.pollInterval = .zero
         await model.checkup.installThePlugin()
         #expect(model.checkup.pluginProgress == .done)
         // The row stays to say it's on, but no longer counts.
-        #expect(model.worthDoingCount == 1)
+        #expect(model.worthDoingCount == 3)
     }
 
     @Test func youreInShowsOncePerAddress() throws {

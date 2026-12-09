@@ -2252,6 +2252,23 @@ read at Hermes `2bd378ed1b`.
   `nil`. Offline, the page and You're In say they'll check when you're back.
 - **You're In shows once per address on a device** (`youreInShown` in defaults), when sign-in adds
   a gateway that wasn't saved. Signing in again to a saved one doesn't show it.
+- **Plugin updates and config problems need Hermes 1.0, detected per feature.** `plugins.manage`
+  `check` (read-only; 0.23.x answers 4017 "unknown plugins action") and `GET /api/config/issues`
+  (0.23.x has no route). Both are asked of the main Bot (`default`) first; if that fails, the rows
+  stay hidden and no other Bot is asked. Profiles come from `profiles.list`, not the roster, which
+  may not have loaded at connect. Both are read after the rest of the checkup, at most hourly
+  (`refreshSlowParts`), because `check` asks each plugin's source (git `ls-remote`, feeds; 10 s
+  each) and every reconnect refreshes the checkup.
+- **Update All updates each listed plugin with `plugins.manage update`, not `update_all`.**
+  `update_all` would also move the Usual Bot plugin (it's a git install) off the version this build
+  offers, and answers only at the end. The app's own plugin and the two it replaced are never listed.
+  An update answering `consent_required` or `scan_blocked` changed nothing; the app doesn't send
+  `accept_capabilities` or `force` itself but offers Ask Hermes, so someone reads the delta or
+  findings first. `needs_fixing` is shown as "its update address changed" (the only two cases in
+  1.0's `plugins_updates.py` are an `update_url` that changed or appeared), and Hermes's own words,
+  which name a terminal command, go to the main Bot instead.
+- **Config problems never send by themselves.** Ask Hermes to Fix opens Ask Hermes filled in with
+  the message, the hint and the Bot's name and profile.
 - **The demo's plugin is missing only in the checkup** (`GatewayCheckup.demoNeedsPlugin`): the
   Plugins sheet and Notifications keep showing it installed, which other demo states rely on.
 

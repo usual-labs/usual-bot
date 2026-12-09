@@ -3,6 +3,7 @@ import SwiftUI
 
 /// One thing worth doing on the gateway, with its one button: Settings › Gateway and "You're in".
 /// Install and Update ask first in one sentence, then show how they're getting on in the row.
+/// Config problems and plugin updates open their list in a sheet.
 struct WorthDoingRow: View {
     let model: AppModel
     let row: WorthDoing
@@ -11,6 +12,9 @@ struct WorthDoingRow: View {
     /// Replies and routines an update would wait for, read when Update is pressed.
     @State private var runningWork: Int?
     @State private var isAsking = false
+    @State private var showsList = false
+    /// Ask Hermes on what the list picked, once it has closed: a sheet can't open while one closes.
+    @State private var pendingAsk: (@MainActor () -> Void)?
 
     private var checkup: GatewayCheckup { model.checkup }
     private var name: String { model.activeGateway?.displayName ?? String(localized: "Hermes") }
@@ -32,6 +36,32 @@ struct WorthDoingRow: View {
         } message: {
             confirmMessage
         }
+        .sheet(
+            isPresented: $showsList,
+            onDismiss: {
+                let ask = pendingAsk
+                pendingAsk = nil
+                ask?()
+            }
+        ) {
+            list
+        }
+    }
+
+    @ViewBuilder private var list: some View {
+        switch row {
+        case .pluginUpdates:
+            PluginUpdatesSheet(model: model, close: { showsList = false }) { plugin, problem in
+                pendingAsk = { model.askToFix(plugin, problem: problem) }
+                showsList = false
+            }
+        case .configProblems:
+            ConfigProblemsSheet(model: model, close: { showsList = false }) { issue, profile in
+                pendingAsk = { model.askToFix(issue, profile: profile) }
+                showsList = false
+            }
+        default: EmptyView()
+        }
     }
 
     // MARK: - Text
@@ -42,6 +72,25 @@ struct WorthDoingRow: View {
         case .hermesUpdate(let version, _):
             version.map { String(localized: "Hermes \($0) is out") } ?? String(localized: "A Hermes update is out")
         case .thisMacOnly: String(localized: "iPhone can't connect")
+        case .configProblems(let count):
+            // Through `AttributedString`, which inflects; `String(localized:)` doesn't.
+            String(AttributedString(localized: "^[\(count) config problem](inflect: true)").characters)
+        case .pluginUpdates:
+            pluginUpdateCount > 0
+                ? String(AttributedString(localized: "^[\(pluginUpdateCount) plugin update](inflect: true)").characters)
+                : String(localized: "A plugin needs a look")
+        }
+    }
+
+    private var pluginUpdateCount: Int { checkup.plugins.rows.count { !$0.needsFixing } }
+
+    /// "In Ops", "In Ops and Forge", or "In 3 Bots".
+    private func inBots(_ profiles: [String]) -> String {
+        let names = profiles.map { model.botName(profile: $0) }
+        switch names.count {
+        case 1: return String(localized: "In \(names[0])")
+        case 2: return String(localized: "In \(names[0]) and \(names[1])")
+        default: return String(AttributedString(localized: "In ^[\(names.count) Bot](inflect: true)").characters)
         }
     }
 
@@ -72,6 +121,27 @@ struct WorthDoingRow: View {
             }
         case .thisMacOnly:
             secondary("Hermes answers only this Mac")
+        case .configProblems:
+            Text(inBots(checkup.config.bots.map(\.profile))).foregroundStyle(Theme.secondaryInk)
+        case .pluginUpdates:
+            pluginSubtitle
+        }
+    }
+
+    @ViewBuilder private var pluginSubtitle: some View {
+        let plugins = checkup.plugins
+        let steps = Array(plugins.progress.values)
+        if plugins.isUpdatingAll || steps.contains(where: \.isRunning) {
+            secondary("Updating…")
+        } else if plugins.needsRestart {
+            Text("Restart Hermes to finish.").foregroundStyle(Theme.needsYouInk)
+        } else if !steps.isEmpty, plugins.waiting.isEmpty {
+            secondary("Updated")
+        } else {
+            let profiles = plugins.rows.map(\.profile).reduce(into: [String]()) {
+                if !$0.contains($1) { $0.append($1) }
+            }
+            Text(inBots(profiles)).foregroundStyle(Theme.secondaryInk)
         }
     }
 
@@ -105,6 +175,9 @@ struct WorthDoingRow: View {
             }
         case .thisMacOnly:
             Link("How", destination: Self.reachGuide)
+                .clickable()
+        case .configProblems, .pluginUpdates:
+            Button("Review") { showsList = true }
                 .clickable()
         }
     }
@@ -150,7 +223,7 @@ struct WorthDoingRow: View {
             isUpdate
                 ? String(localized: "Update the Usual Bot plugin?") : String(localized: "Install the Usual Bot plugin?")
         case .hermesUpdate: String(localized: "Update Hermes on \(name)?")
-        case .thisMacOnly: ""
+        case .thisMacOnly, .configProblems, .pluginUpdates: ""
         }
     }
 
@@ -166,7 +239,7 @@ struct WorthDoingRow: View {
             } else {
                 Text("Bots stop answering for a minute while Hermes restarts.")
             }
-        case .thisMacOnly: Text(verbatim: "")
+        case .thisMacOnly, .configProblems, .pluginUpdates: Text(verbatim: "")
         }
     }
 
@@ -176,7 +249,7 @@ struct WorthDoingRow: View {
         case .hermesUpdate:
             checkup.dismissUpdateProgress()
             checkup.startUpdate()
-        case .thisMacOnly: break
+        case .thisMacOnly, .configProblems, .pluginUpdates: break
         }
     }
 
