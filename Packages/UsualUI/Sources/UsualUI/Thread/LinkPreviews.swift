@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 /// Cards for the web pages a reply links to, under it: each page's title, site and icon, which
 /// the device fetches itself with LinkPresentation. Settings › General can turn them off
 /// (`AppPreferences.linkPreviewsKey`); decisions.md › Rich replies says why they're on.
+/// A GitHub pull request or Linear issue gets a chip with its state instead (`TrackedLinkChip`),
+/// even with cards off, since the Bot's own Hermes looks it up.
 struct LinkPreviewRow: View {
     let text: String
     /// Pages the reply's Sources already show.
@@ -14,19 +16,56 @@ struct LinkPreviewRow: View {
 
     /// More would bury the reply under its links.
     static let limit = 3
+    static let chipLimit = 6
 
     var body: some View {
-        let links = showsPreviews ? Self.links(in: text, excluding: Set(excluding.map(\.url))) : []
-        if !links.isEmpty {
+        let found = Self.found(in: text, excluding: Set(excluding.map(\.url)))
+        let pages = showsPreviews ? found.pages : []
+        if !pages.isEmpty || !found.tracked.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(links, id: \.self) { LinkPreviewCard(url: $0) }
+                if !found.tracked.isEmpty {
+                    ChipFlow(spacing: 6) {
+                        ForEach(found.tracked, id: \.link) { item in
+                            TrackedLinkChip(url: item.url, link: item.link, fallsBackToCard: showsPreviews)
+                        }
+                    }
+                }
+                ForEach(pages, id: \.self) { LinkPreviewCard(url: $0) }
             }
         }
     }
 
+    /// A reply's pull requests and issues, each once, and the other pages it links to.
+    @MainActor static func found(in markdown: String, excluding: Set<String> = []) -> Found {
+        var found = Found()
+        var seen: Set<TrackedLink> = []
+        for url in links(in: markdown, excluding: excluding, limit: limit + chipLimit) {
+            if let link = TrackedLink(url: url) {
+                if found.tracked.count < chipLimit, seen.insert(link).inserted {
+                    found.tracked.append(Tracked(url: url, link: link))
+                }
+            } else if found.pages.count < limit {
+                found.pages.append(url)
+            }
+        }
+        return found
+    }
+
+    struct Found {
+        var tracked: [Tracked] = []
+        var pages: [URL] = []
+    }
+
+    struct Tracked: Equatable {
+        let url: URL
+        let link: TrackedLink
+    }
+
     /// The http(s) pages a reply links to, in order, each once and at most `limit`: links in its
     /// words and tables, not images or code.
-    @MainActor static func links(in markdown: String, excluding: Set<String> = []) -> [URL] {
+    @MainActor static func links(in markdown: String, excluding: Set<String> = [], limit: Int = LinkPreviewRow.limit)
+        -> [URL]
+    {
         var seen = excluding
         var links: [URL] = []
         func take(_ text: AttributedString) {
@@ -53,7 +92,7 @@ struct LinkPreviewRow: View {
 
 /// One page: shown at once with its address, and its title and icon once they've loaded.
 /// Offline, or where the page won't say, the address stays.
-private struct LinkPreviewCard: View {
+struct LinkPreviewCard: View {
     let url: URL
     @Environment(\.media) private var media
     @Environment(\.gatewayOnline) private var isOnline

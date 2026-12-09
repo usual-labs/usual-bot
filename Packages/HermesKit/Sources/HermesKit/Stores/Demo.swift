@@ -56,6 +56,7 @@
             model.messaging = .demo(defaults: model.defaults)
             model.media.demoMakers = DemoMedia.makers.merging(DemoSending.makers) { $1 }
             model.media.isDemo = true
+            model.trackedLinks.isDemo = true
             model.rankDemoShareTargets(now: now)
             model.publishShareTargets()
             model.lookForSharedItems()
@@ -907,6 +908,9 @@
                     text: """
                         Started: the nightly job is in `jobs/index-docs.ts`, and the fallback has a test. The \
                         search index migration needs a database migration on staging, which I've asked for.
+
+                        The fallback went in with \(DemoTrackedLinks.pullRequest), and ranking exact titles first \
+                        is \(DemoTrackedLinks.issue).
                         """),
                 // A card a plugin posted, as Hermes stores it: the line is for the model, the words for people.
                 HistoryMessage(

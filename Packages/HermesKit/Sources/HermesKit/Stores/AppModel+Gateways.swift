@@ -196,6 +196,7 @@ extension AppModel {
         lastPauseSettle = nil
         media.clear()
         pictures.clear()
+        trackedLinks.clear()
         if forgetting {
             sections.clear()
             snoozes.clear()

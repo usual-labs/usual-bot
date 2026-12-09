@@ -498,7 +498,9 @@ struct ItemView: View, Equatable {
                                 .environment(
                                     \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
                         }
+                        // A pull request's state is asked of the Bot that wrote it.
                         LinkPreviewRow(text: text)
+                            .environment(\.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
                     }
                 }
             }

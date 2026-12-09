@@ -22,6 +22,7 @@ extension View {
     /// link's state.
     func modelEnvironment(_ model: AppModel) -> some View {
         environment(\.media, model.media)
+            .environment(\.trackedLinks, model.trackedLinks)
             .environment(\.botPictures, model.pictures)
             .environment(\.voiceLive, model.voiceLive)
             .environment(\.transcriber, model.transcriber)

@@ -396,6 +396,16 @@ read at Hermes `2bd378ed1b`.
   thing (the device's address) for the same reason (the Bot put the address there), and a card
   with a title is what people expect from a link. Settings › General turns them off. The demo
   fetches nothing: its cards use made-up titles.
+- **Pull requests and issues get a state chip from the Bot's own Hermes** (`TrackedLinkChip`,
+  `TrackedLinkStore`). Hermes 1.0's `GET /api/git/github-pr` and `/api/linear/issue` answer with the
+  profile's `GH_TOKEN`/`gh` login or `LINEAR_API_KEY`, so the app holds no tokens; `profile` is the
+  chat's Bot, or in a room the member that wrote the reply. The chip replaces that link's page card
+  and shows even with link previews off (nothing leaves for a third party). Asked only once the chip
+  is in sight, never in the background; answers kept 5 minutes per gateway and Bot, a failure
+  2 minutes. A failure shows the link as other links (card or nothing). The route's 404 says
+  "Not Found" (FastAPI's own) where a missing pull request says why, so `isMissingRoute` tells them
+  apart; that, or a page where JSON was expected, stops asking that gateway until sign-out. The
+  chips sit under the reply, not inline: inline would mean rebuilding the Mac's text view per answer.
 - **Dates, places, phone numbers and file paths act on a tap or click** (`DetectedText`), in
   replies and your own messages, chats and rooms, the ⌥Space panel too. Found once per message
   and text, off the main actor (the data detector is slow next to drawing a row), and not while a
@@ -2601,3 +2611,8 @@ read at Hermes `2bd378ed1b`.
   real password manager, a client on a remote address, and the authority path. Sign-in, secret cards
   and the background bar were run against a real gateway on the Mac and in the iPhone Simulator,
   and sudo and adding a login on the Mac. Scrolling away from a chat's end was tried only on the Mac.
+- Pull-request and issue chips were written from the Hermes 1.0 source (`hermes_cli/web_routers/git.py`,
+  `linear.py`, `github_pr_preview.py`, `linear_issue_preview.py`) without building or running
+  anything; `TrackedLinkTests` were written but not run. Unchecked: a real gateway's answers and
+  404 bodies, that a 0.23 gateway's 404 for the routes is recognised, the chip's context menu
+  winning over the message's touch-and-hold on iPhone, and `onInSight` in the ⌥Space panel.

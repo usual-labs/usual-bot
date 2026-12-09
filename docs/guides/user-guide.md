@@ -377,6 +377,11 @@ sending also puts the keyboard away; tap the message box to write again.
 - **Link previews.** Links in a reply get a card with the page's title and icon, which your device
   fetches from the site itself (so the site sees your address, as it does for a reply's web images).
   Turn them off in Settings › General with **Show link previews**.
+- **Pull requests and issues.** A GitHub pull request or Linear issue a reply links to gets a chip
+  with its state, such as **PR #128 Merged** or **ENG-42 In Progress**. Hold the pointer over it on
+  the Mac, or touch and hold it on iPhone, to see its title. Hermes 1.0 looks it up with the Bot's
+  own GitHub or Linear access, so the app needs no sign-in. In a room it's the Bot that wrote the
+  reply. Without Hermes 1.0, or when the Bot can't see it, the link shows as other links do.
 - **Pictures.** Click or tap a picture in a chat or room, yours or a Bot's, to see it full size,
   with every other picture in that chat or room before and after it, oldest first. On the Mac it
   opens over the window: **←** and **→** move, **Esc** closes, and pinch, a double-click or
