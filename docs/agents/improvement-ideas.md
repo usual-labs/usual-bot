@@ -2,6 +2,10 @@
 
 ## Planned/aspirational
 
+- **Remove an optional vault field.** `vault.update` drops `otp_secret`, `address_line2` and the like
+  when sent empty; the edit form leaves empty fields out, so a "Remove authenticator key" switch
+  would be the way in.
+
 - **Notifications that open at the message.** The push plugin could seal the message's row into
   each notification; the app's link jump (`MessageRequest`, `AppModel.locate`) would then show it.
 - **Tell the push plugin about every chat on screen** (known-issues.md › Mac), if its presence

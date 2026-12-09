@@ -6,10 +6,12 @@ import SwiftUI
 struct VaultSecureField: View {
     let title: LocalizedStringKey
     @Binding var text: String
+    /// Shown in the empty field in place of the title, which VoiceOver still reads.
+    var prompt: LocalizedStringKey? = nil
     var isCode = false
 
     var body: some View {
-        SecureField(title, text: $text, prompt: Text(title))
+        SecureField(title, text: $text, prompt: Text(prompt ?? title))
             .autocorrectionDisabled()
             .privacySensitive()
             #if os(iOS)

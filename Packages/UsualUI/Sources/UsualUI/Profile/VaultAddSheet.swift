@@ -1,8 +1,9 @@
 import HermesKit
 import SwiftUI
 
-/// Adds a login, card or address to the agent's vault. What's typed lives only in this sheet, and
-/// goes when it's saved or closed.
+/// Adds a login, card or address to the agent's vault, or changes a saved one. What's typed lives
+/// only in this sheet, and goes when it's saved or closed. Editing starts from what the list shows,
+/// never a stored secret: a secret field left empty keeps the saved value.
 struct VaultAddSheet: View {
     /// Everything the form holds, cleared in one go.
     private struct Typed {
@@ -26,6 +27,8 @@ struct VaultAddSheet: View {
     }
 
     let list: VaultList
+    /// The saved item being changed, or nil for a new one.
+    private let item: VaultItem?
 
     @Environment(\.dismiss) private var dismiss
     @State private var kind: VaultDraft.Kind
@@ -35,25 +38,41 @@ struct VaultAddSheet: View {
 
     init(list: VaultList, kind: VaultDraft.Kind) {
         self.list = list
+        item = nil
         _kind = State(initialValue: kind)
+    }
+
+    /// Edits `item`, which `VaultItem.isEditable` allows.
+    init(list: VaultList, editing item: VaultItem) {
+        self.list = list
+        self.item = item
+        _kind = State(initialValue: VaultDraft.Kind(rawValue: item.kind) ?? .login)
+        var form = Typed()
+        form.label = item.label
+        form.origin = item.origin ?? ""
+        form.identifierType = item.identifierType.flatMap(VaultDraft.IdentifierType.init(rawValue:)) ?? .email
+        form.identifier = item.identifier ?? ""
+        _form = State(initialValue: form)
     }
 
     var body: some View {
         SheetForm(
-            title: Text("New Item"), cancel: cancel,
-            action: SheetAction(title: "Add", isEnabled: canSave, perform: save),
-            busy: isSaving ? "Adding…" : nil
+            title: item == nil ? Text("New Item") : Text("Edit Item"), cancel: cancel,
+            action: SheetAction(title: item == nil ? "Add" : "Save", isEnabled: canSave, perform: save),
+            busy: busy
         ) {
             Form {
                 Section {
-                    Picker("Kind", selection: $kind) {
-                        Text("Login").tag(VaultDraft.Kind.login)
-                        Text("Card").tag(VaultDraft.Kind.payment)
-                        Text("Address").tag(VaultDraft.Kind.address)
+                    if item == nil {
+                        Picker("Kind", selection: $kind) {
+                            Text("Login").tag(VaultDraft.Kind.login)
+                            Text("Card").tag(VaultDraft.Kind.payment)
+                            Text("Address").tag(VaultDraft.Kind.address)
+                        }
+                        .clickable()
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
                     }
-                    .clickable()
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
                     VaultTextField(title: "Name", text: $form.label)
                 }
                 Section {
@@ -62,8 +81,12 @@ struct VaultAddSheet: View {
                     case .payment: card
                     case .address: address
                     }
+                } footer: {
+                    if item != nil && kind != .login {
+                        Text("Leave a field empty to keep what's saved.")
+                    }
                 }
-                if list.isUnencrypted {
+                if list.isUnencrypted && sendsSecret {
                     Section { UnencryptedConsent(isAllowed: $allowsUnencrypted) }
                 }
                 if let problem = list.problem {
@@ -94,8 +117,15 @@ struct VaultAddSheet: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         VaultTextField(title: "Email, phone or username", text: $form.identifier, isLiteral: true)
-        VaultSecureField(title: "Password", text: $form.password)
-        VaultSecureField(title: "Authenticator key (optional)", text: $form.authenticatorKey)
+        if item == nil {
+            VaultSecureField(title: "Password", text: $form.password)
+            VaultSecureField(title: "Authenticator key (optional)", text: $form.authenticatorKey)
+        } else {
+            VaultSecureField(title: "Password", text: $form.password, prompt: "Password (leave empty to keep it)")
+            VaultSecureField(
+                title: "Authenticator key", text: $form.authenticatorKey,
+                prompt: keyPrompt)
+        }
     }
 
     @ViewBuilder private var card: some View {
@@ -135,16 +165,43 @@ struct VaultAddSheet: View {
         }
     }
 
+    private var busy: LocalizedStringKey? {
+        guard isSaving else { return nil }
+        return item == nil ? "Adding…" : "Saving…"
+    }
+
+    private var keyPrompt: LocalizedStringKey {
+        item?.hasOtp == true ? "Authenticator key (leave empty to keep it)" : "Authenticator key (optional)"
+    }
+
+    /// What Save sends to `vault.update`: only what changed.
+    private var edit: VaultEdit? {
+        item.map { VaultEdit(item: $0, draft: draft) }
+    }
+
+    /// A new item always carries a secret; an edit only once one is typed.
+    private var sendsSecret: Bool {
+        edit?.carriesSecret ?? true
+    }
+
     private var canSave: Bool {
-        draft.isComplete && !isSaving && (!list.isUnencrypted || allowsUnencrypted)
+        (edit?.isComplete ?? draft.isComplete) && !isSaving
+            && (!list.isUnencrypted || !sendsSecret || allowsUnencrypted)
     }
 
     private func save() {
         guard canSave else { return }
         isSaving = true
+        let edit = self.edit
         Task {
             // A failure keeps the form to fix and try again, unless you cancel.
-            if await list.add(draft, allowingUnencrypted: allowsUnencrypted) {
+            let saved =
+                if let edit {
+                    await list.update(edit, allowingUnencrypted: allowsUnencrypted)
+                } else {
+                    await list.add(draft, allowingUnencrypted: allowsUnencrypted)
+                }
+            if saved {
                 form = Typed()
                 dismiss()
             }

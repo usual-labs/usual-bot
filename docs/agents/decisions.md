@@ -1507,6 +1507,13 @@ read at Hermes `2bd378ed1b`.
 - **Every call names `profile`.** Otherwise `_profile_scoped` uses the launch or ticket profile, so
   a call would reach the wrong Bot's vault.
 - `VaultItem` has no field for a secret: `vault.list` is metadata, and it stays that way here.
+- **Edit is found by calling `vault.update` with an empty id.** Hermes 1.0 answers 5095 "id is
+  required" before it opens the vault; 0.23 answers -32601. Nothing in `vault.list` or a capability
+  flag says which. The probe repeats on each visit until it works, so updating Hermes brings Edit.
+  Read in 1.0 source (`methods_vault.py`, `vault_store.update_item`), not yet seen on a real 1.0.
+- **An edit sends only what changed.** A secret field left empty is left out, so Hermes keeps it;
+  the app can't tell an untouched secret from a cleared one, so it never sends an empty value, and
+  can't remove an optional field (an authenticator key, address line 2). Kind is fixed.
 
 ## Apps (MCP servers)
 

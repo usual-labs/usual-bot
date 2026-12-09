@@ -703,10 +703,11 @@ network could read what you send, so the card warns you and the button says **Se
 
 Bots can sign in to sites for you without seeing your passwords. Open a Bot's profile and pick
 **Vault** to see what's saved for it (labels, usernames and sites, never the secrets), add a
-login, card or address, remove one, or switch on, unlock or lock a password manager on the gateway.
-In a chat, cards ask for a master password, a login to save or a one-time code, and you can skip any
-of them. On that same kind of plain `http` gateway, nothing secret goes out until you tick **Send it
-anyway** for that send.
+login, card or address, change or remove one, or switch on, unlock or lock a password manager on the
+gateway. Changing one needs Hermes 1.0, and never shows a saved password, card or address: leave a
+field empty to keep what's saved. In a chat, cards ask for a master password, a login to save or a
+one-time code, and you can skip any of them. On that same kind of plain `http` gateway, nothing
+secret goes out until you tick **Send it anyway** for that send.
 
 <p align="center">
   <img src="../screenshots/iphone-vault.png" width="240" alt="A Bot's Vault tab on iPhone, with saved logins, a card, an address and password managers">

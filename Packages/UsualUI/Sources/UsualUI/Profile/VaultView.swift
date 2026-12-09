@@ -15,6 +15,7 @@ struct VaultView: View {
     @State private var filter: Filter = .all
     @State private var unlocking: VaultSource?
     @State private var removing: VaultItem?
+    @State private var editing: VaultItem?
 
     var body: some View {
         ProfileForm(top: top) {
@@ -28,8 +29,12 @@ struct VaultView: View {
                 if !list.managers.isEmpty { managers }
             }
         }
-        .task(id: "\(list.profile) \(isOnline)") { await list.refresh() }
+        .task(id: "\(list.profile) \(isOnline)") {
+            await list.refresh()
+            await list.checkEditing()
+        }
         .sheet(item: $adding) { VaultAddSheet(list: list, kind: $0) }
+        .sheet(item: $editing) { VaultAddSheet(list: list, editing: $0) }
         .sheet(item: $unlocking) { VaultUnlockSheet(list: list, source: $0) }
         .confirmationDialog(
             "Remove “\(removing?.label ?? "")”?",
@@ -55,16 +60,25 @@ struct VaultView: View {
                 Text(filter.emptyText).foregroundStyle(.secondary)
             }
             ForEach(shown) { item in
-                VaultItemRow(item: item, managers: list.sources) { removing = item }
+                VaultItemRow(
+                    item: item, managers: list.sources,
+                    edit: canEdit(item) ? { editing = item } : nil, remove: { removing = item })
             }
             if let problem = list.problem {
                 Text(problem).foregroundStyle(Theme.danger)
+            } else if list.editing == .needsUpdate && list.items.contains(where: \.isEditable) {
+                Text(VaultList.editingNeedsUpdate).foregroundStyle(.secondary)
             }
         } header: {
             ProfileSectionHeader("Saved") { newItemMenu }
         } footer: {
             if list.managers.isEmpty { footnote }
         }
+    }
+
+    /// Only once Hermes has shown it has `vault.update`, and not while offline.
+    private func canEdit(_ item: VaultItem) -> Bool {
+        item.isEditable && list.editing == .available && isOnline
     }
 
     private var newItemMenu: some View {
@@ -135,6 +149,8 @@ extension VaultDraft.Kind: @retroactive Identifiable {
 private struct VaultItemRow: View {
     let item: VaultItem
     let managers: [VaultSource]
+    /// Nil where Hermes can't edit it.
+    let edit: (() -> Void)?
     let remove: () -> Void
 
     var body: some View {
@@ -154,6 +170,13 @@ private struct VaultItemRow: View {
                 }
             }
             Spacer(minLength: 8)
+            if let edit {
+                Button("Edit \(item.label)", systemImage: "pencil", action: edit)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.clickable(.borderless))
+                    .foregroundStyle(.secondary)
+                    .help("Edit \(item.label)")
+            }
             if item.isRemovable {
                 Button("Remove \(item.label)", systemImage: "trash", role: .destructive, action: remove)
                     .labelStyle(.iconOnly)
