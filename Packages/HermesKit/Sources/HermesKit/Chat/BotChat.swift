@@ -106,16 +106,23 @@ enum BotChat {
     /// reconnect (`session.events.since`, then `session.resume` with `omit_messages`): the replay
     /// marks the connection's place, and the resume sends what came after it ahead of its reply.
     /// `nil` when the gateway no longer has everything since `point`, after a restart, or a chat
-    /// left far behind, and the chat has to load in full.
+    /// left far behind, and the chat has to load in full. On Hermes 1.0 the link's `client.hello`
+    /// may have read the replay already (`JSONRPCChannel.hello`), and set the same place.
     static func catchUp(profile: String, from point: RejoinPoint, on channel: JSONRPCChannel) async throws
         -> (opened: Opened, missed: [GatewayEvent])?
     {
-        let replay = try await channel.call(
-            "session.events.since",
-            params: [
-                "profile": .string(profile), "session_id": .string(point.sessionID),
-                "replay_epoch": .string(point.epoch), "last_sequence": .number(Double(point.sequence)),
-            ])
+        let replay: JSONValue
+        switch await channel.takeHelloWindow(point) {
+        case .gone?: return nil
+        case .events(let window)?: replay = window
+        case nil:
+            replay = try await channel.call(
+                "session.events.since",
+                params: [
+                    "profile": .string(profile), "session_id": .string(point.sessionID),
+                    "replay_epoch": .string(point.epoch), "last_sequence": .number(Double(point.sequence)),
+                ])
+        }
         guard replay["snapshot_required"]?.boolValue != true, replay["truncated"]?.boolValue != true,
             (replay["replay_epoch"] ?? replay["epoch"])?.stringValue == point.epoch
         else { return nil }

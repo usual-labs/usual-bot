@@ -598,7 +598,7 @@ public final class AppModel {
         var droppedAt: ContinuousClock.Instant?
         while !Task.isCancelled {
             do {
-                let (channel, ready) = try await connector.connect(attempt: attempt)
+                let (channel, ready) = try await connector.connect(attempt: attempt, cursors: replayCursors)
                 Trace.event(
                     "link.online",
                     Trace.fields(
@@ -991,11 +991,7 @@ public final class AppModel {
             return
         }
         if event.type == "sessions.changed" {
-            // Says only that some conversation changed, perhaps a read elsewhere.
-            readSync.somethingChanged()
-            readRosterSoon()
-            // A result filed, or read on another device.
-            refreshInboxSoon()
+            sessionsChanged(event.payload)
             return
         }
         if event.type.hasPrefix("display.") {

@@ -49,6 +49,21 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   before the resume returns, or its `last_sequence` would mark them seen. Anything other than the
   same epoch, the same session and no `snapshot_required` loads in full (decisions.md › A bad
   network). Verified from v0.23.0 source only.
+- **On Hermes 1.0 the link's first call is `client.hello`** when `gateway.ready` says
+  `resumed_handshake`. It carries the capabilities and, for each chat that will catch up, its
+  session, epoch, last `seq` and profile (at most 256). Each chat's window in the answer is that
+  session's `session.events.since` answer, read by the same handler, so it also sets the replay
+  cursor the resume writes from, and the order above holds. The channel keeps each window until
+  its chat catches up, and uses it only while the chat stands where the hello said; otherwise, and
+  for a refusal other than `not_found`, the chat asks for itself as before. `not_found` loads in
+  full. The answer's `open_requests` aren't handed on: the resume after it lists the same requests.
+  Any error falls back to `client.capabilities` on the same socket, as Hermes's own client does
+  (`apps/shared/src/json-rpc-channel.ts`). Only the ready frame decides: `gateway.capabilities`
+  says it too, but can't be asked before the first frame.
+- **`sessions.changed` names what changed from Hermes 1.0** (`changes`: profile name, changed and
+  deleted session IDs, `tree_changed`). A Bot Chat named reads its read time and the roster;
+  another chat of a Bot (a routine's) only the Inbox; chats made or deleted, or a Bot the app
+  doesn't know, all three. `{}` (before 1.0) and `full_refresh` read everything, as before.
 - **Images ride with the message.** `image.attach_bytes` only stages a file; the paths go as
   `prompt.submit`'s `attachments`. Taking one back is local. A queued message names its own
   `attachments` (empty for none), uploaded while the reply ran, so it never takes images staged for
@@ -181,6 +196,10 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   `room.assignment`, `room.routed` and `room.continued` events and a real pause, which need a model.
   None of it in the app against a gateway.
 - `clarify.settled` gives no reason, so a question that timed out shows no notice.
+- `client.hello` and the named `sessions.changed`: read from the v1.0.0 source
+  (`gateway/session_hello.py`, `tui_gateway/change_watcher.py`, `change_notice_log.py`) and run
+  against fakes only. That the IDs `sessions.changed` names are the Bot Chat's stored ID, as the
+  roster gives it, is read, not seen.
 - Hidden turns (widgets) against fakes and the demo only: a hidden `prompt.submit` on either
   dialect, queued behind a reply, a hidden row in `pending` and `display_messages`, and the push
   plugin's hook seeing `display_kind` in `conversation_history` are read from Hermes `2bd378ed1b`.

@@ -420,6 +420,12 @@ public final class ChatThread {
         return BotChat.RejoinPoint(sessionID: lastSessionID, epoch: seqEpoch, sequence: lastSeq)
     }
 
+    /// Where this chat will catch up from when it opens on the next link, for `client.hello`.
+    var replayCursor: ReplayCursor? {
+        guard phase == .ready, let rejoinPoint else { return nil }
+        return ReplayCursor(profile: contactID, point: rejoinPoint)
+    }
+
     /// A slow gateway or a lost link isn't a reason to take the chat away: the one on screen
     /// stays, and one still loading keeps loading. Both try again, sooner the first times. Other
     /// errors, such as a Bot deleted or a sign-in gone, show with Try Again.

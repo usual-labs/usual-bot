@@ -7,8 +7,8 @@ import os
 /// stays this app's own.
 ///
 /// Reading a chat here stamps the gateway's time on it, once per new reply; Mark as Unread sets it
-/// to 0. The gateway sends `sessions.changed` when any conversation changes, without saying which,
-/// so this device then looks again: first the small `mutation-snapshot`, then the chat's whole
+/// to 0. The gateway sends `sessions.changed` when any conversation changes, naming which from
+/// Hermes 1.0, so this device then looks again: first the small `mutation-snapshot`, then the chat's whole
 /// record (system prompt included, about 90 KB) only when the revision moved, as every write moves it.
 /// Chats unread here are looked at on every change; the rest, which only Mark as Unread elsewhere
 /// can change, at most every `sweepInterval`. Rooms have no read time in Hermes, so they stay per
@@ -53,11 +53,12 @@ final class ReadSync {
 
     // MARK: - Reading elsewhere
 
-    /// A new link, or `sessions.changed`: any chat may have been read elsewhere meanwhile.
-    func somethingChanged() {
+    /// A new link, or `sessions.changed`: any chat may have been read elsewhere meanwhile, or only
+    /// those in `only` when Hermes names them.
+    func somethingChanged(in only: Set<Contact.ID>? = nil) {
         changedAt = .now
-        Trace.event("read.changed")
-        stale.formUnion(chats().map(\.thread.contactID))
+        Trace.event("read.changed", only.map { "chats=\($0.count)" } ?? "")
+        stale.formUnion(chats().map(\.thread.contactID).filter { only?.contains($0) ?? true })
         look()
     }
 

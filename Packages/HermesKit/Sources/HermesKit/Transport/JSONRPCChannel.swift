@@ -34,6 +34,8 @@ public struct GatewayReady: Sendable, Equatable {
     /// Whether the gateway keeps `client.activity` reports on this connection (Hermes 0.23.5 and
     /// later, `client.capabilities`).
     public var reportsActivity = false
+    /// The connection takes `client.hello` as its first frame (Hermes 1.0, `resumed_handshake`).
+    public var resumedHandshake = false
 }
 
 /// JSON-RPC 2.0 over one WebSocket: numbered requests with replies, a stream of events, the
@@ -88,6 +90,8 @@ public actor JSONRPCChannel {
     /// Each call still waiting, timed for `Trace`.
     private var timings: [Int: (method: String, span: Span)] = [:]
     private let openedAt = ContinuousClock.now
+    /// Each chat's replay window from `client.hello`, kept until the chat catches up.
+    var helloWindows: [String: HelloWindow] = [:]
 
     private static let log = Logger(subsystem: "UsualBot", category: "gateway")
 
@@ -341,7 +345,9 @@ public actor JSONRPCChannel {
         if type == "gateway.ready" {
             dialect = payload["session_authority"]?.boolValue == true ? .canonical : .legacy
             Self.log.info("Gateway ready, \(self.dialect.rawValue, privacy: .public) protocol")
-            resolveReady(.success(GatewayReady(dialect: dialect, replayEpoch: payload["replay_epoch"])))
+            var ready = GatewayReady(dialect: dialect, replayEpoch: payload["replay_epoch"])
+            ready.resumedHandshake = payload["resumed_handshake"]?.boolValue == true
+            resolveReady(.success(ready))
             return
         }
         if dialect == .canonical {
