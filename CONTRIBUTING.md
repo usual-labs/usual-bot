@@ -3,11 +3,12 @@
 Thanks for helping. Bugs, polish, accessibility, translations and Hermes protocol support are all
 welcome, and so are good bug reports.
 
-Usual Bot aims to stay small: a messenger for your Hermes agents, not a second Hermes app.
-Agent configuration, skill setup and gateway administration belong in the official app, so changes that add
-them here are unlikely to be merged. The exceptions are a Bot's routines and MCP servers, and
-making, renaming and deleting Bots. If you're unsure whether an idea fits, open a feature request
-first and we'll talk it through before you write code.
+Usual Bot aims to be easy to start: a messenger for your Hermes Bots that also gets Hermes
+working. It has screens for the setup most people need (connecting, models and keys, messaging
+apps, its plugin, updates, routines, MCP servers and Bots) and asks the main Bot to do the rest in
+its chat, so a change that adds a screen for another Hermes setting is unlikely to be merged. If
+you're unsure whether an idea fits, open a feature request first and we'll talk it through before
+you write code.
 
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 

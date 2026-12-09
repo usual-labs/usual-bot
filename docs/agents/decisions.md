@@ -12,10 +12,11 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
 - **The app needs iOS 26 and macOS 26,** so it can use the system's own controls and Liquid Glass
   everywhere without a second look for older systems. It also removes a launch failure on iOS 18:
   the iOS 26 SDK links WebKit's Swift library, which iOS 18 doesn't have.
-- Usual Bot is a messenger for Hermes agents. Agent configuration, provider keys, skill setup and
-  gateway administration stay in the official app, except what the developer chose to bring in: an
-  agent's routines, its MCP servers (the Apps tab), and making, renaming and deleting Bots.
-  Device-local preferences belong in Usual Bot.
+- **Screens for the setup most people need, a message for the rest.** Connecting, models and
+  keys, messaging apps, the plugin, updates, routines, MCP servers and making, renaming and
+  deleting Bots have screens. Everything else goes to the main Bot as a message you read before it
+  goes (Ask Hermes), so the app doesn't grow a screen for every Hermes setting. Device-local
+  preferences belong in Usual Bot.
 - **User-facing text calls them Bots,** never agents, to match New, Rename and Delete Bot, Hermes's
   own Bot Mode and Bot Chat, and the Grok-style naming of Create. "Agent" stays in code, logs,
   developer docs, Hermes's product name (Hermes Agent) and text sent to the model.
@@ -1330,9 +1331,8 @@ read at Hermes `2bd378ed1b`.
   saved as one string by an older `config set` is still honoured by Hermes, which parses it as
   YAML (`_read_permanent_allowlist`); the app doesn't, so it says the rules are in an older form,
   points to `config.yaml`, and never writes over it. The GET returns the whole config file, which
-  can hold more than the list; only `command_allowlist` is kept. This narrows "agent configuration
-  stays in the official app" for one action, taking an allow away, as the developer asked; adding
-  rules stays out. Not run against a real gateway: the route's auth on the Webapp, a managed config
+  can hold more than the list; only `command_allowlist` is kept. Only taking an allow away is here,
+  as the developer asked; adding rules stays out. Not run against a real gateway: the route's auth on the Webapp, a managed config
   (409) and whether `save_config` keeps the file's comments are unverified.
 - **Answered approvals fold into one line per turn** (`TranscriptItem.Content.approvals`, built by
   `addAnswered`), not a notice each: a new answer joins the approvals line since the turn began,
@@ -1350,8 +1350,8 @@ read at Hermes `2bd378ed1b`.
 
 ## Routines
 
-- **Usual Bot creates and edits routines,** a decision that narrows "gateway administration" in
-  Scope: a routine is something you ask an agent for, so it belongs in the messenger. The name,
+- **Usual Bot creates and edits routines:** a routine is something you ask an agent for, so it
+  belongs in the messenger. The name,
   prompt, schedule and delivery are editable, and three options: Stop after N runs (`repeat`),
   continuity (`self` in `context_from`) and the missed-run policy (`catch_up`). Scripts, skills,
   models, thinking and other fields stay in Hermes.
@@ -1661,8 +1661,7 @@ read at Hermes `2bd378ed1b`.
   sections went from most replies to none, and bullets nearly so; a cost breakdown can still come
   as a table. Not yet seen on a real gateway, or with other models.
 - **The app installs our plugin, and only ours, with Hermes's installer.** The developer chose
-  one-tap install (November 2026) as the exception to "gateway administration stays in the
-  official app". `plugins.manage install` takes `usual-labs/usual-bot#Integrations/usual-bot` per
+  one-tap install (November 2026). `plugins.manage install` takes `usual-labs/usual-bot#Integrations/usual-bot` per
   profile, from the default branch: its `ref` has to be a full commit, which a build doesn't know.
   Hermes scans what it installs: `install.sh` inside the plugin's folder made the verdict
   "dangerous" (its `rm -rf "$home/plugins/…"`), which `force` can't override, so the installer
@@ -1716,7 +1715,7 @@ read at Hermes `2bd378ed1b`.
   leaves it out, keeping Expand Sidebar and Settings. It reads the plugin's status (push from
   `PushSettings.phase`, per Bot from `BotBrowser.hasPlugin`; 404 means no plugin) and
   `display.status` per Bot. It installs and updates our own plugin and nothing else (see "One
-  plugin"); it never sets `browser.use_real_profile`, as gateway administration stays in Hermes.
+  plugin"); it never sets `browser.use_real_profile` itself; a Bot does, when you ask it.
   The copied `hermes … config set browser.use_real_profile true` hasn't been run against a gateway,
   and the headless requirement has no command here. **Ask a Bot** (the developer's pick
   over an app-side shell, SSH or a setup route in our plugin) fills the chosen Bot's box with the
