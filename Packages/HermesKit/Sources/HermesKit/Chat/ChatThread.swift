@@ -115,6 +115,13 @@ public final class ChatThread {
     @ObservationIgnored var isSendingOutbox = false
     /// A reply was stopped while messages waited: they don't go until you send something.
     var outboxPaused = false
+    /// The gateway holds its own queue on Stop (`hold_queue`; Hermes 1.0): its lists of what
+    /// waits carry `queue_held` (`ChatThread+Queue.swift`).
+    var ownerHoldsQueue = false
+    /// What waits on the gateway is held there by your Stop, as its lists last said.
+    var gatewayHoldsQueue = false
+    /// Why Stop didn't reach the gateway, while the reply runs on. The chat offers Retry.
+    public internal(set) var stopFailure: String?
     /// Turns the gateway lost when it stopped partway through them, which hold up the queue
     /// until you let them go (`ChatThread+Failures.swift`).
     public internal(set) var lostTurns: [LostTurn] = []
@@ -773,6 +780,7 @@ public final class ChatThread {
         if event.type == "message.complete", event.payload["status"] != nil || event.payload["outcome"] != "cancelled" {
             widgetTurnRunning = false
             turnsEnded += 1
+            stopFailure = nil
         }
         if event.type == "message.start" { isCheckingGoal = false }
         if event.type == "message.complete" {
@@ -780,6 +788,7 @@ public final class ChatThread {
             goalReplyEnded(event.payload)
             // The turn may have left a process running, or one it watched may have ended.
             checkProcesses()
+            if event.payload["status"] == "interrupted" { helpersAfterStop() }
         }
         #if DEBUG
             if event.type == "message.complete" {
@@ -836,6 +845,12 @@ public final class ChatThread {
             return
         }
         if holdForLater(text) { return }
+        // Your Stop holds the queue: this lets it go, and goes after it. Commands run as usual.
+        if canSend, queueHeldByStop, !state.isRunning, !text.isEmpty, !text.hasPrefix("/"),
+            questionTheBoxAnswers == nil
+        {
+            return sendBehindHeld(text)
+        }
         #if DEBUG
             if canSend, runDemoGoalCommand(text) { return }
             if playsDemoReplies, canSend, !text.isEmpty, !state.isRunning {
@@ -933,8 +948,13 @@ public final class ChatThread {
         }
         messageSent?()
         // Still running once the files are up: they wait with the message. Ended meanwhile: they
-        // go now, as between turns.
+        // go now, as between turns, unless your Stop holds the queue: then they go after it.
         if queueing, canQueue {
+            enqueue(text, files: sent, originals: attachments)
+            return true
+        }
+        if queueHeldByStop {
+            gatewayHoldsQueue = false
             enqueue(text, files: sent, originals: attachments)
             return true
         }
@@ -1116,14 +1136,20 @@ public final class ChatThread {
     }
 
     /// Asks the agent to stop the running turn. The gateway confirms with an "interrupted" reply.
-    /// Queued messages are held first, so stopping doesn't start the next one. A goal isn't
-    /// stopped by this: Hermes judges what the reply got to and sends the Bot on (`stopGoal()`).
+    /// Queued messages are held, so stopping doesn't start the next one: by the gateway where it
+    /// can, otherwise taken back and held here. Helpers in the background and commands the Bot
+    /// left running carry on. A goal isn't stopped by this: Hermes judges what the reply got to
+    /// and sends the Bot on (`stopGoal()`).
     public func stop() {
         #if DEBUG
             // The demo's running reply has no gateway to interrupt it.
             if playsDemoReplies, state.isRunning, channel() == nil {
                 queue.removeAll(where: \.isFromWidget)
-                for index in queue.indices where queue[index].outbox == nil { queue[index].isHeld = true }
+                if ownerHoldsQueue {
+                    gatewayHoldsQueue = queue.contains { $0.outbox == nil }
+                } else {
+                    for index in queue.indices where queue[index].outbox == nil { queue[index].isHeld = true }
+                }
                 apply(
                     GatewayEvent(
                         type: "message.complete", sessionID: "sample", seq: nil, payload: ["status": "interrupted"]))
@@ -1131,15 +1157,24 @@ public final class ChatThread {
             }
         #endif
         guard state.isRunning, let sessionID, let channel = channel() else { return }
+        stopFailure = nil
         Task {
-            await holdQueue()
+            var params: [String: JSONValue] = ["session_id": .string(sessionID)]
+            if ownerHoldsQueue {
+                // The gateway keeps what's queued there, held, in the same step it stops the reply.
+                await dropQueuedWidgetPrompts()
+                params["hold_queue"] = true
+            } else {
+                await holdQueue()
+            }
             do {
-                _ = try await channel.call("session.interrupt", params: ["session_id": .string(sessionID)])
+                _ = try await channel.call("session.interrupt", params: .object(params))
                 if goal?.status == .active {
                     state.addNotice(String(localized: "The goal carries on after this reply. Stop Goal ends it."))
                 }
             } catch {
-                state.addNotice(AppModel.describe(error))
+                // Still running: the bar over the message box says so, with Retry.
+                if state.isRunning { stopFailure = AppModel.describe(error) }
             }
         }
     }

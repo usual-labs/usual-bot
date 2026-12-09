@@ -83,6 +83,15 @@ extension ChatThread {
     /// Whether any queued message is held on this device.
     public var holdsQueue: Bool { queue.contains(where: \.isHeld) }
 
+    /// Your Stop holds what waits on the gateway (Hermes 1.0). Resume sends it, and so does your
+    /// next message, which goes after it.
+    public var queueHeldByStop: Bool { gatewayHoldsQueue && queuedOnGateway.contains { !$0.isHeld } }
+
+    /// Whether `item` is one the gateway holds for your Stop.
+    public func isHeldByStop(_ item: QueuedMessage) -> Bool {
+        !item.isHeld && item.outbox == nil && queueHeldByStop
+    }
+
     var isDemo: Bool {
         #if DEBUG
             playsDemoReplies && channel() == nil
@@ -120,7 +129,8 @@ extension ChatThread {
     /// Whether Send Now can take `item` at the moment: files can't join a running reply, which
     /// takes only text.
     public func canSendNow(_ item: QueuedMessage) -> Bool {
-        canSend && !item.isFromWidget && (item.files.isEmpty || !state.isRunning)
+        // Sent on its own, it would go after the rest of what the gateway holds: Resume sends all.
+        canSend && !item.isFromWidget && (item.files.isEmpty || !state.isRunning) && !isHeldByStop(item)
     }
 
     /// Sends a queued message at once: into the running reply as a steer, or as the next message
@@ -151,9 +161,11 @@ extension ChatThread {
         Task { _ = await takeBack(item) }
     }
 
-    /// Queues the held messages again, in order. With nothing running the first starts at once.
+    /// Sends the held messages, in order: the gateway's with `prompt.resume_queue`, and the ones
+    /// held here queued again behind them. With nothing running the first starts at once.
     public func resumeQueue() {
         guard canSend else { return }
+        if queueHeldByStop { releaseGatewayHold() }
         let held = queue.filter(\.isHeld)
         for item in held {
             guard let index = queue.firstIndex(of: item) else { continue }
@@ -168,6 +180,44 @@ extension ChatThread {
         #endif
         // One at a time, so the gateway queues them in this order.
         Task { for item in held { await admit(item) } }
+    }
+
+    /// A message you send while the gateway holds the queue: it lets the held ones go, and they go
+    /// first, so it waits behind them in the queue instead of showing as sent.
+    func sendBehindHeld(_ text: String) {
+        messageSent?()
+        gatewayHoldsQueue = false
+        enqueue(QueuedMessage(id: UUID().uuidString, text: text))
+        #if DEBUG
+            if isDemo { startNextDemoQueued() }
+        #endif
+    }
+
+    /// Lets go of what the gateway holds for your Stop. Shown as sent at once; on a refusal the
+    /// gateway's lists still say it's held.
+    private func releaseGatewayHold() {
+        gatewayHoldsQueue = false
+        #if DEBUG
+            if isDemo { return startNextDemoQueued() }
+        #endif
+        guard let sessionID = liveSessionID, let channel = channel() else { return }
+        Task {
+            do {
+                _ = try await channel.call("prompt.resume_queue", params: ["session_id": .string(sessionID)])
+            } catch {
+                gatewayHoldsQueue = true
+                state.addNotice(
+                    String(localized: "Couldn't send the held messages: \(AppModel.describe(error))"))
+            }
+        }
+    }
+
+    /// Before a Stop the gateway holds: a widget's prompt isn't kept, since sent after you resume it
+    /// would answer a click from long before.
+    func dropQueuedWidgetPrompts() async {
+        for item in queue where item.isFromWidget && !item.isSending {
+            _ = await takeBack(item, quiet: true)
+        }
     }
 
     // MARK: - The gateway's queue
@@ -268,6 +318,11 @@ extension ChatThread {
     /// running turn's message.
     func adoptQueue(from info: JSONValue?, attaching: Bool = false) {
         guard case .array(let rows) = info?["pending"] else { return }
+        // Only a gateway that can hold its queue on Stop says whether it does.
+        if let held = info?["queue_held"]?.boolValue {
+            ownerHoldsQueue = true
+            gatewayHoldsQueue = held
+        }
         let running = info?["running"]?.boolValue ?? state.isRunning
         var waiting: [QueuedMessage] = []
         var lost: [LostTurn] = []

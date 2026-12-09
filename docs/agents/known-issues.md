@@ -308,6 +308,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   callback for the LAN address (`webapp_access.sign_in_address`). The setup code this Mac then shows
   an iPhone names the loopback address too, which the iPhone can't reach.
 
+- **A message still on its way to the queue when you Stop lets the hold go (Hermes 1.0).** The
+  gateway holds only rows queued at that moment, and a new `prompt.submit` after it releases the
+  hold, so the queued messages then run. Not seen; read in `gateway/session_queue_hold.py`.
+
 ## Calls
 
 - **Talking over a reply could steer it.** `ChatThread.stop()` is asynchronous and `send` steers a

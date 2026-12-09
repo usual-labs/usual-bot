@@ -430,10 +430,14 @@ sending also puts the keyboard away; tap the message box to write again.
   (steers the reply that's running) and **Remove**. Your gateway keeps the queue, so it goes out
   with the app closed or offline, and the official Hermes app shows the same one. An approval or a
   question holds the reply, and the queue behind it, until you answer.
-  **Stop** stops the reply and holds what's queued, so the next message doesn't start by itself:
-  held messages stay on this device, through a relaunch too, until you choose **Resume** (they go
-  in order again), send one now or remove it. A message your gateway couldn't take is held the
-  same way. Commands run when you send them. A message with files can't steer a reply, so while
+  **Stop** stops the reply and holds what's queued, so the next message doesn't start by itself.
+  On Hermes 1.0 Hermes holds them itself: they show under "Held after Stop" until you choose
+  **Resume** or send a new message, which lets them go first and waits behind them. You can still
+  edit or remove one. On older Hermes, held messages stay on this device, through a relaunch too,
+  until you choose **Resume** (they go in order again), send one now or remove it. A message your
+  gateway couldn't take is held the same way. Stop ends the reply only: helpers working in the
+  background and commands the Bot left running carry on, each with its own Stop. If Stop can't
+  reach Hermes, a line over the message box says so, with **Retry**. Commands run when you send them. A message with files can't steer a reply, so while
   one runs it can only be queued: its files upload, then wait with it. **Send Now** works for it
   once nothing runs, and **Edit** puts the files back in the box until you quit the app. The queue
   needs the gateway's Webapp; on the older dashboard there's no Queue button, a message steers, and

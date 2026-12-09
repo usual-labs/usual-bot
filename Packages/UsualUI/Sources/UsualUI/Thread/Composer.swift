@@ -117,6 +117,7 @@ struct Composer: View {
             bars.append(.sideQuestion(question.id, answered: question.answer != .waiting))
         }
         if !thread.queuedOnGateway.isEmpty { bars.append(.queue) }
+        if thread.stopFailure != nil { bars.append(.stopFailed) }
         if !thread.allowedInChat.isEmpty, !thread.hidesAllowedLine { bars.append(.allowed) }
         return ComposerBar.ordered(bars, onPhone: ComposerBar.onPhone)
     }
@@ -152,6 +153,8 @@ struct Composer: View {
             }
         case .queue:
             QueuedMessages(thread: thread)
+        case .stopFailed:
+            StopFailedBar(thread: thread)
         case .allowed:
             AllowedInChat(commands: thread.allowedInChat, hide: thread.hideAllowedInChat, open: showAllowed)
         }

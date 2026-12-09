@@ -8,11 +8,13 @@ struct ComposerBarTests {
         let bars: [ComposerBar] = [
             .allowed, .planLimit, .sideQuestion("a", answered: false), .goal, .queue, .backgroundTasks,
             .paused, .connection, .sideQuestion("b", answered: true), .branches, .processes, .computerAsk,
+            .stopFailed,
         ]
         #expect(
             ComposerBar.ordered(bars, onPhone: true) == [
-                .computerAsk, .sideQuestion("b", answered: true), .connection, .paused, .queue, .backgroundTasks,
-                .goal, .processes, .branches, .sideQuestion("a", answered: false), .planLimit, .allowed,
+                .computerAsk, .stopFailed, .sideQuestion("b", answered: true), .connection, .paused, .queue,
+                .backgroundTasks, .goal, .processes, .branches, .sideQuestion("a", answered: false), .planLimit,
+                .allowed,
             ])
     }
 
@@ -28,12 +30,13 @@ struct ComposerBarTests {
     @Test func theMacKeepsItsOrder() {
         let bars: [ComposerBar] = [
             .allowed, .queue, .sideQuestion("b", answered: true), .sideQuestion("a", answered: false), .processes,
-            .backgroundTasks, .goal, .planLimit, .paused, .connection, .branches,
+            .backgroundTasks, .goal, .planLimit, .paused, .connection, .branches, .stopFailed,
         ]
         #expect(
             ComposerBar.ordered(bars, onPhone: false) == [
                 .connection, .paused, .planLimit, .goal, .backgroundTasks, .processes, .branches,
-                .sideQuestion("b", answered: true), .sideQuestion("a", answered: false), .queue, .allowed,
+                .sideQuestion("b", answered: true), .sideQuestion("a", answered: false), .queue, .stopFailed,
+                .allowed,
             ])
     }
 }

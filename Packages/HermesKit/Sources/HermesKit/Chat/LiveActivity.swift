@@ -84,12 +84,12 @@ public struct LiveActivity: Equatable, Sendable {
         reasoning = ""
     }
 
-    /// A helper Hermes sent to the background outlasts a turn that finished; one that was stopped
-    /// or failed takes its helpers with it.
-    mutating func endTurn(finished: Bool = false) {
+    /// A helper Hermes sent to the background outlasts a turn that finished or was stopped; one
+    /// that failed takes its helpers with it.
+    mutating func endTurn(keepsRunningHelpers: Bool = false) {
         var next = LiveActivity()
         next.todoRevision = todoRevision
-        if finished { next.helpers = helpers.filter { $0.status == .running } }
+        if keepsRunningHelpers { next.helpers = helpers.filter { $0.status == .running } }
         self = next
     }
 

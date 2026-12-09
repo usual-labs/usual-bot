@@ -9,6 +9,8 @@ enum ComposerBar: Hashable {
     case computerAsk
     case connection
     case paused
+    /// Stop didn't reach Hermes (`StopFailedBar`).
+    case stopFailed
     case queue
     /// `/bg` tasks, working on the side.
     case backgroundTasks
@@ -28,17 +30,18 @@ enum ComposerBar: Hashable {
         if onPhone {
             switch self {
             case .computerAsk: 0
-            case .sideQuestion(_, answered: true): 1
-            case .connection: 2
-            case .paused: 3
-            case .queue: 4
-            case .backgroundTasks: 5
-            case .goal: 6
-            case .processes: 7
-            case .branches: 8
-            case .sideQuestion(_, answered: false): 9
-            case .planLimit: 10
-            case .allowed: 11
+            case .stopFailed: 1
+            case .sideQuestion(_, answered: true): 2
+            case .connection: 3
+            case .paused: 4
+            case .queue: 5
+            case .backgroundTasks: 6
+            case .goal: 7
+            case .processes: 8
+            case .branches: 9
+            case .sideQuestion(_, answered: false): 10
+            case .planLimit: 11
+            case .allowed: 12
             }
         } else {
             switch self {
@@ -52,7 +55,9 @@ enum ComposerBar: Hashable {
             case .branches: 7
             case .sideQuestion: 8
             case .queue: 9
-            case .allowed: 10
+            // Beside the Stop button it's about.
+            case .stopFailed: 10
+            case .allowed: 11
             }
         }
     }

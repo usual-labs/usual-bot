@@ -594,8 +594,6 @@ public struct ThreadState: Equatable, Sendable, Codable {
             // Providers that don't stream send the whole reply here.
             append(.assistant(text))
         }
-        // Stopping a reply stops its helpers too, so they're kept as stopped, not left out.
-        if status == "interrupted" { live.stopRunningHelpers(at: .now) }
         keepProgress()
         switch status {
         case "interrupted":
@@ -612,7 +610,9 @@ public struct ThreadState: Equatable, Sendable, Codable {
         }
         finishSteps(as: status == "complete" ? .done : .failed)
         isRunning = false
-        live.endTurn(finished: status == "complete")
+        // Stop ends the reply, not helpers working in the background: Hermes stops only the
+        // turn's own, and says so for each (`ChatThread.helpersAfterStop()`).
+        live.endTurn(keepsRunningHelpers: status == "complete" || status == "interrupted")
         turnStart = items.count
     }
 

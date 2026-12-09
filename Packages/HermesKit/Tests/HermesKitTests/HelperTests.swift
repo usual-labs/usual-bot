@@ -38,6 +38,33 @@ struct HelperTests {
         #expect(kept.first?.last?.seconds != nil)
     }
 
+    /// A gateway that can't list helpers can't say which still run after Stop: they're taken as
+    /// stopped. One that can is asked.
+    @Test func afterStopTheListSaysWhichHelpersStillRun() async throws {
+        for listed in [false, true] {
+            let gateway = ScriptedGateway()
+            if listed {
+                gateway.socket.helpers.withLock { $0 = [["subagent_id": "b", "goal": "Watch", "status": "running"]] }
+            }
+            let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
+            await channel.start()
+            let thread = ChatThread(contactID: "forge", channel: { channel })
+            thread.open(knownID: "stored-1", dialect: .legacy)
+            _ = try await gateway.answer(
+                0, method: "session.resume", result: ["session_id": "live-1", "running": false, "messages": .array([])])
+            try await waitUntilOnMain { thread.isAttached && thread.controlsHelpers == listed }
+            thread.state.sendLocally("go")
+            thread.apply(event("subagent.start", ["subagent_id": "a", "goal": "Read"]))
+            thread.apply(event("subagent.start", ["subagent_id": "b", "goal": "Watch"]))
+            thread.apply(event("message.complete", ["status": "interrupted"]))
+            if listed {
+                try await waitUntilOnMain { thread.state.live.helpers.map(\.id) == ["b"] }
+            } else {
+                #expect(thread.state.live.helpers.isEmpty)
+            }
+        }
+    }
+
     @Test func aHelperWithNoIDCantBeControlled() {
         var state = running()
         state.apply(event("subagent.start", ["task_index": 0, "goal": "One"]))

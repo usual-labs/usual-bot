@@ -35,7 +35,8 @@ enum BotChat {
         var replayEpoch: String? = nil
         /// The newest event the snapshot holds, in the session's numbering (canonical only).
         var lastSequence: Int? = nil
-        /// The canonical snapshot's `pending` and `running`: what's queued behind the running turn.
+        /// The canonical snapshot's `pending`, `running` and `queue_held`: what's queued behind the
+        /// running turn, and whether your Stop holds it.
         var queue: JSONValue? = nil
     }
 
@@ -162,7 +163,12 @@ enum BotChat {
             openRequests: requests, info: result["info"],
             todoState: result["todo_state"], pendingConnection: result["pending_connection"],
             replayEpoch: result["replay_epoch"]?.stringValue, lastSequence: result["last_sequence"]?.intValue,
-            queue: result["pending"].map { ["pending": $0, "running": result["running"] ?? false] })
+            queue: result["pending"].map { pending in
+                var queue: [String: JSONValue] = ["pending": pending, "running": result["running"] ?? false]
+                // Hermes 1.0: whether your Stop holds it.
+                if let held = result["queue_held"] { queue["queue_held"] = held }
+                return .object(queue)
+            })
     }
 
     private static func storedID(_ result: JSONValue) -> String? {

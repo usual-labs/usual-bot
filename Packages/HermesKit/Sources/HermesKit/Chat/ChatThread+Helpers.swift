@@ -47,6 +47,18 @@ extension ChatThread {
         }
     }
 
+    /// After Stop: helpers in the background run on, and the reply's own were stopped with it.
+    /// The list says which still run. A gateway without one: all are taken as stopped.
+    func helpersAfterStop() {
+        guard !isDemo else { return }
+        guard helperControls else {
+            state.live.stopRunningHelpers(at: .now)
+            state.live.dropFinishedHelpers()
+            return
+        }
+        checkHelpers()
+    }
+
     /// Stops one helper. The others and the reply go on; Hermes tells the Bot it was stopped.
     public func stopHelper(_ id: String) {
         guard !busyHelpers.contains(id), let helper = state.live.helpers.first(where: { $0.id == id }),

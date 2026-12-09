@@ -101,7 +101,7 @@ extension LiveActivity {
         change(&helpers[index])
     }
 
-    /// The reply was stopped, and Hermes stops its helpers with it.
+    /// The reply was stopped, on a gateway that can't list helpers: they're taken as stopped.
     mutating func stopRunningHelpers(at date: Date) {
         for index in helpers.indices where helpers[index].isRunning { helpers[index].end(.stopped, at: date) }
     }

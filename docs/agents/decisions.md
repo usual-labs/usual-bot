@@ -191,6 +191,11 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   member beside the replies under way, so there's nothing to wait behind. The panel is for one
   message and its answer; what it sends to a busy Bot steers, as before. Offline, though, the panel
   puts a message to a Bot in that chat's outbox and says so (below).
+- **Stop holds the queue on the gateway where Hermes can (1.0).** Detected by `queue_held` in its
+  lists, never by version. Held rows stay editable and removable; Send Now is off for them, since
+  alone it would run after the rest. A widget's prompt is taken back first, as before. A room's Stop
+  (`groups.stop`) is unchanged: its params are fixed at `room_id` and `cancel_id`, and rooms have
+  no queue to hold. A room's failed Stop is still a notice, without the chat's Retry bar.
 
 - **On iPhone the bars above a chat's message box are one strip** (`ComposerBars`): the first by
   importance shows, "+N" shows the rest above it. Five stacked bars (the demo's Ops) left a few

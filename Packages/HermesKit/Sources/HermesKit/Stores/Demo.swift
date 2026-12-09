@@ -517,6 +517,8 @@
                 ledger.markUnread(from: ledger.state.items.first { $0.isReply })
             }
             threads["finch"] = ChatThread.sample("finch", state: ThreadState(history: [], running: false))
+            // Scout's last reply was stopped, and two messages wait, held, behind it.
+            DemoHeldQueue.show(in: &threads, stoppedAt: ago(3 * 1440))
             for thread in threads.values { thread.playsDemoReplies = true }
             DemoApprovals.show(in: threads)
             return threads
