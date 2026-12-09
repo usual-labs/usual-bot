@@ -60,7 +60,8 @@ struct RestoreBotForm: View {
                         .onSubmit(restore)
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
-                        if let nameProblem, !name.isEmpty {
+                        // Not once it's made: the name is then the new Bot's own, so it's taken.
+                        if made == nil, let nameProblem, !name.isEmpty {
                             Text(nameProblem).foregroundStyle(Theme.danger)
                         }
                         Text("“\(backup.filename)” becomes a new Bot. No Bot that's here changes.")

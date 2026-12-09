@@ -67,6 +67,18 @@ struct CloudMachinesSection: View {
                     Text(machine.name)
                     Text(stateLine(of: machine))
                 }
+                // On the machine's own row: a form gives a section's modifiers to each of its rows,
+                // which would ask once per machine.
+                .confirmationDialog(
+                    Text("Start \(machine.name)?"),
+                    isPresented: Binding(
+                        get: { confirming?.id == machine.id }, set: { if !$0 { confirming = nil } }),
+                    titleVisibility: .visible
+                ) {
+                    Button("Start") { add(machine) }
+                } message: {
+                    Text("It runs on your Hermes Cloud plan.")
+                }
             }
         } header: {
             Text("Hermes Cloud")
@@ -76,15 +88,6 @@ struct CloudMachinesSection: View {
             } else if atLimit {
                 Text("Usual Bot connects to two gateways at most. Sign out of one to add a machine.")
             }
-        }
-        .confirmationDialog(
-            confirming.map { Text("Start \($0.name)?") } ?? Text(""),
-            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-            titleVisibility: .visible, presenting: confirming
-        ) { machine in
-            Button("Start") { add(machine) }
-        } message: { _ in
-            Text("It runs on your Hermes Cloud plan.")
         }
     }
 

@@ -140,7 +140,11 @@ private struct AccountRow: View {
                 trailing
             } label: {
                 Text(account.name).foregroundStyle(Theme.ink)
-                if account.isSignedIn { Text("Signed in").foregroundStyle(Theme.secondaryInk) }
+                if account.isSignedIn {
+                    Text("Signed in").foregroundStyle(Theme.secondaryInk)
+                } else if account.isFreeTrial {
+                    Text("Free trial").foregroundStyle(Theme.secondaryInk)
+                }
             }
             if let state = setup.signIns[account.id] { progress(state) }
         }

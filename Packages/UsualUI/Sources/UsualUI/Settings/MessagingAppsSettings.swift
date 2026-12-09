@@ -11,18 +11,13 @@ struct MessagingAppsSections: View {
     /// The Mac's way back to Gateway: its settings pane has no navigation stack.
     var back: (() -> Void)?
 
-    @State private var connecting: MessagingSetup.Platform?
-    @State private var removing: PairedUser?
-    @State private var installing: MessagingCatalogApp?
+    /// Connect's sheet, Remove and Install, which the form around these sections presents.
+    @Environment(MessagingDialogs.self) private var dialogs
     /// Loaded since the page opened or the link came back.
     @State private var loaded = false
 
     private var apps: MessagingApps { model.messaging }
     private var online: Bool { model.isOnline }
-    private var isUnencrypted: Bool {
-        if case .signedIn(let gateway) = model.session { return gateway.isUnencrypted }
-        return true
-    }
 
     var body: some View {
         Group {
@@ -66,33 +61,7 @@ struct MessagingAppsSections: View {
                 }
             case .ready:
                 MessagingRequestsSection(apps: apps, online: online)
-                // On the one section that's always there: a modifier on the Group would go on
-                // every section, presenting the same sheet several times.
                 setUpSection
-                    .sheet(item: $connecting) { platform in
-                        MessagingConnectSheet(apps: apps, platform: platform, isUnencrypted: isUnencrypted) {
-                            connecting = nil
-                        }
-                        .environment(\.gatewayOnline, online)
-                    }
-                    .confirmationDialog(
-                        "Remove \(removing?.displayName ?? "")?", isPresented: present($removing),
-                        titleVisibility: .visible, presenting: removing
-                    ) { user in
-                        Button("Remove", role: .destructive) { Task { await apps.revoke(user) } }
-                    } message: { user in
-                        Text(
-                            "They can't message your Bots on \(apps.name(of: user.platform)) until you approve them again."
-                        )
-                    }
-                    .confirmationDialog(
-                        "Install \(installing?.title ?? "")?", isPresented: present($installing),
-                        titleVisibility: .visible, presenting: installing
-                    ) { app in
-                        Button("Install") { Task { await apps.install(app) } }
-                    } message: { app in
-                        Text(Self.installMessage(app))
-                    }
                 addSection
                 pairedSection
             }
@@ -119,7 +88,7 @@ struct MessagingAppsSections: View {
             ForEach(apps.setUp) { platform in
                 MessagingPlatformRow(
                     platform: platform, status: apps.status(of: platform), check: apps.checks[platform.id],
-                    online: online
+                    online: online, finish: platform.configured ? nil : finish(platform)
                 ) {
                     Task { await apps.test(platform) }
                 }
@@ -138,7 +107,7 @@ struct MessagingAppsSections: View {
             Section {
                 ForEach(builtIn) { platform in
                     LabeledContent(platform.name) {
-                        Button("Connect…") { connecting = MessagingSetup.Platform(rawValue: platform.id) }
+                        Button("Connect…") { dialogs.connecting = MessagingSetup.Platform(rawValue: platform.id) }
                             .disabled(!online)
                     }
                 }
@@ -166,13 +135,24 @@ struct MessagingAppsSections: View {
         }
     }
 
+    /// How to finish an app that's on with nothing saved, as Hermes 1.0 leaves one it installs from
+    /// its catalog: Test would only say it isn't set up.
+    private func finish(_ platform: MessagingPlatform) -> MessagingPlatformRow.Finish {
+        if Self.builtIn.contains(platform.id), let connect = MessagingSetup.Platform(rawValue: platform.id) {
+            return MessagingPlatformRow.Finish(title: "Connect…") { dialogs.connecting = connect }
+        }
+        return MessagingPlatformRow.Finish(title: "Set up with Hermes…") {
+            model.askHermes(AppModel.messagingSetupRequest(for: platform), command: "hermes gateway setup")
+        }
+    }
+
     /// A catalog app: Install, or the main Bot when Hermes won't install from here.
     private func catalogRow(_ app: MessagingCatalogApp) -> some View {
         LabeledContent {
             if apps.installing == app.id {
                 ProgressView().controlSize(.small)
             } else if app.canInstall {
-                Button("Install…") { installing = app }
+                Button("Install…") { dialogs.installing = app }
                     .disabled(!online || apps.installing != nil)
             } else {
                 Button("Set up with Hermes…") {
@@ -201,7 +181,7 @@ struct MessagingAppsSections: View {
             Section {
                 ForEach(apps.paired) { user in
                     LabeledContent {
-                        Button("Remove…") { removing = user }
+                        Button("Remove…") { dialogs.removing = user }
                             .disabled(!online || apps.busy.contains(user.id))
                     } label: {
                         Text(user.displayName)
@@ -218,10 +198,6 @@ struct MessagingAppsSections: View {
 
     /// Hermes connects these itself; the rest go through the main Bot.
     private static let builtIn = ["telegram", "whatsapp"]
-
-    private func present<T>(_ item: Binding<T?>) -> Binding<Bool> {
-        Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
-    }
 }
 
 /// Someone waiting to message the Bots: Deny and Approve, as in "Waiting on you".
@@ -261,13 +237,22 @@ private struct MessagingPlatformRow: View {
     let status: MessagingPlatform.Status
     let check: MessagingApps.Check?
     let online: Bool
+    /// In place of Test, for an app that's on with nothing saved.
+    var finish: Finish?
     let test: () -> Void
+
+    struct Finish {
+        let title: LocalizedStringKey
+        let action: () -> Void
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             LabeledContent {
                 if check == .running {
                     ProgressView().controlSize(.small)
+                } else if let finish {
+                    Button(finish.title, action: finish.action).disabled(!online)
                 } else {
                     Button("Test", action: test).disabled(!online)
                 }
@@ -322,11 +307,13 @@ enum MessagingText {
 /// iPhone's Messaging apps page, pushed from Settings › Gateway.
 struct MessagingAppsPage: View {
     let model: AppModel
+    @State private var dialogs = MessagingDialogs()
 
     var body: some View {
         Form { MessagingAppsSections(model: model) }
             .formStyle(.grouped)
             .navigationTitle("Messaging apps")
+            .messagingDialogs(dialogs, model: model)
     }
 }
 

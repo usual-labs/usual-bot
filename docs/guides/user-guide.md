@@ -1598,8 +1598,9 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
     key. It shows only when Hermes offers it, and Hermes offers it only once its own Desktop app
     or `hermes setup` on that computer has claimed it; Usual Bot can't claim it. **Use Free
     Model…** asks first, then makes it the default like **Make Default**. It's free with limits;
-    signing in to Nous Portal gives a bigger allowance. When Nous wants a quick check in the
-    browser, **Open Check** opens it.
+    signing in to Nous Portal gives a bigger allowance. While Hermes is on the free trial, Accounts
+    shows Nous Portal as **Free trial** with **Sign In**, and signing in ends the trial. When Nous
+    wants a quick check in the browser, **Open Check** opens it.
   - **Default:** choose a provider Hermes can use now and one of its models, then **Make Default**.
     It asks first, as it's a real change on your gateway: your main Bot and Bots made from now on
     use it, while Bots with a model of their own keep it. To change one chat's model, use the
@@ -1668,9 +1669,10 @@ they change.
   opens [Ask Hermes](#ask-hermes) on a message asking your main Bot to walk you through
   it. You can change it before **Send**.
 - **Apps from Hermes's catalog**, such as Feishu / Lark, show under **More apps** on Hermes 1.0.
-  **Install…** asks first, then Hermes adds the app from its plugin catalog, and it lists with
-  the other apps to set up. When Hermes has catalog installs turned off, **Set up with Hermes…**
-  asks your main Bot instead.
+  **Install…** asks first, then Hermes adds the app from its plugin catalog and turns it on. It
+  moves to **Your apps** as "Setup isn't finished", with **Set up with Hermes…** to have your main
+  Bot finish it. When Hermes has catalog installs turned off, **Set up with Hermes…** asks your
+  main Bot instead.
 - **Waiting for your OK:** when someone messages one of your Bots on an app and isn't allowed
   yet, Hermes gives them a code and the request shows here, and in **Waiting on you** (sidebar,
   iPhone list, ⌥Space panel and menu bar) under your main Bot. **Approve** lets them message

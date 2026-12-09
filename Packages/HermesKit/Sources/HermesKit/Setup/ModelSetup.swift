@@ -51,9 +51,12 @@ public final class ModelSetup {
         public let canSignOut: Bool
         /// What signs in on the Hermes machine, for `elsewhere`.
         public let command: String?
+        /// Nous's free trial: Hermes 1.0 says its anonymous guest is logged in, but it's no account
+        /// of yours, so it isn't `isSignedIn`, and signing in to Nous replaces it.
+        public var isFreeTrial = false
 
         /// Whether the page lists it: anything signed in, and what the app can sign in to.
-        public var isShown: Bool { isSignedIn || flow != .elsewhere }
+        public var isShown: Bool { isSignedIn || isFreeTrial || flow != .elsewhere }
     }
 
     /// A provider that takes an API key.
@@ -270,11 +273,13 @@ public final class ModelSetup {
                 case "pkce": .browser
                 default: .elsewhere
                 }
+            let loggedIn = row["status"]?["logged_in"]?.boolValue == true
+            let freeTrial = loggedIn && row["status"]?["free_tier"]?.boolValue == true
             return Account(
                 id: id, name: row["name"]?.stringValue?.nonBlank ?? id, flow: flow,
-                isSignedIn: row["status"]?["logged_in"]?.boolValue == true,
+                isSignedIn: loggedIn && !freeTrial,
                 canSignOut: row["disconnectable"]?.boolValue == true,
-                command: row["cli_command"]?.stringValue?.nonBlank)
+                command: row["cli_command"]?.stringValue?.nonBlank, isFreeTrial: freeTrial)
         }
     }
 

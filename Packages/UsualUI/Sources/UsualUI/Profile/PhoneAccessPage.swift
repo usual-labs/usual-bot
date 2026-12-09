@@ -41,8 +41,8 @@ struct PhoneAccessPage: View {
             titleVisibility: .visible, presenting: asking
         ) { change in
             Button("Allow") { set(change.key, true) }
-        } message: { _ in
-            Text(Self.footer)
+        } message: { change in
+            Text(change.note)
         }
     }
 
@@ -208,6 +208,16 @@ struct PhoneSwitch: Identifiable {
         case .changesReminders: String(localized: "Let \(name) add and complete reminders?")
         case .contacts: String(localized: "Let \(name) look up your contacts?")
         case .location: String(localized: "Let \(name) see where you are?")
+        }
+    }
+
+    /// Under the question: a switch that changes things does it without asking each time, which
+    /// the line about reading doesn't say.
+    var note: LocalizedStringKey {
+        switch key {
+        case .addsEvents: "It adds them without asking you each time."
+        case .changesReminders: "It changes them without asking you each time."
+        default: PhoneAccessPage.footer
         }
     }
 }

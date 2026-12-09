@@ -1,7 +1,7 @@
 import Foundation
 
-/// The demo's Model page, kept in memory: Nous Portal signed in and the default, an Anthropic key
-/// saved, OpenRouter waiting for one, and the free model offered. A key that doesn't start with
+/// The demo's Model page, kept in memory: Nous Portal on its free trial and the default, an Anthropic
+/// key saved, OpenRouter waiting for one, and the free model offered. A key that doesn't start with
 /// `sk-` fails the check.
 extension ModelSetup {
     /// Whether this is the demo's made-up setup, whose pages aren't opened.
@@ -15,6 +15,8 @@ extension ModelSetup {
         guard signIns[account.id] != nil else { return }
         signIns[account.id] = nil
         accounts = accounts?.map { $0.id == account.id ? $0.signed(in: true) : $0 }
+        // Hermes offers the free model only to the trial's guest, which a sign-in replaces.
+        if account.isFreeTrial { freeModel = nil }
         if let models = Self.demoModels[account.id], !providers.contains(where: { $0.slug == account.id }) {
             providers.append(ModelProvider(slug: account.id, name: account.name, models: models))
         }
@@ -69,9 +71,10 @@ extension ModelSetup {
                 Demo.models(now: now)[0],
             ]
             accounts = [
+                // On the free trial, as the free model it offers needs (`showDemoFreeModel`).
                 Account(
-                    id: "nous", name: "Nous Portal", flow: .deviceCode, isSignedIn: true, canSignOut: true,
-                    command: nil),
+                    id: "nous", name: "Nous Portal", flow: .deviceCode, isSignedIn: false, canSignOut: true,
+                    command: nil, isFreeTrial: true),
                 Account(
                     id: "openai-codex", name: "ChatGPT or Codex Subscription", flow: .deviceCode, isSignedIn: false,
                     canSignOut: true, command: nil),

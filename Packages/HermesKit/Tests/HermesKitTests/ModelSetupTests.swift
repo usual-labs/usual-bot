@@ -41,6 +41,23 @@ struct ModelSetupTests {
         #expect(accounts.filter(\.isShown).map(\.id) == ["nous", "spotify"])
     }
 
+    // Hermes 1.0 counts its free trial's anonymous guest as signed in to Nous (`free_tier`).
+    @Test func theFreeTrialIsntASignIn() {
+        let accounts = ModelSetup.accounts(
+            in: [
+                "providers": [
+                    [
+                        "id": "nous", "name": "Nous Portal", "flow": "device_code", "disconnectable": true,
+                        "status": ["logged_in": true, "free_tier": true],
+                    ]
+                ]
+            ])
+        #expect(accounts.count == 1)
+        #expect(accounts.first?.isSignedIn == false)
+        #expect(accounts.first?.isFreeTrial == true)
+        #expect(accounts.first?.isShown == true)
+    }
+
     @Test func readsEachProvidersMainKeyAndNothingOfItsValue() {
         let keys = ModelSetup.keys(
             in: [

@@ -477,6 +477,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   their own `UIHostingController` showed no menu at all and hid them from accessibility.
 - **An iPhone `List` section header can't use `.contextMenu`:** touch and hold triggers the header's button instead. `SectionHeader` uses `Menu(content:label:primaryAction:)`, so a tap folds and touch and hold opens the menu.
 - **That `Menu` shows VoiceOver its parts:** a pop-up button, an unlabelled button and the label's image ("Go Down" for `chevron.down`). `accessibilityHidden` and `accessibilityElement(children: .ignore)` inside the label didn't change that (iOS 27 Simulator); `accessibilityRepresentation` on the menu, with its items as `accessibilityActions`, made one heading button. VoiceOver itself wasn't run, only the accessibility tree.
+- **A `Form` gives a `Section`'s modifiers to each of its rows, header and footer.** A `.sheet` or `.confirmationDialog` on a section presents once per row: on iPhone, Messaging apps' Connect… opened its sheet several times and closed Settings with it. Put a presentation on the form (`messagingDialogs`) or on the one row it's about (Hermes Cloud's Start). A modifier on a `Group` of sections goes on every section the same way.
 
 ## Message actions
 
