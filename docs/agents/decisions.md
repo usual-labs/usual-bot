@@ -2239,6 +2239,21 @@ read at Hermes `2bd378ed1b`.
 - **The plugin's dashboard page shows no code.** It's a hidden 4 KB tab, a QR encoder in it isn't
   small, and the Webapp setup runs with the dashboard off. The Mac's Settings › Gateway shows it.
 - **The Mac reads a code from a picture, not the screen,** which would need Screen Recording.
+- **Hermes Cloud machines come through a Hermes the app is already signed in to** (Hermes 1.0's
+  `/api/cloud/*`, under that Hermes's default-profile Nous sign-in). The app holds no Nous
+  sign-in of its own. A machine is saved as an ordinary gateway whose `TokenSet` is a machine pass
+  (`provider == CloudMachines.passProvider`, no refresh token) and whose `SavedGateway.cloud` names
+  the home gateway, machine and Nous account. The machine's Webapp takes the pass as a bearer on
+  every route, `ws-ticket` included (`dashboard_auth/middleware.py`'s native bearer path), so only
+  renewal differs: `AuthSession`'s `renewal` asks the home for `/api/cloud/agents/{id}/token` with
+  the current pass as `rejectedToken`, so the answer is always a new one. 403, 404 and 409 there, or
+  a home no longer saved, end the machine's sign-in (`signInRequired`); anything else is retried
+  like a network failure.
+- **Only Add starts a machine, after a confirmation.** Listing reads Hermes's cache (which re-lists
+  Nous, not the machines), and the iPhone's background check-in skips a Cloud gateway. A
+  notification's warm-up still connects: the machine that sent it is awake.
+- **The machine counts against the two-gateway limit.** The list stays, with Add off and one line
+  saying to sign out of one; there's no exception for Cloud machines.
 
 ## Settings › Gateway (the checkup)
 
@@ -2391,6 +2406,13 @@ read at Hermes `2bd378ed1b`.
   `docs/guides/error-codes.md`, and a shipped code keeps its meaning.
 
 ## Not verified
+
+- Hermes Cloud machines were written from the 1.0 source without building or running anything (the
+  batch's rule); `CloudMachinesTests` were written but not run. Unchecked on a real gateway: the
+  shape of `/api/cloud/machines` against Nous, a machine's Webapp accepting the pass for the socket
+  and `/api/fs`, how long a pass lasts (`expires_in`; 300 s assumed when absent), how long Start
+  takes (the app waits about three minutes), and whether a scale-to-zero machine that's
+  `isSleeping` but `RUNNING` needs Start or wakes on its own when opened.
 
 - Bring Over was written from source and not built or run, and never against a gateway: that a
   main Bot runs `hermes migrate grok-bot --source <uploaded file> --bot <name> --yes` as asked,

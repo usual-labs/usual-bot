@@ -27,6 +27,10 @@ struct ConnectView<Options: View>: View {
                 Section { waiting(for: gateway) }
             } else {
                 HermesList(finder: model.hermesFinder, connect: connect, options: options)
+                if model.returnGatewayID != nil {
+                    // The Hermes Cloud machines of the Hermes you came from, if it lists any.
+                    CloudMachinesSection(model: model, offersSignIn: false)
+                }
                 #if os(iOS)
                     Section {
                     } footer: {

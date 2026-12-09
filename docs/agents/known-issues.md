@@ -489,3 +489,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   `GET /api/sessions/{id}` says archived and untitled), starts over there too and lists the earlier
   chat. Until that read, seconds after connecting, the old chat shows; a message sent in that window
   goes into the archived chat. The share sheet opens by title, so it never does.
+
+- **A Cloud machine's renewal makes its own sign-in to the home gateway.** While the machine is in
+  use the home isn't, so nothing else renews the home's tokens then; but a switch while the home's
+  old session is mid-renewal could spend its refresh token twice on the Mac, which has no
+  `refreshLock`. Add Gateway borrows one session for the home (`CloudMachines.borrowed`) for the
+  same reason.
+- **A connected Cloud machine stays awake.** The Mac app keeps its socket open while it runs, as
+  Desktop does for the connection in use, so a Cloud gateway in use never scales to zero.

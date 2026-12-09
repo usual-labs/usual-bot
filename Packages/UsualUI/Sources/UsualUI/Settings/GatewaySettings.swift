@@ -57,6 +57,8 @@ struct GatewaySettings: View {
             }
             AskHermesSection(model: model)
             BringOverSection(model: model)
+            // The Hermes Cloud machines this Hermes lists, when it's signed in to Nous.
+            CloudMachinesSection(model: model)
             gatewayRows(gateway)
         } else {
             Section { Text("You're not connected to a gateway. Sign in from the main window.") }
@@ -224,6 +226,10 @@ struct GatewaySettings: View {
             if let account = model.gatewayDetails?.account {
                 LabeledContent("Signed in as", value: account)
             }
+            if let home = cloudHomeName {
+                // A Hermes Cloud machine: its passes come from that gateway's Nous sign-in.
+                LabeledContent("Signed in through", value: home)
+            }
             #if os(macOS)
                 if let url = URL(string: "hermes://open/settings"),
                     NSWorkspace.shared.urlForApplication(toOpen: url) != nil
@@ -245,6 +251,12 @@ struct GatewaySettings: View {
         } footer: {
             SignOutNote()
         }
+    }
+
+    /// The gateway that hands out the Hermes Cloud machine's passes, when the one in use is one.
+    private var cloudHomeName: String? {
+        guard let link = model.activeGateway?.cloud else { return nil }
+        return model.gateways.first { $0.id == link.home }?.displayName
     }
 
     private func name(of gateway: SavedGateway) -> Binding<String> {

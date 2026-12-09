@@ -16,6 +16,12 @@ public actor AuthSession {
     /// this process never saved would leave the app replaying a spent refresh token, which signs
     /// you out. There a renewal throws `RenewalLeftToApp` instead.
     private let renews: Bool
+    /// How a sign-in without a refresh token renews: a Hermes Cloud machine's pass, which the
+    /// Hermes that lists the machine hands out (`AppModel+Cloud`). It's given the pass in use, which
+    /// the machine may just have refused, so the answer is never that one again.
+    private let renewal: Renewal?
+
+    public typealias Renewal = @Sendable (_ current: String) async throws -> TokenSet
 
     /// What a session that doesn't renew throws where it would have renewed.
     public struct RenewalLeftToApp: Error {}
@@ -25,9 +31,10 @@ public actor AuthSession {
 
     public init(
         gateway: GatewayAddress, tokens: TokenSet, store: any TokenStore, http: any HTTPTransport,
-        now: @escaping @Sendable () -> Date = { Date() }, renews: Bool = true
+        now: @escaping @Sendable () -> Date = { Date() }, renews: Bool = true, renewal: Renewal? = nil
     ) {
         self.renews = renews
+        self.renewal = renewal
         self.gateway = gateway
         self.tokens = tokens
         self.store = store
@@ -98,6 +105,12 @@ public actor AuthSession {
         struct Body: Encodable {
             let refreshToken: String
             let provider: String
+        }
+        if let renewal {
+            let fresh = try await renewal(tokens.accessToken)
+            tokens = fresh
+            try? store.save(fresh, for: gateway)
+            return fresh
         }
         let held = try await store.refreshLock?.acquire()
         defer { held?.release() }

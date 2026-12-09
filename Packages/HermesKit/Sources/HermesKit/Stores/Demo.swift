@@ -48,6 +48,8 @@
                 return .init(provider: anthropic, model: "claude-sonnet-5-5")
             }
             model.modelSetup.showDemo(now: now)
+            // Settings › Gateway's Hermes Cloud: Studio running, Night Shift asleep.
+            model.cloudMachines.showDemo()
             model.gatewaySearch.fetch = { profile, query in
                 // sleep-ok: a gateway takes a moment, so "Searching older messages" shows.
                 try await Task.sleep(for: .milliseconds(900))

@@ -78,7 +78,8 @@ extension AppModel {
     /// connected raises alerts. iOS may have launched the app just for this.
     public func checkIn(within limit: Duration = .seconds(20)) async {
         await restore()
-        guard let auth, !isForeground else { return }
+        // A Hermes Cloud machine that's asleep would wake for it: it checks in when it notifies.
+        guard let auth, !isForeground, !activeIsCloudMachine else { return }
         isCheckingIn = true
         let traced = Trace.begin("push.checkin")
         defer {

@@ -113,7 +113,7 @@ extension AppModel {
             let tokens = await Task.detached { try? store.load(for: gateway) }.value
             guard !Task.isCancelled, auth == nil, activeGateway?.id == saved.id else { return }
             guard let tokens else { return signInEnded(on: gateway) }
-            begin(AuthSession(gateway: gateway, tokens: tokens, store: tokenStore, http: http))
+            begin(authSession(for: gateway, tokens: tokens))
         }
     }
 
@@ -225,6 +225,7 @@ extension AppModel {
         terminals = [:]
         gatewayDetails = nil
         checkup.reset()
+        cloudMachines.clear()
         lastSaved = nil
         visibleContactID = nil
         linkStartsAfresh()

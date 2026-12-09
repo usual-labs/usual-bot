@@ -112,6 +112,27 @@ came from: tapping one opens the app, and that gateway's settings ask you to upd
 On iPhone, Built-in Tailscale is one device in one tailnet, so a second gateway must be on the same
 tailnet or reachable without Tailscale. A room's Bots are always from one gateway.
 
+### Hermes Cloud machines
+
+When the Hermes you're connected to is signed in to Nous (Hermes 1.0), Settings › Gateway lists
+your Hermes Cloud machines under **Hermes Cloud**, each running or asleep, and **Add Gateway**
+shows the same list for the Hermes you came from. **Add** signs in to a machine without typing its
+address, and switches to it. A machine that's asleep asks first (**Start Night Shift? It runs on
+your Hermes Cloud plan.**), starts, and is added once it's running.
+
+The machine is signed in with a pass from the Hermes that listed it, and that Hermes hands out a
+new one when a pass runs out or is refused. Settings › Gateway names it under **Signed in
+through**. If you sign out of that Hermes on this device, or it signs out of Nous, the machine asks
+you to sign in again the next time its pass runs out.
+
+Looking at the list never wakes a machine, and on iPhone the app doesn't check in on a Cloud
+machine in the background. While the app is connected to one, it keeps it awake, as any open
+connection does.
+
+A Cloud machine counts as one of the two gateways. At two, **Add** turns off and the list says to
+sign out of one first. When Hermes isn't signed in to Nous, the section is one line with **Ask
+Hermes…**, which asks your main Bot to sign in. Before Hermes 1.0 it doesn't show.
+
 On the Mac, press the sidebar button or drag the sidebar narrower and it becomes a rail of avatars, with a line under
 the pinned chats and between sections.
 

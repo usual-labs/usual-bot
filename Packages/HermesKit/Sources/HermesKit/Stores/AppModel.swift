@@ -282,6 +282,10 @@ public final class AppModel {
     @ObservationIgnored public internal(set) lazy var planLimits = PlanLimitOverview(
         channel: { [weak self] in self?.channel },
         agents: { [weak self] in self?.contacts.filter { $0.kind == .agent } ?? [] })
+    /// The Hermes Cloud machines the Hermes in use lists, for Settings › Gateway and Add Gateway.
+    @ObservationIgnored public private(set) lazy var cloudMachines = CloudMachines { [weak self] in
+        await self?.cloudHome()
+    }
     /// The default model, provider sign-ins and keys, for Settings › Model.
     @ObservationIgnored public private(set) lazy var modelSetup = ModelSetup(
         auth: { [weak self] in self?.auth }, channel: { [weak self] in self?.channel })
@@ -414,7 +418,7 @@ public final class AppModel {
         loadCache(for: gateway)
         loading.end("chats=\(threads.count)")
         Trace.first("launch.cached")
-        begin(AuthSession(gateway: gateway, tokens: tokens, store: tokenStore, http: http))
+        begin(authSession(for: gateway, tokens: tokens))
     }
 
     /// Signs in to the gateway typed into `gatewayInput` through the browser.
@@ -464,7 +468,7 @@ public final class AppModel {
                 gatewayInput = gateway.baseURL.absoluteString
                 if let saved { putBackRemembered(of: saved.id) } else { forgetRemembered() }
                 loadCache(for: gateway)
-                begin(AuthSession(gateway: gateway, tokens: tokens, store: tokenStore, http: http))
+                begin(authSession(for: gateway, tokens: tokens))
             } catch {
                 if case .signingIn = session { session = .signedOut }
                 if (error as? GatewayError) != .cancelled {
