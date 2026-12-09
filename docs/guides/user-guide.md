@@ -1544,10 +1544,16 @@ Hermes predates these routes doesn't show Messaging apps.
 
 ### Updates
 
-When TestFlight has a newer build, a note below the chat list says so. **Update in TestFlight**
-opens TestFlight to install it; **Later** hides that build until the next one comes out, and Settings
-› About still has the link. The app checks every few hours and sends nothing about you. TestFlight
-can also update the app on its own: turn on Automatic Updates for Usual Bot in TestFlight.
+When TestFlight has a newer build, a note below the chat list says so (at the bottom of the list on
+iPhone). An app can't install itself from TestFlight, so updating takes two taps: **Update** opens
+Usual Bot's page in TestFlight, where you tap **Update** again. **Later** hides that build until the
+next one comes out, and Settings › About still offers **Update**. The app checks every few hours and
+sends nothing about you.
+
+The first time the app opens after an update, the same place says **Updated to** the new version and
+offers TestFlight's Automatic Updates, which install the next one without any taps. **Show Me** opens
+Usual Bot's page in TestFlight, where the Automatic Updates switch is; the close button hides the
+tip. It shows once, and never on a first install.
 
 ## Reporting a problem
 

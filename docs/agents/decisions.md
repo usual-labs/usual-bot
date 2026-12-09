@@ -967,6 +967,10 @@ read at Hermes `2bd378ed1b`.
   0.3.0. The entitlements say "development" and exporting for
   TestFlight makes them production, so the app reads which service it's on from its own profile
   (`PushRelay.appleEnvironment`) instead of a build setting that could disagree.
+- **Updating stays two taps, with a one-time tip for none.** Only TestFlight installs a TestFlight
+  build, so the banner's Update opens the app's page there. The developer passed over a Mac updater
+  outside TestFlight (a second channel and Developer ID signing again); instead, the first launch
+  after an update offers TestFlight's Automatic Updates, once ever (`AppUpdate.showsUpdatedTip`).
 - **Versions are SemVer and change by hand; build numbers are the upload time.** The version names
   what `main` is working towards: a release tags it, and main moves to the next minor straight
   after, so nightlies never carry a released number. Apple wants builds to rise on every upload,

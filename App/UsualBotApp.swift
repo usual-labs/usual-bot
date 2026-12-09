@@ -86,6 +86,10 @@ struct UsualBotApp: App {
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-youre-in") { model.showDemoYoureIn() }
             // --demo-tailnet opens the connect screen with made-up Hermes machines to pick from.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-tailnet") { model.showDemoFindHermes() }
+            // --demo-update offers a made-up newer build; --demo-updated shows the tip after an update.
+            let newer = ProcessInfo.processInfo.arguments.contains("--demo-update")
+            let updated = ProcessInfo.processInfo.arguments.contains("--demo-updated")
+            if demo, newer || updated { model.showDemoUpdate(newer: newer, updated: updated) }
             // --demo-link-down and --demo-no-network show the demo as a bad network would.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-link-down") {
                 model.showDemoLinkDown(hasNetwork: true)

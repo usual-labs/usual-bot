@@ -98,5 +98,11 @@ extension AppModel {
         public func showDemoYoureIn() {
             youreIn = activeGateway?.id
         }
+
+        /// `--demo-update` offers a made-up newer build; `--demo-updated` shows the tip after an
+        /// update. Neither asks anything.
+        public func showDemoUpdate(newer: Bool, updated: Bool) {
+            update = AppUpdate.demo(newer: newer, updated: updated)
+        }
     #endif
 }

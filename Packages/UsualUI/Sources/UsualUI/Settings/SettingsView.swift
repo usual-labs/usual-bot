@@ -275,8 +275,8 @@ public struct SettingsView: View {
             if let newest = model.update.newest {
                 Link(
                     newest.version.isEmpty || newest.isSameVersion
-                        ? String(localized: "Update in TestFlight")
-                        : String(localized: "Update to \(newest.version) in TestFlight"),
+                        ? String(localized: "Update")
+                        : String(localized: "Update to \(newest.version)"),
                     destination: newest.testFlight
                 )
                 .foregroundStyle(Theme.ink)
