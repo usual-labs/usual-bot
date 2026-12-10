@@ -3,12 +3,16 @@ import SwiftUI
 
 /// The agent asking to run a command, or in a sandbox to open a folder or reach a site, answered
 /// right in the chat or room. Allow once is the default: filled, and on the Mac what Return does.
+/// The Simple view leads with what a command does in plain words, keeps the command behind Show
+/// Command, and offers Don't allow and Allow once, with the wider allows in More.
 struct ApprovalCard: View {
     let approval: ApprovalPrompt
     let agentName: String
     /// Mac: this card takes the message box's keys (`ApprovalKeys`), so its buttons show them.
     var showsKeys = false
     let answer: (ApprovalPrompt.Choice) -> Void
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
+    @State private var showsCommand = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -20,24 +24,101 @@ struct ApprovalCard: View {
                 Image(systemName: symbol)
                     .foregroundStyle(Theme.needsYouInk)
             }
-            Text(approval.command)
-                .scaledFont(size: 13, design: .monospaced)
-                .foregroundStyle(Theme.ink)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(Theme.codeFill, in: RoundedRectangle(cornerRadius: 10))
-            if !approval.description.isEmpty {
-                Text(approval.description)
-                    .scaledFont(size: 13)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
+            if advanced {
+                command
+                if !approval.description.isEmpty {
+                    Text(approval.description)
+                        .scaledFont(size: 13)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                choices
+            } else {
+                plain
             }
-            choices
         }
         .cardSurface()
-        .accessibilityLabel(Text(verbatim: "\(heading): \(approval.command)"))
+        .accessibilityLabel(Text(verbatim: "\(heading): \(advanced ? approval.command : approval.plainDescription)"))
+    }
+
+    private var command: some View {
+        Text(approval.command)
+            .scaledFont(size: 13, design: .monospaced)
+            .foregroundStyle(Theme.ink)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Theme.codeFill, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// The Simple view's card: what it does, then the command on request; a folder or site shows
+    /// its path or host, which reads as one.
+    @ViewBuilder private var plain: some View {
+        let words = approval.plainDescription
+        if approval.kind != .command { command }
+        if !words.isEmpty {
+            Text(words)
+                .scaledFont(size: 14)
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if approval.kind == .command {
+            if showsCommand { command }
+            Button(showsCommand ? LocalizedStringKey("Hide Command") : "Show Command") {
+                withAnimation(.smooth(duration: 0.2)) { showsCommand.toggle() }
+            }
+            .buttonStyle(.clickable(.borderless))
+            .scaledFont(size: 12.5)
+            .foregroundStyle(Theme.secondaryInk)
+        }
+        plainChoices
+    }
+
+    /// Don't allow and Allow once, and More for the wider allows, each saying what it covers.
+    @ViewBuilder private var plainChoices: some View {
+        let answers = [ApprovalPrompt.Choice.deny, .once].filter(approval.choices.contains)
+        let wider = order.filter(isWider).reversed()
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                if !wider.isEmpty { more(Array(wider)) }
+                Spacer(minLength: 16)
+                buttons(answers)
+            }
+            // iPhone: the two answers side by side, full width, and More under them.
+            VStack(spacing: 8) {
+                HStack(spacing: 8) { buttons(answers, fill: true) }
+                if !wider.isEmpty { more(Array(wider)) }
+            }
+        }
+    }
+
+    private func more(_ choices: [ApprovalPrompt.Choice]) -> some View {
+        Menu {
+            ForEach(choices, id: \.self) { choice in
+                Button {
+                    answer(choice)
+                } label: {
+                    Text(title(choice))
+                    Text(verbatim: explanation(choice))
+                }
+            }
+        } label: {
+            Text("More")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.clickable(.bordered))
+        .controlSize(cardButtonSize)
+        .fixedSize()
+        .accessibilityHint(Text("Allows more than this once"))
+    }
+
+    private var cardButtonSize: ControlSize {
+        #if os(iOS)
+            .regular
+        #else
+            .large
+        #endif
     }
 
     @ViewBuilder private var choices: some View {
@@ -135,7 +216,7 @@ struct ApprovalCard: View {
         case .once: return "Allow once"
         case .session: return "Allow in this chat"
         case .always: return "Always allow"
-        case .deny: return "Deny"
+        case .deny: return "Don't allow"
         }
     }
 
@@ -202,15 +283,10 @@ struct ApprovalKeys {
         return true
     }
 
-    /// What the empty message box says while an approval waits in its chat or room. On the Mac,
-    /// where the box is empty Return answers the card, so it says so.
+    /// What the empty message box says while an approval waits in its chat or room. Short: on the
+    /// Mac, Allow once's button shows that Return picks it.
     static func placeholder(for approval: ApprovalPrompt) -> String {
-        #if os(macOS)
-            if approval.choices.contains(.once) {
-                return String(localized: "Answer the card above, or press Return to allow once")
-            }
-        #endif
-        return String(localized: "Answer the card above")
+        String(localized: "Answer the card above")
     }
 
     func pick(_ key: Character) -> Bool {

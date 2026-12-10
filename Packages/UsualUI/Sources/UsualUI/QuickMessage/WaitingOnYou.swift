@@ -41,12 +41,15 @@ public struct WaitingOnYou: View {
 
     private static func chatRows(model: AppModel, contacts: [Contact]) -> [WaitingRow.Row] {
         contacts.filter { $0.activity == .needsYou }.flatMap { contact -> [WaitingRow.Row] in
-            if let room = model.room(for: contact) { return rows(in: room, contact: contact, agents: model.contacts) }
+            if let room = model.room(for: contact) {
+                return rows(in: room, contact: contact, agents: model.contacts, advanced: model.isAdvancedView)
+            }
             let thread = model.thread(for: contact)
             let approvals = thread.approvals.map { approval in
                 WaitingRow.Row(
                     id: approval.id, contact: contact,
-                    title: ApprovalCard.heading(approval, agentName: contact.name), detail: approval.shortCommand,
+                    title: ApprovalCard.heading(approval, agentName: contact.name),
+                    detail: approval.waitingDetail(advanced: model.isAdvancedView),
                     action: .approve { thread.answer(approval, with: $0) })
             }
             let questions = thread.questions.map { prompt in
@@ -79,14 +82,17 @@ public struct WaitingOnYou: View {
     }
 
     /// `agents` give each room request the face of the Bot asking.
-    static func rows(in room: RoomThread, contact: Contact, agents: [Contact] = []) -> [WaitingRow.Row] {
+    static func rows(
+        in room: RoomThread, contact: Contact, agents: [Contact] = [], advanced: Bool
+    ) -> [WaitingRow.Row] {
         let approvals = room.approvals.map { approval in
             let profile = room.state.anyMember(approval.memberID)?.profile
             let asker = String(localized: "\(room.state.name(approval.memberID)) in \(contact.name)")
             return WaitingRow.Row(
                 id: approval.id, contact: contact, avatar: agents.first { $0.id == profile },
                 title: ApprovalCard.heading(approval.prompt, agentName: asker),
-                detail: approval.prompt.shortCommand, action: .approve { room.answer(approval, with: $0) })
+                detail: approval.prompt.waitingDetail(advanced: advanced),
+                action: .approve { room.answer(approval, with: $0) })
         }
         let retries = room.retries.map { taskID in
             room.unretryable.contains(taskID)
@@ -201,8 +207,8 @@ public struct WaitingRow: View {
         Group {
             switch row.action {
             case .approve(let answer):
-                // As on the approval card: Deny bordered, Allow once filled in ink, the default.
-                Button("Deny") { answer(.deny) }.buttonStyle(.clickable(.bordered))
+                // As on the approval card: Don't allow bordered, Allow once filled in ink, the default.
+                Button("Don't allow") { answer(.deny) }.buttonStyle(.clickable(.bordered))
                     .tip("Doesn't run it. \(row.contact.name) is told and carries on.")
                     .disabled(!online)
                 Button("Allow once") { answer(.once) }.defaultAnswerButton()

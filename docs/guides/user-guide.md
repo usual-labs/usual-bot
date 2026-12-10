@@ -3,6 +3,7 @@
 A tour of what Usual Bot does, in the order you'll meet it. Everything works the same on Mac and
 iPhone unless a section says otherwise.
 
+- [Simple and Advanced](#simple-and-advanced)
 - [Contacts and the sidebar](#contacts-and-the-sidebar)
 - [Making and changing Bots](#making-and-changing-bots)
 - [Chatting with a Bot](#chatting-with-a-bot)
@@ -24,6 +25,26 @@ iPhone unless a section says otherwise.
 - [Reporting a problem](#reporting-a-problem)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 
+## Simple and Advanced
+
+Usual Bot has two views. **Simple**, the one it starts with, shows what your Bots say and what they
+need from you. **Advanced** also shows how they work: each tool step and how long a reply took, the
+commands a Bot runs or asks to run, branches, the terminal on the Mac, token counts, and the kinds of
+tokens in Usage. You pick one when you first sign in, and can change it in **Settings › General ›
+View**. Bots work the same either way.
+
+In the Simple view:
+
+- A Bot asking to run a command says what the command does, such as "Deletes files", with **Show
+  Command** for the command itself. It offers **Don't allow** and **Allow once**; **More** has
+  **Allow in this chat** and **Always allow**, each saying what it covers.
+- Something a Bot left running says "Working in the background", how long, and **Stop**, which
+  stops all of it. The Bot's row in the chat list says the same between replies.
+- A Bot's profile keeps **Skills**, **Allowed** and **Machine** under **Advanced**, and calls the
+  context **Chat memory**: how full the chat is, with **Make Room** once it's nearly full.
+- Waiting on you says what a command does instead of showing it.
+- Usage leads with what you spent, with one bar a day.
+
 ## Contacts and the sidebar
 
 Usual Bot follows Hermes [Bot Mode](https://hermes-agent.nousresearch.com/docs/user-guide/bot-mode).
@@ -42,7 +63,7 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   routine.
 - An amber dot means it needs you: it's waiting for your approval or an answer. While anything
   waits, **Waiting on you** sits above the chats with how many things wait. It opens a list of
-  them all, across Bots and rooms: Allow once and Deny answer an approval there, Try Again restarts
+  them all, across Bots and rooms: Allow once and Don't allow answer an approval there, Try Again restarts
   a room reply that stopped, and Open goes to the chat for the rest. It's hidden while nothing
   waits, and during a search.
 - A number counts the replies you haven't read. Reading a Bot's chat on one device clears its count
@@ -310,11 +331,10 @@ Type in the message box and press Return to send (Shift-Return for a new line). 
 can just start typing: after you click a Bot in the sidebar or somewhere in the chat, typing goes
 into the message box. On Mac, Settings can change sending to ⌘Return, leaving Return for new lines. A reply shows
 whole once the Bot has written it, with "Typing…" under the last message meanwhile, and has
-Markdown, code blocks you can copy, tables, diagrams and maths (below). While the Bot uses
-tools, one line such as "Forge edited a file and ran a command" sums them up; click it to see each
-step. Turn off **Show what Bots do with tools** in Settings › General for a plainer chat: those
-lines, to-do lists, helpers and finished background commands go, and only messages, Bots talking
-to each other and routines' results stay. While a Bot works, the line under the last message says
+Markdown, code blocks you can copy, tables, diagrams and maths (below). In the Advanced view, while
+the Bot uses tools, one line such as "Forge edited a file and ran a command" sums them up; click it
+to see each step. The Simple view leaves out those lines, to-do lists, helpers and the approvals you
+answered: messages, Bots talking to each other and routines' results stay. While a Bot works, the line under the last message says
 what kind of tool it's using ("Reading…", "Running a command…") or, between steps, the face and
 word Hermes picked, such as "(¬‿¬) pondering…". A wait on the provider or the Bot's own reasoning
 shows first.
@@ -327,7 +347,7 @@ is done, a quiet line under it says how many steps (tool calls) it took and how 
 that took under 5 seconds don't get one. Finished times come from what this device saw the reply do,
 so a reply that was already running when you opened the chat, or that ran while the app was away
 from the gateway, has none; its working line still says how long it has been going. The times are kept with the chat on this device; your other devices only have
-the ones they saw. Turning off **Show what Bots do with tools** hides these lines too.
+the ones they saw. Only the Advanced view shows these lines.
 
 A date such as "Yesterday 12:27 PM" sits above the first message and again after a new day starts
 or an hour passes. Hover a message on the Mac to see its time. On iPhone, drag the conversation
@@ -441,8 +461,8 @@ sending also puts the keyboard away; tap the message box to write again.
   that isn't downloaded yet while you're offline says so. Types this device can't play (such as
   WebM) can still be shared.
 - **While the Bot works.** The line above the box says what it's doing: reading, running a
-  command, waiting on its provider or compressing the conversation. If it keeps a to-do list or
-  hands work to helpers, a line such as "2 of 5 done" or "2 helpers working" shows that; click it to
+  command, waiting on its provider or compressing the conversation. In the Advanced view, if it
+  keeps a to-do list or hands work to helpers, a line such as "2 of 5 done" or "2 helpers working" shows that; click it to
   see each one. A helper left working in the background stays listed after the reply until it
   finishes, and the Bot's row in the list says how many helpers are working.
 - **Watch, steer or stop a helper.** Each working helper shows what it was asked, how long it has
@@ -451,8 +471,8 @@ sending also puts the keyboard away; tap the message box to write again.
   on. It reads your message once its current step is done. Helpers a reply left finished stay in
   its line, each with how it ended and how long it took. A gateway on an older Hermes shows the
   helpers without these controls, and rooms don't show members' helpers.
-- **See the branches a chat works in.** When a Bot and its helpers work in separate git
-  checkouts, "2 branches" shows above the message box (Hermes 1.0 and later). Click it for each
+- **See the branches a chat works in.** In the Advanced view, when a Bot and its helpers work in
+  separate git checkouts, "2 branches" shows above the message box (Hermes 1.0 and later). Click it for each
   branch, its repo and who works there: the chat itself or a helper, by what it was asked.
   **Copy Branch Name** copies it, to check it out elsewhere. The folders are on the Hermes
   machine, so they can't be opened from the app. A detached checkout says "Detached". Rooms
@@ -700,11 +720,13 @@ in the chat with what it wants to run and why:
 | **Allow once** | Runs it this time only. |
 | **Allow in this chat** | Allows this kind of command for the rest of this chat. |
 | **Always allow** | Adds it to the Bot's permanent allow list. |
-| **Deny** | Refuses; the Bot is told and carries on. |
+| **Don't allow** | Refuses; the Bot is told and carries on. |
 
-Allow once is filled in, as the choice to make when in doubt. Deny sits beside it, and the wider
-allows apart from it; the card says under its buttons what those cover, and on the Mac pointing at
-a button says it too.
+Allow once is filled in, as the choice to make when in doubt. Don't allow sits beside it. In the
+Advanced view the card shows the command, and the wider allows sit apart, with what they cover
+under the buttons; on the Mac pointing at a button says it too. The Simple view says what the
+command does instead, keeps the command behind **Show Command**, and puts the wider allows in
+**More** (see [Simple and Advanced](#simple-and-advanced)).
 
 On the Mac, while a card waits and the message box is empty, **Return** or **1** allows once and
 **2** denies. The wider allows have no key, so a slip never allows more than this once. The buttons
@@ -712,7 +734,7 @@ show their keys, and the message box says **Answer the card above** while a card
 too). With anything typed in the box, or while you're composing text with an input method, Return
 and the numbers go to your message as usual. When several cards wait, the keys answer the oldest.
 
-After **Allow in this chat**, a line above the message box says what you allowed, such as
+After **Allow in this chat**, a line above the message box says what you allowed (Advanced view), such as
 **Allowed in this chat: “docker system df” and commands like it**. Click or tap it for **What
 You've Allowed**, which is also in the chat's **…** menu on iPhone, under **View › What You've
 Allowed…** on the Mac, and on the Bot's profile as **Allowed**. It lists:
@@ -726,14 +748,14 @@ Allowed…** on the Mac, and on the Bot's profile as **Allowed**. It lists:
   gateway, so the Bot asks again. Removing never allows anything new. If the gateway can't show
   them, they're in `command_allowlist` in the Bot's `config.yaml`.
 
-Answered cards don't stay in the chat: each turn's answers fold into one quiet line, such as
+Answered cards don't stay in the chat. In the Advanced view each turn's answers fold into one quiet line, such as
 **Allowed 2 commands · Denied 1**, which opens to show each command and what you chose.
 
 In a sandbox, a Bot can also ask to read or change a folder, or to reach a site. There **Allow
 once** lasts until the sandbox is switched off. To tell the Bot why you denied something, write to
-it in the chat: Hermes doesn't pass a reason on with a Deny.
+it in the chat: Hermes doesn't pass a reason on with a Don't allow.
 
-Room approvals look and work the same, with **Allow once** and **Deny**, and fold the same way once
+Room approvals look and work the same, with **Allow once** and **Don't allow**, and fold the same way once
 answered, saying which Bot asked. A room has nothing wider to allow, so it has no What You've Allowed.
 
 When a Bot asks you a question with choices, the same kind of card shows the options; pick one
@@ -824,7 +846,8 @@ Bot's name above the chat):
   shows as the one Hermes sends instead: the nearest lower level, or the lowest if none is lower.
 - **Context** shows how full the conversation's context window is, with the chat's totals. After
   the gateway restarts, Hermes doesn't know it again until the Bot's next reply, so it shows the
-  last figure this device saw.
+  last figure this device saw. The Simple view calls it **Chat memory** and says only how full it
+  is, with **Make Room** (Compress) once it's nearly full.
   **Compress** summarises older messages to free space; it stands out once the context is 70%
   full, and waits while the Bot is replying. A note in the chat says what it did. On iPhone, tap
   **Context** to see the numbers and **Compress Chat**.
@@ -1015,7 +1038,7 @@ says so.
 
 ## A Bot's terminal (Mac)
 
-Every Bot's chat on the Mac has a **Terminal** button (a terminal window) at the top right, beside
+In the Advanced view, every Bot's chat on the Mac has a **Terminal** button (a terminal window) at the top right, beside
 **Browser** and **Computer**, with a green dot while the Bot is running a command. It and ⌘J
 (**View › Show Terminal**) open a drawer along the bottom of the chat, under the message box, so
 you can keep chatting. ⌘J, the button or **Hide** puts it away. Drag its top edge to make it
@@ -1279,15 +1302,16 @@ you’re doing.
   room only on a gateway whose rooms take files; otherwise it stays in the box and the panel says
   why. On iPhone, share a screenshot or selected text to Usual Bot from the share sheet instead.
 - If the answer fails, the panel shows the same card as the chat, with its one button.
-- **Waiting on you** lists what every Bot and room is waiting for: approvals, with Allow and
-  Deny; room replies that stopped partway, with Try Again; and questions, passwords, sign-ins and
+- **Waiting on you** lists what every Bot and room is waiting for: approvals, with Allow once and
+  Don't allow; room replies that stopped partway, with Try Again; and questions, passwords, sign-ins and
   apps to connect, with Open.
 
 Usual Bot keeps running in the menu bar after you close its window. Quick Message stays available
 there even if you disable its shortcut. Quit the app from the menu bar item.
 
 While anything waits on you, the menu bar item shows how many, and its menu lists them at the top.
-An approval opens to its command, **Allow Once** and **Deny**; a room's reply that stopped, to
+An approval opens to its command (in the Simple view, what it does), **Allow Once** and **Don't
+Allow**; a room's reply that stopped, to
 **Try Again**; each can open its chat, and the rest open it when you choose them. Offline, only
 opening works.
 
@@ -1476,13 +1500,13 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   Markdown marks (pushed ones need the push plugin 0.3.2 or later). With previews off, new alerts say only who
   it's from. System notification settings and Focus also apply. A chat you're reading doesn't alert;
   any other does, even while you're in the app. Tapping one opens that chat. You can also answer
-  from the notification itself, without opening the app: **Allow Once** or **Deny** an approval,
+  from the notification itself, without opening the app: **Allow Once** or **Don't Allow** an approval,
   pick one of a question's choices (when it has four or fewer) or type an answer, and **Reply** to
   a message, in a chat or a room. The answer shows in the chat as if you'd given it there. If the
   question was already answered on another device, timed out or was withdrawn, a notification says
   so and nothing is sent; if Usual Bot can't reach your gateway in time, one says that, and a reply
   waits in the chat to send once you're connected (or, if the chat can't hold it, in its message
-  box). Answering needs your iPhone unlocked, except Deny. An approval's
+  box). Answering needs your iPhone unlocked, except Don't Allow. An approval's
   notification is time-sensitive, so it can come through a Focus that allows that. On a push,
   answering an approval or question needs the push plugin 0.18.0 or later; Reply works with any.
   Questions asking several things at once, secrets and passwords, and a room's approvals still

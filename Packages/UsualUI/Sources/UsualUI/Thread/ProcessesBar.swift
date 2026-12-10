@@ -4,14 +4,56 @@ import SwiftUI
 /// Background commands the Bot left running in this chat, above the message box: one line saying
 /// what runs and for how long, and on a tap each command with its latest output and a Stop. Before
 /// it, only the sidebar's dot said anything was running, and a reply that ended said nothing more.
-/// When the last one ends the bar goes, and the chat's line for it says how it ended.
+/// When the last one ends the bar goes, and the chat's line for it says how it ended. The Simple
+/// view says only that the Bot works in the background, for how long, and Stop: a command reads as
+/// code, and Hermes doesn't say what one is for.
 struct ProcessesBar: View {
     let thread: ChatThread
     @State private var isOpen = false
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     private var processes: [BackgroundProcess] { thread.runningProcesses }
 
     var body: some View {
+        if advanced { detailed } else { plain }
+    }
+
+    private var plain: some View {
+        HStack(spacing: 8) {
+            PulsingDot().zoomedFrame(width: 16)
+            Text(BackgroundProcess.plainSummary)
+                .scaledFont(size: 12.5)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .layoutPriority(-1)
+            if let since = processes.map(\.startedAt).min() { RunTime(since: since) }
+            Spacer(minLength: 0)
+            if !thread.isAttached {
+                Text("Offline").scaledFont(size: 12).foregroundStyle(Theme.secondaryInk).fixedSize()
+            }
+            if processes.allSatisfy({ thread.stoppingProcesses.contains($0.id) }) {
+                ProgressView().controlSize(.small)
+            } else {
+                Button("Stop") {
+                    for process in processes { thread.stopProcess(process.id) }
+                }
+                .buttonStyle(.clickable(.borderless))
+                .scaledFont(size: 12, weight: .semibold)
+                .fixedSize()
+                .disabled(!thread.isAttached)
+                .help(Text("Stops what's running in the background. The Bot is told it was stopped."))
+                .accessibilityLabel(Text("Stop what's running in the background"))
+            }
+        }
+        .zoomedFrame(minHeight: 34)
+        .padding(.leading, 14)
+        .padding(.trailing, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .accessibilityElement(children: .contain)
+    }
+
+    private var detailed: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: toggle) { line }
                 .buttonStyle(.plain)

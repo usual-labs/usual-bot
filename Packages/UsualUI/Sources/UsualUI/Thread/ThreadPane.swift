@@ -57,6 +57,8 @@ struct ThreadPane: View {
     #if os(macOS)
         /// The terminal drawer (⌘J): open for every Bot's chat until you hide it.
         @AppStorage("showsTerminal") private var showsTerminal = false
+        /// The terminal is the Advanced view's.
+        @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
     #endif
     @Environment(\.screens) private var screens
     @Environment(\.drafts) private var drafts
@@ -365,9 +367,10 @@ struct ThreadPane: View {
 
     /// The agent's browser, for agents only.
     #if os(macOS)
-        /// The agent's shell and the commands it ran, for agents only.
+        /// The agent's shell and the commands it ran, for agents only, in the Advanced view: its
+        /// button, drawer and ⌘J go with it.
         private var terminal: BotTerminal? {
-            contact.kind == .agent ? screens?.terminal(for: contact) : nil
+            contact.kind == .agent && advanced ? screens?.terminal(for: contact) : nil
         }
 
         /// Opens the terminal drawer. A dot shows while the agent is running a command.

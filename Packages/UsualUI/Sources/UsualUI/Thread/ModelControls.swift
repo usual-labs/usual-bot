@@ -3,9 +3,10 @@ import SwiftUI
 
 /// How a chat's model and thinking level read in its menus.
 enum ModelControls {
-    /// A model ID without its vendor folder: `x-ai/grok-5` reads `grok-5`.
+    /// A model ID as people say it (`ModelName`): `x-ai/grok-5` reads "Grok 5", and one without a
+    /// rule loses only its vendor folder.
     static func short(_ name: String) -> String {
-        name.split(separator: "/").last.map(String.init) ?? name
+        ModelName.display(name)
     }
 
     /// The chat's thinking level, or the provider's default when none is set.

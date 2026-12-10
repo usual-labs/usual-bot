@@ -110,7 +110,7 @@ extension ChatThread {
 
     private var waitingRequests: [(id: String, text: String)] {
         let commands = approvals.map {
-            (id: $0.id, text: String(localized: "Wants to run “\($0.shortCommand)”"))
+            (id: $0.id, text: $0.waitingAsk(advanced: AppView.isAdvanced))
         }
         let asked = questions.map {
             let question = $0.questions.first.map { AgentAlert.plain($0.text) }

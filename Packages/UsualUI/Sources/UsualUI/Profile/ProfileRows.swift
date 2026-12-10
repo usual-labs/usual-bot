@@ -28,37 +28,87 @@ struct ProfileRows<Destination: View>: View {
     var open: (ProfilePanel.Tab) -> Void = { _ in }
     /// iPhone pushes the page.
     @ViewBuilder let destination: (ProfilePanel.Tab) -> Destination
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
+    /// The Simple view's Advanced row, opened.
+    @State private var showsAdvanced = false
+
+    /// Pages the Simple view keeps under Advanced. They stay reachable there, so an Always allow
+    /// can still be found and taken back.
+    static var advancedTabs: Set<ProfilePanel.Tab> { [.skills, .allowed, .machine] }
 
     var body: some View {
         Section {
-            ForEach(tabs, id: \.self) { tab in
-                #if os(iOS)
-                    // A link to its view, not a value: no destination to register on the chat's stack.
-                    NavigationLink {
-                        destination(tab)
-                    } label: {
-                        label(tab)
-                    }
-                #else
-                    Button {
-                        open(tab)
-                    } label: {
-                        HStack(spacing: 6) {
-                            label(tab)
-                            Image(systemName: "chevron.right")
-                                .imageScale(.small)
-                                .foregroundStyle(Theme.secondaryInk)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.clickable)
-                    .foregroundStyle(Theme.ink)
-                    .accessibilityHint(Text("Opens \(Text(tab.title))"))
-                #endif
+            if advanced {
+                ForEach(tabs, id: \.self) { row($0) }
+            } else {
+                ForEach(tabs.filter { !Self.advancedTabs.contains($0) }, id: \.self) { row($0) }
+                advancedRow
+                if showsAdvanced {
+                    ForEach(tabs.filter(Self.advancedTabs.contains), id: \.self) { row($0) }
+                }
             }
         } header: {
             ProfileSectionHeader("Bot")
         }
+    }
+
+    private var advancedRow: some View {
+        Button {
+            withAnimation(.smooth(duration: 0.2)) { showsAdvanced.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                LabeledContent {
+                    if !showsAdvanced {
+                        Text("Skills, Allowed, Machine").foregroundStyle(Theme.secondaryInk).lineLimit(1)
+                    }
+                } label: {
+                    #if os(iOS)
+                        ProfileRowLabel(title: "Advanced", systemName: "gearshape.fill", color: .gray)
+                    #else
+                        Label {
+                            Text("Advanced")
+                        } icon: {
+                            Image(systemName: "gearshape").zoomedFrame(width: 20)
+                        }
+                    #endif
+                }
+                Image(systemName: "chevron.right")
+                    .imageScale(.small)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .rotationEffect(.degrees(showsAdvanced ? 90 : 0))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.clickable)
+        .foregroundStyle(Theme.ink)
+        .accessibilityValue(Text(showsAdvanced ? "Shown" : "Skills, Allowed and Machine"))
+        .accessibilityHint(Text(showsAdvanced ? "Hides Skills, Allowed and Machine" : "Shows them"))
+    }
+
+    @ViewBuilder private func row(_ tab: ProfilePanel.Tab) -> some View {
+        #if os(iOS)
+            // A link to its view, not a value: no destination to register on the chat's stack.
+            NavigationLink {
+                destination(tab)
+            } label: {
+                label(tab)
+            }
+        #else
+            Button {
+                open(tab)
+            } label: {
+                HStack(spacing: 6) {
+                    label(tab)
+                    Image(systemName: "chevron.right")
+                        .imageScale(.small)
+                        .foregroundStyle(Theme.secondaryInk)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.clickable)
+            .foregroundStyle(Theme.ink)
+            .accessibilityHint(Text("Opens \(Text(tab.title))"))
+        #endif
     }
 
     /// Phone only where this device answers a Bot's phone tools: the Mac would offer switches for

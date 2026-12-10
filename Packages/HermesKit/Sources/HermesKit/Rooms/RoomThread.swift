@@ -252,8 +252,7 @@ public final class RoomThread {
             approvals.map { approval in
                 (
                     id: approval.id,
-                    text: String(
-                        localized: "\(state.name(approval.memberID)) wants to run “\(approval.prompt.shortCommand)”")
+                    text: approval.prompt.waitingAsk(by: state.name(approval.memberID), advanced: AppView.isAdvanced)
                 )
             }
             + retries.map { taskID in

@@ -94,11 +94,17 @@ extension EnvironmentValues {
 
 /// How a pause is put in words.
 enum PauseWording {
-    /// What a pause does and doesn't hold, said wherever you pause.
-    static let explanation = String(
-        localized:
-            "Pausing stops what it's doing (its reply, helpers and background commands) and turns its routines off until you resume it. Messages still reach it, from here and from messaging apps, and it answers them. To hold everything on the gateway, send /pause in any chat."
-    )
+    /// What a pause does and doesn't hold, said wherever you pause: in the Simple view, one line.
+    static func explanation(advanced: Bool) -> String {
+        guard advanced else {
+            return String(
+                localized: "Stops what it's doing and its routines until you resume it. Messages still reach it.")
+        }
+        return String(
+            localized:
+                "Pausing stops what it's doing (its reply, helpers and background commands) and turns its routines off until you resume it. Messages still reach it, from here and from messaging apps, and it answers them. To hold everything on the gateway, send /pause in any chat."
+        )
+    }
 
     /// "Paused since 9:12 AM", "Paused since yesterday, 9:12 AM" or a date further off.
     static func since(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
@@ -130,6 +136,7 @@ struct PauseSection: View {
     let contact: Contact
 
     @Environment(\.botPausing) private var pausing
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     var body: some View {
         if let pausing, contact.kind == .agent {
@@ -172,7 +179,9 @@ struct PauseSection: View {
     }
 
     private func footer(_ pausing: BotPausing, pause: BotPause?) -> String {
-        var lines = [pause.map { PauseWording.held($0.heldRoutines.count) } ?? PauseWording.explanation]
+        var lines = [
+            pause.map { PauseWording.held($0.heldRoutines.count) } ?? PauseWording.explanation(advanced: advanced)
+        ]
         if let reason = pausing.unavailable { lines.append(reason) }
         return lines.joined(separator: " ")
     }

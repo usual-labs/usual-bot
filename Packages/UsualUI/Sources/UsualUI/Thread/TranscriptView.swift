@@ -17,7 +17,7 @@ struct TranscriptView: View, @MainActor Equatable {
     @State private var returnJump: MessageJump?
     /// The earlier chat the "New chat" line opened.
     @State private var readingEarlier: EarlierChat?
-    @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
+    @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
         // A reloaded transcript numbers its items afresh, so a position kept by item would now

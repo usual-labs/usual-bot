@@ -165,7 +165,7 @@ struct BotExchangeLine: View {
     let running: Bool
     /// Opens the line: a search found something in it.
     var reveals = false
-    @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
+    @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
         FoldedRow(symbol: running ? nil : symbol, openByDefault: reveals) {

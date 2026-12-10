@@ -37,7 +37,7 @@ struct RoomPane: View {
     @Environment(\.roomEditing) private var roomEditing
     @Environment(\.linkStatus) private var linkStatus
     @Environment(\.chatLinking) private var linking
-    @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
+    @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
         content

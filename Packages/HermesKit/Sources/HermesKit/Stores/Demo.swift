@@ -486,7 +486,7 @@
             threads["atlas"]?.queue.append(
                 QueuedMessage(
                     id: "demo-not-sent", text: "Can you add the search numbers to Monday's update?",
-                    outbox: .failed, failure: "Your gateway turned it down: the chat's queue is full."))
+                    outbox: .failed, failure: "Too many messages are waiting. Try again in a moment."))
             threads["tutor"]?.queue.append(
                 QueuedMessage(
                     id: "demo-waiting", text: "Can you give me five practice questions on what we covered?",

@@ -41,7 +41,7 @@ extension AgentNotifications {
             identifier: NotificationActions.allow, title: String(localized: "Allow Once"),
             options: [.authenticationRequired])
         let deny = UNNotificationAction(
-            identifier: NotificationActions.deny, title: String(localized: "Deny"), options: [.destructive])
+            identifier: NotificationActions.deny, title: String(localized: "Don't Allow"), options: [.destructive])
         let reply = UNTextInputNotificationAction(
             identifier: NotificationActions.reply, title: String(localized: "Reply"),
             options: [.authenticationRequired], textInputButtonTitle: String(localized: "Send"),

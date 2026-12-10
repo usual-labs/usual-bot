@@ -15,7 +15,7 @@
                         forge,
                         AgentAlert(
                             id: approval.id, kind: .needsYou, subtitle: nil,
-                            preview: String(localized: "Wants to run “\(approval.shortCommand)”"),
+                            preview: approval.waitingAsk(advanced: isAdvancedView),
                             ask: NotificationAsk(approval))
                     ))
                 shown.append(

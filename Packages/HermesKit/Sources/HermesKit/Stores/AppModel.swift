@@ -53,6 +53,9 @@ public final class AppModel {
     public internal(set) var hiddenBots: [Contact] = [] {
         didSet { nameRoomMembers() }
     }
+    /// The Advanced view rather than the Simple one (`AppView`). The app sets it from the setting,
+    /// so the chat list follows a change at once.
+    public var isAdvancedView = AppView.isAdvanced
     /// The chat on screen, if any. Its replies don't count as unread.
     public var visibleContactID: Contact.ID? {
         didSet {
@@ -463,7 +466,7 @@ public final class AppModel {
                 let tokens = try await NativeSignIn.run(gateway: gateway, http: http, presenter: presenter)
                 try? tokenStore.save(tokens, for: gateway)
                 if saved == nil {
-                    let added = SavedGateway(address: gateway, name: takeSetupName(for: gateway))
+                    let added = SavedGateway(address: gateway, name: takeSetupName(for: gateway) ?? newGatewayName)
                     gateways.append(added)
                     offerYoureIn(added)
                 }
@@ -733,12 +736,12 @@ public final class AppModel {
                 }
                 // The row names what's at work besides the reply: helpers, and between replies the
                 // commands left running. Not when that would hide a reply you haven't read.
-                if contact.activity == .working, thread.unreadCount == 0, !thread.isMarkedUnread {
-                    if let helpers = Self.helperLine(summary.helpersRunning) {
-                        contact.preview = helpers
-                    } else if let running = BackgroundProcess.summary(thread.runningProcesses), !summary.isRunning {
-                        contact.preview = running
-                    }
+                if contact.activity == .working, thread.unreadCount == 0, !thread.isMarkedUnread,
+                    let working = Self.workingLine(
+                        helpers: summary.helpersRunning, processes: thread.runningProcesses,
+                        replying: summary.isRunning, advanced: isAdvancedView)
+                {
+                    contact.preview = working
                 }
             } else if let room = rooms[contact.id] {
                 contact.activity = room.activity
@@ -757,6 +760,17 @@ public final class AppModel {
             }
             return contact
         }
+    }
+
+    /// What a working Bot's row says besides its last message: in the Advanced view its helpers,
+    /// or between replies the commands it left running; in the Simple view only that it's working
+    /// in the background, never a command.
+    nonisolated static func workingLine(
+        helpers: Int, processes: [BackgroundProcess], replying: Bool, advanced: Bool
+    ) -> String? {
+        if advanced, let line = helperLine(helpers) { return line }
+        guard !processes.isEmpty, !replying else { return nil }
+        return advanced ? BackgroundProcess.summary(processes) : BackgroundProcess.plainSummary
     }
 
     /// A Bot's row while helpers work for it.

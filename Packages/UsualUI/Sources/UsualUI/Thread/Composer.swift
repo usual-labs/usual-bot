@@ -29,6 +29,7 @@ struct Composer: View {
     @Environment(\.linkStatus) private var linkStatus
     @Environment(\.botPausing) private var pausing
     @AppStorage(PlanLimitNotice.dismissedKey) private var dismissedPlanLimits = ""
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
     /// The text while you rewrite a message. Your draft waits meanwhile, and is back in
     /// the box once the edit is sent or stopped.
     @State private var edit = ""
@@ -112,13 +113,14 @@ struct Composer: View {
         if thread.goal != nil, thread.goalPhase != nil { bars.append(.goal) }
         if !thread.backgroundTasks.isEmpty { bars.append(.backgroundTasks) }
         if !thread.runningProcesses.isEmpty { bars.append(.processes) }
-        if thread.showsBranches { bars.append(.branches) }
+        // Branches and allow rules are the Advanced view's: the rules stay in the Bot's Allowed page.
+        if advanced, thread.showsBranches { bars.append(.branches) }
         for question in thread.sideQuestions {
             bars.append(.sideQuestion(question.id, answered: question.answer != .waiting))
         }
         if !thread.queuedOnGateway.isEmpty { bars.append(.queue) }
         if thread.stopFailure != nil { bars.append(.stopFailed) }
-        if !thread.allowedInChat.isEmpty, !thread.hidesAllowedLine { bars.append(.allowed) }
+        if advanced, !thread.allowedInChat.isEmpty, !thread.hidesAllowedLine { bars.append(.allowed) }
         return ComposerBar.ordered(bars, onPhone: ComposerBar.onPhone)
     }
 
@@ -260,7 +262,8 @@ struct Composer: View {
         }
         if let approval = thread.approvals.first { return ApprovalKeys.placeholder(for: approval) }
         if thread.questionTheBoxAnswers != nil { return String(localized: "Answer \(agentName)") }
-        if thread.state.isRunning { return String(localized: "Steer \(agentName) while it works") }
+        // Short: the box is narrow on iPhone, and a Bot's name can be long.
+        if thread.state.isRunning { return String(localized: "Tell \(agentName) more") }
         return String(localized: "Ask \(agentName)")
     }
 }

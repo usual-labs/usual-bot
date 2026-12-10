@@ -134,6 +134,7 @@ Debug builds read these environment variables:
 | `--demo-updated`, with the demo | Shows the one-time tip after an update ("Updated to 0.6.0."). Show Me opens TestFlight; the close button hides it. With `--demo-update` too, the newer build's banner wins until Later. Asks nothing. |
 | `--demo-long-chat` | Runs the demo with long, uneven chats (tool lines, lists, tables and code included) and a room to check scrolling, app switching and reflow. Never connects. |
 | `--demo-first-run` | Runs the demo signed out, on the Welcome screen. On the Mac a made-up "Hermes is on this Mac" card shows, and Get Hermes keeps looking. Any sign-in enters the demo. Never connects. |
+| `--demo-youre-in`, with the demo | Opens on "You're in", as after a gateway's first sign-in. It asks for Simple or Advanced only while neither is stored. |
 | `USUALBOT_DEMO_PLUGIN_UPDATE=1`, with the demo | The gateway has an older Usual Bot plugin: the Mac sidebar's Plugins button shows its yellow dot and the Plugins sheet offers Update. |
 | `USUALBOT_SHOW_QUICK_PANEL=1` | Opens the ⌥Space panel shortly after launch (Mac). |
 | `USUALBOT_OPEN_PLUGINS=1` | Opens the Plugins sheet shortly after sign-in (Mac, Debug builds). |
@@ -147,7 +148,8 @@ Debug builds read these environment variables:
 | `USUALBOT_RECORD_FRAMES=1` | Appends every socket frame to `usualbot-frames.jsonl` in the app's temporary directory, with answers to masked prompts and vault secrets blanked. |
 
 Launch arguments set the stored UI choices for one run, which helps for screenshots:
-`-selectedContact forge -showsProfile YES -sidebarWidth 300`. Leave them off a bench: a launch
+`-selectedContact forge -showsProfile YES -sidebarWidth 300`, and `-advancedView YES` or `NO` for
+the Advanced or Simple view. Leave them off a bench: a launch
 argument outranks what the bench stores, so `-selectedContact` keeps every switch on one chat. Leave
 it off when you test switching chats too: clicking another chat leaves the launch argument's open.
 

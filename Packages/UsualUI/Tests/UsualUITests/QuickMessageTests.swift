@@ -29,7 +29,7 @@ struct QuickMessageTests {
         let summary = try #require(
             RoomSummary(["room_id": "launch", "name": "Launch crew", "members": .array([])]))
         let room = RoomThread.sample(summary, events: [], retries: ["demo-retry": nil])
-        let retry = WaitingOnYou.rows(in: room, contact: contact).first { $0.id == "demo-retry" }
+        let retry = WaitingOnYou.rows(in: room, contact: contact, advanced: false).first { $0.id == "demo-retry" }
         #expect(retry?.title == "A reply in Launch crew didn't finish")
         if case .retry = retry?.action {} else { Issue.record("A stopped room reply should offer Try Again") }
         let rows = WaitingOnYou.rows(model: model, contacts: model.sidebarContacts)

@@ -1,12 +1,15 @@
 import HermesKit
 import SwiftUI
 
-/// Once per gateway, after its first sign-in here: its Bots, and up to three things worth doing,
-/// the same rows as Settings › Gateway. Start Chatting closes it, and Settings › Gateway keeps the
-/// list. Other features add their own rows to `WorthDoing`.
+/// Once per gateway, after its first sign-in here: its Bots, the Simple or Advanced view until
+/// you've picked one, and up to three things worth doing, the same rows as Settings › Gateway.
+/// Start Chatting closes it, and Settings keeps the choice and the list. Other features add their
+/// own rows to `WorthDoing`.
 struct YoureInSheet: View {
     let model: AppModel
     let close: () -> Void
+    /// Nobody has picked a view on this device yet. Read once, so picking doesn't hide the rows.
+    @State private var asksView = UserDefaults.standard.object(forKey: AppPreferences.advancedViewKey) == nil
 
     private var bots: [Contact] {
         model.contacts.filter { $0.kind == .agent }
@@ -19,12 +22,21 @@ struct YoureInSheet: View {
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
             }
+            if asksView {
+                Section {
+                    ViewChoice()
+                } header: {
+                    Text("View")
+                } footer: {
+                    Text("You can change it in Settings › General.")
+                }
+            }
             worthDoing
         }
         .formStyle(.grouped)
         .thinScroller()
         .safeAreaInset(edge: .bottom) {
-            Button(action: close) {
+            Button(action: start) {
                 Text("Start Chatting").frame(maxWidth: .infinity)
             }
             .buttonStyle(.inkGlassProminent)
@@ -85,6 +97,15 @@ struct YoureInSheet: View {
                 Text("Worth doing")
             }
         }
+    }
+
+    /// Keeps the view shown as the one picked, so the next gateway doesn't ask again.
+    private func start() {
+        if asksView {
+            let defaults = UserDefaults.standard
+            defaults.set(defaults.bool(forKey: AppPreferences.advancedViewKey), forKey: AppPreferences.advancedViewKey)
+        }
+        close()
     }
 
     private var name: String { model.activeGateway?.displayName ?? String(localized: "Hermes") }

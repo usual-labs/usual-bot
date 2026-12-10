@@ -6,6 +6,7 @@ import SwiftUI
 /// menu bar item.
 struct PauseAllSection: View {
     let model: AppModel
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     var body: some View {
         let pausing = BotPausing(model)
@@ -48,7 +49,7 @@ struct PauseAllSection: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if let reason = pausing.unavailable { Text(reason) }
-                Text(PauseWording.explanation)
+                Text(PauseWording.explanation(advanced: advanced))
                 Text(
                     "Once every Bot is paused, Pause Every Bot also stops new helpers from starting anywhere on the gateway, until you resume a Bot or the gateway restarts."
                 )

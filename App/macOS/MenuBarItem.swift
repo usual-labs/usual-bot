@@ -169,7 +169,7 @@
             switch row.action {
             case .approve(let answer):
                 submenu.addItem(ActionItem(String(localized: "Allow Once"), enabled: online) { answer(.once) })
-                submenu.addItem(ActionItem(String(localized: "Deny"), enabled: online) { answer(.deny) })
+                submenu.addItem(ActionItem(String(localized: "Don't Allow"), enabled: online) { answer(.deny) })
             case .retry(let retry):
                 submenu.addItem(ActionItem(String(localized: "Try Again"), enabled: online, retry))
             case .pairing(let approve, let deny):

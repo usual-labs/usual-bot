@@ -10,6 +10,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
     let connectOptions: () -> ConnectOptions
     /// More items for the gateway menu, after the gateway's status.
     let gatewayMenu: () -> GatewayMenu
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
     #if os(macOS)
         @Environment(\.openSettings) private var openSettings
         @Environment(\.openWindow) private var openWindow
@@ -37,6 +38,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
         Group { content }
             // A scanned code or `usualbot://setup` link asks here, signed in or not.
             .setupConfirmation(model: model, presenter: presenter)
+            // The chat list's lines follow the view at once (`AppModel.isAdvancedView`).
+            .onChange(of: advanced, initial: true) { model.isAdvancedView = advanced }
             #if os(macOS)
                 // Inside `appPreferences()`, so it has the window's zoom and pointing hands.
                 .sheet(

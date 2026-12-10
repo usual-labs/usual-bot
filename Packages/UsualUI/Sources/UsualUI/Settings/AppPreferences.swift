@@ -1,3 +1,4 @@
+import HermesKit
 import SwiftUI
 
 /// Device-local preferences shared with the native app shell.
@@ -11,8 +12,9 @@ public enum AppPreferences {
     public static let needsYouNotificationsKey = "needsYouNotifications"
     public static let notificationSoundKey = "notificationSound"
     public static let notificationPreviewsKey = "notificationPreviews"
-    /// Off: chats leave out the lines for tools a Bot used (`TranscriptItem.isToolActivity`).
-    public static let showToolActivityKey = "showToolActivity"
+    /// The Advanced view (`AppView`): chats show the lines for tools a Bot used
+    /// (`TranscriptItem.isToolActivity`), commands, branches, models and tokens. Off is the Simple view.
+    public static let advancedViewKey = AppView.advancedKey
     /// Off: a routine's result folds into one line you click to read (`RoutineLine`).
     public static let showRoutineResultsKey = "showRoutineResults"
     /// Off: replies show no cards for the pages they link to (`LinkPreviewRow`).

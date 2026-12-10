@@ -14,6 +14,7 @@ struct GoalBar: View {
     let agentName: String
     @State private var isOpen = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -89,7 +90,8 @@ struct GoalBar: View {
 
     private var sideNote: String? {
         if !thread.isAttached { return String(localized: "Offline") }
-        guard phase == .working || phase == .waiting, goal.turnsAllowed > 0 else { return nil }
+        // Turns are the Advanced view's: the bar's own line says the goal and how it's going.
+        guard advanced, phase == .working || phase == .waiting, goal.turnsAllowed > 0 else { return nil }
         return String(localized: "\(goal.turnsUsed) of \(goal.turnsAllowed)")
     }
 

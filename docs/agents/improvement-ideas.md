@@ -124,6 +124,11 @@ Child-local ideas stay in their package KBs.
 - **More to answer from a notification.** A room's approval (the plugin's room push would need the
   member, task and request IDs), questions asking several things (one notification per question),
   and a notification from the gateway that isn't open (answering would switch the app to it).
+- **Simple view in pushed notifications.** The plugin writes an approval push's text on the gateway
+  ("Wants to run “…”"), so in the Simple view a pushed approval still names its command, where the
+  app's own alerts and Waiting on you don't. The notification extension could reword it from the
+  sealed `ask` once the view is in the App Group's settings, or the plugin could send the kind
+  and Hermes's label beside the command.
 - **Queue: a choice of what Send does.** Someone who always queues has to press Queue each time; a
   setting would follow Hermes's `busy_input_mode`.
 - **Notify when a Bot's run fails.** "Only when it needs me" lets a `failed` push through, but the

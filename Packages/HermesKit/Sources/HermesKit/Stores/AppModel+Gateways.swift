@@ -51,6 +51,17 @@ extension AppModel {
         switchTo(id)
     }
 
+    /// A gateway's name until you give it one, so the sidebar shows a name rather than an
+    /// address: "Hermes", then "Hermes 2".
+    var newGatewayName: String {
+        let taken = Set(gateways.map(\.displayName))
+        let first = String(localized: "Hermes")
+        guard taken.contains(first) else { return first }
+        var number = 2
+        while taken.contains(String(localized: "Hermes \(number)")) { number += 1 }
+        return String(localized: "Hermes \(number)")
+    }
+
     /// The name this device shows for a gateway; empty goes back to its host.
     public func rename(_ id: SavedGateway.ID, to name: String) {
         guard let index = gateways.firstIndex(where: { $0.id == id }) else { return }

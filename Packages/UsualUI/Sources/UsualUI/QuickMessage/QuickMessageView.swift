@@ -365,7 +365,7 @@ private struct QuickAnswer: View {
     let contact: Contact
     let start: Int
     let agents: [Contact.ID: Contact]
-    @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
+    @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
         ScrollView {

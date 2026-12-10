@@ -20,6 +20,15 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
 - **User-facing text calls them Bots,** never agents, to match New, Rename and Delete Bot, Hermes's
   own Bot Mode and Bot Chat, and the Grok-style naming of Create. "Agent" stays in code, logs,
   developer docs, Hermes's product name (Hermes Agent) and text sent to the model.
+- **Two views, Simple and Advanced, and no finer switches** (the developer's call, December 2026).
+  Simple, the default, is for someone who isn't a developer: what Bots say and what they need from
+  you. Advanced adds how they work: tool steps and reply times, commands (in approvals, the
+  background bar, the chat list), branches, the terminal, token counts and tokens by kind. You're
+  In asks once, while nothing is stored (`AppView.advancedKey`), and Settings › General changes it.
+  It replaced the tool activity switch. The Vault stays a main profile row in both; Skills, Allowed
+  and Machine fold under the profile's Advanced row in Simple, still reachable. Simple describes an
+  approval from Hermes's label (`ApprovalPrompt.plainWords`); a label no rule knows shows as written,
+  so a new Hermes rule is never hidden, only less plain.
 - Fast mode isn't built. Only a message that starts with a command runs it; a `/skill` later in the
   text is sent as written, as in the official app.
 
@@ -832,7 +841,7 @@ read at Hermes `2bd378ed1b`.
 - **It goes under the turn's last reply, as its own folded row,** not in a tool line: a reply can
   have several tool lines between its messages, or none. A turn that ended with no reply (stopped
   before saying anything, failed) has nothing to put it under, and the failure card says enough.
-  It hides with Settings' tool activity, as what the Bot did on the way.
+  Only the Advanced view shows it, as what the Bot did on the way.
 - **Cached, and carried over a reload by the reply's words and time** (`ReturnPoint`), as the
   Stopped line is. A running turn's clock isn't cached: a relaunch can't follow it.
 - **The working line moves every 5 s** (`ReplyElapsed`, a `TimelineView` round the time alone), and
@@ -856,11 +865,13 @@ read at Hermes `2bd378ed1b`.
   reply, and every 20 s while one runs. A process ending makes Hermes start a turn, which reads it
   again.
 - **A running process shows above the message box, and its end shows in the chat.** Only the
-  sidebar's dot said one was running, and Settings' tool activity switch hid the line for its end,
-  so a watcher that ran for hours came and went unseen. The bar names the command, its run time and
-  its output's last lines, with a Stop per process (`process.kill`, which accepts `profile` like
-  `process.list`). A process ending is not tool activity; helpers finishing still are. The sidebar
-  names the command between replies, but not over a reply you haven't read. Not run against a real
+  sidebar's dot said one was running, and the old tool activity switch hid the line for its end,
+  so a watcher that ran for hours came and went unseen. In the Advanced view the bar names the
+  command, its run time and its output's last lines, with a Stop per process (`process.kill`, which
+  accepts `profile` like `process.list`). The Simple view's bar says "Working in the background",
+  for how long since the first started, with one Stop for all. A process ending is not tool
+  activity; helpers finishing still are. Between replies the sidebar names the command (Advanced)
+  or says "Working in the background" (Simple), but not over a reply you haven't read. Not run against a real
   gateway: Stop, and the Webapp's `started_epoch` and `output_tail` fields (read from its source).
 - **Routines come from `live_execution` in `/api/cron/jobs?profile=all`,** one call for every Bot,
   filled while a run holds its claim (Hermes 0.23.0 on). A run's session has no live owner, so no
@@ -984,7 +995,7 @@ read at Hermes `2bd378ed1b`.
   aren't hidden, so a hidden member's room replies still notify. A gateway with plugin 0.2.0 still
   pushes for hidden Bots until it's reinstalled. The official app shows a Bot again by writing
   `hidden: false`, and so does this one.
-- **Notifications can be answered without opening the app.** Allow Once and Deny on an approval,
+- **Notifications can be answered without opening the app.** Allow Once and Don't Allow on an approval,
   a question's choices (four at most, one question, not multi-select) and a typed answer, and
   Reply on a message, in chats and rooms. The plugin (0.18.0) seals `ask` beside the prompt ID:
   `approval` with `allows_once`, or `question` with its choices, left out with previews off, since
@@ -995,7 +1006,7 @@ read at Hermes `2bd378ed1b`.
   to load, and answers through the chat's own `answer`, so the chat shows it as if given there. It
   answers only a request the chat shows, after a 2 s grace for one still arriving; anything else
   is "already answered", which Hermes's `already_resolved` and `stale_generation` also mean (see
-  canonical-protocol.md › Never answer a request the app doesn't show). Every action but Deny needs
+  canonical-protocol.md › Never answer a request the app doesn't show). Every action but Don't Allow needs
   the device unlocked: an answer is something the Bot acts on. A notification from the gateway
   that isn't open isn't answered, as that would switch the app; it says to open it. Approvals are
   time-sensitive (`com.apple.developer.usernotifications.time-sensitive`, push builds only). Room
@@ -1365,7 +1376,9 @@ read at Hermes `2bd378ed1b`.
 
 - **Allow once is the default, and looks it.** It's filled in ink on both platforms
   (`defaultAnswerButton`): on the Mac `.inkProminent`'s `Theme.prominent` grey looked like the
-  bordered buttons beside it in dark mode. Deny stays bordered beside it, and the wider allows apart.
+  bordered buttons beside it in dark mode. Don't allow stays bordered beside it, and the wider
+  allows apart (in Simple, in a More menu that says what each covers). It said Deny; Don't allow says
+  what happens in plainer words.
 - **Return, 1 and 2 go through the message box, only while it's empty** (`ApprovalKeys`). A
   `.defaultAction` shortcut would fire with text in the box and allow a command instead of sending.
   Only the safe answers have keys (Return and 1 once, 2 deny): typing-to-focus drops stray digits
