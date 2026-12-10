@@ -145,7 +145,7 @@ private struct OutlineKey: Equatable {
                         RailMarks(outline: outline, partial: !hasAll(), go: finder.go(to:))
                             .padding(.trailing, 26)
                             .padding(.top, 14)
-                            .padding(.bottom, (composer?.height ?? 0) + 18)
+                            .padding(.bottom, (composer?.height ?? 0) + ComposerFloor.clearance + 18)
                     }
                 }
                 .onChange(of: key, initial: true) { outline = ChatOutline(items()) }

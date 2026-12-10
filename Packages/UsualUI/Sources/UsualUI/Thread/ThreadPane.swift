@@ -693,8 +693,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     #if os(macOS)
         /// The name and actions float over the conversation, which scrolls under them and under the
         /// message box. The header sits on `HeaderGlass`, as the sidebar's top does; the message
-        /// box's own glass blurs at the bottom. Not window toolbar items: those centre on the window, not the chat beside
-        /// the sidebar (see known issues).
+        /// box and the bars above it sit on `ComposerFloor`. Not window toolbar items: those centre
+        /// on the window, not the chat beside the sidebar (see known issues).
         ///
         /// The message box is drawn over the conversation, and only its height reaches it: as a bar
         /// it was measured again on every switch, and its height changes from chat to chat, which
@@ -719,6 +719,9 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                 }
                 .overlay(alignment: .bottom) {
                     bottom().onGeometryChange(for: CGFloat.self, of: \.size.height) { composer.height = $0 }
+                        // The floor spans the pane, not just the box's column.
+                        .frame(maxWidth: .infinity)
+                        .composerFloor()
                 }
                 // The box is the new chat's from the switch on, whether or not its height changed.
                 .onChange(of: chat, initial: true) { composer.chat = chat }
@@ -727,15 +730,16 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     #endif
 
     #if os(iOS)
-        /// The box is a bar the conversation scrolls under, softly blurred and faded as in Grok's
-        /// phone app, and the top edge fades the same way under the name and buttons. The scrims
-        /// fade it into the pane's colour behind both bars.
+        /// The box is a bar the conversation scrolls under, softly blurred as in Grok's phone app,
+        /// on the pane's colour (`ComposerFloor`); the top edge fades into it under the name and
+        /// buttons. The bar's top `clearance` is the conversation's room above the fade.
         private func iPhoneBottomBar(_ conversation: some View, _ bar: some View) -> some View {
             conversation
                 .topEdgeScrim()
                 .safeAreaBar(edge: .bottom, spacing: 0) {
                     bar.environment(\.keyboardUp, bottomInset > homeIndicator)
-                        .bottomEdgeScrim()
+                        .composerFloor()
+                        .padding(.top, ComposerFloor.clearance)
                 }
                 .softScrollEdges()
         }

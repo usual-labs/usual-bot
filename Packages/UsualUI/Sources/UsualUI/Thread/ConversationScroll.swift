@@ -252,7 +252,8 @@ struct ConversationScroll<Content: View>: View {
                                 .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
                         }
                     }
-                    .padding(.bottom, 12)
+                    // As high as the messages end, clear of the message box's fade (`ComposerFloor`).
+                    .padding(.bottom, 16)
                     .animation(.easeOut(duration: 0.18), value: chrome.isAwayFromEnd)
                     .animation(.easeOut(duration: 0.18), value: chrome.newMessagesBelow > 0)
                 }

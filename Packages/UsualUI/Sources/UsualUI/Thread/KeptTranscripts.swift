@@ -189,7 +189,7 @@ extension View {
         func body(content: Content) -> some View {
             content
                 .safeAreaBar(edge: .bottom, spacing: 0) {
-                    Color.clear.frame(height: own ?? kept)
+                    Color.clear.frame(height: (own ?? kept) + ComposerFloor.clearance)
                 }
                 .onChange(of: own, initial: true) { if let own { kept = own } }
         }

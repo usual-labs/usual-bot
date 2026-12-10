@@ -387,8 +387,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   as sending.
 - **macOS's soft scroll edge only fades; it doesn't blur.** iOS's soft edge (iMessage's header) is a
   progressive blur, but in active-window captures on macOS 27 the Mac's top edge left text under the
-  name pale and sharp, with a deeper bar too and with the window toolbar's background shown. What
-  looks like blur at the bottom is the message box's and task strip's own glass. No public macOS
+  name pale and sharp, with a deeper bar too and with the window toolbar's background shown. At the
+  bottom `ComposerFloor` hides what scrolls under the message box instead. No public macOS
   API gives the iOS look, so the Mac header has a glass strip behind it; an unmasked strip ends in a
   visible rim and shadow, hence its gradient mask. Judge edges with the window in front (`tell application id … to activate`,
   then `screencapture -l`): an inactive window draws them more plainly still.

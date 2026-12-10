@@ -347,8 +347,8 @@ struct MessageBox: View {
         }
     }
 
-    /// On the Mac tinted with the window's colour: plain, the words scrolled under the box read on
-    /// beside the placeholder as if typed, and at the header's 40% they still did.
+    /// On the Mac tinted with the window's colour, chosen before `ComposerFloor` hid what scrolls
+    /// under the box: plain, those words read on beside the placeholder as if typed.
     #if os(macOS)
         private static let glass = Glass.regular.tint(Theme.window.opacity(0.65))
     #else
