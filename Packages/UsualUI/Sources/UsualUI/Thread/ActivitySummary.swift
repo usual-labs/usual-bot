@@ -42,6 +42,7 @@ enum ActivitySummary {
         "todo_list": String(localized: "to-do"),
         "cronjob": String(localized: "routine"),
         "text_to_speech": String(localized: "speak"),
+        "fish_speak": String(localized: "speak"),
         "vision_analyze": String(localized: "look"),
         "image_generate": String(localized: "image"),
     ]

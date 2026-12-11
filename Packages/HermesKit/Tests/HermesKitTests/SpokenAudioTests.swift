@@ -99,6 +99,32 @@ struct SpokenAudioTests {
         #expect(!SpokenAudio.isSpeechFile("/home/h/music/tts_notes.mp3"))
         #expect(!SpokenAudio.isSpeechFile("/home/h/podcast.mp3"))
     }
+
+    // Fish Audio's plugin speaks with its own tool, names the file itself, and leaves out
+    // `[[audio_as_voice]]` on surfaces it counts as local (a TestFlight report, 2026-12-11).
+    @Test func fishAudiosSpeakCallIsAVoiceMemoToo() {
+        let file = "/c/fish-1d7c649008b1.ogg"
+        var state = ThreadState()
+        state.apply(event("message.start", [:]))
+        state.apply(event("tool.start", ["tool_id": "t1", "name": "fish_speak", "args": ["text": "早上好。"]]))
+        state.apply(
+            event(
+                "tool.complete",
+                [
+                    "tool_id": "t1", "name": "fish_speak", "args": ["text": "早上好。"],
+                    "result": ["file_path": .string(file), "media_tag": .string("MEDIA:\(file)"), "delivery": "voice"],
+                ]))
+        state.apply(event("message.complete", ["text": .string("Here.\nMEDIA:\(file)")]))
+
+        #expect(transcripts(state, [file]) == [file: "早上好。"])
+    }
+
+    @Test func recognisesFishAudiosFileNames() {
+        #expect(SpokenAudio.isSpeechFile("/home/h/.hermes/audio_cache/fish-1d7c649008b1.ogg"))
+        #expect(SpokenAudio.isSpeechFile("/home/h/.hermes/audio_cache/fish-0a1b2c3d4e5f.mp3"))
+        #expect(!SpokenAudio.isSpeechFile("/home/h/music/fish-and-chips.mp3"))
+        #expect(!SpokenAudio.isSpeechFile("/home/h/music/fish-1d7c.ogg"))
+    }
 }
 
 @Suite struct SpokenAudioDeliveryTests {
@@ -152,6 +178,13 @@ struct SpokenAudioTests {
             .assistant("Any time."),
         ])
         #expect(SpokenAudio.delivered("Any time.", in: list, replyAt: 4) == "Any time.")
+    }
+
+    @Test func aBareFishAudioPathBecomesAPlayer() {
+        let fish = "/Users/me/.hermes/audio_cache/fish-1d7c649008b1.ogg"
+        let text = "Saved to: \(fish)"
+        let list = items([.user("Say hello"), .assistant(text)])
+        #expect(SpokenAudio.delivered(text, in: list, replyAt: 1) == "MEDIA:\(fish)")
     }
 
     @Test func otherPathsAndCodeAreLeftAlone() {

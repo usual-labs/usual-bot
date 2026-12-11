@@ -98,6 +98,7 @@ struct RosterTests {
             Contact.plainPreview("Voice memo saved to: /Users/me/.hermes/profiles/ops/cache/audio/tts_2026")
                 == "Voice memo")
         #expect(Contact.plainPreview("MEDIA:/Users/me/.hermes/cache/audio/tts_20261102_232049.mp3") == "Voice memo")
+        #expect(Contact.plainPreview("MEDIA:/Users/me/.hermes/audio_cache/fish-1d7c649008b1.ogg") == "Voice memo")
         #expect(Contact.plainPreview("I said it in /tmp/tts_1.mp3 as asked") == "I said it in /tmp/tts_1.mp3 as asked")
     }
 }

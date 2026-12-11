@@ -149,7 +149,9 @@ extension Contact {
         let words = text.replacing(/::preview\{[^}]*\}?/, with: "")
         if words != text, words.allSatisfy(\.isWhitespace) { return WidgetDirective.sentWords }
         let text = Self.flattenBlocks(words)
-        if let speech = text.range(of: #"(MEDIA:)?[`"']?(/|~/)\S*tts_\d"#, options: .regularExpression) {
+        // Hermes's `tts_<date>…` or Fish Audio's `fish-<hex>` (`SpokenAudio.isSpeechFile`).
+        let speechPath = #"(MEDIA:)?[`"']?(/|~/)\S*(tts_\d|fish-[0-9a-f])"#
+        if let speech = text.range(of: speechPath, options: .regularExpression) {
             // An agent naming the voice file it made; often cut short, so the name can't be checked.
             let label = text[..<speech.lowerBound].trimmingCharacters(in: .whitespaces)
             if label.isEmpty || label.hasSuffix(":") { return String(localized: "Voice memo") }

@@ -1,11 +1,14 @@
 import Foundation
 
-/// Voice replies: audio Hermes's `text_to_speech` tool made, and the text it was asked to say.
+/// Voice replies: audio a speech tool made, and the text it was asked to say.
 public enum SpokenAudio {
-    static let toolName = "text_to_speech"
+    /// Hermes's own, and Fish Audio's plugin (`fishaudio/fish-audio-hermes`), which speaks with its
+    /// own tool, names the file itself and leaves out `[[audio_as_voice]]` on surfaces it counts as
+    /// local. TTS plugins that are providers for `text_to_speech` need nothing here.
+    static let toolNames: Set<String> = ["text_to_speech", "fish_speak"]
 
-    /// Transcripts for the audio files a reply delivers, by path: what the `text_to_speech` calls
-    /// in its turn said. Live, a call names its files. History keeps only the call's arguments,
+    /// Transcripts for the audio files a reply delivers, by path: what the speech calls in its
+    /// turn said. Live, a call names its files. History keeps only the call's arguments,
     /// so there calls pair with the reply's audio in order, and only when the counts match: a
     /// transcript is never guessed.
     public static func transcripts(
@@ -17,7 +20,7 @@ public enum SpokenAudio {
             switch item.content {
             case .user: break turn
             case .activity(let steps):
-                calls.insert(contentsOf: steps.filter { $0.name == toolName && $0.spokenText != nil }, at: 0)
+                calls.insert(contentsOf: steps.filter { toolNames.contains($0.name) && $0.spokenText != nil }, at: 0)
             default: continue
             }
         }
@@ -50,7 +53,9 @@ public enum SpokenAudio {
     public static func delivered(_ text: String, in items: [TranscriptItem], replyAt index: Int) -> String {
         // Most replies name no speech file and end no turn that made one: they stay as they are.
         // The chat asks for every reply it shows on each update, so this skips reading each line.
-        if !text.hasBytes(of: "tts_"), !isLastReplyOfTurn(items, index) || turnFiles(items, before: index).isEmpty {
+        if !text.hasBytes(of: "tts_"), !text.hasBytes(of: "fish-"),
+            !isLastReplyOfTurn(items, index) || turnFiles(items, before: index).isEmpty
+        {
             return text
         }
         var lines: [String] = []
@@ -127,32 +132,34 @@ public enum SpokenAudio {
         return true
     }
 
-    /// The files the turn's `text_to_speech` calls made, in order.
+    /// The files the turn's speech calls made, in order.
     private static func turnFiles(_ items: [TranscriptItem], before index: Int) -> [String] {
         var files: [String] = []
         for item in items[..<index].reversed() {
             switch item.content {
             case .user: return files
             case .activity(let steps):
-                files.insert(contentsOf: steps.filter { $0.name == toolName }.flatMap { $0.audioFiles ?? [] }, at: 0)
+                let calls = steps.filter { toolNames.contains($0.name) }
+                files.insert(contentsOf: calls.flatMap { $0.audioFiles ?? [] }, at: 0)
             default: continue
             }
         }
         return files
     }
 
-    /// Whether `path` has the name Hermes's TTS tool gives the files it writes by default:
-    /// `tts_<date>_<time>_<microseconds>.<ext>` (`_resolve_output_base` in `tools/tts_tool.py`).
+    /// Whether `path` has the name a speech tool gives the files it writes by default: Hermes's
+    /// `tts_<date>_<time>_<microseconds>.<ext>` (`_resolve_output_base` in `tools/tts_tool.py`), or
+    /// Fish Audio's `fish-<12 hex>.<ext>` (`_speak` in `fish_audio/tools.py`).
     public static func isSpeechFile(_ path: String) -> Bool {
         (path as NSString).lastPathComponent.range(
-            of: #"^tts_\d{8}_\d{6}(_\d+)?\.[A-Za-z0-9]+$"#, options: .regularExpression) != nil
+            of: #"^(tts_\d{8}_\d{6}(_\d+)?|fish-[0-9a-f]{12})\.[A-Za-z0-9]+$"#, options: .regularExpression) != nil
     }
 }
 
 extension ToolStep {
-    /// Reads a `text_to_speech` call's text and files from its `args` and `result`.
+    /// Reads a speech call's text and files from its `args` and `result`.
     mutating func readSpeech(args: JSONValue?, result: JSONValue? = nil) {
-        guard name == SpokenAudio.toolName else { return }
+        guard SpokenAudio.toolNames.contains(name) else { return }
         if let text = args?["text"]?.stringValue?.nonBlank { spokenText = text }
         if case .array(let paths) = result?["file_paths"] {
             audioFiles = paths.compactMap(\.stringValue)

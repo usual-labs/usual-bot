@@ -109,7 +109,8 @@ public struct ToolStep: Identifiable, Equatable, Sendable, Codable {
     public var state: State
     /// How far a long step has got, when the tool says.
     public var progress: String? = nil
-    /// What a `text_to_speech` call was asked to say, which becomes its voice memo's transcript.
+    /// What a speech call (`SpokenAudio.toolNames`) was asked to say, which becomes its voice
+    /// memo's transcript.
     public var spokenText: String? = nil
     /// The audio files that call made, when the gateway said (`result.file_paths` live, the
     /// requested `output_path` in history).
