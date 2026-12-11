@@ -35,11 +35,15 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   without Range support, so it would need a whole-file fallback anyway. Copies live in a
   per-process temporary folder (a Mac's temporary folder is shared by every copy of the app
   running); sign-out and the next launch delete them.
-- **A voice memo's transcript is the `text_to_speech` call's `text`.** Live, `tool.complete`
-  names the files the call made; `session.history` keeps only the arguments, so calls pair with
-  a reply's audio in order and only when the counts match. Rooms carry no tool calls, so their
-  voice replies have no transcript. Voice style also comes from `[[audio_as_voice]]` (hidden, as
-  the gateway hides it) or the tool's default `tts_<date>_<time>` name.
+- **A voice memo's transcript is the speech call's `text`**: Hermes's `text_to_speech`, or
+  `fish_speak` from Fish Audio's plugin. Live, `tool.complete` names the files the call made;
+  `session.history` keeps only the arguments, so calls pair with a reply's audio in order and only
+  when the counts match. Rooms carry no tool calls, so their voice replies have no transcript.
+  Voice style also comes from `[[audio_as_voice]]` (hidden, as the gateway hides it) or a speech
+  tool's default file name (`tts_<date>_<time>`, Fish's `fish-<12 hex>`), so a voice memo never
+  shows a file name. The marker alone isn't enough: Fish's plugin drops it on surfaces it counts as
+  local (`desktop`, `cli`, `tui`). Not checked which platform its hook sees for a Usual Bot chat,
+  but a tester's Fish clip arrived without the marker.
 - **Agents often name files in plain text.** `MEDIA:` lines appear only when Hermes tells an agent
   the surface renders them, and sessions the desktop app didn't create may get terminal
   instructions. So an absolute path ending in an image type also becomes an image, and one ending
