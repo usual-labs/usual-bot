@@ -3,7 +3,7 @@
 A Hermes plugin with what Usual Bot needs from your gateway:
 
 - **Push.** Tells your devices when a Bot replies, messages you or needs you, even when Usual Bot is
-  closed.
+  closed: Macs and iPhones through Usual's push relay, browsers through their own push services.
 - **A Bot's browser.** Lets you watch a Bot's browser live, while it runs headless on your gateway.
 - **A shell.** Opens a shell on your gateway's computer in a Bot's terminal drawer on the Mac.
 - **Where the Bot is.** Tells a Bot, in the chats Usual Bot opened, that it's talking through
@@ -71,6 +71,96 @@ two keys it gave your gateway. Signing out of Usual Bot removes that device.
 A device signed in to two gateways gives each one its own ID, which the plugin seals into every
 notification, so the app can tell your gateways' `default` Bots apart and switch to the right
 gateway when you tap.
+
+## Push to a browser
+
+Usual Bot's web client gets notifications too (plugin 0.17.0 and later). Each browser signs up as a
+device beside your Macs and iPhones, and the plugin sends it Web Push itself, straight to that
+browser's push service (Google's, Mozilla's, Apple's…). Usual's relay isn't involved. Each
+notification is encrypted for that one browser (`aes128gcm`, RFC 8291) and signed with your
+gateway's own key (VAPID, RFC 8292), so the push service can't read it and no one else can push to
+that browser.
+
+Who hears it:
+
+- A browser you're using (its tab open and in front) is like any device you're using: it hears
+  first, and your other devices 20 seconds later unless you've read the chat by then.
+- A browser you aren't using hears only when no Mac or iPhone is signed up to this gateway, unless
+  you chose **Always** for that browser. Then it waits its turn like your other devices.
+- A chat open in a browser quiets every device, as on a Mac.
+
+Browsers don't allow silent pushes, so reading a chat elsewhere can't take a browser's notification
+down. The page does that itself: its service worker closes a chat's notifications when that chat is
+on screen. A browser's push service answering that the subscription is gone (404 or 410) makes the
+plugin forget that browser; one asking it to slow down (429) gets nothing for as long as it says
+(`Retry-After`, a minute if it doesn't, an hour at most).
+
+The key browsers subscribe with is made once, in `~/.hermes/usual-push/vapid.json`, readable only
+by your user. Deleting it makes a new one, and every browser has to subscribe again.
+
+### Routes for the web client
+
+Under `/api/plugins/usual-bot`, behind the gateway's sign-in, like the app's:
+
+- `GET /web-push` answers `{"key": "<base64url>"}`: the gateway's public key (65 bytes, P-256), to
+  pass as `applicationServerKey` to `pushManager.subscribe({userVisibleOnly: true, …})`. A 404 means
+  a plugin older than 0.17.0. The key doesn't change; a subscription made with another key
+  (`subscription.options.applicationServerKey`) has to be dropped and made again.
+- `PUT /devices/<id>` signs a browser up, or changes it. The page makes `<id>` once (a random UUID)
+  and keeps it for that browser and gateway. The body:
+
+  ```json
+  {
+    "platform": "web",
+    "name": "Firefox on Linux",
+    "subscription": {"endpoint": "https://…", "keys": {"p256dh": "…", "auth": "…"}},
+    "gateway": "<the page's own ID for this gateway>",
+    "always": false,
+    "message": true, "needs_you": true, "previews": true, "sound": true,
+    "muted": ["forge", "room:abc"]
+  }
+  ```
+
+  `subscription` is `PushSubscription.toJSON()` as is (its `expirationTime` is ignored) and is
+  needed the first time; every other field is optional, and a field left out stays as it was, so a
+  later PUT can carry one choice alone. `always` starts off. Send the subscription again on every
+  load: browsers renew it, and the plugin forgets a browser whose subscription ended. Answers `200`
+  with the device as `/settings` lists it, or `400 {"detail": "…"}` for an endpoint that isn't
+  `https://`, keys that aren't a P-256 point and a 16-byte secret, or relay keys in the same body.
+- `GET /settings` answers `{"version": "0.17.0", "devices": [...]}`; find yours by `id`. A browser's
+  entry has `platform`, `name`, `gateway`, `always`, `message`, `needs_you`, `previews`, `sound` and
+  `muted`, never its subscription.
+- `DELETE /devices/<id>` answers `{"ok": true}`. Send it when the browser signs out of that gateway
+  or turns notifications off.
+- `PUT /presence` with `{"device": "<id>", "chat": "<chat>" | null, "active": true | false,
+  "names": {"forge": "Forge", "room:abc": "Design"}}`, as the Apple apps send it. `chat` is the
+  chat on screen while the tab is in front, else `null`; `active` is true while the tab is in front
+  and you've used it in the last minute. Send it every few seconds while either holds (the plugin
+  forgets after 15 seconds), and once when both stop. `names` is how notifications title each chat;
+  send it when it changes, or leave it out.
+- `POST /test` with `{"device": "<id>"}` sends this browser a test notification. Answers
+  `{"ok": true}`, `404` when the gateway no longer knows the browser, or `502` when its push
+  service didn't take it.
+
+### What a browser is sent
+
+The service worker's `push` event gets JSON (`event.data.json()`):
+
+| Field | |
+|---|---|
+| `title` | The chat's name (`names`), "<name> needs you", or "Usual Bot" for the test. |
+| `body` | Up to 240 characters of what was said, a room member's prefixed with their name. With previews off, "New message. Open Usual Bot to read it." or "Open Usual Bot to answer." |
+| `kind` | `message`, `needs_you` or `test`. |
+| `chat` | The chat to open: a Bot's profile name (`default`, `forge`) for its Bot Chat, or `room:<room ID>`. Not in the test. |
+| `tag` | `<gateway>/<chat>`, or `<chat>` without a `gateway`. Use it as the notification's `tag` (with `renotify: true`), so a chat's new notification replaces its last. Not in the test. |
+| `gateway` | The ID the page gave when it signed up, when it gave one. |
+| `sound` | The browser's sound choice: `silent: !sound`. |
+| `sent_at` | When the gateway sent it, in seconds since 1970. Not in the test. |
+| `interim` | `true` for what a Bot says before its reply. |
+| `prompt` | The prompt a "needs you" is about. |
+
+It's at most 4 KB encrypted, as every push service takes: a name too long for that is cut, and the
+preview is dropped.
 
 ## A Bot's browser
 

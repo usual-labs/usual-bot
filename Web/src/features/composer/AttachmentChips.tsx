@@ -1,0 +1,137 @@
+/**
+ * Port of `AttachButton` and `AttachmentChips` in UsualUI/Thread/Attachments.swift.
+ *
+ * The + at the start of the message box: on a wide page it opens the file picker; on a phone it
+ * offers Photo Library, Take Photo and Choose File, as the iPhone app does. Files waiting in the box
+ * show as tiles above the text, each with a button to remove it; an image as its thumbnail.
+ */
+import { Camera, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
+import { attachmentsFrom, tooLargeNote } from '@/features/composer/attachments'
+import { fileKind } from '@/features/files/fileKind'
+import { type Attachment, attachmentKind } from '@/model/chat/attachment'
+
+/** The message box's round icon button (`ComposerGlass` without the glass): a bare icon, or on a phone a grey disc. */
+export const roundButton =
+  'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40'
+
+export function AttachButton({ phone, size, onAdd, disabled }: { phone: boolean; size: number; onAdd: (files: Attachment[]) => void; disabled?: boolean }) {
+  const any = useRef<HTMLInputElement>(null)
+  const photos = useRef<HTMLInputElement>(null)
+  const camera = useRef<HTMLInputElement>(null)
+  const take = async (input: HTMLInputElement | null) => {
+    if (!input?.files?.length) return
+    const picked = await attachmentsFrom(Array.from(input.files))
+    input.value = ''
+    onAdd(picked)
+  }
+  const inputs = (
+    <>
+      <input ref={any} type="file" multiple hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget)} />
+      <input ref={photos} type="file" accept="image/*" multiple hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget)} />
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget)} />
+    </>
+  )
+  const look = cn(roundButton, phone ? 'bg-ink/8 text-ink' : 'text-secondary-ink hover:bg-ink/8 hover:text-ink')
+  if (phone) {
+    return (
+      <>
+        {inputs}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild disabled={disabled}>
+            <button type="button" aria-label="Attach" className={look} style={{ width: size, height: size }}>
+              <Plus className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start">
+            <DropdownMenuItem onSelect={() => photos.current?.click()}>
+              <Images aria-hidden="true" />
+              Photo Library
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => camera.current?.click()}>
+              <Camera aria-hidden="true" />
+              Take Photo
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => any.current?.click()}>
+              <FolderOpen aria-hidden="true" />
+              Choose File
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </>
+    )
+  }
+  return (
+    <>
+      {inputs}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button" aria-label="Attach Files" disabled={disabled} onClick={() => any.current?.click()} className={look} style={{ width: size, height: size }}>
+            <Plus className="size-[17px]" strokeWidth={2} aria-hidden="true" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top">Attach Files</TooltipContent>
+      </Tooltip>
+    </>
+  )
+}
+
+/** Attachments waiting in the message box, each with a button to remove it. */
+export function AttachmentChips({ attachments, onRemove }: { attachments: Attachment[]; onRemove: (attachment: Attachment) => void }) {
+  return (
+    <ul className="thin-scroll flex gap-2 overflow-x-auto px-1 pt-1" aria-label="Files to send">
+      {attachments.map((attachment) => (
+        <li key={attachment.id} className="relative shrink-0">
+          <AttachmentTile attachment={attachment} />
+          <button
+            type="button"
+            aria-label={`Remove ${attachment.name}`}
+            onClick={() => onRemove(attachment)}
+            className="absolute -top-1 -right-1 grid size-[18px] cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <X className="size-2.5" strokeWidth={3} aria-hidden="true" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** One waiting file: an image as a thumbnail, anything else by name. A file the gateway would refuse says so. */
+function AttachmentTile({ attachment }: { attachment: Attachment }) {
+  const isImage = attachmentKind(attachment) === 'image'
+  const [url, setUrl] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!isImage) return
+    const made = URL.createObjectURL(attachment.data)
+    setUrl(made)
+    return () => URL.revokeObjectURL(made)
+  }, [attachment.data, isImage])
+  const tooLarge = tooLargeNote(attachment)
+  if (isImage && url && !failed && !tooLarge) {
+    return (
+      <span className="block size-16 overflow-hidden rounded-[12px] bg-ink/8">
+        <img src={url} alt={`Image ${attachment.name}`} className="size-full object-cover" onError={() => setFailed(true)} />
+      </span>
+    )
+  }
+  const kind = fileKind(attachment.name, attachment.data.type)
+  const Icon = isImage ? ImageIcon : kind === 'pdf' || kind === 'markdown' || kind === 'text' ? FileText : FileIcon
+  return (
+    <span
+      className={cn('flex min-h-10 items-center gap-2 rounded-[12px] bg-ink/8 px-3', tooLarge && 'py-1.5')}
+      aria-label={`${isImage ? 'Image' : 'File'} ${attachment.name}${tooLarge ? `. ${tooLarge}` : ''}`}
+      role="img"
+    >
+      <Icon className="size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
+      <span className="flex min-w-0 flex-col">
+        <span className="max-w-[180px] truncate text-[13px] text-ink">{attachment.name}</span>
+        {tooLarge && <span className="text-[11.5px] text-danger">{tooLarge}</span>}
+      </span>
+    </span>
+  )
+}

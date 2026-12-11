@@ -6,7 +6,9 @@ description: Upload the newest commit on main to TestFlight and hand the build t
 # Upload main to TestFlight
 
 This uploads `origin/main` as a new build of the version in `Config/Shared.xcconfig`, tags its
-commit `testflight/<build>`, and submits it for the external group's beta review. What to Test is
+commit `testflight/<build>`, and submits it for the external group's beta review. The tag also
+publishes the same build of Usual Bot for the web, as the Docker image
+`ghcr.io/usual-labs/usual-bot-web:<build>` and `:latest` (the Web image workflow). What to Test is
 made from the merged pull requests' changelog entries. Every step is a script or a fixed command,
 so whoever runs it gets the same build and the same What to Test.
 
@@ -51,7 +53,7 @@ It needs a Mac with:
    and push the commit:
    `git -C "$REPO" tag "testflight/$BUILD" "$SHA" && git -C "$REPO" push origin "refs/tags/testflight/$BUILD"`.
    The next upload starts its What to Test after this tag. A build number a tester reports finds its
-   commit by it.
+   commit by it. The tag starts the Web image workflow; step 10 waits for it.
 8. In `$WT`, run `scripts/changelog.sh --what-to-test ${PREV:+--since "$PREV"} > "$TMP/what-to-test.txt"`.
    Without `PREV` it covers everything since the last release. Use its output as it is: don't
    reword, add or drop lines. Keep what it printed on stderr for the report.
@@ -60,7 +62,12 @@ It needs a Mac with:
    `gh run list -R usual-labs/usual-bot --workflow beta-review.yml --limit 1 --json databaseId -q '.[0].databaseId'`.
    Run `gh run watch <id> -R usual-labs/usual-bot --exit-status > /dev/null` in the background and
    wait for it, up to 80 minutes. It waits while Apple processes the build.
-10. Always, after gathering what Reporting needs:
+10. Get the Web image run the tag started:
+    `gh run list -R usual-labs/usual-bot --workflow web-image.yml --limit 10 --json databaseId,headSha -q ".[] | select(.headSha == \"$SHA\") | .databaseId" | head -1`.
+    If there's none yet, look again a minute later, up to five times. Run
+    `gh run watch <id> -R usual-labs/usual-bot --exit-status > /dev/null` in the background, alongside
+    step 9's, and wait for it, up to 60 minutes.
+11. Always, after gathering what Reporting needs:
     `git -C "$REPO" worktree remove --force "$WT" && rm -rf "$TMP"`.
 
 ## Reporting
@@ -73,8 +80,13 @@ It needs a Mac with:
   - The What to Test text, and the pull requests `changelog.sh` named as having no entry.
   - The lines of `gh run view <id> -R usual-labs/usual-bot --log` that start with "Internal group",
     "External group", "mac " or "iphone ", without the log prefix.
+  - The web image: "Published ghcr.io/usual-labs/usual-bot-web:<build> and :latest", or that it
+    failed, with the run's URL and the failing step from `gh run view <id> -R usual-labs/usual-bot --log-failed | tail -20`,
+    or that no run started.
 - **Beta review failed:** its error line and the run's URL. Nothing is undone: internal testers
   have the build already.
+- **Web image failed:** report it as above. Nothing is undone, and the TestFlight upload stands. A
+  maintainer can run it again from the run's page.
 - **Upload failed:** the exit code and the matching lines from
   `grep -iE 'error|failed|ITMS' "$TMP/upload.log"`. No tag was made. `errSecInteractionNotAllowed`,
   or another keychain or codesign error, means the Mac was probably locked or asleep.

@@ -1,0 +1,93 @@
+/**
+ * A chat in demo mode: sending and the scripted reply, an approval, a question, queueing a message
+ * behind a running reply and stopping it, and replying to words picked in a room. The demo's chats
+ * answer without a gateway.
+ */
+import { expect, type Page, test } from '@playwright/test'
+
+test.use({ viewport: { width: 1280, height: 800 } })
+
+const chat = (page: Page, name: string) => page.getByRole('main', { name })
+// Chromium on Linux and Windows takes Ctrl where a Mac takes ⌘.
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+
+test('sends a message and shows the reply as it works', async ({ page }) => {
+  await page.goto('/g/demo-work/c/tutor')
+  await chat(page, 'Tutor').getByRole('textbox', { name: 'Ask Tutor' }).fill('What’s on for tomorrow?')
+  await page.keyboard.press('Enter')
+
+  // The box's name says what Send does, so find it by its place.
+  await expect(chat(page, 'Tutor').getByRole('textbox')).toHaveValue('')
+  await expect(chat(page, 'Tutor').getByRole('article', { name: /^You, / }).last()).toContainText('What’s on for tomorrow?')
+  // While it works the box steers, Send is Stop, and the working row says what it does.
+  await expect(chat(page, 'Tutor').getByRole('textbox', { name: 'Steer Tutor while it works' })).toBeVisible()
+  await expect(chat(page, 'Tutor').getByRole('button', { name: 'Stop Tutor' })).toBeVisible()
+
+  await expect(chat(page, 'Tutor').getByText('I read the notes and ran the checks.')).toBeVisible({ timeout: 20_000 })
+  await expect(chat(page, 'Tutor').getByRole('textbox', { name: 'Ask Tutor' })).toBeVisible()
+  await expect(chat(page, 'Tutor').getByRole('button', { name: 'Stop Tutor' })).toHaveCount(0)
+})
+
+test('allows a command once', async ({ page }) => {
+  await page.goto('/g/demo-work/c/forge')
+  const card = chat(page, 'Forge').getByRole('region', { name: /^Forge wants to run psql/ })
+  await expect(card.getByRole('heading', { name: 'Forge wants to run a command' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Deny' })).toBeVisible()
+  await card.getByRole('button', { name: 'Allow once' }).click()
+  await expect(card).toHaveCount(0)
+  await expect(chat(page, 'Forge').getByText(/^You allowed “psql/)).toBeVisible()
+})
+
+test('answers a question with one of its choices', async ({ page }) => {
+  await page.goto('/g/demo-work/c/scribe')
+  const card = chat(page, 'Scribe').getByRole('region', { name: 'Scribe has a question' })
+  await expect(card.getByRole('heading', { name: 'Which headline should lead the launch post?' })).toBeVisible()
+  // While it asks, the box answers it.
+  await expect(chat(page, 'Scribe').getByRole('textbox', { name: 'Answer Scribe' })).toBeVisible()
+  await card.getByRole('button', { name: 'Search that keeps up' }).click()
+  await expect(card).toHaveCount(0)
+  await expect(chat(page, 'Scribe').getByRole('article', { name: /^You, / }).last()).toContainText('Search that keeps up')
+  await expect(chat(page, 'Scribe').getByRole('textbox', { name: 'Ask Scribe' })).toBeVisible()
+})
+
+test('queues a message behind a reply, and Stop holds it until Resume', async ({ page }) => {
+  await page.goto('/g/demo-work/c/tutor')
+  const main = chat(page, 'Tutor')
+  await main.getByRole('textbox', { name: 'Ask Tutor' }).fill('Plan the next lesson')
+  await page.keyboard.press('Enter')
+  const steer = main.getByRole('textbox', { name: 'Steer Tutor while it works' })
+  await expect(steer).toBeVisible()
+
+  // ⌥Return queues instead of steering.
+  await steer.fill('Then quiz me on it')
+  await page.keyboard.press('Alt+Enter')
+  const queue = main.getByRole('region', { name: 'Queued messages' })
+  await expect(queue.getByRole('heading', { name: /^Queued\./ })).toBeVisible()
+  await expect(queue.getByRole('listitem')).toHaveText(/Then quiz me on it/)
+  await expect(queue.getByRole('button', { name: 'Send Now' })).toBeVisible()
+
+  // ⌘. stops the reply and holds what was queued.
+  await page.keyboard.press(`${mod}+Period`)
+  await expect(main.getByText('Stopped', { exact: true })).toBeVisible()
+  await expect(queue.getByRole('heading', { name: /^Held\./ })).toBeVisible()
+  await expect(main.getByRole('textbox', { name: 'Ask Tutor' })).toBeVisible()
+
+  // Resume sends it, and the queue goes.
+  await queue.getByRole('button', { name: 'Resume the held messages' }).click()
+  await expect(queue).toHaveCount(0)
+  await expect(main.getByRole('article', { name: /^You, / }).last()).toContainText('Then quiz me on it')
+  await main.getByRole('button', { name: 'Stop Tutor' }).click()
+  await expect(main.getByRole('button', { name: 'Stop Tutor' })).toHaveCount(0)
+})
+
+test('replies to words picked in a room member’s message', async ({ page }) => {
+  await page.goto('/g/demo-work/r/launch')
+  const room = chat(page, 'Launch crew')
+  const forge = room.getByRole('article', { name: /^Forge, / }).first()
+  // Three clicks pick the paragraph; ⌃⌘L quotes it, addressed to the member who wrote it.
+  await forge.locator('p').first().click({ clickCount: 3 })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Control+Meta+l' : 'Control+Alt+l')
+  const quotes = room.getByRole('group', { name: 'Quotes in your message' })
+  await expect(quotes.getByRole('button', { name: 'Don’t reply to Forge' })).toBeVisible()
+  await expect(room.getByRole('textbox')).toBeFocused()
+})

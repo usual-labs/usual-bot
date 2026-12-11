@@ -1,10 +1,11 @@
 name: CI
 
-# Lints, tests and builds the app for macOS and the iOS Simulator in one macOS job. GitHub runs at
-# most five macOS jobs at once for this repository, so one job a run lets pull requests run side by
-# side instead of queueing behind each other and main. A change to documentation alone skips the
-# macOS job. The `build` job at the end is the required status check on main: it passes when every
-# job passed, or was skipped because only documentation changed. Add a job to its `needs` rather
+# Lints, tests and builds the app for macOS and the iOS Simulator in one macOS job, and the web
+# client and its Docker image in one Linux job. GitHub runs at most five macOS jobs at once for this
+# repository, so one job a run lets pull requests run side by side instead of queueing behind each
+# other and main. A change to documentation alone skips both; a change to documentation and Web/
+# alone skips the macOS job. The `build` job at the end is the required status check on main: it
+# passes when every job passed, or was skipped for what changed. Add a job to its `needs` rather
 # than to the ruleset.
 #
 # The macOS job builds with the Xcode in .xcode-version, which scripts/check.sh selects. Change the
@@ -32,6 +33,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       app: ${{ steps.diff.outputs.app }}
+      web: ${{ steps.diff.outputs.web }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,18 +46,23 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.sha }}
         run: |
-          # The macOS job runs unless every changed file is documentation. When the diff can't be
-          # worked out (a new branch, a rewritten base), it runs.
+          # The web job runs unless every changed file is documentation, and the macOS job unless
+          # every changed file is documentation or the web client's. When the diff can't be worked
+          # out (a new branch, a rewritten base), both run.
           app=true
+          web=true
           if files=$(git diff --name-only "$BASE...$HEAD" 2>/dev/null) && [ -n "$files" ]; then
             printf '%s\n' "$files"
-            others=$(printf '%s\n' "$files" \
+            code=$(printf '%s\n' "$files" \
               | grep -Ev '^docs/|\.md$|^\.github/(ISSUE_TEMPLATE|triage)/|^\.github/CODEOWNERS$|^LICENSE' \
               || true)
-            [ -n "$others" ] || app=false
+            [ -n "$code" ] || web=false
+            apple=$(printf '%s\n' "$code" | grep -Ev '^Web/|^\.dockerignore$' || true)
+            [ -n "$apple" ] || app=false
           fi
-          echo "Run the macOS job: $app"
+          echo "Run the macOS job: $app. Run the web job: $web."
           echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
 
   app:
     name: Lint, test and build
@@ -69,7 +76,7 @@ jobs:
           persist-credentials: false
 
       - name: Lint, checks and both test suites
-        run: scripts/check.sh --fast
+        run: scripts/check.sh apple
 
       - name: Build macOS
         run: scripts/check.sh macos
@@ -77,10 +84,51 @@ jobs:
       - name: Build iOS Simulator
         run: scripts/check.sh ios
 
+  web:
+    name: Web client and image
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Only GitHub's own actions are allowed here, so pnpm comes from Node's corepack, at the
+      # version Web/package.json names.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: pnpm, packages and the browser for the browser tests
+        working-directory: Web
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Types, lint, tests, build and browser tests
+        run: scripts/check.sh web
+
+      - name: Docker image
+        run: scripts/check.sh image
+
+      # The plugin's Web Push tests need cryptography, which Hermes has and the macOS job's Python
+      # doesn't, so the plugin's tests run here as well, with it.
+      - name: Plugin tests with cryptography
+        run: |
+          python3 -m venv "$RUNNER_TEMP/plugin"
+          "$RUNNER_TEMP/plugin/bin/pip" install --require-hashes --only-binary :all: \
+            -r Integrations/usual-bot/tests/requirements.txt
+          "$RUNNER_TEMP/plugin/bin/python" -m unittest discover -s Integrations/usual-bot/tests
+
   build:
     # The name is the required status check on main.
     name: build
-    needs: [changes, app]
+    needs: [changes, app, web]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -88,11 +136,16 @@ jobs:
       - name: Every job passed
         env:
           APP: ${{ needs.changes.outputs.app }}
+          WEB: ${{ needs.changes.outputs.web }}
           CHANGES: ${{ needs.changes.result }}
           APP_JOB: ${{ needs.app.result }}
+          WEB_JOB: ${{ needs.web.result }}
         run: |
-          echo "What changed: $CHANGES. Lint, test and build: $APP_JOB."
+          echo "What changed: $CHANGES. Lint, test and build: $APP_JOB. Web client and image: $WEB_JOB."
           [ "$CHANGES" = success ] || exit 1
           expected=success
           [ "$APP" = true ] || expected=skipped
-          [ "$APP_JOB" = "$expected" ]
+          [ "$APP_JOB" = "$expected" ] || exit 1
+          expected=success
+          [ "$WEB" = true ] || expected=skipped
+          [ "$WEB_JOB" = "$expected" ]

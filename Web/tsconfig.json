@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "useDefineForClassFields": true,
+    "lib": ["DOM", "DOM.Iterable", "ES2023", "WebWorker.ImportScripts"],
+    "types": ["vite/client"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "paths": { "@/*": ["./src/*"], "@vendor/hermes/*": ["./vendor/hermes/*"], "@shared/*": ["./shared/*"] }
+  },
+  "include": ["src", "shared", "vendor/hermes", "tests", "vite.config.ts", "playwright.config.ts", "e2e"]
+}

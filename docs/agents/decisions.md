@@ -1161,6 +1161,13 @@ read at Hermes `2bd378ed1b`.
 - **Signing out of Tailscale goes through LocalAPI on the loopback port,** because TailscaleKit's `logout()`
   isn't public.
 
+## The web client
+
+Usual Bot for the web (`Web/`) has the apps' features in a browser, self-hosted. Its decisions (why
+a server sits between the browser and the gateway, one account per deployment, Web Push from the
+plugin, updates and releases) are in [web.md](web.md). Behaviour shared with the apps follows the
+sections above; where the web can't, web.md › Not on the web says so.
+
 ## Not verified
 
 - A bad network ran against fakes (a scripted gateway on the recorded chat turn) and in the demo

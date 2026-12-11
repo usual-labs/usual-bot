@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react'
+import { ApiFailure } from '@/api'
+import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { createDemoApp } from '@/demo'
+import { ConnectView } from '@/features/connect/ConnectView'
+import { loadAppInfo } from '@/features/notifications/pwa'
+import { routeGatewayId, parseRoute } from '@/features/shell/routes'
+import { Shell } from '@/features/shell/Shell'
+import { AppModel } from '@/model/AppModel'
+import { useModel } from '@/model/observable'
+import { AppProvider } from '@/model/react'
+
+/**
+ * Loads what the server knows (gateways, build, update) into the app model, then shows sign-in
+ * until a gateway is signed in, and the app after that. Demo mode (`USUALBOT_DEMO=1`) never connects.
+ */
+export function App() {
+  const [app, setApp] = useState<AppModel | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  useEffect(() => {
+    let made: AppModel | null = null
+    let cancelled = false
+    // The last answer kept in this browser when the server can't be reached: the offline copy still shows.
+    loadAppInfo().then(
+      (info) => {
+        if (cancelled) return
+        made = info.demo ? createDemoApp(info) : new AppModel(info)
+        made.start()
+        // A link or a reload names its gateway: go there before the stored one gets far connecting.
+        const linked = routeGatewayId(parseRoute(window.location.pathname))
+        if (linked) made.switchTo(linked)
+        // For looking at the model from a headless browser while developing.
+        if (import.meta.env.DEV) (window as { usualBot?: AppModel }).usualBot = made
+        setApp(made)
+      },
+      (error: unknown) => {
+        if (!cancelled) setProblem(error instanceof ApiFailure ? error.message : 'Can’t reach the Usual Bot server.')
+      }
+    )
+    return () => {
+      cancelled = true
+      made?.stop()
+    }
+  }, [])
+
+  return (
+    <TooltipProvider delayDuration={500}>
+      {app ? (
+        <AppProvider app={app}>
+          <Screen app={app} />
+        </AppProvider>
+      ) : (
+        <div className="grid h-full place-items-center text-secondary-ink">{problem ? <p className="max-w-sm text-center">{problem}</p> : null}</div>
+      )}
+      <Toaster />
+    </TooltipProvider>
+  )
+}
+
+/** Sign-in while the app asks for it (nothing signed in, Add Gateway, a sign-in that ended), the app otherwise. */
+function Screen({ app }: { app: AppModel }) {
+  useModel(app)
+  const reload = () => void app.reload()
+  const info = { ...app.info, gateways: app.gateways }
+  if (app.showsConnect) {
+    const ended = app.connect?.gatewayId ? app.gateways.find((gateway) => gateway.id === app.connect?.gatewayId) : undefined
+    return (
+      <ConnectView
+        key={`${app.connect?.gatewayId ?? 'new'}:${app.connect?.problem ?? ''}`}
+        info={info}
+        onChange={reload}
+        gateway={ended}
+        notice={app.connect?.problem ?? null}
+        adding={app.connect?.gatewayId === null && app.returnGatewayId !== null}
+        onCancel={app.returnGatewayId ? () => app.cancelAddingGateway() : undefined}
+      />
+    )
+  }
+  return <Shell />
+}

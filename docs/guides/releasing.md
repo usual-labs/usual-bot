@@ -27,6 +27,11 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
 6. The **update check** at `bot.usual.dev`, which tells TestFlight builds that a newer one is out:
    deploy [`Services/updates`](../../Services/updates/README.md) with an App Store Connect key. Its
    `BETA_GROUP` names the external group, so the app offers only builds that passed beta review.
+7. **Usual Bot for the web's image.** The [Web image workflow](../../.github/workflows/web-image.yml)
+   publishes `ghcr.io/usual-labs/usual-bot-web` with the workflow's own token; nothing to set up
+   before the first run. After it, open the package on the organization's Packages page and set its
+   visibility to **Public** (Package settings › Danger Zone), or nobody can pull it and the update
+   check can't see it.
 
 ## Versions and builds
 
@@ -44,7 +49,9 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
   check compares builds as numbers.
 - **Each upload** from the `testflight-upload` skill tags its commit `testflight/<build>`. A build
   number a tester reports finds its commit by that tag, and the next upload's What to Test starts
-  after it.
+  after it. The tag also publishes the web image of that commit as `:<build>` and `:latest`, so the
+  web and the apps carry the same build numbers; self-hosted images that check for updates see it
+  within six hours.
 
 ## Making a release
 
@@ -61,7 +68,9 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
    `CHANGELOG.md` under a heading with the version and date, for example `## 0.4.0 - 2026-11-05`,
    and read it through: order the entries by what matters most to users and write any that are
    missing. Set `MARKETING_VERSION` in `Config/Shared.xcconfig` to match. Commit, tag (`v0.4.0`)
-   and push.
+   and push. The release tag publishes the web image as `:0.4.0` once that commit also has its
+   `testflight/<build>` tag, which step 3 makes: if the Web image run for the release tag failed
+   for want of it, run it again from its page after the upload.
 3. **Upload** from that commit: run the **TestFlight** workflow from the Actions tab (see
    [From GitHub Actions](#from-github-actions)), or from your Mac, with a clean working tree:
 
@@ -73,6 +82,14 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
    them. `--check` signs and exports into `build/TestFlight` without uploading; `mac` or `iphone`
    does one. An agent can run the `testflight-upload` skill instead (`.agents/skills`), which
    uploads the newest commit on `main`, tags it and does step 4 with the external group.
+
+   The workflow and the script don't tag the commit. After either, tag it with the build number
+   they uploaded and push the tag, which publishes the web image of that build; then run the release
+   tag's Web image run again:
+
+   ```sh
+   git tag testflight/<build> && git push origin refs/tags/testflight/<build>
+   ```
 4. **Hand it to testers.** Apple processes each build in a few minutes and sends an email. Answer
    the export compliance question if App Store Connect asks, paste the version's changelog section
    into **What to Test**, and add the builds to the test groups. An external group's first build of
