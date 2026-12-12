@@ -662,10 +662,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     @State private var taps = ConversationTaps()
     /// Mac: how tall the message box is, and the chat it's for.
     @State private var composer = ComposerRoom()
-    /// Mac: a bar shows over the message box (`showsOverComposer`).
-    @State private var barsOverComposer = false
-    /// Mac: when the pane last went to another chat, whose bars then come without animation.
-    @State private var switchedAt = Date.distantPast
+    /// Mac: whether a bar shows over the message box, and whose box it is (`showsOverComposer`).
+    @State private var barsOverComposer: ShowsOverComposer.Value?
     /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
     @State private var bottomInset: CGFloat = 0
     /// iPhone: the window's own bottom safe area, the home indicator's alone (0 without one).
@@ -682,14 +680,16 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
             // own spacing to the box and the conversation's to it.
             macBars(conversation) {
                 bottom
-                    .onPreferenceChange(ShowsOverComposer.self) { shows in
-                        // As the bars come and go, not on a switch: the next chat's box comes as is.
-                        let switching = Date.now.timeIntervalSince(switchedAt) < 0.2
-                        withAnimation(switching ? nil : .smooth(duration: 0.2)) { barsOverComposer = shows }
+                    // Built with the bar it's for, so a switch's bars come with the next chat's ID.
+                    .transformPreference(ShowsOverComposer.self) { [chat] in $0.chat = chat }
+                    .onPreferenceChange(ShowsOverComposer.self) { bars in
+                        let animates = ShowsOverComposer.animates(from: barsOverComposer, to: bars)
+                        withAnimation(animates ? .smooth(duration: 0.2) : nil) { barsOverComposer = bars }
                     }
-                    .onChange(of: chat) { switchedAt = .now }
                     .padding(
-                        .top, barsOverComposer ? ThreadPane.composerTopRoomUnderBars : ThreadPane.composerTopRoom
+                        .top,
+                        barsOverComposer?.shows == true
+                            ? ThreadPane.composerTopRoomUnderBars : ThreadPane.composerTopRoom
                     )
                     .padding(.bottom, ThreadPane.composerBottomMargin)
             }
