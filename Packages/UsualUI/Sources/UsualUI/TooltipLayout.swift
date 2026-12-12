@@ -39,6 +39,16 @@ enum TooltipPlacement {
     }
 }
 
+extension TooltipPlacement {
+    /// What a tooltip stays inside: the window, or for a popover the window it hangs from as well,
+    /// since a small popover would push the label onto its own control; never off the screen.
+    static func bounds(window: CGRect, parent: CGRect?, screen: CGRect?) -> CGRect {
+        let area = parent.map { $0.union(window) } ?? window
+        guard let screen, area.intersects(screen) else { return area }
+        return area.intersection(screen)
+    }
+}
+
 /// When a tooltip shows.
 enum TooltipTiming {
     /// How long the pointer rests on a control before its tooltip shows.
@@ -51,5 +61,98 @@ enum TooltipTiming {
     static func wait(now: Date, warmSince: Date?) -> TimeInterval {
         guard let warmSince, now.timeIntervalSince(warmSince) < warm else { return delay }
         return 0
+    }
+}
+
+/// What decides when a tooltip shows and goes, apart from AppKit so it can be tested: the anchors
+/// are the controls' views, `Hooks` reach the window, the clock and the panel.
+@MainActor final class TooltipMachine<Anchor: AnyObject> {
+    struct Hooks {
+        var now: () -> Date
+        /// Runs `action` after a delay; the returned closure cancels it.
+        var after: (TimeInterval, @escaping @MainActor () -> Void) -> () -> Void
+        /// Whether the anchor can show its tooltip now: it has words, its window is in front, the
+        /// pointer is on it.
+        var canShow: (Anchor) -> Bool
+        var present: (Anchor, _ fading: Bool) -> Void
+        var dismiss: () -> Void
+        /// Watching clicks, scrolls and keys, while a tooltip is waiting or up.
+        var monitor: (Bool) -> Void
+    }
+
+    private let hooks: Hooks
+    /// The control under the pointer, waiting for its tooltip or showing it.
+    private(set) weak var anchor: Anchor?
+    private(set) var isShowing = false
+    private var cancelPending: (() -> Void)?
+    /// When a tooltip last went because the pointer left: the next one shows at once.
+    private var warmSince: Date?
+    /// Clicked, scrolled or typed on: no tooltip for it until the pointer leaves it.
+    private weak var quieted: Anchor?
+    private var monitoring = false
+
+    init(hooks: Hooks) { self.hooks = hooks }
+
+    func entered(_ view: Anchor) {
+        guard view !== quieted, anchor !== view else { return }
+        // Onto the next control before leaving the last: the tooltip moves over at once.
+        let switching = isShowing
+        cancelPending?()
+        cancelPending = nil
+        anchor = view
+        setMonitoring(true)
+        let wait = switching ? 0 : TooltipTiming.wait(now: hooks.now(), warmSince: warmSince)
+        if wait == 0 {
+            show(fading: false)
+        } else {
+            cancelPending = hooks.after(wait) { [weak self] in self?.show(fading: true) }
+        }
+    }
+
+    func exited(_ view: Anchor) {
+        if quieted === view { quieted = nil }
+        guard anchor === view else { return }
+        if isShowing { warmSince = hooks.now() }
+        hide()
+    }
+
+    /// The control's words changed, such as Play to Pause: a tooltip that's up shows the new ones,
+    /// or goes when there are none.
+    func changed(_ view: Anchor) {
+        guard anchor === view, isShowing else { return }
+        show(fading: false)
+    }
+
+    /// A click, a scroll, a key or the window going to the back: the tooltip goes, and the next
+    /// one waits its full time.
+    func quiet() {
+        quieted = anchor
+        warmSince = nil
+        hide()
+    }
+
+    private func show(fading: Bool) {
+        cancelPending = nil
+        guard let anchor, hooks.canShow(anchor) else {
+            hide()
+            return
+        }
+        hooks.present(anchor, fading && !isShowing)
+        isShowing = true
+    }
+
+    private func hide() {
+        cancelPending?()
+        cancelPending = nil
+        if isShowing { hooks.dismiss() }
+        isShowing = false
+        anchor = nil
+        setMonitoring(false)
+    }
+
+    private func setMonitoring(_ on: Bool) {
+        guard monitoring != on else { return }
+        monitoring = on
+        hooks.monitor(on)
     }
 }

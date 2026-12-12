@@ -261,7 +261,7 @@ public struct QuickMessageView: View {
             .buttonStyle(.clickable)
             .opacity(canSubmit || uploading ? 1 : 0.35)
             .disabled(!canSubmit)
-            .tip(
+            .macTip(
                 uploading ? String(localized: "Sending") : String(localized: "Send"),
                 shortcut: uploading ? nil : TipShortcut(.return, modifiers: []), hint: false
             )

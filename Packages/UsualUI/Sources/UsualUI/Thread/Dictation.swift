@@ -478,7 +478,7 @@ struct DictationProblem: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(Theme.secondaryInk)
-                .tip("Dismiss", hint: false)
+                .macTip("Dismiss", hint: false)
         }
         .padding(.horizontal, 8)
     }

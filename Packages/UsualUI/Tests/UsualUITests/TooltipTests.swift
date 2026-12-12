@@ -58,6 +58,26 @@ struct TooltipTests {
         #expect(frame.maxY <= tiny.maxY - TooltipPlacement.margin)
     }
 
+    @Test func aPopoverIsBoundByTheWindowItHangsFrom() {
+        let popover = CGRect(x: 300, y: 300, width: 200, height: 120)
+        #expect(TooltipPlacement.bounds(window: popover, parent: window, screen: nil) == window)
+        // Hanging past the window's edge, the popover still counts.
+        let past = CGRect(x: 900, y: 300, width: 200, height: 120)
+        #expect(TooltipPlacement.bounds(window: past, parent: window, screen: nil).maxX == 1100)
+        // Never off the screen.
+        let screen = CGRect(x: 0, y: 0, width: 1050, height: 800)
+        #expect(TooltipPlacement.bounds(window: past, parent: window, screen: screen).maxX == 1050)
+    }
+
+    @Test func voiceOverHearsOnlyWhatTheTextUsedToSay() {
+        #expect(TipShortcut.said("Send", .send(commandReturn: false)) == "Send")
+        #expect(TipShortcut.said("Stop", TipShortcut.stop.spoken()) == "Stop (⌘.)")
+        #expect(
+            TipShortcut.said("Send when this reply ends", .queue(commandReturn: false))
+                == "Send when this reply ends (⌥Return)")
+        #expect(TipShortcut.said("Close", nil) == "Close")
+    }
+
     @Test func sendAndQueueFollowTheSendSetting() {
         #expect(TipShortcut.send(commandReturn: false).keys == "↩")
         #expect(TipShortcut.send(commandReturn: true).keys == "⌘↩")

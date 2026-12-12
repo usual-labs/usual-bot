@@ -49,7 +49,7 @@ struct RoomPane: View {
             )
             .chatBars(chat: contact.id) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
-                    .tip("Room Details", shortcut: .profile)
+                    .tip("Room Details", shortcut: .profile.spoken())
                     .accessibilityHint(Text("Shows the room's members"))
             } actions: {
                 #if os(iOS)

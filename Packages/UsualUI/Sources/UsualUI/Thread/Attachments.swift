@@ -261,7 +261,7 @@ struct AttachmentChips: View {
                                     .touchTarget(width: 26, height: 26)
                             }
                             .buttonStyle(.clickable)
-                            .tip("Remove", hint: false)
+                            .macTip("Remove", hint: false)
                             .accessibilityLabel(Text("Remove \(attachment.name)"))
                         }
                 }

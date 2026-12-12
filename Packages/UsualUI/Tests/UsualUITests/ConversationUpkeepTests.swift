@@ -10,8 +10,15 @@ struct ConversationUpkeepTests {
     /// The same for `onHover`: the sidebar's rows, other scroll views' knobs, the slash menu.
     private static let hoverOutsideMessages = ["Bubbles.swift": 1, "ScrollKnob.swift": 1, "SlashMenu.swift": 1]
 
+    /// The system's tooltip, only where `tip` can't attach: the window toolbar's Search, New (a menu,
+    /// or New Room alone) and sidebar toggle, which SwiftUI makes native toolbar items.
+    private static let systemTips = ["RootView.swift": 4]
+
     /// `tip` draws the app's own tooltip on the Mac; a `help` would add the system's beside it.
     @Test func everyTooltipIsATip() throws {
+        #expect(
+            try Self.uses(of: ".systemTip(", in: nil) == Self.systemTips,
+            "systemTip is for the window toolbar only; use tip(_:shortcut:).")
         #expect(try Self.uses(of: ".help(", in: nil) == [:], "Use tip(_:shortcut:), the app's own tooltip.")
     }
 

@@ -444,8 +444,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   `selection` from it works.
 - **SwiftUI's `.help` tooltips in the window's content didn't always show** (December 2026,
   synthetic pointer: the chat header, Stop, the rail's avatars), while AppKit's own did; cause not
-  found. The app no longer uses `.help` on the Mac (`tip`, see components.md). Unverified: that a
-  tracking area behind a control fires everywhere a `tip` is, toolbar items and popovers included.
+  found. The app uses `tip` instead (components.md), except in the window toolbar.
 
 ## Lists and text
 

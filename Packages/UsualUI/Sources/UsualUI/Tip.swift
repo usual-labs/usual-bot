@@ -3,17 +3,19 @@ import SwiftUI
 extension View {
     /// A tooltip, and what VoiceOver says the control does: every control's tooltip, in place of
     /// `help(_:)`. On the Mac it's the app's own (`TooltipCenter`): a label over the control, with
-    /// its keyboard shortcut in grey. On iPhone it's `help`, which shows nothing without a pointer.
+    /// its keyboard shortcut in grey. On iPhone it's `help`, which shows nothing without a pointer
+    /// but is read as the hint.
     ///
     /// Not `help` on the Mac: one `help` anywhere in a conversation makes every frame of a scroll
     /// slow. For SwiftUI's tooltips AppKit asks, each time the conversation moves, what's under the
     /// pointer, and SwiftUI answers by checking every message again; that also has the window work
     /// out again where it can be dragged. Measured on 300 short messages: 8% of a core scrolling
-    /// without one, 30% with one. A tracking area on a view behind the control costs nothing while
-    /// it's still. And content `help`s sometimes didn't show at all (December 2026).
+    /// without one, 30% with one. A view behind the control, as AppKit's own `toolTip` was, costs
+    /// nothing while it's still. And content `help`s sometimes didn't show at all (December 2026).
     ///
     /// `shortcut`: the keys that do the same, shown after the label; only keys that work there.
-    /// `hint: false` where the control says its own hint.
+    /// VoiceOver hears them only where they're `spoken` (`TipShortcut`). `hint: false` where the
+    /// control says its own hint (the Mac only: iPhone's `help` always sets one).
     func tip(_ text: String.LocalizationValue, shortcut: TipShortcut? = nil, hint: Bool = true) -> some View {
         tip(String(localized: text), shortcut: shortcut, hint: hint)
     }
@@ -25,13 +27,39 @@ extension View {
             // An empty tip shows nothing, as `help("")` didn't.
             let anchored = background(TooltipAnchor(text: text, shortcut: shortcut?.keys))
             if hint, !text.isEmpty {
-                // VoiceOver reads the shortcut too, as it did when it was in the text.
-                anchored.accessibilityHint(Text(verbatim: shortcut.map { "\(text) (\($0.keys))" } ?? text))
+                anchored.accessibilityHint(Text(verbatim: TipShortcut.said(text, shortcut)))
             } else {
                 anchored
             }
         #else
-            help(Text(verbatim: text))
+            help(Text(verbatim: TipShortcut.said(text, shortcut)))
+        #endif
+    }
+
+    /// A tooltip on the Mac only, for controls iPhone shows no tooltip on: iPhone's `help` would
+    /// give them a VoiceOver hint they didn't have.
+    func macTip(_ text: String.LocalizationValue, shortcut: TipShortcut? = nil, hint: Bool = true) -> some View {
+        macTip(String(localized: text), shortcut: shortcut, hint: hint)
+    }
+
+    @_disfavoredOverload
+    @ViewBuilder func macTip(_ text: String, shortcut: TipShortcut? = nil, hint: Bool = true) -> some View {
+        #if os(macOS)
+            tip(text, shortcut: shortcut, hint: hint)
+        #else
+            self
+        #endif
+    }
+
+    /// The system's tooltip, for a button in the window's toolbar only: SwiftUI makes those native
+    /// toolbar items, which drop the view behind the control `tip` needs, and with it the tooltip
+    /// and VoiceOver's help (seen in December 2026). The shortcut goes in the text there.
+    func systemTip(_ text: String.LocalizationValue, shortcut: TipShortcut? = nil) -> some View {
+        let text = String(localized: text)
+        #if os(macOS)
+            return help(Text(verbatim: shortcut.map { "\(text) (\($0.keys))" } ?? text))
+        #else
+            return help(Text(verbatim: TipShortcut.said(text, shortcut)))
         #endif
     }
 }
@@ -74,7 +102,9 @@ extension View {
                 TooltipCenter.shared.exited(self)
             } else if trackingAreas.isEmpty {
                 // Always on: `TooltipCenter` shows nothing unless the window is key, which a
-                // panel that doesn't make the app active (⌥Space) can be.
+                // panel that doesn't make the app active (⌥Space) can be. One area per control, as
+                // AppKit's `toolTip` kept one rect per view; not yet measured against it while
+                // scrolling (`USUALBOT_SCROLL_BENCH`, December 2026).
                 addTrackingArea(
                     NSTrackingArea(
                         rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))

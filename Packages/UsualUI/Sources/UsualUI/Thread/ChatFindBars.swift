@@ -207,7 +207,7 @@ private struct BackFromQuote: View {
                     .touchTarget(width: 26, height: 30)
             }
             .buttonStyle(.clickable)
-            .tip("Stay here", hint: false)
+            .macTip("Stay here", hint: false)
             .accessibilityLabel(Text("Stay here"))
         }
         .foregroundStyle(Theme.ink)

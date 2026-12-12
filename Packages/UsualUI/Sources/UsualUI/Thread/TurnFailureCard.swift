@@ -53,7 +53,7 @@ struct TurnFailureCard: View {
                 }
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(.secondary)
-                .tip("Dismiss", hint: false)
+                .macTip("Dismiss", hint: false)
                 .accessibilityLabel(Text("Dismiss"))
             }
             if let detail = shownDetail {

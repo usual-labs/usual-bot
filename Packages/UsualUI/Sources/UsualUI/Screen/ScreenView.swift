@@ -48,7 +48,7 @@ struct ScreenView: View {
                         .labelStyle(.iconOnly)
                         .buttonStyle(.clickable(.borderless))
                         .zoomedFrame(width: 32, height: 32)
-                        .tip("Close", hint: false)
+                        .macTip("Close", hint: false)
                 }
                 controlPill
                 Spacer(minLength: 8)

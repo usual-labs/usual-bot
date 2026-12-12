@@ -132,7 +132,7 @@ struct BarStrip<Bar: View>: View {
         }
         .buttonStyle(.clickable)
         .glassEffect(.regular.interactive(), in: Capsule())
-        .tip(isOpen ? "Show fewer" : "Show \(count) more", hint: false)
+        .macTip(isOpen ? "Show fewer" : "Show \(count) more", hint: false)
         .accessibilityLabel(isOpen ? Text("Show fewer") : Text("\(count) more"))
         .accessibilityHint(
             isOpen

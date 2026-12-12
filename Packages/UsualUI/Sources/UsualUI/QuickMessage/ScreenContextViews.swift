@@ -258,7 +258,7 @@
                 Image(systemName: "xmark").zoomedFont(size: 10, weight: .bold)
             }
             .buttonStyle(.clickable)
-            .tip("Dismiss", hint: false)
+            .macTip("Dismiss", hint: false)
             .accessibilityLabel(Text("Dismiss"))
         }
 

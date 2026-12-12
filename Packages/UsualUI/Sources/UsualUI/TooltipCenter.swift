@@ -10,117 +10,68 @@
     @MainActor final class TooltipCenter {
         static let shared = TooltipCenter()
 
-        /// The control under the pointer, waiting for its tooltip or showing it.
-        private weak var anchor: TooltipAnchorView?
-        private var isShowing = false
-        private var pending: DispatchWorkItem?
-        /// When a tooltip last went because the pointer left: the next one shows at once.
-        private var warmSince: Date?
-        /// Clicked, scrolled or typed on: no tooltip for it until the pointer leaves it.
-        private weak var quieted: TooltipAnchorView?
+        private var machine: TooltipMachine<TooltipAnchorView>!
         private var monitor: Any?
         private lazy var panel = TooltipPanel()
 
         private init() {
+            machine = TooltipMachine(
+                hooks: .init(
+                    now: { .now },
+                    after: { delay, action in
+                        let work = DispatchWorkItem { MainActor.assumeIsolated(action) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+                        return { work.cancel() }
+                    },
+                    canShow: Self.canShow,
+                    present: { [unowned self] anchor, fading in
+                        guard let window = anchor.window, let frame = anchor.screenFrame else { return }
+                        panel.show(
+                            anchor.content, at: frame, clearing: anchor.clearance?.screenFrame, over: window,
+                            fading: fading)
+                    },
+                    dismiss: { [unowned self] in panel.hide() },
+                    monitor: { [unowned self] in setMonitoring($0) }))
             let center = NotificationCenter.default
             for name in [NSWindow.didResignKeyNotification, NSWindow.willCloseNotification] {
                 center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                     let window = note.object as? NSWindow
                     MainActor.assumeIsolated {
-                        guard let self, let window, let shownIn = self.anchor?.window,
+                        guard let self, let window, let shownIn = self.machine.anchor?.window,
                             shownIn === window || shownIn.parent === window
                         else { return }
-                        self.quiet()
+                        self.machine.quiet()
                     }
                 }
             }
         }
 
-        func entered(_ view: TooltipAnchorView) {
-            guard view !== quieted, !view.content.text.isEmpty else { return }
-            guard anchor !== view else { return }
-            // Onto the next control before leaving the last: the tooltip moves over at once.
-            let switching = isShowing
-            pending?.cancel()
-            pending = nil
-            anchor = view
-            startMonitoring()
-            let wait = switching ? 0 : TooltipTiming.wait(now: .now, warmSince: warmSince)
-            if wait == 0 {
-                show(fading: false)
-            } else {
-                let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.show(fading: true) } }
-                pending = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+        func entered(_ view: TooltipAnchorView) { machine.entered(view) }
+        func exited(_ view: TooltipAnchorView) { machine.exited(view) }
+        func changed(_ view: TooltipAnchorView) { machine.changed(view) }
+
+        /// Words to show, in the key window or a popover over it (the reactions picker isn't key),
+        /// and the pointer still on the control.
+        private static func canShow(_ anchor: TooltipAnchorView) -> Bool {
+            guard !anchor.content.text.isEmpty, let window = anchor.window, !anchor.isHiddenOrHasHiddenAncestor,
+                window.isKeyWindow || (NSApp.isActive && window.parent?.isKeyWindow == true),
+                let frame = anchor.screenFrame
+            else { return false }
+            return frame.contains(NSEvent.mouseLocation)
+        }
+
+        private func setMonitoring(_ on: Bool) {
+            if on {
+                monitor = NSEvent.addLocalMonitorForEvents(
+                    matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .keyDown]
+                ) { [weak self] event in
+                    MainActor.assumeIsolated { self?.machine.quiet() }
+                    return event
+                }
+            } else if let monitor {
+                NSEvent.removeMonitor(monitor)
+                self.monitor = nil
             }
-        }
-
-        func exited(_ view: TooltipAnchorView) {
-            if quieted === view { quieted = nil }
-            guard anchor === view else { return }
-            if isShowing { warmSince = .now }
-            hide()
-        }
-
-        /// The control's label changed, such as Play to Pause: a tooltip that's up shows the new one.
-        func changed(_ view: TooltipAnchorView) {
-            guard anchor === view, isShowing else { return }
-            if view.content.text.isEmpty { hide() } else { show(fading: false) }
-        }
-
-        private func show(fading: Bool) {
-            pending = nil
-            guard let anchor, let window = anchor.window, Self.isFront(window), !anchor.isHiddenOrHasHiddenAncestor,
-                let frame = anchor.screenFrame, frame.contains(NSEvent.mouseLocation)
-            else {
-                hide()
-                return
-            }
-            panel.show(
-                anchor.content, at: frame, clearing: anchor.clearance?.screenFrame, over: window,
-                fading: fading && !isShowing)
-            isShowing = true
-        }
-
-        /// The key window, or a popover over it, such as the reactions picker, which isn't key.
-        private static func isFront(_ window: NSWindow) -> Bool {
-            window.isKeyWindow || (NSApp.isActive && window.parent?.isKeyWindow == true)
-        }
-
-        private func cancel() {
-            pending?.cancel()
-            pending = nil
-            if isShowing { panel.hide() }
-            isShowing = false
-        }
-
-        private func hide() {
-            cancel()
-            anchor = nil
-            stopMonitoring()
-        }
-
-        /// A click, a scroll, a key or the window going to the back: the tooltip goes, and the next
-        /// one waits its full time.
-        private func quiet() {
-            quieted = anchor
-            warmSince = nil
-            hide()
-        }
-
-        private func startMonitoring() {
-            guard monitor == nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(
-                matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .keyDown]
-            ) { [weak self] event in
-                MainActor.assumeIsolated { self?.quiet() }
-                return event
-            }
-        }
-
-        private func stopMonitoring() {
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
         }
     }
 
@@ -161,8 +112,8 @@
             let fitted = host.sizeThatFits(
                 in: CGSize(width: Self.maxWidth * content.zoom + inset * 2, height: .greatestFiniteMagnitude))
             let size = CGSize(width: ceil(fitted.width) - inset * 2, height: ceil(fitted.height) - inset * 2)
-            var bounds = window.frame
-            if let screen = window.screen { bounds = bounds.intersection(screen.frame) }
+            let bounds = TooltipPlacement.bounds(
+                window: window.frame, parent: window.parent?.frame, screen: window.screen?.frame)
             let label = TooltipPlacement.frame(size: size, anchor: anchor, clearing: clearing, within: bounds)
             setFrame(label.insetBy(dx: -inset, dy: -inset), display: true)
             if parent !== window {

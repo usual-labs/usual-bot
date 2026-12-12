@@ -316,7 +316,7 @@ struct ThreadPane: View {
         let note = linkStatus.note(catchingUp: thread?.isCatchingUp ?? false)
         if let toggleProfile {
             NamePill(contact: contact, members: members, note: note, action: toggleProfile)
-                .tip("\(contact.name)'s Profile", shortcut: .profile)
+                .tip("\(contact.name)'s Profile", shortcut: .profile.spoken())
                 .accessibilityHint(Text("Shows routines and details"))
         } else {
             NamePill(contact: contact, members: members, note: note)

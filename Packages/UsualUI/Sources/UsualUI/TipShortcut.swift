@@ -3,6 +3,22 @@ import SwiftUI
 /// The keys a tooltip shows in grey after its label, written as the Mac's menus write them: ⌥⌘↩.
 struct TipShortcut: Equatable, Sendable {
     let keys: String
+    /// What VoiceOver hears after the label, in brackets: only for shortcuts the label's text
+    /// carried before the app had its own tooltip, in the words it used then ("Stop (⌘.)"), so no
+    /// one hears bare key symbols they didn't before. iPhone reads the same.
+    private(set) var spoken: String?
+
+    /// This shortcut, read after the label as `words`, or as its keys.
+    func spoken(_ words: String? = nil) -> TipShortcut {
+        var copy = self
+        copy.spoken = words ?? keys
+        return copy
+    }
+
+    /// The label with what's spoken of the shortcut: VoiceOver's hint.
+    static func said(_ text: String, _ shortcut: TipShortcut?) -> String {
+        shortcut?.spoken.map { "\(text) (\($0))" } ?? text
+    }
 
     init(_ key: KeyEquivalent, modifiers: EventModifiers = .command) {
         keys = Self.symbols(for: modifiers) + Self.symbol(for: key)
@@ -41,9 +57,11 @@ struct TipShortcut: Equatable, Sendable {
         TipShortcut(.return, modifiers: commandReturn ? .command : [])
     }
 
-    /// Send when this reply ends: Option with Send's keys (`MessageBox`'s Return handler).
+    /// Send when this reply ends: Option with Send's keys (`MessageBox`'s Return handler). Its
+    /// label used to end "(⌥Return)".
     static func queue(commandReturn: Bool) -> TipShortcut {
         TipShortcut(.return, modifiers: commandReturn ? [.option, .command] : .option)
+            .spoken(commandReturn ? "⌥⌘Return" : "⌥Return")
     }
 
     /// Stop Reply, in the menu bar.

@@ -348,22 +348,27 @@ struct MessageBox: View {
         }
     }
 
-    /// The keys that send and queue, which Settings can change (`commandReturn`).
+    /// The keys that send and queue, which Settings can change (`commandReturn`). Only while
+    /// Return does that: in the box, with no suggestion to pick (an approval takes Return only
+    /// while there's nothing to send, when Send isn't shown).
     private var sendShortcut: TipShortcut? {
         #if os(macOS)
-            .send(commandReturn: commandReturn)
+            returnSends ? .send(commandReturn: commandReturn) : nil
         #else
             nil
         #endif
     }
 
+    /// iPhone reads it as the label's text did: "(⌥Return)".
     private var queueShortcut: TipShortcut? {
         #if os(macOS)
-            .queue(commandReturn: commandReturn)
+            returnSends ? .queue(commandReturn: commandReturn) : nil
         #else
-            nil
+            .queue(commandReturn: false)
         #endif
     }
+
+    private var returnSends: Bool { focused && menu.isEmpty && keysGoToApproval == nil }
 
     /// On the Mac tinted with the window's colour, chosen before `ComposerFloor` hid what scrolls
     /// under the box: plain, those words read on beside the placeholder as if typed.
@@ -570,7 +575,8 @@ struct MessageBox: View {
                 RoundButton(systemImage: "stop.fill", label: stopLabel, action: stop)
             #else
                 RoundButton(
-                    systemImage: "stop.fill", label: stopLabel, shortcut: .stop, prominent: false, action: stop)
+                    systemImage: "stop.fill", label: stopLabel, shortcut: .stop.spoken(), prominent: false, action: stop
+                )
             #endif
         } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
             // In a chat, the call button holds the spot Send takes over once there's something to send.

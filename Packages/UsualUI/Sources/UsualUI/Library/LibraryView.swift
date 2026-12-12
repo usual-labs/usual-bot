@@ -24,7 +24,7 @@ struct LibraryButton: View {
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(Theme.secondaryInk)
                     .zoomedFrame(width: 32, height: 32)
-                    .tip("Library: files, images and links from your chats", shortcut: .library)
+                    .tip("Library: files, images and links from your chats", shortcut: .library.spoken())
                 #endif
                 .accessibilityHint(Text("Files, images and links from your chats"))
         }
@@ -188,7 +188,7 @@ struct LibraryView: View {
                 Button("Dismiss", systemImage: "xmark") { self.problem = nil }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.clickable(.borderless))
-                    .tip("Dismiss", hint: false)
+                    .macTip("Dismiss", hint: false)
             }
             .scaledFont(size: 12.5)
             .foregroundStyle(Theme.ink)
