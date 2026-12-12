@@ -100,7 +100,7 @@
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.clickable)
-                .help(Text("Hide Terminal"))
+                .tip("Hide Terminal", shortcut: .terminal)
             }
             .scaledFont(size: 11)
             .padding(.horizontal, 10)

@@ -344,7 +344,25 @@ struct MessageBox: View {
                 .onTapGesture { focused = true }
             #endif
             .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
+            .tooltipClearance()
         }
+    }
+
+    /// The keys that send and queue, which Settings can change (`commandReturn`).
+    private var sendShortcut: TipShortcut? {
+        #if os(macOS)
+            .send(commandReturn: commandReturn)
+        #else
+            nil
+        #endif
+    }
+
+    private var queueShortcut: TipShortcut? {
+        #if os(macOS)
+            .queue(commandReturn: commandReturn)
+        #else
+            nil
+        #endif
     }
 
     /// On the Mac tinted with the window's colour, chosen before `ComposerFloor` hid what scrolls
@@ -552,8 +570,7 @@ struct MessageBox: View {
                 RoundButton(systemImage: "stop.fill", label: stopLabel, action: stop)
             #else
                 RoundButton(
-                    systemImage: "stop.fill", label: stopLabel, help: String(localized: "\(stopLabel) (⌘.)"),
-                    prominent: false, action: stop)
+                    systemImage: "stop.fill", label: stopLabel, shortcut: .stop, prominent: false, action: stop)
             #endif
         } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
             // In a chat, the call button holds the spot Send takes over once there's something to send.
@@ -569,14 +586,17 @@ struct MessageBox: View {
                     RoundButton(
                         systemImage: "text.line.last.and.arrowtriangle.forward",
                         label: String(localized: "Queue"),
-                        help: String(localized: "Send when this reply ends (⌥Return)"), prominent: queuesOnly
+                        help: String(localized: "Send when this reply ends"), shortcut: queueShortcut,
+                        prominent: queuesOnly
                     ) { submit(queueing: true) }
                     .disabled(!canSubmit)
                     .accessibilityHint(Text("Sends your message when this reply ends"))
                 }
                 if !queuesOnly {
-                    RoundButton(systemImage: "arrow.up", label: String(localized: "Send")) { submit() }
-                        .disabled(!canSubmit)
+                    RoundButton(systemImage: "arrow.up", label: String(localized: "Send"), shortcut: sendShortcut) {
+                        submit()
+                    }
+                    .disabled(!canSubmit)
                 }
             }
         }
@@ -831,6 +851,7 @@ private struct RoundButton: View {
     let systemImage: String
     let label: String
     var help: String?
+    var shortcut: TipShortcut?
     var prominent = true
     let action: () -> Void
 
@@ -840,6 +861,6 @@ private struct RoundButton: View {
         }
         .composerGlass(prominent: prominent)
         .accessibilityLabel(Text(label))
-        .help(Text(help ?? label))
+        .tip(help ?? label, shortcut: shortcut)
     }
 }

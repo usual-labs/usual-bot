@@ -260,7 +260,7 @@ private struct CallBarButton: View {
         }
         .modifier(Style(prominent: prominent, tint: role == .destructive ? .red : Theme.primary))
         .buttonBorderShape(.circle)
-        .help(shortcut.map { "\(label) (\($0))" } ?? label)
+        .tip(label, shortcut: shortcut.map(TipShortcut.init(verbatim:)))
         .accessibilityLabel(Text(label))
         .accessibilityAddTraits(active ? .isSelected : [])
     }

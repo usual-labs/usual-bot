@@ -123,7 +123,7 @@ struct AttachButton: View {
                     icon
                 }
                 .composerGlass()
-                .help("Attach Files")
+                .tip("Attach Files")
                 .accessibilityLabel(Text("Attach Files"))
             }
         }
@@ -261,6 +261,7 @@ struct AttachmentChips: View {
                                     .touchTarget(width: 26, height: 26)
                             }
                             .buttonStyle(.clickable)
+                            .tip("Remove", hint: false)
                             .accessibilityLabel(Text("Remove \(attachment.name)"))
                         }
                 }

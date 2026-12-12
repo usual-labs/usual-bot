@@ -442,12 +442,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   then: hiding a chat you had just opened left nothing open (December 2026, two runs of four). What
   such a closure reads must live in a reference every copy shares (`OpenChat`); writing
   `selection` from it works.
-- **`.help` tooltips in the window's content may not show.** In December 2026, with a synthetic
-  pointer resting 3–4 s and the app active, the chat header's buttons and name, the message box's
-  Stop and the rail's avatars showed no tooltip, in builds from before and after that month's
-  checkup fixes; the window toolbar's Search and `tip()` (the hover bar's Reply) did. Earlier the
-  same day content tooltips came and went. Not tried with a real mouse; cause not found. Check
-  `AXHelp` to see a tooltip is set, and a real hover to see it shows.
+- **SwiftUI's `.help` tooltips in the window's content didn't always show** (December 2026,
+  synthetic pointer: the chat header, Stop, the rail's avatars), while AppKit's own did; cause not
+  found. The app no longer uses `.help` on the Mac (`tip`, see components.md). Unverified: that a
+  tracking area behind a control fires everywhere a `tip` is, toolbar items and popovers included.
 
 ## Lists and text
 

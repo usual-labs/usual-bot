@@ -30,7 +30,7 @@ struct ContactRow: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .help(contact.name)
+                .tip(contact.name)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: SidebarSpeech.row(contact, preview: "", stamp: nil)))
         } else {

@@ -261,6 +261,10 @@ public struct QuickMessageView: View {
             .buttonStyle(.clickable)
             .opacity(canSubmit || uploading ? 1 : 0.35)
             .disabled(!canSubmit)
+            .tip(
+                uploading ? String(localized: "Sending") : String(localized: "Send"),
+                shortcut: uploading ? nil : TipShortcut(.return, modifiers: []), hint: false
+            )
             .accessibilityLabel(uploading ? Text("Sending") : Text("Send"))
         }
         .padding(.leading, 18)
@@ -508,7 +512,7 @@ private struct RecipientButton: View {
         }
         .buttonStyle(.clickable)
         // The name under the picture is cut short past 64 pt.
-        .help(contact.name)
+        .tip(contact.name)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

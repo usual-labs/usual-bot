@@ -478,6 +478,7 @@ struct DictationProblem: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(Theme.secondaryInk)
+                .tip("Dismiss", hint: false)
         }
         .padding(.horizontal, 8)
     }
@@ -537,7 +538,7 @@ struct CallStartButton: View {
             ComposerGlyph(systemImage: "waveform", prominent: true)
         }
         .composerGlass(prominent: true)
-        .help("Start a voice call")
+        .tip("Start a voice call")
         .accessibilityLabel(Text("Start a voice call"))
     }
 }

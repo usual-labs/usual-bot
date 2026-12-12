@@ -54,7 +54,7 @@ struct GatewayStatusButton<More: View>: View {
         .clickable()
         .menuIndicator(.hidden)
         // The label cuts a long address short; the tooltip has all of it.
-        .help(Text(verbatim: "\(name) · \(statusText)"))
+        .tip(String("\(name) · \(statusText)"))
         .accessibilityLabel(Text("Gateway \(name), \(statusText)"))
         .accessibilityValue(hasNews ? Text("New notifications on your other gateway") : Text(""))
         .signOutConfirmation(isPresented: $confirmsSignOut, name: name, signOut: model.signOut)

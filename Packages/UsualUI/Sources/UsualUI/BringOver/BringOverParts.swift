@@ -197,6 +197,7 @@ struct BringOverFileRow: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(Theme.secondaryInk)
+                .tip("Remove", hint: false)
                 .accessibilityLabel(Text("Remove \(name)"))
         }
     }

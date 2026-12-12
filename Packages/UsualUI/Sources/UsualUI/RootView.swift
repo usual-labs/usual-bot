@@ -311,7 +311,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     }
                 }
                 .accessibilityValue(needsUpdate ? Text("Update available") : Text(verbatim: ""))
-                .help(
+                .tip(
                     needsUpdate
                         ? "Plugins: an update to the Usual Bot plugin is available"
                         : "Plugins: the Usual Bot plugin, and a Bot's browser and computer")
@@ -329,10 +329,11 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .foregroundStyle(Theme.secondaryInk)
                 .zoomedFrame(width: 32, height: 32)
                 .inboxBadge(unread)
-                .help(
+                .tip(
                     unread > 0
-                        ? "Routines: \(unread) unread in the Inbox (⇧⌘R)"
-                        : "Routines: every Bot's, and when they run (⇧⌘R)")
+                        ? "Routines: \(unread) unread in the Inbox"
+                        : "Routines: every Bot's, and when they run",
+                    shortcut: TipShortcut("r", modifiers: [.command, .shift]))
         }
     #endif
 
@@ -357,7 +358,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .buttonBorderShape(.circle)
                 .controlSize(.large)
             #endif
-            .help("Settings")
+            .tip("Settings", shortcut: .settings)
     }
 
     #if os(iOS)
@@ -685,6 +686,7 @@ struct ContactsSplitView<Footer: View>: View {
             .sheet(isPresented: $showsShortcuts) { KeyboardShortcutsSheet() }
             .tracksCommandHeld($commandHeld)
             .environment(\.messageBoxTakesTyping, !showsPalette && !showsPicture)
+            .coversTooltips(showsPalette)
             .overlay {
                 if showsPalette {
                     CommandPalette(
@@ -839,7 +841,7 @@ struct ContactsSplitView<Footer: View>: View {
 
         private var searchButton: some View {
             Button("Search", systemImage: "magnifyingglass") { showsPalette = true }
-                .help("Search (⌘K)")
+                .tip("Search", shortcut: .search)
         }
 
         /// The menu bar's commands for this window (`UsualBotCommands`).
@@ -918,7 +920,7 @@ struct ContactsSplitView<Footer: View>: View {
                 showsRail ? "Expand Sidebar" : "Collapse Sidebar", systemImage: "sidebar.left",
                 action: toggleSidebar
             )
-            .help(showsRail ? "Expand Sidebar (⌃⌘S)" : "Collapse Sidebar (⌃⌘S)")
+            .tip(showsRail ? "Expand Sidebar" : "Collapse Sidebar", shortcut: .sidebar)
         }
 
         /// A window too narrow for the list keeps the rail, so a button there would do nothing.
@@ -1188,14 +1190,14 @@ struct ContactsSplitView<Footer: View>: View {
             }
             .menuIndicator(.hidden)
             .clickable()
-            .help("New Bot or Room")
+            .tip("New Bot or Room")
         } else if createRoom != nil {
             Button {
                 showsNewRoom = true
             } label: {
                 Label("New Room", systemImage: "plus")
             }
-            .help("New Room")
+            .tip("New Room", shortcut: .newRoom)
         }
     }
 

@@ -84,6 +84,7 @@ struct FindingNotice: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.clickable(.borderless))
                     .zoomedFrame(minWidth: 28, minHeight: 28)
+                    .tip("Dismiss", hint: false)
             }
         }
         .scaledFont(size: 13)

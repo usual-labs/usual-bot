@@ -250,13 +250,16 @@ struct ProfilePanel: View {
         /// Back to the overview from a page, level with the close button. Esc and ⌘[ do the same.
         @ViewBuilder private var backButton: some View {
             if page != nil {
-                let title = routinePage != nil ? Text("Back to Routines") : Text("Back to \(contact.name)")
+                let titleText =
+                    routinePage != nil
+                    ? String(localized: "Back to Routines") : String(localized: "Back to \(contact.name)")
+                let title = Text(verbatim: titleText)
                 Button(action: goBack) {
                     SidePanelIcon(systemName: "chevron.left")
                 }
                 .buttonStyle(.clickable)
                 .keyboardShortcut("[", modifiers: .command)
-                .help(title)
+                .tip(titleText, shortcut: TipShortcut("["))
                 .accessibilityLabel(title)
                 .padding(.top, 9)
                 .padding(.leading, 8)
@@ -306,7 +309,7 @@ struct ProfilePanel: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .clickable()
-                .help("Edit Bot")
+                .tip("Edit Bot")
                 .accessibilityLabel(Text("Edit Bot"))
                 .sidePanelTopRow(beforeClose: true)
             }

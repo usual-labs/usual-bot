@@ -147,6 +147,7 @@ struct ReplyTable: View {
                 } label: {
                     Label("Open Full Size", systemImage: "arrow.up.left.and.arrow.down.right")
                 }
+                .tip("Open Full Size", hint: false)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.clickable)
@@ -191,12 +192,14 @@ private struct TableActions: View {
         } label: {
             Label("Sort", systemImage: "arrow.up.arrow.down")
         }
+        .tip("Sort", hint: false)
         Menu {
             Button("Copy as Markdown") { Clipboard.copy(table.shown(sortedBy: sort).markdown) }
             Button("Copy as CSV") { Clipboard.copy(table.shown(sortedBy: sort).csv) }
         } label: {
             Label("Copy Table", systemImage: "doc.on.doc")
         }
+        .tip("Copy Table", hint: false)
     }
 }
 
