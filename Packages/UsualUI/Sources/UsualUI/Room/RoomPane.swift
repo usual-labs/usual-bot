@@ -70,7 +70,9 @@ struct RoomPane: View {
                             if let limit = planLimits?.warning(for: members) {
                                 PlanLimitNotice(
                                     warning: limit.warning,
-                                    text: limit.warning.roomText(members: limit.members.map(\.name)))
+                                    text: limit.warning.roomText(members: limit.members.map(\.name))
+                                )
+                                .showsOverComposer()
                             }
                             MessageBox(
                                 conversation: contact.id,
