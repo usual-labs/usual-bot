@@ -25,13 +25,20 @@ struct ThreadPane: View {
     #else
         static let composerMargin: CGFloat = 20
         static let contentMargin: CGFloat = 20
-        /// The header's name and round buttons, the message box on one line, and the sidebar's
-        /// footer items are all this tall, so the window's controls read as one set.
+        /// The header's name and round buttons and the sidebar's footer items are all this tall, so
+        /// the window's controls read as one set. The message box is roomier (`MessageBox`).
         static let barItemHeight: CGFloat = 36
         /// How far those controls keep from the window's top and bottom edges: the header's below
-        /// the top, on the line of the window buttons; the message box and sidebar footer above the
-        /// bottom.
+        /// the top, on the line of the window buttons; the sidebar footer above the bottom.
         static let barEdgeMargin: CGFloat = 9
+        /// The message box's distance from the window's bottom edge: more than the footer's, as in
+        /// Grok's app, so the box doesn't sit on the edge (December 2026, the developer's call).
+        static let composerBottomMargin: CGFloat = 16
+        /// Above the message box with no bar over it. With the conversation's own room under its
+        /// last message (`ComposerFloor.clearance` and the messages' 16 pt), the last message ends
+        /// 52 pt above the box. Bars keep 8 pt, so the last message stays about 30 pt above them.
+        static let composerTopRoom: CGFloat = 28
+        static let composerTopRoomUnderBars: CGFloat = 8
     #endif
 
     /// Files waiting to go with the next message.
@@ -126,6 +133,7 @@ struct ThreadPane: View {
                             .zoomedFrame(maxWidth: Theme.columnWidth)
                             .padding(.horizontal, Self.composerMargin)
                             .padding(.bottom, 8)
+                            .showsOverComposer()
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     if let thread, thread.phase == .ready {
@@ -513,8 +521,8 @@ extension View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.pane)
             #if os(macOS)
-                // The window has no title bar, so the name sits as far from the window's top edge
-                // as the message box does from its bottom edge.
+                // The window has no title bar, so the name sits on the line of the window buttons
+                // (`ThreadPane.barEdgeMargin`).
                 .ignoresSafeArea(.container, edges: .top)
             #endif
     }
@@ -654,6 +662,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     @State private var taps = ConversationTaps()
     /// Mac: how tall the message box is, and the chat it's for.
     @State private var composer = ComposerRoom()
+    /// Mac: whether a bar shows over the message box, and whose box it is (`showsOverComposer`).
+    @State private var barsOverComposer: ShowsOverComposer.Value?
     /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
     @State private var bottomInset: CGFloat = 0
     /// iPhone: the window's own bottom safe area, the home indicator's alone (0 without one).
@@ -666,10 +676,22 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
             .environment(\.conversationClicks, taps)
         let bottom = bottom.environment(\.conversationTaps, taps.count)
         #if os(macOS)
-            // The message box sits as far from the bottom edge as the header from the top, level
-            // with the sidebar's footer.
+            // The message box keeps more room above it while no bar is over it; a bar keeps its
+            // own spacing to the box and the conversation's to it.
             macBars(conversation) {
-                bottom.padding(.top, 8).padding(.bottom, ThreadPane.barEdgeMargin)
+                bottom
+                    // Built with the bar it's for, so a switch's bars come with the next chat's ID.
+                    .transformPreference(ShowsOverComposer.self) { [chat] in $0.chat = chat }
+                    .onPreferenceChange(ShowsOverComposer.self) { bars in
+                        let animates = ShowsOverComposer.animates(from: barsOverComposer, to: bars)
+                        withAnimation(animates ? .smooth(duration: 0.2) : nil) { barsOverComposer = bars }
+                    }
+                    .padding(
+                        .top,
+                        barsOverComposer?.shows == true
+                            ? ThreadPane.composerTopRoomUnderBars : ThreadPane.composerTopRoom
+                    )
+                    .padding(.bottom, ThreadPane.composerBottomMargin)
             }
         #else
             iPhoneBottomBar(conversation, bottom.padding(.top, 8).padding(.bottom, iPhoneBottomPadding))

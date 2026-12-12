@@ -102,8 +102,9 @@ struct MessageBox: View {
         private static let macButtonSize: CGFloat = 28
         /// Grows with the window's zoom, as the header's buttons do.
         private var buttonSize: CGFloat { Theme.zoomed(Self.macButtonSize, for: dynamicTypeSize) }
-        /// On one line the box is as tall as the header's buttons (`ThreadPane.barItemHeight`).
-        private static let inset: CGFloat = (ThreadPane.barItemHeight - macButtonSize) / 2
+        /// Around the buttons, on one line and grown: a one-line box is 44 pt, taller than the
+        /// header's 36 pt buttons on purpose, for room like Grok's (December 2026).
+        private static let inset: CGFloat = 8
         private static let fontSize: CGFloat = 15
         private static let fieldPadding: CGFloat = 4
     #endif
