@@ -81,6 +81,7 @@ struct ConnectionNotice: View {
             if isShown, status.applies, !status.isOnline {
                 ConnectionNoticeBar(subject: subject, asOf: asOf)
                     .padding(.bottom, 6)
+                    .showsOverComposer()
                     .transition(.opacity)
             } else {
                 LinkNoteAnchor()

@@ -44,7 +44,7 @@ struct Composer: View {
             #if os(iOS)
                 BarStrip(bars: bars, isOpen: $showsAllBars) { bar($0) }
             #else
-                ForEach(bars, id: \.self) { bar($0).padding(.bottom, 6) }
+                ForEach(bars, id: \.self) { bar($0).padding(.bottom, 6).showsOverComposer() }
             #endif
             // Long pastes alone go as their text, which can wait (`MessageBox.pastesGoAsText`).
             if thread.canHold || !thread.outbox.isEmpty, !attachments.isEmpty,
@@ -63,6 +63,7 @@ struct Composer: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 14)
                 .padding(.bottom, 6)
+                .showsOverComposer()
             }
             box
         }

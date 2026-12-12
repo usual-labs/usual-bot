@@ -26,7 +26,21 @@ struct ComposerFloor: View {
     }
 }
 
+/// Something shows over the message box: a bar, a notice, the computer card. The Mac's box keeps
+/// less room above it then (`ThreadPane.composerTopRoomUnderBars`), so the conversation stays as
+/// close to the top bar as before and only an empty space over the box grows.
+struct ShowsOverComposer: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 extension View {
+    /// Marks this as shown over the message box (`ShowsOverComposer`). Only on what shows: a
+    /// `false` here would hide what's marked inside.
+    func showsOverComposer() -> some View {
+        preference(key: ShowsOverComposer.self, value: true)
+    }
+
     /// The floor behind this, the message box's bar, and `fade` above it. On iPhone down past
     /// the home indicator.
     func composerFloor() -> some View {
