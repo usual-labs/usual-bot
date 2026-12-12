@@ -21,41 +21,100 @@ struct ProfileRows<Destination: View>: View {
     let skills: SkillList
     let apps: MCPServerList
     let vault: VaultList
+    let allowed: AlwaysAllowList
+    /// Phone access; nil, or a Mac, leaves its row out.
+    var phone: PhoneAccess? = nil
     /// The Mac opens a page in the panel.
     var open: (ProfilePanel.Tab) -> Void = { _ in }
     /// iPhone pushes the page.
     @ViewBuilder let destination: (ProfilePanel.Tab) -> Destination
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
+    /// The Simple view's Advanced row, opened.
+    @State private var showsAdvanced = false
+
+    /// Pages the Simple view keeps under Advanced. They stay reachable there, so an Always allow
+    /// can still be found and taken back.
+    static var advancedTabs: Set<ProfilePanel.Tab> { [.skills, .allowed, .machine] }
 
     var body: some View {
         Section {
-            ForEach(ProfilePanel.Tab.allCases, id: \.self) { tab in
-                #if os(iOS)
-                    // A link to its view, not a value: no destination to register on the chat's stack.
-                    NavigationLink {
-                        destination(tab)
-                    } label: {
-                        label(tab)
-                    }
-                #else
-                    Button {
-                        open(tab)
-                    } label: {
-                        HStack(spacing: 6) {
-                            label(tab)
-                            Image(systemName: "chevron.right")
-                                .imageScale(.small)
-                                .foregroundStyle(Theme.secondaryInk)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.clickable)
-                    .foregroundStyle(Theme.ink)
-                    .accessibilityHint(Text("Opens \(Text(tab.title))"))
-                #endif
+            if advanced {
+                ForEach(tabs, id: \.self) { row($0) }
+            } else {
+                ForEach(tabs.filter { !Self.advancedTabs.contains($0) }, id: \.self) { row($0) }
+                advancedRow
+                if showsAdvanced {
+                    ForEach(tabs.filter(Self.advancedTabs.contains), id: \.self) { row($0) }
+                }
             }
         } header: {
             ProfileSectionHeader("Bot")
         }
+    }
+
+    private var advancedRow: some View {
+        Button {
+            withAnimation(.smooth(duration: 0.2)) { showsAdvanced.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                LabeledContent {
+                    if !showsAdvanced {
+                        Text("Skills, Allowed, Machine").foregroundStyle(Theme.secondaryInk).lineLimit(1)
+                    }
+                } label: {
+                    #if os(iOS)
+                        ProfileRowLabel(title: "Advanced", systemName: "gearshape.fill", color: .gray)
+                    #else
+                        Label {
+                            Text("Advanced")
+                        } icon: {
+                            Image(systemName: "gearshape").zoomedFrame(width: 20)
+                        }
+                    #endif
+                }
+                Image(systemName: "chevron.right")
+                    .imageScale(.small)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .rotationEffect(.degrees(showsAdvanced ? 90 : 0))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.clickable)
+        .foregroundStyle(Theme.ink)
+        .accessibilityValue(Text(showsAdvanced ? "Shown" : "Skills, Allowed and Machine"))
+        .accessibilityHint(Text(showsAdvanced ? "Hides Skills, Allowed and Machine" : "Shows them"))
+    }
+
+    @ViewBuilder private func row(_ tab: ProfilePanel.Tab) -> some View {
+        #if os(iOS)
+            // A link to its view, not a value: no destination to register on the chat's stack.
+            NavigationLink {
+                destination(tab)
+            } label: {
+                label(tab)
+            }
+        #else
+            Button {
+                open(tab)
+            } label: {
+                HStack(spacing: 6) {
+                    label(tab)
+                    Image(systemName: "chevron.right")
+                        .imageScale(.small)
+                        .foregroundStyle(Theme.secondaryInk)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.clickable)
+            .foregroundStyle(Theme.ink)
+            .accessibilityHint(Text("Opens \(Text(tab.title))"))
+        #endif
+    }
+
+    /// Phone only where this device answers a Bot's phone tools: the Mac would offer switches for
+    /// a phone it isn't.
+    private var tabs: [ProfilePanel.Tab] {
+        ProfilePanel.Tab.allCases.filter { $0 != .phone || phone?.isAvailable == true }
     }
 
     private func label(_ tab: ProfilePanel.Tab) -> some View {
@@ -84,6 +143,8 @@ struct ProfileRows<Destination: View>: View {
             case .skills: ("book.closed.fill", .blue)
             case .apps: ("square.grid.2x2.fill", .green)
             case .vault: ("key.fill", .gray)
+            case .allowed: ("checkmark.shield.fill", .indigo)
+            case .phone: ("iphone", .pink)
             case .machine: ("server.rack", .teal)
             }
         }
@@ -95,6 +156,8 @@ struct ProfileRows<Destination: View>: View {
         case .skills: "book.closed"
         case .apps: "square.grid.2x2"
         case .vault: "key"
+        case .allowed: "checkmark.shield"
+        case .phone: "iphone"
         // An outline like the others: the computer symbols draw a filled screen.
         case .machine: "server.rack"
         }
@@ -115,6 +178,14 @@ struct ProfileRows<Destination: View>: View {
         case .vault:
             guard vault.phase == .ready else { return nil }
             return Self.count(vault.items.count)
+        case .allowed:
+            // Always-allow rules: what holds beyond this chat.
+            guard allowed.phase == .ready else { return nil }
+            return Self.count(allowed.rules.count)
+        case .phone:
+            guard let phone else { return nil }
+            let kinds = phone.choices(for: contact.details?.profile ?? contact.id).kinds.count
+            return kinds == 0 ? String(localized: "Off") : String(localized: "\(kinds) on")
         case .machine:
             // What it's doing is already under its name.
             return nil

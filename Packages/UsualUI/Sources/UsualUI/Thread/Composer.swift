@@ -20,38 +20,56 @@ struct Composer: View {
     /// A call holds the microphone: no dictation or second call meanwhile.
     var inCall = false
     var startCall: (() -> Void)?
+    /// Opens What You've Allowed, from the line that says what's allowed in this chat.
+    var showAllowed: (() -> Void)? = nil
+    /// iPhone: the Bot's ask to come to its computer, shown first in the strip of bars. The Mac
+    /// shows it over the box itself (`ThreadPane`).
+    var computerAsk: ComputerAskCard? = nil
     @Environment(\.drafts) private var drafts
+    @Environment(\.linkStatus) private var linkStatus
+    @Environment(\.botPausing) private var pausing
+    @AppStorage(PlanLimitNotice.dismissedKey) private var dismissedPlanLimits = ""
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
     /// The text while you rewrite a message. Your draft waits meanwhile, and is back in
     /// the box once the edit is sent or stopped.
     @State private var edit = ""
+    /// The link has been down long enough for the connection note.
+    @State private var connectionNoted = false
+    /// iPhone: "+N" shows every bar, not only the first.
+    @State private var showsAllBars = false
 
     var body: some View {
-        // Background tasks and side answers float above the box.
+        // The goal, the queue, background work, branches and notices float above the box.
         VStack(alignment: .trailing, spacing: 0) {
-            ConnectionNotice(subject: String(localized: "\(agentName)'s chat"), asOf: thread.detachedAt)
-            if let warning = thread.planLimitWarning {
-                PlanLimitNotice(warning: warning, text: warning.chatText(agentName: agentName)).padding(.bottom, 6)
-            }
-            if let goal = thread.goal, let phase = thread.goalPhase {
-                // Opened in one chat, it stays closed in the next.
-                GoalBar(thread: thread, goal: goal, phase: phase, agentName: agentName).id(chatID).padding(.bottom, 6)
-            }
-            if !thread.backgroundTasks.isEmpty {
-                BackgroundTasksBar(tasks: thread.backgroundTasks).padding(.bottom, 6)
-            }
-            if !thread.runningProcesses.isEmpty {
-                // Opened in one chat, it stays closed in the next.
-                ProcessesBar(thread: thread).id(chatID).padding(.bottom, 6)
-            }
-            ForEach(thread.sideQuestions) { question in
-                SideQuestionCard(question: question) { thread.dismiss(question) }
-                    .padding(.bottom, 6)
-            }
-            if !thread.queue.isEmpty {
-                QueuedMessages(thread: thread).padding(.bottom, 6)
+            #if os(iOS)
+                BarStrip(bars: bars, isOpen: $showsAllBars) { bar($0) }
+            #else
+                ForEach(bars, id: \.self) { bar($0).padding(.bottom, 6) }
+            #endif
+            // Long pastes alone go as their text, which can wait (`MessageBox.pastesGoAsText`).
+            if thread.canHold || !thread.outbox.isEmpty, !attachments.isEmpty,
+                !attachments.allSatisfy({ PastedText.isPasted($0.name) })
+            {
+                // Files go up to the gateway before their message, so they can't wait with it, nor
+                // go ahead of what does.
+                Text(
+                    thread.canHold
+                        ? LocalizedStringKey("Files can't wait to send. They stay here until you're connected.")
+                        : LocalizedStringKey("Files go once the messages waiting in the chat have sent.")
+                )
+                .scaledFont(size: 12)
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 6)
             }
             box
         }
+        .connectionNoticeWait($connectionNoted)
+        // Back to one bar when the others go, and in the next chat.
+        .onChange(of: bars.count) { _, count in if count < 2 { showsAllBars = false } }
+        .onChange(of: chatID) { showsAllBars = false }
         // The box stays as you switch chats, so each chat's models are asked for when it opens.
         .task(id: "\(chatID) \(thread.isAttached)") { await thread.loadModelsAndUsage() }
         // A reply uses up some of the subscription: read its limits again once it ends. Going to a
@@ -74,9 +92,74 @@ struct Composer: View {
         .animation(.smooth(duration: 0.2), value: thread.sideQuestions)
         .animation(.smooth(duration: 0.2), value: thread.backgroundTasks)
         .animation(.smooth(duration: 0.2), value: thread.runningProcesses.map(\.id))
+        .animation(.smooth(duration: 0.2), value: thread.showsBranches)
         .animation(.smooth(duration: 0.2), value: thread.queue)
         .animation(.smooth(duration: 0.2), value: thread.goal == nil)
         .animation(.smooth(duration: 0.2), value: thread.planLimitWarning)
+        .animation(.smooth(duration: 0.2), value: thread.allowedInChat)
+        .animation(.smooth(duration: 0.2), value: thread.hidesAllowedLine)
+        .animation(.smooth(duration: 0.2), value: bars)
+    }
+
+    /// The bars that apply now, in their order (`ComposerBar`).
+    private var bars: [ComposerBar] {
+        var bars: [ComposerBar] = []
+        if computerAsk != nil { bars.append(.computerAsk) }
+        if connectionNoted, linkStatus.applies, !linkStatus.isOnline { bars.append(.connection) }
+        if pausing?.pauses.isPaused(chatID) == true { bars.append(.paused) }
+        if let warning = thread.planLimitWarning, !PlanLimitNotice.isDismissed(warning, in: dismissedPlanLimits) {
+            bars.append(.planLimit)
+        }
+        if thread.goal != nil, thread.goalPhase != nil { bars.append(.goal) }
+        if !thread.backgroundTasks.isEmpty { bars.append(.backgroundTasks) }
+        if !thread.runningProcesses.isEmpty { bars.append(.processes) }
+        // Branches and allow rules are the Advanced view's: the rules stay in the Bot's Allowed page.
+        if advanced, thread.showsBranches { bars.append(.branches) }
+        for question in thread.sideQuestions {
+            bars.append(.sideQuestion(question.id, answered: question.answer != .waiting))
+        }
+        if !thread.queuedOnGateway.isEmpty { bars.append(.queue) }
+        if thread.stopFailure != nil { bars.append(.stopFailed) }
+        if advanced, !thread.allowedInChat.isEmpty, !thread.hidesAllowedLine { bars.append(.allowed) }
+        return ComposerBar.ordered(bars, onPhone: ComposerBar.onPhone)
+    }
+
+    /// Each bar's own view, as it shows alone.
+    @ViewBuilder private func bar(_ bar: ComposerBar) -> some View {
+        switch bar {
+        case .computerAsk:
+            if let computerAsk { computerAsk }
+        case .connection:
+            ConnectionNoticeBar(subject: String(localized: "\(agentName)'s chat"), asOf: thread.detachedAt)
+        case .paused:
+            PausedBar(chatID: chatID, agentName: agentName)
+        case .planLimit:
+            if let warning = thread.planLimitWarning {
+                PlanLimitNotice(warning: warning, text: warning.chatText(agentName: agentName))
+            }
+        case .goal:
+            if let goal = thread.goal, let phase = thread.goalPhase {
+                // Opened in one chat, it stays closed in the next.
+                GoalBar(thread: thread, goal: goal, phase: phase, agentName: agentName).id(chatID)
+            }
+        case .backgroundTasks:
+            BackgroundTasksBar(tasks: thread.backgroundTasks)
+        case .processes:
+            // Opened in one chat, it stays closed in the next.
+            ProcessesBar(thread: thread).id(chatID)
+        case .branches:
+            BranchesBar(branches: thread.branches).id(chatID)
+        case .sideQuestion(let id, _):
+            if let question = thread.sideQuestions.first(where: { $0.id == id }) {
+                SideQuestionCard(question: question) { thread.dismiss(question) }
+            }
+        case .queue:
+            QueuedMessages(thread: thread)
+        case .stopFailed:
+            StopFailedBar(thread: thread)
+        case .allowed:
+            AllowedInChat(commands: thread.allowedInChat, hide: thread.hideAllowedInChat, open: showAllowed)
+        }
     }
 
     private var box: some View {
@@ -85,11 +168,12 @@ struct Composer: View {
             text: Binding(
                 get: { editing != nil ? edit : drafts?[chatID] ?? "" },
                 set: { if editing != nil { edit = $0 } else { drafts?[chatID] = $0 } }),
-            placeholder: placeholder, isRunning: thread.state.isRunning, canSend: thread.canSend,
+            // Offline or reconnecting, a message waits in the chat and goes once it's back.
+            placeholder: placeholder, isRunning: thread.state.isRunning, canSend: thread.canSend || thread.canHold,
             stopLabel: stopLabel,
             attaching: AttachmentSending(
                 attachments: $attachments, canSend: thread.takesAttachments, isUploading: thread.isUploading,
-                send: { await thread.send($0, attachments: $1) }),
+                send: { await thread.send($0, attachments: $1) }, takesVoiceNotes: true),
             quotes: $quotes, editing: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }),
             // The reason an earlier message can't be replaced yet, in place of what would go.
             editingLabel: edited.map {
@@ -102,7 +186,17 @@ struct Composer: View {
                 list: thread.commands, load: { Task { await thread.loadCommands() } },
                 prefill: Binding(get: { thread.prefill }, set: { thread.prefill = $0 })),
             opensForTyping: true,
-            queue: queue, send: send, stop: thread.stop)
+            queue: queue, approvalKeys: approvalKeys, send: send, stop: thread.stop)
+    }
+
+    /// Mac: the oldest approval waiting takes Return, 1 and 2 while the box is empty.
+    private var approvalKeys: ApprovalKeys? {
+        #if os(macOS)
+            guard editing == nil, let approval = thread.approvals.first else { return nil }
+            return ApprovalKeys(approval) { thread.answer(approval, with: $0) }
+        #else
+            nil
+        #endif
     }
 
     /// An edit replaces the message and what follows it; it isn't one to queue.
@@ -123,6 +217,11 @@ struct Composer: View {
     private func isLast(_ item: TranscriptItem) -> Bool { item.id == thread.lastSent?.id }
 
     private func send(_ text: String) {
+        // An edit replaces what's on the gateway, so it can't wait: it stays in the box.
+        if edited != nil, !thread.canSend {
+            edit = text
+            return
+        }
         guard let item = edited else {
             editing = nil
             return thread.send(text)
@@ -157,9 +256,14 @@ struct Composer: View {
 
     private var placeholder: String {
         // The word the gateway's capsule, the chat's header and the profile use meanwhile.
-        if !thread.isAttached { return String(localized: "Connecting…") }
+        if !thread.isAttached {
+            return thread.canHold
+                ? String(localized: "Connecting… Messages wait to send") : String(localized: "Connecting…")
+        }
+        if let approval = thread.approvals.first { return ApprovalKeys.placeholder(for: approval) }
         if thread.questionTheBoxAnswers != nil { return String(localized: "Answer \(agentName)") }
-        if thread.state.isRunning { return String(localized: "Steer \(agentName) while it works") }
+        // Short: the box is narrow on iPhone, and a Bot's name can be long.
+        if thread.state.isRunning { return String(localized: "Tell \(agentName) more") }
         return String(localized: "Ask \(agentName)")
     }
 }

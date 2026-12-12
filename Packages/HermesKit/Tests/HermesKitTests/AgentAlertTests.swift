@@ -46,12 +46,14 @@ struct ChatAlertTests {
 
     @Test func aCommandToApproveAlertsAsWritten() {
         let (thread, box) = makeChat()
-        thread.receive(
-            ApprovalPrompt(
-                id: "a1", sessionID: "sample", command: "grep __init__ *.py *.txt", description: "",
-                choices: [.once, .deny]))
+        let prompt = ApprovalPrompt(
+            id: "a1", sessionID: "sample", command: "grep __init__ *.py *.txt", description: "",
+            choices: [.once, .deny])
+        thread.receive(prompt)
         thread.announceRequests()
-        #expect(box.alerts.first?.preview.contains("grep __init__ *.py *.txt") == true)
+        // Not read as Markdown, which would take `__` and `*` for emphasis.
+        #expect(prompt.waitingAsk(advanced: true) == "Wants to run “grep __init__ *.py *.txt”")
+        #expect(box.alerts.first?.preview == prompt.waitingAsk(advanced: AppView.isAdvanced))
     }
 
     @Test func aReplyOnScreenDoesntAlert() {
@@ -67,7 +69,7 @@ struct ChatAlertTests {
         thread.announceRequests()
         #expect(box.alerts.map(\.id) == ["a1"])
         #expect(box.alerts.first?.kind == .needsYou)
-        #expect(box.alerts.first?.preview.contains("rm -rf build") == true)
+        #expect(box.alerts.first?.preview == approval("a1").waitingAsk(advanced: AppView.isAdvanced))
     }
 
     @Test func aDetachedChatDoesntAlertAgainWhenItsRequestReturns() {

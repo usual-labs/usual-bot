@@ -20,6 +20,7 @@ struct HotKeyCheck {
 
     @MainActor private static func check() throws {
         _ = NSApplication.shared
+        try checkHoldKey()
         let occupied = HotKey.Combo(
             keyCode: UInt32(kVK_F19), modifiers: UInt32(controlKey | optionKey | cmdKey | shiftKey), label: "F19")
         let alternate = HotKey.Combo(
@@ -124,7 +125,26 @@ struct HotKeyCheck {
         guard released.combo == occupied else {
             throw Failure(description: "The other process did not release its shortcut.")
         }
-        print("Global shortcut conflicts, fallback, release, recording and persistence passed.")
+        print("Global shortcut conflicts, fallback, release, recording, persistence and the push-to-talk key passed.")
+    }
+
+    /// Push-to-talk's key goes down and up with its own bit, not its twin's on the left, and only
+    /// for its own key code.
+    @MainActor private static func checkHoldKey() throws {
+        let option: UInt64 = 0x8_0000
+        let rightOption = HoldKey.Key.rightOption
+        guard rightOption.isDown(keyCode: 61, flags: option | 0x40) == true,
+            rightOption.isDown(keyCode: 61, flags: option | 0x20) == false,
+            rightOption.isDown(keyCode: 61, flags: 0) == false,
+            rightOption.isDown(keyCode: 58, flags: option | 0x20) == nil
+        else { throw Failure(description: "Right Option must be told apart from Left Option.") }
+        let command: UInt64 = 0x10_0000
+        guard HoldKey.Key.rightCommand.isDown(keyCode: 54, flags: command | 0x10) == true,
+            HoldKey.Key.rightCommand.isDown(keyCode: 54, flags: command | 0x08) == false
+        else { throw Failure(description: "Right Command must be told apart from Left Command.") }
+        guard HoldKey.Key.fn.isDown(keyCode: 63, flags: CGEventFlags.maskSecondaryFn.rawValue) == true,
+            HoldKey.Key.fn.isDown(keyCode: 63, flags: 0) == false
+        else { throw Failure(description: "Fn must go down and up.") }
     }
 
     /// One of the system's own shortcuts that's switched on, as Keyboard settings lists them, and

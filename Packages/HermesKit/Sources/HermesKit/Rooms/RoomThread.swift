@@ -5,9 +5,10 @@ import os
 
 /// One room: its transcript, who is answering, the approvals its agents wait on, and sending.
 ///
-/// Rooms push nothing, so the room is read by polling: `sync()` reads the log after the last
-/// event it has, then the room's status. The room view calls it every 2 s while it's on screen,
-/// and the app calls it when the room list shows new events.
+/// `sync()` reads the log after the last event it has, then the room's status. A gateway that
+/// says a room moved (`groups.changed`, Hermes 0.23.3) has the app call it then, and the room view
+/// polls only as a backstop (`pollInterval`); an older one is polled every 2 s while the room is on
+/// screen, and when the room list shows new events.
 @MainActor
 @Observable
 public final class RoomThread {
@@ -19,10 +20,12 @@ public final class RoomThread {
 
     public let roomID: String
     public private(set) var name: String
-    public private(set) var state: RoomState
+    public internal(set) var state: RoomState
     public private(set) var phase: Phase = .loading
     /// Members answering right now, when the gateway names them (Hermes 0.22.4 and later).
     public private(set) var working: Set<String> = []
+    /// When each member answering began, where the gateway says (`member_activity.started_at`).
+    public private(set) var workingSince: [String: Date] = [:]
     /// Whether any agent is answering; older gateways report only this, not who.
     public private(set) var isBusy = false
     /// Commands the room's agents wait on, with who asked.
@@ -48,13 +51,41 @@ public final class RoomThread {
     /// Members with a turn running or queued at the last read.
     private var lastLive: Set<String> = []
     /// Your messages sent but not yet back in the log.
-    public private(set) var pending: [PendingMessage] = []
+    public internal(set) var pending: [PendingMessage] = []
     /// A message that didn't send, for the message box to take back so its text isn't lost.
     public var unsent: String?
     /// Member replies since you last had the room on screen.
     public private(set) var unreadCount = 0
     /// Whether the gateway's room service is running; rooms can't be used without it.
     public private(set) var driverRunning = true
+    #if DEBUG
+        /// The demo: approvals answer with no gateway to tell.
+        var answersLocally = false
+    #endif
+    /// The room calls the gateway takes (`groups.capabilities`'s `methods`); empty where it
+    /// didn't say, which offers none of the calls that need it.
+    public internal(set) var methods: Set<String> = []
+    /// The Bots the gateway would seat (`groups.capabilities`'s `seatable_profiles`); `nil` where
+    /// it didn't say, which offers every Bot.
+    public internal(set) var seatable: Set<String>?
+    /// The gateway says when this room moves (`groups.state`'s `change_events`), so polling is
+    /// only a backstop.
+    public private(set) var pushesChanges = false
+    /// The room's revision at the last read, which a change of members must name.
+    @ObservationIgnored var revision: Int?
+    /// The members as `groups.state` sent them, to send back unchanged in a change of members:
+    /// a member on another gateway has a target this app can't make.
+    @ObservationIgnored var rosterRows: [JSONValue] = []
+    /// Files read from the gateway this run, by attachment ID.
+    @ObservationIgnored var downloaded: [String: Data] = [:]
+    /// Each file's upload ID while its message hasn't gone, by the box's attachment: sending again
+    /// reuses it, so the gateway files a retry over the first try instead of keeping both against
+    /// the room's quota for unattached uploads.
+    @ObservationIgnored var uploadIDs: [Attachment.ID: String] = [:]
+    /// A demo room: changes apply here, with no gateway.
+    var isSample = false
+    /// A change arrived while a sync ran: read again when it ends.
+    @ObservationIgnored private var syncAgain = false
 
     var isVisible = false {
         didSet {
@@ -73,6 +104,8 @@ public final class RoomThread {
     var alert: ((AgentAlert) -> Void)?
     /// Set by the app: a request alerted about is over, by its alert's ID.
     var alertWithdrawn: ((String) -> Void)?
+    /// Set by the app: you sent a message here (the share sheet's order and suggestions).
+    var messageSent: (() -> Void)?
 
     private var lastViewed: Date?
     private var syncing = false
@@ -93,6 +126,8 @@ public final class RoomThread {
         public let text: String
         /// The log event ID the gateway gives it: `user:` + SHA-256 of the client's event ID.
         let eventID: String
+        /// The names of files going with it.
+        public var files: [String] = []
     }
 
     func addNotice(_ text: String) { state.addNotice(text) }
@@ -140,11 +175,27 @@ public final class RoomThread {
 
     // MARK: - Reading
 
-    /// Reads new events and the room's status. Safe to call often; overlapping calls are skipped.
+    /// Reads new events and the room's status. Safe to call often: a call while one runs makes that
+    /// one read once more as it ends, so a change told meanwhile isn't missed.
     public func sync() async {
-        guard !syncing, let channel = channel() else { return }
+        guard let channel = channel() else { return }
+        // A change told while reading may have missed this read: read once more after it.
+        guard !syncing else {
+            syncAgain = true
+            return
+        }
         syncing = true
         defer { syncing = false }
+        repeat {
+            syncAgain = false
+            await read(on: channel)
+        } while syncAgain
+    }
+
+    /// How long the room view waits between reads while the room is on screen.
+    public var pollInterval: Duration { pushesChanges ? .seconds(30) : .seconds(2) }
+
+    private func read(on channel: JSONRPCChannel) async {
         do {
             var hasMore = true
             var newReplies = 0
@@ -201,8 +252,7 @@ public final class RoomThread {
             approvals.map { approval in
                 (
                     id: approval.id,
-                    text: String(
-                        localized: "\(state.name(approval.memberID)) wants to run “\(approval.prompt.shortCommand)”")
+                    text: approval.prompt.waitingAsk(by: state.name(approval.memberID), advanced: AppView.isAdvanced)
                 )
             }
             + retries.map { taskID in
@@ -229,12 +279,17 @@ public final class RoomThread {
         if let room = result["room"], case .array(let raw) = room["members"] {
             let members = raw.compactMap(RoomMember.init)
             if !members.isEmpty, members != state.members { state.replaceMembers(members) }
+            if raw != rosterRows { rosterRows = raw }
         }
+        revision = result["room"]?["revision"]?.intValue
+        let pushes = result["change_events"]?.boolValue == true
+        if pushes != pushesChanges { pushesChanges = pushes }
         readSettings(result)
         // The gateway leaves the status out when its room service isn't running.
         guard let status = result["driver_status"] else {
             driverRunning = false
             working = []
+            if !workingSince.isEmpty { workingSince = [:] }
             isBusy = false
             approvals = []
             retries = []
@@ -251,8 +306,11 @@ public final class RoomThread {
             working = Set(
                 activity.filter { $0["status"]?.stringValue != "queued" }.compactMap { $0["member_id"]?.stringValue })
             live = Set(activity.compactMap { $0["member_id"]?.stringValue })
+            let since = Self.startTimes(activity)
+            if since != workingSince { workingSince = since }
         } else {
             working = []
+            if !workingSince.isEmpty { workingSince = [:] }
         }
         isBusy = !working.isEmpty || status["working"]?.boolValue == true
         let earlier = Set(retries)
@@ -289,22 +347,48 @@ public final class RoomThread {
     /// The member whose turn `taskID` is, when it could be told.
     public func retryMember(_ taskID: String) -> String? { retryMembers[taskID] }
 
+    /// Why `taskID`'s turn failed, in words, and whether trying again can help; `nil` when the
+    /// room's log didn't say.
+    public func retryReason(_ taskID: String) -> (text: String, helps: Bool)? {
+        guard let member = retryMembers[taskID] ?? retryTasks[taskID]?.member, let code = state.failures[member],
+            let text = TurnFailure.roomReason(code)
+        else { return nil }
+        return (text, TurnFailure.roomRetryHelps(code))
+    }
+
     /// Dismissing `taskID` also stops every other turn running or waiting in the room.
     public func dismissStopsOthers(_ taskID: String) -> Bool { !(discards && retryTasks[taskID] != nil) }
 
     // MARK: - Your actions
 
-    public var canSend: Bool { phase == .ready && driverRunning && channel() != nil }
+    public var canSend: Bool { phase == .ready && driverRunning && (channel() != nil || isSample) }
 
     /// Sends a message to the room. Without @mentions every member answers; with them, only
     /// those named.
     public func send(_ text: String) {
+        _ = startSending(text)
+    }
+
+    /// Sends a message to the room, and answers whether the gateway took it: a notification's
+    /// Reply waits on it.
+    func post(_ text: String) async -> Bool {
+        await startSending(text)?.value ?? false
+    }
+
+    /// Shows the message as sending at once, and sends it. One the gateway didn't take goes back
+    /// into the message box, and the room says why.
+    private func startSending(_ text: String) -> Task<Bool, Never>? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canSend, !text.isEmpty, let channel = channel() else { return }
+        if isSample, !text.isEmpty {
+            postSample(text, files: [])
+            return Task { true }
+        }
+        guard canSend, !text.isEmpty, let channel = channel() else { return nil }
         let clientID = UUID().uuidString.lowercased()
         let message = PendingMessage(id: clientID, text: text, eventID: Self.userEventID(clientID))
         pending.append(message)
-        Task {
+        messageSent?()
+        return Task {
             do {
                 _ = try await channel.call(
                     "groups.send",
@@ -313,12 +397,14 @@ public final class RoomThread {
                         "payload": ["text": .string(text), "thread_id": .string(clientID)],
                     ])
                 await sync()
+                return true
             } catch {
                 pending.removeAll { $0.id == clientID }
                 unsent = text
                 let reason = AppModel.describe(error)
                 state.addNotice(
                     String(localized: "Your message didn't send, so it's back in the message box: \(reason)"))
+                return false
             }
         }
     }
@@ -340,10 +426,18 @@ public final class RoomThread {
 
     /// Answers an agent's approval request. Rooms offer only "once" and "deny".
     public func answer(_ approval: RoomApproval, with choice: ApprovalPrompt.Choice) {
-        guard let channel = channel() else { return }
+        let channel = channel()
+        #if DEBUG
+            guard channel != nil || answersLocally else { return }
+        #else
+            guard channel != nil else { return }
+        #endif
         approvals.removeAll { $0.id == approval.id }
-        let command = approval.prompt.shortCommand
-        state.addNotice(ChatThread.notice(for: choice, command: command))
+        state.addAnswered(
+            AnsweredApproval(
+                command: approval.prompt.shortCommand, choice: choice, asker: state.name(approval.memberID),
+                subject: .init(approval.prompt.kind)))
+        guard let channel else { return }
         Task {
             do {
                 _ = try await channel.call(
@@ -445,6 +539,11 @@ public final class RoomThread {
         return summary
     }
 
+    /// Mark as Read, from the sidebar: a room's count is this device's own, so it stays here.
+    func markRead() {
+        markViewed()
+    }
+
     private func markViewed() {
         lastViewed = Date()
         unreadCount = 0
@@ -460,9 +559,12 @@ public final class RoomThread {
         /// Tests and previews: a room already showing `events`.
         static func sample(
             _ summary: RoomSummary, events: [JSONValue], retries: [String: String?] = [:],
-            settings: RoomSettings? = nil, maxContinues: Int? = nil
+            settings: RoomSettings? = nil, maxContinues: Int? = nil, approvals: [JSONValue] = []
         ) -> RoomThread {
             let room = RoomThread(summary: summary, channel: { nil })
+            room.approvals = approvals.compactMap(RoomApproval.init)
+            // The demo's approvals answer with no gateway to tell.
+            room.answersLocally = !approvals.isEmpty
             room.settings = settings
             room.routingModes = settings == nil ? [] : RoomRouting.allCases
             room.maxContinues = maxContinues
@@ -470,6 +572,8 @@ public final class RoomThread {
             room.retries = retries.keys.sorted()
             room.retryMembers = retries.compactMapValues { $0 }
             room.phase = .ready
+            room.isSample = true
+            room.methods = RoomThread.sampleMethods
             return room
         }
     #endif

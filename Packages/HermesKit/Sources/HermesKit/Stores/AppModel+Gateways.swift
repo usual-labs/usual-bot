@@ -11,7 +11,8 @@ extension AppModel {
     /// Quick Message's chosen Bot, in `@AppStorage`.
     public static let quickRecipientKey = "quickRecipient"
     /// What each gateway remembers for when you come back. Bare chat IDs: each gateway has a `default`.
-    static let rememberedKeys = [selectedContactKey, quickRecipientKey]
+    /// `pushToTalkRecipient` is UsualUI's `PushToTalk.recipientKey`.
+    static let rememberedKeys = [selectedContactKey, quickRecipientKey, "pushToTalkRecipient"]
 
     /// The gateway in use, or about to be.
     public var activeGateway: SavedGateway? {
@@ -48,6 +49,17 @@ extension AppModel {
     public func cancelAddingGateway() {
         guard let id = returnGatewayID else { return }
         switchTo(id)
+    }
+
+    /// A gateway's name until you give it one, so the sidebar shows a name rather than an
+    /// address: "Hermes", then "Hermes 2".
+    var newGatewayName: String {
+        let taken = Set(gateways.map(\.displayName))
+        let first = String(localized: "Hermes")
+        guard taken.contains(first) else { return first }
+        var number = 2
+        while taken.contains(String(localized: "Hermes \(number)")) { number += 1 }
+        return String(localized: "Hermes \(number)")
     }
 
     /// The name this device shows for a gateway; empty goes back to its host.
@@ -100,16 +112,19 @@ extension AppModel {
         #endif
         loadCache(for: gateway)
         session = .signedIn(gateway)
-        link = .connecting
+        linkStartsAfresh()
         sections.load(for: gateway)
         sections.reconcile(contacts)
+        snoozes.load(for: gateway)
+        pauses.load(for: gateway)
         drafts.load(for: gateway)
+        restoreOutboxes()
         let store = tokenStore
         signInTask = Task {
             let tokens = await Task.detached { try? store.load(for: gateway) }.value
             guard !Task.isCancelled, auth == nil, activeGateway?.id == saved.id else { return }
             guard let tokens else { return signInEnded(on: gateway) }
-            begin(AuthSession(gateway: gateway, tokens: tokens, store: tokenStore, http: http))
+            begin(authSession(for: gateway, tokens: tokens))
         }
     }
 
@@ -126,6 +141,7 @@ extension AppModel {
         returnGatewayID = other?.id
         session = .signedOut
         problem = GatewayError.signInRequired.errorDescription
+        problemCode = .signIn(GatewayError.signInRequired)
         gatewayInput = gateway.baseURL.absoluteString
     }
 
@@ -149,8 +165,10 @@ extension AppModel {
         if let auth {
             if forgetting {
                 cache.delete(for: auth.gateway)
+                forgetShareRanking(for: auth.gateway)
                 // Off the gateway's push list first, while the sign-in still works.
-                Task { [push] in
+                Task { [push, phone] in
+                    await phone.forget(on: auth)
                     await push.forget(on: auth)
                     await auth.signOut()
                 }
@@ -166,28 +184,49 @@ extension AppModel {
         readSync.reset()
         contacts = []
         hiddenBots = []
+        // A limit's retry would otherwise send the old session's turn on whichever gateway comes next.
+        for thread in threads.values { thread.cancelRetryAtReset() }
+        // A send under way stops with the link, rather than finishing against the next gateway.
+        for thread in threads.values { thread.detach() }
         threads = [:]
         routineLists = [:]
+        routineFeatureRead = nil
         runningRoutines.clear()
+        inbox.clear()
+        inboxRead?.cancel()
+        inboxRead = nil
+        inboxReadAt = nil
         skillLists = [:]
         vaultLists = [:]
         appLists = [:]
         connectorLists = [:]
+        allowLists = [:]
         rosterHolds = RosterHolds()
         renamedAgents = [:]
+        // Kept on this device even when forgetting the gateway: its routines stay off until resumed.
+        pauses.unload()
+        lastPauseSettle = nil
         media.clear()
         pictures.clear()
+        trackedLinks.clear()
         if forgetting {
             sections.clear()
+            snoozes.clear()
             drafts.clear()
             shared.clear()
         } else {
             sections.unload()
+            snoozes.unload()
             drafts.unload()
+            // The share sheet opens the app until the next gateway's Bots are listed.
+            shared.publish(nil)
         }
         push.clear()
+        phone.unload()
         usage.clear()
         planLimits.clear()
+        modelSetup.clear()
+        messaging.clear()
         rooms = [:]
         messageIndex.keep(only: [])
         gatewaySearch.reset()
@@ -198,9 +237,18 @@ extension AppModel {
         for terminal in terminals.values { terminal.stop() }
         terminals = [:]
         gatewayDetails = nil
+        checkup.reset()
+        cloudMachines.clear()
         lastSaved = nil
         visibleContactID = nil
+        linkStartsAfresh()
+    }
+
+    /// Another gateway's link, or none: the last one's drop, and how long it's been down, aren't this one's.
+    func linkStartsAfresh() {
         link = .connecting
+        linkCode = nil
+        offlineSince = nil
     }
 
     private func rememberSelection(for id: SavedGateway.ID) {

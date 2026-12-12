@@ -196,6 +196,14 @@ struct RoomPauseTests {
             try state([
                 message(1, "Plan"), event(2, "room.stop_requested", payload: ["cancel_id": "c"]), activity(3, "u1"),
             ]).pause == nil)
+        // A change of members ends the discussion too, as Hermes then refuses Continue.
+        let changed = event(3, "room.members_changed", payload: ["members": .array([])])
+        #expect(try state([message(1, "Plan"), activity(2, "u1"), changed]).pause == nil)
+        #expect(
+            try state([
+                message(1, "Plan"), event(2, "room.members_changed", payload: ["members": .array([])]),
+                activity(3, "u1"),
+            ]).pause == nil)
         // An earlier message's cap, written late.
         #expect(try state([message(1, "Plan"), message(2, "Other"), activity(3, "u1")]).pause == nil)
         // A discussion that ended on its own has nothing to carry on.

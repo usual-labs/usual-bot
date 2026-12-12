@@ -25,10 +25,18 @@ public final class RoutineList {
     public private(set) var problem: String?
     /// Routines Run Now is waiting on. The gateway answers only when the run ends.
     public private(set) var running: Set<Routine.ID> = []
+    /// Routines asked to stop, until the gateway says the run has ended.
+    public private(set) var stopping: Set<Routine.ID> = []
+    /// What the gateway takes beyond the basics: Stop and the editor's options.
+    public private(set) var features: RoutineFeatures = .none
     public private(set) var outcomes: [Routine.ID: RunOutcome] = [:]
     /// The fill-in templates New Routine offers, once loaded.
     public private(set) var templates: [RoutineTemplate] = []
     public private(set) var templatePhase: TemplatePhase = .loading
+    /// The messaging apps "Send results to" offers (`loadDeliveryTargets()`).
+    public internal(set) var deliveryTargets: [DeliveryTarget] = []
+    /// Whether this Bot has an Inbox (`inbox.list`, Hermes 0.23.6 and later), set by `RoutineInbox`.
+    public internal(set) var offersInbox = false
 
     /// Whether New Routine can offer templates yet.
     public enum TemplatePhase: Equatable, Sendable {
@@ -41,15 +49,23 @@ public final class RoutineList {
     /// The clock new routines keep. Tests set another.
     @ObservationIgnored var deviceTimeZone: TimeZone = .current
 
-    private let backend: any RoutineBackend
+    let backend: any RoutineBackend
+    /// The gateway answered about delivery targets: no need to ask again.
+    var deliveryTargetsSettled = false
     private var refreshing = false
     private var loadingTemplates = false
+    private var featuresSettled = false
+    /// Run Now's answers that a Stop already spoke for.
+    private var stopped: Set<Routine.ID> = []
     /// The gateway answered about templates, even with none: no need to ask again.
     private var templatesSettled = false
 
-    init(profile: String, auth: @escaping @MainActor () -> AuthSession?) {
+    init(
+        profile: String, auth: @escaping @MainActor () -> AuthSession?,
+        features: @escaping @MainActor () async -> RoutineFeatures? = { RoutineFeatures.none }
+    ) {
         self.profile = profile
-        self.backend = GatewayRoutines(profile: profile, auth: auth)
+        self.backend = GatewayRoutines(profile: profile, auth: auth, features: features)
     }
 
     init(profile: String, backend: any RoutineBackend) {
@@ -67,6 +83,14 @@ public final class RoutineList {
             // Reloaded as the tab opens and every 30 seconds: an unchanged list mustn't redraw.
             if loaded != routines { routines = loaded }
             if phase != .ready { phase = .ready }
+            // A stop is done once its run is.
+            let done = stopping.filter { id in !loaded.contains { $0.id == id && $0.isRunningNow } }
+            if !done.isEmpty { stopping.subtract(done) }
+            // Settled only by an answer: a failed read leaves the options hidden until the next refresh.
+            if !featuresSettled, let read = await backend.features() {
+                featuresSettled = true
+                if read != features { features = read }
+            }
         } catch GatewayError.disconnected {
             // Not signed in yet: nothing to say until there's a gateway to ask.
         } catch {
@@ -95,7 +119,8 @@ public final class RoutineList {
     /// Creates a routine. Throws with the gateway's reason, such as a schedule it can't read.
     @discardableResult
     public func create(_ draft: RoutineDraft) async throws -> Routine? {
-        let created = try await backend.create(draft.createBody(profile: profile, timeZone: deviceTimeZone))
+        let created = try await backend.create(
+            draft.createBody(profile: profile, timeZone: deviceTimeZone, features: features))
         if let created { routines.append(created) }
         await refresh()
         return created.flatMap { new in routines.first { $0.id == new.id } } ?? created
@@ -162,15 +187,28 @@ public final class RoutineList {
     /// Runs a routine now, in the background: `running` holds it until the gateway answers, which
     /// can take minutes, and `outcomes` then says how it went.
     public func runNow(_ routine: Routine) {
-        guard !running.contains(routine.id) else { return }
+        guard !isRunning(routine) else { return }
         running.insert(routine.id)
+        stopped.remove(routine.id)
         outcomes[routine.id] = nil
+        // The list shows the run as the gateway's own once it has claimed it, so Stop can find it.
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if running.contains(routine.id) { await refresh() }
+        }
         Task {
             defer { running.remove(routine.id) }
             do {
                 let after = try await backend.trigger(id: routine.id)
+                // Stop already said how it ended.
+                guard !stopped.contains(routine.id) else {
+                    await refresh()
+                    return
+                }
                 if let after { replace(after) }
                 outcomes[routine.id] = Self.outcome(of: after ?? routine)
+                await refresh()
+            } catch  where stopped.contains(routine.id) {
                 await refresh()
             } catch GatewayError.http(status: 409, _) {
                 outcomes[routine.id] = RunOutcome(
@@ -188,6 +226,72 @@ public final class RoutineList {
         }
     }
 
+    /// A run is going: Run Now's here, or one the gateway says it holds, from its schedule or
+    /// another device.
+    public func isRunning(_ routine: Routine) -> Bool {
+        running.contains(routine.id) || routines.first { $0.id == routine.id }?.isRunningNow == true
+            || routine.isRunningNow
+    }
+
+    /// Stops the run going now. Its schedule stays as it is: the next run happens as planned.
+    public func stop(_ routine: Routine) {
+        guard features.stop, !stopping.contains(routine.id) else { return }
+        stopping.insert(routine.id)
+        problem = nil
+        Task {
+            do {
+                let hadRun = try await backend.cancel(id: routine.id)
+                if !hadRun, running.contains(routine.id) {
+                    // Run Now is still waiting for the gateway to claim the run: there's nothing
+                    // to stop yet, and the run's own answer is still to come.
+                    stopping.remove(routine.id)
+                    outcomes[routine.id] = RunOutcome(
+                        succeeded: false, message: String(localized: "It hasn't started yet. Try again in a moment."))
+                    return
+                }
+                stopped.insert(routine.id)
+                outcomes[routine.id] = RunOutcome(
+                    succeeded: true,
+                    message: hadRun
+                        ? String(localized: "Stopped. It runs again at its next time.")
+                        : String(localized: "It had already finished."))
+                running.remove(routine.id)
+            } catch GatewayError.http(status: 404, _) {
+                // Hermes answers 404 for a routine it no longer has; a gateway without the route
+                // answers 404 too, so the list tells them apart.
+                await refresh()
+                stopping.remove(routine.id)
+                guard routines.contains(where: { $0.id == routine.id }) else {
+                    running.remove(routine.id)
+                    problem = String(localized: "That routine is gone: it was deleted on the gateway.")
+                    return
+                }
+                features.stop = false
+                outcomes[routine.id] = RunOutcome(
+                    succeeded: false,
+                    message: String(localized: "This gateway can't stop a run. Hermes 0.22.6 and later can."))
+                return
+            } catch GatewayError.http(status: 405, _) {
+                stopping.remove(routine.id)
+                features.stop = false
+                outcomes[routine.id] = RunOutcome(
+                    succeeded: false,
+                    message: String(localized: "This gateway can't stop a run. Hermes 0.22.6 and later can."))
+                return
+            } catch {
+                stopping.remove(routine.id)
+                outcomes[routine.id] = RunOutcome(
+                    succeeded: false, message: String(localized: "Couldn't stop it: \(Self.describe(error))"))
+                return
+            }
+            await refresh()
+            // The run ends at its next check, well under a second for a script; look again soon.
+            try? await Task.sleep(for: .seconds(3))
+            await refresh()
+            stopping.remove(routine.id)
+        }
+    }
+
     /// The routine's latest runs, newest first.
     public func runs(of routine: Routine) async throws -> [RoutineRun] {
         let runs = try await backend.runs(id: routine.id)
@@ -202,7 +306,7 @@ public final class RoutineList {
         else { return runs }
         let explained = RoutineRun(
             id: newest.id, started: newest.started, status: routine.lastRunBlocked ? .didNotRun : .failed,
-            preview: newest.preview, reason: routine.lastError)
+            preview: newest.preview, reason: routine.lastError, ended: newest.ended)
         return [explained] + runs.dropFirst()
     }
 
@@ -231,7 +335,47 @@ public final class RoutineList {
             let reason = routine.lastError.map { String(localized: "It failed: \($0)") }
             return RunOutcome(succeeded: false, message: reason ?? String(localized: "It failed."))
         }
+        if routine.lastRunCancelled {
+            return RunOutcome(succeeded: true, message: String(localized: "It was stopped before it finished."))
+        }
         return RunOutcome(succeeded: true, message: String(localized: "Finished. The result is in Past Runs."))
+    }
+
+    /// Reads the list from the gateway now, whether or not a `refresh` is under way, and throws if
+    /// it can't: pausing must not decide what was on from a list that may be old.
+    func reload() async throws {
+        let loaded = try await backend.list()
+        if loaded != routines { routines = loaded }
+        if phase != .ready { phase = .ready }
+    }
+
+    /// Turns routines on or off one at a time, waiting for each answer, for pausing and resuming a
+    /// whole Bot. One already so, finished, or gone needs nothing. Stops before the next one once
+    /// `goOn` says no, such as after a switch to another gateway. Answers why the rest didn't
+    /// change, by ID.
+    func switchRoutines(
+        _ ids: [Routine.ID], on: Bool, goOn: () -> Bool = { true }
+    ) async -> [Routine.ID: String] {
+        var failed: [Routine.ID: String] = [:]
+        for id in ids {
+            guard goOn() else {
+                failed[id] = String(localized: "You switched to another gateway.")
+                continue
+            }
+            guard let routine = routines.first(where: { $0.id == id }), routine.isOn != on, !routine.isFinished
+            else { continue }
+            do {
+                let updated = try await backend.setOn(on, id: id)
+                if let index = routines.firstIndex(where: { $0.id == id }) {
+                    routines[index] = updated ?? routine.with(isOn: on)
+                }
+            } catch GatewayError.http(status: 404, _) {
+                routines.removeAll { $0.id == id }
+            } catch {
+                failed[id] = Self.describe(error)
+            }
+        }
+        return failed
     }
 
     private func replace(_ routine: Routine) {
@@ -248,6 +392,8 @@ public final class RoutineList {
                 profile: profile, backend: DemoRoutines(routines, runs: runs, runTime: runTime, skills: skills))
             list.routines = routines
             list.phase = .ready
+            list.features = .all
+            list.featuresSettled = true
             return list
         }
     #endif
@@ -255,11 +401,10 @@ public final class RoutineList {
 
 extension Routine {
     fileprivate func with(isOn: Bool) -> Routine {
-        Routine(
-            id: id, name: name, schedule: schedule, isOn: isOn, isFinished: isFinished, nextRun: isOn ? nextRun : nil,
-            lastRun: lastRun, lastRunFailed: lastRunFailed, prompt: prompt, deliver: deliver,
-            scheduleText: scheduleText, lastError: lastError, worksWithoutPrompt: worksWithoutPrompt,
-            deliveryError: deliveryError, lastRunBlocked: lastRunBlocked, timeZone: timeZone)
+        var copy = self
+        copy.isOn = isOn
+        if !isOn { copy.nextRun = nil }
+        return copy
     }
 }
 

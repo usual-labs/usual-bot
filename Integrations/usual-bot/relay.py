@@ -62,6 +62,11 @@ def settled(device_id: str, device: dict, chat: str, prompt: str) -> dict:
     return _silent(device_id, device, {"kind": "settled", "chat": chat, "prompt": prompt})
 
 
+def phone(device_id: str, device: dict, profile: str) -> dict:
+    """A silent push that wakes the app to answer `profile`'s waiting phone tool calls (`phone.py`)."""
+    return _silent(device_id, device, {"kind": "phone", "profile": profile})
+
+
 def _silent(device_id: str, device: dict, payload: dict) -> dict:
     """For the relay's `clear` route, which sends whatever is sealed as a silent push."""
     return {"device": device_id, "key": device["send_key"], "sealed": seal(device["seal_key"], _tagged(device, payload))}

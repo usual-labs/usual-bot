@@ -90,19 +90,23 @@ enum UsageFormat {
     }
 }
 
-/// Tokens, cost when Hermes knows it, and model calls, side by side.
+/// Tokens, cost when Hermes knows it, and model calls, side by side. The Simple view: the cost,
+/// or the tokens when Hermes doesn't know it.
 struct UsageTotals: View {
     let report: UsageReport
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            stat(String(localized: "Tokens"), UsageFormat.tokens(report.totalTokens), nil)
+            if advanced || report.cost == nil {
+                stat(String(localized: "Tokens"), UsageFormat.tokens(report.totalTokens), nil)
+            }
             if let cost = report.cost {
                 stat(
                     String(localized: "Cost"), UsageFormat.cost(cost.amount),
                     cost.isEstimate ? String(localized: "Hermes's estimate") : String(localized: "From the provider"))
             }
-            stat(String(localized: "Model calls"), report.calls.formatted(), nil)
+            if advanced { stat(String(localized: "Model calls"), report.calls.formatted(), nil) }
         }
         .padding(.vertical, 4)
     }
@@ -118,31 +122,41 @@ struct UsageTotals: View {
     }
 }
 
-/// Tokens per day, stacked by kind. Background work has no days, so it isn't here.
+/// Tokens per day, stacked by kind. Background work has no days, so it isn't here. The Simple view:
+/// one bar a day, for which days were busy, without kinds or a scale of tokens.
 struct UsageChart: View {
     let report: UsageReport
     let period: UsageOverview.Period
     let today: Date
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     var body: some View {
         let days = report.daily(last: period.rawValue, until: today)
         VStack(alignment: .leading, spacing: 8) {
             Chart {
                 ForEach(days) { day in
-                    ForEach(UsageKind.allCases) { kind in
-                        BarMark(
-                            x: .value("Day", day.date, unit: .day),
-                            y: .value("Tokens", kind.count(day.tokens))
-                        )
-                        .foregroundStyle(by: .value("Kind", kind.title))
-                        .accessibilityLabel(day.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                        .accessibilityValue("\(kind.title): \(UsageFormat.tokens(kind.count(day.tokens))) tokens")
+                    if advanced {
+                        ForEach(UsageKind.allCases) { kind in
+                            BarMark(
+                                x: .value("Day", day.date, unit: .day),
+                                y: .value("Tokens", kind.count(day.tokens))
+                            )
+                            .foregroundStyle(by: .value("Kind", kind.title))
+                            .accessibilityLabel(day.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                            .accessibilityValue("\(kind.title): \(UsageFormat.tokens(kind.count(day.tokens))) tokens")
+                        }
+                    } else {
+                        BarMark(x: .value("Day", day.date, unit: .day), y: .value("Tokens", day.tokens.total))
+                            .foregroundStyle(Theme.ink.opacity(0.7))
+                            .accessibilityLabel(day.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                            .accessibilityValue("\(UsageFormat.tokens(day.tokens.total)) tokens")
                     }
                 }
             }
             .chartForegroundStyleScale(
                 domain: UsageKind.allCases.map(\.title), range: UsageKind.allCases.map(\.color)
             )
+            .chartLegend(advanced ? .visible : .hidden)
             .chartLegend(position: .top, alignment: .leading)
             .chartXAxis {
                 AxisMarks(values: xValues) { _ in
@@ -150,6 +164,7 @@ struct UsageChart: View {
                     AxisValueLabel(format: xFormat).foregroundStyle(Theme.secondaryInk)
                 }
             }
+            .chartYAxis(advanced ? .automatic : .hidden)
             .chartYAxis {
                 AxisMarks { value in
                     AxisGridLine().foregroundStyle(Theme.border)
@@ -163,11 +178,12 @@ struct UsageChart: View {
             .zoomedFrame(height: 180)
             .accessibilityLabel(Text("Tokens per day"))
             if let busiest = days.max(by: { $0.tokens.total < $1.tokens.total }), busiest.tokens.total > 0 {
-                Text(
-                    "Busiest day: \(busiest.date.formatted(.dateTime.weekday(.wide).day().month(.wide))), \(UsageFormat.tokens(busiest.tokens.total)) tokens."
-                )
-                .font(.caption)
-                .foregroundStyle(Theme.secondaryInk)
+                let day = busiest.date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+                (advanced
+                    ? Text("Busiest day: \(day), \(UsageFormat.tokens(busiest.tokens.total)) tokens.")
+                    : Text("Busiest day: \(day)."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.secondaryInk)
             }
         }
         .padding(.vertical, 6)

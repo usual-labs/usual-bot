@@ -10,6 +10,8 @@ public struct AgentAlert: Equatable, Sendable {
         case taskFinished
         /// A goal ended by itself: done, out of turns, or unable to go on.
         case goalEnded
+        /// A routine's result landed in the Inbox. `subtitle` names the routine.
+        case routineResult
     }
 
     /// Stable for a request, so its notification can be taken back.
@@ -19,6 +21,19 @@ public struct AgentAlert: Equatable, Sendable {
     public let subtitle: String?
     /// What was said or asked, in plain words. May be private: previews can be turned off.
     public let preview: String
+    /// The request a "needs you" alert can be answered about from the notification, if any.
+    public var ask: NotificationAsk? = nil
+    /// Counts as needing you for a chat's notification level (`ChatAlerts`), though it shows as
+    /// its own kind: a run that failed, or a card that waits on you.
+    public var urgent = false
+
+    /// Whether "Only When It Needs Me" lets it through.
+    public var needsYou: Bool { kind == .needsYou || urgent }
+    /// A reply that asks you to the Bot's computer (`ComputerAsk`). The gateway pushes it as an
+    /// ordinary message, which a chat set to notify only when it needs you holds back.
+    public var isComputerAsk = false
+    /// The Inbox result it tells of (`InboxResult.id`), so opening it opens the Inbox.
+    public var inboxResult: String? = nil
 
     /// Markdown's words on one line, as a notification shows them: no heading, list, quote, table
     /// or code fence marks, bold and code as plain words, links by their text, and no widget lines
@@ -59,7 +74,12 @@ public struct AgentAlert: Equatable, Sendable {
 extension ChatThread {
     func announce(_ reply: TranscriptItem) {
         guard case .assistant(let text) = reply.content else { return }
-        alert?(AgentAlert(id: UUID().uuidString, kind: .message, subtitle: nil, preview: AgentAlert.plain(text)))
+        // The turn's end already updated `sidebar`: a reply asking you to the Bot's computer needs you.
+        let asks = sidebar.computerAsk != nil
+        alert?(
+            AgentAlert(
+                id: UUID().uuidString, kind: asks ? .needsYou : .message, subtitle: nil,
+                preview: AgentAlert.plain(text), isComputerAsk: asks))
     }
 
     /// Alerts about the newest reply in `history`, which came in while the app wasn't connected.
@@ -74,16 +94,23 @@ extension ChatThread {
     func announceRequests() {
         let waiting = waitingRequests
         for request in waiting where !announcedRequests.contains(request.id) && !isVisible {
-            alert?(AgentAlert(id: request.id, kind: .needsYou, subtitle: nil, preview: request.text))
+            alert?(
+                AgentAlert(id: request.id, kind: .needsYou, subtitle: nil, preview: request.text, ask: ask(request.id)))
         }
         let ids = Set(waiting.map(\.id))
         for id in announcedRequests.subtracting(ids) { alertWithdrawn?(id) }
         announcedRequests = ids
     }
 
+    /// What a notification about the request `id` can answer: approvals and one-thing questions.
+    private func ask(_ id: String) -> NotificationAsk? {
+        if let approval = approvals.first(where: { $0.id == id }) { return NotificationAsk(approval) }
+        return questions.first(where: { $0.id == id }).flatMap(NotificationAsk.init)
+    }
+
     private var waitingRequests: [(id: String, text: String)] {
         let commands = approvals.map {
-            (id: $0.id, text: String(localized: "Wants to run “\($0.shortCommand)”"))
+            (id: $0.id, text: $0.waitingAsk(advanced: AppView.isAdvanced))
         }
         let asked = questions.map {
             let question = $0.questions.first.map { AgentAlert.plain($0.text) }

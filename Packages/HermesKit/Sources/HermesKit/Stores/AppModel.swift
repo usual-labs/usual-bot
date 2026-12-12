@@ -25,11 +25,14 @@ public final class AppModel {
         didSet {
             if link.isOnline {
                 offlineSince = nil
+                linkCode = nil
             } else if offlineSince == nil {
                 offlineSince = .now
             }
         }
     }
+    /// The last drop's code (`ErrorCode.connection`), until the link is back.
+    public internal(set) var linkCode: ErrorCode?
     /// When the link last stopped being online; `nil` while it is.
     public internal(set) var offlineSince: Date?
     /// The device has a route to the network (`watchNetwork()`).
@@ -50,6 +53,9 @@ public final class AppModel {
     public internal(set) var hiddenBots: [Contact] = [] {
         didSet { nameRoomMembers() }
     }
+    /// The Advanced view rather than the Simple one (`AppView`). The app sets it from the setting,
+    /// so the chat list follows a change at once.
+    public var isAdvancedView = AppView.isAdvanced
     /// The chat on screen, if any. Its replies don't count as unread.
     public var visibleContactID: Contact.ID? {
         didSet {
@@ -66,16 +72,72 @@ public final class AppModel {
             }
         }
     }
+    /// Chats on screen in Mac windows of their own (`ChatWindow`), by window, while you're at the
+    /// app. Their replies don't count as unread either.
+    public internal(set) var windowChats: [String: Contact.ID] = [:] {
+        didSet {
+            guard windowChats != oldValue else { return }
+            showVisibleChat()
+            reportFocus()
+            for id in Set(windowChats.values).subtracting(oldValue.values) {
+                alertsCleared?(id)
+                if let contact = contacts.first(where: { $0.id == id }), contact.kind == .agent, contact.chatID != nil {
+                    openThread(for: contact)
+                }
+            }
+        }
+    }
+    /// The Mac windows you're at (`setWindowFocused(_:window:)`).
+    @ObservationIgnored var focusedWindows: Set<String> = []
+    /// The chat window in front (`setKeyWindow(_:window:)`); `nil` while it's the main window.
+    @ObservationIgnored var keyChatWindow: String?
     /// A chat to open, say because you tapped its notification. The window clears it.
     public var requestedContactID: Contact.ID?
+    /// A message to show once its chat is open, from a copied link (`ChatLink`). The window clears it.
+    public var requestedMessage: MessageRequest?
+    /// Why a link couldn't be followed, for the window to show until you dismiss it.
+    public var linkNotice: String?
     /// A file to show beside its chat, asked for from the ⌥Space panel. The window clears it.
     public var requestedFile: FileRequest?
+    /// Choose who to write to, asked for by a `usualbot://new` link or the app icon's New Message.
+    /// The window (iPhone) or the ⌥Space panel (Mac) clears it.
+    public var requestedNewMessage = false
+    /// Show "Waiting on you", asked for by a `usualbot://waiting` link, the app icon's Waiting on You
+    /// or a widget. The window clears it.
+    public var requestedWaiting = false
+    /// The gateway whose "You're in" shows, once, after its first sign-in on this device.
+    public var youreIn: SavedGateway.ID?
+    /// Open Settings › Gateway, from the Mac's Check Hermes… The Settings window clears it.
+    public var requestedCheckup = false
+    /// Show Bring Over, asked for by the Mac's File menu or the Welcome. The window clears it.
+    public var requestedBringOver = false
+    /// Bring Over, before sign-in, asks the Welcome for one of its screens. The Welcome clears it.
+    public var requestedWelcomeStep: FirstRunDetour?
+    /// Show "What should it help with?" (`FirstBotView`), after "I'm new" signs in. The window
+    /// clears it.
+    public var requestedFirstBot = false
+    /// A Grok Bot import the main Bot is running, until its Bots are here and you've seen them
+    /// (`AppModel+BringOver.swift`). Kept on this device, never in the demo.
+    public internal(set) var bringingOver: BringingOver? {
+        didSet { if !isDemo { BringingOver.save(bringingOver, to: defaults) } }
+    }
     /// Version, health and account, once the Machine tab asked for them.
     public internal(set) var gatewayDetails: GatewayDetails?
     /// The last sign-in or connection problem, for the connect screen.
-    public internal(set) var problem: String?
+    public internal(set) var problem: String? {
+        didSet { if problem == nil { problemCode = nil } }
+    }
+    /// `problem`'s code (`ErrorCode.signIn`). Set after it: clearing `problem` clears this.
+    public internal(set) var problemCode: ErrorCode?
+    /// Show Report a Problem, filled in from what asked. The window clears it.
+    public var requestedReport: ReportRequest?
+    /// Show Ask Hermes (`askHermes(_:)`). The window in front shows it and clears it.
+    public var askHermesRequest: AskHermesRequest?
     /// What the user last typed into the gateway field.
     public var gatewayInput: String
+    /// The Hermes machines the connect screen offers to connect to, set by the app: the tailnet's
+    /// on iPhone, this Mac's on the Mac. `nil` offers none.
+    public var hermesFinder: HermesFinder?
     /// Reading the saved sign-in at launch (the Keychain may ask first): a splash, not the connect
     /// screen, shows meanwhile.
     public private(set) var isRestoring: Bool
@@ -90,8 +152,16 @@ public final class AppModel {
     public internal(set) var gateways: [SavedGateway] = []
     /// Where Cancel goes back to while you add a gateway (`addGateway()`).
     public internal(set) var returnGatewayID: SavedGateway.ID?
+    /// How you said you're starting on the Welcome screen, for what follows the first sign-in.
+    public var firstRunPath: FirstRunPath?
     /// Gateways not in use that have notifications waiting (`showNews(on:)`).
     public internal(set) var gatewaysWithNews: Set<SavedGateway.ID> = []
+    /// A scanned or linked gateway waiting for your yes (`acceptSetup(_:presenter:)`).
+    public internal(set) var setupOffer: GatewaySetup?
+    /// Why a `usualbot://setup` link couldn't be used.
+    public internal(set) var setupProblem: String?
+    /// The name a setup code gave the gateway being signed in to (`takeSetupName(for:)`).
+    @ObservationIgnored var setupName: (address: GatewayAddress, name: String)?
 
     let tokenStore: any TokenStore
     let http: any HTTPTransport
@@ -108,8 +178,16 @@ public final class AppModel {
     var linkTask: Task<Void, Never>?
     /// Whether the app is on screen; the socket stays closed while it isn't.
     var isForeground = true
-    /// iOS gave the app a moment in the background (`checkIn()`, `warmUp`).
+    /// iOS gave the app a moment in the background (`checkIn()`, `warmUp`, a notification's action).
     var isCheckingIn = false
+    /// Siri and Shortcuts actions using the link (iPhone, `BackgroundLink`): a check-in ending
+    /// meanwhile leaves the link to them.
+    @ObservationIgnored public var shortcutsRunning = 0
+    /// Text links (`usualbot://chat/<id>?text=`) opened before the drafts were read, which would
+    /// replace them: put in the box once they are (`begin`).
+    @ObservationIgnored var pendingPrefills: [(id: Contact.ID, text: String)] = []
+    /// Notification actions being answered (`answer(_:in:on:within:)`), whose link stays up for them.
+    @ObservationIgnored var answeringNotifications = 0
     /// Counts roster reads, so `checkIn()` knows when this link has read the gateway.
     @ObservationIgnored var rosterReads = 0
     /// When the app came back, or a notification was tapped, until the chat on screen is ready: `Trace`'s `resume`.
@@ -126,10 +204,13 @@ public final class AppModel {
     @ObservationIgnored private var earlyEvents: [String: [GatewayEvent]] = [:]
     @ObservationIgnored var threads: [Contact.ID: ChatThread] = [:]
     @ObservationIgnored var routineLists: [Contact.ID: RoutineList] = [:]
+    /// The gateway's Hermes version, read once for what its cron routes take (`routineFeatures()`).
+    @ObservationIgnored var routineFeatureRead: Task<RoutineFeatures?, Never>?
     @ObservationIgnored var skillLists: [Contact.ID: SkillList] = [:]
     @ObservationIgnored var vaultLists: [Contact.ID: VaultList] = [:]
     @ObservationIgnored var appLists: [Contact.ID: MCPServerList] = [:]
     @ObservationIgnored var connectorLists: [Contact.ID: ConnectorList] = [:]
+    @ObservationIgnored var allowLists: [Contact.ID: AlwaysAllowList] = [:]
     /// Bots made, renamed, re-pictured or deleted here that a roster read may not show yet.
     @ObservationIgnored var rosterHolds = RosterHolds()
     /// Where Bots renamed on the gateway (`hermes profile rename`) went, old ID to new, so whatever
@@ -138,6 +219,9 @@ public final class AppModel {
     @ObservationIgnored var rooms: [Contact.ID: RoomThread] = [:] {
         didSet { nameRoomMembers() }
     }
+    /// The room calls the gateway takes (`groups.capabilities`), read once per link: an update
+    /// restarts the gateway, and so the link.
+    @ObservationIgnored var roomCalls: RoomCalls?
     /// Agents' computers, once a chat asked about one.
     @ObservationIgnored var screens: [Contact.ID: BotScreen] = [:]
     /// Agents' browsers (`usual-bot` plugin), once a chat asked about one.
@@ -147,6 +231,8 @@ public final class AppModel {
     let makeScreenSocket: ScreenSocketFactory
     /// Chats' messages ready to search (`searchMessages`).
     @ObservationIgnored let messageIndex = MessageIndex()
+    /// Each chat's files, images and links, for the Library.
+    @ObservationIgnored let libraryIndex = LibraryIndex()
     /// Messages the gateway found in history this device hasn't loaded (`lookUpMessages`).
     let gatewaySearch = GatewaySearch()
     /// Counts finished room edits, so a room list read before one can't undo it.
@@ -156,6 +242,8 @@ public final class AppModel {
     #if DEBUG
         /// Shows the demo's other made-up gateway (`AppModel.demo()`), which nothing connects to.
         @ObservationIgnored var demoSwitch: ((SavedGateway) -> Void)?
+        /// `--demo-first-run`'s way in: any sign-in from the Welcome screen enters the demo.
+        @ObservationIgnored var demoEnter: (() -> Void)?
     #endif
     /// Images and files agents name in chats, read from the gateway.
     @ObservationIgnored public private(set) lazy var media = MediaStore(
@@ -163,6 +251,9 @@ public final class AppModel {
         chat: { [weak self] profile in
             self?.contacts.first { $0.kind == .agent && ($0.details?.profile ?? $0.id) == profile }?.chatID
         })
+    /// The state of pull requests and issues replies link to, read from the gateway.
+    @ObservationIgnored public private(set) lazy var trackedLinks = TrackedLinkStore(
+        auth: { [weak self] in self?.auth }, gateway: { [weak self] in self?.activeGateway?.id })
     @ObservationIgnored public private(set) lazy var voiceLive = VoiceLiveService(auth: { [weak self] in self?.auth })
     @ObservationIgnored public private(set) lazy var transcriber = GatewayTranscriber(
         auth: { [weak self] in self?.auth }, isDemo: { [weak self] in self?.isDemo ?? false })
@@ -171,29 +262,79 @@ public final class AppModel {
     /// How the gateway reaches you when this app can't.
     @ObservationIgnored public private(set) lazy var push = PushSettings(
         auth: { [weak self] in self?.auth }, relay: { [weak self] in self?.relay },
-        gateway: { [weak self] in self?.activeGateway })
+        gateway: { [weak self] in self?.activeGateway }, defaults: defaults)
     /// This device's entry in Usual's push relay.
     @ObservationIgnored public internal(set) lazy var relay = PushRelay.fromMainBundle()
+    /// Bots using this iPhone's Calendar, Reminders, Contacts and location (`AppModel+Phone`).
+    @ObservationIgnored public private(set) lazy var phone = makePhoneAccess()
     /// A newer TestFlight build, in TestFlight builds; other builds never ask.
-    @ObservationIgnored public private(set) lazy var update = AppUpdate.fromMainBundle()
+    @ObservationIgnored public internal(set) lazy var update = AppUpdate.fromMainBundle()
+    /// What works on the gateway and what's worth doing there, for Settings › Gateway.
+    @ObservationIgnored public private(set) lazy var checkup = GatewayCheckup(
+        auth: { [weak self] in self?.auth }, channel: { [weak self] in self?.channel },
+        profiles: { [weak self] in await self?.checkupProfiles() ?? [] },
+        installPlugin: { [weak self] in try await self?.installPlugin() ?? false },
+        gatewayCameBack: { [weak self] in await self?.gatewayCameBack() })
     /// Token use across Bots, for Settings › Usage.
     @ObservationIgnored public internal(set) lazy var usage = UsageOverview(
         auth: { [weak self] in self?.auth },
         agents: { [weak self] in self?.contacts.filter { $0.kind == .agent } ?? [] })
+    /// The messaging apps Hermes runs, and who asks to message the Bots there (`AppModel+Messaging`).
+    @ObservationIgnored public internal(set) lazy var messaging = MessagingApps(
+        auth: { [weak self] in self?.auth }, defaults: defaults,
+        gatewayKey: { [weak self] in self?.auth.map { $0.gateway.baseURL.absoluteString } })
     /// Each Bot's subscription limits, for Settings › Usage and rooms.
     @ObservationIgnored public internal(set) lazy var planLimits = PlanLimitOverview(
         channel: { [weak self] in self?.channel },
         agents: { [weak self] in self?.contacts.filter { $0.kind == .agent } ?? [] })
+    /// The Hermes Cloud machines the Hermes in use lists, for Settings › Gateway and Add Gateway.
+    @ObservationIgnored public private(set) lazy var cloudMachines = CloudMachines { [weak self] in
+        await self?.cloudHome()
+    }
+    /// The default model, provider sign-ins and keys, for Settings › Model.
+    @ObservationIgnored public private(set) lazy var modelSetup = ModelSetup(
+        auth: { [weak self] in self?.auth }, channel: { [weak self] in self?.channel })
+    /// Whether this gateway can back up and restore Bots (`AppModel+Backups`).
+    @ObservationIgnored public private(set) lazy var backups = BotBackups(
+        auth: { [weak self] in self?.auth }, isDemo: { [weak self] in self?.isDemo ?? false })
     /// Agents' own pictures from the official app; agents without one keep the app's characters.
     @ObservationIgnored public let pictures = BotPictures()
     /// Which Bots have a routine running right now.
     @ObservationIgnored public private(set) lazy var runningRoutines = RunningRoutines { [weak self] in self?.auth }
+    /// Every Bot's routine results filed in the Inbox (`AppModel+Inbox`).
+    @ObservationIgnored public internal(set) lazy var inbox = makeInbox(
+        GatewayInbox(channel: { [weak self] in self?.channel }, auth: { [weak self] in self?.auth }))
+    /// The Inbox's read in a moment, and when it last read.
+    @ObservationIgnored var inboxRead: Task<Void, Never>?
+    @ObservationIgnored var inboxReadAt: ContinuousClock.Instant?
+    /// Set when a notification asks for the Inbox; the window or sheet that shows it clears it.
+    public var requestedInbox = false
     /// How the sidebar is grouped.
     @ObservationIgnored public let sections: SidebarSections
+    /// Chats snoozed on this device.
+    @ObservationIgnored public let snoozes: ChatSnoozes
+    /// Paused Bots, and which of their routines to turn back on (`AppModel+Pause`).
+    @ObservationIgnored public let pauses: BotPauses
+    /// When the last pause or resume left half-done was taken up again (`settlePauses`).
+    @ObservationIgnored var lastPauseSettle: ContinuousClock.Instant?
     /// What's typed and not sent in each chat and room, on this device only.
     @ObservationIgnored public let drafts: Drafts
     /// What you shared from other apps, waiting for you to choose a chat for it.
     @ObservationIgnored public let shared: SharedInbox
+    /// Settings › Privacy's lock, which covers the app's chats until you unlock it.
+    @ObservationIgnored public let lock: AppLock
+    /// The app reaches the gateway through its own Tailscale device (iPhone), which the share
+    /// extension can't use: it then hands what you share to the app.
+    @ObservationIgnored public var reachesGatewayOnlyInApp = false {
+        didSet { if reachesGatewayOnlyInApp != oldValue { publishShareTargets() } }
+    }
+    /// You messaged a Bot or room: the contact, its conversation ID for the system's share
+    /// suggestions (`ShareTargets.conversationID`) and its picture, if it has one.
+    @ObservationIgnored public var messageSent: ((Contact, String, Data?) -> Void)?
+    /// Signing out of a gateway: the system's suggestions for its chats go (the `ShareTargets.key`).
+    @ObservationIgnored public var shareSuggestionsForgotten: ((String) -> Void)?
+    /// Something the share sheet sent through the app couldn't go as it was, and waits for you.
+    @ObservationIgnored public var sharedNeedsYou: (() -> Void)?
     /// How far each Bot Chat was read, shared with your other devices through the gateway.
     @ObservationIgnored lazy var readSync: ReadSync = {
         let sync = ReadSync(auth: { [weak self] in self?.auth }, chats: { [weak self] in self?.readableChats ?? [] })
@@ -216,7 +357,7 @@ public final class AppModel {
         self.init(
             tokenStore: KeychainTokenStore.forApp(), http: URLSession.shared, defaults: .standard,
             cache: OfflineCache(), draftsDirectory: Drafts.deviceDirectory, share: .appGroup(),
-            selectionDefaults: .standard)
+            selectionDefaults: .standard, lockStore: KeychainAppLockStore())
     }
 
     /// Sends all gateway traffic, requests and the socket alike, through the session `session`
@@ -225,13 +366,15 @@ public final class AppModel {
         self.init(
             tokenStore: KeychainTokenStore.forApp(), http: SessionTransport(session: session), defaults: .standard,
             cache: OfflineCache(), draftsDirectory: Drafts.deviceDirectory, share: .appGroup(),
-            selectionDefaults: .standard, makeSocket: { URLSessionWebSocket(url: $0, session: try await session()) },
+            selectionDefaults: .standard, lockStore: KeychainAppLockStore(),
+            makeSocket: { URLSessionWebSocket(url: $0, session: try await session()) },
             makeScreenSocket: { URLSessionScreenSocket(url: $0, session: try await session()) })
     }
 
     init(
         tokenStore: any TokenStore, http: any HTTPTransport, defaults: UserDefaults, cache: OfflineCache,
         draftsDirectory: URL? = nil, share: ShareContainer? = nil, selectionDefaults: UserDefaults? = nil,
+        lockStore: (any AppLockStore)? = nil,
         makeSocket: @escaping GatewayConnector.SocketFactory = { URLSessionWebSocket(url: $0) },
         makeScreenSocket: @escaping ScreenSocketFactory = { URLSessionScreenSocket(url: $0) }
     ) {
@@ -245,12 +388,18 @@ public final class AppModel {
         self.cache = cache
         self.makeSocket = makeSocket
         sections = SidebarSections(defaults: defaults)
+        snoozes = ChatSnoozes(defaults: defaults)
+        pauses = BotPauses(defaults: defaults)
+        bringingOver = BringingOver.load(from: defaults)
         drafts = Drafts(directory: draftsDirectory)
         shared = SharedInbox(container: share)
+        // The real app's is the Keychain; the demo's and the tests' are kept in memory.
+        lock = AppLock(store: lockStore ?? MemoryAppLockStore())
         let active = list.activeAddress
         gatewayInput = active?.baseURL.absoluteString ?? ""
         isRestoring = active != nil
         gateways = list.load()
+        drafts.recovered = { [weak self] in self?.restoreOutboxes() }
         sections.save = { [weak self] profile, placement in
             guard let channel = self?.channel else { throw GatewayError.disconnected }
             try await BotMetaWrite.setSection(placement, profile: profile, on: channel)
@@ -259,6 +408,7 @@ public final class AppModel {
             guard let channel = self?.channel else { throw GatewayError.disconnected }
             try await BotMetaWrite.setPinned(isPinned, profile: profile, on: channel)
         }
+        watchSnoozes()
     }
 
     /// Resumes the saved session, if this device has one.
@@ -276,17 +426,28 @@ public final class AppModel {
         loadCache(for: gateway)
         loading.end("chats=\(threads.count)")
         Trace.first("launch.cached")
-        begin(AuthSession(gateway: gateway, tokens: tokens, store: tokenStore, http: http))
+        begin(authSession(for: gateway, tokens: tokens))
     }
 
     /// Signs in to the gateway typed into `gatewayInput` through the browser.
     public func signIn(presenter: any SignInPresenter) {
+        #if DEBUG
+            if let demoEnter { return demoEnter() }
+        #endif
         problem = nil
+        #if DEBUG
+            // The demo's machines are made up, and the demo never contacts anything.
+            if isDemo {
+                problem = String(localized: "The demo doesn't connect to Hermes. Cancel goes back to it.")
+                return
+            }
+        #endif
         let gateway: GatewayAddress
         do {
             gateway = try GatewayAddress(parsing: gatewayInput)
         } catch {
             problem = Self.describe(error)
+            problemCode = .signIn(error)
             return
         }
         session = .signingIn(gateway)
@@ -304,17 +465,24 @@ public final class AppModel {
                 guard status.supportsNativeSignIn else { throw GatewayError.signInUnsupported }
                 let tokens = try await NativeSignIn.run(gateway: gateway, http: http, presenter: presenter)
                 try? tokenStore.save(tokens, for: gateway)
-                if saved == nil { gateways.append(SavedGateway(address: gateway)) }
+                if saved == nil {
+                    let added = SavedGateway(address: gateway, name: takeSetupName(for: gateway) ?? newGatewayName)
+                    gateways.append(added)
+                    offerYoureIn(added)
+                }
                 gatewayList.save(gateways)
                 gatewayList.activeAddress = gateway
                 returnGatewayID = nil
                 gatewayInput = gateway.baseURL.absoluteString
                 if let saved { putBackRemembered(of: saved.id) } else { forgetRemembered() }
                 loadCache(for: gateway)
-                begin(AuthSession(gateway: gateway, tokens: tokens, store: tokenStore, http: http))
+                begin(authSession(for: gateway, tokens: tokens))
             } catch {
                 if case .signingIn = session { session = .signedOut }
-                if (error as? GatewayError) != .cancelled { problem = Self.describe(error, for: gateway) }
+                if (error as? GatewayError) != .cancelled {
+                    problem = Self.describe(error, for: gateway)
+                    problemCode = .signIn(error)
+                }
             }
         }
     }
@@ -337,6 +505,7 @@ public final class AppModel {
             return
         }
         alertsCleared?(nil)
+        push.forgetAlerts(of: gone.id)
         leave(forgetting: true)
         gateways.removeAll { $0.id == gone.id }
         gatewayList.save(gateways)
@@ -363,7 +532,10 @@ public final class AppModel {
             self.contacts = contacts
             self.threads = threads
             self.rooms = rooms
-            for (id, thread) in threads { wireAlerts(of: thread, id: id) }
+            for (id, thread) in threads {
+                wireAlerts(of: thread, id: id)
+                wireFreshChat(of: thread, id: id)
+            }
             for (id, room) in rooms { wireAlerts(of: room, id: id) }
             routineLists = routines
             skillLists = skills
@@ -383,7 +555,15 @@ public final class AppModel {
         session = .signedIn(auth.gateway)
         sections.load(for: auth.gateway)
         sections.reconcile(contacts)
+        snoozes.load(for: auth.gateway)
+        pauses.load(for: auth.gateway)
+        phone.load(for: auth.gateway)
         drafts.load(for: auth.gateway)
+        // Before the gateway answers, so the muted marks show offline too.
+        push.loadAlertsIfNeeded()
+        for pending in pendingPrefills { prefill(pending.text, in: pending.id) }
+        pendingPrefills = []
+        restoreOutboxes()
         connect(auth)
     }
 
@@ -400,6 +580,8 @@ public final class AppModel {
         isForeground = foreground
         Trace.event(foreground ? "app.foreground" : "app.background", Trace.fields("link=\(link.traceName)"))
         resumedAt = foreground ? .now : nil
+        // Started while the phone was locked, the drafts may only be readable now.
+        if foreground { drafts.readAgainIfUnreadable() }
         showVisibleChat()
         guard let auth else { return }
         if !foreground { saveCache(for: auth.gateway) }
@@ -414,7 +596,9 @@ public final class AppModel {
 
     /// Whether a chat is on screen. Not while the app is away: a chat that loads in the background,
     /// say for a notification, isn't read just because it was the one open when you left.
-    func isShown(_ id: Contact.ID) -> Bool { isForeground && id == visibleContactID }
+    func isShown(_ id: Contact.ID) -> Bool {
+        isForeground && (id == visibleContactID || windowChats.values.contains(id))
+    }
 
     private func showVisibleChat() {
         for (id, thread) in threads { thread.isVisible = isShown(id) }
@@ -430,7 +614,7 @@ public final class AppModel {
         var droppedAt: ContinuousClock.Instant?
         while !Task.isCancelled {
             do {
-                let (channel, ready) = try await connector.connect(attempt: attempt)
+                let (channel, ready) = try await connector.connect(attempt: attempt, cursors: replayCursors)
                 Trace.event(
                     "link.online",
                     Trace.fields(
@@ -454,11 +638,24 @@ public final class AppModel {
                 link = .online(ready.dialect)
                 readSync.reconnected()
                 for screen in screens.values { screen.linkChanged() }
+                // A cached reply may be asking you to a computer this run hasn't looked at.
+                for (id, thread) in threads where thread.sidebar.computerAsk != nil { lookAtComputer(of: id) }
                 let events = Task { for await event in channel.events { route(event) } }
                 let requests = Task { for await request in channel.requests { await handle(request, on: channel) } }
                 // The chat on screen is what you're waiting for: it doesn't wait for push settings or
                 // the roster, the slowest read.
-                let pushRefresh = Task { await push.refresh() }
+                // Phone access after it, so the plugin hears which Bots may wake this phone.
+                phone.reconnected()
+                let pushRefresh = Task {
+                    await push.refresh()
+                    await answerPhone()
+                }
+                // Settings › Gateway's mark, and the version an update changed.
+                Task {
+                    await checkup.refresh()
+                    await loadGatewayDetails()
+                }
+                readMessaging()
                 attachVisibleChat()
                 defer {
                     pushRefresh.cancel()
@@ -470,6 +667,7 @@ public final class AppModel {
                         self.channel = nil
                         earlyEvents = [:]
                         for thread in threads.values { thread.detach() }
+                        inbox.detach()
                     }
                 }
                 var firstRead = true
@@ -480,11 +678,14 @@ public final class AppModel {
                     attachChats()
                     readBotDeliveries()
                     runningRoutines.readIfDue()
+                    readInboxIfDue()
                     // Chats may have been read elsewhere while this link was down; after that, a
                     // chat that turns unread is looked at on the next read.
                     if firstRead { readSync.somethingChanged() } else { readSync.look() }
                     firstRead = false
                     saveCache(for: auth.gateway, later: true)
+                    publishShareTargets()
+                    deliverShared()
                     reportFocus()
                     try await waitForRosterRead()
                 }
@@ -494,6 +695,7 @@ public final class AppModel {
             } catch {
                 guard !Task.isCancelled else { return }
                 link = .offline(Self.describe(error, for: auth.gateway))
+                linkCode = .connection(error)
                 Self.log.error("Gateway link dropped: \(Self.describe(error), privacy: .public)")
                 droppedAt = droppedAt ?? .now
                 let delay = Backoff.delay(attempt: attempt)
@@ -532,18 +734,24 @@ public final class AppModel {
                     contact.preview = line.text
                     contact.lastActive = date
                 }
-                // Between replies, the row names what's left running, unless that would hide a reply
-                // you haven't read.
-                if let running = BackgroundProcess.summary(thread.runningProcesses), contact.activity == .working,
-                    !summary.isRunning, thread.unreadCount == 0, !thread.isMarkedUnread
+                // The row names what's at work besides the reply: helpers, and between replies the
+                // commands left running. Not when that would hide a reply you haven't read.
+                if contact.activity == .working, thread.unreadCount == 0, !thread.isMarkedUnread,
+                    let working = Self.workingLine(
+                        helpers: summary.helpersRunning, processes: thread.runningProcesses,
+                        replying: summary.isRunning, advanced: isAdvancedView)
                 {
-                    contact.preview = running
+                    contact.preview = working
                 }
             } else if let room = rooms[contact.id] {
                 contact.activity = room.activity
                 contact.unreadCount = room.unreadCount
                 contact.preview = room.preview ?? contact.preview
             }
+            // Snoozed, unless it needs you; a chat that came back keeps its place at the top.
+            if contact.activity != .needsYou { contact.snoozedUntil = snoozes.until[contact.id] }
+            contact.returnedAt = snoozes.returned[contact.id]
+            contact.pausedSince = pauses.pause(for: contact.id)?.since
             // A routine runs in a session of its own, which no chat here follows.
             if contact.kind == .agent, contact.activity == .idle,
                 routinesRunning.contains(contact.details?.profile ?? contact.id)
@@ -551,6 +759,26 @@ public final class AppModel {
                 contact.activity = .working
             }
             return contact
+        }
+    }
+
+    /// What a working Bot's row says besides its last message: in the Advanced view its helpers,
+    /// or between replies the commands it left running; in the Simple view only that it's working
+    /// in the background, never a command.
+    nonisolated static func workingLine(
+        helpers: Int, processes: [BackgroundProcess], replying: Bool, advanced: Bool
+    ) -> String? {
+        if advanced, let line = helperLine(helpers) { return line }
+        guard !processes.isEmpty, !replying else { return nil }
+        return advanced ? BackgroundProcess.summary(processes) : BackgroundProcess.plainSummary
+    }
+
+    /// A Bot's row while helpers work for it.
+    nonisolated static func helperLine(_ count: Int) -> String? {
+        switch count {
+        case 0: nil
+        case 1: String(localized: "A helper working")
+        default: String(localized: "\(count) helpers working")
         }
     }
 
@@ -582,15 +810,38 @@ public final class AppModel {
         }
         thread.gatewayIsUnencrypted = { [weak self] in self?.auth?.gateway.isUnencrypted ?? true }
         thread.chatOpened = { [weak self] sessionID in
-            guard let self, !self.isDemo, let auth = self.auth else { return }
+            guard let self else { return }
+            self.adoptChatID(sessionID, of: id)
+            guard !self.isDemo, let auth = self.auth else { return }
             Task { await UsualPlugin.noteChat(sessionID, on: auth) }
         }
+        thread.phoneToolStarted = { [weak self] in self?.phoneToolStarted(in: id) }
+        thread.restoreOutbox(drafts[outbox: id])
+        wireFreshChat(of: thread, id: id)
+        // Only while it's this gateway's chat: one let go of can still finish a send, and the
+        // drafts loaded by then may be another gateway's, with a Bot of the same name.
+        thread.outboxChanged = { [weak self, weak thread] outbox in
+            guard let self, let thread, self.threads[id] === thread else { return }
+            self.drafts[outbox: id] = outbox
+        }
+        thread.computerReady = screens[id]?.offersHandoff ?? false
+        thread.computerAsked = { [weak self] in self?.lookAtComputer(of: id) }
         return thread
+    }
+
+    /// Gives each chat what it held to send, once the drafts it's kept with are read: chats from
+    /// the offline cache are made before that.
+    func restoreOutboxes() {
+        for (id, thread) in threads {
+            thread.restoreOutbox(drafts[outbox: id])
+            thread.earlierChats = drafts[earlier: id]
+        }
     }
 
     private func wireAlerts(of thread: ChatThread, id: Contact.ID) {
         thread.alert = { [weak self] in self?.heard($0, from: id) }
         thread.alertWithdrawn = { [weak self] in self?.alertWithdrawn?($0) }
+        thread.messageSent = { [weak self] in self?.noteSent(to: id) }
         thread.backgroundTaskFinished = { [weak self] task, result in
             let alert = AgentAlert(
                 id: UUID().uuidString, kind: .taskFinished, subtitle: task, preview: AgentAlert.plain(result))
@@ -607,10 +858,13 @@ public final class AppModel {
     func wireAlerts(of room: RoomThread, id: Contact.ID) {
         room.alert = { [weak self] in self?.heard($0, from: id) }
         room.alertWithdrawn = { [weak self] in self?.alertWithdrawn?($0) }
+        room.messageSent = { [weak self] in self?.noteSent(to: id) }
     }
 
     private func heard(_ alert: AgentAlert, from id: Contact.ID) {
         guard let contact = contacts.first(where: { $0.id == id }) else { return }
+        // A snoozed chat that needs you comes back at once; `watchSnoozes` catches what no alert says.
+        if alert.kind == .needsYou { snoozes.wake(id) }
         agentAlerted?(contact, alert)
     }
 
@@ -693,7 +947,10 @@ public final class AppModel {
     /// The routines of `contact`'s profile. Call `RoutineList.refresh()` to load them.
     public func routines(for contact: Contact) -> RoutineList {
         if let list = routineLists[contact.id] { return list }
-        let list = RoutineList(profile: contact.details?.profile ?? contact.id, auth: { [weak self] in self?.auth })
+        let list = RoutineList(
+            profile: contact.details?.profile ?? contact.id, auth: { [weak self] in self?.auth },
+            features: { [weak self] in await self?.routineFeatures() })
+        list.offersInbox = inbox.profiles.contains(list.profile)
         routineLists[contact.id] = list
         return list
     }
@@ -755,19 +1012,30 @@ public final class AppModel {
             // Jobs changed somewhere on the gateway: reload the lists that are loaded.
             for list in routineLists.values where list.phase == .ready { Task { await list.refresh() } }
             runningRoutines.read()
+            refreshInboxSoon()
+            return
+        }
+        if event.type == "pairing.changed" || event.type == "platforms.changed" {
+            messagingChanged(event.type)
+            return
+        }
+        if event.type == "groups.changed" {
+            roomsChanged(event.payload)
             return
         }
         if event.type == "sessions.changed" {
-            // Says only that some conversation changed, perhaps a read elsewhere.
-            readSync.somethingChanged()
-            readRosterSoon()
+            sessionsChanged(event.payload)
             return
         }
         if event.type.hasPrefix("display.") {
             for screen in screens.values { screen.apply(event) }
             return
         }
-        guard let sessionID = event.sessionID else { return }
+        // `session.reclaimed` is broadcast, naming its session only in the payload.
+        let named = event.type == "session.reclaimed" ? event.payload["session_id"]?.stringValue : nil
+        guard let sessionID = event.sessionID ?? named else { return }
+        // A reply to an Inbox result runs in the routine's session, which no chat holds.
+        if inbox.route(event) { return }
         guard let thread = threads.values.first(where: { $0.sessionID == sessionID }) else {
             // A chat attaching knows its session only once the reply so far is read; a turn can end
             // meanwhile. Numbered events only, so the chat can tell which its snapshot already has.
@@ -881,10 +1149,12 @@ public final class AppModel {
     }
 
     func refreshRoster(on channel: JSONRPCChannel, timeout: Duration = .seconds(30)) async throws {
+        let sent = Date.now
         let result = try await channel.call("profiles.list", params: ["include_sessions": true], timeout: timeout)
         let list = try result.decode(ProfileList.self)
         followProfileChanges(list.profiles)
-        let all = rosterHolds.apply(to: list.profiles.map(Contact.init(profile:)))
+        adoptGatewayPauses(list.profiles, readAt: sent)
+        let all = withoutRetiredChats(rosterHolds.apply(to: list.profiles.map(Contact.init(profile:))))
         let hidden = rosterHolds.hidden(among: all, reported: Set(list.profiles.filter(\.isHidden).map(\.name)))
         // Each picture is a request on the gateway's one-at-a-time lane: they wait for the chat
         // you're waiting on, and the next roster read sends them. The cache shows the old ones.
@@ -893,7 +1163,9 @@ public final class AppModel {
         let agents = all.filter { !hidden.contains($0.id) }
         contacts = agents + (await refreshRooms(on: channel) ?? contacts.filter { $0.kind != .agent })
         sections.reconcile(contacts)
+        checkRetiredChats()
         rosterReads += 1
         lastRosterRead = .now
+        settlePauses()
     }
 }

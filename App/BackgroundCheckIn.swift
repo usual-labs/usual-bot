@@ -35,6 +35,8 @@
         @ObservationIgnored private var grace = UIBackgroundTaskIdentifier.invalid
         /// Counts notification wakes, so only the latest closes the link they share.
         @ObservationIgnored private var wakes = 0
+        /// Siri and Shortcuts actions running, so only the last lets go of the link they share.
+        @ObservationIgnored private var shortcuts = 0
 
         init(model: AppModel, suspend: @escaping @MainActor () -> Void) {
             self.model = model
@@ -72,8 +74,12 @@
         /// iOS woke the app, which may have launched just for this.
         func checkIn() async {
             scheduleCheckIn()
+            // A Shortcut running now holds the link, and the check-in's reconnect would cut it.
+            guard shortcuts == 0 else { return }
             if UIApplication.shared.applicationState == .background { model.setForeground(false) }
             await model.checkIn()
+            // A chat that started waiting on you shows on the app icon's quick actions.
+            QuickActions.refresh()
             if UIApplication.shared.applicationState == .background { suspend() }
         }
 
@@ -88,13 +94,60 @@
             // Launched just for this, the model still thinks it's on screen.
             model.setForeground(false)
             await model.warmUp(news.chat, on: news.gateway, within: Self.wakeLimit)
+            QuickActions.refresh()
             try? await Task.sleep(until: start + Self.wakeHold)
             // You came in, left again into `hold`, or a newer wake holds the link now.
-            guard wake == wakes, hold == nil, UIApplication.shared.applicationState == .background else { return }
+            // Nor while a Shortcut still uses it.
+            guard wake == wakes, shortcuts == 0, hold == nil, UIApplication.shared.applicationState == .background
+            else { return }
             if model.endWarmUp() { suspend() }
         }
 
+        /// Runs a Siri or Shortcuts action. iOS may have launched the app in the background just for
+        /// it: the link it connects closes again when the last one ends, unless you came to the app
+        /// or it's still held after you left it.
+        func shortcut(_ work: @MainActor () async throws -> Void) async throws {
+            let away = UIApplication.shared.applicationState == .background && hold == nil
+            if away { model.setForeground(false) }
+            shortcuts += 1
+            model.shortcutsRunning = shortcuts
+            defer {
+                shortcuts -= 1
+                model.shortcutsRunning = shortcuts
+                // Nor while a notification's answer still uses the link; its own end lets go.
+                if away, shortcuts == 0, hold == nil, !model.isAnsweringNotification,
+                    UIApplication.shared.applicationState == .background, model.endShortcut()
+                {
+                    suspend()
+                }
+            }
+            try await work()
+        }
+
+        /// You answered a notification without opening the app: the model connects for it, and the
+        /// link goes again after, as after a wake. While the app is still holding the link after you
+        /// left it, that link carries it.
+        func whileAnswering(_ answer: @MainActor () async -> NotificationOutcome) async -> NotificationOutcome {
+            let away = UIApplication.shared.applicationState == .background
+            guard away, hold == nil else { return await answer() }
+            wakes += 1
+            let wake = wakes
+            // Launched just for this, the model still thinks it's on screen.
+            model.setForeground(false)
+            let outcome = await answer()
+            // You came in, left again into `hold`, or a newer wake or answer holds the link now.
+            // Nor while a Shortcut still uses it.
+            if wake == wakes, shortcuts == 0, hold == nil, UIApplication.shared.applicationState == .background,
+                model.endWarmUp()
+            {
+                suspend()
+            }
+            return outcome
+        }
+
         private func letGo() {
+            // A notification's answer still running keeps the link; its own end lets go.
+            guard !model.isAnsweringNotification else { return }
             model.setForeground(false)
             suspend()
         }

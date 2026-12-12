@@ -8,11 +8,20 @@ struct GatewayStatusButton<More: View>: View {
     let gateway: GatewayAddress
     @ViewBuilder let more: () -> More
     @State private var confirmsSignOut = false
+    @Environment(\.reportProblem) private var reportProblem
 
     var body: some View {
         Menu {
             Section(name) {
                 Text(statusText)
+                if !link.isOnline, let code = model.linkCode {
+                    Button("Copy Error Code \(code.rawValue)", systemImage: "doc.on.doc") {
+                        ReportPasteboard.copy(code.rawValue)
+                    }
+                    if let reportProblem {
+                        Button("Report a Problem…", systemImage: "exclamationmark.bubble") { reportProblem(code) }
+                    }
+                }
             }
             GatewayChoices(model: model)
             more()

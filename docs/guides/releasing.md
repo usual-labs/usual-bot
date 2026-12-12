@@ -9,14 +9,15 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
 
 ## One-time setup
 
-1. A **paid Apple Developer Program membership**, with Push Notifications on for the App ID
-   `labs.usual.UsualBot`.
-2. For sharing from other apps, in the
+1. A **paid Apple Developer Program membership**, with Push Notifications and Time Sensitive
+   Notifications on for the App ID `labs.usual.UsualBot` (an approval's notification is
+   time-sensitive).
+2. For sharing from other apps and for the widgets, in the
    [developer portal](https://developer.apple.com/account/resources/identifiers/list): the App
-   Group `group.labs.usual.UsualBot`, the App ID `labs.usual.UsualBot.Share` (iOS and macOS), and
-   **App Groups** turned on with that group for both `labs.usual.UsualBot` and
-   `labs.usual.UsualBot.Share`. Xcode makes these itself when you upload from your Mac; the
-   workflow's profiles need them made first.
+   Group `group.labs.usual.UsualBot`, the App IDs `labs.usual.UsualBot.Share` and
+   `labs.usual.UsualBot.Widgets` (iOS and macOS), and **App Groups** turned on with that group for
+   `labs.usual.UsualBot`, `labs.usual.UsualBot.Share` and `labs.usual.UsualBot.Widgets`. Xcode makes
+   these itself when you upload from your Mac; the workflow's profiles need them made first.
 3. In [App Store Connect](https://appstoreconnect.apple.com), the app `labs.usual.UsualBot` with
    both platforms. If it has only one, open it and add the other with **Add Platform**.
 4. In Xcode › Settings › Accounts, an Apple Account that's an **Admin** or the **Account Holder**
@@ -129,7 +130,7 @@ An Admin or the Account Holder makes these on a Mac, in the
    Certificates, select the two certificates, not the keys under them, choose File › Export Items,
    and give it a password. `/usr/bin/openssl pkcs12 -in Usual.p12 -nokeys | grep subject` should
    print both names.
-3. **Six App Store profiles**, each using that Apple Distribution certificate:
+3. **Eight App Store profiles**, each using that Apple Distribution certificate:
 
    | Type | Bundle ID | Secret |
    | --- | --- | --- |
@@ -139,11 +140,18 @@ An Admin or the Account Holder makes these on a Mac, in the
    | Mac App Store Connect | `labs.usual.UsualBot.NotificationService` | `PROFILE_MAC_NOTIFICATIONS` |
    | App Store Connect (iOS) | `labs.usual.UsualBot.Share` | `PROFILE_IOS_SHARE` |
    | Mac App Store Connect | `labs.usual.UsualBot.Share` | `PROFILE_MAC_SHARE` |
+   | App Store Connect (iOS) | `labs.usual.UsualBot.Widgets` | `PROFILE_IOS_WIDGETS` |
+   | Mac App Store Connect | `labs.usual.UsualBot.Widgets` | `PROFILE_MAC_WIDGETS` |
 
-   The app's App ID needs Push Notifications on, and it and the share extension's need App Groups
+   The app's App ID needs Push Notifications and Time Sensitive Notifications on, and it, the share extension's and the widgets' need App Groups
    with `group.labs.usual.UsualBot` (setup step 2). A profile made before a capability was turned on
-   doesn't carry it: make the app's two profiles again after adding the group. The workflow reads
+   doesn't carry it: make the app's two profiles again after adding the group or Time Sensitive Notifications. The workflow reads
    each profile's name from the file, so name them as you like.
+
+   **Before the next TestFlight run** after the widgets were added, the workflow needs the App ID
+   `labs.usual.UsualBot.Widgets` (iOS and macOS) with App Groups on for `group.labs.usual.UsualBot`,
+   and its two App Store profiles as `PROFILE_IOS_WIDGETS` and `PROFILE_MAC_WIDGETS`. Without them
+   it stops at "Check the secrets". An upload from your Mac makes these itself.
 
 ### The upload key
 
@@ -166,7 +174,7 @@ standard input; the files are base64 first, as in `base64 -i Usual.p12 | gh secr
 | `APPLE_TEAM_ID` | The team ID, from Membership details in the developer account |
 | `SIGNING_P12` | The `.p12`, base64 |
 | `SIGNING_P12_PASSWORD` | Its password |
-| `PROFILE_IOS_APP`, `PROFILE_IOS_NOTIFICATIONS`, `PROFILE_IOS_SHARE`, `PROFILE_MAC_APP`, `PROFILE_MAC_NOTIFICATIONS`, `PROFILE_MAC_SHARE` | The six profiles, base64 |
+| `PROFILE_IOS_APP`, `PROFILE_IOS_NOTIFICATIONS`, `PROFILE_IOS_SHARE`, `PROFILE_IOS_WIDGETS`, `PROFILE_MAC_APP`, `PROFILE_MAC_NOTIFICATIONS`, `PROFILE_MAC_SHARE`, `PROFILE_MAC_WIDGETS` | The eight profiles, base64 |
 | `APPSTORE_API_KEY_ID` | The individual key's ID |
 | `APPSTORE_API_KEY_P8` | The contents of its `.p8` file |
 
@@ -174,7 +182,7 @@ standard input; the files are base64 first, as in `base64 -i Usual.p12 | gh secr
 
 The certificates last a year, and a profile stops working when its certificate does. The workflow
 fails 30 days before either expires and says which. Make new certificates and profiles as above,
-replace `SIGNING_P12`, `SIGNING_P12_PASSWORD` and the six profile secrets, run the workflow by hand
+replace `SIGNING_P12`, `SIGNING_P12_PASSWORD` and the eight profile secrets, run the workflow by hand
 with **Upload** off, then revoke the old certificates.
 
 ## When it fails

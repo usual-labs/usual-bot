@@ -3,42 +3,61 @@ import Foundation
 /// A scheduled job an agent runs on its own (a Hermes cron job).
 public struct Routine: Identifiable, Equatable, Sendable {
     public let id: String
-    public let name: String
+    public internal(set) var name: String
     /// How the gateway describes the schedule, e.g. "every monday at 9am" or "0 9 * * 1".
-    public let schedule: String
+    public internal(set) var schedule: String
     /// Runs on schedule; `false` while paused.
-    public let isOn: Bool
+    public internal(set) var isOn: Bool
     /// Finished for good, e.g. a one-off that already ran.
-    public let isFinished: Bool
-    public let nextRun: Date?
-    public let lastRun: Date?
+    public internal(set) var isFinished: Bool
+    public internal(set) var nextRun: Date?
+    public internal(set) var lastRun: Date?
     /// The last run failed.
-    public let lastRunFailed: Bool
+    public internal(set) var lastRunFailed: Bool
     /// What the agent is asked to do each time.
-    public let prompt: String
+    public internal(set) var prompt: String
     /// Where the output goes, as the gateway stores it: `local`, `bot-chat:<profile>`, `telegram`…
-    public let deliver: String
+    public internal(set) var deliver: String
     /// The schedule as text the gateway reads back the same way, for editing.
-    public let scheduleText: String
+    public internal(set) var scheduleText: String
     /// Why the last run failed, in the gateway's words.
-    public let lastError: String?
+    public internal(set) var lastError: String?
     /// Runs a script or skills, so it needs no prompt of its own.
-    public let worksWithoutPrompt: Bool
+    public internal(set) var worksWithoutPrompt: Bool
     /// Why the last run's result couldn't be posted where it goes, in the gateway's words. The run
     /// itself may have worked.
-    public let deliveryError: String?
+    public internal(set) var deliveryError: String?
     /// The last run never started: Hermes's check before a run found something missing, such as a
     /// skill that isn't set up. `lastError` says what.
-    public let lastRunBlocked: Bool
+    public internal(set) var lastRunBlocked: Bool
     /// The clock its schedule keeps: the zone the job is pinned to, or else the gateway's, read
     /// from the offset of its next or last run. `nil` when neither says.
-    public let timeZone: TimeZone?
+    public internal(set) var timeZone: TimeZone?
+    /// Stops for good after this many runs (`repeat.times`); `nil` runs until removed.
+    public internal(set) var repeatTimes: Int?
+    /// Runs counted toward `repeatTimes` so far.
+    public internal(set) var repeatCompleted: Int
+    /// Each run is handed the last one's output: `self` in `context_from`.
+    public internal(set) var continuity: Bool
+    /// Other routines whose output each run is handed, kept as they are when continuity changes.
+    public internal(set) var contextFrom: [String]
+    /// What a run missed while the gateway was off does: run once when back (`true`), skip
+    /// (`false`) or Hermes's default (`nil`).
+    public internal(set) var catchUp: Bool?
+    /// A run is going on the gateway now, whoever started it (`live_execution`).
+    public internal(set) var isRunningNow: Bool
+    /// The last run was stopped before it finished.
+    public internal(set) var lastRunCancelled: Bool
+    /// `once`, `interval` or `cron`, as the gateway parsed the schedule.
+    public internal(set) var scheduleKind: String?
 
     public init(
         id: String, name: String, schedule: String, isOn: Bool, isFinished: Bool = false, nextRun: Date? = nil,
         lastRun: Date? = nil, lastRunFailed: Bool = false, prompt: String = "", deliver: String = "local",
         scheduleText: String? = nil, lastError: String? = nil, worksWithoutPrompt: Bool = false,
-        deliveryError: String? = nil, lastRunBlocked: Bool = false, timeZone: TimeZone? = nil
+        deliveryError: String? = nil, lastRunBlocked: Bool = false, timeZone: TimeZone? = nil,
+        repeatTimes: Int? = nil, repeatCompleted: Int = 0, continuity: Bool = false, contextFrom: [String] = [],
+        catchUp: Bool? = nil, isRunningNow: Bool = false, lastRunCancelled: Bool = false, scheduleKind: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -56,7 +75,18 @@ public struct Routine: Identifiable, Equatable, Sendable {
         self.deliveryError = deliveryError
         self.lastRunBlocked = lastRunBlocked
         self.timeZone = timeZone
+        self.repeatTimes = repeatTimes
+        self.repeatCompleted = repeatCompleted
+        self.continuity = continuity
+        self.contextFrom = contextFrom
+        self.catchUp = catchUp
+        self.isRunningNow = isRunningNow
+        self.lastRunCancelled = lastRunCancelled
+        self.scheduleKind = scheduleKind
     }
+
+    /// Runs once and is done: a schedule like "in 2h" or a date.
+    public var isOneOff: Bool { scheduleKind == "once" }
 
     /// The clock its times are on when that isn't `device`'s, to name beside them.
     public func otherClock(from device: TimeZone = .current) -> TimeZone? {
@@ -85,6 +115,7 @@ public struct Routine: Identifiable, Equatable, Sendable {
         // run, and not a finished one either.
         let blocked = status == "blocked_config"
         let failed = !blocked && (["error", "failed"].contains(status) || state == "error")
+        let context = Self.contextList(job["context_from"])
         self.init(
             id: id,
             name: job["name"]?.stringValue?.nonBlank ?? job["prompt"]?.stringValue?.nonBlank ?? id,
@@ -100,7 +131,36 @@ public struct Routine: Identifiable, Equatable, Sendable {
             lastError: failed || blocked ? job["last_error"]?.stringValue.map(Self.withoutMarker)?.nonBlank : nil,
             worksWithoutPrompt: hasSkills || job["script"]?.stringValue?.nonBlank != nil,
             deliveryError: job["last_delivery_error"]?.stringValue?.nonBlank, lastRunBlocked: blocked,
-            timeZone: Self.clock(of: job))
+            timeZone: Self.clock(of: job), repeatTimes: Self.repeatTimes(job["repeat"]),
+            repeatCompleted: Self.whole(job["repeat"]?["completed"]) ?? 0,
+            continuity: context.contains { $0.lowercased() == "self" },
+            contextFrom: context.filter { $0.lowercased() != "self" }, catchUp: job["catch_up"]?.boolValue,
+            isRunningNow: { if case .object = job["live_execution"] { true } else { false } }(),
+            lastRunCancelled: status == "cancelled", scheduleKind: job["schedule"]?["kind"]?.stringValue)
+    }
+
+    /// `repeat` as Hermes stores it, `{"times": 3, "completed": 1}`, or as a hand-edited job may
+    /// hold it, a bare count. A count of 0 or less runs forever.
+    private static func repeatTimes(_ value: JSONValue?) -> Int? {
+        let times = whole(value?["times"]) ?? whole(value)
+        return times.flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    private static func whole(_ value: JSONValue?) -> Int? {
+        switch value {
+        case .number(let number): Int(exactly: number.rounded())
+        case .string(let text): Int(text)
+        default: nil
+        }
+    }
+
+    /// `context_from` as a list, or one ID as a string.
+    private static func contextList(_ value: JSONValue?) -> [String] {
+        switch value {
+        case .string(let text): text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        case .array(let items): items.compactMap(\.stringValue)
+        default: []
+        }
     }
 
     /// A blocked run's error leads with the marker Hermes files it under: `[blocked_config] …`,
@@ -146,12 +206,14 @@ public struct Routine: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Where a routine's output goes, in the two choices Usual Bot offers and everything else.
+/// Where a routine's output goes: the choices Usual Bot offers, and everything else.
 public enum RoutineDelivery: Hashable, Sendable {
     /// Posted into the agent's Bot Chat, the chat Usual Bot shows. The agent reads it and replies.
     case thisChat
     /// Kept only in the routine's past runs.
     case pastRunsOnly
+    /// Filed in the Bot's Inbox, unread until opened (Hermes 0.23.6 and later).
+    case inbox
     /// Somewhere Usual Bot doesn't set up itself, like Telegram, kept as the gateway has it.
     case elsewhere(String)
 
@@ -160,6 +222,7 @@ public enum RoutineDelivery: Hashable, Sendable {
         switch value {
         case "", "local": self = .pastRunsOnly
         case "bot-chat", "bot-chat:\(profile.lowercased())": self = .thisChat
+        case "inbox": self = .inbox
         default: self = .elsewhere(deliver)
         }
     }
@@ -169,6 +232,7 @@ public enum RoutineDelivery: Hashable, Sendable {
         switch self {
         case .thisChat: "bot-chat:\(profile)"
         case .pastRunsOnly: "local"
+        case .inbox: "inbox"
         case .elsewhere(let raw): raw
         }
     }
@@ -180,6 +244,7 @@ public enum RoutineDelivery: Hashable, Sendable {
             switch RoutineDelivery(deliver: token, profile: profile) {
             case .thisChat: return String(localized: "this chat")
             case .pastRunsOnly: return String(localized: "past runs")
+            case .inbox: return String(localized: "the Inbox")
             case .elsewhere:
                 let platform = token.split(separator: ":").first.map(String.init) ?? token
                 switch platform.lowercased() {
@@ -194,69 +259,4 @@ public enum RoutineDelivery: Hashable, Sendable {
         }
         return names.formatted(.list(type: .and))
     }
-}
-
-/// What the New Routine and Edit forms hold.
-public struct RoutineDraft: Equatable, Sendable {
-    public var name: String
-    /// What to do each time.
-    public var prompt: String
-    /// When, as text the gateway parses: "every day at 9am", "0 9 * * 1-5", "every 2h".
-    public var schedule: String
-    public var delivery: RoutineDelivery
-
-    public init(name: String = "", prompt: String = "", schedule: String = "", delivery: RoutineDelivery = .thisChat) {
-        self.name = name
-        self.prompt = prompt
-        self.schedule = schedule
-        self.delivery = delivery
-    }
-
-    /// A form filled with `routine` as it is.
-    public init(_ routine: Routine, profile: String) {
-        self.init(
-            name: routine.name, prompt: routine.prompt, schedule: routine.scheduleText,
-            delivery: RoutineDelivery(deliver: routine.deliver, profile: profile))
-    }
-
-    /// Something to do and a time to do it. An existing routine that runs a script or skills
-    /// may have no prompt.
-    public func isComplete(editing routine: Routine? = nil) -> Bool {
-        guard schedule.nonBlank != nil else { return false }
-        return prompt.nonBlank != nil || routine?.worksWithoutPrompt == true
-    }
-
-    /// The body for `POST /api/cron/jobs`. A blank name lets the gateway name it from the prompt.
-    /// The job keeps `timeZone`'s clock, so a time picked here means the same time on the gateway.
-    func createBody(profile: String, timeZone: TimeZone = .current) -> JSONValue {
-        var body: [String: JSONValue] = [
-            "name": .string(name.trimmed), "prompt": .string(prompt.trimmed), "schedule": .string(schedule.trimmed),
-            "deliver": .string(delivery.value(profile: profile)),
-        ]
-        if let zone = Self.pin(timeZone) { body["timezone"] = .string(zone) }
-        return .object(body)
-    }
-
-    /// The name Hermes takes for `zone`: an IANA key. A bare offset ("GMT+0100") isn't one.
-    static func pin(_ zone: TimeZone) -> String? {
-        zone.identifier.wholeMatch(of: /GMT[+-]\d+/) == nil ? zone.identifier : nil
-    }
-
-    /// The `updates` for `PUT /api/cron/jobs/{id}`: only what changed, so an unchanged schedule
-    /// keeps its next run and other settings the form doesn't show stay as they are.
-    func updates(from routine: Routine, profile: String) -> JSONValue {
-        var updates: [String: JSONValue] = [:]
-        if let name = name.nonBlank, name.trimmed != routine.name { updates["name"] = .string(name.trimmed) }
-        if prompt.trimmed != routine.prompt.trimmed { updates["prompt"] = .string(prompt.trimmed) }
-        if schedule.trimmed != routine.scheduleText.trimmed { updates["schedule"] = .string(schedule.trimmed) }
-        let deliver = delivery.value(profile: profile)
-        if delivery != RoutineDelivery(deliver: routine.deliver, profile: profile) {
-            updates["deliver"] = .string(deliver)
-        }
-        return .object(updates)
-    }
-}
-
-extension String {
-    fileprivate var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }

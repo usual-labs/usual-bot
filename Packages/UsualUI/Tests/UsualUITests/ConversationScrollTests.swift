@@ -4,6 +4,32 @@ import Testing
 @testable import UsualUI
 
 struct ConversationScrollTests {
+    /// iPhone: the bars over the message box grow while you read a little way up. What was at the
+    /// bottom of the screen stays there instead of going under them.
+    @Test func lessRoomKeepsTheBottomLineInSight() {
+        var state = ConversationScrollState()
+        state.keepsBottomOnResize = true
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_000))
+        _ = state.scrollingByHand(false)
+        #expect(state.update(.init(contentHeight: 3_000, height: 580, offset: 2_000)) == 2_120)
+        #expect(state.update(.init(contentHeight: 3_000, height: 580, offset: 2_120)) == nil)
+        // The bars go again: back down, never past the end.
+        #expect(state.update(.init(contentHeight: 3_000, height: 700, offset: 2_120)) == 2_000)
+    }
+
+    /// The Mac's window keeps what's at its top as it changes size.
+    @Test func theMacKeepsTheTopOnResize() {
+        var state = ConversationScrollState()
+        state.keepsBottomOnResize = false
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_000))
+        _ = state.scrollingByHand(false)
+        #expect(state.update(.init(contentHeight: 3_000, height: 580, offset: 2_000)) == nil)
+    }
+
     @Test func earlierMessagesAddedAboveKeepTheReaderOnTheSameMessage() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))

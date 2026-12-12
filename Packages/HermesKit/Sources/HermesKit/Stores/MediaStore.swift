@@ -25,6 +25,9 @@ public final class MediaStore {
     /// A few voice memos, clips and PDFs; each is a whole file on disk.
     private static let playableLimit = 8
 
+    /// The demo: it fetches nothing, link previews included.
+    public internal(set) var isDemo = false
+
     init(
         auth: @escaping @MainActor () -> AuthSession?, chat: @escaping @MainActor (String) -> String? = { _ in nil },
         temporaryDirectory: URL = FileManager.default.temporaryDirectory

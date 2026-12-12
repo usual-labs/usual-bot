@@ -80,6 +80,8 @@
                 return add(body)
             case ("DELETE", "servers", 2):
                 return change(route[1]) { servers in servers[route[1]] = nil }
+            case ("PUT", "servers", 3) where route[2] == "tools":
+                return switchTools(route[1], body)
             case ("PUT", "servers", 3):
                 let enabled = body["enabled"]?.boolValue ?? true
                 return change(route[1]) { servers in servers[route[1]] = Self.with(servers[route[1]], enabled) }
@@ -156,6 +158,23 @@
             }
         }
 
+        /// Hermes 1.0's per-tool switches, which a plugin's server takes too.
+        private func switchTools(_ name: String, _ body: JSONValue) -> (Int, JSONValue) {
+            state.withLock { state in
+                guard case .object(var row) = state.servers[name] else {
+                    return (404, ["detail": .string("Server '\(name)' not found")])
+                }
+                var filter: [String: JSONValue] = [:]
+                if let include = body["include"], include != .null { filter["include"] = include }
+                if case .array(let exclude) = body["exclude"], !exclude.isEmpty, filter["include"] == nil {
+                    filter["exclude"] = .array(exclude)
+                }
+                row["tools"] = filter.isEmpty ? .null : .object(filter)
+                state.servers[name] = .object(row)
+                return (200, ["ok": true, "name": .string(name), "tools": row["tools"] ?? .null])
+            }
+        }
+
         private func test(_ name: String) -> JSONValue {
             let (server, signedIn) = state.withLock { ($0.servers[name], $0.signedIn) }
             if server?["auth"]?.stringValue == "oauth" && !signedIn {
@@ -183,14 +202,15 @@
 
         private static func server(
             _ name: String, url: String? = nil, command: String? = nil, args: JSONValue = [],
-            env: [String: String] = [:], auth: String? = nil, enabled: Bool = true, plugin: String? = nil
+            env: [String: String] = [:], auth: String? = nil, enabled: Bool = true, plugin: String? = nil,
+            tools: JSONValue = .null
         ) -> JSONValue {
             [
                 "name": .string(name), "transport": url != nil ? "http" : "stdio",
                 "url": url.map { .string($0) } ?? .null,
                 "command": command.map { .string($0) } ?? .null, "args": args,
                 "env": .object(env.mapValues { .string($0) }), "auth": auth.map { .string($0) } ?? .null,
-                "enabled": .bool(enabled), "tools": .null, "source": plugin == nil ? "config" : "plugin",
+                "enabled": .bool(enabled), "tools": tools, "source": plugin == nil ? "config" : "plugin",
                 "plugin": plugin.map { .string($0) } ?? .null,
             ]
         }
@@ -198,28 +218,37 @@
         private static let servers: [String: JSONValue] = [
             "github": server(
                 "github", command: "npx", args: ["-y", "@modelcontextprotocol/server-github"],
-                env: ["GITHUB_PERSONAL_ACCESS_TOKEN": "ghp_...demo"]),
+                env: ["GITHUB_PERSONAL_ACCESS_TOKEN": "ghp_...demo"], tools: ["exclude": ["create_issue"]]),
             "linear": server("linear", url: "https://mcp.linear.example.com/mcp", auth: "oauth", enabled: false),
             "browser": server("browser", command: "browser-mcp", plugin: "web-browser"),
         ]
 
+        /// Tools with Hermes 1.0's annotations where the server gives them: `true` reads only,
+        /// `false` can change things, nil says nothing.
         private static func tools(for name: String) -> [JSONValue] {
-            let tools: [(String, String)] =
+            let tools: [(String, String, Bool?)] =
                 switch name {
                 case "github":
                     [
-                        ("search_issues", "Search issues and pull requests"),
-                        ("get_pull_request", "Read a pull request"),
-                        ("create_issue", "Open a new issue"), ("list_commits", "List recent commits"),
+                        ("search_issues", "Search issues and pull requests", true),
+                        ("get_pull_request", "Read a pull request", true),
+                        ("create_issue", "Open a new issue", false), ("list_commits", "List recent commits", true),
                     ]
                 case "linear":
-                    [("list_issues", "List issues in a team"), ("create_issue", "Create an issue")]
+                    [("list_issues", "List issues in a team", nil), ("create_issue", "Create an issue", nil)]
                 case "browser":
-                    [("open_page", "Open a web page"), ("read_page", "Read the page's text")]
+                    [("open_page", "Open a web page", nil), ("read_page", "Read the page's text", nil)]
                 default:
-                    [("search", "Search"), ("fetch", "Fetch a result")]
+                    [("search", "Search", nil), ("fetch", "Fetch a result", nil)]
                 }
-            return tools.map { ["name": .string($0.0), "description": .string($0.1)] }
+            return tools.map { tool in
+                let (toolName, description, readOnly) = tool
+                var row: [String: JSONValue] = ["name": .string(toolName), "description": .string(description)]
+                if let readOnly {
+                    row["annotations"] = ["readOnlyHint": .bool(readOnly), "destructiveHint": .bool(!readOnly)]
+                }
+                return .object(row)
+            }
         }
 
         private static let catalog: [JSONValue] = [

@@ -11,6 +11,8 @@ struct RoomEditing: Equatable {
     let delete: (Contact) async throws -> Void
     /// Saves who answers in a room, its purpose and its notes.
     var saveSettings: (Contact, RoomSettings) async throws -> Void = { _, _ in }
+    /// Seats these Bots of this gateway in a room, where the gateway can (`RoomThread.editsMembers`).
+    var updateMembers: (Contact, [Contact]) async throws -> Void = { _, _ in }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.unavailable == rhs.unavailable }
 }
@@ -142,6 +144,9 @@ struct RetryCard: View {
     var canRetry = true
     /// Other turns are running or waiting, and Dismiss would stop them.
     let othersBusy: Bool
+    /// Why it failed, from the room's log (`RoomThread.retryReason`), and whether trying again
+    /// can help as things stand.
+    var reason: (text: String, helps: Bool)? = nil
     let retry: () -> Void
     let dismiss: () -> Void
 
@@ -162,10 +167,10 @@ struct RetryCard: View {
             HStack(spacing: 8) {
                 if canRetry {
                     Button("Try Again", action: retry)
-                        .cardButton(prominent: true)
+                        .cardButton(prominent: reason?.helps != false)
                 }
                 Button("Dismiss", action: dismiss)
-                    .cardButton(prominent: !canRetry)
+                    .cardButton(prominent: !canRetry || reason?.helps == false)
             }
         }
         .cardSurface()
@@ -191,8 +196,18 @@ struct RetryCard: View {
             agentName.map {
                 String(localized: "\($0) may have done part of the work, so trying again can repeat it.")
             } ?? String(localized: "The Bot may have done part of the work, so trying again can repeat it.")
-        guard othersBusy else { return work }
-        return work + " " + String(localized: "Dismiss also stops the replies still running or waiting in this room.")
+        var lines = [work]
+        if let reason {
+            // "It couldn't answer: its provider is out of credit or quota."
+            lines.insert(String(localized: "It couldn't answer: \(reason.text)"), at: 0)
+            if !reason.helps {
+                lines[1] = String(localized: "Trying again won't help until that's fixed in Hermes on your gateway.")
+            }
+        }
+        if othersBusy {
+            lines.append(String(localized: "Dismiss also stops the replies still running or waiting in this room."))
+        }
+        return lines.joined(separator: " ")
     }
 }
 

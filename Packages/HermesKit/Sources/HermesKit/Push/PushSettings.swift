@@ -58,11 +58,11 @@ public final class PushSettings {
     /// This build can push: it has a relay, and Apple gave it a token.
     public var isAvailable: Bool { relay()?.registration != nil }
 
-    private let auth: @MainActor () -> AuthSession?
+    let auth: @MainActor () -> AuthSession?
     private let relay: @MainActor () -> PushRelay?
     /// The gateway in use: its ID goes into what the plugin seals, and it says whether you want
     /// notifications from it.
-    private let gateway: @MainActor () -> SavedGateway?
+    let gateway: @MainActor () -> SavedGateway?
     private var lastNames: [String: String]?
     /// The chat last said to be in front; `.some(nil)` once "none" was said.
     private var reportedChat: Contact.ID??
@@ -71,20 +71,38 @@ public final class PushSettings {
     private var isReporting = false
     private var isConnecting = false
     /// Changes stay here, as if the gateway took them.
-    private var isDemo = false
+    var isDemo = false
+
+    /// How much each chat and room notifies (`PushSettings+Alerts`): the gateway's, or this
+    /// device's own while the gateway's plugin can't keep them. Set through `showAlerts`, which
+    /// also watches for the next mute to end.
+    public internal(set) var alerts: [Contact.ID: ChatAlerts] = [:]
+    /// The gateway keeps `alerts` for every device (plugin 0.17.0 and later). Until it says, what
+    /// this device last heard.
+    public internal(set) var alertsOnGateway = false
+    /// The gateway answered this session, so where `alerts` are kept is known. Until then they
+    /// can't change: a change kept here would be lost when the gateway's own arrive.
+    public internal(set) var alertsSettled = false
+    /// Moves on when a mute ends, so what shows it looks again.
+    var alertsClock = Date()
+    @ObservationIgnored var alertExpiry: Task<Void, Never>?
+    /// The gateway whose saved rules `alerts` started from.
+    @ObservationIgnored var loadedAlertsFor: String?
+    let localAlerts: LocalChatAlerts
 
     /// Where the plugin answers: `usual-bot`'s routes, or `usual-push`'s on a gateway that has
     /// the plugins from before they merged.
-    private var path = UsualPlugin.path
+    var path = UsualPlugin.path
     private static let log = Logger(subsystem: "UsualBot", category: "push")
 
     init(
         auth: @escaping @MainActor () -> AuthSession?, relay: @escaping @MainActor () -> PushRelay?,
-        gateway: @escaping @MainActor () -> SavedGateway? = { nil }
+        gateway: @escaping @MainActor () -> SavedGateway? = { nil }, defaults: UserDefaults = .standard
     ) {
         self.auth = auth
         self.relay = relay
         self.gateway = gateway
+        localAlerts = LocalChatAlerts(defaults: defaults)
     }
 
     private struct Device: Codable, Sendable {
@@ -106,15 +124,20 @@ public final class PushSettings {
     private struct Known: Decodable, Sendable {
         let devices: [Device]
         let version: String?
+        /// Each chat's notification level and mute, on every device (0.17.0 and later). A list,
+        /// as the gateway decoder would rewrite a dictionary's keys from snake case.
+        let alerts: [AlertEntry]?
     }
 
     private struct Done: Decodable, Sendable {}
 
     public func refresh() async {
         if isDemo { return }
+        loadAlertsIfNeeded()
         guard let auth = auth() else { return }
         do {
             let known = try await settings(on: auth)
+            heard(alerts: known.alerts)
             let mine = relay()?.registration.flatMap { registration in
                 known.devices.first { $0.id == registration.id }
             }
@@ -135,6 +158,7 @@ public final class PushSettings {
             muted = Set(mine?.muted ?? [])
         } catch GatewayError.http(status: 404, _) {
             phase = .notInstalled
+            heard(alerts: nil)
         } catch {
             phase = .failed(AppModel.describe(error))
         }
@@ -304,6 +328,7 @@ public final class PushSettings {
         phase = .loading
         isConnected = false
         muted = []
+        clearAlerts()
         tagsGateway = false
         pluginVersion = nil
         path = UsualPlugin.path
@@ -339,6 +364,9 @@ public final class PushSettings {
             let older = ProcessInfo.processInfo.environment["USUALBOT_DEMO_PLUGIN_UPDATE"] == "1"
             pluginVersion = older ? "0.1.0" : UsualPlugin.version
             isDemo = true
+            // Each demo gateway sets its own; USUALBOT_DEMO_PLUGIN_UPDATE=1 keeps them on this device.
+            showAlerts([:], onGateway: !older)
+            alertsSettled = true
         }
     #endif
 }

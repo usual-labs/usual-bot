@@ -15,7 +15,9 @@ struct TranscriptView: View, @MainActor Equatable {
     @State private var target: Int?
     /// The message the chat was marked unread from on this device, gone back to on opening it.
     @State private var returnJump: MessageJump?
-    @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
+    /// The earlier chat the "New chat" line opened.
+    @State private var readingEarlier: EarlierChat?
+    @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
         // A reloaded transcript numbers its items afresh, so a position kept by item would now
@@ -31,12 +33,17 @@ struct TranscriptView: View, @MainActor Equatable {
             earlier: { window.showEarlier($0, in: items, including: target) },
             hasEarlier: { window.start(in: items, including: target) > 0 }
         ) {
+            // Where this chat started over, while its first messages are the ones shown.
+            if let earlier = thread.earlierChats.first,
+                window.start(in: thread.state.items, including: target ?? newLineID) == 0
+            {
+                NewChatLine(earlier: earlier) { readingEarlier = earlier }
+            }
             if let banner = thread.banner {
                 NoticeLine(text: banner)
             }
-            if thread.state.items.isEmpty, !thread.state.isRunning {
-                NoticeLine(text: String(localized: "Say hello to \(agentName)."))
-                    .padding(.top, 40)
+            if thread.state.items.isEmpty, !thread.state.isRunning, thread.queue.isEmpty {
+                EmptyChatStart(agentName: agentName) { [thread] in thread.send($0) }
             }
             let items = thread.state.items
             // A hidden line's date goes to the next line shown.
@@ -60,6 +67,14 @@ struct TranscriptView: View, @MainActor Equatable {
                 }
                 .row(of: row.id)
             }
+            // What you wrote while the chat couldn't reach the gateway: last, as it goes last.
+            let outbox = thread.outbox
+            if !outbox.isEmpty {
+                OutboxBubbles(thread: thread, messages: outbox).row(of: -3)
+            }
+        }
+        .sheet(item: $readingEarlier) { earlier in
+            EarlierChatSheet(earlier: earlier, thread: thread, agentName: agentName)
         }
         .environment(\.waitingAsks, thread.waitingAsks)
         .onAppear { window.hold(items) }
@@ -174,16 +189,29 @@ struct TranscriptView: View, @MainActor Equatable {
         if item.id == newLine { NewMessagesLine() }
         if let date = dates[item.id] { DateLabel(text: date) }
         let isLast = index + 1 == items.count
-        let shown = Self.shown(items, at: index)
-        let joins = Self.joins(items, at: index, dates: dates, showingTools: showsTools)
-        ItemView(
-            item: shown, agentName: agentName, joinsAbove: joins.above, joinsBelow: joins.below,
-            spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
-            working: isLast ? working : nil
-        )
-        .equatable()
-        .transition(item.arrival)
-        .accessibilityElement(children: .contain)
+        if let failure = thread.state.failure, failure.noticeID == item.id {
+            // The last turn's failure, with what to do about it, where its notice would be.
+            TurnFailureCard(thread: thread, failure: failure, agentName: agentName)
+                .transition(item.arrival)
+        } else {
+            let shown = Self.shown(items, at: index)
+            let joins = Self.joins(items, at: index, dates: dates, showingTools: showsTools)
+            ItemView(
+                item: shown, agentName: agentName, joinsAbove: joins.above, joinsBelow: joins.below,
+                spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
+                working: isLast ? working : nil,
+                sources: ThreadState.sources(in: items, replyAt: index),
+                isWriting: isLast && thread.state.isRunning
+            )
+            .equatable()
+            .transition(item.arrival)
+            .accessibilityElement(children: .contain)
+            // How long the reply took and in how many steps: what the Bot did on the way, so it
+            // goes with tool activity when Settings hides that.
+            if showsTools, let time = thread.state.replyTimes[item.id] {
+                ReplyTimeLine(time: time).equatable().transition(.settle)
+            }
+        }
     }
 
     /// Whether a reply joins the replies shown either side of it: a date between them parts them,
@@ -205,7 +233,7 @@ struct TranscriptView: View, @MainActor Equatable {
     @ViewBuilder private var live: some View {
         // A turn for another Bot shows in the exchange's line.
         if !runsForABot {
-            if showsTools { LiveCards(live: thread.state.live) }
+            if showsTools { LiveCards(live: thread.state.live, thread: thread) }
             // With tools hidden, the activity line that would say what's happening isn't shown.
             if let working, !lastItemIsActivity || !showsTools {
                 WorkingRow(working).transition(.settle)
@@ -240,13 +268,22 @@ struct TranscriptView: View, @MainActor Equatable {
     }
 
     @ViewBuilder private var cards: some View {
+        // Not waiting on you, as the rest are: it holds up only what's queued.
+        ForEach(thread.lostTurns) { turn in
+            LostTurnCard(
+                turn: turn, unavailable: thread.canSend ? nil : String(localized: "Not connected to the gateway.")
+            ) { Task { await thread.discard(turn) } }
+            .transition(.settle)
+        }
         VaultCards(thread: thread, agentName: agentName).transition(.settle)
         if let card = thread.connection {
             ConnectCard(thread: thread, card: card, agentName: agentName).transition(.settle)
         }
         ForEach(thread.approvals) { approval in
-            ApprovalCard(approval: approval, agentName: agentName) { thread.answer(approval, with: $0) }
-                .transition(.settle)
+            ApprovalCard(
+                approval: approval, agentName: agentName, showsKeys: approval.id == thread.approvals.first?.id
+            ) { thread.answer(approval, with: $0) }
+            .transition(.settle)
         }
         ForEach(thread.questions) { prompt in
             QuestionCard(
@@ -272,6 +309,8 @@ struct TranscriptView: View, @MainActor Equatable {
             thread.vaultPrompts.count, thread.approvals.count, thread.questions.count, thread.secrets.count,
             thread.connection == nil ? 0 : 1,
             thread.state.live.todos.isEmpty ? 0 : 1, thread.state.live.helpers.isEmpty ? 0 : 1,
+            thread.outbox.count,
+            thread.lostTurns.count,
         ]
     }
 
@@ -330,7 +369,7 @@ extension TranscriptItem {
     /// A message someone else wrote, which the pill over a chat counts while you read further up.
     var isFromOthers: Bool {
         switch content {
-        case .assistant, .member, .routine, .botMessage: true
+        case .assistant, .member, .routine, .botMessage, .pluginCard: true
         default: false
         }
     }
@@ -372,6 +411,11 @@ struct ItemView: View, Equatable {
     /// Rooms only: who wrote a member's reply. A value, not a way to look one up, so two rows
     /// can be compared.
     var author: MemberAuthor? = nil
+    /// The pages the reply's turn searched or read (`ThreadState.sources`), shown under it.
+    var sources: [WebSource] = []
+    /// The reply is still coming in. Its dates, places, numbers and paths are found once it's
+    /// done, not on each word.
+    var isWriting = false
     @Environment(\.highlightedItem) private var highlighted
     @Environment(\.editingFrom) private var editingFrom
     @Environment(\.waitingAsks) private var waitingAsks
@@ -379,7 +423,7 @@ struct ItemView: View, Equatable {
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.item == rhs.item && lhs.agentName == rhs.agentName && lhs.joinsAbove == rhs.joinsAbove
             && lhs.joinsBelow == rhs.joinsBelow && lhs.spokenTexts == rhs.spokenTexts && lhs.working == rhs.working
-            && lhs.author == rhs.author
+            && lhs.author == rhs.author && lhs.sources == rhs.sources && lhs.isWriting == rhs.isWriting
     }
 
     var body: some View {
@@ -393,6 +437,8 @@ struct ItemView: View, Equatable {
             .background {
                 if highlighted == item.id, !hasBubble { FoundHighlight(item: item.id, cornerRadius: 14) }
             }
+            // In the margin beside a message Find matched.
+            .overlay(alignment: .leading) { FindMark(item: item.id) }
             .onChange(of: highlighted == item.id, initial: true) { _, found in
                 if found { TranscriptAnnouncement.post(TranscriptAnnouncement.found(item)) }
             }
@@ -412,40 +458,49 @@ struct ItemView: View, Equatable {
         case .user(let text):
             MessageRow(
                 item: item, text: QuotedMessage.split(AttachmentRef.split(text).text).text,
-                author: String(localized: "You"), agentName: agentName, isMine: true
+                author: String(localized: "You"), agentName: agentName, isMine: true, detectsText: !isWriting
             ) {
-                UserBubbleContent(text: text)
+                UserBubbleContent(text: text, itemID: item.id)
                     .background {
                         if highlighted == item.id { FoundHighlight(item: item.id, cornerRadius: 24) }
                     }
             }
         case .assistant(let text):
             MessageRow(
-                item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true
+                item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true,
+                detectsText: !isWriting
             ) {
-                AgentBubble(joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found) { MarkdownView(text) }
-                    .environment(\.spokenTexts, spokenTexts)
+                VStack(alignment: .leading, spacing: 8) {
+                    AgentBubble(joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found) { MarkdownView(text) }
+                        .environment(\.spokenTexts, spokenTexts)
+                    LinkPreviewRow(text: text, excluding: sources)
+                    if !sources.isEmpty { SourcesRow(sources: sources) }
+                }
             }
             .joined(joinsAbove)
         case .member(let id, let text):
             MessageRow(
                 item: item, text: text, author: author?.name ?? id, agentName: agentName, isMine: false,
-                readsAloud: true, bubbleInset: author == nil ? 0 : 38
+                readsAloud: true, bubbleInset: author == nil ? 0 : 38, detectsText: !isWriting
             ) {
                 HStack(alignment: .top, spacing: 10) {
                     if let author {
                         AgentAvatar(contact: author.contact, size: 28)
                     }
                     VStack(alignment: .leading, spacing: 4) {
+                        // Each Bot's own colour, as in the room's member list (`MemberColor`).
                         Text(author?.name ?? id)
                             .scaledFont(size: 12.5, weight: .semibold)
-                            .foregroundStyle(Theme.secondaryInk)
+                            .foregroundStyle(author.map { MemberColor.color(for: $0.contact) } ?? Theme.secondaryInk)
                         AgentBubble(found: found) {
                             MarkdownView(text)
                                 // Files a member names live in its own profile.
                                 .environment(
                                     \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
                         }
+                        // A pull request's state is asked of the Bot that wrote it.
+                        LinkPreviewRow(text: text)
+                            .environment(\.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
                     }
                 }
             }
@@ -455,6 +510,8 @@ struct ItemView: View, Equatable {
             VStack(alignment: .leading, spacing: 12) { ProgressLines(todos: todos, helpers: helpers) }
         case .notice(let text):
             NoticeLine(text: text)
+        case .approvals(let answers):
+            AnsweredApprovalsLine(answers: answers)
         case .result(let title, let detail):
             ResultLine(title: title, detail: detail)
         case .routine(let name, let output):
@@ -465,13 +522,16 @@ struct ItemView: View, Equatable {
             BotAskLine(ask: ask, waiting: waitingAsks.contains(ask.id))
         case .botAnswer(let answers):
             BotAnswerLine(answers: answers)
+        case .pluginCard(let card):
+            PluginCardLine(card: card)
         case .output(let text):
             MessageRow(item: item, text: text, author: agentName, agentName: agentName, isMine: false) {
                 CommandOutput(text: text)
             }
         case .background(let task, let result):
             MessageRow(
-                item: item, text: result, author: agentName, agentName: agentName, isMine: false, readsAloud: true
+                item: item, text: result, author: agentName, agentName: agentName, isMine: false, readsAloud: true,
+                detectsText: !isWriting
             ) {
                 VStack(alignment: .leading, spacing: 6) {
                     Label {
@@ -504,13 +564,22 @@ struct UserBubble: View {
 /// each quote with what you said to it.
 struct UserBubbleContent: View {
     let text: String
+    /// The message it is, for a quote in it to come back to; `nil` while it's being sent.
+    var itemID: Int? = nil
+    @Environment(\.chatFinder) private var finder
     @Environment(\.sentImages) private var sentImages
     @Environment(\.messageTextSize) private var messageSize
+    /// Your message's dates, places, numbers and paths (`MessageRow`).
+    @Environment(\.detectedText) private var detectedText
 
     var body: some View {
         // Attachments travel as `@image:`/`@file:` lines after the text; they show above it.
         let (withQuote, attachments) = AttachmentRef.split(text)
-        let parts = QuotedMessage.parts(withQuote)
+        // A voice note's transcript rides at the end of the text; it shows under the note instead.
+        let spoken: (text: String, transcript: String?) =
+            attachments.contains { VoiceNote.isVoiceNote($0.path) }
+            ? VoiceNote.split(withQuote) : (text: withQuote, transcript: nil)
+        let parts = QuotedMessage.parts(spoken.text)
         // Audio and video you sent get a player; the rest show as tiles.
         let (playable, tiles) = (
             attachments.filter { $0.kind == .file && MediaLoading.kind(of: $0.path).isPlayable },
@@ -518,10 +587,16 @@ struct UserBubbleContent: View {
         )
         VStack(alignment: .trailing, spacing: 6) {
             ForEach(playable, id: \.path) { ref in
-                MediaView(path: ref.path)
-                    .padding(10)
-                    .zoomedFrame(maxWidth: 440)
-                    .background(Theme.selection, in: RoundedRectangle(cornerRadius: 18))
+                Group {
+                    if VoiceNote.isVoiceNote(ref.path) {
+                        AudioMessage(path: ref.path, isVoice: true, transcript: spoken.transcript)
+                    } else {
+                        MediaView(path: ref.path)
+                    }
+                }
+                .padding(10)
+                .zoomedFrame(maxWidth: 440)
+                .background(Theme.selection, in: RoundedRectangle(cornerRadius: 18))
             }
             if !tiles.isEmpty {
                 AttachmentRows(spacing: 6) {
@@ -536,25 +611,22 @@ struct UserBubbleContent: View {
                     ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
                         switch part {
                         case .quote(let quote):
-                            Text(quote)
-                                .scaledFont(size: 13)
-                                .foregroundStyle(Theme.userBubbleInk.opacity(0.7))
-                                .lineLimit(2)
-                                .padding(.leading, 9)
-                                .overlay(alignment: .leading) {
-                                    Capsule().fill(Theme.userBubbleInk.opacity(0.35)).frame(width: 2)
-                                }
+                            quoteLine(quote)
                                 // A little more room above a quote that follows your words.
                                 .padding(.top, index > 0 && !parts[index - 1].isQuote ? 4 : 0)
                         case .text(let words):
                             #if os(macOS)
-                                MessageText(content: .mine(words, size: messageSize))
+                                MessageText(content: .mine(words, size: messageSize, found: found))
                             #else
                                 // Links underlined in the bubble's own ink: the link colour wouldn't
                                 // read on the bubble.
-                                Text(Links.detect(in: words).underliningLinks())
-                                    .messageFont()
-                                    .tint(Theme.userBubbleInk)
+                                Text(
+                                    DetectedText.mark(Links.detect(in: words), with: found, ink: Theme.userBubbleInk)
+                                        .underliningLinks()
+                                )
+                                .messageFont()
+                                .tint(Theme.userBubbleInk)
+                                .detectedTextActions(found)
                             #endif
                         }
                     }
@@ -565,6 +637,31 @@ struct UserBubbleContent: View {
                 .padding(.vertical, 9)
                 .background(Theme.userBubble, in: RoundedRectangle(cornerRadius: 18))
             }
+        }
+    }
+
+    private var found: [DetectedItem] { detectedText?.items ?? [] }
+
+    /// What you replied to. In a chat or room it shows the message it came from, with a way back.
+    @ViewBuilder private func quoteLine(_ quote: String) -> some View {
+        let line = Text(quote)
+            .scaledFont(size: 13)
+            .foregroundStyle(Theme.userBubbleInk.opacity(0.7))
+            .lineLimit(2)
+            .padding(.leading, 9)
+            .overlay(alignment: .leading) {
+                Capsule().fill(Theme.userBubbleInk.opacity(0.35)).frame(width: 2)
+            }
+        if let finder {
+            Button {
+                finder.follow(quote: quote, from: itemID)
+            } label: {
+                line.contentShape(Rectangle())
+            }
+            .buttonStyle(.clickable)
+            .tip("Show the quoted message")
+        } else {
+            line
         }
     }
 }
@@ -588,7 +685,8 @@ private struct ActivityLine: View {
     var working: WorkingRow.Words? = nil
 
     var body: some View {
-        let now = ActivitySummary.current(in: steps).map { WorkingRow.Words(text: $0) } ?? working
+        let now =
+            ActivitySummary.current(in: steps).map { WorkingRow.Words(text: $0, since: working?.since) } ?? working
         let failed = steps.contains { $0.state == .failed }
         FoldedRow(
             symbol: now == nil ? ActivitySummary.symbol(for: steps) : nil,

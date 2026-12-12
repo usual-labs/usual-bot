@@ -11,7 +11,7 @@
         /// with a scripted reply. With `share`, what you share from other apps can go into the demo's
         /// chats; without it the demo leaves the shared folder alone.
         public static func demo(
-            now: Date = .now, longConversations: Bool = false, share: ShareContainer? = nil
+            now: Date = .now, longConversations: Bool = false, share: ShareContainer? = nil, firstRun: Bool = false
         ) -> AppModel {
             let model = AppModel(
                 tokenStore: KeychainTokenStore(), http: URLSession.shared,
@@ -33,8 +33,12 @@
                 } else {
                     model.showWorkDemo(now: now, longConversations: longConversations)
                 }
+                model.publishShareTargets()
             }
             model.showWorkDemo(now: now, longConversations: longConversations)
+            // Settings › Gateway: the plugin missing and Hermes 0.23.7 out, with fake installs.
+            model.checkup.showDemo()
+            model.gatewayDetails = GatewayDetails(version: "0.23.6", isHealthy: true, account: "Sam")
             model.usage = .demo(
                 agents: { [weak model] in model?.contacts.filter { $0.kind == .agent } ?? [] }, now: now)
             model.planLimits = PlanLimitOverview(
@@ -43,14 +47,45 @@
                 let anthropic = Demo.models(now: now)[0]
                 return .init(provider: anthropic, model: "claude-sonnet-5-5")
             }
+            model.modelSetup.showDemo(now: now)
+            // Settings › Gateway's Hermes Cloud: Studio running, Night Shift asleep.
+            model.cloudMachines.showDemo()
             model.gatewaySearch.fetch = { profile, query in
                 // sleep-ok: a gateway takes a moment, so "Searching older messages" shows.
                 try await Task.sleep(for: .milliseconds(900))
                 return DemoSearch.results(profile: profile, query: query)
             }
-            model.media.demoMakers = DemoMedia.makers
+            model.messaging = .demo(defaults: model.defaults)
+            model.media.demoMakers = DemoMedia.makers.merging(DemoSending.makers) { $1 }
+            model.media.isDemo = true
+            model.trackedLinks.isDemo = true
+            model.rankDemoShareTargets(now: now)
+            model.publishShareTargets()
             model.lookForSharedItems()
+            if firstRun {
+                // `--demo-first-run`: the Welcome screen, as on a device nobody has signed in on. Signing
+                // in, however it's started, enters the demo.
+                model.demoEnter = { [weak model] in
+                    model?.gateways = [work, home]
+                    model?.activate(work)
+                    // As after a real first sign-in.
+                    model?.startAfterSignIn(work, firstTime: true)
+                }
+                model.showDemoFirstRun()
+            }
             return model
+        }
+
+        /// Signed out with no gateways, as before the first sign-in.
+        func showDemoFirstRun() {
+            session = .signedOut
+            gateways = []
+            gatewaysWithNews = []
+            gatewayList.activeAddress = nil
+            gatewayInput = ""
+            contacts = []
+            threads = [:]
+            rooms = [:]
         }
 
         /// The demo's main gateway: the made-up team, its room, routines and a hidden Bot.
@@ -71,16 +106,57 @@
                 apps: Dictionary(
                     uniqueKeysWithValues: demo.agents.map { ($0.id, MCPServerList.demo(gateway: Demo.gateway)) }))
             runningRoutines.showDemo([])
+            // Scout reads your iPhone's calendar, and its chat shows the answer.
+            showDemoPhone()
+            // Atlas and Ops have results in the Inbox, one unread; Home's Bots have none yet.
+            showDemoInbox(now: now)
+            // Notification levels: Atlas muted for an hour, Tutor only when it needs you, Ledger off.
+            push.showAlerts(
+                [
+                    "atlas": ChatAlerts(muted: true, until: now.addingTimeInterval(3600)),
+                    "tutor": ChatAlerts(level: .needsYou), "ledger": ChatAlerts(level: .nothing),
+                ], onGateway: push.alertsOnGateway)
+            // Every demo Bot has a computer that's on (`BotScreen.demo`).
+            for thread in threads.values {
+                thread.computerReady = true
+                // A voice note you send plays back from here.
+                thread.demoFileSent = { [weak media] path, data in media?.demoFiles[path] = data }
+            }
+            // Scout, which has nothing waiting, is snoozed until tomorrow morning, so the Snoozed list
+            // shows (a Bot that needs you comes straight back), and Ledger has just come back from
+            // one, so it's at the top of Back office.
+            snoozes.showDemo(
+                until: ["scout": ChatSnoozes.end(of: .tomorrow, from: now)],
+                returned: ["ledger": now.addingTimeInterval(-30)])
+            // Tutor is paused since this morning, holding its daily lesson (`DemoRoutines`).
+            showDemoPause("tutor", held: ["lesson"], since: now.addingTimeInterval(-5 * 3600))
             // One Bot hidden, so Settings › General has one to show again.
             hiddenBots = [demo.courier]
             addDemoBot(demo.courier)
             media.demoFiles = [Demo.chartPath: Demo.chart()].compactMapValues { $0 }
                 .merging(DemoWidget.files) { $1 }
                 .merging(DemoDocuments.files) { $1 }
+                .merging(DemoPictures.files) { $1 }
             threads["ops"]?.demoWidgetAnswered = { [weak media] prompt in
                 guard prompt.hasPrefix("Clear") else { return }
                 media?.demoFiles[DemoWidget.diskPath] = DemoWidget.diskAfterCleanup
             }
+            addDemoPins()
+            addDemoEarlierChat(now: now)
+        }
+    }
+
+    extension AppModel {
+        /// The share sheet's order in the demo (with `--demo-share`): Tutor and Ledger, messaged most
+        /// lately, come before the pinned Bots.
+        func rankDemoShareTargets(now: Date) {
+            var ranking = ShareRanking()
+            // Oldest first, as they'd have been sent.
+            for (id, days) in [("forge", 6.0), ("ledger", 4), ("tutor", 3), ("tutor", 2), ("ledger", 1), ("tutor", 1)] {
+                ranking.record(id, at: now.addingTimeInterval(-days * 24 * 3600))
+            }
+            defaults.set(
+                try? JSONEncoder().encode(ranking), forKey: Self.rankingKey + ShareTargets.key(for: Demo.gateway))
         }
     }
 
@@ -88,6 +164,7 @@
         /// A turn from a pretend gateway: thinking, three tool calls (one fails, as a command that exits
         /// non-zero does), then a reply as it streams.
         func playDemoReply() {
+            if playDemoAskHermesReply() { return }
             let chunks = [
                 "I read the notes and ran the checks. ", "Everything you asked about still holds, ",
                 "and nothing else needs your attention.\n\n", "- The tests pass on a second run.\n",
@@ -154,11 +231,23 @@
                 (0.1, "thinking.delta", ["text": "٩(๑❛ᴗ❛๑)۶ formulating..."]),
             ]
             // The first words wait a moment, so the last mood shows.
+            // The Bot reacts to a message you just sent, as `react_to_message` does. The demo's rows
+            // have no IDs, so a message without one isn't certain to be the Bot's target
+            // (`receiveReaction`); the sent message gets its row first, as a reload would give it.
+            // A goal's next step has no message to react to.
+            if let sent = state.items.last, case .user = sent.content {
+                let row = 900_000 + state.items.count
+                state.setReactions(sent.reactions, rowID: row, on: sent.id)
+                let reaction: JSONValue = [
+                    "row_id": .number(Double(row)), "role": "user", "reactions": [["emoji": "👀", "author": "agent"]],
+                ]
+                script.insert((0.2, "message.reaction", reaction), at: 1)
+            }
             script += chunks.enumerated().map { ($0 == 0 ? 1.2 : 0.35, "message.delta", ["text": .string($1)]) }
             script.append((0.3, "message.complete", [:]))
             Task {
                 for step in script {
-                    try? await Task.sleep(for: .seconds(step.pause))
+                    try? await Task.sleep(for: .seconds(step.pause * demoReplyPace))
                     apply(GatewayEvent(type: step.type, sessionID: "sample", seq: nil, payload: step.payload))
                 }
             }
@@ -166,8 +255,11 @@
     }
 
     @MainActor
-    private struct Demo {
+    struct Demo {
         static let gateway = try! GatewayAddress(parsing: "https://hermes.example.com")
+        /// The Bots that browse with your real profile, two on each gateway, so the Plugins sheet
+        /// names them. Errands' computer ask and the others' states don't depend on a browser.
+        static let browsingProfiles: Set<String> = ["atlas", "forge", "errands", "travel"]
 
         let now: Date
         let longConversations: Bool
@@ -198,7 +290,22 @@
                     "ledger", "Ledger", preview: "October invoices are drafted for review", minutesAgo: 26 * 60,
                     about: "Keeps the books: invoices, receipts and the monthly close.",
                     section: Self.backOffice),
+                // Snoozed (`showWorkDemo`), with nothing waiting that would bring it back.
+                agent(
+                    "scout", "Scout", preview: "Three new leads for next week", minutesAgo: 3 * 1440,
+                    about: "Finds leads: new companies to talk to, each week."),
+                finch,
             ]
+        }
+
+        /// Just made from New Bot's "Just chat", so its empty chat offers things to try. Its ID
+        /// draws the Finch character, as the uploaded picture would on a gateway.
+        var finch: Contact {
+            Contact(
+                id: "finch", name: "Finch", chatID: "demo-finch",
+                details: AgentDetails(
+                    profile: "finch", description: "Here to talk things through.", model: "claude-sonnet-5-5",
+                    provider: "anthropic", skillCount: 12))
         }
 
         var courier: Contact {
@@ -231,6 +338,7 @@
                     "atlas",
                     state: ThreadState(
                         history: dated(olderHistory, from: ago(4 * 1440), to: ago(2 * 1440))
+                            + dated(DemoRichReplies.turn, from: ago(1440 + 60), to: ago(1440 + 52))
                             + dated(Array(atlasChat.prefix(5)), from: ago(1440 + 20), to: ago(1440 + 14))
                             + dated(Array(atlasChat.dropFirst(5)), from: ago(16), to: ago(14)),
                         running: false)),
@@ -238,14 +346,13 @@
                     "forge",
                     state: ThreadState(
                         history: DemoChats.history(DemoChats.forge, endingAt: ago(2 * 1440))
+                            // A log you pasted went as a file (`PastedText`).
+                            + dated(DemoSending.pasteTurn, from: ago(1440 + 120), to: ago(1440 + 118))
+                            // Yesterday's screenshots, for the picture viewer (`DemoPictures`).
+                            + dated(DemoPictures.turn, from: ago(1440 + 40), to: ago(1440 + 30))
                             + dated(forgeChat, from: ago(6), to: ago(2)),
                         running: false)),
             ]
-            threads["forge"]?.receive(
-                ApprovalPrompt(
-                    id: "demo-approval", sessionID: "sample",
-                    command: "psql \"$STAGING_DATABASE_URL\" -f migrations/0042_search_index.sql",
-                    description: "Runs a database migration on staging", choices: [.once, .session, .always]))
             // Forge left a command watching its pull request's checks, so the bar above the message
             // box shows a background command and its output.
             threads["forge"]?.runningProcesses = [
@@ -262,6 +369,8 @@
                         *  e2e (webkit)    pending
                         """)
             ]
+            // Forge and its helper work on two branches, so "2 branches" shows above the message box.
+            threads["forge"]?.branches = DemoBranches.forge
             threads["atlas"]?.sideQuestions = [
                 SideQuestion(
                     id: "demo-btw", question: "How many pages does docs search hold today?",
@@ -271,21 +380,35 @@
             // The list shows a mix, not only Bots that need you: Atlas's last reply is unread
             // and Ops is in the middle of one.
             threads["atlas"]?.unreadCount = 1
+            // History keeps what a search was for, not what it found.
+            threads["atlas"]?.state.changeSteps { DemoRichReplies.addSources(to: &$0) }
+            // Nor how long a reply took: these show how many steps and how long.
+            for (id, totals) in [("atlas", [38.0, 71]), ("forge", [46.0, 132])] {
+                if let thread = threads[id] { DemoReplyTimes.add(totals, to: &thread.state) }
+            }
             threads["ops"] = ChatThread.sample(
                 "ops",
                 state: ThreadState(
                     history: DemoChats.history(DemoChats.ops, endingAt: ago(20 * 60))
                         + dated(opsChat, from: ago(6 * 60 + 4), to: ago(6 * 60))
+                        + dated(DemoTappableText.turn, from: ago(4 * 60 + 2), to: ago(4 * 60))
                         + dated(DemoWidget.diskTurn, from: ago(3 * 60 + 2), to: ago(3 * 60))
                         + dated(DemoMedia.voiceMemoTurn, from: ago(5), to: ago(4)), running: false))
             threads["ops"]?.state.addBackgroundResult(
                 task: "Check last night's backups on all three servers",
                 result: "All three backups finished between 02:10 and 02:40 and **restore-tested** clean.")
             threads["ops"]?.state.sendLocally(Self.opsTask)
+            // Its reply has been running a while, so the working line says how long.
+            threads["ops"]?.state.showReplyBegan(now.addingTimeInterval(-84))
+            // Two of its replies are unread too, so Mark All as Read and the unread pill have more
+            // than one chat to act on.
+            threads["ops"]?.unreadCount = 2
             threads["ops"]?.apply(
                 GatewayEvent(
                     type: "tool.start", sessionID: "sample", seq: nil,
                     payload: ["tool_id": "demo-du", "name": "terminal", "context": "ssh db-1 du -sh /var/* | sort -h"]))
+            // Two helpers work on parts of it, with Stop and Steer, and a third has finished.
+            DemoHelpers.show(in: threads["ops"], now: now)
             // Two messages wait for Ops to finish, so the queue above the message box shows. The
             // second has a file, which a running reply can't take.
             let retention = Attachment(
@@ -335,14 +458,40 @@
                 ("tutor", Self.tutorReply, 18.0 * 60),
             ] {
                 let message = HistoryMessage(role: "assistant", text: text)
-                let before = earlier[id].map { DemoChats.history($0, endingAt: ago(minutesAgo + 5)) } ?? []
+                // A reply in each quotes an earlier message, to tap through to it.
+                let before =
+                    earlier[id].map {
+                        DemoFinding.quoting(
+                            DemoChats.history($0, endingAt: ago(minutesAgo + 5)), author: id.capitalized)
+                    } ?? []
+                // Tutor heard a voice note you sent, and its transcript shows under it.
+                let voiceNote =
+                    id == "tutor"
+                    ? dated(DemoSending.voiceNoteTurn, from: ago(minutesAgo + 4), to: ago(minutesAgo + 2)) : []
                 threads[id] = ChatThread.sample(
                     id,
                     state: ThreadState(
-                        history: before + dated([message], from: ago(minutesAgo), to: ago(minutesAgo)),
+                        history: before + voiceNote + dated([message], from: ago(minutesAgo), to: ago(minutesAgo)),
                         running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
+            // Scribe's model takes three thinking levels, with a saved level it doesn't take:
+            // Thinking shows High, the level Hermes sends instead of Extra high. Set here, since
+            // its chat is made just above.
+            threads["scribe"]?.model = ChatModel(name: "x-ai/grok-5", provider: "openrouter", reasoning: .xhigh)
+            threads["scribe"]?.modelProviders = Demo.models(now: now)
+            // The outbox: Atlas has a message the gateway turned down, with Retry, Edit and Delete,
+            // and Tutor's chat is reconnecting with one waiting to send. Tutor comes back a few
+            // seconds after you open it or write to it, and what waits goes, in order.
+            threads["atlas"]?.queue.append(
+                QueuedMessage(
+                    id: "demo-not-sent", text: "Can you add the search numbers to Monday's update?",
+                    outbox: .failed, failure: "Too many messages are waiting. Try again in a moment."))
+            threads["tutor"]?.queue.append(
+                QueuedMessage(
+                    id: "demo-waiting", text: "Can you give me five practice questions on what we covered?",
+                    outbox: .waiting))
+            threads["tutor"]?.showDemoReconnecting()
             threads["scribe"]?.receive(
                 ClarifyPrompt(
                     id: "demo-question", sessionID: "sample",
@@ -371,7 +520,13 @@
             if let ledger = threads["ledger"] {
                 ledger.markUnread(from: ledger.state.items.first { $0.isReply })
             }
+            threads["finch"] = ChatThread.sample("finch", state: ThreadState(history: [], running: false))
+            // Scout's last reply was stopped, and two messages wait, held, behind it.
+            // An hour before, Scout found time for calls in your iPhone's calendar (Phone access).
+            DemoHeldQueue.show(
+                in: &threads, stoppedAt: ago(3 * 1440), after: DemoPhoneChat.history(endingAt: ago(3 * 1440 + 60)))
             for thread in threads.values { thread.playsDemoReplies = true }
+            DemoApprovals.show(in: threads)
             return threads
         }
 
@@ -458,7 +613,8 @@
                     ]),
                 ModelProvider(
                     slug: "openrouter", name: "OpenRouter", models: ["x-ai/grok-5", "deepseek/deepseek-v4"],
-                    withoutReasoning: ["deepseek/deepseek-v4"]),
+                    withoutReasoning: ["deepseek/deepseek-v4"],
+                    declaredLevels: ["x-ai/grok-5": [.low, .medium, .high]]),
             ]
         }
 
@@ -626,9 +782,13 @@
                 HistoryMessage(
                     role: "user",
                     text: "Compare the three vector databases we shortlisted for docs search and pick one."),
-                HistoryMessage(role: "tool", name: "web_search", context: "pgvector vs Qdrant vs Turbopuffer pricing"),
+                HistoryMessage(
+                    role: "tool", name: "web_search", context: "pgvector vs Qdrant vs Turbopuffer pricing",
+                    toolCallId: DemoRichReplies.pricingSearch),
                 HistoryMessage(role: "tool", name: "read_file", context: "docs/search/requirements.md"),
-                HistoryMessage(role: "tool", name: "web_search", context: "Turbopuffer namespace limits"),
+                HistoryMessage(
+                    role: "tool", name: "web_search", context: "Turbopuffer namespace limits",
+                    toolCallId: DemoRichReplies.limitsSearch),
                 HistoryMessage(role: "tool", name: "delegate_task", context: "3 helpers"),
                 // Helpers' results, as Hermes stores them: one notice for the batch, one block a task.
                 HistoryMessage(
@@ -747,6 +907,8 @@
                     displayKind: "internal_notification"),
                 HistoryMessage(role: "tool", name: "read_file", context: "docs/search/turbopuffer-trial.md"),
                 HistoryMessage(role: "tool", name: "write_file", context: "jobs/index-docs.ts"),
+                // A helper writes the fallback's test in a worktree of its own (`DemoBranches`).
+                HistoryMessage(role: "tool", name: "delegate_task", context: "1 helper"),
                 HistoryMessage(role: "tool", name: "write_file", context: "search/fallback.test.ts"),
                 HistoryMessage(role: "tool", name: "terminal", context: "npm test -- search"),
                 HistoryMessage(
@@ -754,7 +916,16 @@
                     text: """
                         Started: the nightly job is in `jobs/index-docs.ts`, and the fallback has a test. The \
                         search index migration needs a database migration on staging, which I've asked for.
+
+                        The fallback went in with \(DemoTrackedLinks.pullRequest), and ranking exact titles first \
+                        is \(DemoTrackedLinks.issue).
                         """),
+                // A card a plugin posted, as Hermes stores it: the line is for the model, the words for people.
+                HistoryMessage(
+                    role: "user", text: "[pr-watch posted a card 3f9a2c41d07be85e]", displayKind: "plugin_card",
+                    displayText:
+                        "Pull request #214 is open: lint, unit tests and typecheck passed. Two browser tests are still running."
+                ),
                 HistoryMessage(
                     role: "user",
                     text: "Add the search index migration and run it on staging.\n\n@file:\(DemoDocuments.specPath)"),
@@ -773,21 +944,32 @@
 
         var roomContact: Contact {
             var contact = Contact(room: roomSummary)
-            contact.preview = "Scribe: Here's the teaser for the post"
+            contact.preview = "Forge: The migration ran on staging, so search is ready for Thursday."
             contact.lastActive = ago(30)
             return contact
         }
 
         var room: RoomThread {
             var seq = 0
-            func event(_ kind: String, from actor: JSONValue, _ text: String, minutesAgo: Double) -> JSONValue {
+            func event(
+                _ kind: String, from actor: JSONValue, _ text: String, minutesAgo: Double, id: String? = nil,
+                extra: [String: JSONValue] = [:]
+            ) -> JSONValue {
                 seq += 1
+                var payload: [String: JSONValue] = ["text": .string(text), "thread_id": "main"]
+                payload.merge(extra) { _, new in new }
+                if case .string(let author) = actor["id"], kind == "message.member" {
+                    payload["member_id"] = .string(author)
+                }
                 return [
-                    "room_id": "launch", "seq": .number(Double(seq)), "event_id": .string("demo-\(seq)"),
-                    "kind": .string(kind), "actor": actor, "authority_epoch": 1,
-                    "payload": ["text": .string(text), "thread_id": "main"],
+                    "room_id": "launch", "seq": .number(Double(seq)), "event_id": .string(id ?? "demo-\(seq)"),
+                    "kind": .string(kind), "actor": actor, "authority_epoch": 1, "payload": .object(payload),
                     "created_at": .number(ago(minutesAgo).timeIntervalSince1970),
                 ]
+            }
+            /// A reply to `question`, in its first round unless said.
+            func answering(_ question: String, round: Int = 0) -> [String: JSONValue] {
+                ["discussion_event_id": .string(question), "round_index": .number(Double(round))]
             }
             let you: JSONValue = ["kind": "user", "id": "you"]
             func member(_ id: String) -> JSONValue { ["kind": "member", "id": .string(id)] }
@@ -796,7 +978,21 @@
                     message.role == "user" ? "message.user" : "message.member",
                     from: message.role == "user" ? you : member("atlas"), message.text ?? "", minutesAgo: 60)
             }
-            events.append(event("message.user", from: you, "Launch is Thursday. What's left?", minutesAgo: 42))
+            // Scribe joined once the post was being written; the room says so.
+            seq += 1
+            events.append([
+                "room_id": "launch", "seq": .number(Double(seq)), "event_id": "demo-scribe-joined",
+                "kind": "room.members_changed", "actor": ["kind": "system", "id": "room-control"],
+                "payload": [
+                    "previous_members": .array(["forge", "atlas"].map(RoomMember.seat)),
+                    "members": .array(["forge", "atlas", "scribe"].map(RoomMember.seat)), "expected_revision": 1,
+                ],
+                "created_at": .number(ago(50).timeIntervalSince1970),
+            ])
+            events.append(
+                event(
+                    "message.user", from: you, "Launch is Thursday. What's left?", minutesAgo: 42,
+                    id: "demo-question"))
             // Forge leads: it read the question first and gave it to itself and Atlas.
             seq += 1
             events.append([
@@ -811,24 +1007,43 @@
             events += [
                 event(
                     "message.member", from: member("forge"),
-                    "Search on Turbopuffer ships behind a flag tomorrow. Staging is waiting on one migration.",
-                    minutesAgo: 40),
-                event("message.member", from: member("atlas"), DemoWidget.pricingReply, minutesAgo: 38),
-                event("message.user", from: you, "@scribe how's the post?", minutesAgo: 33),
+                    """
+                    Search on Turbopuffer ships behind a flag tomorrow. Staging is waiting on one migration; \
+                    the [launch checklist](https://docs.example.com/launch/checklist) has the rest.
+                    """,
+                    minutesAgo: 40, extra: answering("demo-question")),
+                event(
+                    "message.member", from: member("atlas"), DemoWidget.pricingReply, minutesAgo: 38,
+                    extra: answering("demo-question")),
+                // Sent with a picture and a checklist, which open from the room.
+                event(
+                    "message.user", from: you, "@scribe how's the post? Here's the hero image and the checklist.",
+                    minutesAgo: 33, id: "demo-post",
+                    extra: ["attachments": .array(DemoRoomFiles.sent.map(\.manifest))]),
                 event(
                     "message.member", from: member("scribe"),
                     """
                     The post is ready for a final read. I kept it under 600 words and led with the search demo.
                     MEDIA:\(DemoDocuments.launchPostPath)
                     """,
-                    minutesAgo: 31),
-                event("message.member", from: member("scribe"), DemoMedia.clipReply, minutesAgo: 30),
+                    minutesAgo: 31, extra: answering("demo-post")),
+                event(
+                    "message.member", from: member("scribe"), DemoMedia.clipReply, minutesAgo: 30,
+                    extra: answering("demo-post")),
+                // Forge's answer to the first question came after the talk moved on, so it quotes it.
+                event(
+                    "message.member", from: member("forge"),
+                    "The migration ran on staging, so search is ready for Thursday.", minutesAgo: 29,
+                    extra: answering("demo-question")),
             ]
-            return RoomThread.sample(
+            let room = RoomThread.sample(
                 roomSummary, events: events,
                 settings: RoomSettings(
                     purpose: "Ship the Thursday launch", notes: "Staging first. Pricing stays as it is.",
-                    routing: .lead, leadID: "forge"))
+                    routing: .lead, leadID: "forge"),
+                approvals: [DemoApprovals.roomApproval])
+            room.downloaded = DemoRoomFiles.data
+            return room
         }
 
         private var roomSummary: RoomSummary {
@@ -837,7 +1052,7 @@
             }
             return RoomSummary([
                 "room_id": "launch", "name": "Launch crew", "members": .array(members),
-                "updated_at": .number(ago(30).timeIntervalSince1970), "latest_seq": 6,
+                "updated_at": .number(ago(29).timeIntervalSince1970), "latest_seq": 6,
             ])!
         }
     }

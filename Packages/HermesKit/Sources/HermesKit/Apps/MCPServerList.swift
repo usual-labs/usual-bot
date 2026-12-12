@@ -31,10 +31,15 @@ public final class MCPServerList {
 
     /// The Hermes profile the servers belong to.
     public let profile: String
-    public private(set) var servers: [MCPServer] = []
+    public internal(set) var servers: [MCPServer] = []
     public private(set) var phase: Phase = .loading
     public internal(set) var catalog: [MCPCatalogEntry] = []
     public internal(set) var catalogPhase: Phase = .loading
+    /// Hermes 1.0 dropped its catalog: the list comes back empty and installing answers 410.
+    /// Adding is then by address or program only.
+    public internal(set) var catalogRemoved = false
+    /// Whether the gateway takes per-tool switches (Hermes 1.0 on); nil until checked.
+    public internal(set) var canSwitchTools: Bool?
     public internal(set) var checks: [MCPServer.ID: Check] = [:]
     public internal(set) var signIns: [MCPServer.ID: SignIn] = [:]
     /// Something changed that running chats don't have yet.
@@ -155,6 +160,10 @@ public final class MCPServerList {
 
     /// Connects to a server on the gateway, lists its tools and disconnects.
     public func test(_ server: MCPServer) async {
+        guard server.isReachableByName else {
+            checks[server.id] = .failed(String(localized: "Hermes can't test an app with “/” in its name from here."))
+            return
+        }
         guard let auth = auth() else { return }
         checks[server.id] = .running
         struct Result: Decodable, Sendable {
@@ -186,6 +195,8 @@ public final class MCPServerList {
         struct Listing: Decodable, Sendable { let entries: [MCPCatalogEntry] }
         do {
             catalog = try await auth.json(Listing.self, path: path("/api/mcp/catalog")).entries
+            // 1.0 keeps the route for old clients and always answers an empty list.
+            catalogRemoved = catalog.isEmpty
             catalogPhase = .ready
         } catch {
             if catalogPhase != .ready { catalogPhase = .failed(AppModel.describe(error)) }
@@ -221,6 +232,10 @@ public final class MCPServerList {
             }
             await loadCatalog()
             return true
+        } catch GatewayError.http(status: 410, _) {
+            catalogRemoved = true
+            problem = String(localized: "Hermes no longer has a catalog. Add “\(entry.name)” under Custom.")
+            return false
         } catch {
             problem = String(
                 localized: "Couldn't add “\(entry.name)”: \(Self.describe(error, removing: Array(env.values)))")

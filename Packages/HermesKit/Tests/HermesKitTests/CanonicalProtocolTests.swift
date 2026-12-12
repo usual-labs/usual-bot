@@ -300,7 +300,7 @@ struct CanonicalProtocolTests {
     @Test func refusalsAreInWords() {
         #expect(
             CanonicalRefusal(code: 4001, reason: "queue_full", message: "queue_full", detail: nil).gatewayError
-                == .rpc(code: 4001, message: "Too many messages are waiting. Let the agent catch up first."))
+                == .rpc(code: 4001, message: "Too many messages are waiting. Try again in a moment."))
         #expect(
             CanonicalRefusal(
                 code: 4001, reason: "unsupported_command", message: "unsupported_command", detail: "Try /help"

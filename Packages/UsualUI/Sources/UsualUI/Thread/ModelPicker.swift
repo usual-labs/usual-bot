@@ -93,7 +93,7 @@ enum ModelChoices {
     }
 }
 
-private struct ModelList: View {
+struct ModelList: View {
     let thread: ChatThread
     let agentName: String
     let agentDefault: AgentDetails?

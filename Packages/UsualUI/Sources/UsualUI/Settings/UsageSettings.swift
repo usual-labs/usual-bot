@@ -199,22 +199,30 @@ extension View {
     }
 }
 
-/// Totals, the chart and where the tokens went, for every Bot or one.
+/// Totals, the chart and where the tokens went, for every Bot or one. Where the tokens went is
+/// the Advanced view's.
 private struct ReportSections: View {
     let report: UsageReport
     let period: UsageOverview.Period
     let today: Date
     let isRefreshing: Bool
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     var body: some View {
         Section {
             UsageTotals(report: report).refreshMark(isRefreshing)
             UsageChart(report: report, period: period, today: today)
         } footer: {
-            Text(
-                "Hermes files a conversation's tokens under the day it began, and leaves out one that began before this period."
-            )
+            if advanced {
+                Text(
+                    "Hermes files a conversation's tokens under the day it began, and leaves out one that began before this period."
+                )
+            }
         }
+        if advanced { breakdown }
+    }
+
+    private var breakdown: some View {
         Section {
             UsageBreakdown(report: report)
         } header: {
@@ -264,6 +272,7 @@ private struct BotUsageSections: View {
 private struct BotUsageRow: View {
     let bot: UsageOverview.BotUsage
     let total: Int
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     var body: some View {
         let share = UsageFormat.share(bot.report.totalTokens, of: total)
@@ -274,7 +283,9 @@ private struct BotUsageRow: View {
                     Text(bot.contact.name).foregroundStyle(Theme.ink).lineLimit(1)
                     Spacer(minLength: 8)
                     Group {
-                        if let cost = bot.report.cost {
+                        if let cost = bot.report.cost, !advanced {
+                            Text(UsageFormat.cost(cost.amount))
+                        } else if let cost = bot.report.cost {
                             Text("\(UsageFormat.tokens(bot.report.totalTokens)) · \(UsageFormat.cost(cost.amount))")
                         } else {
                             Text(UsageFormat.tokens(bot.report.totalTokens))

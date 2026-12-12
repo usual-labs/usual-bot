@@ -14,6 +14,8 @@
 		5B0B0000000000000000B003 /* UsualBotShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5B0B0000000000000000B001 /* UsualBotShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5B0B0000000000000000B101 /* HermesKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5B0B0000000000000000B201 /* HermesKit */; };
 		5B0B0000000000000000B102 /* UsualUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5B0B0000000000000000B202 /* UsualUI */; };
+		5B0B0000000000000000C003 /* UsualBotWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5B0B0000000000000000C001 /* UsualBotWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5B0B0000000000000000C101 /* HermesKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5B0B0000000000000000C201 /* HermesKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -31,6 +33,13 @@
 			remoteGlobalIDString = 5B0B0000000000000000B010;
 			remoteInfo = UsualBotShare;
 		};
+		5B0B0000000000000000C005 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5B0B00000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5B0B0000000000000000C010;
+			remoteInfo = UsualBotWidgets;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -42,6 +51,7 @@
 			files = (
 				5B0B0000000000000000A003 /* UsualBotNotifications.appex in Embed Foundation Extensions */,
 				5B0B0000000000000000B003 /* UsualBotShare.appex in Embed Foundation Extensions */,
+				5B0B0000000000000000C003 /* UsualBotWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -60,12 +70,16 @@
 		5B0B0000000000000000A030 /* NotificationService.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = NotificationService.xcconfig; sourceTree = "<group>"; };
 		5B0B0000000000000000B001 /* UsualBotShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = UsualBotShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5B0B0000000000000000B030 /* ShareExtension.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ShareExtension.xcconfig; sourceTree = "<group>"; };
+		5B0B0000000000000000C001 /* UsualBotWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = UsualBotWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5B0B0000000000000000C030 /* Widgets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Widgets.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5B0B00000000000000000401 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
 		5B0B0000000000000000A002 /* NotificationService */ = {isa = PBXFileSystemSynchronizedRootGroup; path = NotificationService; sourceTree = "<group>"; };
 		5B0B0000000000000000B002 /* ShareExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ShareExtension; sourceTree = "<group>"; };
+		5B0B0000000000000000C002 /* Widgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Widgets; sourceTree = "<group>"; };
+		5B0B0000000000000000C004 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,6 +109,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5B0B0000000000000000C012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5B0B0000000000000000C101 /* HermesKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -104,6 +126,8 @@
 				5B0B00000000000000000401 /* App */,
 				5B0B0000000000000000A002 /* NotificationService */,
 				5B0B0000000000000000B002 /* ShareExtension */,
+				5B0B0000000000000000C002 /* Widgets */,
+				5B0B0000000000000000C004 /* Shared */,
 				5B0B00000000000000000603 /* Config */,
 				5B0B00000000000000000602 /* Products */,
 			);
@@ -115,6 +139,7 @@
 				5B0B00000000000000000301 /* UsualBot.app */,
 				5B0B0000000000000000A001 /* UsualBotNotifications.appex */,
 				5B0B0000000000000000B001 /* UsualBotShare.appex */,
+				5B0B0000000000000000C001 /* UsualBotWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -130,6 +155,7 @@
 				5B0B00000000000000000307 /* Info.plist */,
 				5B0B0000000000000000A030 /* NotificationService.xcconfig */,
 				5B0B0000000000000000B030 /* ShareExtension.xcconfig */,
+				5B0B0000000000000000C030 /* Widgets.xcconfig */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -151,9 +177,11 @@
 			dependencies = (
 				5B0B0000000000000000A006 /* PBXTargetDependency */,
 				5B0B0000000000000000B006 /* PBXTargetDependency */,
+				5B0B0000000000000000C006 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5B0B00000000000000000401 /* App */,
+				5B0B0000000000000000C004 /* Shared */,
 			);
 			name = UsualBot;
 			packageProductDependencies = (
@@ -209,6 +237,30 @@
 			productReference = 5B0B0000000000000000B001 /* UsualBotShare.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		5B0B0000000000000000C010 /* UsualBotWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5B0B0000000000000000C020 /* Build configuration list for PBXNativeTarget "UsualBotWidgets" */;
+			buildPhases = (
+				5B0B0000000000000000C011 /* Sources */,
+				5B0B0000000000000000C012 /* Frameworks */,
+				5B0B0000000000000000C013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5B0B0000000000000000C002 /* Widgets */,
+				5B0B0000000000000000C004 /* Shared */,
+			);
+			name = UsualBotWidgets;
+			packageProductDependencies = (
+				5B0B0000000000000000C201 /* HermesKit */,
+			);
+			productName = UsualBotWidgets;
+			productReference = 5B0B0000000000000000C001 /* UsualBotWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -226,6 +278,9 @@
 						CreatedOnToolsVersion = 26.0;
 					};
 					5B0B0000000000000000B010 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					5B0B0000000000000000C010 = {
 						CreatedOnToolsVersion = 26.0;
 					};
 				};
@@ -252,6 +307,7 @@
 				5B0B00000000000000000701 /* UsualBot */,
 				5B0B0000000000000000A010 /* UsualBotNotifications */,
 				5B0B0000000000000000B010 /* UsualBotShare */,
+				5B0B0000000000000000C010 /* UsualBotWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -272,6 +328,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		5B0B0000000000000000B013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5B0B0000000000000000C013 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -302,6 +365,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5B0B0000000000000000C011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -314,6 +384,11 @@
 			isa = PBXTargetDependency;
 			target = 5B0B0000000000000000B010 /* UsualBotShare */;
 			targetProxy = 5B0B0000000000000000B005 /* PBXContainerItemProxy */;
+		};
+		5B0B0000000000000000C006 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5B0B0000000000000000C010 /* UsualBotWidgets */;
+			targetProxy = 5B0B0000000000000000C005 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -372,6 +447,20 @@
 			};
 			name = Release;
 		};
+		5B0B0000000000000000C021 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5B0B0000000000000000C030 /* Widgets.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		5B0B0000000000000000C022 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5B0B0000000000000000C030 /* Widgets.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -407,6 +496,15 @@
 			buildConfigurations = (
 				5B0B0000000000000000B021 /* Debug */,
 				5B0B0000000000000000B022 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5B0B0000000000000000C020 /* Build configuration list for PBXNativeTarget "UsualBotWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5B0B0000000000000000C021 /* Debug */,
+				5B0B0000000000000000C022 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -453,6 +551,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5B0B00000000000000000502 /* XCLocalSwiftPackageReference "Packages/UsualUI" */;
 			productName = UsualUI;
+		};
+		5B0B0000000000000000C201 /* HermesKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5B0B00000000000000000501 /* XCLocalSwiftPackageReference "Packages/HermesKit" */;
+			productName = HermesKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

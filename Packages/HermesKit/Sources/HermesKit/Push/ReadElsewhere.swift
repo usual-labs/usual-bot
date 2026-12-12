@@ -17,6 +17,15 @@ extension PushRelay {
         public let gateway: String?
     }
 
+    /// A Bot asked this phone for something (Phone access): its requests wait on the gateway to be
+    /// claimed and answered (plugin 0.20.0 and later).
+    public struct PhoneWake: Equatable, Sendable {
+        /// The Bot's profile.
+        public let profile: String
+        /// Which of this device's gateways (`SavedGateway.id`).
+        public let gateway: String?
+    }
+
     /// A chat with something new, as a message or "needs you" notification that woke the app says
     /// (the relay's `wake`).
     public struct News: Equatable, Sendable {
@@ -41,6 +50,22 @@ extension PushRelay {
             let key = RelayKeychain.load()?.sealKey
         else { return nil }
         return promptSettled(sealed: sealed, key: key)
+    }
+
+    /// The Bot a silent push from the gateway says asked this phone for something. `nil` for any
+    /// other push. Silent, like a clear: the relay calls it `read`, and only the sealed kind says.
+    public nonisolated static func phoneWake(in userInfo: [AnyHashable: Any]) -> PhoneWake? {
+        guard userInfo["kind"] as? String == "read", let sealed = userInfo["s"] as? String,
+            let key = RelayKeychain.load()?.sealKey
+        else { return nil }
+        return phoneWake(sealed: sealed, key: key)
+    }
+
+    nonisolated static func phoneWake(sealed: String, key: Data) -> PhoneWake? {
+        guard let opened = open(sealed, key: key), opened.kind == "phone", let profile = opened.profile,
+            !profile.isEmpty
+        else { return nil }
+        return PhoneWake(profile: profile, gateway: opened.gateway)
     }
 
     nonisolated static func promptSettled(sealed: String, key: Data) -> PromptSettled? {
@@ -79,6 +104,7 @@ extension PushRelay {
         let chat: String?
         let gateway: String?
         let prompt: String?
+        let profile: String?
     }
 
     /// What `Integrations/usual-bot` seals: JSON under AES-GCM, as nonce, then ciphertext and tag.

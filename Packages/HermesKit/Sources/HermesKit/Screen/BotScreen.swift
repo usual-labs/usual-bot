@@ -65,7 +65,9 @@ public final class BotScreen {
     public enum Control: Equatable { case agent, you, someoneElse }
 
     public let profile: String
-    public private(set) var status: DisplayStatus?
+    public private(set) var status: DisplayStatus? {
+        didSet { noteHandoff() }
+    }
     public private(set) var lease: DisplayLease?
     public private(set) var connection = Connection.idle
     /// The screen as last drawn, and its size in pixels.
@@ -79,8 +81,27 @@ public final class BotScreen {
     public private(set) var isBusy = false
     /// This app's viewer, as the lease names it.
     private var viewerHash: String?
+    /// The screen as `display.thumbnail` last showed it, for where the live picture isn't open
+    /// (`BotScreen+Still.swift`).
+    public internal(set) var still: CGImage?
+    /// When `still` was taken.
+    public internal(set) var stillDate: Date?
+    /// Whether the gateway answers `display.thumbnail`; `nil` until asked. Hermes's still came after
+    /// the screen itself, and everything that shows one hides without it.
+    public internal(set) var offersStill: Bool? {
+        didSet { noteHandoff() }
+    }
+    /// Hears `offersHandoff` change, so the Bot's chat knows whether it can ask you to its computer.
+    @ObservationIgnored var handoffChanged: ((Bool) -> Void)?
+    @ObservationIgnored private var lastHandoff = false
+    /// The stills on screen now; one loop keeps them fresh for all (`BotScreen+Still.swift`).
+    @ObservationIgnored var stillViewers = 0 {
+        didSet { stillViewersChanged() }
+    }
+    @ObservationIgnored var stillLoop: Task<Void, Never>?
+    @ObservationIgnored var stillLoopID = 0
 
-    @ObservationIgnored private let channel: @MainActor () -> JSONRPCChannel?
+    @ObservationIgnored let channel: @MainActor () -> JSONRPCChannel?
     @ObservationIgnored private let gateway: @MainActor () -> GatewayAddress?
     @ObservationIgnored private let makeSocket: ScreenSocketFactory
     @ObservationIgnored private var viewerID: String?
@@ -134,8 +155,16 @@ public final class BotScreen {
                 try await channel.call("display.status", params: ["profile": .string(profile)]).decode(
                     DisplayStatus.self))
         } catch GatewayError.rpc(let code, _) where code == -32601 {
+            offersStill = false
             status = DisplayStatus(supported: false, installed: false, running: false)
         } catch {}
+    }
+
+    private func noteHandoff() {
+        let now = offersHandoff
+        guard now != lastHandoff else { return }
+        lastHandoff = now
+        handoffChanged?(now)
     }
 
     /// Turns the screen on (`display.start`), then shows it.
@@ -384,6 +413,9 @@ public final class BotScreen {
                 lease: DisplayLease(holder: .agent))
             screen.lease = screen.status?.lease
             screen.show(DemoDesktop.framebuffer())
+            screen.offersStill = true
+            screen.still = screen.frame
+            screen.stillDate = .now
             screen.connection = .live
             return screen
         }

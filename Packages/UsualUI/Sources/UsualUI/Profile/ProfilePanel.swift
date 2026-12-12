@@ -6,12 +6,13 @@ import SwiftUI
 #endif
 
 /// The agent's card beside the chat: who it is, this chat's model, thinking and context, a row for
-/// each of its pages (routines, skills, apps, vault, the machine it runs on) and its next routines.
+/// each of its pages (routines, skills, apps, vault, what it may do without asking, the machine it
+/// runs on) and its next routines.
 /// A trailing column on the Mac, where a row opens its page in place with a glass back button; on
 /// iPhone a list whose rows push each page, as in Settings.
 struct ProfilePanel: View {
     enum Tab: Hashable, CaseIterable {
-        case routines, skills, apps, vault, machine
+        case routines, skills, apps, vault, allowed, phone, machine
 
         var title: LocalizedStringKey {
             switch self {
@@ -19,6 +20,8 @@ struct ProfilePanel: View {
             case .skills: "Skills"
             case .apps: "Apps"
             case .vault: "Vault"
+            case .allowed: "Allowed"
+            case .phone: "Phone"
             case .machine: "Machine"
             }
         }
@@ -31,6 +34,12 @@ struct ProfilePanel: View {
     /// The apps it connects through the Nous Portal, shown on the Apps page.
     var connectors: ConnectorList? = nil
     let vault: VaultList
+    /// Its Always-allow rules.
+    let allowed: AlwaysAllowList
+    /// What it may use on this iPhone; its row shows only where there's a phone to answer with.
+    var phone: PhoneAccess? = nil
+    /// Ask Hermes, for the Phone page on a gateway without Hermes Mobile.
+    var askHermes: (String) -> Void = { _ in }
     let gateway: GatewayAddress
     let link: AppModel.Link
     let gatewayDetails: GatewayDetails?
@@ -41,11 +50,15 @@ struct ProfilePanel: View {
 
     /// The Mac panel's open page; none shows the Bot's overview.
     @State private var page: Tab?
+    /// A routine (or New Routine) open in the Mac panel in place of the Routines page.
+    @State private var routinePage: RoutineSheet?
     @State private var botEdit: BotEdit?
     @State private var isDropTarget = false
     @State private var showsWholeDescription = false
     @State private var showsBarTitle = false
     @Environment(\.botEditing) private var botEditing
+    /// Where the Machine page finds the Bot's computer.
+    @Environment(\.screens) private var screens
 
     /// The Mac panel's width until you drag it, and the narrowest it goes.
     static let width: CGFloat = 390
@@ -62,8 +75,12 @@ struct ProfilePanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) { backButton }
             .overlay(alignment: .topTrailing) { editMenu }
-            .onExitCommand(perform: page == nil ? nil : { page = nil })
-            .onChange(of: contact.id) { page = nil }
+            .onExitCommand(perform: page == nil ? nil : { goBack() })
+            .onChange(of: contact.id) {
+                page = nil
+                routinePage = nil
+            }
+            .onChange(of: page) { routinePage = nil }
             .botEditor($botEdit)
             .task(id: "\(contact.id) \(isOnline)") { await loadCounts() }
         #else
@@ -154,9 +171,14 @@ struct ProfilePanel: View {
                 ChatModelSection(thread: thread, agentName: contact.name, agentDefault: contact.details)
             }
         #endif
+        PauseSection(contact: contact)
+        ChatAlertsSection(contact: contact)
+        if let thread {
+            EarlierChatsSection(contact: contact, thread: thread)
+        }
         ProfileRows(
-            contact: contact, routines: routines, skills: skills, apps: apps, vault: vault,
-            open: { page = $0 }
+            contact: contact, routines: routines, skills: skills, apps: apps, vault: vault, allowed: allowed,
+            phone: phone, open: { page = $0 }
         ) { tab in
             page(tab)
                 #if os(iOS)
@@ -165,6 +187,7 @@ struct ProfilePanel: View {
                 #endif
         }
         NextRoutines(routines: routines) { page = .routines }
+        BackUpSection(contact: contact)
         #if os(iOS)
             removal
         #endif
@@ -176,14 +199,21 @@ struct ProfilePanel: View {
         async let routinesLoad: Void = routines.refresh()
         async let skillsLoad: Void = skills.refresh()
         async let appsLoad: Void = apps.refresh()
-        _ = await (routinesLoad, skillsLoad, appsLoad)
+        async let allowedLoad: Void = allowed.refresh()
+        _ = await (routinesLoad, skillsLoad, appsLoad, allowedLoad)
+        // For Back Up, which shows only once the gateway says it can.
+        await botEditing?.checkBackups()
         if isOnline { await vault.refresh() }
     }
 
     @ViewBuilder private func page(_ tab: Tab, top: AnyView? = nil) -> some View {
         switch tab {
         case .routines:
-            RoutinesView(list: routines, agentName: contact.name, top: top)
+            #if os(macOS)
+                RoutinesView(list: routines, agentName: contact.name, top: top, inPlace: $routinePage)
+            #else
+                RoutinesView(list: routines, agentName: contact.name, top: top)
+            #endif
         case .skills:
             SkillsView(list: skills, agentName: contact.name, top: top)
         case .apps:
@@ -193,11 +223,21 @@ struct ProfilePanel: View {
             // Per Bot, so nothing typed for one agent can carry over to the next.
             VaultView(list: vault, agentName: contact.name, isOnline: isOnline, top: top)
                 .id(vault.profile)
+        case .allowed:
+            AllowedView(list: allowed, thread: thread, agentName: contact.name, top: top)
+                .id(allowed.profile)
+        case .phone:
+            if let phone {
+                PhoneAccessPage(
+                    phone: phone, profile: contact.details?.profile ?? contact.id, agentName: contact.name,
+                    isOnline: isOnline, askHermes: askHermes, top: top)
+            }
         case .machine:
             MachineView(
                 details: contact.details, gateway: gateway, link: link, gatewayDetails: gatewayDetails,
                 skillsOn: skills.phase == .ready ? skills.skills.filter(\.enabled).count : nil,
-                load: loadGatewayDetails, top: top)
+                load: loadGatewayDetails, computer: screens.map { (contact: contact, screen: $0.screen(for: contact)) },
+                top: top)
         }
     }
 
@@ -210,19 +250,23 @@ struct ProfilePanel: View {
         /// Back to the overview from a page, level with the close button. Esc and ⌘[ do the same.
         @ViewBuilder private var backButton: some View {
             if page != nil {
-                Button {
-                    page = nil
-                } label: {
+                let title = routinePage != nil ? Text("Back to Routines") : Text("Back to \(contact.name)")
+                Button(action: goBack) {
                     SidePanelIcon(systemName: "chevron.left")
                 }
                 .buttonStyle(.clickable)
                 .keyboardShortcut("[", modifiers: .command)
-                .help("Back to \(contact.name)")
-                .accessibilityLabel(Text("Back to \(contact.name)"))
+                .help(title)
+                .accessibilityLabel(title)
                 .padding(.top, 9)
                 .padding(.leading, 8)
                 .ignoresSafeArea(.container, edges: .top)
             }
+        }
+
+        /// From a routine to the Routines page, and from a page to the Bot.
+        private func goBack() {
+            if routinePage != nil { routinePage = nil } else { page = nil }
         }
 
         /// A page's title and whose it is, at the top of its form, under the panel's round buttons.

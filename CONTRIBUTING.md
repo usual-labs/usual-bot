@@ -3,11 +3,12 @@
 Thanks for helping. Bugs, polish, accessibility, translations and Hermes protocol support are all
 welcome, and so are good bug reports.
 
-Usual Bot aims to stay small: a messenger for your Hermes agents, not a second Hermes app.
-Agent configuration, skill setup and gateway administration belong in the official app, so changes that add
-them here are unlikely to be merged. The exceptions are a Bot's routines and MCP servers, and
-making, renaming and deleting Bots. If you're unsure whether an idea fits, open a feature request
-first and we'll talk it through before you write code.
+Usual Bot aims to be easy to start: a messenger for your Hermes Bots that also gets Hermes
+working. It has screens for the setup most people need (connecting, models and keys, messaging
+apps, its plugin, updates, routines, MCP servers and Bots) and asks the main Bot to do the rest in
+its chat, so a change that adds a screen for another Hermes setting is unlikely to be merged. If
+you're unsure whether an idea fits, open a feature request first and we'll talk it through before
+you write code.
 
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -128,9 +129,15 @@ Debug builds read these environment variables:
 | `USUALBOT_DEMO=1` or the `--demo` launch argument | Shows made-up agents instead of signing in. Never connects; a message gets a scripted reply. |
 | `USUALBOT_DEMO_SHARE=1` or `--demo-share`, with the demo | Lets what you share from other apps go into the demo's chats. Without it the demo leaves the shared folder to your real sign-in. Needs a build with the App Group: the Simulator, or one signed for a team. |
 | `--demo-link-down` or `--demo-no-network`, with the demo | Shows the demo as a bad network would: the link down for a minute, with or without a network. The chat's name says so, the strip above the message box shows, and the iPhone chat list has its pill. Nothing else changes, as nothing connects. |
+| `--demo-tailnet`, with the demo | Opens Find your Hermes, as Add Gateway does, listing two made-up machines (mac-mini, home-server) on iPhone, or a made-up Hermes on this Mac. Connect says the demo doesn't connect; Cancel goes back. With `--demo-first-run`, choose I use Hermes to see them, and Connect enters the demo. |
+| `--demo-update`, with the demo | Below the chat list, offers a made-up Usual Bot 0.7.0. Update opens a made-up TestFlight page; Later hides it, and Settings › About still offers it. Asks nothing. |
+| `--demo-updated`, with the demo | Shows the one-time tip after an update ("Updated to 0.6.0."). Show Me opens TestFlight; the close button hides it. With `--demo-update` too, the newer build's banner wins until Later. Asks nothing. |
 | `--demo-long-chat` | Runs the demo with long, uneven chats (tool lines, lists, tables and code included) and a room to check scrolling, app switching and reflow. Never connects. |
+| `--demo-first-run` | Runs the demo signed out, on the Welcome screen. On the Mac a made-up "Hermes is on this Mac" card shows, and Get Hermes keeps looking. Any sign-in enters the demo. Never connects. |
+| `--demo-youre-in`, with the demo | Opens on "You're in", as after a gateway's first sign-in. It asks for Simple or Advanced only while neither is stored. |
 | `USUALBOT_DEMO_PLUGIN_UPDATE=1`, with the demo | The gateway has an older Usual Bot plugin: the Mac sidebar's Plugins button shows its yellow dot and the Plugins sheet offers Update. |
 | `USUALBOT_SHOW_QUICK_PANEL=1` | Opens the ⌥Space panel shortly after launch (Mac). |
+| `USUALBOT_OPEN_PLUGINS=1` | Opens the Plugins sheet shortly after sign-in (Mac, Debug builds). |
 | `USUALBOT_WINDOW_WIDTH=560` | Opens the main window at that width (Mac). |
 | `USUALBOT_OPEN_ROUTINE=health` | Opens that routine's sheet in the profile once routines load. `new` opens New Routine and `new/<template key>` a template's form; add `/edit`, `/run` (its latest run) or `/start` (Run Now). Use with `-showsProfile YES`. |
 | `USUALBOT_SCROLL_BENCH=<file>` | Scrolls the open chat up through its history and back down as a mouse wheel would, with events sent to the app itself, then writes how many frames the main thread missed to `<file>` (Mac). That's what the main thread did, not what the screen showed: AppKit scrolls from a thread of its own, so record the window to judge a scroll. Pair it with `--demo-long-chat` and `-selectedContact <id>`, which opens the chat it scrolls. |
@@ -141,7 +148,8 @@ Debug builds read these environment variables:
 | `USUALBOT_RECORD_FRAMES=1` | Appends every socket frame to `usualbot-frames.jsonl` in the app's temporary directory, with answers to masked prompts and vault secrets blanked. |
 
 Launch arguments set the stored UI choices for one run, which helps for screenshots:
-`-selectedContact forge -showsProfile YES -sidebarWidth 300`. Leave them off a bench: a launch
+`-selectedContact forge -showsProfile YES -sidebarWidth 300`, and `-advancedView YES` or `NO` for
+the Advanced or Simple view. Leave them off a bench: a launch
 argument outranks what the bench stores, so `-selectedContact` keeps every switch on one chat. Leave
 it off when you test switching chats too: clicking another chat leaves the launch argument's open.
 

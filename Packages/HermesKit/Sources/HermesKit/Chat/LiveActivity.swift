@@ -1,8 +1,9 @@
 import Foundation
 
 /// What a chat's agent is doing between its messages. None of it is cached: a chat reopened
-/// mid-turn gets the to-do list back from Hermes. A finished turn keeps its list and helpers as a
-/// transcript item (`TranscriptItem.Content.progress`).
+/// mid-turn gets the to-do list back from Hermes, and its running helpers from `subagent.list`.
+/// A finished turn keeps its list and helpers as a transcript item
+/// (`TranscriptItem.Content.progress`).
 public struct LiveActivity: Equatable, Sendable {
     /// One line of the agent's to-do list.
     public struct Todo: Identifiable, Equatable, Sendable, Codable {
@@ -25,20 +26,9 @@ public struct LiveActivity: Equatable, Sendable {
         }
     }
 
-    /// A subagent the turn handed part of the work to.
-    public struct Helper: Identifiable, Equatable, Sendable, Codable {
-        public enum Status: String, Sendable, Codable { case running, done, failed }
-
-        public let id: String
-        public var goal: String
-        public var status = Status.running
-        /// The tool it used last, and on what.
-        public var tool: String?
-        public var detail: String?
-    }
-
     public private(set) var todos: [Todo] = []
-    public private(set) var helpers: [Helper] = []
+    /// The turn's helpers (`LiveActivity+Helpers.swift`).
+    public internal(set) var helpers: [Helper] = []
     /// A provider wait in Hermes's words.
     private var wait: String?
     /// The face and verb Hermes picks at random for each model call, such as "(¬‿¬) pondering".
@@ -81,7 +71,7 @@ public struct LiveActivity: Equatable, Sendable {
             restoreTodos(payload)
         case "subagent.spawn_requested", "subagent.start", "subagent.thinking", "subagent.tool", "subagent.progress",
             "subagent.complete":
-            updateHelper(event.type, payload)
+            updateHelper(event.type, payload, at: .now)
         default:
             break
         }
@@ -94,12 +84,12 @@ public struct LiveActivity: Equatable, Sendable {
         reasoning = ""
     }
 
-    /// A helper Hermes sent to the background outlasts a turn that finished; one that was stopped
-    /// or failed takes its helpers with it.
-    mutating func endTurn(finished: Bool = false) {
+    /// A helper Hermes sent to the background outlasts a turn that finished or was stopped; one
+    /// that failed takes its helpers with it.
+    mutating func endTurn(keepsRunningHelpers: Bool = false) {
         var next = LiveActivity()
         next.todoRevision = todoRevision
-        if finished { next.helpers = helpers.filter { $0.status == .running } }
+        if keepsRunningHelpers { next.helpers = helpers.filter { $0.status == .running } }
         self = next
     }
 
@@ -114,30 +104,6 @@ public struct LiveActivity: Equatable, Sendable {
         guard revision >= todoRevision else { return }
         todoRevision = revision
         todos = rows.compactMap(Todo.init)
-    }
-
-    private mutating func updateHelper(_ type: String, _ payload: JSONValue) {
-        // Hermes may leave the ID out; then a helper is its place in the batch, as in its own app.
-        let goal = payload["goal"]?.stringValue?.nonBlank
-        let place = "\(payload["parent_id"]?.stringValue ?? "root"):\(payload["task_index"]?.intValue ?? 0)"
-        let id = payload["subagent_id"]?.stringValue?.nonBlank ?? "\(place):\(goal ?? "")"
-        var helper = helpers.first { $0.id == id } ?? Helper(id: id, goal: goal ?? String(localized: "Helper"))
-        if let goal { helper.goal = goal }
-        if let tool = payload["tool_name"]?.stringValue?.nonBlank {
-            helper.tool = tool
-            helper.detail = payload["tool_preview"]?.stringValue?.nonBlank
-        }
-        if type == "subagent.complete" {
-            let status = payload["status"]?.stringValue
-            helper.status = status == nil || status == "completed" ? .done : .failed
-            helper.tool = nil
-            helper.detail = nil
-        }
-        if let index = helpers.firstIndex(where: { $0.id == id }) {
-            helpers[index] = helper
-        } else {
-            helpers.append(helper)
-        }
     }
 
     /// Hermes's explained waits and reconnects, without their leading symbol.

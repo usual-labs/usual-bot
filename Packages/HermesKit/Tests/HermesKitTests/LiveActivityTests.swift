@@ -169,7 +169,9 @@ struct LiveActivityTests {
         }
         #expect(kept.count == 1)
         #expect(kept.first?.0 == ["Read"])
+        // The helper still going isn't the reply: Hermes says whether Stop ended it.
         #expect(kept.first?.1 == ["Look"])
+        #expect(state.live.helpers.map(\.goal) == ["Still going"])
         // After the reply, as the lines were shown under it; before the notice the end adds.
         guard state.items.count == 4 else { Issue.record("\(state.items.map(\.content))"); return }
         #expect(state.items[1].content == .assistant("Done"))
@@ -196,11 +198,16 @@ struct LiveActivityTests {
         #expect(state.live.helpers.isEmpty)
     }
 
-    @Test func aStoppedTurnTakesItsHelpersWithIt() {
+    /// Stop ends the reply. Hermes stops the reply's own helpers and says so for each; one in the
+    /// background runs on.
+    @Test func aStoppedTurnLeavesItsHelpersToHermes() {
         var state = running()
         state.apply(event("subagent.start", ["subagent_id": "a", "goal": "Read"]))
+        state.apply(event("subagent.start", ["subagent_id": "b", "goal": "Watch"]))
+        state.apply(event("subagent.complete", ["subagent_id": "a", "status": "interrupted"]))
         state.apply(event("message.complete", ["status": "interrupted"]))
-        #expect(state.live.helpers.isEmpty)
+        #expect(state.live.helpers.map(\.id) == ["b"])
+        #expect(state.live.helpers.first?.isRunning == true)
     }
 
     @Test func theLatestLineOfTheReplyIsNotShownAsAThought() {

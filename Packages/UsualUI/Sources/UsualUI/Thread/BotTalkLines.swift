@@ -165,7 +165,7 @@ struct BotExchangeLine: View {
     let running: Bool
     /// Opens the line: a search found something in it.
     var reveals = false
-    @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
+    @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
         FoldedRow(symbol: running ? nil : symbol, openByDefault: reveals) {
@@ -180,7 +180,10 @@ struct BotExchangeLine: View {
                 ReportPeek(text: text, style: .markdown)
             }
             ForEach(items[exchange.items].dropFirst().filter { showsTools || !$0.isToolActivity }) { item in
-                ItemView(item: item, agentName: agentName)
+                // Searched for dates and the like once the exchange's reply is done.
+                ItemView(
+                    item: item, agentName: agentName,
+                    isWriting: running && item.id == items[exchange.items].last?.id)
             }
         }
     }

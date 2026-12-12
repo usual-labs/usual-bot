@@ -66,60 +66,90 @@ struct LinkNoteLine: View {
 
 /// Above the message box once the link has been down for `delay`: the chat on screen is the copy
 /// from before, as of when it was last attached, and Retry tries again now. In the plan-limit
-/// warning's glass and type.
+/// warning's glass and type. A chat's message box shows `ConnectionNoticeBar` among its other bars
+/// (`ComposerBars`); a room's shows this.
 struct ConnectionNotice: View {
     /// "Forge's chat", "Launch crew".
     let subject: String
     let asOf: Date?
     var delay: Duration = .seconds(10)
     @Environment(\.linkStatus) private var status
-    @Environment(\.linkRetry) private var retry
     @State private var isShown = false
 
     var body: some View {
         Group {
             if isShown, status.applies, !status.isOnline {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: status.hasNetwork ? "wifi.exclamationmark" : "wifi.slash")
-                        .zoomedFont(size: 12)
-                        .foregroundStyle(Theme.needsYouInk)
-                        .accessibilityHidden(true)
-                    Text(text)
-                        .scaledFont(size: 12.5)
-                        .foregroundStyle(Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    if status.hasNetwork, let retry {
-                        Button("Retry", action: retry.retry)
-                            .buttonStyle(.clickable(.borderless))
-                            .scaledFont(size: 12.5, weight: .semibold)
-                            .foregroundStyle(Theme.ink)
-                            .accessibilityHint(Text("Tries your gateway again now"))
-                    }
-                }
-                .padding(.leading, 14)
-                .padding(.trailing, 12)
-                .padding(.vertical, 9)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .accessibilityElement(children: .combine)
-                .padding(.bottom, 6)
-                .transition(.opacity)
+                ConnectionNoticeBar(subject: subject, asOf: asOf)
+                    .padding(.bottom, 6)
+                    .transition(.opacity)
             } else {
                 LinkNoteAnchor()
             }
         }
         .animation(.smooth(duration: 0.2), value: isShown && !status.isOnline)
-        .task(id: status.offlineSince) {
+        .connectionNoticeWait($isShown, delay: delay)
+    }
+}
+
+extension View {
+    /// Sets `shown` once the link has been down for `delay`, and clears it once it's back. The view
+    /// it's on must always be there: a `task` on an empty `Group` never runs (`LinkNoteAnchor`).
+    func connectionNoticeWait(_ shown: Binding<Bool>, delay: Duration = .seconds(10)) -> some View {
+        modifier(ConnectionNoticeWait(shown: shown, delay: delay))
+    }
+}
+
+private struct ConnectionNoticeWait: ViewModifier {
+    @Binding var shown: Bool
+    let delay: Duration
+    @Environment(\.linkStatus) private var status
+
+    func body(content: Content) -> some View {
+        content.task(id: status.offlineSince) {
             guard let since = status.offlineSince else {
-                isShown = false
+                shown = false
                 return
             }
             let waited = Duration.seconds(Date.now.timeIntervalSince(since))
             if waited < delay { try? await Task.sleep(for: delay - waited) }
             guard !Task.isCancelled else { return }
-            isShown = true
+            shown = true
         }
+    }
+}
+
+/// The connection note itself: what's wrong, and Retry while there's a network to retry on.
+struct ConnectionNoticeBar: View {
+    let subject: String
+    let asOf: Date?
+    @Environment(\.linkStatus) private var status
+    @Environment(\.linkRetry) private var retry
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: status.hasNetwork ? "wifi.exclamationmark" : "wifi.slash")
+                .zoomedFont(size: 12)
+                .foregroundStyle(Theme.needsYouInk)
+                .accessibilityHidden(true)
+            Text(text)
+                .scaledFont(size: 12.5)
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if status.hasNetwork, let retry {
+                Button("Retry", action: retry.retry)
+                    .buttonStyle(.clickable(.borderless))
+                    .scaledFont(size: 12.5, weight: .semibold)
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityHint(Text("Tries your gateway again now"))
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 12)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     private var text: String {

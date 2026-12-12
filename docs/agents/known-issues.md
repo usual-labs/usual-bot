@@ -72,6 +72,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Mac
 
+- **The push plugin hears one chat on screen.** Its presence names a single chat, the one in the
+  window in front (`reportFocus`), so with a chat window and the main window both showing chats,
+  your iPhone can be notified about the one behind. This Mac's banners and Hermes's
+  `client.activity` know them all (`windowChats`, at most 16 sessions). Not checked on a real gateway.
+- **A chat window counts as read whenever the app is active**, even behind other windows of the
+  app: `tracksLooking` follows the app, not the key window, as the main window's does.
+
 - **Carbon shares hot keys unless registration is exclusive.** A successful registration with
   options `0` can compete with another app for the same shortcut. Keep `kEventHotKeyExclusive` so
   conflicts are reported; `scripts/check-shortcuts.sh` reserves a key in a second process to check
@@ -110,11 +117,52 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   is held across a renewal request, so it stays awake with `performExpiringActivity` and lets go
   when that expires; 0.5.0 didn't, and was killed going to the background. Any new lock or
   SQLite file in the group needs the same.
+- **The widgets need the App Group, like sharing.** A build without a team (CI's, or one signed
+  to run locally on the Mac) has no group, so `GlanceStore.appGroup()` is `nil`: the app writes
+  nothing and every widget says to open Usual Bot. Check widgets in a build signed for a team.
+- **Watching the sidebar's contacts fires on every streamed word.** `sidebarContacts` reads each
+  chat's `sidebar`, whose preview line changes as a reply streams. Anything outside a view that
+  watches it (`GlanceWatcher`, `ReplyActivities`) waits a moment and looks once, or it would work
+  out the rows, write a file and reload the widgets many times a second.
+- **Swiping the share sheet away while it sends ends the extension.** The sheet hides Cancel while
+  it sends, but iOS still lets you dismiss it, and the extension saves nothing before it sends (so
+  the app can't send it twice). The message then may or may not have reached the chat, and no copy
+  is kept.
+- **Never renew a sign-in in an extension.** iOS can end it between the gateway rotating the
+  refresh token and the extension saving the new one; the app then replays the spent token and is
+  signed out. `ShareSender` uses `AuthSession(renews: false)` and hands such shares to the app.
+- **The share sheet's `NSExtensionContext.intent` is iOS only.** Code that reads it on the Mac
+  doesn't compile, which is why suggestions are iPhone only (`App/ShareSuggestions.swift`).
 - **AppKit fills menus when they open.** `NSApp.mainMenu` read at launch shows neither the tab items nor
   Enter Full Screen, so open the menu before checking its items.
+- **The ⌥Space panel closes when it loses the keyboard,** so nothing in it may open a popover or a
+  sheet: a screen chip's preview shows inline for that reason. Dragging out an area hides the panel
+  and holds it open (`QuickPanelController.hold`) while the picker's windows have the keyboard.
+- **Screen Recording often needs Usual Bot reopened** after it's turned on in System Settings;
+  macOS offers Quit & Reopen. `CGPreflightScreenCaptureAccess` stays false until then.
+- **Ask Hermes… from the menu with no host window in front waits.** Only the main window, Settings
+  and chat windows show the sheet (`asksHermes(model:)`), and only the key one. With the ⌥Space
+  panel, Routines or Report a Problem in front, the request waits and shows once a host window
+  becomes key. Unverified whether that reads as a delay; add the modifier to a window that needs it.
 
 ## Gateway
 
+- **Plugin updates and config problems are read from 1.0's source only.** Not yet seen on a real
+  1.0 gateway: whether `check`'s `name` is always what `update` takes (both use the plugin's folder
+  name in the source), whether `/api/config/issues?profile=default` scopes like other profile
+  routes, how long `check` takes with many git plugins, and whether a linked plugin in another
+  profile always answers `update_available: null` (it reads as self-cloned), so it isn't listed
+  twice. `min_hermes` isn't judged by the app; an update held for a newer Hermes fails with
+  Hermes's own error.
+- **Back Up and Restore hold the whole file in memory,** up and down: the transport returns a body,
+  not a stream, so there's no byte progress either, only a spinner. Fine for the 100 MB Restore
+  takes; a larger Bot's backup is refused before it's sent. Not run against a gateway yet.
+- **A Restore cut off mid-upload can leave `usual-bot-restore-<id>.tar.gz`** in the Files page's
+  folder (home, or `/opt/data` on hosted), as the delete runs only once the import answers.
+- **The outbox can go twice on the dashboard if the app dies mid-send.** A message stays on disk
+  as "sending" until `prompt.submit` answers, so a quit then doesn't lose it, and the next launch
+  sends it again. On the Webapp the submission ID makes that harmless; the dashboard has none.
+  Losing a message seemed worse than sending one twice. Not seen, only read from the code.
 - **A chat attaching mid-reply learns its session ID only after a second call.** On the canonical
   protocol, the snapshot (`session.resume`) is followed by `session.events.since` for the reply so
   far, and `AppModel.route` used to drop the live events that came in between. A turn that ended
@@ -153,6 +201,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   --run-delivery` (or `--fan-out`) whose last `{` line is JSON. If Hermes changes any of it, those
   turns fall back to how other notices look: nothing breaks, the fold and the push skip just stop.
   The app and the plugin (`turns.bot_sender`) each parse it; change both.
+- **A Bot's live reaction to a message without a row often waits for the next load.** The app
+  places it only when the target is certain (decisions.md › Messages): two messages sent this
+  session, or a card or routine's result after yours, leave it unshown until the chat loads
+  again. "The newest user row" counts every row Hermes stores as `user` (`TranscriptItem.isUserRow`);
+  a hidden prompt (a widget's) is one too and can't be seen here, so a reaction by
+  `newest_role` right after one lands on it. The model's line on a card, `[<plugin id> posted a card <ref>]`, also stands for its
+  sidebar preview: if Hermes rewords it, the preview shows the line as it is.
 - **A long Bot answer can arrive empty** (Hermes 0.23.x, NousResearch/hermes-agent#152075 and
   #156513, fixes open). Hermes keeps a process's last 2000 characters and cuts back to a newline,
   and the runner prints the reply as one line, so nothing is left. The asking Bot's chat says the
@@ -202,12 +257,22 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   feature off rather than stopping a turn. 0.23.6 moved `human_wait_window` with no alias, which put
   typing a secret back on the tool's deadline until the plugin tried the new path first. Check the
   validator's import warnings after each Hermes release.
+- **Hermes 1.0 Apps behaviour is read from source only** (v1.0.0): the empty catalog, the 410, the
+  tools route's 404 for an unknown server, 0.23.6 answering that PUT with 405, and annotations on a
+  test's tool rows. A gateway whose dashboard answers that PUT some other way shows no tool switches.
 - **Removing an app keeps its secrets.** `_remove_mcp_server` deletes only the config entry: a key in
   the profile's `.env` and an OAuth token stay, and adding it again reuses them.
-- **Run Now answers only when the run ends.** `POST /api/cron/jobs/{id}/trigger` runs the job inside
-  the request, which can take minutes, so it gets a 30-minute timeout. If the app loses the request
-  (the iPhone suspends it, the network drops), the run goes on: the routine says to check Past Runs.
-  A second press while it runs gets 409.
+- **Run Now's request lasts as long as the run.** `POST /api/cron/jobs/{id}/trigger` runs the job
+  inside the request, which can take minutes, so it gets a 30-minute timeout. The app doesn't wait
+  on it to show the run: it reads `live_execution`, and Stop (Hermes 0.22.6 on) ends the run while
+  the request is still open. If the app loses the request (the iPhone suspends it, the network
+  drops), the run goes on: the routine says to check its runs. A second press while it runs gets 409.
+- **Stop is a request.** Hermes records it against the run and the run ends at its next check, well
+  under a second for a script, an agent turn's next checkpoint otherwise; the detail says Stopping…
+  until `live_execution` clears. A Run Now answered after a Stop keeps the Stop's words.
+- **The week view's times are the app's reading of the schedule,** not the gateway's: it doesn't
+  know Hermes's catch-up, quota holds or retries, and a natural-language schedule Hermes compiled
+  ("every monday 9am") shows only its next run.
 - **Script-only runs have no transcript.** Their rows in `/runs` have `cron_output:` IDs and only a
   180-character `preview`, so that's all a past run shows for them.
 - **A run Hermes refused never ends its session.** The session is made before the pre-run check,
@@ -217,6 +282,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   gets a reason (from the job); an older refused one says "Didn't run" alone.
 - **An unpinned routine's clock is an offset, not a zone.** Read from `next_run_at`, it names
   "GMT+1" rather than Berlin, and its DST is right only for that run's date.
+- **A reply to an Inbox result can't answer an approval here.** The run's session isn't a chat
+  `AppModel.handle` knows, so an approval or question asked in it goes to Hermes's own app (legacy)
+  or waits unanswered (canonical). The reply also stops showing if the link drops; reopening the
+  result reads what was said.
 
 - **Deleting a Bot can take several seconds.** Hermes stops its gateway first (up to 10 s) before
   removing the folder; the sheet shows Deleting… until the request ends.
@@ -239,6 +308,20 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   After rebuilding, delete the test address's item and sign in again. A scratch `HOME` also hides
   the login Keychain from `security`; to let a test gateway borrow the Claude Code sign-in, link
   only `~/Library/Keychains` into it.
+- **Connect on Welcome saves the gateway as `http://127.0.0.1:<port>`,** the address it found. Not
+  verified against a real Hermes: whether Nous sign-in finishes there when Web Access registered its
+  callback for the LAN address (`webapp_access.sign_in_address`). The setup code this Mac then shows
+  an iPhone names the loopback address too, which the iPhone can't reach.
+- **A messaging app's live start is read from source only** (Hermes 1.0 and 0.23.6
+  `web_routers/messaging.py`, `gateway/run_platform_reconcile.py`). Not verified on a real gateway:
+  that `platforms.changed` (its watcher broadcasts at most every 5 s) arrives once the adapter
+  connects or fails, so Connecting… ends without leaving the page. If it doesn't, the row keeps
+  Connecting… until the page reloads the list; a fallback poll is the fix. Nor that a catalog
+  install's new platform shows in `platforms` in the same reply rather than after a restart.
+
+- **A message still on its way to the queue when you Stop lets the hold go (Hermes 1.0).** The
+  gateway holds only rows queued at that moment, and a new `prompt.submit` after it releases the
+  hold, so the queued messages then run. Not seen; read in `gateway/session_queue_hold.py`.
 
 ## Calls
 
@@ -271,6 +354,15 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   lets only the latest write or end; after Stop the final words go only into a box still as
   dictation left it, and after Send or ✕ not at all (`DictationRecordingTests`).
 
+## Failed turns
+
+- **Continue When the Limit Resets waits in the app.** Quit it, or let iOS end it, and the retry
+  never goes; the card is gone after a relaunch too, as it isn't cached.
+- **Sign In Again opens the gateway's address in the browser.** With Built-in Tailscale on iPhone
+  the browser isn't on the tailnet, so a tailnet gateway's page doesn't load there.
+- **Reloading a chat from the gateway drops the card.** Its history doesn't have the failure; Hermes
+  keeps it only in the running turn's resume payload, which the app doesn't read.
+
 ## Push notifications
 
 - **A Mac notification extension needs `NSExtension` › `Subsystems` = `NSExtensionService_Subsystem`.**
@@ -288,12 +380,42 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   completion handler from Swift's thread pool; tapping a notification then aborts the iPhone app in
   `-[UIApplication _performBlockAfterCATransactionCommitSynchronizes:]`. `AgentNotifications` uses
   the completion-handler forms and calls them on the main actor.
+- **Answering from a notification is unverified on a device.** Not run yet: whether a question's
+  category the extension registers just before showing the notification is there in time (it reads
+  the categories back first, the usual workaround), how long iOS lets a background action run
+  before the app's 20 s limit, and whether macOS launches the app for an action when it isn't
+  running. The time-sensitive entitlement has to be on the App ID; Xcode's automatic signing adds
+  it, a hand-made profile doesn't.
 - **`told.json` is written by two processes:** the gateway as it notifies and the dashboard or Webapp
   as you read. `store._shared` takes a file lock as well as the thread lock; on Windows, without
   `fcntl`, it holds only within one process.
 - **`log` in zsh is a builtin.** Read the unified log with `/usr/bin/log show`.
 - **APNs from `wrangler dev` fails:** workerd has no HTTP/2 client. Deployed Workers reach APNs
   through Cloudflare's proxy.
+- **With a plugin older than 0.17.0, a muted chat's pushes still land, quietly.** The extension
+  marks them `passive` with no sound or badge (`Silenced` in `NotificationService.swift`, kept in step
+  with `ChatAlerts` by hand, as the extension doesn't link HermesKit); they still show in
+  Notification Center and on the Lock Screen's list. Unverified on a device: how macOS shows a
+  `passive` notification.
+- **A mute's end is the device's clock and time zone.** "Until tomorrow morning" is 8:00 where you
+  set it; another device in another time zone shows the same moment in its own time.
+
+## Siri and Shortcuts
+
+- **A Shortcut's message to a Bot has no receipt here when nothing was running.** `prompt.submit`
+  for a direct send isn't tracked, so `AppModel.settle` keeps a link opened for the Shortcut up at
+  least a second (up to 8 s for a queued message to be admitted, or a room's to sync) before an
+  iPhone in the background lets it go. A slower gateway could lose the message with the link;
+  unverified.
+- **iOS's time limit for an intent running in the background is a guess.** Ask a Bot waits 25 s on
+  iPhone so it ends before iOS would; not measured.
+- **A check-in or notification wake mustn't close a Shortcut's link.** Both end by cancelling the
+  link they connected; `BackgroundLink` skips a check-in while a Shortcut runs, a wake doesn't let
+  go then, and `AppModel.checkIn` leaves the link up while `shortcutsRunning` counts one.
+- **The quick actions need a scene delegate class** (`QuickActionSceneDelegate`, named in
+  `AppDelegate.application(_:configurationForConnecting:options:)`), as SwiftUI doesn't hand them
+  over. SwiftUI keeps running the scene; check `onOpenURL` and notification taps still open chats
+  after changing it.
 
 ## Inline widgets
 
@@ -302,6 +424,24 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   it gave a light widget dark mode's near-white text. `WidgetPage.Theme` resolves in an environment
   with `colorScheme` set, and `WidgetFrame` swaps the theme in again once the page has loaded, as a
   change made while it loads finds no style to swap.
+
+## Rich replies
+
+- **A paragraph with a formula in it is a web page, not native text** (`MathBlock`). On the Mac a
+  drag selects within it but not across it into the paragraphs around it, and its line spacing is
+  close to the reply's but set by CSS. Formulas in list items, headings, quotes and tables show as
+  their TeX for that reason (decisions.md › Rich replies).
+- **Read Aloud and voice calls speak a formula's TeX** (`SpokenReply` drops code fences, not `$…$`).
+  Mermaid source in a ```mermaid fence is skipped like any code.
+- **A block that failed tries again only when the gateway connection comes back** (or the chat
+  reopens): the app has no other signal that the web is reachable, so a diagram that failed on a
+  network that reaches the gateway but not jsDelivr stays as written.
+- **"Tomorrow" in an old message means tomorrow from now.** `NSDataDetector` takes no reference
+  date, so a relative date in a reply from last week is read against today when you tap it. The
+  event sheet shows the date before anything is saved.
+- **A detected item split by formatting isn't underlined** (`Thursday at **3 PM**`): it's found in
+  the Markdown and marked by its words in the drawn text, which differ there. VoiceOver still
+  offers its actions.
 
 ## Inline widgets talking back
 
@@ -315,6 +455,15 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   takes the user row before the last assistant row). A widget's turn often writes no reply, so a
   hidden row after that reply now skips the insert; a typed turn with no reply still has the bug.
 
+## Bot computer
+
+- **The "needs you at its computer" card is a guess from the reply's words** (`ComputerAsk`). English
+  only, whole words, and the sentence must ask you; a Bot that asks in other words or another
+  language shows no card, and an odd report can still show one (Skip puts it away). A skipped card
+  comes back after a relaunch: the skip isn't saved. Push notifications for it reach the device
+  only as the reply, under that chat's level. Not yet seen against a real Bot Screen; built from Hermes's
+  source and docs.
+
 ## Bot browser
 
 - **On macOS, a gateway running as a launchd service can't read the browser's own profile folder.**
@@ -323,7 +472,7 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   sign-ins are as old as that copy. The plugin reads the tab layout from the copy instead.
 - **Plugin changes need both restarts.** The feed runs in the dashboard, and the flag hook in the
   Bot's agent. A cloned profile loads agent plugins only from its own `plugins/` folder, which is why
-  `Integrations/install-usual-bot.sh` copies the plugin into every profile.
+  every profile's `plugins/usual-bot` links to the default profile's copy.
 
 ## Built-in Tailscale (iPhone)
 
@@ -332,3 +481,45 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **An MCP server's OAuth sign-in on a tailnet gateway needs the Tailscale VPN.** It opens the
   provider in Safari, and the provider returns to the gateway's own callback, which Safari can reach
   only through the VPN. Untested.
+
+- **Find your Hermes lists a tailnet machine by the first address that answers** (source finding,
+  unverified live). It asks `http://<tailnet IP>` on 9120 then 9119, then `https://<MagicDNS name>`
+  (Tailscale Serve). A Webapp that answers on its IP but whose `webapp.public_url` names another
+  address may refuse that sign-in; type the public address instead. The rows can't show a Bot count
+  as the design did: `/api/status` lists no profiles before sign-in.
+
+## Phone access
+
+- **Hermes Mobile's own text sends people to the wrong app.** When no device shares something,
+  the connector's tools tell the Bot to "Ask the user to open Hermes Agent Settings → Device
+  Access" (`setup_instruction` in `device/__init__.py`), and `mobile_devices`' description says
+  the same. That's Nous's app; in Usual Bot it's the Bot's Phone page. The app can't change the
+  connector's text. Its own `unavailable` answers name the Phone page instead; the guide says where
+  to look. Status: open; a line in the usual-bot plugin's chat context could correct it.
+- **Two iPhones sharing with one Bot** make the connector refuse a request that names no device
+  ("More than one device is available"); the Bot has to pick one from `mobile_devices`. Both
+  register as "iPhone". Unverified on a gateway.
+- **Signing out without forgetting keeps the registration** on the gateway, so the Bot still sees
+  the tools and its requests wait, unanswered, until they expire. Intended: signing back in
+  answers them again. Forgetting the gateway turns every Bot's access off first.
+
+## Starting a chat over
+
+- **An earlier chat leaves the Library and in-chat search.** Both are built from the transcript this
+  device holds, which is the new chat's. Gateway search still finds the earlier chat's messages, but
+  they no longer match the Bot's chat, so they can't jump there; read it from the profile instead.
+- **A device that wasn't connected when the chat started over elsewhere** (quit, asleep, or offline
+  past the replay window) misses the `session.updated` that says so, and on every such relaunch the
+  chat on screen attaches first by the ID the last roster gave: the archived chat. The first roster
+  read after that catches it (`checkRetiredChats`: the attached chat isn't the roster's, and
+  `GET /api/sessions/{id}` says archived and untitled), starts over there too and lists the earlier
+  chat. Until that read, seconds after connecting, the old chat shows; a message sent in that window
+  goes into the archived chat. The share sheet opens by title, so it never does.
+
+- **A Cloud machine's renewal makes its own sign-in to the home gateway.** While the machine is in
+  use the home isn't, so nothing else renews the home's tokens then; but a switch while the home's
+  old session is mid-renewal could spend its refresh token twice on the Mac, which has no
+  `refreshLock`. Add Gateway borrows one session for the home (`CloudMachines.borrowed`) for the
+  same reason.
+- **A connected Cloud machine stays awake.** The Mac app keeps its socket open while it runs, as
+  Desktop does for the connection in use, so a Cloud gateway in use never scales to zero.

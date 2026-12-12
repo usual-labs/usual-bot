@@ -20,9 +20,12 @@ public struct DraftQuote: Codable, Hashable, Sendable {
     }
 }
 
-/// What you've typed and not sent, and the quotes you're replying to, for each chat and room. It never goes to the gateway, so your
-/// other devices don't have it. On disk it lives in Application Support, because the system may
-/// empty Caches; it's left out of backups, and deleted on sign-out.
+/// What you've typed and not sent, the quotes you're replying to and the messages you pinned, for
+/// each chat and room, and the messages each chat holds to send once it's connected
+/// (`ChatThread+Outbox.swift`), and the chats each Bot was started over from (`EarlierChat`). It
+/// never goes to the gateway, so your other devices don't have it.
+/// On disk it lives in Application Support, because the system may empty Caches; it's left out of
+/// backups, and deleted on sign-out.
 @MainActor
 public final class Drafts {
     /// One chat's draft, watched on its own: typing in one chat used to redraw the message box of
@@ -30,15 +33,26 @@ public final class Drafts {
     @MainActor @Observable final class Entry {
         var text = ""
         var quotes: [DraftQuote] = []
+        var pins: [PinnedMessage] = []
     }
 
     /// Made on first read, so a message box watches its entry before anything is typed in it.
     private var entries: [Contact.ID: Entry] = [:]
+    /// Messages waiting to send, by chat. Not watched: the chat shows its own copy.
+    private var outboxes: [Contact.ID: [QueuedMessage]] = [:]
+    /// The chats each Bot was started over from, newest first. Not watched: the chat shows its own copy.
+    private var earlier: [Contact.ID: [EarlierChat]] = [:]
     /// `nil` keeps drafts only while the app runs, as the demo does.
     private let directory: URL?
     private var gateway: GatewayAddress?
     /// A change waiting to be written.
     private var pendingSave: Task<Void, Never>?
+    /// The file is there but couldn't be read, as when iOS starts the app before the phone was
+    /// first unlocked: it isn't saved over, as it may hold the only copy of a message waiting to
+    /// send, and it's read again at the next save.
+    private var unreadable = false
+    /// Set by the app: what couldn't be read at first was read now, waiting messages included.
+    var recovered: (() -> Void)?
 
     private static let log = Logger(subsystem: "UsualBot", category: "drafts")
 
@@ -70,6 +84,40 @@ public final class Drafts {
         }
     }
 
+    /// The messages `id` holds to send, oldest first. Written at once, not half a second later: a
+    /// message that's been sent is gone from the box, so this is its only copy.
+    subscript(outbox id: Contact.ID) -> [QueuedMessage] {
+        get { outboxes[id] ?? [] }
+        set {
+            guard newValue != self[outbox: id] else { return }
+            outboxes[id] = newValue.isEmpty ? nil : newValue
+            saveSoon()
+            save()
+        }
+    }
+
+    /// The chats `id` was started over from, newest first (`EarlierChat`). Written at once: the
+    /// gateway keeps no other way to find them.
+    subscript(earlier id: Contact.ID) -> [EarlierChat] {
+        get { earlier[id] ?? [] }
+        set {
+            guard newValue != self[earlier: id] else { return }
+            earlier[id] = newValue.isEmpty ? nil : newValue
+            saveSoon()
+            save()
+        }
+    }
+
+    /// The messages pinned in `id`, in the order you pinned them.
+    public subscript(pins id: Contact.ID) -> [PinnedMessage] {
+        get { entry(id).pins }
+        set {
+            guard newValue != self[pins: id] else { return }
+            entry(id).pins = newValue
+            saveSoon()
+        }
+    }
+
     private func entry(_ id: Contact.ID) -> Entry {
         if let entry = entries[id] { return entry }
         let entry = Entry()
@@ -78,11 +126,17 @@ public final class Drafts {
     }
 
     /// Puts these drafts in place of all the others, telling only the message boxes whose draft changed.
-    private func show(texts: [Contact.ID: String], quotes: [Contact.ID: [DraftQuote]]) {
-        for id in Set(entries.keys).union(texts.keys).union(quotes.keys) {
+    private func show(
+        texts: [Contact.ID: String], quotes: [Contact.ID: [DraftQuote]], outboxes: [Contact.ID: [QueuedMessage]] = [:],
+        pins: [Contact.ID: [PinnedMessage]] = [:], earlier: [Contact.ID: [EarlierChat]] = [:]
+    ) {
+        self.outboxes = outboxes
+        self.earlier = earlier
+        for id in Set(entries.keys).union(texts.keys).union(quotes.keys).union(pins.keys) {
             let entry = entry(id)
             entry.text = texts[id] ?? ""
             entry.quotes = quotes[id] ?? []
+            entry.pins = pins[id] ?? []
         }
     }
 
@@ -91,6 +145,12 @@ public final class Drafts {
     private struct Stored: Codable {
         var texts: [Contact.ID: String]
         var quotes: [Contact.ID: [DraftQuote]]
+        /// Optional, so files from before the outbox still load.
+        var outbox: [Contact.ID: [QueuedMessage]]?
+        /// Missing from files written before pins were kept.
+        var pins: [Contact.ID: [PinnedMessage]]?
+        /// Missing from files written before chats could start over.
+        var earlier: [Contact.ID: [EarlierChat]]?
     }
 
     /// Writes a change that's still waiting, before the app goes away.
@@ -99,12 +159,22 @@ public final class Drafts {
         pendingSave?.cancel()
         pendingSave = nil
         guard let url = fileURL, var directory else { return }
+        guard !unreadable || recover(from: url) else {
+            Self.log.error("Drafts aren't readable yet, so they weren't saved")
+            return
+        }
         // Spaces and line breaks alone aren't a draft worth keeping.
         let kept = Stored(
             texts: entries.compactMapValues { $0.text.nonBlank != nil ? $0.text : nil },
-            quotes: entries.compactMapValues { $0.quotes.isEmpty ? nil : $0.quotes })
+            quotes: entries.compactMapValues { $0.quotes.isEmpty ? nil : $0.quotes },
+            outbox: outboxes.isEmpty ? nil : outboxes,
+            pins: entries.compactMapValues { $0.pins.isEmpty ? nil : $0.pins },
+            earlier: earlier.isEmpty ? nil : earlier)
         do {
-            guard !kept.texts.isEmpty || !kept.quotes.isEmpty else {
+            guard
+                !kept.texts.isEmpty || !kept.quotes.isEmpty || kept.outbox != nil || kept.pins?.isEmpty == false
+                    || kept.earlier != nil
+            else {
                 if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
                 return
             }
@@ -113,7 +183,10 @@ public final class Drafts {
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             try? directory.setResourceValues(values)
-            try JSONEncoder().encode(kept).write(to: url, options: [.atomic, .completeFileProtection])
+            // Readable once the phone has been unlocked since it started, so a background launch
+            // doesn't find it empty.
+            try JSONEncoder().encode(kept).write(
+                to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } catch {
             Self.log.error("Couldn't save drafts: \(error.localizedDescription, privacy: .public)")
         }
@@ -124,8 +197,11 @@ public final class Drafts {
         self.gateway = gateway
         guard let url = fileURL else { return }
         let data = try? Data(contentsOf: url)
+        unreadable = data == nil && FileManager.default.fileExists(atPath: url.path)
         if let data, let stored = try? JSONDecoder().decode(Stored.self, from: data) {
-            show(texts: stored.texts, quotes: stored.quotes)
+            show(
+                texts: stored.texts, quotes: stored.quotes, outboxes: stored.outbox ?? [:], pins: stored.pins ?? [:],
+                earlier: stored.earlier ?? [:])
         } else {
             show(
                 texts: data.flatMap { try? JSONDecoder().decode([Contact.ID: String].self, from: $0) } ?? [:],
@@ -133,10 +209,35 @@ public final class Drafts {
         }
     }
 
+    /// Reads the file again if it couldn't be read at load.
+    func readAgainIfUnreadable() {
+        guard unreadable, let url = fileURL else { return }
+        _ = recover(from: url)
+    }
+
+    /// Reads the file that couldn't be read at load, keeping what changed since where both have
+    /// something. `false` while it still can't be read.
+    private func recover(from url: URL) -> Bool {
+        guard let data = try? Data(contentsOf: url) else { return false }
+        unreadable = false
+        guard let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return true }
+        for (id, text) in stored.texts where entry(id).text.isEmpty { entry(id).text = text }
+        for (id, quotes) in stored.quotes where entry(id).quotes.isEmpty { entry(id).quotes = quotes }
+        for (id, pins) in stored.pins ?? [:] where entry(id).pins.isEmpty { entry(id).pins = pins }
+        for (id, waiting) in stored.outbox ?? [:] where outboxes[id] == nil { outboxes[id] = waiting }
+        for (id, chats) in stored.earlier ?? [:] {
+            let known = Set(earlier[id]?.map(\.id) ?? [])
+            earlier[id, default: []] += chats.filter { !known.contains($0.id) }
+        }
+        recovered?()
+        return true
+    }
+
     /// Forgets everything on signing out.
     func clear() {
         pendingSave?.cancel()
         pendingSave = nil
+        unreadable = false
         if let url = fileURL { try? FileManager.default.removeItem(at: url) }
         show(texts: [:], quotes: [:])
         gateway = nil
@@ -145,26 +246,41 @@ public final class Drafts {
     /// Lets go of this gateway's, saved for coming back to it.
     func unload() {
         save()
+        unreadable = false
         show(texts: [:], quotes: [:])
         gateway = nil
     }
 
-    /// A Bot renamed on the gateway keeps its draft.
+    /// A Bot renamed on the gateway keeps its draft, pins and earlier chats.
     func move(from old: Contact.ID, to new: Contact.ID) {
-        guard let from = entries[old], !from.text.isEmpty || !from.quotes.isEmpty else { return }
+        if let waiting = outboxes.removeValue(forKey: old) {
+            outboxes[new, default: []] += waiting
+            saveSoon()
+        }
+        if let chats = earlier.removeValue(forKey: old) {
+            earlier[new, default: []] += chats
+            saveSoon()
+        }
+        guard let from = entries[old], !from.text.isEmpty || !from.quotes.isEmpty || !from.pins.isEmpty else { return }
         let to = entry(new)
         if to.text.isEmpty { to.text = from.text }
         if to.quotes.isEmpty { to.quotes = from.quotes }
+        if to.pins.isEmpty { to.pins = from.pins }
         from.text = ""
         from.quotes = []
+        from.pins = []
         saveSoon()
     }
 
-    /// Drops the draft of a Bot or room that's gone.
+    /// Drops the draft and pins of a Bot or room that's gone.
     func forget(_ id: Contact.ID) {
-        guard let entry = entries[id], !entry.text.isEmpty || !entry.quotes.isEmpty else { return }
+        if outboxes.removeValue(forKey: id) != nil { saveSoon() }
+        if earlier.removeValue(forKey: id) != nil { saveSoon() }
+        guard let entry = entries[id], !entry.text.isEmpty || !entry.quotes.isEmpty || !entry.pins.isEmpty
+        else { return }
         entry.text = ""
         entry.quotes = []
+        entry.pins = []
         saveSoon()
     }
 

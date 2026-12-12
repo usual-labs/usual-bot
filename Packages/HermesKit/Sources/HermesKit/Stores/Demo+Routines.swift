@@ -15,6 +15,9 @@
         private var runsByRoutine: [String: [DemoRun]]
         private let runTime: Duration
         private var nextID = 1
+        /// Runs going now, and those asked to stop.
+        private var live: Set<String> = []
+        private var cancelled: Set<String> = []
         /// What New Routine offers, and the skills the agent has for them.
         var templates = DemoTemplate.all
         private let installedSkills: [Skill]
@@ -29,7 +32,40 @@
             self.installedSkills = skills
         }
 
-        func list() async throws -> [Routine] { routines }
+        func list() async throws -> [Routine] {
+            routines.map { routine in
+                var shown = routine
+                shown.isRunningNow = live.contains(routine.id) || routine.isRunningNow
+                return shown
+            }
+        }
+
+        func features() async -> RoutineFeatures? { .all }
+
+        /// Telegram has a home channel; Discord is connected without one.
+        func deliveryTargets() async throws -> [DeliveryTarget] {
+            [
+                DeliveryTarget(id: "telegram", name: "Telegram"),
+                DeliveryTarget(id: "discord", name: "Discord", hasHome: false),
+            ]
+        }
+
+        func cancel(id: String) async throws -> Bool {
+            guard let index = routines.firstIndex(where: { $0.id == id }) else { throw Self.notFound }
+            // One the demo shows running from the start has no Run Now to end it: end it here.
+            if routines[index].isRunningNow {
+                routines[index].isRunningNow = false
+                routines[index].lastRunCancelled = true
+                let run = RoutineRun(
+                    id: "demo-run-\(UUID().uuidString)", started: routines[index].lastRun ?? .now,
+                    status: .cancelled, reason: "cancelled on request (Stop)", ended: .now)
+                runsByRoutine[id, default: []].insert(DemoRun(run: run, messages: []), at: 0)
+                return true
+            }
+            guard live.contains(id) else { return false }
+            cancelled.insert(id)
+            return true
+        }
 
         func setOn(_ on: Bool, id: String) async throws -> Routine? {
             try change(id) { routine in
@@ -42,11 +78,13 @@
             try Self.check(schedule)
             let prompt = body["prompt"]?.stringValue ?? ""
             defer { nextID += 1 }
-            let routine = Routine(
+            var routine = Routine(
                 id: "demo-\(nextID)", name: body["name"]?.stringValue?.nonBlank ?? String(prompt.prefix(50)),
                 schedule: schedule, isOn: true, nextRun: .now.addingTimeInterval(3600), prompt: prompt,
                 deliver: body["deliver"]?.stringValue ?? "local",
-                timeZone: body["timezone"]?.stringValue.flatMap(TimeZone.init(identifier:)))
+                timeZone: body["timezone"]?.stringValue.flatMap(TimeZone.init(identifier:)),
+                scheduleKind: RoutineSchedule.isOneOff(schedule) ? "once" : nil)
+            Self.apply(body, to: &routine)
             routines.append(routine)
             return routine
         }
@@ -54,17 +92,43 @@
         func update(id: String, _ updates: JSONValue) async throws -> Routine? {
             if let schedule = updates["schedule"]?.stringValue { try Self.check(schedule) }
             return try change(id) { routine in
-                Routine(
-                    id: routine.id, name: updates["name"]?.stringValue ?? routine.name,
-                    schedule: updates["schedule"]?.stringValue ?? routine.schedule, isOn: routine.isOn,
-                    isFinished: routine.isFinished, nextRun: routine.nextRun, lastRun: routine.lastRun,
-                    lastRunFailed: routine.lastRunFailed, prompt: updates["prompt"]?.stringValue ?? routine.prompt,
-                    deliver: updates["deliver"]?.stringValue ?? routine.deliver,
-                    scheduleText: updates["schedule"]?.stringValue ?? routine.scheduleText,
-                    lastError: routine.lastError, worksWithoutPrompt: routine.worksWithoutPrompt,
-                    deliveryError: routine.deliveryError, lastRunBlocked: routine.lastRunBlocked,
-                    timeZone: updates["timezone"]?.stringValue.flatMap(TimeZone.init(identifier:)) ?? routine.timeZone)
+                var changed = routine
+                if let name = updates["name"]?.stringValue { changed.name = name }
+                if let schedule = updates["schedule"]?.stringValue {
+                    changed.schedule = schedule
+                    changed.scheduleText = schedule
+                    changed.scheduleKind = RoutineSchedule.isOneOff(schedule) ? "once" : nil
+                }
+                if let prompt = updates["prompt"]?.stringValue { changed.prompt = prompt }
+                if let deliver = updates["deliver"]?.stringValue { changed.deliver = deliver }
+                if let zone = updates["timezone"]?.stringValue.flatMap(TimeZone.init(identifier:)) {
+                    changed.timeZone = zone
+                }
+                Self.apply(updates, to: &changed)
+                return changed
             }
+        }
+
+        /// The options as the gateway would store them: `repeat`, `context_from`, `catch_up`.
+        private static func apply(_ fields: JSONValue, to routine: inout Routine) {
+            if let repeatValue = fields["repeat"] {
+                switch repeatValue {
+                case .number(let times): routine.repeatTimes = times > 0 ? Int(times) : nil
+                case .object:
+                    if case .number(let times) = repeatValue["times"] {
+                        routine.repeatTimes = times > 0 ? Int(times) : nil
+                    } else {
+                        routine.repeatTimes = nil
+                    }
+                default: routine.repeatTimes = nil
+                }
+            }
+            if case .array(let sources) = fields["context_from"] {
+                let names = sources.compactMap(\.stringValue)
+                routine.continuity = names.contains { $0.lowercased() == "self" }
+                routine.contextFrom = names.filter { $0.lowercased() != "self" }
+            }
+            if let catchUp = fields["catch_up"] { routine.catchUp = catchUp.boolValue }
         }
 
         func delete(id: String) async throws {
@@ -75,18 +139,43 @@
 
         func trigger(id: String) async throws -> Routine? {
             guard let routine = routines.first(where: { $0.id == id }) else { throw Self.notFound }
+            guard !live.contains(id) else {
+                throw GatewayError.http(
+                    status: 409, message: "Job is already running or was claimed by another scheduler")
+            }
             let started = Date.now
-            try await Task.sleep(for: runTime)
+            live.insert(id)
+            defer { live.remove(id) }
+            // In steps, so Stop ends it as Hermes does: at the run's next check.
+            let steps = 20
+            for _ in 0..<steps {
+                try await Task.sleep(for: runTime / steps)
+                if cancelled.contains(id) { break }
+            }
+            if cancelled.remove(id) != nil {
+                let run = RoutineRun(
+                    id: "demo-run-\(UUID().uuidString)", started: started, status: .cancelled,
+                    reason: "cancelled on request (Stop)", ended: .now)
+                runsByRoutine[id, default: []].insert(DemoRun(run: run, messages: []), at: 0)
+                return try change(id) { routine in
+                    var stopped = routine.copy(
+                        isOn: true, nextRun: routine.nextRun, lastRun: started, lastRunFailed: false)
+                    stopped.lastRunCancelled = true
+                    return stopped
+                }
+            }
             if routine.lastRunBlocked {
                 // Hermes refuses it again before asking the agent anything: a session with nothing in it.
-                let run = RoutineRun(id: "demo-run-\(UUID().uuidString)", started: started, status: .didNotRun)
+                let run = RoutineRun(
+                    id: "demo-run-\(UUID().uuidString)", started: started, status: .didNotRun, ended: started)
                 runsByRoutine[id, default: []].insert(DemoRun(run: run, messages: []), at: 0)
                 return try change(id) { $0.copy(isOn: true, nextRun: $0.nextRun, lastRun: started) }
             }
             let reply = "Ran “\(routine.name)” just now. Everything looks as it should, and nothing needs you."
             let run = DemoRun(
                 run: RoutineRun(
-                    id: "demo-run-\(UUID().uuidString)", started: started, status: .finished, preview: reply),
+                    id: "demo-run-\(UUID().uuidString)", started: started, status: .finished, preview: reply,
+                    ended: .now),
                 messages: [
                     HistoryMessage(role: "user", text: routine.prompt.nonBlank ?? routine.name),
                     HistoryMessage(role: "assistant", text: reply),
@@ -168,7 +257,8 @@
     }
 
     extension DemoRoutines {
-        /// The routines each demo agent has: Ops and Atlas have some, with past runs.
+        /// The routines each demo agent has: Ops and Atlas have some, with past runs, and Tutor's are
+        /// held by its pause.
         static func list(
             for agent: String, now: Date, skills: [Skill] = [], runTime: Duration = .seconds(4)
         ) -> RoutineList {
@@ -196,6 +286,14 @@
                     Routine(
                         id: "certs", name: "Renew staging certificates", schedule: "0 3 1 * *", isOn: false,
                         prompt: "Renew the staging TLS certificates and restart the proxy.", deliver: "local"),
+                    // Running as the demo opens, so Stop has something to stop; it skips runs missed
+                    // while the gateway was off, and each run sees what the last one said.
+                    Routine(
+                        id: "deploys", name: "Watch the deploy queue", schedule: "every 30m", isOn: true,
+                        nextRun: now.addingTimeInterval(27 * 60), lastRun: now.addingTimeInterval(-3 * 60),
+                        prompt: "Look at the deploy queue. Tell me only about deploys that are new since last time.",
+                        deliver: "bot-chat:ops", continuity: true, catchUp: false, isRunningNow: true,
+                        scheduleKind: "interval"),
                 ]
                 let health = [
                     run(
@@ -224,9 +322,27 @@
                     run(
                         "backups-1", hours(-41), "Restore last night's database backup to the scratch server.",
                         "Restored 2.3 GB in 4 minutes. All 48 tables open and the row counts match production."),
+                    DemoRun(
+                        run: RoutineRun(
+                            id: "backups-0", started: hours(-65), status: .cancelled,
+                            reason: "cancelled on request (Stop)", ended: hours(-65).addingTimeInterval(412)),
+                        messages: [
+                            HistoryMessage(
+                                role: "user", text: "Restore last night's database backup to the scratch server."),
+                            HistoryMessage(role: "assistant", text: "Copying the backup to the scratch server…"),
+                        ]),
+                ]
+                let deploys = [
+                    run(
+                        "deploys-2", now.addingTimeInterval(-33 * 60), "Look at the deploy queue.",
+                        "One new deploy since last time: **api 2.14.1** went out at 10:12 and its checks passed."),
+                    run(
+                        "deploys-1", now.addingTimeInterval(-63 * 60), "Look at the deploy queue.",
+                        "Nothing new in the queue since last time."),
                 ]
                 return RoutineList.sample(
-                    routines, profile: "ops", runs: ["health": health, "backups": backups], runTime: runTime,
+                    routines, profile: "ops", runs: ["health": health, "backups": backups, "deploys": deploys],
+                    runTime: runTime,
                     skills: skills)
             case "atlas":
                 let routines = [
@@ -239,7 +355,7 @@
                         id: "papers", name: "New papers on vector search", schedule: "every 1440m", isOn: true,
                         nextRun: hours(20), lastRun: hours(-4),
                         prompt: "Find new papers on vector search from the last day and summarise the useful ones.",
-                        deliver: "local"),
+                        deliver: "inbox"),
                     Routine(
                         id: "reading", name: "Export reading list", schedule: "0 18 * * 5", isOn: true,
                         nextRun: hours(4 * 24), lastRun: hours(-3 * 24), deliver: "local", worksWithoutPrompt: true),
@@ -250,6 +366,17 @@
                         prompt: "List today's meetings and what I should read before each one.",
                         deliver: "bot-chat:atlas", lastError: Self.calendarNotReady, worksWithoutPrompt: true,
                         lastRunBlocked: true),
+                    // Stops for good after its fifth run.
+                    Routine(
+                        id: "tickets", name: "Conference ticket watch", schedule: "0 12 * * *", isOn: true,
+                        nextRun: hours(2), lastRun: hours(-22),
+                        prompt: "Check whether early-bird tickets for VectorConf are on sale yet.",
+                        deliver: "bot-chat:atlas", repeatTimes: 5, repeatCompleted: 2),
+                    // A one-off reminder, set with Once, in…
+                    Routine(
+                        id: "invoice", name: "Remind me to send the invoice", schedule: "once in 3h", isOn: true,
+                        nextRun: hours(3), prompt: "Remind me to send this month's invoice to Northwind.",
+                        deliver: "bot-chat:atlas", scheduleText: "in 3h", repeatTimes: 1, scheduleKind: "once"),
                 ]
                 let pricing = [
                     run(
@@ -261,7 +388,11 @@
                     run(
                         "papers-1", hours(-4), "Find new papers on vector search from the last day.",
                         "Two worth reading:\n\n1. **Faster HNSW rebuilds**: cuts index rebuild time by half.\n2. **Filtered search without a second index**: fits how we filter by team."
-                    )
+                    ),
+                    run(
+                        "papers-0", hours(-28), "Find new papers on vector search from the last day.",
+                        "Nothing new worth your time today. One survey of quantization methods, but it covers what we already use."
+                    ),
                 ]
                 let reading = [
                     DemoRun(
@@ -282,6 +413,19 @@
                     routines, profile: "atlas",
                     runs: ["pricing": pricing, "papers": papers, "reading": reading, "calendar": calendar],
                     runTime: runTime, skills: skills)
+            case "tutor":
+                // Tutor is paused (`showWorkDemo`): the pause holds the daily lesson, and Resume turns
+                // it back on. The weekly review was off before the pause, so it stays off.
+                let routines = [
+                    Routine(
+                        id: "lesson", name: "Daily Dutch lesson", schedule: "0 7 * * *", isOn: false,
+                        lastRun: hours(-17), prompt: "Write today's 10-minute Dutch lesson and post it here.",
+                        deliver: "bot-chat:tutor"),
+                    Routine(
+                        id: "review", name: "Weekly review quiz", schedule: "0 10 * * 0", isOn: false,
+                        lastRun: hours(-12 * 24), prompt: "Quiz me on this week's words.", deliver: "bot-chat:tutor"),
+                ]
+                return RoutineList.sample(routines, profile: "tutor", runTime: runTime, skills: skills)
             default:
                 return RoutineList.sample([], profile: agent, runTime: runTime, skills: skills)
             }
@@ -293,7 +437,10 @@
 
         private static func run(_ id: String, _ started: Date, _ prompt: String, _ reply: String) -> DemoRun {
             DemoRun(
-                run: RoutineRun(id: id, started: started, status: .finished, preview: reply),
+                // A minute or two, as a run that reads a few pages takes.
+                run: RoutineRun(
+                    id: id, started: started, status: .finished, preview: reply,
+                    ended: started.addingTimeInterval(Double(40 + reply.count % 90))),
                 messages: [HistoryMessage(role: "user", text: prompt), HistoryMessage(role: "assistant", text: reply)])
         }
     }
@@ -302,12 +449,17 @@
         fileprivate func copy(isOn: Bool, nextRun: Date?, lastRun: Date? = nil, lastRunFailed: Bool? = nil)
             -> Routine
         {
-            Routine(
-                id: id, name: name, schedule: schedule, isOn: isOn, isFinished: isFinished, nextRun: nextRun,
-                lastRun: lastRun ?? self.lastRun, lastRunFailed: lastRunFailed ?? self.lastRunFailed, prompt: prompt,
-                deliver: deliver, scheduleText: scheduleText, lastError: lastRunFailed == false ? nil : lastError,
-                worksWithoutPrompt: worksWithoutPrompt, deliveryError: deliveryError,
-                lastRunBlocked: lastRunFailed == false ? false : lastRunBlocked, timeZone: timeZone)
+            var copy = self
+            copy.isOn = isOn
+            copy.nextRun = nextRun
+            copy.lastRun = lastRun ?? self.lastRun
+            copy.lastRunFailed = lastRunFailed ?? self.lastRunFailed
+            copy.lastRunCancelled = false
+            if lastRunFailed == false {
+                copy.lastError = nil
+                copy.lastRunBlocked = false
+            }
+            return copy
         }
     }
 #endif

@@ -2,7 +2,7 @@
 
 ## Implemented today
 
-UsualBotApp uses `WindowGroup(id: "main")` and async model.restore(). macOS has a hidden title bar, background dragging, a 1100x720 default window, the ⌥Space quick panel and a menu bar item (`MenuBarItem`, an AppKit status item: see the known issues). Window tabbing is off (`NSWindow.allowsAutomaticWindowTabbing = false` in `UsualBotApp.init`): the tab bar doesn't fit the hidden title bar, so View and Window have no tab items. `UsualBotCommands` replaces File › New Window with New Bot and New Room: a second main window would share the first one's selection, which lives in `@AppStorage`. The Computer window group is `.commandsRemoved()`, since it opens only for a chat's agent. iOS uses the same RootView with `WebAuthSignInPresenter` (an in-app `ASWebAuthenticationSession`; the gateway redirects to the app's 127.0.0.1 listener and the app closes the sheet) and hands `scenePhase` to `BackgroundLink` (`App/BackgroundCheckIn.swift`): the socket closes 20 s after the app leaves the screen (so a quick trip to another app comes back without reconnecting), or after up to 25 s while a reply runs, and reconnects on return, opening the chat on screen before the roster and push settings are read again, iOS's app-refresh check-ins connect briefly, and a notification that wakes the app (see decisions.md › Notifications) loads its chat and keeps the link up 15 s for the tap. With Built-in Tailscale on, sign-in uses `TailnetSignInPresenter`, and the app's Tailscale device stops each time `BackgroundLink` lets go of the gateway; the next request starts it.
+UsualBotApp uses `WindowGroup(id: "main")` and async model.restore(). macOS has a hidden title bar, background dragging, a 1100x720 default window, the ⌥Space quick panel and a menu bar item (`MenuBarItem`, an AppKit status item: see the known issues). Window tabbing is off (`NSWindow.allowsAutomaticWindowTabbing = false` in `UsualBotApp.init`): the tab bar doesn't fit the hidden title bar, so View and Window have no tab items. `UsualBotCommands` replaces File › New Window with New Bot and New Room: a second main window would share the first one's selection, which lives in `@AppStorage`. A chat or room opens in a window of its own instead (`WindowGroup(for: ChatWindowID.self)`, `ChatWindow`, File › Open in New Window, ⌘-double-click a row; see decisions.md › Chats in windows of their own). The Computer window group is `.commandsRemoved()`, since it opens only for a chat's agent. iOS uses the same RootView with `WebAuthSignInPresenter` (an in-app `ASWebAuthenticationSession`; the gateway redirects to the app's 127.0.0.1 listener and the app closes the sheet) and hands `scenePhase` to `BackgroundLink` (`App/BackgroundCheckIn.swift`): the socket closes 20 s after the app leaves the screen (so a quick trip to another app comes back without reconnecting), or after up to 25 s while a reply runs, and reconnects on return, opening the chat on screen before the roster and push settings are read again, iOS's app-refresh check-ins connect briefly, and a notification that wakes the app (see decisions.md › Notifications) loads its chat and keeps the link up 15 s for the tap. With Built-in Tailscale on, sign-in uses `TailnetSignInPresenter`, and the app's Tailscale device stops each time `BackgroundLink` lets go of the gateway; the next request starts it.
 
 The Mac entitlements include `files.user-selected.read-write`, to read the files you pick, drop or paste and to save files agents send; iPhone declares `NSCameraUsageDescription` (Shared.xcconfig). Config/Info.plist declares `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` for dictation on both platforms (Xcode doesn't generate the speech key for macOS from a build setting), and the Mac has the `device.audio-input` entitlement. Photos come through the out-of-process picker, so no photo-library permission is needed.
 
@@ -23,6 +23,21 @@ Device preferences live in UsualUI’s Settings view. The native shell supplies 
 at login and Quick Message shortcut controls. Shortcut recording suspends this app’s registration;
 cancelling or leaving the window restores it, and a refused replacement keeps the previous choice.
 The menu bar labels the shortcut macOS accepted, which may be ⌃⌥Space rather than ⌥Space.
+
+Push-to-talk's key (`App/macOS/HoldKey.swift`, `PushToTalkKey.swift`) is a listen-only event tap,
+which works in the sandbox once Input Monitoring is on and needs no entitlement or usage string.
+macOS asks for it once (`CGRequestListenEventAccess`); after a refusal only System Settings can turn
+it on. The app checks again each time it becomes active, but a tap may still be refused until the
+app is relaunched, which Settings says. Not verified on a Mac yet. `scripts/check-shortcuts.sh`
+checks the key's left/right flag handling.
+
+Settings › Privacy's lock (`AppLock` in HermesKit) is covered by the shell: iPhone's
+`App/LockCover.swift` (a window above the app's, also the app switcher cover) and, on the Mac,
+`coveredWhileLocked` on each scene's root plus `App/macOS/LockedSheets.swift`; see decisions.md ›
+App lock. `NSFaceIDUsageDescription` is in `Config/Shared.xcconfig`.
+
+Siri, Shortcuts and the iPhone's quick actions live in the app target (`App/Shortcuts`,
+`App/QuickActions.swift`); see decisions.md › Siri, Shortcuts and links.
 
 Source anchors: `App/UsualBotApp.swift`, `App/SignInPresenters.swift`.
 

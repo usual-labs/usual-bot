@@ -91,17 +91,22 @@ def _shorten(text: str) -> str:
 
 def deliver(
     kind: str, title: str, preview: str, chat: str, speaker: str | None = None, interim: bool = False,
-    prompt: str | None = None,
+    prompt: str | None = None, ask: dict | None = None,
 ) -> None:
     """To the device you're using, or else the one you used last, and `LATER` seconds after to
-    every other device that wants it, unless you've read that chat by then. Nothing goes while
+    every other device that wants it, unless you've read that chat by then. Nothing goes when the
+    chat's level or mute leaves this kind out, for every device (`store.allows`). Nothing goes while
     you're reading that chat on any device. `interim` is what a Bot says before its reply, which
     the app doesn't count as unread on its own: it reaches only that first device, and the others
     hear just the reply. `prompt` is the question or approval it asks you to answer: once that's
-    answered or gone, the devices still waiting don't hear about it.
+    answered or gone, the devices still waiting don't hear about it. `ask` is what the notification
+    can answer about it without opening the app (`ask_for`).
 
     Blocks for `LATER` when some devices wait: call it on a thread of its own."""
     if prompt and prompts.settled(prompt):
+        return
+    if not store.allows(chat, kind):
+        logger.info("usual-bot: push held chat=%s kind=%s: its level or mute", tag(chat), kind)
         return
     if store.is_open(chat):
         logger.info("usual-bot: push held chat=%s kind=%s: open on a device", tag(chat), kind)
@@ -124,20 +129,23 @@ def deliver(
     logger.info(
         "usual-bot: push chat=%s kind=%s now=%s later=%s", tag(chat), kind, _tags(first), _tags(rest)
     )
-    _send(first, kind, title, preview, chat, interim, prompt)
+    _send(first, kind, title, preview, chat, interim, prompt, ask)
     if not rest:
         return
     time.sleep(LATER)
     if prompt and prompts.settled(prompt):
         logger.info("usual-bot: push skipped chat=%s later=%s: answered meanwhile", tag(chat), _tags(rest))
+    elif not store.allows(chat, kind):
+        logger.info("usual-bot: push skipped chat=%s later=%s: muted meanwhile", tag(chat), _tags(rest))
     elif not (store.is_open(chat) or store.read_since(chat, since)):
-        _send(rest, kind, title, preview, chat, interim, prompt)
+        _send(rest, kind, title, preview, chat, interim, prompt, ask)
     else:
         logger.info("usual-bot: push skipped chat=%s later=%s: read meanwhile", tag(chat), _tags(rest))
 
 
 def _send(
-    device_ids: list[str], kind: str, title: str, preview: str, chat: str, interim: bool, prompt: str | None = None
+    device_ids: list[str], kind: str, title: str, preview: str, chat: str, interim: bool, prompt: str | None = None,
+    ask: dict | None = None,
 ) -> None:
     # Read again: a device may have gone, or had clears owed, while the others waited.
     devices = store.devices()
@@ -154,6 +162,12 @@ def _send(
             payload["interim"] = True
         if prompt:
             payload["prompt"] = prompt
+            if ask:
+                payload["ask"] = _sealed_ask(ask, device.get("previews", True))
+                # Choices in a script JSON escapes (6 bytes a character) can pass what the relay
+                # takes: the typed answer still fits.
+                if len(json.dumps(payload)) > _READ_ROOM and payload["ask"].get("choices"):
+                    payload["ask"] = {"kind": "question", "choices": []}
         if read := _fitting(payload, chat, store.owed_clears(device_id)):
             payload["read"] = carried[device_id] = read
         pushes.append((device["relay"], relay.push(device_id, device, kind, payload, chat)))
@@ -175,6 +189,44 @@ def _send(
     store.note_told(sent, chat)
     if prompt and (late := prompts.sent(prompt, sent)):
         _clear_prompt(late, chat, prompt)
+
+
+# A question's choices go as buttons when there are this few, each this short; otherwise the
+# notification offers a typed answer only. The app takes the same number (`NotificationActions`).
+_MAX_CHOICES = 4
+_MAX_CHOICE = 200
+
+
+def ask_for(kind: str, params: dict) -> dict | None:
+    """What a notification can answer without opening the app: Allow Once and Deny on an approval,
+    and a question's choices or a typed answer. `None` for anything else, such as a secret, and for
+    several questions at once, which the app answers."""
+    if kind == "approval":
+        choices = params.get("choices")
+        offered = [str(choice) for choice in choices] if isinstance(choices, list) else []
+        return {"kind": "approval", "allows_once": not offered or "once" in offered}
+    if kind != "clarify":
+        return None
+    questions = params.get("questions")
+    if isinstance(questions, list):
+        if len(questions) != 1 or not isinstance(questions[0], dict):
+            return None
+        params = questions[0]
+    choices = params.get("choices")
+    choices = [str(choice) for choice in choices] if isinstance(choices, list) else []
+    fits = (
+        not params.get("multi_select")
+        and 0 < len(choices) <= _MAX_CHOICES
+        and all(0 < len(choice) <= _MAX_CHOICE for choice in choices)
+    )
+    return {"kind": "question", "choices": choices if fits else []}
+
+
+def _sealed_ask(ask: dict, previews: bool) -> dict:
+    """With previews off, a question's buttons would say what was asked: a typed answer only."""
+    if ask.get("kind") == "question" and not previews:
+        return {"kind": "question", "choices": []}
+    return ask
 
 
 def _fitting(payload: dict, chat: str, owed: list[str]) -> list[str]:
@@ -239,14 +291,15 @@ def _push(kind: str, title: str, preview: str, chat: str) -> None:
 
 
 def _push_unless_hidden(
-    kind: str, title: str, preview: str, chat: str, interim: bool = False, prompt: str | None = None
+    kind: str, title: str, preview: str, chat: str, interim: bool = False, prompt: str | None = None,
+    ask: dict | None = None,
 ) -> None:
     """A Bot's own chat. A hidden Bot still speaks up in rooms, which aren't hidden."""
     home = _home()
 
     def deliver_unless_hidden() -> None:
         if not _is_hidden(home):
-            deliver(kind, title, preview, chat, interim=interim, prompt=prompt)
+            deliver(kind, title, preview, chat, interim=interim, prompt=prompt, ask=ask)
 
     threading.Thread(target=_safely, args=(deliver_unless_hidden,), daemon=True).start()
 
@@ -399,12 +452,16 @@ def _asks(kind: str, params: dict) -> str | None:
 def on_prompt(session_id="", kind="", prompt_id="", params=None, **_) -> None:
     """A gateway chat waits for your answer. Runs on Hermes's own worker, in the profile that owns
     the chat, so `_profile()` is that Bot's."""
-    asks = _asks(kind, params if isinstance(params, dict) else {})
+    params = params if isinstance(params, dict) else {}
+    asks = _asks(kind, params)
     if not asks or not prompt_id or _surface() not in _CHAT_PLATFORMS:
         return
     chat = _profile()
     prompts.opened(prompt_id, chat)
-    _push_unless_hidden("needs_you", "{name} needs you", asks, chat, prompt=prompt_id)
+    # Only the app's own Bot Chat shows the request there; one asked in another app's chat is
+    # answered in that app, so its notification offers no answers.
+    ask = ask_for(kind, params) if store.is_app_chat(session_id) else None
+    _push_unless_hidden("needs_you", "{name} needs you", asks, chat, prompt=prompt_id, ask=ask)
 
 
 def on_prompt_settled(prompt_id="", **_) -> None:

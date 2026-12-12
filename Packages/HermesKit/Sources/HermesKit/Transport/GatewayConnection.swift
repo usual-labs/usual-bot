@@ -13,7 +13,9 @@ struct GatewayConnector: Sendable {
         self.makeSocket = makeSocket
     }
 
-    func connect(attempt: Int = 0) async throws -> (JSONRPCChannel, GatewayReady) {
+    /// `cursors`: where each open chat left off, for a gateway that takes them in its first call
+    /// (`JSONRPCChannel.hello`).
+    func connect(attempt: Int = 0, cursors: [ReplayCursor] = []) async throws -> (JSONRPCChannel, GatewayReady) {
         let total = Trace.begin("connect", "attempt=\(attempt)")
         var step = Trace.begin("connect.ticket")
         do {
@@ -27,9 +29,8 @@ struct GatewayConnector: Sendable {
                 step = Trace.begin("connect.ready")
                 var ready = try await channel.waitUntilReady()
                 step.end("dialect=\(ready.dialect.rawValue)")
-                step = Trace.begin("connect.capabilities")
-                // Without this the gateway fails approval requests at once instead of asking the app.
-                let capabilities = try await channel.call("client.capabilities", params: ["server_requests": true])
+                step = Trace.begin("connect.capabilities", "hello=\(ready.resumedHandshake)")
+                let capabilities = try await channel.handshake(ready, cursors: cursors)
                 // Says which app this is, so Hermes and its plugins can tell our turns from another
                 // app's (`turn_client()`). A gateway before Hermes 0.23.5 refuses the key; nothing
                 // else about the connection changes.

@@ -25,6 +25,8 @@ enum GatewayTurn {
     private static let goalPrefix = "[Continuing toward your standing goal"
     /// The line a goal's own turn gets in the chat, where a message of yours would be.
     static var goalStep: String { String(localized: "Carried on with the goal") }
+    /// The line for Hermes picking up a reply a restart interrupted (`auto_continue`).
+    static var resumedNotice: String { String(localized: "Picked up an interrupted reply") }
 
     /// Whether a queued or running turn (`pending`'s `input_id`) is one Hermes started for a goal.
     static func isGoalAdmission(_ inputID: String?) -> Bool { inputID?.hasPrefix("[\"goal-continuation\"") == true }
@@ -38,6 +40,7 @@ enum GatewayTurn {
     /// wrote can disappear.
     static func content(text: String, kind: String?, title: String?) -> TranscriptItem.Content? {
         if kind == hiddenKind { return nil }
+        if kind == PluginCard.displayKind { return PluginCard.content(line: text, title: title) }
         let body = withoutFooter(text)
         if kind == "process_complete" || body.hasPrefix(processPrefix) {
             // The report keeps its first line: how the process ended and its exit code (`ProcessReport`).
@@ -63,7 +66,7 @@ enum GatewayTurn {
             }
             return .result(title: title ?? String(localized: "Message from Hermes"), detail: body)
         case "auto_continue":
-            return .notice(String(localized: "Picked up an interrupted reply"))
+            return .notice(resumedNotice)
         default:
             return .user(text)
         }
@@ -108,6 +111,7 @@ enum GatewayTurn {
         if let (bot, _) = botMessage(text) { return String(localized: "Message from \(bot)") }
         if text.hasPrefix(goalPrefix) { return goalStep }
         if text.hasPrefix(steerPrefix) { return steerPreview }
+        if let plugin = PluginCard.plugin(inLine: text) { return PluginCard.preview(plugin: plugin) }
         return nil
     }
 

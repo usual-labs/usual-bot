@@ -13,8 +13,11 @@
                 Form {
                     Section("Essentials") {
                         row("Search", keys: ["⌘K"])
+                        row("Library", keys: ["⇧⌘L"])
+                        row("Find in the open chat", keys: ["⌘F"])
                         row("New Bot", keys: ["⌘N"])
                         row("New Room", keys: ["⇧⌘N"])
+                        row("New chat with the open Bot", keys: ["⌥⌘N"])
                         row(
                             "Send", hint: commandReturn ? "↵ for a new line" : "⇧↵ for a new line",
                             keys: [commandReturn ? "⌘↵" : "↵"])
@@ -33,11 +36,16 @@
                         row("Stop the reply", keys: ["⌘."])
                         row("Profile or room details", keys: ["⌘I"])
                         row("Show or hide the terminal", keys: ["⌘J"])
+                        row("Export the chat", keys: ["⇧⌘E"])
+                        row("Open in a new window", hint: "Or ⌘-double-click it in the sidebar", keys: ["⌥⌘O"])
+                        row("Earlier / later match", hint: "While finding, ↵ and ⇧↵ too", keys: ["⌘G", "⇧⌘G"])
+                        row("Your previous / next message", keys: ["⌥↑", "⌥↓"])
                     }
                     Section("Navigation") {
                         row("Back / forward", keys: ["⌘[", "⌘]"])
                         row("Previous / next chat", keys: ["⌃⇧Tab", "⌃Tab"])
                         row("Go to chat", keys: ["⌘1–9"])
+                        row("Every Bot's routines", keys: ["⇧⌘R"])
                         row("Collapse sidebar", keys: ["⌃⌘S"])
                     }
                     Section("Window") {

@@ -63,6 +63,7 @@ extension AppModel {
         public func showDemoLinkDown(hasNetwork: Bool) {
             showsDemoLink = true
             link = .offline(GatewayError.timedOut.localizedDescription)
+            linkCode = .connection(GatewayError.timedOut)
             offlineSince = .now.addingTimeInterval(-60)
             self.hasNetwork = hasNetwork
         }
@@ -91,10 +92,12 @@ extension AppModel {
         }
     }
 
-    /// Rooms learn of new messages only from the roster read (`refreshRooms`), so it comes often
-    /// while one is on screen or at work.
+    /// Rooms on a gateway that doesn't say when they move (`groups.changed`) learn of new messages
+    /// only from the roster read (`refreshRooms`), so it comes often while one is on screen or at work.
     var rosterWatchesRooms: Bool {
-        rooms.contains { id, room in isShown(id) || room.activity != .idle || room.phase != .ready }
+        rooms.contains { id, room in
+            room.phase != .ready || !room.pushesChanges && (isShown(id) || room.activity != .idle)
+        }
     }
 
     /// Waits until the roster is due again: `rosterInterval`, or `busyRosterInterval` while rooms or

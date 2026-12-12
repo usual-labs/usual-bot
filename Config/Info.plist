@@ -51,9 +51,20 @@
 	<key>UsualUpdatesURL</key>
 	<string>$(USUAL_UPDATES_URL)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Dictate messages to your Bots.</string>
+	<string>Dictate messages to your Bots, and record voice notes to send them.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Turn what you say into message text, on this device when it can.</string>
+	<!-- iPhone: Phone access, a Bot using the calendars, reminders, contacts and location you share with
+	     it in its profile (Packages/HermesKit/Sources/HermesKit/Phone). Adding an event from a chat uses
+	     Apple's own sheet and needs none of these. -->
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Let the Bots you choose read your calendars and add events to them.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Let the Bots you choose read, add and complete your reminders.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Let the Bots you choose look up people in your contacts.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Let the Bots you choose see where you are while Usual Bot is open.</string>
 	<!-- iPhone launch screen: the Hermes mark centred on the window colour (App/Assets.xcassets), which
 	     the app's splash view continues while it reads the saved sign-in. Ignored on the Mac. -->
 	<key>UILaunchScreen</key>
@@ -86,8 +97,17 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<!-- iPhone: a reply you sent shows as a Live Activity while the app runs (ReplyActivities.swift).
+	     Ignored on the Mac. -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<!-- The App Group folder the share extension leaves what you shared in (ShareContainer). -->
 	<key>UsualShareGroup</key>
 	<string>$(USUAL_SHARE_GROUP)</string>
+	<!-- Messages you send are donated as this, so the share sheet suggests those Bots (App/ShareSuggestions.swift). -->
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INSendMessageIntent</string>
+	</array>
 </dict>
 </plist>

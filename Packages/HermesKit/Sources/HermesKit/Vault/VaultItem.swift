@@ -36,6 +36,9 @@ public struct VaultItem: Identifiable, Equatable, Sendable, Decodable {
     /// Only items in the Hermes vault can be removed; a manager's stay in the manager.
     public var isRemovable: Bool { backend == "local" }
 
+    /// Hermes 1.0 can change an item in its own vault, of a kind the edit form knows.
+    public var isEditable: Bool { isRemovable && VaultDraft.Kind(rawValue: kind) != nil }
+
     public var added: Date? { createdAt.flatMap(Routine.date) }
 }
 
@@ -143,7 +146,7 @@ public struct VaultDraft: Sendable, CustomStringConvertible {
     }
 
     /// The vault binds a login to a site, so the site has to be a real web address.
-    private var hasOrigin: Bool {
+    var hasOrigin: Bool {
         guard let origin, let parts = URLComponents(string: origin), let host = parts.host, !host.isEmpty else {
             return false
         }

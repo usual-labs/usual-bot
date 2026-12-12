@@ -12,14 +12,29 @@ public actor AuthSession {
     private let http: any HTTPTransport
     private let now: @Sendable () -> Date
     private var refreshing: Task<TokenSet, any Error>?
+    /// Off in the share extension, which iOS can end mid-request: a renewal the gateway made but
+    /// this process never saved would leave the app replaying a spent refresh token, which signs
+    /// you out. There a renewal throws `RenewalLeftToApp` instead.
+    private let renews: Bool
+    /// How a sign-in without a refresh token renews: a Hermes Cloud machine's pass, which the
+    /// Hermes that lists the machine hands out (`AppModel+Cloud`). It's given the pass in use, which
+    /// the machine may just have refused, so the answer is never that one again.
+    private let renewal: Renewal?
+
+    public typealias Renewal = @Sendable (_ current: String) async throws -> TokenSet
+
+    /// What a session that doesn't renew throws where it would have renewed.
+    public struct RenewalLeftToApp: Error {}
 
     /// Refresh this long before the access token expires.
     static let refreshMargin: TimeInterval = 60
 
     public init(
         gateway: GatewayAddress, tokens: TokenSet, store: any TokenStore, http: any HTTPTransport,
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() }, renews: Bool = true, renewal: Renewal? = nil
     ) {
+        self.renews = renews
+        self.renewal = renewal
         self.gateway = gateway
         self.tokens = tokens
         self.store = store
@@ -55,6 +70,26 @@ public actor AuthSession {
         }
     }
 
+    /// Sends `body` as it is, with `headers`, and returns a 2xx body as it came: for routes whose
+    /// JSON keys are data, which `json`'s snake_case conversion would rewrite (`calendar_ids` in
+    /// Hermes Mobile's request arguments). A 401 triggers one refresh and one retry.
+    func raw(path: String, method: String, body: Data? = nil, headers: [String: String] = [:]) async throws -> Data {
+        func request(_ bearer: String) -> URLRequest {
+            var request = URLRequest.json(gateway.url(path), method: method, bearer: bearer)
+            if let body {
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.httpBody = body
+            }
+            for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+            return request
+        }
+        do {
+            return try await http.body(for: request(try await accessToken()))
+        } catch GatewayError.http(status: 401, _) {
+            return try await http.body(for: request(try await refresh().accessToken))
+        }
+    }
+
     /// Downloads a file's bytes with the bearer token. A 401 triggers one refresh and one retry.
     func download(path: String, timeout: TimeInterval = 120) async throws -> Data {
         func request(_ bearer: String) -> URLRequest {
@@ -69,6 +104,16 @@ public actor AuthSession {
         }
     }
 
+    /// Sends the request `make` builds around a bearer token, and returns a 2xx body as it came: for
+    /// routes that take or answer something other than JSON. A 401 triggers one refresh and one retry.
+    func body(_ make: @Sendable (_ bearer: String) -> URLRequest) async throws -> Data {
+        do {
+            return try await http.body(for: make(try await accessToken()))
+        } catch GatewayError.http(status: 401, _) {
+            return try await http.body(for: make(try await refresh().accessToken))
+        }
+    }
+
     /// A single-use, 30-second ticket for opening the JSON-RPC socket.
     func webSocketTicket() async throws -> String {
         struct Ticket: Decodable { let ticket: String }
@@ -78,6 +123,7 @@ public actor AuthSession {
     /// Rotates the tokens. Concurrent callers share one request.
     @discardableResult
     func refresh() async throws -> TokenSet {
+        guard renews else { throw RenewalLeftToApp() }
         if let refreshing { return try await refreshing.value }
         let task = Task { try await performRefresh() }
         refreshing = task
@@ -90,10 +136,17 @@ public actor AuthSession {
             let refreshToken: String
             let provider: String
         }
+        if let renewal {
+            let fresh = try await renewal(tokens.accessToken)
+            tokens = fresh
+            try? store.save(fresh, for: gateway)
+            return fresh
+        }
         let held = try await store.refreshLock?.acquire()
         defer { held?.release() }
-        // The share extension renews this sign-in too. When it has since the pair here was read,
-        // ours is spent: take its pair, and renew only if that's about to expire as well.
+        // Another process may have renewed since the pair here was read (the share extension
+        // doesn't any more, but an older one did): then ours is spent, so take its pair, and
+        // renew only if that's about to expire as well.
         if let stored = try? store.load(for: gateway), stored.refreshToken != tokens.refreshToken {
             tokens = stored
             if !stored.expires(within: Self.refreshMargin, now: now()) { return stored }

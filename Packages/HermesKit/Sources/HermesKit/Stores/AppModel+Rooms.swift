@@ -10,9 +10,12 @@ extension AppModel {
             case .array(let rows) = result["rooms"], edits == roomEdits
         else { return nil }
         let summaries = rows.compactMap(RoomSummary.init)
+        let calls = summaries.isEmpty ? nil : await readRoomCalls(on: channel)
+        guard edits == roomEdits else { return nil }
         var listed: [Contact.ID: RoomThread] = [:]
         for summary in summaries {
             let room = roomThread(for: summary)
+            calls?.apply(to: room)
             listed[RoomSummary.contactID(summary.id)] = room
             // A room asking for approval writes no event, so one at work is read until it's done.
             if summary.latestSeq > room.cursor || room.phase != .ready || room.activity != .idle {
@@ -23,6 +26,67 @@ extension AppModel {
         for room in contacts where room.kind != .agent && listed[room.id] == nil { drafts.forget(room.id) }
         rooms = listed
         return summaries.map(Contact.init(room:))
+    }
+
+    /// The room calls the gateway takes, read once per link. A gateway without the call gets none
+    /// of the calls that need it: files and changing members stay hidden. One that fails to answer
+    /// is asked again at the next read, and its rooms keep what they had.
+    private func readRoomCalls(on channel: JSONRPCChannel) async -> RoomCalls? {
+        if let known = roomCalls, known.link === channel { return known }
+        let calls: RoomCalls
+        do {
+            let result = try await channel.call("groups.capabilities", params: [:])
+            calls = RoomCalls(link: channel, result: result)
+        } catch GatewayError.rpc(let code, _) where code == -32601 {
+            calls = RoomCalls(link: channel, result: [:])
+        } catch {
+            // `runtime_draining` while Hermes restarts, a timeout: not an answer.
+            return nil
+        }
+        roomCalls = calls
+        return calls
+    }
+
+    /// `groups.changed`: rooms moved on the gateway. The rooms it names read again now; one it names
+    /// that isn't listed yet, or a change it doesn't place (no `room_ids`), brings the room list's
+    /// read forward too.
+    func roomsChanged(_ payload: JSONValue) {
+        guard case .array(let named) = payload["room_ids"] else {
+            for (id, room) in rooms where isShown(id) || room.activity != .idle { Task { await room.sync() } }
+            readRosterSoon()
+            return
+        }
+        var unknown = false
+        for roomID in named.compactMap(\.stringValue) {
+            if let room = rooms[RoomSummary.contactID(roomID)] {
+                Task { await room.sync() }
+            } else {
+                unknown = true
+            }
+        }
+        if unknown { readRosterSoon() }
+    }
+
+    /// Changes which of this gateway's Bots are in a room. The room keeps its messages.
+    public func updateRoomMembers(_ contact: Contact, to agents: [Contact]) async throws {
+        guard let room = rooms[contact.id] else { return }
+        let profiles = agents.map { $0.details?.profile ?? $0.id }
+        guard profiles != room.memberProfiles else { return }
+        // The Bots Change Members listed; a member not among them stays in the room.
+        let offered = Set(
+            (contacts + hiddenBots).filter { $0.kind == .agent }.map { $0.details?.profile ?? $0.id }
+                .filter(room.offers))
+        if isDemo {
+            room.updateSampleMembers(to: profiles, offered: offered)
+        } else {
+            guard let channel else { throw GatewayError.disconnected }
+            try await room.updateMembers(to: profiles, offered: offered, on: channel)
+        }
+        roomEdits += 1
+        if let index = contacts.firstIndex(where: { $0.id == contact.id }) {
+            contacts[index].kind = .room(memberIDs: room.memberProfiles)
+        }
+        nameRoomMembers()
     }
 
     /// Gives every room the sidebar's names for its Bots, hidden ones included, so a member reads
@@ -47,6 +111,7 @@ extension AppModel {
 
     private func makeRoom(_ summary: RoomSummary, id: Contact.ID) -> RoomThread {
         let room = RoomThread(summary: summary, channel: { [weak self] in self?.channel })
+        if let roomCalls, roomCalls.link === channel { roomCalls.apply(to: room) }
         wireAlerts(of: room, id: id)
         return room
     }
@@ -171,4 +236,34 @@ extension AppModel {
             return contact.id
         }
     #endif
+}
+
+/// What `groups.capabilities` said, for the link it was read on. The link is held weakly and
+/// compared by identity: after a reconnect or a switch of gateway, a new channel may reuse the old
+/// one's address, which an `ObjectIdentifier` would take for the same link.
+struct RoomCalls {
+    weak var link: JSONRPCChannel?
+    /// The room calls the gateway takes.
+    let methods: Set<String>
+    /// The Bots it would seat; `nil` where it didn't say.
+    let seatable: Set<String>?
+
+    init(link: JSONRPCChannel, result: JSONValue) {
+        self.link = link
+        if case .array(let listed) = result["methods"] {
+            methods = Set(listed.compactMap(\.stringValue))
+        } else {
+            methods = []
+        }
+        if case .array(let listed) = result["seatable_profiles"] {
+            seatable = Set(listed.compactMap(\.stringValue))
+        } else {
+            seatable = nil
+        }
+    }
+
+    @MainActor func apply(to room: RoomThread) {
+        if room.methods != methods { room.methods = methods }
+        if room.seatable != seatable { room.seatable = seatable }
+    }
 }

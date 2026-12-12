@@ -46,7 +46,9 @@ struct ChatThreadTests {
         try await waitUntil { gateway.socket.sent.count == 2 }
         #expect(gateway.socket.sent[1] == ["jsonrpc": "2.0", "id": "srq-1", "result": ["choice": "once"]])
         #expect(thread.approvals.isEmpty)
-        #expect(thread.state.items.last?.content == .notice("You allowed “git push -u origin main” once"))
+        #expect(
+            thread.state.items.last?.content
+                == .approvals([AnsweredApproval(command: "git push -u origin main", choice: .once)]))
         #expect(thread.activity == .working)
     }
 

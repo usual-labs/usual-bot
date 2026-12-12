@@ -3,7 +3,7 @@ import Foundation
 extension ThreadState {
     /// This transcript, just loaded from the gateway, takes over what `earlier` showed live and the
     /// gateway doesn't send back: a call's time, result and failure (`session.resume` sends a tool
-    /// row's arguments only), and a Stopped line where the turn closed on a row it hides. `earlier`
+    /// row's arguments only), each reply's time (`ReplyTime`), and a Stopped line where the turn closed on a row it hides. `earlier`
     /// is the transcript it replaces, on screen or from the offline cache. Only what matches goes
     /// across: the same call, or a Stopped line after the same message or call.
     mutating func keepLiveDetails(from earlier: ThreadState) {
@@ -22,6 +22,7 @@ extension ThreadState {
             else { continue }
             insertNotice(Self.stopped, after: itemID)
         }
+        keepReplyTimes(from: earlier)
     }
 
     /// What a Stopped line came after: a call, or a message.
@@ -78,5 +79,7 @@ extension ToolStep {
         output = output ?? live.output
         exitCode = exitCode ?? live.exitCode
         audioFiles = audioFiles ?? live.audioFiles
+        // History keeps a call's arguments, not what it found: the live titles and passages win.
+        sources = live.sources ?? sources
     }
 }

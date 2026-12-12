@@ -38,7 +38,7 @@ struct RoutineEditor: View {
     }
 
     var body: some View {
-        SheetForm(
+        RoutineForm(
             title: Text(routine == nil ? "New Routine" : "Edit Routine"),
             back: back.map { SheetBack(label: Text("Back to templates"), perform: $0) },
             cancel: { done(nil) },
@@ -55,6 +55,11 @@ struct RoutineEditor: View {
                 whatToDo
                 when
                 results
+                if list.features.hasOptions {
+                    RoutineOptions(
+                        draft: $draft, features: list.features, isOneOff: RoutineSchedule.isOneOff(schedule),
+                        routine: routine, agentName: agentName)
+                }
                 if let problem {
                     Section {
                         Text(problem)
@@ -64,9 +69,7 @@ struct RoutineEditor: View {
                 }
             }
         }
-        #if os(macOS)
-            .zoomedFrame(width: 460, height: 560)
-        #endif
+        .routineSheetFrame(height: 560)
     }
 
     @ViewBuilder private var whatToDo: some View {
@@ -127,6 +130,24 @@ struct RoutineEditor: View {
                 DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
                     .clickable()
             }
+            if choice.preset.hasAmount {
+                HStack(spacing: 10) {
+                    Stepper(value: $choice.amount, in: 1...999) {
+                        (choice.preset == .once ? Text("In \(choice.amount)") : Text("Every \(choice.amount)"))
+                            .monospacedDigit()
+                    }
+                    .accessibilityValue(Text(RoutineSchedule.plainWords(choice.expression ?? "")))
+                    Picker("Unit", selection: $choice.unit) {
+                        Text("minutes").tag(RoutineSchedule.Unit.minutes)
+                        Text("hours").tag(RoutineSchedule.Unit.hours)
+                        Text("days").tag(RoutineSchedule.Unit.days)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .clickable()
+                    .fixedSize()
+                }
+            }
             if choice.preset == .custom {
                 VaultTextField(title: "Like every 2h or weekdays at 9am", text: $custom, isLiteral: true)
                 Text(
@@ -145,13 +166,9 @@ struct RoutineEditor: View {
     }
 
     private var results: some View {
-        field("Results") {
-            Picker("Results", selection: $draft.delivery) {
-                Text("Post in this chat").tag(RoutineDelivery.thisChat)
-                Text("Keep in past runs only").tag(RoutineDelivery.pastRunsOnly)
-                if let original, case .elsewhere(let raw) = original {
-                    Text("Keep sending to \(RoutineDelivery.places(raw, profile: list.profile))").tag(original)
-                }
+        field("Send results to") {
+            Picker("Send results to", selection: $draft.delivery) {
+                RoutineDeliveryChoices(list: list, original: original)
             }
             .clickable()
             .labelsHidden()
@@ -166,6 +183,7 @@ struct RoutineEditor: View {
                 .foregroundStyle(Theme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .task { await list.loadDeliveryTargets() }
     }
 
     private var original: RoutineDelivery? {
@@ -175,9 +193,13 @@ struct RoutineEditor: View {
     private var resultsHint: String {
         switch draft.delivery {
         case .thisChat:
-            String(localized: "\(agentName) gets the result as a message here and replies to it, which uses a turn.")
+            String(localized: "\(agentName) reads it here and replies, which uses a turn.")
         case .pastRunsOnly:
             String(localized: "Nothing is posted. Open the routine to read each run.")
+        case .inbox:
+            String(localized: "Filed unread in the Inbox, under Routines. Reply there to carry it on.")
+        case .elsewhere(let raw) where list.deliveryTargets.contains(where: { $0.id == raw }):
+            String(localized: "Posted in its home channel there.")
         case .elsewhere:
             String(localized: "Set up in Hermes. Usual Bot leaves it as it is.")
         }
@@ -239,6 +261,8 @@ struct RoutineEditor: View {
         case .monthly: "Every month, on the 1st"
         case .hourly: "Every hour"
         case .every15Minutes: "Every 15 minutes"
+        case .interval: "Interval"
+        case .once: "Once, in…"
         case .custom: "Custom"
         }
     }

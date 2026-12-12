@@ -2,9 +2,15 @@ import HermesKit
 import SwiftUI
 import UsualUI
 
+#if os(iOS)
+    import UIKit
+#endif
+
 @main
 struct UsualBotApp: App {
     @State private var model: AppModel
+    /// What the widgets show, and on the Mac the menu bar's count.
+    @State private var glance: GlanceWatcher
     #if os(macOS)
         @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     #else
@@ -15,12 +21,17 @@ struct UsualBotApp: App {
         @State private var quickPanel: QuickPanelController
         /// Keeps the quick panel and the app within reach after the window is closed.
         @State private var menuBarItem: MenuBarItem
+        /// Covers the windows' sheets while the app is locked; the windows cover themselves.
+        @State private var lockedSheets: LockedSheets
     #else
         /// The app's own Tailscale device, which gateway traffic takes while it's on.
         @State private var tailscale: BuiltInTailscale
         @State private var systemSignIn = WebAuthSignInPresenter()
         @State private var tailnetSignIn: TailnetSignInPresenter
         @State private var backgroundLink: BackgroundLink
+        @State private var replyActivities: ReplyActivities
+        /// Covers the app while it's locked, and in the app switcher.
+        @State private var lockCover: LockCover
         @Environment(\.scenePhase) private var scenePhase
     #endif
 
@@ -36,9 +47,17 @@ struct UsualBotApp: App {
             let tailscale = BuiltInTailscale()
             _tailscale = State(initialValue: tailscale)
             _tailnetSignIn = State(initialValue: TailnetSignInPresenter(tailnet: tailscale.tailnet))
-            let live = { AppModel(session: { try await tailscale.session() }) }
+            let live: () -> AppModel = {
+                let model = AppModel(session: { try await tailscale.session() })
+                model.hermesFinder = tailscale.finder()
+                return model
+            }
         #else
-            let live = { AppModel() }
+            let live: () -> AppModel = {
+                let model = AppModel()
+                model.hermesFinder = .thisMac()
+                return model
+            }
         #endif
         #if DEBUG
             // USUALBOT_DEMO=1 (or --demo) shows made-up agents instead of signing in, for screenshots and for
@@ -47,6 +66,7 @@ struct UsualBotApp: App {
                 ProcessInfo.processInfo.environment["USUALBOT_DEMO"] == "1"
                 || ProcessInfo.processInfo.arguments.contains("--demo")
                 || ProcessInfo.processInfo.arguments.contains("--demo-long-chat")
+                || ProcessInfo.processInfo.arguments.contains("--demo-first-run")
             let model =
                 demo
                 ? AppModel.demo(
@@ -54,8 +74,26 @@ struct UsualBotApp: App {
                     // USUALBOT_DEMO_SHARE=1 (or --demo-share) puts what you share into the demo's
                     // chats. Without it the demo leaves the shared folder to the real sign-in.
                     share: ProcessInfo.processInfo.environment["USUALBOT_DEMO_SHARE"] == "1"
-                        || ProcessInfo.processInfo.arguments.contains("--demo-share") ? .appGroup() : nil)
+                        || ProcessInfo.processInfo.arguments.contains("--demo-share") ? .appGroup() : nil,
+                    // --demo-first-run shows the Welcome screen; signing in from it enters the demo.
+                    firstRun: ProcessInfo.processInfo.arguments.contains("--demo-first-run"))
                 : live()
+            // The demo leaves the widgets to the real sign-in unless asked: USUALBOT_DEMO_WIDGETS=1
+            // (or --demo-widgets) shows its Bots there, until the real app writes again.
+            let glanceStore =
+                !demo || ProcessInfo.processInfo.environment["USUALBOT_DEMO_WIDGETS"] == "1"
+                    || ProcessInfo.processInfo.arguments.contains("--demo-widgets") ? GlanceStore.appGroup() : nil
+            // --demo-locked starts the demo behind Settings › Privacy's lock, for screenshots.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-locked") { model.lock.lockForDemo() }
+            // --demo-youre-in opens on "You're in", as after a gateway's first sign-in (--demo-first-run
+            // shows it after Connect).
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-youre-in") { model.showDemoYoureIn() }
+            // --demo-tailnet opens the connect screen with made-up Hermes machines to pick from.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-tailnet") { model.showDemoFindHermes() }
+            // --demo-update offers a made-up newer build; --demo-updated shows the tip after an update.
+            let newer = ProcessInfo.processInfo.arguments.contains("--demo-update")
+            let updated = ProcessInfo.processInfo.arguments.contains("--demo-updated")
+            if demo, newer || updated { model.showDemoUpdate(newer: newer, updated: updated) }
             // --demo-link-down and --demo-no-network show the demo as a bad network would.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-link-down") {
                 model.showDemoLinkDown(hasNetwork: true)
@@ -64,8 +102,16 @@ struct UsualBotApp: App {
             }
         #else
             let model = live()
+            let glanceStore = GlanceStore.appGroup()
         #endif
         _model = State(initialValue: model)
+        QuickActions.model = model
+        let glance = GlanceWatcher(model: model, store: glanceStore)
+        _glance = State(initialValue: glance)
+        model.messageSent = { contact, conversation, picture in
+            ShareSuggestions.donate(contact, conversation: conversation, picture: picture)
+        }
+        model.shareSuggestionsForgotten = { ShareSuggestions.forget(gateway: $0) }
         #if os(macOS)
             #if DEBUG
                 ScrollBench.startIfAsked()
@@ -73,10 +119,23 @@ struct UsualBotApp: App {
                 PanelBench.startIfAsked(model: model)
                 ReplyBench.startIfAsked(model: model)
             #endif
-            let quickPanel = QuickPanelController(model: model)
+            #if DEBUG
+                // The demo has no screen to take from: a made-up window and selection stand in.
+                let grabber: any ScreenGrabber = demo ? DemoScreenGrabber() : MacScreenGrabber()
+            #else
+                let grabber: any ScreenGrabber = MacScreenGrabber()
+            #endif
+            let quickPanel = QuickPanelController(model: model, grabber: grabber)
             _quickPanel = State(initialValue: quickPanel)
-            _menuBarItem = State(initialValue: MenuBarItem(controller: quickPanel))
+            let menuBarItem = MenuBarItem(controller: quickPanel, model: model)
+            _menuBarItem = State(initialValue: menuBarItem)
+            glance.changed = { menuBarItem.show($0) }
             AgentNotifications.shared.watch(model, showApp: { quickPanel.showMainWindow() })
+            ShortcutHost.shared = ShortcutHost(model: model, showApp: { quickPanel.showMainWindow() })
+            // What you shared couldn't be sent as it was: it waits in the window.
+            model.sharedNeedsYou = { quickPanel.showMainWindow() }
+            // The share extension left something to send; the app sends it without coming forward.
+            ShareSignal.observe { model.lookForSharedItems() }
             // The window has no title bar for tabs to sit under; this also removes the tab menu items.
             NSWindow.allowsAutomaticWindowTabbing = false
             // Drafts are written twice a second as you type; quitting writes the rest.
@@ -93,20 +152,80 @@ struct UsualBotApp: App {
                 MainActor.assumeIsolated {
                     model.lookForSharedItems()
                     Task { await AgentNotifications.shared.lookForNews() }
+                    // Settings › Privacy's lock: away long enough, it asks to unlock.
+                    model.lock.cameBack()
+                    Task { await model.lock.askIfDue() }
                 }
             }
+            // Siri's Bot names, for while you're in another app.
+            NotificationCenter.default.addObserver(
+                forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated {
+                    QuickActions.refresh()
+                    // The ⌥Space panel doesn't make the app active; using it counts as being here.
+                    if !quickPanel.isVisible { model.lock.wentAway() }
+                }
+            }
+            // Left in front and walked away from, the Mac counts as away once its screen sleeps.
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { model.lock.wentAway() }
+            }
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated {
+                    // Behind another app too: a window left in view still shows its chats.
+                    guard NSApp.isActive else { return model.lock.refresh() }
+                    model.lock.cameBack()
+                    Task { await model.lock.askIfDue() }
+                }
+            }
+            _lockedSheets = State(initialValue: LockedSheets(lock: model.lock))
         #else
             AgentNotifications.shared.watch(model, showApp: {})
-            let backgroundLink = BackgroundLink(model: model, suspend: { tailscale.suspend() })
+            let replyActivities = ReplyActivities(model: model)
+            _replyActivities = State(initialValue: replyActivities)
+            let backgroundLink = BackgroundLink(
+                model: model,
+                suspend: {
+                    tailscale.suspend()
+                    // Nothing follows a reply from here on, and nothing updates the widgets.
+                    replyActivities.letGo()
+                    glance.flush()
+                })
             _backgroundLink = State(initialValue: backgroundLink)
+            _lockCover = State(initialValue: LockCover(lock: model.lock))
             PushRegistration.woken = { await backgroundLink.woken(by: $0) }
+            PushRegistration.phoneWoken = { wake in
+                // Launched just for this, the model still thinks it's on screen, which location needs.
+                if UIApplication.shared.applicationState == .background { model.setForeground(false) }
+                return await model.phoneWoken(wake)
+            }
+            ShortcutHost.shared = ShortcutHost(model: model, hold: { try await backgroundLink.shortcut($0) })
+            AgentNotifications.shared.whileAnswering = { await backgroundLink.whileAnswering($0) }
+        #endif
+        #if DEBUG
+            // --demo-notifications (or USUALBOT_DEMO_NOTIFICATIONS=1) posts the demo's approval,
+            // question and message as notifications, to answer from there.
+            if demo,
+                ProcessInfo.processInfo.arguments.contains("--demo-notifications")
+                    || ProcessInfo.processInfo.environment["USUALBOT_DEMO_NOTIFICATIONS"] == "1"
+            {
+                Task { await AgentNotifications.shared.showDemoNotifications() }
+            }
         #endif
     }
 
     var body: some Scene {
         WindowGroup(id: "main") {
             rootView
-                .task { await model.restore() }
+                .task {
+                    await model.restore()
+                    QuickActions.refresh()
+                }
                 .task { PushRegistration.start(model.relay) }
                 .task { await model.update.watch() }
                 // A network back, or a move to another one, tries the gateway at once.
@@ -118,16 +237,30 @@ struct UsualBotApp: App {
                 }
                 #if os(macOS)
                     .providesMainWindow(to: quickPanel)
+                    // A `usualbot://new` link: the Mac's way to write to anyone is the ⌥Space panel.
+                    .onChange(of: model.requestedNewMessage) { _, asked in
+                        guard asked else { return }
+                        model.requestedNewMessage = false
+                        quickPanel.show()
+                    }
                     // A link opens its chat in this window, not a new one.
                     .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 #else
+                    // The share extension can't use the built-in Tailscale, so it hands shares to the app.
+                    .onChange(of: tailscale.isOn, initial: true) { _, on in model.reachesGatewayOnlyInApp = on }
                     // iOS suspends a backgrounded app's sockets; reconnect on return instead.
                     .onChange(of: scenePhase) { _, phase in
                         backgroundLink.sceneChanged(to: phase)
+                        replyActivities.sceneChanged(foreground: phase == .active)
                         // Back from another app, where you may have shared something to a Bot.
                         if phase == .active {
                             model.lookForSharedItems()
                             Task { await AgentNotifications.shared.lookForNews() }
+                            // What Bots asked of this phone while it was away (Phone access).
+                            Task { await model.answerPhone() }
+                        } else if phase == .background {
+                            // The app icon's quick actions, for when you next press it.
+                            QuickActions.refresh()
                         }
                     }
                 #endif
@@ -141,13 +274,31 @@ struct UsualBotApp: App {
             .handlesExternalEvents(matching: ["*"])
             .windowBackgroundDragBehavior(.enabled)
             .defaultSize(width: 1100, height: 720)
-            .commands { UsualBotCommands() }
+            .commands { UsualBotCommands(model: model) }
         #endif
 
         #if os(macOS)
+            // A chat or room in a window of its own: Open in New Window, or ⌘-double-click its row.
+            // Keyed by gateway and chat, so macOS reopens it after a relaunch.
+            WindowGroup("Chat", id: ChatWindowID.scene, for: ChatWindowID.self) { $id in
+                if let id {
+                    ChatWindow(model: model, id: id) { quickPanel.showMainWindow() }
+                        .providesMainWindow(to: quickPanel)
+                        .reportsProblems(model: model)
+                        .coveredWhileLocked(model.lock)
+                }
+            }
+            .windowStyle(.hiddenTitleBar)
+            .windowBackgroundDragBehavior(.enabled)
+            .defaultSize(width: 620, height: 760)
+            // Links open in the main window, never here.
+            .handlesExternalEvents(matching: [])
+            // Opened only for a chat: File › New would show an empty window.
+            .commandsRemoved()
+
             // An agent's computer, live, from the chat's Computer button.
             WindowGroup("Computer", id: "bot-screen", for: String.self) { $contactID in
-                if let contactID { BotScreenWindow(model: model, contactID: contactID) }
+                if let contactID { BotScreenWindow(model: model, contactID: contactID).coveredWhileLocked(model.lock) }
             }
             .defaultSize(width: 1000, height: 680)
             // Opened only from a chat, for its agent: File › New would show an empty window.
@@ -155,14 +306,38 @@ struct UsualBotApp: App {
 
             // An agent's browser, live, from the chat's Browser button.
             WindowGroup("Browser", id: "bot-browser", for: String.self) { $contactID in
-                if let contactID { BotBrowserWindow(model: model, contactID: contactID) }
+                if let contactID {
+                    BotBrowserWindow(model: model, contactID: contactID).coveredWhileLocked(model.lock)
+                }
             }
             // 1440 wide pages show at full size, with room for the bar above them.
             .defaultSize(width: 1440, height: 880)
             .commandsRemoved()
 
+            // Every Bot's routines, from the sidebar's Routines button and Go › Routines.
+            Window("Routines", id: RoutinesWindow.id) {
+                RoutinesWindow(model: model).coveredWhileLocked(model.lock)
+            }
+            .defaultSize(width: 920, height: 640)
+            .commandsRemoved()
+
+            // Help › Report a Problem, the menu bar item, About, and an error's Report link.
+            Window("Report a Problem", id: ProblemReportWindow.id) {
+                ProblemReportWindow(model: model).coveredWhileLocked(model.lock)
+            }
+            .defaultSize(width: 560, height: 720)
+            .commandsRemoved()
+
+            // Usual Bot › Add iPhone…: the gateway as a code for the iPhone, and whether it can connect.
+            Window("Add iPhone", id: AddPhoneWindow.id) {
+                AddPhoneWindow(model: model).coveredWhileLocked(model.lock)
+            }
+            .windowResizability(.contentSize)
+            .commandsRemoved()
+
             Settings {
                 SettingsView(model: model, desktopControls: AnyView(DesktopSettings(controller: quickPanel)))
+                    .coveredWhileLocked(model.lock)
             }
         #endif
     }
@@ -171,6 +346,7 @@ struct UsualBotApp: App {
         private var rootView: some View {
             RootView(model: model, presenter: presenter)
                 .environment(\.quickMessageShortcut, quickPanel.keyboardShortcut.label)
+                .coveredWhileLocked(model.lock)
         }
     #else
         private var rootView: some View {

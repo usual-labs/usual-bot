@@ -37,11 +37,14 @@ struct RoomPanel: View {
     var planLimits: PlanLimitOverview? = nil
     /// Bots hidden from the sidebar: they answer here, but their chats don't open until shown again.
     var hidden: Set<Contact.ID> = []
+    /// Every Bot on this gateway, hidden ones included, for Change Members.
+    var everyone: [Contact] = []
 
     @Environment(\.roomEditing) private var editing
     @Environment(\.botDirectory) private var directory
     @State private var edit: RoomEdit?
     @State private var showsSettings = false
+    @State private var changesMembers = false
 
     var body: some View {
         ProfileForm(top: nil) {
@@ -63,6 +66,7 @@ struct RoomPanel: View {
                 )
             }
             whoAnswers
+            ChatAlertsSection(contact: room)
             if let editing { actions(editing) }
         }
         #if os(iOS)
@@ -76,6 +80,15 @@ struct RoomPanel: View {
                     current: settings, modes: thread.routingModes, members: leadChoices,
                     unavailable: editing.unavailable
                 ) { try await editing.saveSettings(room, $0) }
+            }
+        }
+        .sheet(isPresented: $changesMembers) {
+            if let editing {
+                RoomMembersSheet(
+                    agents: seatable, current: members.map(\.id),
+                    others: max(thread.state.members.count - members.count, 0),
+                    lead: thread.leadID.flatMap(contact(of:))?.id, locked: thread.membersLocked
+                ) { try await editing.updateMembers(room, $0) }
             }
         }
     }
@@ -153,12 +166,22 @@ struct RoomPanel: View {
             if thread.settings != nil {
                 RoomActionRow(title: "Room Settings…") { showsSettings = true }
             }
+            // Hermes after 0.23.6; before it, a room's Bots are the ones it was made with.
+            if thread.editsMembers, !everyone.isEmpty {
+                RoomActionRow(title: "Change Members…") { changesMembers = true }
+            }
             RoomActionRow(title: "Rename Room…") { edit = .rename(room) }
             RoomActionRow(title: "Delete Room…", role: .destructive) { edit = .delete(room) }
         } footer: {
             if let reason = editing.unavailable { Text(reason) }
         }
         .disabled(editing.unavailable != nil)
+    }
+
+    /// The Bots Change Members lists: those the gateway would seat, and the members, which can be
+    /// taken out. A member not listed (its Bot gone from this device, say) stays in the room.
+    private var seatable: [Contact] {
+        everyone.filter { thread.offers($0.details?.profile ?? $0.id) }
     }
 
     /// A member's name: its Bot's sidebar name where it's on this gateway.
@@ -204,9 +227,10 @@ struct RoomPanel: View {
             AgentAvatar(contact: still(member), size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
+                    // In the colour its messages are headed with.
                     Text(member.name)
                         .scaledFont(size: 14, weight: .medium)
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(MemberColor.color(for: member))
                     if isLead(member) {
                         Text("Lead")
                             .scaledFont(size: 11, weight: .medium)

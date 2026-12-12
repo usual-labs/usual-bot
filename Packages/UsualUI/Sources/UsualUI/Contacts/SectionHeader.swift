@@ -1,10 +1,11 @@
 import HermesKit
 import SwiftUI
 
-/// A section's heading in the sidebar. Click it to fold the section; a folded heading shows what
-/// its hidden rows would, so nothing waiting for you goes out of sight. A section's actions are a
-/// context menu on the Mac. On iPhone, as in Grok, a tap folds and touch and hold opens them: a list
-/// header can't have a context menu, so the heading is a menu whose tap folds.
+/// A section's heading in the sidebar. Click it to fold the section; a folded heading shows how many
+/// chats it holds and what its hidden rows would, so nothing waiting for you goes out of sight.
+/// A section's actions are a context menu on the Mac. On iPhone, as in Grok, a tap folds and touch
+/// and hold opens them: a list header can't have a context menu, so the heading is a menu whose
+/// tap folds.
 struct SectionHeader<Actions: View>: View {
     let title: String
     let block: SidebarBlock
@@ -72,6 +73,13 @@ struct SectionHeader<Actions: View>: View {
             #endif
             Spacer(minLength: 0)
             if isFolded {
+                if !block.contacts.isEmpty {
+                    Text(verbatim: SidebarSpeech.chatCount(block.contacts.count))
+                        .scaledFont(size: Self.countSize)
+                        .foregroundStyle(Theme.secondaryInk.opacity(0.75))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
                 ContactIndicator(
                     needsYou: block.needsYou, unreadCount: block.unreadCount, isMarkedUnread: block.hasMarkedUnread)
             }
@@ -100,6 +108,7 @@ struct SectionHeader<Actions: View>: View {
     }
 
     private static var titleSize: CGFloat { SectionNameField.titleSize }
+    private static var countSize: CGFloat { SectionNameField.titleSize - 1 }
     private static var titleWeight: Font.Weight? { SectionNameField.titleWeight }
 
     #if os(macOS)

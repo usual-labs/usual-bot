@@ -31,6 +31,10 @@ public struct TranscriptItem: Identifiable, Equatable, Sendable, Codable {
         /// A finished turn's to-do list and the helpers it used. They stay where they were shown
         /// while it ran, so the end of a turn doesn't pull the conversation down.
         case progress(todos: [LiveActivity.Todo], helpers: [LiveActivity.Helper])
+        /// A card a plugin posted (`PluginCard`): nobody's message, and no turn of the Bot's.
+        case pluginCard(PluginCard)
+        /// Approvals you answered in a turn, folded into one line (`AnsweredApproval`).
+        case approvals([AnsweredApproval])
     }
 
     public let id: Int
@@ -63,6 +67,28 @@ public struct TranscriptItem: Identifiable, Equatable, Sendable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey { case id, content, rowID, reactions, date }
+}
+
+extension TranscriptItem {
+    /// The role of the store row a reaction on this item addresses; `nil` for what can't take one.
+    var reactionRole: String? {
+        switch content {
+        case .user: "user"
+        case .assistant: "assistant"
+        default: nil
+        }
+    }
+
+    /// Whether Hermes stores this as a `user` row: your message, and the turns and notes it writes
+    /// itself (a routine's or process's result, another Bot's message, a goal's step, a card).
+    /// "The newest user message" on the gateway means the newest of these.
+    var isUserRow: Bool {
+        switch content {
+        case .user, .routine, .botMessage, .botAnswer, .result, .pluginCard: true
+        case .notice(let text): text == GatewayTurn.goalStep || text == GatewayTurn.resumedNotice
+        default: false
+        }
+    }
 }
 
 /// An emoji on a message. Hermes keeps one per author (you, or the agent) and shows them on every
@@ -120,6 +146,8 @@ public struct ToolStep: Identifiable, Equatable, Sendable, Codable {
     public var command: String? = nil
     public var output: String? = nil
     public var exitCode: Int? = nil
+    /// The web pages a search found or a call read (`WebSource.read`), for the reply's Sources.
+    public var sources: [WebSource]? = nil
 }
 
 /// A message from `session.resume`: the gateway's display projection of the stored history.
@@ -211,15 +239,27 @@ public struct ThreadState: Equatable, Sendable, Codable {
     private var nextID = 0
     /// `items.count` when the current turn started, to tell whether the turn has replied yet.
     private var turnStart = 0
-    /// What the running turn is doing between messages.
-    public private(set) var live = LiveActivity()
+    /// What the running turn is doing between messages. The chat changes its helpers too
+    /// (`ChatThread+Helpers.swift`).
+    public internal(set) var live = LiveActivity()
     /// Notices Hermes can replace or take back, by its key.
     private var keyedNotices: [String: Int] = [:]
 
     /// The hidden prompts in this chat (`GatewayTurn.hiddenKind`), newest last. Not cached.
     private(set) var hiddenPrompts: [String] = []
+    /// Why the last turn ended without a whole reply, while nothing has followed it. Not cached:
+    /// its actions mean something only on the gateway's live chat.
+    public private(set) var failure: TurnFailure?
+    /// The running turn's time so far (`ReplyClock`). Not cached: a relaunch can't follow it.
+    var replyClock: ReplyClock?
+    /// Events are being caught up on, not arriving live (`beginReplay(missed:)`). Not cached.
+    var replayingEvents = false
+    /// `replyTimes`, optional so caches written before it existed still load.
+    var storedReplyTimes: [Int: ReplyTime]?
 
-    private enum CodingKeys: String, CodingKey { case items, streamed = "draft", isRunning, nextID, turnStart }
+    private enum CodingKeys: String, CodingKey {
+        case items, streamed = "draft", isRunning, nextID, turnStart, storedReplyTimes = "replyTimes"
+    }
 
     public init() {}
 
@@ -259,6 +299,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
                     context: message.context ?? "", state: .done)
                 step.readSpeech(args: message.args)
                 step.readCommand(args: message.args)
+                step.readSources(args: message.args)
                 // History keeps no tool's result, so a message's receipt isn't known.
                 addStep(step, args: message.args, state: .done, date: message.date)
             default:
@@ -307,16 +348,20 @@ public struct ThreadState: Equatable, Sendable, Codable {
     /// Keeps only the last `limit` items, for the offline cache. A running turn is cut off.
     func trimmed(to limit: Int) -> ThreadState {
         var copy = self
+        copy.failure = nil
         copy.items = Array(items.suffix(limit))
         copy.streamed = ""
         copy.isRunning = false
         copy.turnStart = copy.items.count
         copy.live = LiveActivity()
+        copy.replyClock = nil
+        copy.dropStaleReplyTimes()
         return copy
     }
 
     /// The gateway accepted a new turn without a local echo first (a steer that arrived too late).
     mutating func beginTurn() {
+        failure = nil
         isRunning = true
         turnStart = items.count
     }
@@ -329,6 +374,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
 
     /// Shows the user's message right away, before the gateway confirms the turn.
     mutating func sendLocally(_ text: String) {
+        failure = nil
         sealDraft()
         append(.user(text))
         isRunning = true
@@ -369,9 +415,12 @@ public struct ThreadState: Equatable, Sendable, Codable {
     mutating func rewind(from itemID: Int) {
         guard let index = items.firstIndex(where: { $0.id == itemID }) else { return }
         items.removeSubrange(index...)
+        failure = nil
         streamed = ""
         isRunning = false
         live.endTurn()
+        replyClock = nil
+        dropStaleReplyTimes()
         turnStart = items.count
     }
 
@@ -391,17 +440,36 @@ public struct ThreadState: Equatable, Sendable, Codable {
         append(.notice(text))
     }
 
+    /// Adds an answer to this turn's approvals line (`AnsweredApproval`), or starts one.
+    mutating func addAnswered(_ answer: AnsweredApproval) {
+        sealDraft()
+        if let index = items.approvalsLineInTurn(from: isRunning ? turnStart : 0),
+            case .approvals(let answers) = items[index].content
+        {
+            items[index].content = .approvals(answers + [answer])
+        } else {
+            append(.approvals([answer]))
+        }
+    }
+
+    /// The failure card was dismissed or acted on.
+    mutating func clearFailure() {
+        failure = nil
+    }
+
     mutating func endTurnLocally() {
         sealDraft()
         keepProgress()
         finishSteps(as: .failed)
         isRunning = false
         live.endTurn()
+        replyClock = nil
     }
 
-    /// Applies one gateway event for this chat's session. Unknown events are ignored.
-    mutating func apply(_ event: GatewayEvent) {
+    /// Applies one gateway event for this chat's session, arrived `now`. Unknown events are ignored.
+    mutating func apply(_ event: GatewayEvent, at now: Date = .now) {
         let payload = event.payload
+        time(event, at: now)
         switch event.type {
         case "message.start":
             // A turn Hermes started itself may say why, for a viewer that didn't submit it.
@@ -415,6 +483,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
             }
             if !isRunning { turnStart = items.count }
             isRunning = true
+            failure = nil
         case "message.delta":
             if let text = payload["text"]?.stringValue { streamed += text }
             live.moveOn()
@@ -433,19 +502,27 @@ public struct ThreadState: Equatable, Sendable, Codable {
                 state: .running)
             step.readSpeech(args: payload["args"])
             step.readCommand(args: payload["args"])
+            step.readSources(args: payload["args"])
             addStep(step, args: payload["args"])
         case "tool.progress":
             updateStep(payload)
         case "tool.complete":
             completeStep(payload)
         case "message.complete":
+            let began = turnStart
             complete(payload)
+            finishReplyTime(since: began, at: now)
         case "error":
             if let message = payload["message"]?.stringValue?.nonBlank { addNotice(message) }
         case "notification.show":
             show(payload)
         case "notification.clear":
             clearNotice(payload)
+        case "plugin.card":
+            // Never a turn: Hermes writes it between them, so it changes nothing about the running one.
+            if let card = PluginCard(event: payload) { append(.pluginCard(card)) }
+        case "message.reaction":
+            receiveReaction(payload)
         default:
             if event.type == "status.update", LiveActivity.isFallback(payload),
                 let text = payload["text"]?.stringValue?.nonBlank
@@ -495,9 +572,23 @@ public struct ThreadState: Equatable, Sendable, Codable {
         let status = payload["status"]?.stringValue ?? "complete"
         let text = payload["text"]?.stringValue?.nonBlank
         let failed = status == "error" || status == "failed"
+        failure = nil
         if failed {
-            streamed = ""
-            append(.notice(text ?? String(localized: "The reply failed.")))
+            // Hermes says when `text` is the reply so far (`partial`), kept so Carry On can go on
+            // from it; otherwise it's Hermes's account of the failure, and what streamed is a
+            // fragment.
+            let partial = payload["partial"]?.boolValue == true
+            if partial, !streamed.isEmpty {
+                sealDraft()
+            } else if partial, let text, !turnHasReply {
+                streamed = ""
+                append(.assistant(text))
+            } else {
+                streamed = ""
+            }
+            let error = payload["error"]?.stringValue?.nonBlank
+            append(.notice((partial ? error : text ?? error) ?? String(localized: "The reply failed.")))
+            failure = TurnFailure(failed: payload, noticeID: nextID - 1)
         } else if !streamed.isEmpty {
             sealDraft()
         } else if let text, !turnHasReply {
@@ -507,15 +598,22 @@ public struct ThreadState: Equatable, Sendable, Codable {
         keepProgress()
         switch status {
         case "interrupted":
+            // Carry On only once it said something, and not when whoever stopped it goes on
+            // with it themselves (`paused`).
+            let saidSomething = turnHasReply
             append(.notice(Self.stopped))
+            if saidSomething, payload["paused"]?.boolValue != true { failure = .stopped(noticeID: nextID - 1) }
         case "partial":
             append(.notice(String(localized: "The reply may be incomplete.")))
+            failure = TurnFailure(noticeID: nextID - 1, reason: .cutOff)
         default:
             break
         }
         finishSteps(as: status == "complete" ? .done : .failed)
         isRunning = false
-        live.endTurn(finished: status == "complete")
+        // Stop ends the reply, not helpers working in the background: Hermes stops only the
+        // turn's own, and says so for each (`ChatThread.helpersAfterStop()`).
+        live.endTurn(keepsRunningHelpers: status == "complete" || status == "interrupted")
         turnStart = items.count
     }
 
@@ -558,6 +656,37 @@ public struct ThreadState: Equatable, Sendable, Codable {
         guard let index = items.firstIndex(where: { $0.id == itemID }) else { return }
         items[index].reactions = reactions
         if let rowID { items[index].rowID = rowID }
+    }
+
+    /// The message the gateway means by the newest of `role` (`newest_role`, and where
+    /// `react_to_message` aims by default), when it's one that takes a reaction. `nil` when the
+    /// gateway's newest row of that role is something else, such as a card after your message.
+    func newestIndex(of role: String) -> Int? {
+        let index =
+            role == "user" ? items.lastIndex(where: \.isUserRow) : items.lastIndex(where: { $0.reactionRole == role })
+        guard let index, items[index].reactionRole == role else { return nil }
+        return index
+    }
+
+    /// The Bot reacted (`message.reaction`), or took its reaction back: the event carries the
+    /// message's whole list. A message that arrived live has no row yet. The Bot reacts to the
+    /// newest message of a kind unless told otherwise (`messages_back`, an explicit row), so a
+    /// message without a row takes the event's only when that's certain: it's the newest of its
+    /// role, and the only one without a row. A wrong row would aim Edit and later reactions at
+    /// another message. Anything else waits for the chat's next load.
+    private mutating func receiveReaction(_ payload: JSONValue) {
+        guard let rowID = payload["row_id"]?.intValue else { return }
+        let reactions = Reaction.list(payload["reactions"])
+        if let index = items.firstIndex(where: { $0.rowID == rowID }) {
+            items[index].reactions = reactions
+            return
+        }
+        let role = payload["role"]?.stringValue == "assistant" ? "assistant" : "user"
+        guard let index = newestIndex(of: role), items[index].rowID == nil,
+            items.lazy.filter({ $0.reactionRole == role && $0.rowID == nil }).count == 1
+        else { return }
+        items[index].reactions = reactions
+        items[index].rowID = rowID
     }
 
     // MARK: - Tool steps
@@ -608,6 +737,8 @@ public struct ThreadState: Equatable, Sendable, Codable {
             if case .number(let seconds) = payload["duration_s"] { step.duration = seconds }
             if !failed { step.readSpeech(args: payload["args"], result: result) }
             step.readCommand(args: payload["args"], result: result)
+            // A failed call read nothing, whatever its arguments asked for.
+            if failed { step.sources = nil } else { step.readSources(args: payload["args"], result: result) }
         }
         if questionTimedOut { addQuestionTimedOut() }
     }

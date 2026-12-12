@@ -20,6 +20,8 @@ enum MarkdownBlock: Equatable {
     case table(MarkdownTable)
     /// An HTML page the agent wrote, run in the message (`::preview{file="…"}`).
     case widget(WidgetDirective)
+    /// A formula on its own lines, or a paragraph with formulas in it (`MathText`).
+    case math(MathSource)
 
     /// `parse`, remembered: a chat's views are made again on every change to it (each word of a
     /// reply being written), and parsing every message each time made long chats slow.
@@ -44,13 +46,25 @@ enum MarkdownBlock: Equatable {
         // the gateway strips them for its messaging platforms too.
         let voice = markdown.contains(voiceMarker)
         func flush() {
-            if !pending.isEmpty { blocks += parseMarkdown(keepingLineBreaks(pending)) }
+            for chunk in pending.isEmpty ? [] : MathText.chunks(pending) {
+                switch chunk {
+                case .markdown(let lines): blocks += parseMarkdown(keepingLineBreaks(lines))
+                case .math(let paragraph): blocks.append(.math(MathSource(text: paragraph, display: false)))
+                }
+            }
             pending = []
         }
-        for line in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
+        let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false)
+        // Lines a display formula took, which the loop passes over.
+        var skipUntil = 0
+        for (index, line) in lines.enumerated() where index >= skipUntil {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") { inFence.toggle() }
-            if !inFence, isDeliveryMarker(trimmed) {
+            if !inFence, let formula = MathText.displayFormula(in: lines, at: index) {
+                flush()
+                if !formula.tex.isEmpty { blocks.append(.math(MathSource(text: formula.tex, display: true))) }
+                skipUntil = formula.end
+            } else if !inFence, isDeliveryMarker(trimmed) {
                 continue
             } else if !inFence, let widget = WidgetDirective.parse(trimmed) {
                 flush()
@@ -90,6 +104,10 @@ enum MarkdownBlock: Equatable {
         }
         return path.isEmpty ? nil : path
     }
+
+    /// Markdown's own blocks, with no file lines, widgets or maths: what a paragraph with
+    /// formulas shows when they can't be typeset.
+    static func plainBlocks(_ markdown: String) -> [MarkdownBlock] { parseMarkdown(markdown) }
 
     /// Splits Markdown into blocks using Foundation's parser. Inline styling (bold, italic, links,
     /// inline code) stays in each block's `AttributedString` as presentation intents, which
@@ -226,9 +244,35 @@ enum MarkdownBlock: Equatable {
 /// Renders a Markdown reply, block by block.
 struct MarkdownView: View {
     let blocks: [MarkdownBlock]
+    /// The Markdown the blocks came from, which a message's detected items are found in; `nil`
+    /// for blocks made some other way.
+    private let source: String?
     @Environment(\.messageTextSize) private var messageSize
+    @Environment(\.detectedText) private var detectedText
 
-    init(_ markdown: String) { blocks = MarkdownBlock.blocks(of: markdown) }
+    init(_ markdown: String) {
+        blocks = MarkdownBlock.blocks(of: markdown)
+        source = markdown
+    }
+
+    init(blocks: [MarkdownBlock]) {
+        self.blocks = blocks
+        source = nil
+    }
+
+    /// The dates, places, numbers and paths found in this message, when this is its text rather
+    /// than other words shown inside it, such as a file it names.
+    private var found: [DetectedItem] {
+        guard let source, let detectedText, detectedText.text == source else { return [] }
+        return detectedText.items
+    }
+
+    /// The blocks with those marked.
+    private var shownBlocks: [MarkdownBlock] {
+        let items = found
+        guard let source, !items.isEmpty else { return blocks }
+        return DetectedText.marked(blocks, source: source, items: items)
+    }
 
     var body: some View {
         // As wide as its text, for a bubble around it.
@@ -249,6 +293,7 @@ struct MarkdownView: View {
         .messageFont()
         .foregroundStyle(Theme.ink)
         .messageTextSelection()
+        .detectedTextActions(found)
     }
 
     /// What the reply draws. On the Mac, paragraphs, headings, list items and quotes in a row are
@@ -266,7 +311,7 @@ struct MarkdownView: View {
     private var parts: [Part] {
         #if os(macOS)
             var parts: [Part] = []
-            for block in blocks {
+            for block in shownBlocks {
                 switch block {
                 case .paragraph, .heading, .listItem, .quote:
                     if case .flow(let run, let headed) = parts.last {
@@ -287,7 +332,7 @@ struct MarkdownView: View {
 
     private var textParts: [Part] {
         var parts: [Part] = []
-        for block in blocks {
+        for block in shownBlocks {
             let piece: AttributedString
             let headed: Bool
             switch block {
@@ -352,7 +397,11 @@ struct MarkdownView: View {
                 .padding(.leading, 12)
                 .overlay(alignment: .leading) { Capsule().fill(Theme.border).frame(width: 3) }
         case .code(let language, let code):
-            CodeBlock(language: language, code: code)
+            if language?.lowercased() == "mermaid" {
+                DiagramBlock(source: code)
+            } else {
+                CodeBlock(language: language, code: code)
+            }
         case .rule:
             Divider().overlay(Theme.border)
         case .media(let path, let voice):
@@ -360,10 +409,12 @@ struct MarkdownView: View {
         case .image(let url, let alt):
             ReplyImage(source: .web(url), name: alt.isEmpty ? url.lastPathComponent : alt)
         case .table(let table):
-            MarkdownTableView(table: table) { styled($0, weight: $1) }
+            ReplyTable(table: table) { styled($0, weight: $1) }
                 .tint(Theme.link)
         case .widget(let directive):
             InlineWidget(directive: directive)
+        case .math(let source):
+            MathBlock(source: source)
         }
     }
 
@@ -389,62 +440,6 @@ struct MarkdownView: View {
             text[range].font = font
         }
         return text
-    }
-}
-
-/// A fenced code block with a language label and a copy button.
-struct CodeBlock: View {
-    let language: String?
-    let code: String
-    @Environment(\.messageTextSize) private var messageSize
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(language ?? "code")
-                    .scaledFont(size: 12)
-                    .foregroundStyle(Theme.secondaryInk)
-                Spacer()
-                Button("Copy") { Clipboard.copy(code) }
-                    .buttonStyle(.clickable)
-                    .scaledFont(size: 12, weight: .medium)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .zoomedFrame(minHeight: 28)
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
-            ScrollView(.horizontal, showsIndicators: false) {
-                codeText
-                    .fixedSize()
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
-            }
-        }
-        .background(Theme.codeFill, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    /// On the Mac a text view, as the reply's words are, so the code selects by dragging and shows
-    /// the I-beam; a `Text` there showed the arrow and took no drag.
-    @ViewBuilder private var codeText: some View {
-        #if os(macOS)
-            // 13 pt at the default size, growing with the window's zoom as the message text does.
-            MessageText(content: .code(code, size: 13 * messageSize / Theme.messageSize))
-        #else
-            Text(code)
-                .scaledFont(size: 13 + messageSize - Theme.messageSize, design: .monospaced)
-                .foregroundStyle(Theme.ink)
-        #endif
-    }
-}
-
-enum Clipboard {
-    static func copy(_ text: String) {
-        #if canImport(AppKit)
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
-        #else
-            UIPasteboard.general.string = text
-        #endif
     }
 }
 

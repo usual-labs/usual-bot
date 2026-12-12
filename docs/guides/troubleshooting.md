@@ -1,7 +1,10 @@
 # Troubleshooting
 
 Each heading is a message the app shows or a problem people run into, with what causes it and
-what to do.
+what to do. Errors also show a short code such as `UB-CONN-401`: [Error codes](error-codes.md)
+lists them all. To tell us about a problem, use Report a Problem
+([user guide](user-guide.md#reporting-a-problem)); it shows everything it includes before you send
+it.
 
 ## Connecting and signing in
 

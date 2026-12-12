@@ -20,8 +20,9 @@ struct FileOpener: Equatable {
 }
 
 extension View {
-    /// Opens the images, PDFs and Markdown files a chat or room names in the file viewer: beside
-    /// the conversation on the Mac, pushed on iPhone. One panel shows at a time, so opening a file
+    /// Opens the PDFs and Markdown files a chat or room names in the file viewer: beside the
+    /// conversation on the Mac, pushed on iPhone. Images go to the window's picture viewer
+    /// (`pictureViewer`), or here where there's none. One panel shows at a time, so opening a file
     /// closes `otherPanel` (the profile or room details) and opening that closes the file. Leaving
     /// the chat closes it too. `requested` is a file the ⌥Space panel asked for.
     func fileViewer(
@@ -40,11 +41,16 @@ private struct FileViewing: ViewModifier {
     let openedRequested: () -> Void
 
     @State private var file: ViewedFile?
+    @Environment(\.pictureViewing) private var pictureViewing
 
     func body(content: Content) -> some View {
         content
             // The same for every chat: opening shows the file beside whichever is open.
             .environment(\.openFile, FileOpener(place: "viewer", open: open))
+            .environment(
+                \.openPicture,
+                pictureViewing.map { viewing in PictureOpener(chatID: chatID) { viewing.open(chatID, $0) } }
+            )
             // A request can come with the chat it's for, and the order of these two isn't fixed.
             .onChange(of: chatID) {
                 file = nil
@@ -69,6 +75,13 @@ private struct FileViewing: ViewModifier {
     }
 
     private func open(_ wanted: ViewedFile) {
+        // A picture opens over the window, among the chat's others; the profile stays.
+        if wanted.kind == .image, let pictureViewing {
+            pictureViewing.open(
+                chatID,
+                PictureRequest(source: wanted.source, name: wanted.name, profile: wanted.profile, data: wanted.data))
+            return
+        }
         otherPanel = false
         file = wanted
     }

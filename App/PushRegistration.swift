@@ -14,6 +14,8 @@ final class PushRegistration: NSObject {
     static var relay: PushRelay?
     /// Set by the iPhone app: a notification woke it, to load that chat before you tap it.
     static var woken: ((PushRelay.News) async -> Void)?
+    /// Set by the iPhone app: a Bot asked this phone for something, to answer in the background.
+    static var phoneWoken: (@MainActor (PushRelay.PhoneWake) async -> Bool)?
 
     static func start(_ relay: PushRelay) {
         self.relay = relay
@@ -35,14 +37,18 @@ final class PushRegistration: NSObject {
     }
 
     /// A push that woke the app: a silent one from the gateway because you read a chat on another
-    /// device, so its notifications go, or because a prompt it told you about settled, or a
-    /// notification, whose chat loads. Answers whether it
+    /// device, so its notifications go, because a prompt it told you about settled, or because a
+    /// Bot asked this phone for something; or a notification, whose chat loads. Answers whether it
     /// did anything.
     static func received(_ userInfo: [AnyHashable: Any]) async -> Bool {
         if let settled = PushRelay.promptSettled(in: userInfo) {
             Trace.event("push.received", "kind=settled")
             await AgentNotifications.shared.withdraw(prompt: settled.prompt, on: settled.gateway)
             return true
+        }
+        if let wake = PushRelay.phoneWake(in: userInfo) {
+            Trace.event("push.received", "kind=phone")
+            return await phoneWoken?(wake) ?? false
         }
         let read = PushRelay.chatReadElsewhere(in: userInfo)
         Trace.event("push.received", read != nil ? "kind=read" : "kind=news")
@@ -72,6 +78,16 @@ final class PushRegistration: NSObject {
     }
 #else
     final class AppDelegate: NSObject, UIApplicationDelegate {
+        /// The window's scene also hears the app icon's quick actions (`QuickActionSceneDelegate`).
+        func application(
+            _ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
+            options: UIScene.ConnectionOptions
+        ) -> UISceneConfiguration {
+            let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+            configuration.delegateClass = QuickActionSceneDelegate.self
+            return configuration
+        }
+
         func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
             PushRegistration.received(token)
         }

@@ -12,6 +12,13 @@ paths, a gateway's error message or `AppModel.describe`, which can quote the gat
 must stay the same hash as the plugin's `push.tag` (`tests/test_push_trace.py` and `TraceTests` pin
 it to one value): it's how one chat is matched across devices and the gateway's log.
 
+`Trace` also keeps its last 400 lines in memory for Report a Problem, which passes each through
+`ReportRedaction.traceLine`. That keeps only fields it lists (`keptFields`) with plain values, and
+lines whose first word it lists (`keptEvents`): a new field or a new first word stays out of reports
+until it's added there, and `chat`, `device` and `id` never go in. An error the UI shows gets a
+stable `ErrorCode`; a new code needs a row in `docs/guides/error-codes.md` (`ErrorCodeTests` checks
+the fixed ones).
+
 ## Maintenance rule
 
 Changes belong in their existing owning module. Add a top-level abstraction only when the current structure cannot clearly own the behavior; update this KB in the same turn.

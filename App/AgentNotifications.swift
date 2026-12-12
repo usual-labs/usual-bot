@@ -18,12 +18,17 @@ import os
 final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
     static let shared = AgentNotifications()
 
-    private nonisolated static let contactKey = "contact"
+    nonisolated static let contactKey = "contact"
     /// Which of this device's gateways it's about (`SavedGateway.id`), as the push plugin seals it.
-    private nonisolated static let gatewayKey = "gateway"
-    private static let log = Logger(subsystem: "UsualBot", category: "notifications")
-    private var model: AppModel?
-    private var showApp: () -> Void = {}
+    nonisolated static let gatewayKey = "gateway"
+    /// Set on a routine result's notification: opening it opens the Inbox.
+    nonisolated static let inboxKey = "inbox"
+    static let log = Logger(subsystem: "UsualBot", category: "notifications")
+    var model: AppModel?
+    var showApp: () -> Void = {}
+    /// Set by the iPhone app: runs a notification's answer, connecting from the background and
+    /// letting go after, as a wake does (`BackgroundLink`).
+    var whileAnswering: (@MainActor (@MainActor () async -> NotificationOutcome) async -> NotificationOutcome)?
     /// The number last put on the app's icon.
     private var shownBadge: Int?
 
@@ -48,7 +53,10 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
                 sound: Self.isOn(AppPreferences.notificationSoundKey))
         }
         followBadge()
-        Task { await lookForNews() }
+        Task {
+            await Self.registerCategories()
+            await lookForNews()
+        }
     }
 
     func askForPermission() async {
@@ -119,15 +127,23 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     private func heard(_ alert: AgentAlert, from contact: Contact) {
         // Another chat speaks up even while you're in the app; the one on screen never raises an alert.
-        guard Self.isWanted(alert.kind), !Self.pushCovers(alert, model), model?.activeGateway?.notifies != false
+        // A chat's level and mute (`ChatAlerts`) hold here too: with an older plugin they're this
+        // device's alone, and its own alerts are where they work.
+        guard Self.isWanted(alert.kind), !Self.pushCovers(alert, model, chat: contact.id),
+            model?.activeGateway?.notifies != false,
+            model?.push.allows(contact.id, needsYou: alert.needsYou) != false
         else { return }
         let gateway = model?.activeGateway?.id
         Task { await Self.post(alert, from: contact, on: gateway) }
     }
 
     /// The gateway pushes messages and requests to this device, so an alert here would say it twice.
-    private static func pushCovers(_ alert: AgentAlert, _ model: AppModel?) -> Bool {
-        [.message, .needsYou].contains(alert.kind) && model?.push.isActive == true
+    /// Except a reply asking you to the Bot's computer in a chat set to notify only when it needs
+    /// you: the gateway pushes it as a message, which that level holds back.
+    private static func pushCovers(_ alert: AgentAlert, _ model: AppModel?, chat: Contact.ID) -> Bool {
+        guard [.message, .needsYou].contains(alert.kind), let model, model.push.isActive else { return false }
+        if alert.isComputerAsk, !model.push.allows(chat, needsYou: false) { return false }
+        return true
     }
 
     private static func isOn(_ key: String) -> Bool {
@@ -139,12 +155,12 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
             switch kind {
             case .message: AppPreferences.messageNotificationsKey
             case .needsYou: AppPreferences.needsYouNotificationsKey
-            case .taskFinished, .goalEnded: AppPreferences.notificationsKey
+            case .taskFinished, .goalEnded, .routineResult: AppPreferences.notificationsKey
             }
         return UserDefaults.standard.object(forKey: key) as? Bool != false
     }
 
-    private static func post(_ alert: AgentAlert, from contact: Contact, on gateway: String?) async {
+    static func post(_ alert: AgentAlert, from contact: Contact, on gateway: String?) async {
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus != .denied else { return }
         let defaults = UserDefaults.standard
@@ -158,6 +174,8 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
             content.title = String(localized: "\(contact.name) finished a background task")
         case .goalEnded:
             content.title = String(localized: "\(contact.name)'s goal ended")
+        case .routineResult:
+            content.title = String(localized: "\(contact.name) filed a result")
         }
         if defaults.object(forKey: AppPreferences.notificationPreviewsKey) as? Bool != false {
             content.subtitle = alert.subtitle ?? ""
@@ -169,6 +187,7 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
                 case .needsYou: String(localized: "Open Usual Bot to answer.")
                 case .taskFinished: String(localized: "Open Usual Bot to read the result.")
                 case .goalEnded: String(localized: "Open Usual Bot to see how it ended.")
+                case .routineResult: String(localized: "Open the Inbox to read it.")
                 }
         }
         if defaults.object(forKey: AppPreferences.notificationSoundKey) as? Bool != false {
@@ -176,6 +195,9 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         }
         content.threadIdentifier = NotificationThread.id(gateway: gateway, chat: contact.id)
         content.userInfo = [contactKey: contact.id, gatewayKey: gateway].compactMapValues(\.self)
+        // Opens the Inbox rather than the Bot's chat, which doesn't hold the result.
+        if alert.inboxResult != nil { content.userInfo[inboxKey] = true }
+        await offerAnswers(on: content, for: alert)
         do {
             try await center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: nil))
             log.notice("Notified about a \(String(describing: alert.kind), privacy: .public) alert")
@@ -219,7 +241,7 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// Where the notification extension keeps a "needs you" notification's prompt.
-    private nonisolated static let promptKey = "prompt"
+    nonisolated static let promptKey = NotificationActions.promptKey
 
     /// Tells the model which gateways have notifications waiting, for the switcher's dot.
     func lookForNews() async {
@@ -231,7 +253,8 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
     // MARK: - UNUserNotificationCenterDelegate
 
     /// `heard` already decided a local alert should show. A push shows too, unless it's about the
-    /// chat you're reading: the gateway may not have heard yet that it's open.
+    /// chat you're reading: the gateway may not have heard yet that it's open. Or unless the chat's
+    /// level or mute leaves it out: a plugin from before 0.17.0 doesn't know them.
     ///
     /// Neither delegate method uses the `async` form: its thunk calls the completion handler from
     /// Swift's thread pool, and iOS aborts when a tapped notification's handler runs off the main
@@ -251,8 +274,13 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         let delay = Self.delay(content.userInfo)
         Task { @MainActor in
             let here = gateway == nil || gateway == model?.activeGateway?.id
-            let reading = here && model?.isFocused == true && model?.visibleContactID == chat
-            completionHandler(reading ? [] : [.banner, .list, .sound])
+            let reading = here && model?.isReading(chat) == true
+            // Only rules this device keeps: a gateway that keeps them already left this out, and
+            // this device's copy of them may be older than a change made on another.
+            let silenced =
+                here && model?.push.alertsOnGateway == false
+                && model?.push.allows(chat, needsYou: kind == "needs_you" || kind == "failed") == false
+            completionHandler(reading || silenced ? [] : [.banner, .list, .sound])
             Trace.event(
                 "notification.presented",
                 Trace.fields("chat=\(Trace.tag(chat))", kind.map { "kind=\($0)" } ?? "", delay, "shown=\(!reading)"))
@@ -271,11 +299,24 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         let gateway = info[Self.gatewayKey] as? String
         let kind = info["kind"] as? String
         let delay = Self.delay(info)
+        let action = response.actionIdentifier
+        if action != UNNotificationDefaultActionIdentifier, action != UNNotificationDismissActionIdentifier {
+            // Allow, Deny, a choice, or a typed answer or reply: answered without opening the app.
+            let answer = NotificationResponse(
+                action: action, text: (response as? UNTextInputNotificationResponse)?.userText, info: info)
+            let id = response.notification.request.identifier
+            Task { @MainActor in
+                await answered(answer, notification: id, in: contact, on: gateway)
+                completionHandler()
+            }
+            return
+        }
+        let inbox = info[Self.inboxKey] as? Bool == true
         Task { @MainActor in
             if let contact {
                 model?.notificationOpened(contact, kind: kind)
                 if !delay.isEmpty { Trace.event("notification.tapped", delay) }
-                open(contact, on: gateway)
+                if inbox { openInbox(on: gateway) } else { open(contact, on: gateway) }
             }
             completionHandler()
         }
@@ -288,8 +329,19 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         return "since_sent_ms=\(Int((Date().timeIntervalSince1970 - sent) * 1000))"
     }
 
+    /// Opens the Routines Inbox, on its own gateway.
+    func openInbox(on gateway: String?) {
+        defer { showApp() }
+        guard let model else { return }
+        if let gateway {
+            guard model.gateways.contains(where: { $0.id == gateway }) else { return }
+            if gateway != model.activeGateway?.id || !model.isSignedIn { model.switchTo(gateway) }
+        }
+        model.requestedInbox = true
+    }
+
     /// Opens the chat, on its own gateway: switching to it if another is in use.
-    private func open(_ contact: Contact.ID, on gateway: String?) {
+    func open(_ contact: Contact.ID, on gateway: String?) {
         defer { showApp() }
         guard let model else { return }
         if let gateway {

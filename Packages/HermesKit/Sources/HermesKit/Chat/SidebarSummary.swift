@@ -15,8 +15,11 @@ public struct SidebarSummary: Equatable, Sendable {
     /// The roster's preview would be this Bot's reply to another Bot, so `line` replaces it.
     public var isExchange = false
     public var isRunning = false
-    /// A helper can outlive its turn (`delegate_task` in the background).
-    public var helperRunning = false
+    /// Helpers at work; one can outlive its turn (`delegate_task` in the background).
+    public var helpersRunning = 0
+    public var helperRunning: Bool { helpersRunning > 0 }
+    /// The newest reply asks you to do a step on the Bot's computer.
+    public var computerAsk: ComputerAsk?
     /// Hidden prompts as the roster would preview them (`ThreadState.isHiddenPreview`).
     var hiddenPreviews: [String] = []
 
@@ -25,8 +28,9 @@ public struct SidebarSummary: Equatable, Sendable {
     init(_ state: ThreadState, forABot: Bool) {
         let items = state.items
         isRunning = state.isRunning
-        helperRunning = state.live.helpers.contains { $0.status == .running }
+        helpersRunning = state.live.helpers.count(where: \.isRunning)
         hiddenPreviews = state.hiddenPreviews
+        computerAsk = ComputerAsk(state)
         if forABot, let exchange = BotExchange.last(in: items) {
             isExchange = true
             line = Line(
@@ -38,6 +42,10 @@ public struct SidebarSummary: Equatable, Sendable {
             switch item.content {
             case .user(let text), .assistant(let text):
                 line = item.date.map { Line(text: RoomThread.readable(text), date: $0) }
+                return
+            case .pluginCard(let card):
+                // As the gateway's preview of the chat says it.
+                line = item.date.map { Line(text: PluginCard.preview(plugin: card.plugin), date: $0) }
                 return
             default: continue
             }

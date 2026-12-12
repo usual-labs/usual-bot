@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import logging
+import math
 import re
 import sys
 from pathlib import Path
@@ -54,6 +55,8 @@ class Device(BaseModel):
     muted: list[str] | None = None
     # Which of the device's gateways this is: its own ID for it, sealed into each notification.
     gateway: str | None = None
+    # Whether this device answers phone tools for the Bot (profile) this request is for. App 0.20.0+.
+    phone: bool | None = None
 
 
 class Presence(BaseModel):
@@ -70,12 +73,35 @@ class Test(BaseModel):
     device: str
 
 
+class Alerts(BaseModel):
+    """A chat's notification level and mute, for every device."""
+
+    level: str = "all"
+    muted: bool = False
+    # When a mute ends, in seconds since 1970; none for one that lasts until it's turned off.
+    until: float | None = None
+
+
 @router.get("/settings")
 def read_settings() -> dict:
     return {
         "version": plugin.VERSION,
-        "devices": [store.public(key, value) for key, value in store.devices().items()],
+        "devices": [store.public(key, value, plugin.phone.bot()) for key, value in store.devices().items()],
+        # A list: the app's decoder would rewrite a dictionary's keys.
+        "alerts": [{"chat": chat} | entry for chat, entry in store.alerts().items()],
     }
+
+
+@router.put("/alerts/{chat}")
+def put_alerts(chat: str, new: Alerts) -> dict:
+    """How much a Bot's chat (its profile) or a room (`room:<id>`) notifies, on every device."""
+    if not _SESSION.match(chat):
+        raise HTTPException(status_code=400, detail="That isn't a chat Usual Bot knows.")
+    if new.until is not None and not math.isfinite(new.until):
+        raise HTTPException(status_code=400, detail="A mute's end has to be a time.")
+    if new.level not in store.LEVELS:
+        raise HTTPException(status_code=400, detail="Choose All, Only When It Needs Me or Nothing.")
+    return store.put_alerts(chat, new.model_dump())
 
 
 @router.put("/devices/{device_id}")
@@ -92,7 +118,8 @@ def put_device(device_id: str, new: Device) -> dict:
                 raise ValueError
         except ValueError:
             raise HTTPException(status_code=400, detail="That seal key isn't 32 bytes of base64.") from None
-    return store.public(device_id, store.put_device(device_id, changes))
+    bot = plugin.phone.bot()
+    return store.public(device_id, store.put_device(device_id, changes, bot), bot)
 
 
 @router.delete("/devices/{device_id}")
@@ -129,3 +156,16 @@ def put_chat(session_id: str) -> dict:
         raise HTTPException(status_code=400, detail="That isn't a chat's session ID.")
     store.note_chat(session_id)
     return {"ok": True}
+
+
+@router.post("/links")
+def link_profiles() -> dict:
+    """Makes every other Bot's usual-bot a link to the main Bot's copy. Answered only as the main Bot
+    (the default profile): from another, it would relink its siblings."""
+    root = plugin.links.main_root()
+    if root is None:
+        raise HTTPException(status_code=403, detail="Only the main Bot links the others.")
+    answer = plugin.links.link_profiles(root)
+    if "error" in answer:
+        raise HTTPException(status_code=409, detail=answer["error"])
+    return answer

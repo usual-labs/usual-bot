@@ -24,6 +24,8 @@ enum SelectableText {
                 line = code
             case .table(let table):
                 line = table.lines.joined(separator: "\n")
+            case .math(let math):
+                line = math.text
             case .rule, .media, .image, .widget:
                 continue
             }

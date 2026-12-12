@@ -155,6 +155,8 @@
         private let measuringContainer = NSTextContainer()
         /// Sizes for the widths SwiftUI asked about, until the text changes.
         private var sizes: [CGFloat: CGSize] = [:]
+        /// A detected item's menu, waiting to see whether the click was the first of two.
+        private var detectedMenu: Task<Void, Never>?
 
         init() {
             let storage = NSTextStorage()
@@ -322,13 +324,15 @@
         }
 
         /// Right-clicking the selection offers Reply and the text's own commands; a link, Open Link
-        /// and Copy Link; anywhere else, the message's menu (React, Reply, Copy).
+        /// and Copy Link; a detected date, place, number or path, what it can do; anywhere else,
+        /// the message's menu (React, Reply, Copy).
         override func menu(for event: NSEvent) -> NSMenu? {
             let range = selectedRange()
             let point = convert(event.locationInWindow, from: nil)
             let index = characterIndexForInsertion(at: point)
             let inSelection = range.length > 0 && index >= range.location && index <= NSMaxRange(range)
             if !inSelection, let url = link(at: point) { return Self.linkMenu(for: url) }
+            if !inSelection, let item = detectedItem(at: point) { return DetectedMenu.menu(for: item) }
             guard inSelection,
                 let menu = super.menu(for: event)
             else { return nil }
@@ -345,9 +349,43 @@
             return menu
         }
 
+        /// A click on a detected date, place, number or path shows what it can do, as in Messages.
+        /// A drag that starts on one still selects, and so does a double or triple click: the menu
+        /// waits out the double-click interval, and another click calls it off.
+        override func mouseDown(with event: NSEvent) {
+            detectedMenu?.cancel()
+            detectedMenu = nil
+            let point = convert(event.locationInWindow, from: nil)
+            let item = event.clickCount == 1 ? detectedItem(at: point) : nil
+            // Tracks the drag until the button comes up.
+            super.mouseDown(with: event)
+            guard let item, selectedRange().length == 0 else { return }
+            detectedMenu = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+                guard !Task.isCancelled, let self, window != nil else { return }
+                detectedMenu = nil
+                DetectedMenu.menu(for: item).popUp(positioning: nil, at: point, in: self)
+            }
+        }
+
+        /// The detected item under the pointer.
+        private func detectedItem(at point: NSPoint) -> DetectedItem? {
+            guard let index = characterIndex(under: point), let storage = textStorage else { return nil }
+            return (storage.attribute(RichText.detected, at: index, effectiveRange: nil) as? DetectedTextBox)?.item
+        }
+
         /// The web or mail link under the pointer. A link to a path names a file on the gateway,
         /// which this Mac can't open, so it gets the message's menu.
         private func link(at point: NSPoint) -> URL? {
+            guard let index = characterIndex(under: point), let storage = textStorage else { return nil }
+            let value = storage.attribute(.link, at: index, effectiveRange: nil)
+            let url = (value as? URL) ?? (value as? String).flatMap(URL.init(string:))
+            guard let url, let scheme = url.scheme, scheme != "file" else { return nil }
+            return url
+        }
+
+        /// The character drawn under `point`, if one is.
+        private func characterIndex(under point: NSPoint) -> Int? {
             guard let layoutManager, let textContainer, textStorage?.length ?? 0 > 0 else { return nil }
             let inContainer = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
             var fraction: CGFloat = 0
@@ -359,10 +397,7 @@
             guard glyphRect.contains(inContainer) else { return nil }
             let index = layoutManager.characterIndexForGlyph(at: glyph)
             guard let storage = textStorage, index < storage.length else { return nil }
-            let value = storage.attribute(.link, at: index, effectiveRange: nil)
-            let url = (value as? URL) ?? (value as? String).flatMap(URL.init(string:))
-            guard let url, let scheme = url.scheme, scheme != "file" else { return nil }
-            return url
+            return index
         }
 
         /// As in a browser: open the link or copy its address, rather than the whole message.

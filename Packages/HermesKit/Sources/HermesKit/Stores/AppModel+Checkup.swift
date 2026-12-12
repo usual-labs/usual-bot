@@ -1,0 +1,154 @@
+import Foundation
+
+/// Something missing on the gateway, with one thing to do about it: Settings › Gateway's "Worth
+/// doing" and "You're in". Other features add their own cases.
+public enum WorthDoing: Hashable, Sendable, Identifiable {
+    /// The usual-bot plugin is missing, or older than this build's: no notifications with the app
+    /// closed. `isUpdate` when it's there but older.
+    case notifications(isUpdate: Bool)
+    /// A newer Hermes, which Hermes can install itself.
+    case hermesUpdate(version: String?, current: String?)
+    /// Parts of the Bots' config Hermes ignores (Hermes 1.0), listed by Bot behind the row.
+    case configProblems(count: Int)
+    /// Other plugins with an update, or that Hermes won't update until fixed (Hermes 1.0).
+    case pluginUpdates(count: Int)
+    /// The gateway answers only this Mac (a loopback address), so an iPhone can't connect.
+    case thisMacOnly
+
+    public var id: String {
+        switch self {
+        case .notifications: "notifications"
+        case .hermesUpdate: "hermes-update"
+        case .configProblems: "config-problems"
+        case .pluginUpdates: "plugin-updates"
+        case .thisMacOnly: "this-mac-only"
+        }
+    }
+}
+
+extension AppModel {
+    /// What's missing on the gateway in use, most useful first. Empty while offline: nothing can be
+    /// checked then. A row stays while its job runs or just finished, so its outcome shows.
+    public var worthDoing: [WorthDoing] {
+        guard isSignedIn, link.isOnline else { return [] }
+        var rows: [WorthDoing] = []
+        if needsPlugin || checkup.pluginProgress != nil {
+            rows.append(.notifications(isUpdate: push.needsUpdate))
+        }
+        if let update = checkup.update, update.isOffered || checkup.updateProgress != nil {
+            rows.append(.hermesUpdate(version: update.sourceVersion, current: update.currentVersion))
+        } else if checkup.updateProgress != nil {
+            rows.append(.hermesUpdate(version: nil, current: nil))
+        }
+        if checkup.config.count > 0 { rows.append(.configProblems(count: checkup.config.count)) }
+        // Stays while its updates run or just ran, so how they went shows.
+        if !checkup.plugins.rows.isEmpty { rows.append(.pluginUpdates(count: checkup.plugins.rows.count)) }
+        #if os(macOS)
+            if activeGateway?.address.isLoopback == true { rows.append(.thisMacOnly) }
+        #endif
+        return rows
+    }
+
+    /// How many rows still want something done, for the mark on Settings › Gateway.
+    public var worthDoingCount: Int {
+        worthDoing.count { row in
+            switch row {
+            case .notifications: needsPlugin && checkup.pluginProgress?.isRunning != true
+            case .hermesUpdate: checkup.update?.isOffered == true && checkup.updateProgress == nil
+            case .configProblems: true
+            case .pluginUpdates: checkup.plugins.rows.contains { checkup.plugins.progress[$0.id] == nil }
+            case .thisMacOnly: true
+            }
+        }
+    }
+
+    /// How other devices reach the gateway in use, for the top of Settings › Gateway. Until a
+    /// real check from another device exists, the address is all the Mac can tell.
+    public var gatewayReach: GatewayReach? { activeGateway.map { GatewayReach($0.address) } }
+
+    /// The usual-bot plugin is missing or older than this build's.
+    var needsPlugin: Bool {
+        if checkup.isDemo { return checkup.demoNeedsPlugin }
+        return push.phase == .notInstalled || push.needsUpdate
+    }
+
+    /// A Bot's name from its Hermes profile, for the checkup's lists: "Main Bot" for `default` when
+    /// the roster hasn't got it, and the profile itself for one it doesn't know.
+    public func botName(profile: String) -> String {
+        let bot = (contacts + hiddenBots).first { $0.kind == .agent && ($0.details?.profile ?? $0.id) == profile }
+        return bot?.name ?? (profile == "default" ? String(localized: "Main Bot") : profile)
+    }
+
+    /// Every Bot's profile for the checkup, the main Bot's first: a Hermes without plugin checks or
+    /// config issues fails that one, and the rest aren't asked. Hermes's own list, so Bots the
+    /// roster hasn't loaded yet are there; the roster's when that fails.
+    func checkupProfiles() async -> [String] {
+        var names: [String] = []
+        if let channel, let list = try? await channel.call("profiles.list", params: ["include_sessions": false]),
+            case .array(let rows) = list["profiles"]
+        {
+            names = rows.compactMap { $0["name"]?.stringValue }
+        }
+        if names.isEmpty {
+            names = (contacts + hiddenBots).filter { $0.kind == .agent }.map { $0.details?.profile ?? $0.id }
+        }
+        var seen: Set<String> = ["default"]
+        return ["default"] + names.filter { seen.insert($0).inserted }
+    }
+
+    /// Opens Ask Hermes on fixing one config problem. Nothing goes until the user sends it.
+    public func askToFix(_ issue: ConfigIssue, profile: String) {
+        askHermes(ConfigProblems.fixRequest(issue, bot: botName(profile: profile), profile: profile))
+    }
+
+    /// Opens Ask Hermes on a plugin Hermes won't update, with Hermes's reason, or `problem`: what
+    /// its update said.
+    public func askToFix(_ row: PluginUpdateRow, problem: String? = nil) {
+        askHermes(PluginUpdates.fixRequest(row, bot: botName(profile: row.profile), problem: problem))
+    }
+
+    /// After a gateway is added: what the Welcome's choice leads to (`startAfterSignIn`), with
+    /// "You're in" only on the gateway's first sign-in on this device.
+    func offerYoureIn(_ gateway: SavedGateway) {
+        let key = "youreInShown"
+        var shown = Set(defaults.stringArray(forKey: key) ?? [])
+        let address = gateway.address.baseURL.absoluteString
+        let firstTime = !shown.contains(address)
+        if firstTime {
+            shown.insert(address)
+            defaults.set(Array(shown), forKey: key)
+        }
+        startAfterSignIn(gateway, firstTime: firstTime)
+    }
+
+    /// How they said they're starting decides what follows sign-in: moving opens Bring Over, new
+    /// their first Bot, and otherwise "You're in".
+    func startAfterSignIn(_ gateway: SavedGateway, firstTime: Bool) {
+        let path = firstRunPath
+        firstRunPath = nil
+        switch path {
+        case .moving: requestedBringOver = true
+        case .new: requestedFirstBot = true
+        case .hermes, nil: if firstTime { youreIn = gateway.id }
+        }
+    }
+
+    /// After a restart the app reconnects by itself; this reads what the restart changed.
+    func gatewayCameBack() async {
+        await push.refresh()
+        await loadGatewayDetails()
+    }
+
+    #if DEBUG
+        /// `--demo-youre-in`: the demo opens on "You're in" for its main gateway.
+        public func showDemoYoureIn() {
+            youreIn = activeGateway?.id
+        }
+
+        /// `--demo-update` offers a made-up newer build; `--demo-updated` shows the tip after an
+        /// update. Neither asks anything.
+        public func showDemoUpdate(newer: Bool, updated: Bool) {
+            update = AppUpdate.demo(newer: newer, updated: updated)
+        }
+    #endif
+}

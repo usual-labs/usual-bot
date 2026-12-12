@@ -81,6 +81,11 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   frame, which is why the Mac's conversation left SwiftUI's scroll view (below). Adding a page of
   30 older messages stalls 400–600 ms, nearly all of it SwiftUI making and laying out the rows
   (`NSTextView` creation about 9%, building the attributed string under 3%).
+- **Not yet seen running: the Mac's chat rail over the conversation** (`ChatRail`, December 2026).
+  It's a SwiftUI overlay above AppKit's scroll view, outside the messages' hosting view, with
+  `tip` rather than `help`. Unverified: that a wheel scroll with the pointer on the rail still
+  scrolls the conversation, and that the rail costs nothing on a scroll's frames. Check both with
+  `USUALBOT_SCROLL_BENCH` before building on it.
 - **The Mac's grouped `Form` builds every row.** 120 switch rows took about 450 ms, against 60 ms in
   a `LazyVStack` inside the section, so the Skills page lays its rows out itself on the Mac.
   iPhone's form is lazy already.
@@ -382,8 +387,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   as sending.
 - **macOS's soft scroll edge only fades; it doesn't blur.** iOS's soft edge (iMessage's header) is a
   progressive blur, but in active-window captures on macOS 27 the Mac's top edge left text under the
-  name pale and sharp, with a deeper bar too and with the window toolbar's background shown. What
-  looks like blur at the bottom is the message box's and task strip's own glass. No public macOS
+  name pale and sharp, with a deeper bar too and with the window toolbar's background shown. At the
+  bottom `ComposerFloor` hides what scrolls under the message box instead. No public macOS
   API gives the iOS look, so the Mac header has a glass strip behind it; an unmasked strip ends in a
   visible rim and shadow, hence its gradient mask. Judge edges with the window in front (`tell application id … to activate`,
   then `screencapture -l`): an inactive window draws them more plainly still.
@@ -457,6 +462,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **A Mac button styled `.borderless` or `.plain` doesn't colour by its role:** the room panel's Delete Room… came out white beside Rename (December 2026). A row that deletes sets its own red (`RoomActionRow`); a menu item or a default-styled button gets it from `role: .destructive`.
 - **Give an alert's text field its value before the alert opens.** Rename Room was shown straight from `edit` and its name set in `onChange(of: edit)`; from the room panel's button it opened with the name unselected and the caret after it, or empty. `RoomEditor` now sets the name and the room it renames together and shows the alert from the room, which comes with the alert to its Rename button, so the button no longer depends on `edit` still being set once the alert has begun to close. Unverified: that this was why ⌘A, typing and Return once closed it without renaming. Rename Bot (`BotEditor`) still works the old way and has shown its name selected from the Bot's `…` menu.
 - **A Mac window that isn't key draws prominent buttons unfilled,** in their label colour. Screenshots of a demo opened in the background (`open -g`) don't show which button is prominent.
+- **Unverified: the routine pages in a Mac side panel.** `RoutineForm`'s panel chrome (title, bottom bar; no Esc or Return, as the message box beside it takes them), the Routines window, the week view and the Stop states were written without building or opening the app (December 2026); nothing about them has been seen on screen.
 - **Unverified: Return and Esc in Mac sheets.** AX reports no default or cancel button for a SwiftUI sheet, so which toolbar button each key presses was checked only by reading `SheetForm`, not by pressing them.
 - **A prominent button's label is white,** and dark mode's ink tint is near white, so `.borderedProminent` and `.glassProminent` buttons read white on white (seen on iPhone). Use `.inkProminent` / `.inkGlassProminent`: on iPhone they set the label to `Theme.primaryInk` (a `.foregroundStyle` on the button reaches the label), and on the Mac they fill dark mode with `Theme.prominent`, a grey white reads on. For the same reason switches take `.toggleStyle(.systemSwitch)`, the system's own on colour: under the ink tint the white knob vanished into a near-white track, and on and off looked alike.
 - **Unverified: where the pointing hand starts over a Form row.** `pointerStyle` can't be probed from automation: events sent to a window move neither the cursor nor `onHover`. Pickers and switches in grouped Forms carry `.clickable()` on the whole control, which may take in its label.
@@ -471,6 +477,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   their own `UIHostingController` showed no menu at all and hid them from accessibility.
 - **An iPhone `List` section header can't use `.contextMenu`:** touch and hold triggers the header's button instead. `SectionHeader` uses `Menu(content:label:primaryAction:)`, so a tap folds and touch and hold opens the menu.
 - **That `Menu` shows VoiceOver its parts:** a pop-up button, an unlabelled button and the label's image ("Go Down" for `chevron.down`). `accessibilityHidden` and `accessibilityElement(children: .ignore)` inside the label didn't change that (iOS 27 Simulator); `accessibilityRepresentation` on the menu, with its items as `accessibilityActions`, made one heading button. VoiceOver itself wasn't run, only the accessibility tree.
+- **A `Form` gives a `Section`'s modifiers to each of its rows, header and footer.** A `.sheet` or `.confirmationDialog` on a section presents once per row: on iPhone, Messaging apps' Connect… opened its sheet several times and closed Settings with it. Put a presentation on the form (`messagingDialogs`) or on the one row it's about (Hermes Cloud's Start). A modifier on a `Group` of sections goes on every section the same way.
 
 ## Message actions
 
@@ -506,6 +513,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **The Mac's text field eats ⌘V.** Its field editor takes `paste:` before SwiftUI's `onPasteCommand` sees it, and pastes a copied file as its name, so `onPasteCommand` on the message box never ran. `pastesAttachments` watches the key with a local event monitor and takes ⌘V only when the clipboard holds files, or an image without text; anything else goes on to the field. Edit ▸ Paste in the menu bar still only pastes text. Checked in a background demo window with ⌘V sent to the app; the clipboard path under a key window wasn't run by automation.
 - **iPhone paste needs iOS 27, and is unverified.** `onPasteCommand` is Mac-only even in the iOS 27 SDK, so the iPhone uses `pasteDestination` (iOS 27), on the box around the field rather than the field, so the field pastes text first and only what it can't reaches the box. Xcode 26's SDK marks `pasteDestination` unavailable on iOS outright, so it sits behind `#if compiler(>=6.4)`: a build from Xcode 26 has no iPhone paste at all, while CI and TestFlight build with the Xcode 27 in `.xcode-version`, so shipped builds include it. Not run: the only iOS 27 Simulator was held by another session. If Paste doesn't appear in the field's menu with a photo copied, the next step is a Paste item in the + menu.
 - **Unverified: the iPhone sign-in sheet closes itself.** `SignInPage` cancels the task running `WebAuthenticationSession.authenticate` once Hermes says the app connected, relying on task cancellation to dismiss the sheet. Not yet run on a device or Simulator; if the sheet stays, keep an `ASWebAuthenticationSession` and call `cancel()` instead.
+- **Return on an empty box answers an approval (Mac).** While a card waits, Return and 1 (Allow once) and 2 (Don't allow) in the empty box answer the oldest card (`ApprovalKeys`), even scrolled out of sight; the card's buttons show the keys. With text, files, quotes, an edit, the `/` menu, dictation or input-method marked text they go to the box as before. A 1 or 2 typed into the focused empty box to start a message answers the card instead. Keys `typingFocuses` moved into the box, and any within 0.5 s of that, are left as text (`TypingFocus.justRedirected`): the check assumes the replayed key reaches `onKeyPress` within that time. Unverified: both guards, and that `hasMarkedText` on the window's field editor is the box's.
+- **“Allowed in this chat” can outlive the grant.** It's kept in memory until the app quits or the chat opens on another stored session, and not cleared on reconnect: the dashboard gives each attach a new live session ID, while Hermes keys the grant by the durable session. A gateway restart drops Hermes's grants and leaves the list up (✕ only hides the line). Whether Hermes keeps grants across a compression that moves the chat to a new stored session isn't verified; the app empties the list then.
 - **The demo's Connect card and Apps page don't share state.** Connecting Notion in Scribe's chat leaves it unconnected on the Apps page; each fakes its own result.
 - **Demo mode can't show a thinking level change.** `ChatThread.setReasoning` needs a live session, so the Thinking slider snaps back there.
 

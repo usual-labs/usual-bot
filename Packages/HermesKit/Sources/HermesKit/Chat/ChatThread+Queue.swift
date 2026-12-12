@@ -18,9 +18,14 @@ public struct QueuedMessage: Identifiable, Equatable, Sendable, Codable {
     /// The files as you picked them, so Edit can put them back in the box. In memory only: they
     /// can be large, and the gateway already has them.
     var originals: [Attachment] = []
+    /// Written while the chat couldn't reach the gateway, and not on it yet (`ChatThread+Outbox.swift`).
+    /// `nil` for the rest. Optional, so caches from before it still load.
+    public internal(set) var outbox: OutboxState?
+    /// Why the gateway didn't take it, when `outbox` is `.failed`.
+    public internal(set) var failure: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, text, isHeld, admissionID, widget, uploaded
+        case id, text, isHeld, admissionID, widget, uploaded, outbox, failure
     }
 
     /// A widget's prompt (`ChatThread+Widgets.swift`): sent hidden, shown as "From a widget", and
@@ -35,7 +40,7 @@ public struct QueuedMessage: Identifiable, Equatable, Sendable, Codable {
 
     init(
         id: String, text: String, isHeld: Bool = false, admissionID: String? = nil, isFromWidget: Bool = false,
-        files: [AttachmentRef] = [], originals: [Attachment] = []
+        files: [AttachmentRef] = [], originals: [Attachment] = [], outbox: OutboxState? = nil, failure: String? = nil
     ) {
         self.id = id
         self.text = text
@@ -44,6 +49,8 @@ public struct QueuedMessage: Identifiable, Equatable, Sendable, Codable {
         widget = isFromWidget ? true : nil
         uploaded = files.isEmpty ? nil : files
         self.originals = originals
+        self.outbox = outbox
+        self.failure = failure
     }
 
     /// On its way to the gateway: there's nothing to take back yet.
@@ -76,6 +83,15 @@ extension ChatThread {
     /// Whether any queued message is held on this device.
     public var holdsQueue: Bool { queue.contains(where: \.isHeld) }
 
+    /// Your Stop holds what waits on the gateway (Hermes 1.0). Resume sends it, and so does your
+    /// next message, which goes after it.
+    public var queueHeldByStop: Bool { gatewayHoldsQueue && queuedOnGateway.contains { !$0.isHeld } }
+
+    /// Whether `item` is one the gateway holds for your Stop.
+    public func isHeldByStop(_ item: QueuedMessage) -> Bool {
+        !item.isHeld && item.outbox == nil && queueHeldByStop
+    }
+
     var isDemo: Bool {
         #if DEBUG
             playsDemoReplies && channel() == nil
@@ -91,6 +107,9 @@ extension ChatThread {
     public func enqueue(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canQueue, !text.isEmpty, !text.hasPrefix("/") else { return send(text) }
+        messageSent?()
+        // Behind what was written offline, which joins the same queue once it goes.
+        if holdForLater(text) { return }
         enqueue(QueuedMessage(id: UUID().uuidString, text: text))
     }
 
@@ -110,7 +129,8 @@ extension ChatThread {
     /// Whether Send Now can take `item` at the moment: files can't join a running reply, which
     /// takes only text.
     public func canSendNow(_ item: QueuedMessage) -> Bool {
-        canSend && !item.isFromWidget && (item.files.isEmpty || !state.isRunning)
+        // Sent on its own, it would go after the rest of what the gateway holds: Resume sends all.
+        canSend && !item.isFromWidget && (item.files.isEmpty || !state.isRunning) && !isHeldByStop(item)
     }
 
     /// Sends a queued message at once: into the running reply as a steer, or as the next message
@@ -141,9 +161,11 @@ extension ChatThread {
         Task { _ = await takeBack(item) }
     }
 
-    /// Queues the held messages again, in order. With nothing running the first starts at once.
+    /// Sends the held messages, in order: the gateway's with `prompt.resume_queue`, and the ones
+    /// held here queued again behind them. With nothing running the first starts at once.
     public func resumeQueue() {
         guard canSend else { return }
+        if queueHeldByStop { releaseGatewayHold() }
         let held = queue.filter(\.isHeld)
         for item in held {
             guard let index = queue.firstIndex(of: item) else { continue }
@@ -151,13 +173,51 @@ extension ChatThread {
         }
         #if DEBUG
             if isDemo {
-                for index in queue.indices { queue[index].admissionID = "demo" }
+                for index in queue.indices where queue[index].outbox == nil { queue[index].admissionID = "demo" }
                 if !state.isRunning { startNextDemoQueued() }
                 return
             }
         #endif
         // One at a time, so the gateway queues them in this order.
         Task { for item in held { await admit(item) } }
+    }
+
+    /// A message you send while the gateway holds the queue: it lets the held ones go, and they go
+    /// first, so it waits behind them in the queue instead of showing as sent.
+    func sendBehindHeld(_ text: String) {
+        messageSent?()
+        gatewayHoldsQueue = false
+        enqueue(QueuedMessage(id: UUID().uuidString, text: text))
+        #if DEBUG
+            if isDemo { startNextDemoQueued() }
+        #endif
+    }
+
+    /// Lets go of what the gateway holds for your Stop. Shown as sent at once; on a refusal the
+    /// gateway's lists still say it's held.
+    private func releaseGatewayHold() {
+        gatewayHoldsQueue = false
+        #if DEBUG
+            if isDemo { return startNextDemoQueued() }
+        #endif
+        guard let sessionID = liveSessionID, let channel = channel() else { return }
+        Task {
+            do {
+                _ = try await channel.call("prompt.resume_queue", params: ["session_id": .string(sessionID)])
+            } catch {
+                gatewayHoldsQueue = true
+                state.addNotice(
+                    String(localized: "Couldn't send the held messages: \(AppModel.describe(error))"))
+            }
+        }
+    }
+
+    /// Before a Stop the gateway holds: a widget's prompt isn't kept, since sent after you resume it
+    /// would answer a click from long before.
+    func dropQueuedWidgetPrompts() async {
+        for item in queue where item.isFromWidget && !item.isSending {
+            _ = await takeBack(item, quiet: true)
+        }
     }
 
     // MARK: - The gateway's queue
@@ -180,7 +240,10 @@ extension ChatThread {
             case "started": began(item.id)
             // An earlier try that didn't hear back had gone out after all.
             case "terminal": queue.remove(at: index)
-            default: queue[index].admissionID = receipt["admission_id"]?.stringValue
+            default:
+                queue[index].admissionID = receipt["admission_id"]?.stringValue
+                // Written offline, it's in the gateway's queue now, behind the reply.
+                queue[index].outbox = nil
             }
             return nil
         } catch {
@@ -190,6 +253,10 @@ extension ChatThread {
                 return error
             }
             guard let index else { return error }
+            if item.outbox != nil {
+                notSent(at: index, error)
+                return error
+            }
             queue[index].isHeld = true
             queue[index].admissionID = nil
             state.addNotice(
@@ -251,9 +318,20 @@ extension ChatThread {
     /// running turn's message.
     func adoptQueue(from info: JSONValue?, attaching: Bool = false) {
         guard case .array(let rows) = info?["pending"] else { return }
+        // Only a gateway that can hold its queue on Stop says whether it does.
+        if let held = info?["queue_held"]?.boolValue {
+            ownerHoldsQueue = true
+            gatewayHoldsQueue = held
+        }
         let running = info?["running"]?.boolValue ?? state.isRunning
         var waiting: [QueuedMessage] = []
+        var lost: [LostTurn] = []
         for row in rows {
+            // Lost in a restart, whoever sent it: it holds up everything behind it.
+            if row["status"]?.stringValue == "unknown" {
+                if let turn = LostTurn(row) { lost.append(turn) }
+                continue
+            }
             // A message being steered into the reply is listed as started; it isn't a turn.
             guard let id = row["input_id"]?.stringValue, let text = row["text"]?.stringValue,
                 !sentDirectly.contains(id), !takenBack.contains(id), row["steering"]?.boolValue != true
@@ -268,6 +346,8 @@ extension ChatThread {
                 // Yours keeps what only this device knows: the text without file lines, the files.
                 var item = queue.first { $0.id == id } ?? QueuedMessage(id: id, text: text)
                 item.isHeld = false
+                item.outbox = nil
+                item.failure = nil
                 item.admissionID = row["admission_id"]?.stringValue
                 waiting.append(item)
             case "started" where mine:
@@ -276,6 +356,7 @@ extension ChatThread {
                 break
             }
         }
+        lostTurns = lost.filter { !discarding.contains($0.id) }
         // Held ones first: they're older. One not listed any more has gone out or been taken back,
         // unless the gateway hasn't answered for it yet.
         let listed = Set(waiting.map(\.id))
@@ -312,7 +393,8 @@ extension ChatThread {
     #if DEBUG
         /// The demo has no gateway to send the next queued message when a reply ends.
         func startNextDemoQueued() {
-            guard isDemo, !state.isRunning, let index = queue.firstIndex(where: { !$0.isHeld }) else { return }
+            guard isDemo, !state.isRunning, let index = queue.firstIndex(where: { !$0.isHeld && $0.outbox == nil })
+            else { return }
             let item = queue.remove(at: index)
             if item.isFromWidget {
                 playDemoWidgetTurn(item.text)

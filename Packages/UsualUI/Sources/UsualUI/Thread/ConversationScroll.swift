@@ -30,6 +30,8 @@ struct ConversationScroll<Content: View>: View {
         /// A message's words, shown to select part of.
         @State private var selecting: SelectingText?
         @State private var reveal = TimeReveal()
+        /// A fold you opened, to bring into sight.
+        @State private var foldReveal = FoldReveal()
         @ScaledSize(relativeTo: .caption) private var revealWidth: CGFloat = 64
         @Environment(\.showConversationDetails) private var showDetails
     #else
@@ -126,31 +128,40 @@ struct ConversationScroll<Content: View>: View {
     #else
         private func phoneScroll(_ proxy: ScrollViewProxy) -> some View {
             following(
-                ScrollView { messages }
-                    .gesture(timesSwipe)
-                    .scrollPosition($position)
-                    .scrollDismissesKeyboard(.interactively)
-                    .defaultScrollAnchor(.bottom, for: .initialOffset)
-                    // No size-change anchor: only this policy moves the viewport as the content changes.
-                    .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
-                        ConversationViewport(
-                            contentHeight: geometry.contentSize.height, height: geometry.containerSize.height,
-                            offset: geometry.contentOffset.y + geometry.contentInsets.top)
-                    } action: { _, viewport in
-                        viewportChanged(viewport) { scrollTo($0, with: proxy) }
-                    }
-                    .onScrollPhaseChange { _, phase in
-                        let byHand = phase == .tracking || phase == .interacting || phase == .decelerating
-                        // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
-                        let touching = phase == .tracking || phase == .interacting
-                        let lifted = scroll.isTouching && !touching
-                        apply { $0.scrollingByHand(byHand, touching: touching) }
-                        // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
-                        // Only then: when coasting stops, the last geometry can be from before a move.
-                        if lifted, scroll.nearsTop { addEarlier() }
-                    },
+                ScrollView {
+                    messages
+                        .coordinateSpace(.named(FoldReveal.space))
+                        .environment(\.foldReveal, foldReveal)
+                }
+                .gesture(timesSwipe)
+                .scrollPosition($position)
+                .scrollDismissesKeyboard(.interactively)
+                .defaultScrollAnchor(.bottom, for: .initialOffset)
+                // No size-change anchor: only this policy moves the viewport as the content changes.
+                .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
+                    ConversationViewport(
+                        contentHeight: geometry.contentSize.height, height: geometry.containerSize.height,
+                        offset: geometry.contentOffset.y + geometry.contentInsets.top)
+                } action: { _, viewport in
+                    viewportChanged(viewport) { scrollTo($0, with: proxy) }
+                }
+                .onScrollPhaseChange { _, phase in
+                    let byHand = phase == .tracking || phase == .interacting || phase == .decelerating
+                    // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
+                    let touching = phase == .tracking || phase == .interacting
+                    let lifted = scroll.isTouching && !touching
+                    apply { $0.scrollingByHand(byHand, touching: touching) }
+                    // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
+                    // Only then: when coasting stops, the last geometry can be from before a move.
+                    if lifted, scroll.nearsTop { addEarlier() }
+                },
                 reach: { scrollTo($0, with: proxy) }
             )
+            .onChange(of: foldReveal.frame) { _, frame in
+                guard let frame else { return }
+                foldReveal.frame = nil
+                show(fold: frame)
+            }
             .environment(\.selectText) { selecting = SelectingText(text: $0, quote: $1) }
             .sheet(item: $selecting) { SelectTextSheet(text: $0.text, quote: $0.quote) }
         }
@@ -241,7 +252,8 @@ struct ConversationScroll<Content: View>: View {
                                 .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
                         }
                     }
-                    .padding(.bottom, 12)
+                    // As high as the messages end, clear of the message box's fade (`ComposerFloor`).
+                    .padding(.bottom, 16)
                     .animation(.easeOut(duration: 0.18), value: chrome.isAwayFromEnd)
                     .animation(.easeOut(duration: 0.18), value: chrome.newMessagesBelow > 0)
                 }
@@ -368,6 +380,19 @@ struct ConversationScroll<Content: View>: View {
     }
 
     #if os(iOS)
+        /// Scrolls up just enough to show a fold you opened under the message box and its bars,
+        /// keeping its line in sight when what it opened is taller than the screen. Following the
+        /// newest message, the chat already moves for it.
+        private func show(fold frame: CGRect) {
+            guard let viewport = scroll.viewport, !scroll.followsEnd, !scroll.isScrollingByHand else { return }
+            let margin: CGFloat = 12
+            let hidden = frame.maxY + margin - (viewport.offset + viewport.height)
+            guard hidden > 0 else { return }
+            let target = min(viewport.offset + hidden, frame.minY - margin, viewport.end)
+            guard target > viewport.offset + 1 else { return }
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { position.scrollTo(y: target) }
+        }
+
         private func scrollTo(_ itemID: Int, with proxy: ScrollViewProxy) -> Bool {
             var transaction = Transaction()
             transaction.disablesAnimations = true

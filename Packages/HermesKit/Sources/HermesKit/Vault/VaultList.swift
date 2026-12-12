@@ -13,6 +13,13 @@ public final class VaultList {
         case failed(String)
     }
 
+    /// Whether this gateway's Hermes can change a saved item (`vault.update`, Hermes 1.0).
+    public enum Editing: Equatable, Sendable {
+        case unknown
+        case available
+        case needsUpdate
+    }
+
     /// The Hermes profile the vault belongs to.
     public let profile: String
     public private(set) var items: [VaultItem] = []
@@ -20,6 +27,7 @@ public final class VaultList {
     public private(set) var phase: Phase = .loading
     /// The last action that didn't go through, with any secret taken out.
     public private(set) var problem: String?
+    public private(set) var editing: Editing = .unknown
 
     /// A password manager's own tool gets 30 s on the gateway, and a call there waits its turn.
     private static let unlockTimeout = Duration.seconds(45)
@@ -27,6 +35,8 @@ public final class VaultList {
     private let channel: @MainActor () -> JSONRPCChannel?
     private let gatewayIsUnencrypted: @MainActor () -> Bool
     private var refreshing = false
+    /// The demo: edits change the list here, and nothing goes anywhere.
+    private var editsLocally = false
 
     init(
         profile: String, channel: @escaping @MainActor () -> JSONRPCChannel?,
@@ -81,6 +91,51 @@ public final class VaultList {
             return false
         }
     }
+
+    /// Finds out whether Hermes has `vault.update` by calling it with no id: Hermes 1.0 refuses that
+    /// before it opens the vault, and an older one answers that there's no such method. Asks again
+    /// on a later visit until it works, so updating Hermes brings Edit.
+    public func checkEditing() async {
+        guard editing != .available, let channel = channel() else { return }
+        do {
+            _ = try await channel.call("vault.update", params: scope(["id": .string("")]))
+            editing = .available
+        } catch GatewayError.rpc(let code, _) {
+            editing = code == -32601 ? .needsUpdate : .available
+        } catch {
+            // Offline or timed out: still unknown, so Edit stays hidden.
+        }
+    }
+
+    /// Saves changes to an item. Returns whether they were saved; if not, `problem` says why and the
+    /// caller keeps the form. On an unencrypted address no secret goes out without
+    /// `allowingUnencrypted`.
+    public func update(_ edit: VaultEdit, allowingUnencrypted: Bool = false) async -> Bool {
+        guard edit.isComplete, allowingUnencrypted || !edit.carriesSecret || !isUnencrypted else { return false }
+        problem = nil
+        if editsLocally {
+            if let index = items.firstIndex(where: { $0.id == edit.id }) {
+                items[index] = edit.applied(to: items[index])
+            }
+            return true
+        }
+        do {
+            _ = try await connected().call("vault.update", params: scope(edit.params), sensitive: true)
+            editing = .available
+            await refresh()
+            return true
+        } catch GatewayError.rpc(let code, _) where code == -32601 {
+            editing = .needsUpdate
+            problem = Self.editingNeedsUpdate
+            return false
+        } catch {
+            problem = Self.message(for: error, removing: edit.secretValues)
+            return false
+        }
+    }
+
+    /// Shown where Edit would be, on a Hermes without `vault.update`.
+    public static var editingNeedsUpdate: String { String(localized: "Editing needs Hermes 1.0.") }
 
     /// Removes an item from the Hermes vault for good.
     public func remove(_ item: VaultItem) async {
@@ -167,6 +222,8 @@ public final class VaultList {
             list.items = items
             list.sources = sources
             list.phase = .ready
+            list.editing = .available
+            list.editsLocally = true
             return list
         }
     #endif

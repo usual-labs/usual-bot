@@ -13,8 +13,9 @@
 #
 # To sign with profiles made beforehand, as the workflow does, also set:
 #   SIGNING_PROFILES  a folder holding ios-app.mobileprovision, ios-notifications.mobileprovision,
-#                     ios-share.mobileprovision, macos-app.provisionprofile,
-#                     macos-notifications.provisionprofile and macos-share.provisionprofile. A
+#                     ios-share.mobileprovision, ios-widgets.mobileprovision,
+#                     macos-app.provisionprofile, macos-notifications.provisionprofile,
+#                     macos-share.provisionprofile and macos-widgets.provisionprofile. A
 #                     keychain must hold the Apple Distribution and Mac Installer Distribution
 #                     certificates.
 #   APP_STORE_CONNECT_KEY_PATH, APP_STORE_CONNECT_KEY_ID
@@ -52,7 +53,7 @@ fail() {
 
 # Installs a provisioning profile and prints its name, after checking that it's an App Store
 # profile for this bundle ID with at least 30 days left. With a third argument, the profile must
-# also carry that App Group, which the app and the share extension both need.
+# also carry that App Group, which the app, the share extension and the widgets need.
 install_profile() {
     file="$profiles/$1"
     [ -f "$file" ] || fail "$file is missing."
@@ -126,11 +127,12 @@ EOF
         notifications_profile=$(install_profile "$type-notifications.$ext" \
             "$prefix.UsualBot.NotificationService")
         share_profile=$(install_profile "$type-share.$ext" "$prefix.UsualBot.Share" "$group")
-        # Shared.xcconfig, NotificationService.xcconfig and ShareExtension.xcconfig give each target
-        # its own profile.
+        widgets_profile=$(install_profile "$type-widgets.$ext" "$prefix.UsualBot.Widgets" "$group")
+        # Shared.xcconfig, NotificationService.xcconfig, ShareExtension.xcconfig and Widgets.xcconfig
+        # give each target its own profile.
         set -- CODE_SIGN_STYLE=Manual 'CODE_SIGN_IDENTITY=Apple Distribution' \
             "USUAL_APP_PROFILE=$app_profile" "USUAL_NOTIFICATIONS_PROFILE=$notifications_profile" \
-            "USUAL_SHARE_PROFILE=$share_profile"
+            "USUAL_SHARE_PROFILE=$share_profile" "USUAL_WIDGETS_PROFILE=$widgets_profile"
         plutil -replace destination -string export "$options"
         plutil -replace signingStyle -string manual "$options"
         plutil -insert signingCertificate -string 'Apple Distribution' "$options"
@@ -140,6 +142,7 @@ EOF
             -c "Add :provisioningProfiles:$prefix.UsualBot string $app_profile" \
             -c "Add :provisioningProfiles:$prefix.UsualBot.NotificationService string $notifications_profile" \
             -c "Add :provisioningProfiles:$prefix.UsualBot.Share string $share_profile" \
+            -c "Add :provisioningProfiles:$prefix.UsualBot.Widgets string $widgets_profile" \
             "$options"
         if [ "$platform" = mac ]; then
             [ -n "$installer" ] || fail "No Mac Installer Distribution certificate is in a keychain."

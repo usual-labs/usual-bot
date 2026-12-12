@@ -160,36 +160,41 @@ extension AppModel {
             return .unavailable(String(localized: "That chat is no longer on the gateway."))
         }
         let thread = thread(for: contact)
+        if let reason = await loadFullHistory(of: contact) { return .unavailable(reason) }
+        guard let message = loadedMessage(matching: hit, in: thread.state.items) else {
+            return .unavailable(
+                String(localized: "Couldn't find this message in \(contact.name)'s chat. It may have been removed."))
+        }
+        return .item(message.itemID)
+    }
+
+    /// Opens `contact`'s chat and waits for all of it to load, to show a message in it; why it
+    /// can't, in words for the reader, or `nil` once it has. Search and links (`ChatLink`) use it.
+    func loadFullHistory(of contact: Contact) async -> String? {
+        let thread = thread(for: contact)
         #if DEBUG
             if isDemo { await thread.loadDemoHistory() }
         #endif
         let deadline = ContinuousClock.now + .seconds(30)
         while !thread.hasFullHistory {
             if thread.historyOmitted {
-                return .unavailable(
-                    String(
-                        localized: "\(contact.name)'s chat is too long to load here, so this message can't be shown."))
+                return String(
+                    localized: "\(contact.name)'s chat is too long to load here, so this message can't be shown.")
             }
-            if case .failed(let problem) = thread.phase { return .unavailable(problem) }
+            if case .failed(let problem) = thread.phase { return problem }
             if case .offline = link {
-                return .unavailable(
-                    String(localized: "Usual Bot isn't connected to the gateway, so it can't load this message yet."))
+                return String(localized: "Usual Bot isn't connected to the gateway, so it can't load this message yet.")
             }
             guard ContinuousClock.now < deadline else {
-                return .unavailable(
-                    String(localized: "\(contact.name)'s chat is taking too long to load. Try again in a moment."))
+                return String(localized: "\(contact.name)'s chat is taking too long to load. Try again in a moment.")
             }
             openThread(for: contact)
             // Waits for the chat to attach, which can take seconds for a long one.
             guard (try? await Task.sleep(for: .milliseconds(200))) != nil else {
-                return .unavailable(String(localized: "Stopped looking for the message."))
+                return String(localized: "Stopped looking for the message.")
             }
         }
-        guard let message = loadedMessage(matching: hit, in: thread.state.items) else {
-            return .unavailable(
-                String(localized: "Couldn't find this message in \(contact.name)'s chat. It may have been removed."))
-        }
-        return .item(message.itemID)
+        return nil
     }
 
     /// The loaded message the gateway's snippet came from: by the same author, holding nearly all

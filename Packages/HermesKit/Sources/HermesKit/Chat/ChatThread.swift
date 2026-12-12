@@ -26,6 +26,15 @@ public final class ChatThread {
     public internal(set) var vaultPrompts: [VaultPrompt] = []
     /// Commands waiting for your decision, oldest first.
     public private(set) var approvals: [ApprovalPrompt] = []
+    /// What you allowed with “Allow in this chat”, while this app runs. Hermes has no call to read
+    /// or take such a grant back; it ends when the chat starts over or the gateway restarts, which
+    /// the app can't see, so this is what you chose, not what's in force. Not cached. Emptied when
+    /// the chat opens on another stored session, whose grants start from none.
+    public private(set) var allowedInChat: [String] = []
+    /// ✕ on the line above the message box hid it. The list stays in What You've Allowed.
+    public private(set) var hidesAllowedLine = false
+    /// The stored session `allowedInChat` was chosen in.
+    private var allowedSession: String?
     /// Questions the agent asked through its clarify tool, waiting for your answers.
     public private(set) var questions: [ClarifyPrompt] = []
     /// Secrets and sudo passwords the gateway is waiting for. Never cached.
@@ -33,6 +42,15 @@ public final class ChatThread {
     /// Apps the agent asked to connect, while Hermes waits on them. Kept while offline, with its
     /// answers held back, as a sign-in may be under way in the browser.
     public internal(set) var connection: ConnectionCard?
+    /// The Bot's screen is on and the gateway has a still of it (`BotScreen.offersHandoff`), so a
+    /// reply asking you to its computer becomes a card (`ChatThread+Computer.swift`).
+    public internal(set) var computerReady = false
+    /// The ask you skipped, by `ComputerAsk.id`.
+    var skippedComputerAsk: String?
+    /// A reply newly asks you to the Bot's computer; the app checks the computer is there.
+    @ObservationIgnored var computerAsked: (() -> Void)?
+    /// The Bot started one of Hermes Mobile's `mobile_*` tools, which waits on the iPhone.
+    @ObservationIgnored var phoneToolStarted: (() -> Void)?
     /// Agent replies since you last had this chat on screen.
     public internal(set) var unreadCount = 0
     /// Goes up each time the gateway's copy of the transcript replaces the one on screen. Item
@@ -49,8 +67,21 @@ public final class ChatThread {
     public var prefill: String?
     /// Files a queued message you're editing put back; the message box takes them.
     public var returnedAttachments: [Attachment] = []
+    /// When a voice chat was asked for from outside the chat (Siri, Shortcuts): the chat's pane
+    /// starts one once the chat is open and no reply is running, as its call button would, and
+    /// clears this. An ask older than `callAskLimit` is let go, so a chat that couldn't open then
+    /// doesn't start the microphone when you next open it.
+    public var callRequestedAt: Date?
+    public static let callAskLimit: TimeInterval = 120
+
+    /// Whether a voice chat asked for from outside the chat still stands.
+    public var wantsCall: Bool {
+        callRequestedAt.map { Date.now.timeIntervalSince($0) < Self.callAskLimit } ?? false
+    }
     /// The model this chat runs on; `nil` until the gateway says.
     public internal(set) var model: ChatModel?
+    /// Where this Bot's commands run (`session.info`'s `terminal_backend`); `nil` until the gateway says.
+    public internal(set) var terminalBackend: TerminalBackend?
     /// The models this chat can switch to; loaded by `loadModels()`.
     public internal(set) var modelProviders: [ModelProvider] = []
     /// When `modelProviders` last came from the gateway.
@@ -72,8 +103,35 @@ public final class ChatThread {
     /// since can't be on that list yet, so it waits by the clock until the next read.
     var botDeliveriesChecked: Set<String> = []
     /// Messages waiting for the running reply to end, in the order they'll go, then any held on
-    /// this device (`ChatThread+Queue.swift`).
-    public internal(set) var queue: [QueuedMessage] = []
+    /// this device (`ChatThread+Queue.swift`), then the ones written while the chat couldn't reach
+    /// the gateway (`ChatThread+Outbox.swift`).
+    public internal(set) var queue: [QueuedMessage] = [] {
+        didSet {
+            let outbox = queue.filter { $0.outbox != nil }
+            if outbox != oldValue.filter({ $0.outbox != nil }) { outboxChanged?(outbox) }
+        }
+    }
+    /// Set by the app: the outbox changed, to keep on the device (`Drafts`).
+    var outboxChanged: (([QueuedMessage]) -> Void)?
+    /// The outbox is on its way out, one message after another.
+    @ObservationIgnored var isSendingOutbox = false
+    /// A reply was stopped while messages waited: they don't go until you send something.
+    var outboxPaused = false
+    /// The gateway holds its own queue on Stop (`hold_queue`; Hermes 1.0): its lists of what
+    /// waits carry `queue_held` (`ChatThread+Queue.swift`).
+    var ownerHoldsQueue = false
+    /// What waits on the gateway is held there by your Stop, as its lists last said.
+    var gatewayHoldsQueue = false
+    /// Why Stop didn't reach the gateway, while the reply runs on. The chat offers Retry.
+    public internal(set) var stopFailure: String?
+    /// Turns the gateway lost when it stopped partway through them, which hold up the queue
+    /// until you let them go (`ChatThread+Failures.swift`).
+    public internal(set) var lostTurns: [LostTurn] = []
+    /// When the failed turn is tried again by itself, once its limit lifts. On this device only.
+    public internal(set) var retryAt: Date?
+    @ObservationIgnored var retryTimer: Task<Void, Never>?
+    /// Lost turns on their way to being let go: the gateway's lists may still have them.
+    @ObservationIgnored var discarding: Set<String> = []
     /// The goal the Bot is working toward by itself, as the gateway last reported it
     /// (`ChatThread+Goal.swift`). `nil` with none, and on a gateway without goals.
     public internal(set) var goal: Goal?
@@ -87,6 +145,17 @@ public final class ChatThread {
     /// Processes Stop is on its way to the gateway for, by ID.
     public internal(set) var stoppingProcesses: Set<String> = []
     @ObservationIgnored var processCheck: Task<Void, Never>?
+    /// The gateway answered `subagent.list` for this chat, so it can also stop, steer and show
+    /// a helper (`ChatThread+Helpers.swift`). Older gateways and the dashboard can't.
+    var helperControls = false
+    /// Helpers Stop or a message is on its way to the gateway for, by helper ID.
+    public internal(set) var busyHelpers: Set<String> = []
+    /// The git checkouts this chat and its helpers work in (`ChatThread+Branches.swift`). Empty on
+    /// Hermes 0.23, which can't say.
+    public internal(set) var branches: [ChatBranch] = []
+    /// Hermes refused `session.worktrees`: it isn't asked again until the next attach.
+    @ObservationIgnored var branchesUnsupported = false
+    @ObservationIgnored var branchCheck: Task<Void, Never>?
     /// Set by the app: whether vault secrets would cross the network unencrypted. Assumes so until told.
     var gatewayIsUnencrypted: @MainActor () -> Bool = { true }
     /// The chat is open, under this stored session ID: the app tells the plugin it's one of its
@@ -101,6 +170,8 @@ public final class ChatThread {
     var alert: ((AgentAlert) -> Void)?
     /// Set by the app: a request alerted about is over, by its alert's ID.
     var alertWithdrawn: ((String) -> Void)?
+    /// Set by the app: you sent a message here (the share sheet's order and suggestions).
+    var messageSent: (() -> Void)?
     /// The requests already alerted about. The gateway sends waiting ones again on every attach.
     var announcedRequests: Set<String> = []
     /// Background tasks' answers, also kept apart from the transcript: the gateway's copy of the
@@ -134,6 +205,11 @@ public final class ChatThread {
 
     /// The gateway is the one that keeps a queue of messages (the canonical protocol).
     var queuesOnGateway = false
+    /// The gateway answered that it has no `session.export`, so Export isn't offered again.
+    var exportUnsupported = false
+    /// The gateway serves Hermes's own Webapp, where provider sign-ins and keys are set: one on
+    /// the canonical protocol does.
+    var servesWebapp = false
     /// Submission IDs of messages sent as turns, not queued. The gateway lists every message as
     /// queued for a moment before it starts, these included.
     var sentDirectly: Set<String> = []
@@ -154,12 +230,30 @@ public final class ChatThread {
     /// Counts the goal snapshots taken in, so a slow read can't replace a newer update.
     var goalUpdates = 0
 
+    /// The stored session this chat is attached to, as the attach said; what starting over retires.
+    var storedSessionID: String?
+    /// Chats with this Bot you started over from, newest first, kept on this device
+    /// (`ChatThread+FreshChat.swift`). Set by the app from what it keeps.
+    public internal(set) var earlierChats: [EarlierChat] = []
+    /// `startNewChat()` is on its way to the gateway.
+    public internal(set) var isStartingNewChat = false
+    /// The stored chat and the roster's chat last compared (`AppModel.checkRetiredChats`), so a
+    /// mismatch is looked up once.
+    @ObservationIgnored var retiredCheck: String?
+    /// Set by the app: retires the stored chat on the gateway, so the next open makes a new one.
+    @ObservationIgnored var retireChat: ((_ storedID: String) async throws -> Void)?
+    /// Set by the app: the chat started over, here or on another device; it keeps `earlier` and
+    /// opens the Bot's new chat once `closing` has let go of the old session.
+    @ObservationIgnored var chatRetired: ((_ earlier: EarlierChat, _ closing: Task<Void, Never>?) -> Void)?
+    /// Set by the app: an earlier chat's messages, read from the gateway without attaching.
+    @ObservationIgnored var readEarlier: ((EarlierChat) async throws -> EarlierTranscript)?
+
     /// The live session the gateway routes this chat's events to; `nil` while offline.
     private(set) var sessionID: String?
     var liveSessionID: String? { sessionID }
     /// The transcript holds the whole chat as the gateway last sent it, not the offline cache's
     /// last messages or an attach without the history (`historyOmitted`).
-    var hasFullHistory = false
+    public internal(set) var hasFullHistory = false
     /// The gateway attached without the history, as it was over its size limit.
     private(set) var historyOmitted = false
     /// When you last had this chat on screen, or read it on another device (`adoptRead(at:)`).
@@ -182,6 +276,9 @@ public final class ChatThread {
             guard isVisible else { return }
             if !oldValue { newLines.cameOnScreen(unread: unreadCount, since: lastViewed) }
             markViewed()
+            #if DEBUG
+                comeBackInDemo()
+            #endif
         }
     }
     /// Opening a chat sets it each time; only a move of the line itself redraws the chat, which
@@ -193,6 +290,9 @@ public final class ChatThread {
     public private(set) var newLine: NewLine?
 
     private var openTask: Task<Void, Never>?
+    /// Which open `openTask` is: one that started over mid-open starts another, which the first
+    /// mustn't clear when it ends.
+    @ObservationIgnored private var openToken = 0
     /// The next try after an open timed out (`openFailed`).
     @ObservationIgnored private var openRetry: Task<Void, Never>?
     @ObservationIgnored private var openFailures = 0
@@ -249,7 +349,9 @@ public final class ChatThread {
 
     /// What the sidebar shows for this agent.
     public var activity: Contact.Activity {
-        if !approvals.isEmpty || !questions.isEmpty || !secrets.isEmpty || !vaultPrompts.isEmpty || connection != nil {
+        if !approvals.isEmpty || !questions.isEmpty || !secrets.isEmpty || !vaultPrompts.isEmpty || connection != nil
+            || computerAsk != nil
+        {
             return .needsYou
         }
         return isBusy ? .working : .idle
@@ -274,6 +376,9 @@ public final class ChatThread {
         guard sessionID == nil, openTask == nil else { return }
         guard let channel = channel() else { return }
         queuesOnGateway = dialect == .canonical
+        // The gateway may have been updated since it said it had no export.
+        exportUnsupported = false
+        servesWebapp = queuesOnGateway
         if case .failed = phase { phase = .loading }
         if phase == .loading, loadingSince == nil { loadingSince = .now }
         openRetry?.cancel()
@@ -281,10 +386,14 @@ public final class ChatThread {
         let point = dialect == .canonical && phase == .ready ? rejoinPoint : nil
         let traced = Trace.begin(
             "chat.open", "chat=\(Trace.tag(contactID)) known=\(knownID != nil) catch_up=\(point != nil)")
+        openToken += 1
+        let token = openToken
         openTask = Task {
             defer {
-                openTask = nil
-                openEnded?()
+                if openToken == token {
+                    openTask = nil
+                    openEnded?()
+                }
             }
             await released?.value
             released = nil
@@ -320,6 +429,12 @@ public final class ChatThread {
         return BotChat.RejoinPoint(sessionID: lastSessionID, epoch: seqEpoch, sequence: lastSeq)
     }
 
+    /// Where this chat will catch up from when it opens on the next link, for `client.hello`.
+    var replayCursor: ReplayCursor? {
+        guard phase == .ready, let rejoinPoint else { return nil }
+        return ReplayCursor(profile: contactID, point: rejoinPoint)
+    }
+
     /// A slow gateway or a lost link isn't a reason to take the chat away: the one on screen
     /// stays, and one still loading keeps loading. Both try again, sooner the first times. Other
     /// errors, such as a Bot deleted or a sign-in gone, show with Try Again.
@@ -346,15 +461,23 @@ public final class ChatThread {
     /// while this attached. Hermes kept every one of them, so the chat ends as if it never left.
     private func rejoin(_ opened: BotChat.Opened, missed: [GatewayEvent]) {
         sessionID = opened.sessionID
+        storedSessionID = opened.storedID ?? opened.sessionID
         if let stored = opened.storedID { chatOpened?(stored) }
         model = ChatModel(info: opened.info) ?? model
+        terminalBackend = TerminalBackend(info: opened.info) ?? terminalBackend
         adoptOpenState(opened)
         phase = .ready
         loadingSince = nil
         openFailures = 0
+        // Replayed all at once, missed events would time the running reply wrong.
+        state.beginReplay(missed: !missed.isEmpty)
         for event in missed + (earlyEvents?(opened.sessionID) ?? []) where (event.seq ?? 0) > lastSeq {
+            // The chat started over in what was missed: the rest belongs to the retired session.
+            guard sessionID == opened.sessionID else { break }
             apply(event)
         }
+        state.endReplay()
+        guard sessionID == opened.sessionID else { return }
         if isVisible { markViewed() }
         // The replay should have ended a reply that ended while away. If the chat still thinks it
         // runs, its copy is wrong somewhere, or the end is among the frames still on their way
@@ -368,6 +491,8 @@ public final class ChatThread {
         forcesFullOpen = false
         recoverMissed(rejoined: true, replayed: true)
         checkProcesses()
+        checkHelpers()
+        checkBranchesOnAttach()
     }
 
     /// What every attach takes from the gateway's snapshot besides the transcript.
@@ -384,6 +509,8 @@ public final class ChatThread {
         adoptQueue(from: opened.queue, attaching: true)
         Task { await loadGoal() }
         announceRequests()
+        // Once the attach is done and the chat ready: what was written meanwhile goes.
+        Task { flushOutbox() }
     }
 
     private func attach(_ opened: BotChat.Opened) {
@@ -399,11 +526,22 @@ public final class ChatThread {
         }
         elsewhereTurnStart = nil
         elsewherePrompt = nil
+        // Another stored session (a fresh chat) starts with no grants. Not the live ID: the
+        // dashboard gives each attach a new one.
+        if let stored = opened.storedID {
+            if stored != allowedSession {
+                allowedInChat = []
+                branches = []
+            }
+            allowedSession = stored
+        }
         sessionID = opened.sessionID
         lastSessionID = opened.sessionID
+        storedSessionID = opened.storedID ?? opened.sessionID
         if let stored = opened.storedID { chatOpened?(stored) }
         seqEpoch = epoch
         model = ChatModel(info: opened.info) ?? model
+        terminalBackend = TerminalBackend(info: opened.info) ?? terminalBackend
         var loaded = ThreadState(
             history: opened.history, running: opened.running, inflight: opened.inflight, kept: backgroundResults,
             todoState: opened.todoState)
@@ -438,10 +576,18 @@ public final class ChatThread {
         // snapshot's number (the legacy dialect) there's no telling which it already has.
         let early = earlyEvents?(opened.sessionID) ?? []
         if let since = opened.lastSequence {
-            for event in early where (event.seq ?? 0) > since { apply(event) }
+            state.beginReplay(missed: false)
+            for event in early where (event.seq ?? 0) > since {
+                guard sessionID == opened.sessionID else { break }
+                apply(event)
+            }
+            state.endReplay()
         }
+        guard sessionID == opened.sessionID else { return }
         recoverMissed(rejoined: rejoined)
         checkProcesses()
+        checkHelpers()
+        checkBranchesOnAttach()
     }
 
     /// Shows the gateway's copy of the transcript in place of the one on screen.
@@ -450,6 +596,42 @@ public final class ChatThread {
         loaded.keepLiveDetails(from: state)
         state = loaded
         transcriptLoad += 1
+    }
+
+    /// Forgets what belonged to the chat just retired, for the Bot's new one (`startedOver(from:)`):
+    /// its transcript and what Hermes kept with its session. Messages held on this device stay,
+    /// and go to the new chat.
+    func clearForNewChat() {
+        backgroundResults = []
+        sideQuestions = []
+        backgroundTasks = []
+        allowedInChat = []
+        lostTurns = []
+        retryTimer?.cancel()
+        retryTimer = nil
+        retryAt = nil
+        goal = nil
+        goalContinuations = []
+        usage = nil
+        promptCache = nil
+        botDeliveries = nil
+        botDeliveriesChecked = []
+        queue = queue.filter { $0.isHeld || $0.outbox != nil }
+        elsewhereTurnStart = nil
+        elsewherePrompt = nil
+        skippedComputerAsk = nil
+        unreadCount = 0
+        markedUnreadAt = nil
+        returnPoint = nil
+        unreadOnGateway = false
+        readOnGateway = nil
+        lastViewed = .now
+        newLines = NewLineKeeper()
+        banner = nil
+        historyOmitted = false
+        hasFullHistory = true
+        forcesFullOpen = false
+        replaceTranscript(with: [])
     }
 
     /// Ends this app's live session for a Bot renamed or deleted on the gateway, and forgets it.
@@ -471,6 +653,7 @@ public final class ChatThread {
         recovery?.cancel()
         processCheck?.cancel()
         processCheck = nil
+        branchCheck?.cancel()
         sessionID = nil
         // A reply that ends while the link is down isn't timed.
         turnTiming = TurnTiming()
@@ -496,7 +679,10 @@ public final class ChatThread {
     /// words as they come by polling `state.draft`.
     private func summarize() {
         let summary = SidebarSummary(state, forABot: turnIsForABot)
-        if summary != sidebar { sidebar = summary }
+        guard summary != sidebar else { return }
+        let newAsk = summary.computerAsk != nil && summary.computerAsk != sidebar.computerAsk
+        sidebar = summary
+        if newAsk { computerAsked?() }
     }
 
     private func applyUnseen(_ event: GatewayEvent) {
@@ -517,15 +703,24 @@ public final class ChatThread {
             detach()
             return
         }
+        if event.type == "session.reclaimed" {
+            // Hermes took the live chat back, for every app attached; the stored chat is fine.
+            state.addNotice(Self.reclaimedNotice)
+            detach()
+            return
+        }
         if event.type == "request.cancel" {
             withdraw(event.payload)
             announceRequests()
             return
         }
+        if event.type == "session.updated", retiredElsewhere(event.payload) { return }
         if event.type == "session.info" {
             model = ChatModel(info: event.payload) ?? model
+            terminalBackend = TerminalBackend(info: event.payload) ?? terminalBackend
             adoptGoalTurns(from: event.payload)
             showTurnElsewhere(from: event.payload)
+            state.adoptTurnStart(event.payload)
             adoptQueue(from: event.payload)
             notePromptCache(in: event.payload)
             return
@@ -561,6 +756,7 @@ public final class ChatThread {
             elsewhereTurnStart = state.items.count
             elsewherePrompt = nil
         }
+        noteBranchEvent(event.type)
         let wasRunning = state.isRunning
         let itemsBefore = state.items.count
         // A reply to another Bot goes back to it; that Bot's report to you is the news.
@@ -568,18 +764,33 @@ public final class ChatThread {
         if event.type == "message.delta" {
             applyUnseen(event)
         } else {
+            // A gateway that can't list helpers stops them all with the reply. Marked before the
+            // reply ends, so they're kept in the chat as stopped rather than left out.
+            if event.type == "message.complete", event.payload["status"] == "interrupted", !helperControls {
+                state.live.stopRunningHelpers(at: .now)
+            }
             state.apply(event)
+        }
+        if event.type == "tool.start", event.payload["name"]?.stringValue?.hasPrefix("mobile_") == true {
+            phoneToolStarted?()
         }
         if event.type == "message.complete", wasRunning, !isVisible, !forABot,
             let reply = state.items[min(itemsBefore, state.items.count)...].last(where: \.isReply)
         {
             unreadCount += 1
             if !widgetTurnRunning { announce(reply) }
+        } else if event.type == "message.complete", wasRunning, !isVisible, !forABot, !widgetTurnRunning,
+            let failure = state.failure, failure.reason != .stopped
+        {
+            // No reply to show, but you'd otherwise wait for one.
+            announce(failure)
         }
+        if event.type == "message.complete" { cancelRetryIfStale() }
         // A queued message taken back sends one too, with no status: no turn ended.
         if event.type == "message.complete", event.payload["status"] != nil || event.payload["outcome"] != "cancelled" {
             widgetTurnRunning = false
             turnsEnded += 1
+            stopFailure = nil
         }
         if event.type == "message.start" { isCheckingGoal = false }
         if event.type == "message.complete" {
@@ -587,6 +798,7 @@ public final class ChatThread {
             goalReplyEnded(event.payload)
             // The turn may have left a process running, or one it watched may have ended.
             checkProcesses()
+            if event.payload["status"] == "interrupted" { helpersAfterStop() }
         }
         #if DEBUG
             if event.type == "message.complete" {
@@ -594,6 +806,8 @@ public final class ChatThread {
                 continueDemoGoal(after: event.payload)
             }
         #endif
+        // On the dashboard the next message written offline waits for this.
+        if event.type == "message.complete" { outboxAfterReply(event.payload) }
         if isVisible {
             lastViewed = Date()
             if event.type == "message.complete", !isMarkedUnread { wasRead?() }
@@ -630,7 +844,8 @@ public final class ChatThread {
 
     // MARK: - Your actions
 
-    public var canSend: Bool { phase == .ready && sessionID != nil }
+    /// Not while the chat starts over: a message then would go into the session being retired.
+    public var canSend: Bool { phase == .ready && sessionID != nil && !isStartingNewChat }
 
     /// Sends a message. While the agent works, the message steers the running turn instead.
     public func send(_ text: String) {
@@ -639,10 +854,18 @@ public final class ChatThread {
             state.addNotice(notice)
             return
         }
+        if holdForLater(text) { return }
+        // Your Stop holds the queue: this lets it go, and goes after it. Commands run as usual.
+        if canSend, queueHeldByStop, !state.isRunning, !text.isEmpty, !text.hasPrefix("/"),
+            questionTheBoxAnswers == nil
+        {
+            return sendBehindHeld(text)
+        }
         #if DEBUG
             if canSend, runDemoGoalCommand(text) { return }
             if playsDemoReplies, canSend, !text.isEmpty, !state.isRunning {
                 state.sendLocally(text)
+                messageSent?()
                 playDemoReply()
                 return
             }
@@ -675,6 +898,7 @@ public final class ChatThread {
             answer(prompt, with: [prompt.questions[0].id: [text]])
             return
         }
+        messageSent?()
         if state.isRunning {
             steer(text, sessionID: sessionID, channel: channel)
             return
@@ -690,7 +914,7 @@ public final class ChatThread {
     public func send(_ text: String, attachments: [Attachment]) async -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !attachments.isEmpty else {
-            guard canSend, !text.isEmpty else { return false }
+            guard canSend || canHold, !text.isEmpty else { return false }
             send(text)
             return true
         }
@@ -699,11 +923,12 @@ public final class ChatThread {
         #if DEBUG
             // No gateway to upload to: the files show by name, and queued ones wait as on one.
             if isDemo {
+                messageSent?()
                 guard queueing else {
                     sendDemo(text, attachments: attachments)
                     return true
                 }
-                let refs = attachments.map { AttachmentRef(kind: $0.kind, path: "/home/hermes/shared/" + $0.name) }
+                let refs = attachments.map(demoRef(for:))
                 for (ref, attachment) in zip(refs, attachments) where ref.kind == .image {
                     sentImages[ref.path] = attachment.data
                 }
@@ -731,9 +956,15 @@ public final class ChatThread {
         for (ref, attachment) in zip(sent, attachments) where ref.kind == .image {
             sentImages[ref.path] = attachment.data
         }
+        messageSent?()
         // Still running once the files are up: they wait with the message. Ended meanwhile: they
-        // go now, as between turns.
+        // go now, as between turns, unless your Stop holds the queue: then they go after it.
         if queueing, canQueue {
+            enqueue(text, files: sent, originals: attachments)
+            return true
+        }
+        if queueHeldByStop {
+            gatewayHoldsQueue = false
             enqueue(text, files: sent, originals: attachments)
             return true
         }
@@ -752,10 +983,11 @@ public final class ChatThread {
     }
 
     /// Whether `item` can take a reaction: a message in the store, or the newest of its kind, which
-    /// the gateway finds without a row.
+    /// the gateway finds without a row. Not when a row Hermes stores as yours (a card, a routine's
+    /// result) came after it: the gateway's newest would be that one.
     public func canReact(to item: TranscriptItem) -> Bool {
         guard canSend, let role = Self.role(of: item) else { return false }
-        return item.rowID != nil || state.items.last(where: { Self.role(of: $0) == role })?.id == item.id
+        return item.rowID != nil || state.newestIndex(of: role).map { state.items[$0].id } == item.id
     }
 
     /// Reacts to a message with `emoji`, or clears your reaction with `nil`. The same emoji again
@@ -783,19 +1015,14 @@ public final class ChatThread {
         }
     }
 
-    private static func role(of item: TranscriptItem) -> String? {
-        switch item.content {
-        case .user: "user"
-        case .assistant: "assistant"
-        default: nil
-        }
-    }
+    private static func role(of item: TranscriptItem) -> String? { item.reactionRole }
 
     /// Attachments go out only between turns, one message at a time.
-    public var canSendAttachments: Bool { canSend && !state.isRunning && !isUploading }
+    /// Not while messages written offline wait: files would go ahead of them.
+    public var canSendAttachments: Bool { canSend && !state.isRunning && !isUploading && outbox.isEmpty }
 
     /// The message box can take files now: between turns, or into the queue behind a reply.
-    public var takesAttachments: Bool { canSendAttachments || (canQueue && !isUploading) }
+    public var takesAttachments: Bool { canSendAttachments || (canQueue && !isUploading && outbox.isEmpty) }
 
     /// Sends one file to the gateway: an image into the next turn's queue, anything else into the
     /// chat's workspace. Larger files get longer, at roughly 100 KB/s at worst.
@@ -852,7 +1079,11 @@ public final class ChatThread {
         }
     }
 
-    func submit(_ text: String, sessionID: String, channel: JSONRPCChannel, extra: [String: JSONValue] = [:]) async {
+    /// Answers whether the gateway took the message; when it didn't, the chat says why.
+    @discardableResult
+    func submit(
+        _ text: String, sessionID: String, channel: JSONRPCChannel, extra: [String: JSONValue] = [:]
+    ) async -> Bool {
         do {
             var params = ["session_id": JSONValue.string(sessionID), "text": .string(text)].merging(extra) { $1 }
             if queuesOnGateway {
@@ -872,48 +1103,63 @@ public final class ChatThread {
                 turnTiming.accepted(id, chat: contactID, error: error)
                 throw error
             }
+            return true
         } catch {
             state.addNotice(AppModel.describe(error))
             state.endTurnLocally()
+            return false
         }
     }
 
     private func steer(_ text: String, sessionID: String, channel: JSONRPCChannel) {
         state.steerLocally(text)
-        Task {
-            do {
-                let result = try await channel.call(
-                    "session.steer", params: ["session_id": .string(sessionID), "text": .string(text)])
-                switch result["status"]?.stringValue {
-                case "rejected":
-                    // The turn ended before the message arrived: send it as the next turn.
-                    state.beginTurn()
-                    await submit(text, sessionID: sessionID, channel: channel)
-                case "unconfirmed":
-                    // Sending it again could ask the agent twice.
-                    state.addNotice(
-                        String(
-                            localized:
-                                "Hermes couldn't confirm the agent took in your message. If the reply misses it, send it again."
-                        ))
-                default:
-                    break
-                }
-            } catch {
-                state.addNotice(AppModel.describe(error))
+        Task { await deliverSteer(text, sessionID: sessionID, channel: channel) }
+    }
+
+    /// Steers the running turn with a message already shown as yours. Answers whether the gateway
+    /// took it; when it didn't, the chat says why.
+    @discardableResult
+    func deliverSteer(_ text: String, sessionID: String, channel: JSONRPCChannel) async -> Bool {
+        do {
+            let result = try await channel.call(
+                "session.steer", params: ["session_id": .string(sessionID), "text": .string(text)])
+            switch result["status"]?.stringValue {
+            case "rejected":
+                // The turn ended before the message arrived: send it as the next turn.
+                state.beginTurn()
+                return await submit(text, sessionID: sessionID, channel: channel)
+            case "unconfirmed":
+                // Sending it again could ask the agent twice.
+                state.addNotice(
+                    String(
+                        localized:
+                            "Hermes couldn't confirm the agent took in your message. If the reply misses it, send it again."
+                    ))
+                return true
+            default:
+                return true
             }
+        } catch {
+            state.addNotice(AppModel.describe(error))
+            return false
         }
     }
 
     /// Asks the agent to stop the running turn. The gateway confirms with an "interrupted" reply.
-    /// Queued messages are held first, so stopping doesn't start the next one. A goal isn't
-    /// stopped by this: Hermes judges what the reply got to and sends the Bot on (`stopGoal()`).
+    /// Queued messages are held, so stopping doesn't start the next one: by the gateway where it
+    /// can, otherwise taken back and held here. Helpers in the background and commands the Bot
+    /// left running carry on. A goal isn't stopped by this: Hermes judges what the reply got to
+    /// and sends the Bot on (`stopGoal()`).
     public func stop() {
         #if DEBUG
             // The demo's running reply has no gateway to interrupt it.
             if playsDemoReplies, state.isRunning, channel() == nil {
                 queue.removeAll(where: \.isFromWidget)
-                for index in queue.indices { queue[index].isHeld = true }
+                if ownerHoldsQueue {
+                    gatewayHoldsQueue = queue.contains { $0.outbox == nil }
+                } else {
+                    for index in queue.indices where queue[index].outbox == nil { queue[index].isHeld = true }
+                }
                 apply(
                     GatewayEvent(
                         type: "message.complete", sessionID: "sample", seq: nil, payload: ["status": "interrupted"]))
@@ -921,30 +1167,68 @@ public final class ChatThread {
             }
         #endif
         guard state.isRunning, let sessionID, let channel = channel() else { return }
+        stopFailure = nil
         Task {
-            await holdQueue()
+            var params: [String: JSONValue] = ["session_id": .string(sessionID)]
+            if ownerHoldsQueue {
+                // The gateway keeps what's queued there, held, in the same step it stops the reply.
+                await dropQueuedWidgetPrompts()
+                params["hold_queue"] = true
+            } else {
+                await holdQueue()
+            }
             do {
-                _ = try await channel.call("session.interrupt", params: ["session_id": .string(sessionID)])
+                _ = try await channel.call("session.interrupt", params: .object(params))
                 if goal?.status == .active {
                     state.addNotice(String(localized: "The goal carries on after this reply. Stop Goal ends it."))
                 }
             } catch {
-                state.addNotice(AppModel.describe(error))
+                // Still running: the bar over the message box says so, with Retry.
+                if state.isRunning { stopFailure = AppModel.describe(error) }
             }
         }
     }
 
-    /// Answers an approval request.
-    public func answer(_ approval: ApprovalPrompt, with choice: ApprovalPrompt.Choice) {
-        guard let index = approvals.firstIndex(where: { $0.id == approval.id }), let channel = channel() else { return }
+    /// Answers an approval request. The task ends once the gateway has the answer; `nil` when it's
+    /// no longer waiting here or there's no link to answer on.
+    @discardableResult
+    public func answer(
+        _ approval: ApprovalPrompt, with choice: ApprovalPrompt.Choice
+    ) -> Task<NotificationOutcome, Never>? {
+        guard let index = approvals.firstIndex(where: { $0.id == approval.id }) else { return nil }
+        let channel = self.channel()
+        // The demo has no gateway; its cards answer all the same.
+        guard channel != nil || isDemo else { return nil }
         approvals.remove(at: index)
-        state.addNotice(Self.notice(for: choice, command: approval.shortCommand))
-        Task { await channel.respond(to: approval.id, result: ["choice": .string(choice.rawValue)]) }
+        state.addAnswered(
+            AnsweredApproval(command: approval.shortCommand, choice: choice, subject: .init(approval.kind)))
+        if choice == .session, !allowedInChat.contains(approval.shortCommand) {
+            allowedInChat.append(approval.shortCommand)
+            hidesAllowedLine = false
+        }
+        guard let channel else { return Task { .done } }
+        let result: JSONValue = ["choice": .string(choice.rawValue)]
+        return Task { await channel.respondConfirmed(to: approval.id, result: result) }
+    }
+
+    /// Hides the “Allowed in this chat” line. What Hermes allowed stays allowed, and listed.
+    public func hideAllowedInChat() {
+        hidesAllowedLine = true
+    }
+
+    /// Brings the line back after ✕.
+    public func showAllowedLine() {
+        hidesAllowedLine = false
     }
 
     /// Answers the agent's questions. `picked` maps each question ID to the chosen or typed answers.
-    public func answer(_ prompt: ClarifyPrompt, with picked: [String: [String]]) {
-        guard let index = questions.firstIndex(where: { $0.id == prompt.id }), let channel = channel() else { return }
+    /// The task ends once the gateway has them; `nil` when nothing here waits on them.
+    @discardableResult
+    public func answer(_ prompt: ClarifyPrompt, with picked: [String: [String]]) -> Task<NotificationOutcome, Never>? {
+        guard let index = questions.firstIndex(where: { $0.id == prompt.id }), channel() != nil || isDemo else {
+            return nil
+        }
+        let channel = self.channel()
         questions.remove(at: index)
         var answers: [String: JSONValue] = [:]
         for question in prompt.questions {
@@ -952,8 +1236,9 @@ public final class ChatThread {
             answers[question.id] = values.isEmpty ? .null : .string(ClarifyPrompt.encode(values, for: question))
         }
         state.steerLocally(Self.summary(of: prompt, picked: picked))
-        Task {
-            await channel.respond(to: prompt.id, result: ["answers": .object(answers), "outcome": "submitted"])
+        return Task {
+            await channel?.respondConfirmed(
+                to: prompt.id, result: ["answers": .object(answers), "outcome": "submitted"]) ?? .done
         }
     }
 
@@ -985,15 +1270,6 @@ public final class ChatThread {
         Task { await channel.respond(to: prompt.id, result: ["outcome": "cancelled"]) }
     }
 
-    static func notice(for choice: ApprovalPrompt.Choice, command: String) -> String {
-        switch choice {
-        case .once: return String(localized: "You allowed “\(command)” once")
-        case .session: return String(localized: "You allowed “\(command)” and commands like it in this chat")
-        case .always: return String(localized: "You allowed “\(command)” and commands like it from now on")
-        case .deny: return String(localized: "You denied “\(command)”")
-        }
-    }
-
     /// A chat marked unread stays so while on screen; opening it again (`opened()`) reads it.
     func markViewed() {
         lastViewed = Date()
@@ -1014,15 +1290,52 @@ public final class ChatThread {
     #if DEBUG
         /// The demo: a sent message gets a scripted reply, as there's no gateway to answer it.
         var playsDemoReplies = false
+        /// How the scripted reply's pauses scale: tests that only want its outcome set 0, so a
+        /// busy run can't stretch its ten seconds past their deadline. The steps keep their order.
+        var demoReplyPace = 1.0
         /// The demo: a widget's prompt was answered, so its page can change (`DemoWidget`).
         var demoWidgetAnswered: ((String) -> Void)?
+        /// The demo keeps a file you send where its player can read it back (`MediaStore.demoFiles`).
+        var demoFileSent: ((String, Data) -> Void)?
+
+        /// Where the demo says a file went. A voice note gets a folder of its own, as each one sent
+        /// is a new file the player mustn't mix up with the last.
+        func demoRef(for attachment: Attachment) -> AttachmentRef {
+            let folder =
+                VoiceNote.isVoiceNote(attachment.name) ? "demo-\(UUID().uuidString.prefix(8).lowercased())/" : ""
+            let ref = AttachmentRef(kind: attachment.kind, path: "/home/hermes/shared/" + folder + attachment.name)
+            if ref.kind == .file { demoFileSent?(ref.path, attachment.data) }
+            return ref
+        }
         /// The demo: the history a chat holding only its last messages loads when search opens an
         /// older one (`loadDemoHistory()`).
         var demoFullHistory: [HistoryMessage]?
 
+        /// The demo: this chat is reconnecting, and comes back a few seconds after you first look at
+        /// it or write to it, so what waits to send goes (`ChatThread+Outbox.swift`).
+        @ObservationIgnored var demoComesBack = false
+
+        func showDemoReconnecting() {
+            sessionID = nil
+            detachedAt = .now
+            demoComesBack = true
+        }
+
+        func comeBackInDemo() {
+            guard demoComesBack else { return }
+            demoComesBack = false
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(8))
+                guard let self, sessionID == nil else { return }
+                sessionID = "sample"
+                detachedAt = nil
+                flushOutbox()
+            }
+        }
+
         /// The demo: a message with files shows as sent, as there's no gateway to upload them to.
         func sendDemo(_ text: String, attachments: [Attachment]) {
-            let refs = attachments.map { AttachmentRef(kind: $0.kind, path: "/home/hermes/shared/" + $0.name) }
+            let refs = attachments.map(demoRef(for:))
             for (ref, attachment) in zip(refs, attachments) where ref.kind == .image {
                 sentImages[ref.path] = attachment.data
             }

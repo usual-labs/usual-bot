@@ -2,16 +2,37 @@ import HermesKit
 import SwiftUI
 
 /// The agent's routines: each one's schedule, switch and last result, and New Routine. Opening one
-/// shows its detail in a sheet.
+/// shows its detail in a sheet, or in the Mac's side panel in place of the list (`inPlace`).
 struct RoutinesView: View {
     let list: RoutineList
     let agentName: String
     /// The Mac panel's page title, above the page.
     var top: AnyView? = nil
+    /// The routine page open in place of the list, in a side panel; `nil` opens them as sheets.
+    var inPlace: Binding<RoutineSheet?>? = nil
 
     @State private var sheet: RoutineSheet?
 
     var body: some View {
+        Group {
+            if let inPlace, let open = inPlace.wrappedValue {
+                RoutinePage(sheet: open, list: list, agentName: agentName) { inPlace.wrappedValue = nil }
+                    .environment(\.routinePanel, RoutinePanel { inPlace.wrappedValue = nil })
+                    .environment(\.mediaProfile, list.profile)
+            } else {
+                page
+            }
+        }
+        // Next-run times move on, and jobs can change from chat: keep the list fresh while it shows.
+        .task(id: list.profile) { await RoutineRefresh.keep([list]) }
+    }
+
+    /// Opens `routine`'s page: in place in a panel, else as a sheet.
+    private func show(_ page: RoutineSheet) {
+        if let inPlace { inPlace.wrappedValue = page } else { sheet = page }
+    }
+
+    private var page: some View {
         ProfileForm(top: top) {
             Section {
                 switch list.phase {
@@ -27,7 +48,7 @@ struct RoutinesView: View {
                         .foregroundStyle(.secondary)
                     }
                     ForEach(list.routines) { routine in
-                        RoutineRow(routine: routine, list: list) { sheet = .routine(routine.id) }
+                        RoutineRow(routine: routine, list: list) { show(.routine(routine.id)) }
                     }
                     if let problem = list.problem {
                         Text(problem).foregroundStyle(Theme.danger)
@@ -35,7 +56,7 @@ struct RoutinesView: View {
                 }
             } header: {
                 ProfileSectionHeader("Scheduled") {
-                    Button("New Routine", systemImage: "plus") { sheet = .new }
+                    Button("New Routine", systemImage: "plus") { show(.new) }
                         .help("New Routine")
                         .disabled(list.phase != .ready)
                 }
@@ -43,29 +64,29 @@ struct RoutinesView: View {
                 Text("You can also ask \(agentName) in chat, like “every Monday at 9, check our dependencies”.")
             }
         }
-        // Next-run times move on, and jobs can change from chat: keep the list fresh while it shows.
-        .task(id: list.profile) {
-            while !Task.isCancelled {
-                await list.refresh()
-                // Ready before New Routine opens, so a gateway without templates goes straight to
-                // the blank form.
-                if list.phase == .ready { await list.loadTemplates() }
-                try? await Task.sleep(for: .seconds(30))
-            }
-        }
         #if DEBUG
             .task(id: "\(list.phase) \(list.templatePhase)") { openFromLaunch() }
         #endif
         .sheet(item: $sheet) { sheet in
-            Group {
-                switch sheet {
-                case .new:
-                    NewRoutineSheet(list: list, agentName: agentName) { self.sheet = nil }
-                case .routine(let id):
-                    RoutineDetail(list: list, id: id, agentName: agentName)
-                }
-            }
-            .environment(\.mediaProfile, list.profile)
+            RoutinePage(sheet: sheet, list: list, agentName: agentName) { self.sheet = nil }
+                .environment(\.mediaProfile, list.profile)
+        }
+    }
+}
+
+/// New Routine or one routine's page, wherever it shows.
+struct RoutinePage: View {
+    let sheet: RoutineSheet
+    let list: RoutineList
+    let agentName: String
+    let done: () -> Void
+
+    var body: some View {
+        switch sheet {
+        case .new:
+            NewRoutineSheet(list: list, agentName: agentName, done: done)
+        case .routine(let id):
+            RoutineDetail(list: list, id: id, agentName: agentName)
         }
     }
 }
@@ -79,17 +100,37 @@ struct RoutinesView: View {
             .split(separator: "/").map(String.init)
 
         fileprivate func openFromLaunch() {
-            guard let route = Self.launchRoute, list.phase == .ready, sheet == nil else { return }
+            guard let route = Self.launchRoute, list.phase == .ready, sheet == nil, inPlace?.wrappedValue == nil
+            else { return }
             if route.first == "new" {
                 // A template's form waits for the templates.
                 guard route.count == 1 || list.templatePhase != .loading else { return }
-                sheet = .new
+                show(.new)
             } else if let id = route.first, list.routines.contains(where: { $0.id == id }) {
-                sheet = .routine(id)
+                show(.routine(id))
             }
         }
     }
 #endif
+
+/// Keeps routine lists fresh while a view shows them: next-run times move on, and jobs change from
+/// chat or another device. Every 30 seconds, and every 5 while a run is going, to see it end.
+enum RoutineRefresh {
+    /// `templates`: also load New Routine's templates, for a page that offers it.
+    @MainActor static func keep(_ lists: [RoutineList], templates: Bool = true) async {
+        while !Task.isCancelled {
+            // One list after another: a task group here trips the compiler's isolation checker.
+            for list in lists {
+                await list.refresh()
+                // Ready before New Routine opens, so a gateway without templates goes straight to
+                // the blank form.
+                if templates, list.phase == .ready { await list.loadTemplates() }
+            }
+            let busy = lists.contains { list in list.routines.contains { list.isRunning($0) } }
+            try? await Task.sleep(for: .seconds(busy ? 5 : 30))
+        }
+    }
+}
 
 /// What the routine sheet shows.
 enum RoutineSheet: Identifiable, Hashable {
@@ -99,7 +140,7 @@ enum RoutineSheet: Identifiable, Hashable {
     var id: Self { self }
 }
 
-private struct RoutineRow: View {
+struct RoutineRow: View {
     let routine: Routine
     let list: RoutineList
     let open: () -> Void
@@ -113,7 +154,7 @@ private struct RoutineRow: View {
                     Text(routine.title(in: list.profile))
                         .foregroundStyle(Theme.ink)
                         .lineLimit(2)
-                    RoutineStatus.text(for: routine, isRunning: list.running.contains(routine.id))
+                    RoutineStatus.text(for: routine, isRunning: list.isRunning(routine))
                         .zoomedFont(.subheadline)
                         .lineLimit(3)
                 }

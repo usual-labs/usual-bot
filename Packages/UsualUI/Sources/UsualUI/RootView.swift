@@ -1,3 +1,4 @@
+import Foundation
 import HermesKit
 import SwiftUI
 
@@ -9,15 +10,19 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
     let connectOptions: () -> ConnectOptions
     /// More items for the gateway menu, after the gateway's status.
     let gatewayMenu: () -> GatewayMenu
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
     #if os(macOS)
         @Environment(\.openSettings) private var openSettings
-        /// The browser and computer setup, from the footer's puzzle-piece button.
+        @Environment(\.openWindow) private var openWindow
+        /// The plugin, browser and computer, from the footer's puzzle-piece button.
         @State private var showsPlugins = false
         @State private var pluginChecks = 0
+        /// What the Plugins sheet asked Hermes, opened once the sheet has gone: the Mac shows one
+        /// sheet at a time from here.
+        @State private var pluginsRequest: String?
     #else
         @State private var showsSettings = false
     #endif
-
     public init(
         model: AppModel, presenter: any SignInPresenter,
         @ViewBuilder connectOptions: @escaping () -> ConnectOptions,
@@ -31,29 +36,77 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
 
     public var body: some View {
         Group { content }
+            // A scanned code or `usualbot://setup` link asks here, signed in or not.
+            .setupConfirmation(model: model, presenter: presenter)
+            // The chat list's lines follow the view at once (`AppModel.isAdvancedView`).
+            .onChange(of: advanced, initial: true) { model.isAdvancedView = advanced }
             #if os(macOS)
                 // Inside `appPreferences()`, so it has the window's zoom and pointing hands.
-                .sheet(isPresented: $showsPlugins) {
+                .sheet(
+                    isPresented: $showsPlugins,
+                    onDismiss: {
+                        guard let request = pluginsRequest else { return }
+                        pluginsRequest = nil
+                        model.askHermes(request)
+                    }
+                ) {
                     SheetForm(
                         title: Text("Plugins"), action: SheetAction(title: "Done") { showsPlugins = false },
                         extra: { Button("Check Again") { pluginChecks += 1 } }
                     ) {
                         Form {
-                            PluginsSettings(model: model, checks: pluginChecks) { bot, message in
-                                // Typed into the chat's box, unsent, and the chat opened.
-                                model.thread(for: bot).prefill = message
-                                model.requestedContactID = bot.id
+                            PluginsSettings(model: model, checks: pluginChecks) { request in
+                                pluginsRequest = request
                                 showsPlugins = false
                             }
                         }
                     }
-                    .zoomedFrame(width: 520, height: 600)
+                    .zoomedFrame(width: 520, height: 400)
                 }
             #endif
+            #if os(macOS) && DEBUG
+                // USUALBOT_OPEN_PLUGINS=1 opens the Plugins sheet shortly after sign-in, for screenshots.
+                .task(id: model.isSignedIn) {
+                    guard model.isSignedIn, ProcessInfo.processInfo.environment["USUALBOT_OPEN_PLUGINS"] == "1"
+                    else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    if !Task.isCancelled { showsPlugins = true }
+                }
+            #endif
+            // After a gateway's first sign-in here (`AppModel.youreIn`).
+            .sheet(isPresented: youreIn) {
+                YoureInSheet(model: model) { model.youreIn = nil }
+                    .environment(\.botPictures, model.pictures)
+                    #if os(macOS)
+                        .zoomedFrame(width: 440, height: 560)
+                    #endif
+            }
+            // "I'm new", once Hermes is connected (`AppModel.requestedFirstBot`).
+            .sheet(isPresented: firstBot) {
+                FirstBotSheet(model: model)
+            }
+            // Inside `appPreferences()`, so the sheet has the window's zoom. On iPhone, Settings
+            // shows it while it's up.
+            #if os(iOS)
+                .asksHermes(model: model, isActive: !showsSettings)
+            #else
+                .asksHermes(model: model)
+            #endif
+            // File › Bring Over from Another Bot…, the Welcome, and "<Names> are here".
+            .bringsOver(model: model)
             .appPreferences()
+            // iPhone's cover is a window of its own above this one (`LockCover` in the app), so
+            // this only tells what's beneath that it isn't seen.
+            .environment(\.appIsLocked, model.lock.isLocked)
+            #if os(iOS)
+                // VoiceOver can move between windows: the cover's is modal only within its own.
+                .accessibilityHidden(model.lock.isLocked)
+            #endif
+            // Errors' Report links: the Report a Problem window on the Mac, a sheet on iPhone.
+            .reportsProblems(model: model)
             #if os(iOS)
                 .sheet(isPresented: $showsSettings) {
-                    // The gateway menu's items, such as Tailscale, live on Settings' Connection page.
+                    // The gateway menu's items, such as Tailscale, live on Settings' Gateway page.
                     SettingsView(model: model, connectionControls: AnyView(gatewayMenu()))
                 }
                 .overlay(alignment: .topTrailing) {
@@ -69,7 +122,12 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
         case .signedOut where model.isRestoring:
             SplashView()
         case .signedOut, .signingIn:
-            ConnectView(model: model, presenter: presenter, options: connectOptions)
+            if model.returnGatewayID != nil {
+                // Add Gateway, or signing in again with another gateway to go back to: the address screen.
+                ConnectView(model: model, presenter: presenter, options: connectOptions)
+            } else {
+                FirstRunFlow(model: model, presenter: presenter, options: connectOptions)
+            }
         case .signedIn(let gateway):
             ContactsSplitView(
                 contacts: model.sidebarContacts, sections: model.sections, hiddenBots: model.hiddenBots,
@@ -84,31 +142,45 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 settings: showSettings,
                 requested: model.requestedContactID,
                 openedRequested: { model.requestedContactID = nil },
+                requestedMessage: model.requestedMessage,
+                openedRequestedMessage: { model.requestedMessage = nil },
+                linkNotice: model.linkNotice,
+                dismissLinkNotice: { model.linkNotice = nil },
                 requestedFile: model.requestedFile,
                 openedRequestedFile: { model.requestedFile = nil },
                 createRoom: { try await model.createRoom(named: $0, agents: $1, routing: $2, lead: $3) },
                 newRoomRouting: { await model.newRoomRouting() },
                 roomsUnavailable: model.roomEditingUnavailable,
                 saveRoomSettings: { try await model.saveRoomSettings($0, $1) },
+                updateRoomMembers: { try await model.updateRoomMembers($0, to: $1) },
                 renameRoom: { try await model.renameRoom($0, to: $1) },
                 deleteRoom: { try await model.deleteRoom($0) },
                 botEditing: BotEditing(model),
                 readMarking: ReadMarking(model),
+                chatSnoozing: ChatSnoozing(model),
                 currentID: { model.currentID(for: $0) },
                 search: MessageSearching(
                     hits: { model.searchMessages($0) }, status: { model.messageSearchStatus($0) },
-                    lookUp: { model.lookUpMessages($0) }, locate: { await model.locate($0) }),
+                    lookUp: { model.lookUpMessages($0) }, locate: { await model.locate($0) },
+                    loadedLinked: { model.loadedItem(for: $0) }, locateLinked: { await model.locate($0) }),
+                library: LibraryReading(
+                    contents: { model.library() }, revision: { model.libraryRevision() },
+                    roomFile: { try await model.libraryData($0) }, pictures: { model.pictures(in: $0) }),
                 profile: { contact, close in
                     guard contact.kind == .agent else { return nil }
                     return ProfilePanel(
                         contact: contact, routines: model.routines(for: contact), skills: model.skills(for: contact),
                         apps: model.apps(for: contact), connectors: model.connectors(for: contact),
-                        vault: model.vault(for: contact), gateway: gateway,
+                        vault: model.vault(for: contact), allowed: model.allowed(for: contact),
+                        phone: model.phone, askHermes: { model.askHermes($0) }, gateway: gateway,
                         link: model.link,
                         gatewayDetails: model.gatewayDetails, loadGatewayDetails: { await model.loadGatewayDetails() },
                         thread: model.thread(for: contact), close: close)
                 },
-                update: model.update, planLimits: model.planLimits
+                update: model.update, planLimits: model.planLimits,
+                routineGroups: { model.routineGroups },
+                inbox: model.inbox, refreshInbox: { await model.refreshInbox() },
+                requestedInbox: $model.requestedInbox
             ) { compact in
                 #if os(macOS)
                     // The connection in a capsule, then Plugins and Settings in circles. The rail
@@ -121,7 +193,9 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                                     .padding(.horizontal, 14)
                                     .zoomedFrame(height: ThreadPane.barItemHeight)
                                     .glassEffect(.regular.interactive(), in: Capsule())
+                                LibraryButton().roundGlass()
                                 pluginsButton.roundGlass()
+                                routinesButton.roundGlass()
                             }
                             settingsButton.roundGlass()
                         }
@@ -133,16 +207,30 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     phoneSettingsButton
                 #endif
             }
-            .environment(\.media, model.media)
-            .environment(\.botPictures, model.pictures)
-            .environment(\.voiceLive, model.voiceLive)
-            .environment(\.transcriber, model.transcriber)
-            .environment(\.speaker, model.speaker)
-            .environment(\.screens, model)
-            .environment(\.drafts, model.drafts)
-            .environment(\.gatewayOnline, model.isOnline)
-            .environment(\.linkStatus, model.linkStatus)
-            .environment(\.linkRetry, LinkRetry { model.reconnect() })
+            .modelEnvironment(model)
+            .environment(\.chatLinking, chatLinking)
+            .environment(
+                \.waitingEntry,
+                WaitingEntry(count: WaitingOnYou.rows(in: model).count) { model.requestedWaiting = true }
+            )
+            #if os(macOS)
+                // A routine result's notification: the Routines window, on its Inbox.
+                .onChange(of: model.requestedInbox, initial: true) { _, asked in
+                    guard asked else { return }
+                    model.requestedInbox = false
+                    UserDefaults.standard.set(AllRoutinesView.Mode.inbox.rawValue, forKey: AllRoutinesView.Mode.key)
+                    openWindow(id: RoutinesWindow.id)
+                }
+            #endif
+            // From the top of the list of chats, a `usualbot://waiting` link, the app icon or a widget.
+            .sheet(isPresented: $model.requestedWaiting) {
+                WaitingSheet(
+                    model: model,
+                    openChat: { id in
+                        model.requestedWaiting = false
+                        model.requestedContactID = id
+                    }, close: { model.requestedWaiting = false })
+            }
             .sheet(
                 item: Binding(
                     get: { model.sharedItem },
@@ -155,9 +243,44 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 )
                 .environment(\.botPictures, model.pictures)
             }
+            #if os(iOS)
+                // The app icon's New Message, or a `usualbot://new` link. The Mac opens the ⌥Space panel.
+                .sheet(isPresented: $model.requestedNewMessage) {
+                    NewMessageSheet(
+                        contacts: model.shareTargets, hiddenBots: model.hiddenBots,
+                        pick: { contact in
+                            model.requestedNewMessage = false
+                            model.requestedContactID = contact.id
+                        },
+                        close: { model.requestedNewMessage = false }
+                    )
+                    .environment(\.botPictures, model.pictures)
+                }
+            #endif
             // Another gateway's chats start afresh: its own selection, search and panels.
             .id(model.activeGateway?.id)
         }
+    }
+
+    private var firstBot: Binding<Bool> {
+        Binding(
+            get: { model.requestedFirstBot && model.isSignedIn },
+            set: { if !$0 { model.requestedFirstBot = false } })
+    }
+
+    private var youreIn: Binding<Bool> {
+        Binding(
+            get: { model.youreIn != nil && model.isSignedIn },
+            set: { if !$0 { model.youreIn = nil } })
+    }
+
+    /// Copy Link, and on the Mac, chats in windows of their own (`ChatWindow`).
+    private var chatLinking: ChatLinking {
+        #if os(macOS)
+            ChatLinking(model) { openWindow(id: ChatWindowID.scene, value: $0) }
+        #else
+            ChatLinking(model)
+        #endif
     }
 
     private func showSettings() {
@@ -195,6 +318,24 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
         }
     #endif
 
+    #if os(macOS)
+        /// Every Bot's routines, in a window of their own (`RoutinesWindow`), with the Inbox's
+        /// unread count.
+        private var routinesButton: some View {
+            let unread = model.inbox.unreadCount
+            return Button("Routines", systemImage: "clock") { openWindow(id: RoutinesWindow.id) }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.clickable(.borderless))
+                .foregroundStyle(Theme.secondaryInk)
+                .zoomedFrame(width: 32, height: 32)
+                .inboxBadge(unread)
+                .help(
+                    unread > 0
+                        ? "Routines: \(unread) unread in the Inbox (⇧⌘R)"
+                        : "Routines: every Bot's, and when they run (⇧⌘R)")
+        }
+    #endif
+
     private var settingsButton: some View {
         Button("Settings", systemImage: "gearshape", action: showSettings)
             .labelStyle(.iconOnly)
@@ -202,6 +343,14 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(Theme.secondaryInk)
                 .zoomedFrame(width: 32, height: 32)
+                // Settings › Gateway has something worth doing.
+                .overlay(alignment: .bottomTrailing) {
+                    if model.isSignedIn, model.worthDoingCount > 0 {
+                        WorthDoingMark(count: model.worthDoingCount)
+                        .offset(x: -5, y: -5)
+                        .allowsHitTesting(false)
+                    }
+                }
             #else
                 // It floats over the connect screen.
                 .buttonStyle(.clickable(.glass))
@@ -259,6 +408,12 @@ struct ContactsSplitView<Footer: View>: View {
     /// A chat to open from outside the list, such as a tapped notification.
     var requested: Contact.ID?
     var openedRequested: () -> Void = {}
+    /// A message to show, from a copied link (`ChatLink`), once its chat is open.
+    var requestedMessage: MessageRequest?
+    var openedRequestedMessage: () -> Void = {}
+    /// Why a link couldn't be followed, until it's dismissed.
+    var linkNotice: String?
+    var dismissLinkNotice: () -> Void = {}
     /// A file to show beside its chat, from the ⌥Space panel.
     var requestedFile: FileRequest?
     var openedRequestedFile: () -> Void = {}
@@ -269,6 +424,7 @@ struct ContactsSplitView<Footer: View>: View {
     /// Why rooms can't be changed right now, such as being offline.
     var roomsUnavailable: String?
     var saveRoomSettings: (Contact, RoomSettings) async throws -> Void = { _, _ in }
+    var updateRoomMembers: (Contact, [Contact]) async throws -> Void = { _, _ in }
     /// `nil` hides renaming and deleting rooms.
     var renameRoom: ((Contact, String) async throws -> Void)?
     var deleteRoom: ((Contact) async throws -> Void)?
@@ -276,23 +432,38 @@ struct ContactsSplitView<Footer: View>: View {
     var botEditing: BotEditing?
     /// Mark as Unread and Mark as Read on Bot Chats; `nil` hides them.
     var readMarking: ReadMarking?
+    /// Snoozing chats on this device; `nil` hides it.
+    var chatSnoozing: ChatSnoozing?
     /// A contact ID as it is now, after a Bot was renamed on the gateway.
     var currentID: (Contact.ID) -> Contact.ID = { $0 }
     /// Messages in every chat and room that match a search.
     var search = MessageSearching()
+    /// The files, images and links in every chat and room; `nil` hides the Library.
+    var library: LibraryReading?
     /// The profile panel for a contact, given a way to close it; `nil` when it has none.
     var profile: (Contact, @escaping () -> Void) -> ProfilePanel? = { _, _ in nil }
     /// Offers a newer TestFlight build below the list; not in the rail.
     var update: AppUpdate?
     /// Each Bot's subscription limits, for rooms' warnings.
     var planLimits: PlanLimitOverview?
+    /// Every Bot's routines, for iPhone's Routines button; `nil` hides it. The Mac opens a window.
+    var routineGroups: (() -> [RoutineGroup])?
+    /// The Inbox for iPhone's Routines sheet, and its unread count on the button.
+    var inbox: RoutineInbox?
+    var refreshInbox: () async -> Void = {}
+    /// Set by a result's notification: the Routines sheet opens on the Inbox.
+    var requestedInbox: Binding<Bool> = .constant(false)
     /// Below the list; told whether the sidebar is the narrow window's rail.
     @ViewBuilder let footer: (_ compact: Bool) -> Footer
 
     @State private var showsNewRoom = false
     @State private var showsNewBot = false
+    @State private var showsLibrary = false
+    @State private var showsRoutines = false
     /// Filters the list by name or last message.
     @State private var query = ""
+    /// The sidebar lists unread chats only (`UnreadFilter`), on this device.
+    @AppStorage(UnreadFilter.key) private var unreadOnly = false
     #if os(iOS)
         /// The list's link pill, once the link has been down a moment. Waited for here: a bar item
         /// with nothing showing is never placed, so it couldn't wait for itself.
@@ -330,11 +501,17 @@ struct ContactsSplitView<Footer: View>: View {
         @State private var showsProfile = false
     #endif
     @State private var isLooking = false
+    @Environment(\.pushSettings) private var pushSettings
+    @Environment(\.gatewayOnline) private var isOnline
+    @Environment(\.botPausing) private var botPausing
+    @Environment(\.chatLinking) private var chatLinking
     /// The open chat, for `leave`: the Bot menu that hides a Bot keeps the `botEditing` this view
     /// made before you opened the chat, and the selection read there was the chat open then.
     @State private var openChat = OpenChat()
     /// A message chosen from search, until its chat has scrolled to it.
     @State private var jump: MessageJump?
+    /// The picture viewer is open, and takes the keys.
+    @State private var showsPicture = false
     /// Loading a chat to find a message the gateway found, or why it couldn't be shown.
     @State private var finding: FindingNotice.State?
     @State private var findingTask: Task<Void, Never>?
@@ -342,9 +519,18 @@ struct ContactsSplitView<Footer: View>: View {
 
     var body: some View {
         content
+            .pictureViewer(
+                library: library, chatName: { id in contacts.first { $0.id == id }?.name ?? "" },
+                isShown: $showsPicture
+            ) { contactID, itemID in
+                stopFinding()
+                jump = MessageJump(contactID: contactID, itemID: itemID)
+                selection = contactID
+            }
             .tint(Theme.ink)
             .environment(\.roomEditing, roomEditing)
             .environment(\.readMarking, readMarking)
+            .environment(\.chatSnoozing, chatSnoozing)
             .environment(
                 \.botDirectory,
                 BotDirectory(contacts: (contacts + hiddenBots).filter { $0.kind == .agent }) { selection = $0 }
@@ -363,6 +549,12 @@ struct ContactsSplitView<Footer: View>: View {
                     NewBotSheet(editing: botEditing) { selection = $0 }
                 }
             }
+            .sheet(isPresented: $showsLibrary) {
+                if let library {
+                    LibraryView(reading: library, contacts: contacts, showInChat: showInChat)
+                }
+            }
+            .environment(\.openLibrary, library.map { _ -> () -> Void in { showsLibrary = true } })
             // A Bot renamed on the gateway keeps its chat open under its new ID.
             .onChange(of: contacts.map(\.id)) {
                 if let selection, currentID(selection) != selection { self.selection = currentID(selection) }
@@ -390,6 +582,31 @@ struct ContactsSplitView<Footer: View>: View {
                 selection = currentID(requested)
                 openedRequested()
             }
+            .onChange(of: requestedMessage, initial: true) { _, requested in
+                guard let requested else { return }
+                openedRequestedMessage()
+                show(requested)
+            }
+            #if os(iOS)
+                .alert(
+                    "Can't Open the Link",
+                    isPresented: Binding(get: { linkNotice != nil }, set: { if !$0 { dismissLinkNotice() } })
+                ) {
+                    Button("OK", role: .cancel) { dismissLinkNotice() }
+                } message: {
+                    Text(verbatim: linkNotice ?? "")
+                }
+            #else
+                // Over the chat, long enough to read; Dismiss clears it sooner.
+                .task(id: linkNotice) {
+                    guard let linkNotice else { return }
+                    AccessibilityNotification.Announcement(linkNotice).post()
+                    try? await Task.sleep(for: .seconds(8))
+                    // A newer notice restarted this wait.
+                    guard !Task.isCancelled else { return }
+                    dismissLinkNotice()
+                }
+            #endif
             // A closed window shows nothing, and it may not get a last scene phase.
             .onDisappear {
                 select(nil)
@@ -406,7 +623,7 @@ struct ContactsSplitView<Footer: View>: View {
                 let gone = leave(contact)
                 try await deleteRoom(contact)
                 gone()
-            }, saveSettings: saveRoomSettings)
+            }, saveSettings: saveRoomSettings, updateMembers: updateRoomMembers)
     }
 
     /// Hiding or deleting the open Bot, or deleting the open room, closes its chat: on the Mac the
@@ -463,16 +680,17 @@ struct ContactsSplitView<Footer: View>: View {
             }
             .onChange(of: [wantedWidth, panelWidth, zoomed(Self.chatMinWidth)]) { measureRoom() }
             .focusedSceneValue(\.windowCommands, windowCommands)
-            .zoomKeys($zoomLevel)
+            .zoomKeys($zoomLevel, enabled: !showsPicture)
             .onChange(of: selection, initial: true) { _, selected in history.value.visit(selected) }
             .sheet(isPresented: $showsShortcuts) { KeyboardShortcutsSheet() }
             .tracksCommandHeld($commandHeld)
-            .environment(\.messageBoxTakesTyping, !showsPalette)
+            .environment(\.messageBoxTakesTyping, !showsPalette && !showsPicture)
             .overlay {
                 if showsPalette {
                     CommandPalette(
                         contacts: contacts, members: members(of:),
                         canCreateRoom: createRoom != nil,
+                        unreadOnly: $unreadOnly, markAllRead: markAllRead,
                         search: search, open: { picking.wrappedValue = $0 }, openMessage: show,
                         newRoom: { showsNewRoom = true }, newBot: botEditing.map { _ in { showsNewBot = true } },
                         settings: settings, close: { showsPalette = false })
@@ -498,7 +716,31 @@ struct ContactsSplitView<Footer: View>: View {
                             }
                         }
                         .sharedBackgroundVisibility(.hidden)
+                        if library != nil {
+                            ToolbarItem(placement: .topBarTrailing) { LibraryButton() }
+                        }
+                        ToolbarItem(placement: .topBarTrailing) { unreadMenu }
+                        if routineGroups != nil {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Routines", systemImage: "clock") { showsRoutines = true }
+                                    .inboxBadge(inbox?.unreadCount ?? 0)
+                            }
+                        }
                         ToolbarItem(placement: .topBarTrailing) { newButton }
+                    }
+                    .sheet(isPresented: $showsRoutines) {
+                        if let routineGroups {
+                            RoutinesSheet(groups: routineGroups(), inbox: inbox, refreshInbox: refreshInbox) {
+                                showsRoutines = false
+                            }
+                        }
+                    }
+                    .onChange(of: requestedInbox.wrappedValue, initial: true) { _, asked in
+                        guard asked else { return }
+                        requestedInbox.wrappedValue = false
+                        UserDefaults.standard.set(
+                            AllRoutinesView.Mode.inbox.rawValue, forKey: AllRoutinesView.Mode.key)
+                        showsRoutines = routineGroups != nil
                     }
                     .delayedLinkNote(linkStatus.note(), into: $listLinkNote)
                     .animation(.smooth(duration: 0.2), value: listLinkNote)
@@ -526,7 +768,8 @@ struct ContactsSplitView<Footer: View>: View {
                 ContactList(
                     contacts: contacts, sections: sections, hiddenBots: hiddenBots, query: query, compact: compact,
                     selection: picking,
-                    messages: search.hits(query), status: search.status(query), openMessage: show)
+                    messages: search.hits(query), status: search.status(query), openMessage: show,
+                    unreadOnly: $unreadOnly)
             }
         }
         #if os(macOS)
@@ -602,11 +845,13 @@ struct ContactsSplitView<Footer: View>: View {
         /// The menu bar's commands for this window (`UsualBotCommands`).
         private var windowCommands: WindowCommands {
             // One sheet at a time.
-            let free = !showsNewBot && !showsNewRoom
+            let free = !showsNewBot && !showsNewRoom && !showsLibrary
             let canMakeRoom = createRoom != nil && agents.count >= NewRoomSheet.seats.lowerBound
             let shown = shownChats
             let ids = shown.map(\.id)
             var commands = WindowCommands(search: { showsPalette.toggle() })
+            commands.unreadOnly = $unreadOnly
+            commands.markAllRead = markAllRead
             commands.showShortcuts = { showsShortcuts = true }
             let all = Set(contacts.map(\.id))
             var visited = history.value
@@ -629,6 +874,12 @@ struct ContactsSplitView<Footer: View>: View {
                     showsNewRoom = true
                 }
             }
+            if library != nil, free {
+                commands.library = {
+                    showsPalette = false
+                    showsLibrary = true
+                }
+            }
             if !showsRail || canLeaveRail {
                 commands.sidebar = (showsRail ? "Expand Sidebar" : "Collapse Sidebar", toggleSidebar)
             }
@@ -640,13 +891,20 @@ struct ContactsSplitView<Footer: View>: View {
             commands.numberedChats = shown.filter { numbers[$0.id] != nil }.map { chat in
                 (chat.name, { picking.wrappedValue = chat.id })
             }
+            if let pausing = botPausing, pausing.unavailable == nil, pausing.pauses.busy.isEmpty {
+                if !pausing.everyBotPaused() { commands.pauseAll = { pausing.all(resuming: false) } }
+                let paused = pausing.pausedCount()
+                if paused > 0 { commands.resumeAll = (paused, { pausing.all(resuming: true) }) }
+            }
             return commands
         }
 
-        /// The sidebar's chats in order, without those in folded sections. The rail folds nothing.
+        /// The sidebar's chats in order, without those in folded sections or snoozed, and with the
+        /// Unread filter on, only those it keeps. The rail folds nothing.
         private var shownChats: [Contact] {
+            let listed = unreadOnly ? contacts.filter { UnreadFilter.shows($0, selection: selection) } : contacts
             let blocks = SidebarBlock.blocks(
-                for: contacts, in: sections?.sections ?? [], pinOrder: sections?.pinOrder ?? [])
+                for: listed, in: sections?.sections ?? [], pinOrder: sections?.pinOrder ?? [])
             let folds = !showsRail && sections?.sections.isEmpty == false
             return ChatOrder.shown(blocks) { folds && sections?.isFolded($0) == true }
         }
@@ -719,9 +977,31 @@ struct ContactsSplitView<Footer: View>: View {
         private static var chatMinWidth: Double { 360 }
     #endif
 
-    /// The chat, with word of a message search is loading it for.
+    /// The chat, with word of a message search or a link is loading it for.
     private var detailPane: some View {
-        detail.findingNotice(finding, dismiss: stopFinding)
+        let shown = contacts.first { $0.id == selection }
+        #if os(macOS)
+            let notice = finding ?? linkNotice.map(FindingNotice.State.unavailable)
+        #else
+            // iPhone may be at the list, where the chat's column isn't: its alert says it instead.
+            let notice = finding
+        #endif
+        return detail.findingNotice(notice, dismiss: dismissNotice)
+            #if os(macOS)
+                // File ▸ Open in New Window and Copy Link to Chat.
+                .chatLinkCommand(shown?.id, linking: chatLinking)
+                // The open chat's Notifications in the menu bar's View menu.
+                .focusedSceneValue(
+                    \.chatAlerts,
+                    shown.flatMap { contact in
+                        pushSettings.map { ChatAlertsCommand(contact: contact, push: $0, isOnline: isOnline) }
+                    })
+            #endif
+    }
+
+    private func dismissNotice() {
+        stopFinding()
+        dismissLinkNotice()
     }
 
     @ViewBuilder private var detail: some View {
@@ -813,6 +1093,43 @@ struct ContactsSplitView<Footer: View>: View {
         }
     }
 
+    /// The Library's Show in Chat: closes it and opens the chat at the item's message, as search does.
+    private func showInChat(_ item: LibraryItem) {
+        showsLibrary = false
+        stopFinding()
+        jump = MessageJump(contactID: item.contactID, itemID: item.itemID)
+        selection = item.contactID
+    }
+
+    /// A copied link's message: its chat opens and shows it, as a search result does, or says
+    /// it's no longer there.
+    private func show(_ request: MessageRequest) {
+        stopFinding()
+        selection = request.chat
+        // Most links find their message in what's loaded, without a word over the chat.
+        if let itemID = search.loadedLinked(request) {
+            jump = MessageJump(contactID: request.chat, itemID: itemID)
+            return
+        }
+        findingContact = request.chat
+        finding = .finding
+        findingTask = Task {
+            let location = await search.locateLinked(request)
+            guard !Task.isCancelled else { return }
+            findingTask = nil
+            switch location {
+            case .item(let itemID):
+                finding = nil
+                jump = MessageJump(contactID: request.chat, itemID: itemID)
+            case .unavailable(let reason):
+                finding = .unavailable(reason)
+                AccessibilityNotification.Announcement(reason).post()
+                try? await Task.sleep(for: .seconds(8))
+                if finding == .unavailable(reason) { finding = nil }
+            }
+        }
+    }
+
     private func stopFinding() {
         findingTask?.cancel()
         findingTask = nil
@@ -829,6 +1146,36 @@ struct ContactsSplitView<Footer: View>: View {
     }
 
     /// The +: New Bot and New Room, or just New Room where Bots can't be made.
+    /// Mark All as Read, while anything is unread.
+    private var markAllRead: (() -> Void)? {
+        guard let readMarking, contacts.contains(where: \.hasUnread) else { return nil }
+        return readMarking.markAllRead
+    }
+
+    #if os(iOS)
+        /// The Unread filter and Mark All as Read, beside New. Filled while the filter is on.
+        private var unreadMenu: some View {
+            Menu {
+                Toggle(
+                    "Unread Only", systemImage: "envelope.badge",
+                    isOn: $unreadOnly.animation(.smooth(duration: 0.2)))
+                Button("Mark All as Read", systemImage: "envelope.open") { markAllRead?() }
+                    .disabled(markAllRead == nil)
+                if let botPausing {
+                    Divider()
+                    botPausing.allItems
+                }
+            } label: {
+                Label(
+                    "Filter",
+                    systemImage: unreadOnly
+                        ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            }
+            .accessibilityLabel(Text("Filter"))
+            .accessibilityValue(unreadOnly ? Text("Unread only") : Text("All chats"))
+        }
+    #endif
+
     @ViewBuilder private var newButton: some View {
         if botEditing != nil {
             Menu {

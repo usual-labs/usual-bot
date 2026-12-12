@@ -26,6 +26,8 @@ TOLD_LIMIT = 200
 CHOICES = {"message": True, "needs_you": True, "previews": True, "sound": True}
 # Kept here, never shown back: the relay's key to push to the device, and the key that seals for it.
 SECRETS = ("send_key", "seal_key")
+# The Bots this device answers phone tools for. Each Bot's request says only its own, as `phone`.
+PHONE_BOTS = "phone_bots"
 
 # A chat the app hasn't opened, nor a Bot used, in this long is forgotten: it gets no chat context.
 CHAT_LIFETIME = 30 * 24 * 3600
@@ -57,25 +59,31 @@ def _write(name: str, value: dict) -> None:
 
 
 def settings() -> dict:
-    return {"devices": {}, "names": {}} | _read("settings.json")
+    return {"devices": {}, "names": {}, "alerts": {}} | _read("settings.json")
 
 
 def devices() -> dict[str, dict]:
     return settings()["devices"]
 
 
-def put_device(device_id: str, changes: dict) -> dict:
-    """Adds a device or changes it. Fields left out stay as they were."""
-    with _lock:
+def put_device(device_id: str, changes: dict, bot: str = "default") -> dict:
+    """Adds a device or changes it. Fields left out stay as they were. `phone` says whether it gives
+    `bot` Phone access: the file is every Bot's, so it's kept as a list of them (`PHONE_BOTS`)."""
+    changes = dict(changes)
+    phone = changes.pop("phone", None)
+    with _shared("settings"):
         values = settings()
         device = CHOICES | {"muted": []} | values["devices"].get(device_id, {}) | changes
+        if isinstance(phone, bool):
+            others = [known for known in _phone_bots(device) if known != bot]
+            device[PHONE_BOTS] = others + [bot] if phone else others
         values["devices"][device_id] = device
         _write("settings.json", values)
         return device
 
 
 def remove_device(device_id: str) -> None:
-    with _lock:
+    with _shared("settings"):
         values = settings()
         if values["devices"].pop(device_id, None) is not None:
             _write("settings.json", values)
@@ -87,13 +95,83 @@ def remove_device(device_id: str) -> None:
 
 
 def set_names(names: dict[str, str]) -> None:
-    with _lock:
+    with _shared("settings"):
         _write("settings.json", settings() | {"names": names})
 
 
-def public(device_id: str, device: dict) -> dict:
-    """A device without its keys, for the app to show."""
-    return {"id": device_id} | {key: value for key, value in device.items() if key not in SECRETS}
+# How much a chat or room notifies, the same on every device. "needs_you" lets through only
+# approvals, questions and the like, and a run that failed; "none" lets nothing through. A mute
+# silences everything until `until` (seconds since 1970), or until it's turned off when that's None.
+LEVELS = ("all", "needs_you", "none")
+# The kinds of push a "needs_you" level lets through.
+NEEDS_YOU_KINDS = {"needs_you", "failed"}
+
+
+def _alerts_entry(value) -> dict | None:
+    """An entry as kept, or None for one that changes nothing (everything notifies)."""
+    if not isinstance(value, dict):
+        return None
+    level = value.get("level") if value.get("level") in LEVELS else "all"
+    until = value.get("until")
+    until = float(until) if isinstance(until, (int, float)) and not isinstance(until, bool) else None
+    muted = value.get("muted") is True and (until is None or until > time.time())
+    if level == "all" and not muted:
+        return None
+    return {"level": level, "muted": muted, "until": until if muted else None}
+
+
+def alerts() -> dict[str, dict]:
+    """Every chat's level and mute that holds now, by chat: a profile, or `room:<id>`."""
+    kept = settings().get("alerts")
+    entries = {chat: _alerts_entry(value) for chat, value in (kept.items() if isinstance(kept, dict) else [])}
+    return {chat: entry for chat, entry in entries.items() if entry}
+
+
+def put_alerts(chat: str, value: dict) -> dict:
+    """Sets a chat's level and mute for every device. Answers what's kept now."""
+    entry = _alerts_entry(value)
+    # Under the file lock: the gateway drops gone devices while the dashboard saves, and two
+    # devices can save at once.
+    with _shared("settings"):
+        values = settings()
+        kept = values["alerts"] if isinstance(values.get("alerts"), dict) else {}
+        # Mutes that ended go as anything is saved, so the file doesn't grow.
+        kept = {key: old for key, old in kept.items() if key != chat and _alerts_entry(old)}
+        if entry:
+            kept[chat] = entry
+        values["alerts"] = kept
+        _write("settings.json", values)
+    return entry or {"level": "all", "muted": False, "until": None}
+
+
+def allows(chat: str, kind: str) -> bool:
+    """Whether the chat's level and mute let a push of this kind through. A test always goes."""
+    if kind == "test":
+        return True
+    kept = settings().get("alerts")
+    entry = _alerts_entry(kept.get(chat)) if isinstance(kept, dict) else None
+    if entry is None:
+        return True
+    if entry["muted"] or entry["level"] == "none":
+        return False
+    return entry["level"] == "all" or kind in NEEDS_YOU_KINDS
+
+
+def public(device_id: str, device: dict, bot: str = "default") -> dict:
+    """A device without its keys, for the app to show, and whether it gives `bot` Phone access."""
+    shown = {key: value for key, value in device.items() if key not in SECRETS and key != PHONE_BOTS}
+    return {"id": device_id} | shown | {"phone": bot in _phone_bots(device)}
+
+
+def _phone_bots(device: dict) -> list[str]:
+    """A device from before Phone access has none."""
+    bots = device.get(PHONE_BOTS)
+    return [known for known in bots if isinstance(known, str)] if isinstance(bots, list) else []
+
+
+def phone_devices(bot: str) -> list[str]:
+    """The devices that answer this Bot's phone tools."""
+    return [device_id for device_id, device in devices().items() if bot in _phone_bots(device)]
 
 
 def note_room(member: str, room: str) -> None:
@@ -167,7 +245,7 @@ def is_open(chat: str) -> bool:
 @contextmanager
 def _shared(name: str = "told"):
     """For a file both the gateway and the dashboard write: `told.json`, which the gateway writes as
-    it notifies and the dashboard as you read, and `chats.json`."""
+    it notifies and the dashboard as you read, `chats.json`, and `settings.json`."""
     with _lock:
         if fcntl is None:
             yield

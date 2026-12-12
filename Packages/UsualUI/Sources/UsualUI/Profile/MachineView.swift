@@ -15,10 +15,13 @@ struct MachineView: View {
     /// is only the profile's skills folder: 0 for a Bot using 39.
     let skillsOn: Int?
     let load: () async -> Void
+    /// The Bot and its computer, for a still of its screen; `nil` without one.
+    var computer: (contact: Contact, screen: BotScreen)? = nil
     var top: AnyView?
 
     var body: some View {
         ProfileForm(top: top) {
+            if let computer { ComputerSection(contact: computer.contact, screen: computer.screen) }
             Section {
                 row("Profile", details?.profile)
                 row("Model", details?.model)
@@ -48,6 +51,11 @@ struct MachineView: View {
             #endif
         }
         .task { await load() }
+        // Whether the Bot has a computer, and the gateway a still of it.
+        .task(id: computer?.contact.id) {
+            guard let screen = computer?.screen, screen.status == nil || screen.offersStill == nil else { return }
+            await screen.refreshWithStill()
+        }
     }
 
     private var statusText: String {

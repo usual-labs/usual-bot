@@ -23,6 +23,9 @@ public struct BackgroundProcess: Identifiable, Equatable, Sendable {
         command.split(separator: "\n").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
     }
 
+    /// The Simple view's line for any number of them: no command, which reads as code.
+    public static var plainSummary: String { String(localized: "Working in the background") }
+
     /// What's running, in a line: the command when there's one, how many otherwise.
     public static func summary(_ processes: [BackgroundProcess]) -> String? {
         switch processes.count {

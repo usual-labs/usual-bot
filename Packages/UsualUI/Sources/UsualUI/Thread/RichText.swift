@@ -6,8 +6,9 @@
     enum MessageTextContent: Equatable {
         /// A run of a reply's paragraphs, headings, list items and quotes.
         case reply([MarkdownBlock], size: CGFloat)
-        /// Your words as you typed them, in your bubble.
-        case mine(String, size: CGFloat)
+        /// Your words as you typed them, in your bubble, with the dates, places, numbers and paths
+        /// found in them (`DetectedText`).
+        case mine(String, size: CGFloat, found: [DetectedItem] = [])
         /// A table cell. A text view like the rest of the reply, so its words select by dragging
         /// and show the I-beam, and a link in it the pointing hand.
         case cell(AttributedString, size: CGFloat, isHeader: Bool, alignment: MarkdownTable.Alignment)
@@ -22,11 +23,13 @@
     enum RichText {
         /// Marks a quote's text, which gets a bar down its leading edge.
         static let quoteBar = NSAttributedString.Key("UsualQuoteBar")
+        /// Marks a detected date, place, number or path (a `DetectedTextBox`), which a click acts on.
+        static let detected = NSAttributedString.Key("UsualDetectedText")
 
         static func string(for content: MessageTextContent) -> NSAttributedString {
             switch content {
             case .reply(let blocks, let size): reply(blocks, size: size)
-            case .mine(let text, let size): mine(text, size: size)
+            case .mine(let text, let size, let found): mine(text, size: size, found: found)
             case .cell(let text, let size, let isHeader, let alignment):
                 cell(text, size: size, isHeader: isHeader, alignment: alignment)
             case .code(let text, let size):
@@ -99,11 +102,13 @@
             }
         }
 
-        /// Your message: shown as typed, with its addresses as links.
-        static func mine(_ text: String, size: CGFloat) -> NSAttributedString {
+        /// Your message: shown as typed, with its addresses as links and its dates, places, numbers
+        /// and paths marked.
+        static func mine(_ text: String, size: CGFloat, found: [DetectedItem] = []) -> NSAttributedString {
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineSpacing = Theme.messageLineSpacing
-            let result = runs(Links.detect(in: text), size: size, color: userInk)
+            let words = Links.detect(in: text)
+            let result = runs(found.isEmpty ? words : DetectedText.mark(words, with: found), size: size, color: userInk)
             result.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: result.length))
             return result
         }
@@ -168,6 +173,13 @@
                     attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
                 }
                 if let link = run.link { attributes[.link] = link }
+                // A quiet underline in the words' own colour, not a link's: a click shows its menu.
+                if let item = run[DetectedTextAttribute.self] {
+                    attributes[detected] = DetectedTextBox(item)
+                    attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
+                    attributes[.underlineColor] = color.withAlphaComponent(0.5)
+                    attributes[.cursor] = NSCursor.pointingHand
+                }
                 result.append(NSAttributedString(string: words, attributes: attributes))
             }
             return result

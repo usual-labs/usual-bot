@@ -34,6 +34,8 @@ public struct GatewayReady: Sendable, Equatable {
     /// Whether the gateway keeps `client.activity` reports on this connection (Hermes 0.23.5 and
     /// later, `client.capabilities`).
     public var reportsActivity = false
+    /// The connection takes `client.hello` as its first frame (Hermes 1.0, `resumed_handshake`).
+    public var resumedHandshake = false
 }
 
 /// JSON-RPC 2.0 over one WebSocket: numbered requests with replies, a stream of events, the
@@ -88,6 +90,8 @@ public actor JSONRPCChannel {
     /// Each call still waiting, timed for `Trace`.
     private var timings: [Int: (method: String, span: Span)] = [:]
     private let openedAt = ContinuousClock.now
+    /// Each chat's replay window from `client.hello`, kept until the chat catches up.
+    var helloWindows: [String: HelloWindow] = [:]
 
     private static let log = Logger(subsystem: "UsualBot", category: "gateway")
 
@@ -193,17 +197,37 @@ public actor JSONRPCChannel {
     public func respond(to requestID: String, result: JSONValue) {
         if dialect == .canonical, let answer = canonical.answer(requestID, result: result) {
             let params = canonical.routed(answer.method, answer.params)
-            Task { [weak self] in
-                do {
-                    _ = try await self?.send(answer.method, params: params)
-                } catch {
-                    Self.log.error(
-                        "The answer to a prompt didn't arrive: \(String(describing: error), privacy: .public)")
-                }
-            }
+            Task { [weak self] in _ = await self?.deliver(answer.method, params: params) }
             return
         }
         write(["jsonrpc": "2.0", "id": .string(requestID), "result": result])
+    }
+
+    /// Answers like `respond(to:result:)`, and returns once the gateway has the answer: what a
+    /// notification's action waits on before the app goes back to sleep. A legacy answer is a
+    /// plain response, done once written.
+    func respondConfirmed(to requestID: String, result: JSONValue) async -> NotificationOutcome {
+        if dialect == .canonical, let answer = canonical.answer(requestID, result: result) {
+            return await deliver(answer.method, params: canonical.routed(answer.method, answer.params))
+        }
+        let written = write(["jsonrpc": "2.0", "id": .string(requestID), "result": result]) > 0
+        return written ? .done : .failed(GatewayError.disconnected.localizedDescription)
+    }
+
+    /// Sends an `approval.respond` or `clarify.respond`. Hermes answers `already_resolved` for a
+    /// prompt nothing waits on any more, and `stale_generation` once its turn has ended.
+    private func deliver(_ method: String, params: JSONValue) async -> NotificationOutcome {
+        do {
+            let result = try await send(method, params: params)
+            return result["status"]?.stringValue == "already_resolved" ? .settled : .done
+        } catch let refusal as CanonicalRefusal where refusal.reason == "stale_generation" {
+            return .settled
+        } catch {
+            Self.log.error("The answer to a prompt didn't arrive: \(String(describing: error), privacy: .public)")
+            // `AppModel.describe` is the main actor's; these two are what a send throws.
+            let refusal = (error as? CanonicalRefusal)?.gatewayError
+            return .failed(refusal?.localizedDescription ?? error.localizedDescription)
+        }
     }
 
     /// Refuses a server request, so the agent doesn't wait out its deadline for an answer. Not on
@@ -321,7 +345,9 @@ public actor JSONRPCChannel {
         if type == "gateway.ready" {
             dialect = payload["session_authority"]?.boolValue == true ? .canonical : .legacy
             Self.log.info("Gateway ready, \(self.dialect.rawValue, privacy: .public) protocol")
-            resolveReady(.success(GatewayReady(dialect: dialect, replayEpoch: payload["replay_epoch"])))
+            var ready = GatewayReady(dialect: dialect, replayEpoch: payload["replay_epoch"])
+            ready.resumedHandshake = payload["resumed_handshake"]?.boolValue == true
+            resolveReady(.success(ready))
             return
         }
         if dialect == .canonical {

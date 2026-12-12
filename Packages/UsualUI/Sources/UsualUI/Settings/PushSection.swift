@@ -6,7 +6,7 @@ struct PushSection: View {
     let push: PushSettings
     let bots: [Contact]
     let choices: PushSettings.Choices
-    /// You turned this gateway's notifications off, in its Connection settings.
+    /// You turned this gateway's notifications off, in Settings › Gateway.
     var isOffHere = false
     /// Two gateways, and this one's plugin can't say which sent a notification.
     var needsUpdate = false
@@ -51,14 +51,16 @@ struct PushSection: View {
             } header: {
                 Text("Bots on this device")
             } footer: {
-                Text("Turning a Bot off here keeps it quiet on this device only.")
+                Text(
+                    "Turning a Bot off here keeps it quiet on this device only. To mute a Bot or room everywhere, or hear from it only when it needs you, use Notifications in its profile or its menu."
+                )
             }
         }
     }
 
     @ViewBuilder private var ready: some View {
         if isOffHere {
-            Text("Notifications from this gateway are off. Turn them on in its Connection settings.")
+            Text("Notifications from this gateway are off. Turn them on in Settings › Gateway.")
                 .foregroundStyle(Theme.secondaryInk)
         } else if !push.isAvailable {
             Text("This copy of Usual Bot can't receive push notifications. The TestFlight version can.")

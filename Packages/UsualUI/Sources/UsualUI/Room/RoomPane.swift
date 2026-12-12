@@ -1,3 +1,4 @@
+import Foundation
 import HermesKit
 import SwiftUI
 
@@ -28,19 +29,38 @@ struct RoomPane: View {
     @State private var window = TranscriptWindow()
     /// A message a search jumped to, kept in what's shown.
     @State private var jumpedTo: MessageJump?
+    /// Find, pins and the other ways through this room.
+    @State private var finder = ChatFinder()
+    /// Files waiting to go with the next message, where the gateway takes them.
+    @State private var attachments: [Attachment] = []
     @Environment(\.drafts) private var drafts
     @Environment(\.roomEditing) private var roomEditing
     @Environment(\.linkStatus) private var linkStatus
-    @AppStorage(AppPreferences.showToolActivityKey) private var showsTools = true
+    @Environment(\.chatLinking) private var linking
+    @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
         content
             .environment(\.messageActions, actions)
             .environment(\.showConversationDetails) { showsInfo = true }
+            // Rooms read their whole log, so Find reaches all of it.
+            .chatFinding(
+                finder, chat: contact.id, isRoom: true, items: { [room] in room.state.items }, hasAll: { true }
+            )
             .chatBars(chat: contact.id) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
                     .help("Room Details (⌘I)")
                     .accessibilityHint(Text("Shows the room's members"))
+            } actions: {
+                #if os(iOS)
+                    if room.phase == .ready {
+                        Menu("More", systemImage: "ellipsis") {
+                            ChatLinkItems(chat: contact.id)
+                            Button("Find in Room", systemImage: "magnifyingglass", action: finder.open)
+                            Button("Go To…", systemImage: "list.bullet.indent") { finder.showsOutline = true }
+                        }
+                    }
+                #endif
             } bottom: {
                 if room.phase == .ready {
                     VStack(spacing: 0) {
@@ -57,10 +77,13 @@ struct RoomPane: View {
                                 text: Binding(get: { drafts?[contact.id] ?? "" }, set: { drafts?[contact.id] = $0 }),
                                 placeholder: placeholder, isRunning: !room.working.isEmpty, canSend: room.canSend,
                                 stopLabel: String(localized: "Stop everyone in \(contact.name)"), mentions: mentions,
+                                attaching: attaching,
                                 quotes: Binding(get: { quotes }, set: { quotes = $0 }), commands: roomSkills,
-                                unsent: Binding(get: { room.unsent }, set: { room.unsent = $0 }), send: room.send,
-                                stop: room.stop
+                                unsent: Binding(get: { room.unsent }, set: { room.unsent = $0 }),
+                                approvalKeys: approvalKeys, send: room.send, stop: room.stop
                             )
+                            // Its chips leave Escape to the find bar while it's open.
+                            .environment(\.chatFinder, finder)
                         }
                     }
                     // The box stays as you go from room to room; the next room's notice isn't news.
@@ -75,7 +98,10 @@ struct RoomPane: View {
             .onChange(of: room.working.isEmpty) { _, idle in
                 if idle { Task { await planLimits?.refresh(members) } }
             }
-            .onChange(of: room.roomID) { showsInfo = false }
+            .onChange(of: room.roomID) {
+                showsInfo = false
+                attachments = []
+            }
             // Inside the side panel's row: outside, the name drops below the window buttons' line.
             .paneChrome()
             .fileViewer(
@@ -103,11 +129,12 @@ struct RoomPane: View {
                     panel
                 }
             #endif
-            // Rooms push nothing: read new events while the room is on screen.
+            // Read new events while the room is on screen: often where the gateway doesn't say when
+            // the room moves, and now and then as a backstop where it does (`groups.changed`).
             .task(id: room.roomID) {
                 while !Task.isCancelled {
                     await room.sync()
-                    try? await Task.sleep(for: .seconds(2))
+                    try? await Task.sleep(for: room.pollInterval)
                 }
             }
     }
@@ -116,7 +143,9 @@ struct RoomPane: View {
     static let panelWidth: CGFloat = 300
 
     private var panel: some View {
-        RoomPanel(room: contact, members: members, thread: room, planLimits: planLimits, hidden: hidden)
+        RoomPanel(
+            room: contact, members: members, thread: room, planLimits: planLimits, hidden: hidden,
+            everyone: agents.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
     }
 
     @ViewBuilder private var content: some View {
@@ -151,7 +180,11 @@ struct RoomPane: View {
             // A message stays the same count from sending to the room confirming it.
             sent: MessageCount(count: room.state.items.count(where: \.isYours) + room.pending.count),
             received: MessageCount(count: room.state.items.count(where: \.isFromOthers)),
-            jump: jump, jumped: jumped,
+            jump: jump ?? finder.jump,
+            jumped: { [finder] in
+                jumped()
+                finder.jumpTaken()
+            },
             earlier: { window.showEarlier($0, in: room.state.items, including: target) },
             hasEarlier: { window.start(in: room.state.items, including: target) > 0 }
         ) {
@@ -171,18 +204,43 @@ struct RoomPane: View {
                 Group {
                     if item.id == newLineID { NewMessagesLine() }
                     if let date = dates[item.id] { DateLabel(text: date) }
-                    ItemView(item: item, agentName: contact.name, author: item.memberID.flatMap(author))
+                    if let quote = room.state.replyTo(item.id) { replyQuote(quote, in: item.id) }
+                    if let files = room.state.files[item.id] {
+                        RoomFilesRow(files: files, room: room, isMine: item.isYours)
+                            .padding(.leading, item.isYours ? 0 : Self.memberInset)
+                    }
+                    // Files alone have no words to show.
+                    if item.content != .user("") {
+                        ItemView(
+                            item: item, agentName: contact.name, author: item.memberID.flatMap(author),
+                            isWriting: room.isBusy && item.id == room.state.items.last?.id
+                        )
                         .equatable()
                         .transition(.settle)
                         .accessibilityElement(children: .contain)
+                    }
                 }
                 .row(of: item.id)
             }
             ForEach(room.pending) { message in
-                UserBubble(text: message.text)
-                    .opacity(0.6)
-                    .accessibilityLabel(Text("Sending: \(message.text)"))
-                    .transition(.rise)
+                VStack(alignment: .trailing, spacing: 6) {
+                    if !message.files.isEmpty {
+                        Label(
+                            message.files.count == 1
+                                ? String(localized: "Sending \(message.files[0])…")
+                                : String(localized: "Sending \(message.files.count) files…"),
+                            systemImage: "paperclip"
+                        )
+                        .scaledFont(size: 12.5)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    if !message.text.isEmpty { UserBubble(text: message.text) }
+                }
+                .opacity(0.6)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text("Sending: \(message.text)"))
+                .transition(.rise)
             }
             ForEach(room.working.sorted(), id: \.self) { memberID in
                 if let author = author(memberID) {
@@ -191,7 +249,8 @@ struct RoomPane: View {
                     replyingRow(
                         picking
                             ? String(localized: "\(author.name) is picking who answers…")
-                            : String(localized: "\(author.name) is replying…")
+                            : String(localized: "\(author.name) is replying…"),
+                        since: room.workingSince[memberID]
                     ) {
                         AgentAvatar(contact: author.contact.with(activity: .working), size: 24, showsStatus: false)
                     }
@@ -203,7 +262,8 @@ struct RoomPane: View {
             }
             ForEach(room.approvals) { approval in
                 ApprovalCard(
-                    approval: approval.prompt, agentName: author(approval.memberID)?.name ?? approval.memberID
+                    approval: approval.prompt, agentName: author(approval.memberID)?.name ?? approval.memberID,
+                    showsKeys: approval.id == room.approvals.first?.id
                 ) { room.answer(approval, with: $0) }
             }
             ForEach(room.retries, id: \.self) { taskID in
@@ -212,6 +272,7 @@ struct RoomPane: View {
                     canRetry: !room.unretryable.contains(taskID),
                     othersBusy: room.dismissStopsOthers(taskID)
                         && (room.isBusy || !room.pending.isEmpty || room.retries.count > 1),
+                    reason: room.retryReason(taskID),
                     retry: { room.retry(taskID) },
                     dismiss: { room.dismiss(taskID) })
             }
@@ -230,7 +291,7 @@ struct RoomPane: View {
             room.opened()
         }
         .onChange(of: room.state.items.isEmpty) { window.reset(room.state.items) }
-        .onChange(of: jump, initial: true) { if let jump { jumpedTo = jump } }
+        .onChange(of: jump ?? finder.jump, initial: true) { _, new in if let new { jumpedTo = new } }
         .onChange(of: room.approvals.count) { old, new in
             guard let asking = room.approvals.last,
                 let text = TranscriptAnnouncement.appeared(
@@ -247,17 +308,44 @@ struct RoomPane: View {
         room.retries.isEmpty && room.approvals.isEmpty && !room.isBusy && room.pending.isEmpty ? room.pause : nil
     }
 
-    private func replyingRow(_ text: String, @ViewBuilder avatar: () -> some View) -> some View {
+    /// How far a member's words sit in from its avatar's edge (`ItemView`).
+    private static let memberInset: CGFloat = 38
+
+    /// Over a reply, what it answers; clicking it shows that message, with the way back to the reply.
+    private func replyQuote(_ quote: RoomReplyTo, in reply: Int) -> some View {
+        let writer = quote.memberID.flatMap(author)
+        return RoomReplyQuote(
+            author: writer?.name ?? quote.memberID.map(room.state.name) ?? String(localized: "You"),
+            text: quote.text, color: writer.map { MemberColor.color(for: $0.contact) } ?? Theme.secondaryInk
+        ) {
+            finder.follow(original: quote.itemID, from: reply)
+        }
+        .padding(.leading, Self.memberInset)
+    }
+
+    /// Files go with a message where the gateway takes them (Hermes 0.22.7 and later).
+    private var attaching: AttachmentSending? {
+        guard room.takesFiles else { return nil }
+        return AttachmentSending(
+            attachments: $attachments, canSend: room.canSend,
+            isUploading: room.pending.contains { !$0.files.isEmpty },
+            send: { await room.send($0, files: $1) })
+    }
+
+    /// `since`: when the gateway says the member's turn began, for how long it has gone.
+    private func replyingRow(_ text: String, since: Date? = nil, @ViewBuilder avatar: () -> some View) -> some View {
         HStack(spacing: 8) {
             avatar()
             WorkingWords(text: text)
+            if let since { ReplyElapsed(since: since) }
         }
         .padding(.leading, 8)
     }
 
     /// A member's name and avatar: the agent's own from the sidebar when it's on this gateway.
     private func author(_ memberID: String) -> MemberAuthor? {
-        guard let member = room.state.member(memberID) else { return nil }
+        // A Bot that has left still wrote its messages.
+        guard let member = room.state.anyMember(memberID) else { return nil }
         if let profile = member.profile, let agent = agents[profile] {
             var settled = agent
             settled.activity = .idle
@@ -301,7 +389,15 @@ struct RoomPane: View {
                 default:
                     quotes.add(QuotedMessage(author: String(localized: "You"), selection: selection, note: reply))
                 }
-            })
+            },
+            pins: MessagePins.kept(in: drafts, chat: contact.id) { item in
+                switch item.content {
+                case .member(let id, _): author(id)?.name ?? room.state.member(id)?.handle ?? id
+                case .user: String(localized: "You")
+                default: contact.name
+                }
+            },
+            copyLink: linking.map { linking in { linking.copy(contact.id, message: $0) } })
     }
 
     private var mentions: [Mention] {
@@ -310,8 +406,19 @@ struct RoomPane: View {
         }
     }
 
+    /// Mac: the oldest approval waiting takes Return, 1 and 2 while the box is empty.
+    private var approvalKeys: ApprovalKeys? {
+        #if os(macOS)
+            guard let approval = room.approvals.first else { return nil }
+            return ApprovalKeys(approval.prompt) { room.answer(approval, with: $0) }
+        #else
+            nil
+        #endif
+    }
+
     private var placeholder: String {
-        switch room.settings?.routing ?? .everyone {
+        if let approval = room.approvals.first { return ApprovalKeys.placeholder(for: approval.prompt) }
+        return switch room.settings?.routing ?? .everyone {
         case .everyone: String(localized: "Ask everyone, or @ one Bot")
         case .lead, .auto: String(localized: "Ask the room, or @ one Bot")
         }
