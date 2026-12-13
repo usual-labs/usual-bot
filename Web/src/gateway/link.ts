@@ -42,6 +42,8 @@ export interface Link extends RPC {
   readonly isOnline: boolean
   /** The gateway keeps `client.activity` reports. */
   readonly reportsActivity: boolean
+  /** The relay's last close, for the error code a drop shows (`connectionCode`). */
+  readonly lastClose?: { code: number; reason: string } | null
   start(): void
   stop(): void
   reconnect(): void
@@ -112,7 +114,7 @@ export class GatewayLink extends Observable implements Link {
   private openedAt: number | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
   private stopped = true
-  private lastClose: { code: number; reason: string } | null = null
+  lastClose: { code: number; reason: string } | null = null
   /** Where each open chat left off, for `client.hello`; the gateway's model sets it. */
   replayCursors: (() => ReplayCursor[]) | null = null
   /** The last ready frame on this link offered `client.hello` (`resumed_handshake`). */

@@ -52,6 +52,8 @@ export interface AppModelEvents {
   alertsCleared: { gatewayId: string; contactId: string | null }
   /** The gateway in use changed; `null` when there's none. */
   activeChanged: GatewayModel | null
+  /** A sign-in in this browser added a gateway, now in use: what the Welcome's choice leads to follows (`firstRun.ts`). */
+  gatewayAdded: GatewaySummary
 }
 
 const activeKey = 'activeGateway'
@@ -184,6 +186,7 @@ export class AppModel extends Observable {
     const added = this.signedIn.find((gateway) => !before.has(gateway.id))
     if (added) {
       this.activate(added)
+      this.events.emit('gatewayAdded', added)
     } else if (active && !summary?.signedIn) {
       await this.signInEnded(active.id, 'You were signed out of this gateway, perhaps in another browser. Sign in again.')
       return

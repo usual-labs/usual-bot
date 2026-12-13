@@ -1,4 +1,5 @@
 import type { SignInProvider } from '../shared/api.js'
+import { passProvider, renewPass } from './cloud.js'
 import { pkcePair } from './pkce.js'
 import type { SavedGateway, StateStore, Tokens } from './state.js'
 
@@ -55,7 +56,9 @@ export class GatewaySession {
 
   constructor(
     private readonly store: StateStore,
-    readonly id: string
+    readonly id: string,
+    /** Another gateway's session, for a Cloud machine whose passes come from it. */
+    private readonly other: (id: string) => GatewaySession | null = () => null
   ) {}
 
   async saved(): Promise<SavedGateway> {
@@ -174,8 +177,10 @@ export class GatewaySession {
   }
 
   private async performRefresh(): Promise<Tokens> {
-    const tokens = (await this.saved()).tokens
+    const saved = await this.saved()
+    const tokens = saved.tokens
     if (!tokens) throw signInRequired()
+    if (tokens.provider === passProvider) return this.renewPass(saved, tokens)
     const response = await this.raw('/auth/native/refresh', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -188,6 +193,19 @@ export class GatewaySession {
     if (!response.ok) throw await this.failure(response, 'The gateway couldn’t renew this sign-in.')
     const fresh = tokensFrom(await response.json())
     // Saved before anyone uses it, so a restart never replays the spent token.
+    await this.keep(fresh)
+    return fresh
+  }
+
+  /** A Hermes Cloud machine's pass, renewed through the Hermes that listed it. */
+  private async renewPass(saved: SavedGateway, tokens: Tokens): Promise<Tokens> {
+    let fresh: Tokens
+    try {
+      fresh = await renewPass(saved, tokens.accessToken, this.other)
+    } catch (error) {
+      if (error instanceof GatewayError && error.code === 'sign_in_required') await this.signOut()
+      throw error
+    }
     await this.keep(fresh)
     return fresh
   }

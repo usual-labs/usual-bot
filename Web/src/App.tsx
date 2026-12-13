@@ -4,11 +4,17 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoApp } from '@/demo'
 import { ConnectView } from '@/features/connect/ConnectView'
+import { SetupScanButton } from '@/features/connect/SetupScan'
+import { PageStartHosts } from '@/features/connect/StartHosts'
+import { FirstRunFlow } from '@/features/connect/Welcome'
+import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
 import { loadAppInfo } from '@/features/notifications/pwa'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { Shell } from '@/features/shell/Shell'
 import { AppModel } from '@/model/AppModel'
+import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
+import { gatewaySetups } from '@/model/setup/gatewaySetup'
 import { AppProvider } from '@/model/react'
 
 /**
@@ -28,6 +34,8 @@ export function App() {
         if (cancelled) return
         made = info.demo ? createDemoApp(info) : new AppModel(info)
         made.start()
+        // The demo's switches for You're In and the first Bot (`?demo-youre-in`, `?demo-first-bot`).
+        if (made.isDemo) firstRun(made).showDemo(new URLSearchParams(window.location.search), made.active?.id ?? null)
         // A link or a reload names its gateway: go there before the stored one gets far connecting.
         const linked = routeGatewayId(parseRoute(window.location.pathname))
         if (linked) made.switchTo(linked)
@@ -50,6 +58,7 @@ export function App() {
       {app ? (
         <AppProvider app={app}>
           <Screen app={app} />
+          <PageStartHosts />
         </AppProvider>
       ) : (
         <div className="grid h-full place-items-center text-secondary-ink">{problem ? <p className="max-w-sm text-center">{problem}</p> : null}</div>
@@ -62,19 +71,33 @@ export function App() {
 /** Sign-in while the app asks for it (nothing signed in, Add Gateway, a sign-in that ended), the app otherwise. */
 function Screen({ app }: { app: AppModel }) {
   useModel(app)
+  const setups = useModel(gatewaySetups(app))
   const reload = () => void app.reload()
   const info = { ...app.info, gateways: app.gateways }
+  // The Welcome when this server keeps no gateway, and in the demo with `?demo-welcome`.
+  const welcomes = app.isDemo ? new URLSearchParams(window.location.search).has('demo-welcome') : app.showsConnect && app.gateways.length === 0 && app.returnGatewayId === null
+  if (welcomes) return <FirstRunFlow app={app} info={info} onChange={reload} />
   if (app.showsConnect) {
     const ended = app.connect?.gatewayId ? app.gateways.find((gateway) => gateway.id === app.connect?.gatewayId) : undefined
+    const adding = app.connect?.gatewayId === null && app.returnGatewayId !== null
     return (
       <ConnectView
-        key={`${app.connect?.gatewayId ?? 'new'}:${app.connect?.problem ?? ''}`}
+        key={`${app.connect?.gatewayId ?? 'new'}:${app.connect?.problem ?? ''}:${setups.acceptedCount}`}
         info={info}
         onChange={reload}
         gateway={ended}
         notice={app.connect?.problem ?? null}
-        adding={app.connect?.gatewayId === null && app.returnGatewayId !== null}
+        adding={adding}
         onCancel={app.returnGatewayId ? () => app.cancelAddingGateway() : undefined}
+        setup={ended ? null : setups.accepted}
+        onSetupUsed={() => setups.used()}
+        footer={
+          <>
+            <SetupScanButton app={app} />
+            {/* Add Gateway: the machines the gateway it left lists. Its Nous sign-in isn't offered here. */}
+            {adding && <CloudMachinesSection app={app} offersSignIn={false} />}
+          </>
+        }
       />
     )
   }

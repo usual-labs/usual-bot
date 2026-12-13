@@ -11,6 +11,7 @@ import hermesSource from '@vendor/hermes/SOURCE.md?raw'
 import { api } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ReportProblemButton } from '@/features/report/ErrorCodeLine'
 import { isNewerBuild, updateGuideURL, updateTitle } from '@/features/shell/updates'
 import { SettingsActions, SettingsLink, SettingsNote, SettingsSection, SettingsValue } from '@/features/settings/parts'
 import { useApp } from '@/model/react'
@@ -64,6 +65,7 @@ export function AboutSection() {
       <SettingsLink href={userGuideURL}>User Guide</SettingsLink>
       <SettingsLink href={webGuideURL}>Usual Bot for the Web</SettingsLink>
       <SettingsLink href={repository}>Source Code</SettingsLink>
+      <ReportProblemButton />
       <button type="button" onClick={() => setLicences(true)} className="flex min-h-11 cursor-pointer items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection">
         Licenses and Credits
       </button>

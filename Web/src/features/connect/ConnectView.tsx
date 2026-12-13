@@ -6,15 +6,22 @@
  * address here finishes the sign-in. `notice` says why it's asking (a sign-in that ended);
  * `onCancel` goes back to the gateway in use. Gateways this server keeps signed out are offered
  * again, one step from signed in.
+ *
+ * From the Welcome (FirstRunFlow) it has Back and a line about the way in chosen (`note`). A setup
+ * code said yes to (`setup`) skips the address: it's added, with the code's name, at once. A failed
+ * sign-in shows its `UB-SIGNIN-…` code with Report a Problem.
  */
 import type { AppInfo, GatewaySummary, SignInProvider } from '@shared/api'
-import { Loader2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ChevronLeft, ExternalLink, Loader2, X } from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { api, ApiFailure } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
+import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
+import { type ErrorCode, signInCode } from '@/model/report/errorCode'
+import type { GatewaySetup } from '@/model/setup/gatewaySetup'
 import hermesMark from '@artwork/hermes-mark.png'
 
 export function ConnectView({
@@ -23,7 +30,12 @@ export function ConnectView({
   gateway: given,
   notice,
   adding = false,
-  onCancel
+  onCancel,
+  note,
+  onBack,
+  setup,
+  onSetupUsed,
+  footer
 }: {
   info: AppInfo
   onChange: () => void
@@ -33,11 +45,20 @@ export function ConnectView({
   /** Add Gateway brought you here from a gateway you can go back to. */
   adding?: boolean
   onCancel?: () => void
+  /** Why the Welcome brought you here: "Connect to Hermes first. Then bring your bot over." */
+  note?: { text: string; link?: { title: string; href: string } } | null
+  /** Back to the Welcome. */
+  onBack?: () => void
+  /** A setup code said yes to: added at once, under the code's name. */
+  setup?: GatewaySetup | null
+  onSetupUsed?: () => void
+  /** Under the card: Scan Code, and Hermes Cloud's machines while adding. */
+  footer?: ReactNode
 }) {
   const [gateway, setGateway] = useState<GatewaySummary | undefined>(given)
   // A gateway added in this form, not one the server already kept: going back forgets it.
   const [added, setAdded] = useState(false)
-  const [address, setAddress] = useState(info.allowedGateways[0] ?? '')
+  const [address, setAddress] = useState(setup?.address ?? info.allowedGateways[0] ?? '')
   const [providers, setProviders] = useState<SignInProvider[] | null>(null)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -45,6 +66,7 @@ export function ConnectView({
   const [pasted, setPasted] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const [problemCode, setProblemCode] = useState<ErrorCode | null>(null)
   const signedOut = info.gateways.filter((item) => !item.signedIn)
 
   useEffect(() => {
@@ -62,10 +84,12 @@ export function ConnectView({
   const run = async (work: () => Promise<void>) => {
     setBusy(true)
     setProblem(null)
+    setProblemCode(null)
     try {
       await work()
     } catch (error) {
       setProblem(error instanceof ApiFailure ? error.message : 'Something went wrong. Try again.')
+      setProblemCode(signInCode(error))
     } finally {
       setBusy(false)
     }
@@ -77,7 +101,18 @@ export function ConnectView({
     setBrowserURL(null)
     setPasted('')
     setProblem(null)
+    setProblemCode(null)
   }
+
+  // A setup code said yes to: its address is added at once, under the code's name.
+  const usedSetup = useRef(false)
+  useEffect(() => {
+    if (!setup || usedSetup.current || given) return
+    usedSetup.current = true
+    onSetupUsed?.()
+    void run(async () => choose(await api.addGateway({ address: setup.address, name: setup.name ?? undefined }), true))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the code this screen opened with
+  }, [setup])
 
   const passwordProvider = providers?.find((provider) => provider.password)
   const otherProviders = providers?.filter((provider) => !provider.password) ?? []
@@ -85,11 +120,29 @@ export function ConnectView({
   return (
     <main className="grid min-h-full place-items-center bg-window px-4 py-10">
       <div className="w-full max-w-sm">
+        {onBack && (
+          <Button type="button" variant="ghost" size="sm" className="-ml-2 mb-2 text-secondary-ink" disabled={busy} onClick={onBack}>
+            <ChevronLeft aria-hidden="true" />
+            Back
+          </Button>
+        )}
         <img src={hermesMark} alt="" className="mx-auto mb-5 size-20 rounded-full bg-artwork-fill p-2 shadow-float" />
         <h1 className="mb-1.5 text-center text-[22px] font-semibold text-ink">{adding ? 'Add a Gateway' : 'Connect to Hermes'}</h1>
         <p className="mb-8 text-center text-[14px] text-secondary-ink">
           {adding ? 'Sign in to another Hermes gateway. You can switch between them at any time.' : 'Sign in to your Hermes gateway to see your Bots.'}
         </p>
+        {note && (
+          <div className="-mt-5 mb-6 flex flex-col items-center gap-1 text-center text-[13.5px] text-ink">
+            <p>{note.text}</p>
+            {note.link && (
+              <a href={note.link.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2">
+                {note.link.title}
+                <ExternalLink aria-hidden="true" className="size-3" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            )}
+          </div>
+        )}
 
         {notice && (
           <p role="alert" className="mb-3 text-center text-[13px] text-danger">
@@ -250,7 +303,9 @@ export function ConnectView({
               {problem}
             </p>
           )}
+          {problem && problemCode && <ErrorCodeLine className="mt-1.5" code={problemCode} />}
         </div>
+        {footer && !gateway && <div className="mt-4 flex flex-col gap-4">{footer}</div>}
         {onCancel && (
           <div className="mt-3 text-center">
             <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>

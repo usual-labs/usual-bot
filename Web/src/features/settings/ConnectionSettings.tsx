@@ -1,5 +1,7 @@
 /**
- * Port of UsualUI/Settings/SettingsView.swift's `connection`: the gateways to switch between and
+ * Port of UsualUI/Settings/GatewaySettings.swift, Settings › Gateway: the checkup (the gateway's
+ * name and one line about it, what works, what's worth doing), its Hermes Cloud machines, then, as
+ * SettingsView.swift's `connection` had it: the gateways to switch between and
  * Add Gateway (the Mac's; on a phone they head the Settings list, as on iPhone), then the gateway
  * in use: its name, whether it notifies this browser, its address, status, Hermes version and who
  * you're signed in as, and Sign Out.
@@ -16,6 +18,11 @@ import { displayAddress } from '@/gateway/errors'
 import { linkStatusText } from '@/gateway/linkStatus'
 import { gatewayName, NewsDot, SignOutDialog, signOutNote } from '@/features/sidebar/GatewayStatusButton'
 import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
+import { AddPhoneDialog } from '@/features/settings/gateway/AddPhoneDialog'
+import { CheckupSections } from '@/features/settings/gateway/CheckupSections'
+import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
+import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
+import { connectionCode } from '@/model/report/errorCode'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notificationCenter } from '@/model/notifications/center'
@@ -42,6 +49,8 @@ export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }
   }
   return (
     <div className="flex flex-col gap-6">
+      <CheckupSections key={`checkup-${gateway.id}`} gateway={gateway} summary={app.activeGateway ?? gateway.summary} />
+      <CloudMachinesSection app={app} />
       {showsGateways && <GatewayList app={app} />}
       <GatewayDetails key={gateway.id} app={app} gateway={gateway} />
     </div>
@@ -110,7 +119,11 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
   const device = useModel(center.device)
   const choices = useModel(center.choices)
   const [signingOut, setSigningOut] = useState(false)
+  const [addsPhone, setAddsPhone] = useState(false)
   const summary: GatewaySummary = app.activeGateway ?? gateway.summary
+  const link = gateway.link
+  // A Hermes Cloud machine: its passes come from that gateway's Nous sign-in.
+  const home = summary.cloudHome ? app.gateways.find((item) => item.id === summary.cloudHome) : undefined
   const online = gateway.linkState.kind === 'online'
   useEffect(() => {
     if (online) void gateway.loadDetails()
@@ -122,7 +135,7 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
   return (
     <>
       <SettingsSection
-        title="Gateway"
+        title="Connection"
         footer={app.gateways.length > 1 ? 'Its name is the same in every browser that uses this Usual Bot server. Its notifications are for this browser only.' : undefined}
       >
         <NameRow app={app} summary={summary} />
@@ -134,9 +147,18 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
         />
         {needsUpdate && notifies && <SettingsNote>Update the Usual Bot plugin on this gateway so its notifications open the right chat.</SettingsNote>}
         <SettingsValue label="Address">{summary.address}</SettingsValue>
+        {/* The address (and name) as a code, so the iPhone needn't type it. */}
+        <SettingsActions>
+          <Button type="button" variant="outline" size="sm" onClick={() => setAddsPhone(true)}>
+            Add iPhone…
+          </Button>
+        </SettingsActions>
+        <AddPhoneDialog gateway={summary} open={addsPhone} onOpenChange={setAddsPhone} />
         <SettingsValue label="Status">{connectionStatus(gateway)}</SettingsValue>
+        {link && !gateway.isDemo && gateway.linkState.kind === 'offline' && <ErrorCodeLine className="px-3.5 py-2" code={connectionCode(link.lastClose ?? null, link.hasNetwork)} />}
         {gateway.details?.version && <SettingsValue label="Hermes version">{gateway.details.version}</SettingsValue>}
         {gateway.details?.account && <SettingsValue label="Signed in as">{gateway.details.account}</SettingsValue>}
+        {home && <SettingsValue label="Signed in through">{gatewayName(home)}</SettingsValue>}
       </SettingsSection>
       <SettingsSection title="Sign Out" footer={signOutNote}>
         <SettingsActions>

@@ -17,6 +17,7 @@ import { SearchResults } from '@/features/search/SearchResults'
 import { ContactList } from '@/features/sidebar/ContactList'
 import { linkDotClass } from '@/features/sidebar/GatewayStatusButton'
 import { EmptyList, NewButton } from '@/features/sidebar/Sidebar'
+import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
 
@@ -26,6 +27,7 @@ export function PhoneList({ gateway, watch, selected }: { gateway: GatewayModel;
   const navigation = useShellNavigation()
   const [query, setQuery] = useState('')
   const state = gateway.linkState
+  const worthDoing = useWorthDoingCount(gateway)
   const note = useDelayedNote(linkNote(state))
   const contacts = gateway.sidebarContacts
   const searching = query.trim() !== ''
@@ -43,9 +45,10 @@ export function PhoneList({ gateway, watch, selected }: { gateway: GatewayModel;
           >
             <Settings className="size-5" strokeWidth={1.75} aria-hidden="true" />
             <span aria-hidden="true" className={cn('absolute right-2 bottom-2 size-2 rounded-full ring-2 ring-floating', linkDotClass(state))} />
+            <WorthDoingMark count={worthDoing} className="absolute top-2 right-2" />
           </button>
         </div>
-        <div>{note && <LinkPill note={note} onClick={() => navigation.openSettings('connection')} />}</div>
+        <div>{note && <LinkPill note={note} onClick={() => navigation.openSettings('gateway')} />}</div>
         <div className="flex justify-end">
           <NewButton gateway={gateway} look="round" size={44} />
         </div>

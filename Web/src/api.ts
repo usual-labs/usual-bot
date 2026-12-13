@@ -1,5 +1,6 @@
 import type {
   AccountInfo,
+  AddCloudMachineRequest,
   AddGatewayRequest,
   ApiError,
   AppInfo,
@@ -56,7 +57,10 @@ export const api = {
   shared: (id: string) => call<SharedSettings>(`/api/gateways/${id}/shared`),
   saveShared: (id: string, settings: SharedSettings) =>
     call<void>(`/api/gateways/${id}/shared`, { method: 'PUT', ...json(settings) }),
-  account: (id: string) => call<AccountInfo>(`/api/gateways/${id}/account`)
+  account: (id: string) => call<AccountInfo>(`/api/gateways/${id}/account`),
+  /** Adds a Hermes Cloud machine that gateway `homeId` lists, signed in with a pass from it. */
+  addCloudMachine: (homeId: string, request: AddCloudMachineRequest) =>
+    call<GatewaySummary>(`/api/gateways/${homeId}/cloud-machines`, { method: 'POST', ...json(request) })
 }
 
 /** The gateway's own HTTP API through our server, which adds the sign-in. `path` starts with /api/. */
