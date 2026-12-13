@@ -116,7 +116,8 @@ export function MessageBox(props: MessageBoxProps) {
   const fontSize = phone ? 17 : 15
   const lineHeight = phone ? 24 : 22
   const buttonSize = phone ? 34 : 28
-  const inset = phone ? 6 : 4
+  // Wide: 8 around the buttons, so one line is 44 px, roomier than the header's (PR #178).
+  const inset = phone ? 6 : 8
   const fieldPadding = phone ? 5 : 3
   const expanded = dictating || (phone ? focused && !!props.opensForTyping : wrapped)
 

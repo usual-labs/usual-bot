@@ -20,7 +20,7 @@ test('sends a message and shows the reply as it works', async ({ page }) => {
   await expect(chat(page, 'Tutor').getByRole('textbox')).toHaveValue('')
   await expect(chat(page, 'Tutor').getByRole('article', { name: /^You, / }).last()).toContainText('What’s on for tomorrow?')
   // While it works the box steers, Send is Stop, and the working row says what it does.
-  await expect(chat(page, 'Tutor').getByRole('textbox', { name: 'Steer Tutor while it works' })).toBeVisible()
+  await expect(chat(page, 'Tutor').getByRole('textbox', { name: 'Tell Tutor more' })).toBeVisible()
   await expect(chat(page, 'Tutor').getByRole('button', { name: 'Stop Tutor' })).toBeVisible()
 
   await expect(chat(page, 'Tutor').getByText('I read the notes and ran the checks.')).toBeVisible({ timeout: 20_000 })
@@ -55,7 +55,7 @@ test('queues a message behind a reply, and Stop holds it until Resume', async ({
   const main = chat(page, 'Tutor')
   await main.getByRole('textbox', { name: 'Ask Tutor' }).fill('Plan the next lesson')
   await page.keyboard.press('Enter')
-  const steer = main.getByRole('textbox', { name: 'Steer Tutor while it works' })
+  const steer = main.getByRole('textbox', { name: 'Tell Tutor more' })
   await expect(steer).toBeVisible()
 
   // ⌥Return queues instead of steering.

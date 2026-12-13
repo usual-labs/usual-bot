@@ -168,5 +168,6 @@ function PulsingDot() {
 registerAboveComposer({
   id: 'processes',
   order: 35,
+  shows: ({ thread }) => thread.runningProcesses.length > 0,
   render: ({ thread }) => <ProcessesBar thread={thread} />
 })

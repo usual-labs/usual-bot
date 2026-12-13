@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useComposerState } from '@/features/composer/composerState'
+import { BarSlot } from '@/features/composer/ComposerBars'
 import { ConnectionNotice } from '@/features/composer/ConnectionNotice'
 import { MessageBox } from '@/features/composer/MessageBox'
 import { pageSelection, selectionQuote } from '@/features/composer/selectionReply'
@@ -94,8 +95,13 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
 
   return (
     <>
-      <ConnectionNotice state={gateway.linkState} subject={contact.name} asOf={null} onRetry={() => gateway.reconnect()} />
-      <RoomPlanLimitNotice gateway={gateway} members={members} />
+      {/* Stacked on a phone too, as RoomPane.swift keeps them: a room has only these two. */}
+      <BarSlot>
+        <ConnectionNotice state={gateway.linkState} subject={contact.name} asOf={null} onRetry={() => gateway.reconnect()} />
+      </BarSlot>
+      <BarSlot>
+        <RoomPlanLimitNotice gateway={gateway} members={members} />
+      </BarSlot>
       <MessageBox
         conversation={contact.id}
         gatewayId={gateway.id}

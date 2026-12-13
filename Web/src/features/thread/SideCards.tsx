@@ -157,6 +157,7 @@ function GoalButton({ thread, action }: { thread: ChatThread; action: GoalAction
 registerAboveComposer({
   id: 'goal',
   order: 20,
+  shows: ({ thread }) => thread.goal !== null && thread.goalPhase !== null,
   render: ({ thread, contact }) => {
     const phase = thread.goalPhase
     // Opened in one chat, it stays closed in the next.
@@ -166,11 +167,15 @@ registerAboveComposer({
 registerAboveComposer({
   id: 'backgroundTasks',
   order: 30,
+  shows: ({ thread }) => thread.backgroundTasks.length > 0,
   render: ({ thread }) => (thread.backgroundTasks.length > 0 ? <BackgroundTasksBar tasks={thread.backgroundTasks} /> : null)
 })
 registerAboveComposer({
   id: 'sideQuestions',
   order: 40,
+  shows: ({ thread }) => thread.sideQuestions.length > 0,
+  // An answer waiting to be read goes near the top of a phone's strip.
+  kind: ({ thread }) => (thread.sideQuestions.some((question) => question.answer.kind !== 'waiting') ? 'sideQuestionAnswered' : 'sideQuestions'),
   render: ({ thread }) => (
     <>
       {thread.sideQuestions.map((question) => (

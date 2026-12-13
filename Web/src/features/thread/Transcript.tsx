@@ -157,7 +157,7 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
   return (
     <div className="relative h-full min-h-0">
       <div ref={stick.scrollRef} role="log" aria-label={label} aria-live="off" tabIndex={-1} className="thin-scroll h-full overflow-x-hidden overflow-y-auto outline-none [overflow-anchor:none]">
-        <div ref={stick.contentRef} className="mx-auto flex w-full max-w-(--column-max) flex-col gap-4 px-4 pt-4 pb-4 max-[699.98px]:px-3">
+        <div ref={stick.contentRef} className="mx-auto flex w-full max-w-(--column-max) flex-col gap-4 px-4 pt-4 pb-6 max-[699.98px]:px-3">
           <div ref={topSentinel} aria-hidden="true" className="h-px" />
           {start === 0 && header}
           {shown.map((row) => {
@@ -175,7 +175,7 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
       </div>
       <div aria-hidden="true" className="edge-scrim-top pointer-events-none absolute inset-x-0 top-0 h-4" />
       {!stick.isAtBottom && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+        <div className="pointer-events-none absolute inset-x-0 bottom-7 flex justify-center">
           <button
             type="button"
             aria-label="Jump to latest message"
