@@ -12,6 +12,7 @@ import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { refName, splitAttachments, type AttachmentRef } from '@/model/chat/attachment'
 import { type BotExchange, exchangeSteps, exchangeSummary } from '@/model/chat/botTalk'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
+import { shownFileName } from '@/model/chat/pastedText'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
 import { cn } from '@/lib/utils'
@@ -187,10 +188,12 @@ function AttachmentTile({ attachment }: { attachment: AttachmentRef }) {
   const isImage = attachment.kind === 'image' || fileKind(attachment.path) === 'image'
   const { phase } = useGatewayFile(isImage ? attachment.path : null)
   const name = refName(attachment) || fileName(attachment.path)
+  // A long paste (`pastedText.ts`) by what it is rather than its generated name.
+  const shown = shownFileName(name)
   return (
     <button
       type="button"
-      title={`Open ${name}`}
+      title={`Open ${shown}`}
       onClick={() => source?.openFile({ name, path: attachment.path })}
       className="flex cursor-pointer items-center gap-2 overflow-hidden rounded-[14px] border border-border bg-pane text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
@@ -198,8 +201,8 @@ function AttachmentTile({ attachment }: { attachment: AttachmentRef }) {
         <img src={phase.url} alt={name} className="block max-h-40 max-w-[220px] object-cover" />
       ) : (
         <span className="flex max-w-[220px] flex-col px-3 py-2">
-          <span className="truncate text-[13px] font-medium text-ink">{name}</span>
-          <span className="text-[12px] text-secondary-ink">{isImage ? (phase.kind === 'failed' ? 'Image' : 'Getting the image…') : 'File'}</span>
+          <span className="truncate text-[13px] font-medium text-ink">{shown}</span>
+          <span className="text-[12px] text-secondary-ink">{isImage ? (phase.kind === 'failed' ? 'Image' : 'Getting the image…') : shown === name ? 'File' : 'Text'}</span>
         </span>
       )}
     </button>

@@ -11,6 +11,7 @@ import type { LucideIcon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { refName } from '@/model/chat/attachment'
+import { shownFileName } from '@/model/chat/pastedText'
 import { canEditQueued, isSendingQueued, queuedFiles, type QueuedMessage } from '@/model/chat/queuedMessage'
 
 const andList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
@@ -41,7 +42,7 @@ export function queuedRowState(
 
 /** The queued message as a screen reader says it. */
 export function queuedLabel(message: QueuedMessage, heldByStop = false): string {
-  const files = andList.format(queuedFiles(message).map(refName))
+  const files = andList.format(queuedFiles(message).map((ref) => shownFileName(refName(ref))))
   const text = message.text === '' ? files : files === '' ? message.text : `${message.text}, with ${files}`
   return message.isHeld || heldByStop ? `Held message: ${text}` : `Queued message: ${text}`
 }
@@ -117,7 +118,7 @@ function Rows({ thread, messages }: { thread: ChatThread; messages: QueuedMessag
 
 function Row({ thread, message }: { thread: ChatThread; message: QueuedMessage }) {
   const state = queuedRowState(thread, message)
-  const files = andList.format(queuedFiles(message).map(refName))
+  const files = andList.format(queuedFiles(message).map((ref) => shownFileName(refName(ref))))
   const sending = isSendingQueued(message)
   return (
     <li className="flex items-center gap-0.5">

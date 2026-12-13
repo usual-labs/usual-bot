@@ -3,7 +3,8 @@
  *
  * The + at the start of the message box: on a wide page it opens the file picker; on a phone it
  * offers Photo Library, Take Photo and Choose File, as the iPhone app does. Files waiting in the box
- * show as tiles above the text, each with a button to remove it; an image as its thumbnail.
+ * show as tiles above the text, each with a button to remove it; an image as its thumbnail, and a
+ * long paste as its first line (`PastedTextChip`).
  */
 import { Camera, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -11,8 +12,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { attachmentsFrom, tooLargeNote } from '@/features/composer/attachments'
+import { PastedTextChip } from '@/features/composer/PastedTextChip'
 import { fileKind } from '@/features/files/fileKind'
 import { type Attachment, attachmentKind } from '@/model/chat/attachment'
+import { isPasted, shownFileName } from '@/model/chat/pastedText'
 
 /** The message box's round icon button (`ComposerGlass` without the glass): a bare icon, or on a phone a grey disc. */
 export const roundButton =
@@ -79,16 +82,26 @@ export function AttachButton({ phone, size, onAdd, disabled }: { phone: boolean;
   )
 }
 
+/** What a long paste's chip can do: change its text (empty removes it), or put it back in the message. */
+export interface PasteActions {
+  save: (attachment: Attachment, text: string) => void
+  putBack: (attachment: Attachment, text: string) => void
+}
+
 /** Attachments waiting in the message box, each with a button to remove it. */
-export function AttachmentChips({ attachments, onRemove }: { attachments: Attachment[]; onRemove: (attachment: Attachment) => void }) {
+export function AttachmentChips({ attachments, onRemove, pastes }: { attachments: Attachment[]; onRemove: (attachment: Attachment) => void; pastes?: PasteActions | null }) {
   return (
     <ul className="thin-scroll flex gap-2 overflow-x-auto px-1 pt-1" aria-label="Files to send">
       {attachments.map((attachment) => (
         <li key={attachment.id} className="relative shrink-0">
-          <AttachmentTile attachment={attachment} />
+          {pastes && isPasted(attachment.name) ? (
+            <PastedTextChip attachment={attachment} save={(text) => pastes.save(attachment, text)} putBack={(text) => pastes.putBack(attachment, text)} />
+          ) : (
+            <AttachmentTile attachment={attachment} />
+          )}
           <button
             type="button"
-            aria-label={`Remove ${attachment.name}`}
+            aria-label={`Remove ${shownFileName(attachment.name)}`}
             onClick={() => onRemove(attachment)}
             className="absolute -top-1 -right-1 grid size-[18px] cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >

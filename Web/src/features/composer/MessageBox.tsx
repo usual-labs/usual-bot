@@ -5,7 +5,8 @@
  * The rounded message box shared by chats and rooms: a growing text field, Send, and Stop while
  * something runs and the box is empty. `/` offers skills and commands, and in rooms `@` suggests
  * members to mention. The text gets the box's whole width and the buttons a row below it while you
- * dictate, on a phone while you type in a chat, and on a wide page once your text wraps.
+ * dictate, on a phone while you type in a chat, and on a wide page once your text wraps. A long
+ * paste goes as a text file (`longPaste.ts`).
  * InlinePredictions.swift isn't ported: the browser or the system offers its own.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
@@ -15,6 +16,7 @@ import { isEditable } from '@/features/shell/useShortcuts'
 import { cn } from '@/lib/utils'
 import { AttachButton, AttachmentChips } from '@/features/composer/AttachmentChips'
 import { attachmentsFrom, pastedFiles } from '@/features/composer/attachments'
+import { pastesGoAsText, puttingBack, useLongPaste, withPastes } from '@/features/composer/longPaste'
 import { SendButtons, sendButtonKind } from '@/features/composer/ComposerButtons'
 import { boxKeyDecision, usesTouch } from '@/features/composer/keys'
 import { QuoteChips, ReplyChip } from '@/features/composer/QuoteChips'
@@ -31,6 +33,8 @@ export interface AttachmentSending {
   attachments: Attachment[]
   add: (files: Attachment[]) => void
   remove: (attachment: Attachment) => void
+  /** A file changed in the box: a long paste you edited. */
+  update: (attachment: Attachment) => void
   /** Between turns, or into the queue behind a reply, and not already uploading. */
   canSend: boolean
   isUploading: boolean
@@ -126,13 +130,24 @@ export function MessageBox(props: MessageBoxProps) {
   const isEmpty = text.trim() === ''
   const hasNothingToSay = isEmpty && !hasReplies(quotes)
   const hasAttachments = (attaching?.attachments.length ?? 0) > 0
-  const canSubmit = !dictating && (hasAttachments ? !!attaching?.canSend : props.canSend && !hasNothingToSay)
+  const pastesAsText = !!attaching && !editing && pastesGoAsText(attaching.attachments, props.isRunning, attaching.canSend)
+  const canSubmit = !dictating && (pastesAsText ? props.canSend : hasAttachments ? !!attaching?.canSend : props.canSend && !hasNothingToSay)
+  const apple = isAppleKeyboard()
 
   const focus = () => field.current?.focus()
   const replaceText = (next: string) => {
     cursorToEnd.current = true
     onText(next)
   }
+  const longPaste = useLongPaste({
+    text,
+    replaceText,
+    attachments: attaching?.attachments ?? null,
+    add: (files) => attaching?.add(files),
+    remove: (file) => attaching?.remove(file),
+    takesPastes: !editing && !dictating,
+    apple
+  })
 
   // Grows with the text, up to eight lines; on a wide page, wrapping opens the box.
   useLayoutEffect(() => {
@@ -226,6 +241,18 @@ export function MessageBox(props: MessageBoxProps) {
 
   const submit = (queueing = false) => {
     if (!canSubmit) return
+    if (attaching && pastesAsText) {
+      // Long pastes that can't go as files now go as text: to wait offline, or to steer.
+      const pastes = attaching.attachments
+      const message = quotedMessage(quotes, text)
+      longPaste.forgetUndo()
+      attaching.sent(pastes)
+      onText('')
+      if (quotes.length > 0) props.onQuotes([])
+      putKeyboardAway()
+      void withPastes(message, pastes).then((full) => (queueing && props.queue ? props.queue(full) : props.send(full)))
+      return
+    }
     if (attaching && hasAttachments && !editing) {
       // Text and files leave together once every file is up; a failure keeps both here.
       const draft = text
@@ -256,6 +283,10 @@ export function MessageBox(props: MessageBoxProps) {
   }
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (longPaste.takeUndo(event.nativeEvent)) {
+      event.preventDefault()
+      return
+    }
     const decision = boxKeyDecision(
       event.nativeEvent,
       {
@@ -298,15 +329,15 @@ export function MessageBox(props: MessageBoxProps) {
   const kind = sendButtonKind({
     isUploading: !!attaching?.isUploading,
     isRunning: props.isRunning,
-    hasNothingToSay,
-    hasAttachments,
+    // Pastes going as text are words to send: they steer a reply rather than wait for it.
+    hasNothingToSay: hasNothingToSay && !pastesAsText,
+    hasAttachments: hasAttachments && !pastesAsText,
     dictating,
     inCall: !!props.inCall,
     canCall: !!props.startCall,
     canQueue: !!props.queue,
     canSubmit
   })
-  const apple = isAppleKeyboard()
   const placeholder = quotes.length > 0 ? 'Reply…' : props.placeholder
 
   return (
@@ -327,8 +358,24 @@ export function MessageBox(props: MessageBoxProps) {
         {editing && <ReplyChip text={editing.label} cancelLabel="Stop editing" onCancel={() => (editing.stop(), focus())} />}
         {attaching && hasAttachments && (
           <>
-            <AttachmentChips attachments={attaching.attachments} onRemove={attaching.remove} />
-            {props.isRunning && (
+            <AttachmentChips
+              attachments={attaching.attachments}
+              onRemove={attaching.remove}
+              pastes={{
+                save: (file, words) => {
+                  longPaste.forgetUndo()
+                  if (words === '') attaching.remove(file)
+                  else attaching.update({ ...file, data: new Blob([words], { type: 'text/plain' }) })
+                },
+                putBack: (file, words) => {
+                  longPaste.forgetUndo()
+                  attaching.remove(file)
+                  replaceText(puttingBack(latest.current.text, words))
+                  focus()
+                }
+              }}
+            />
+            {props.isRunning && !pastesAsText && (
               // Files can't join a running reply: they wait in the queue with the message, or, with no queue, for the reply to end.
               <p className="px-2 text-[12px] text-secondary-ink">
                 {props.queue ? 'These wait in the queue with your message, and go when the reply ends.' : 'Files go once the reply ends. Stop it to send them now.'}
@@ -362,7 +409,11 @@ export function MessageBox(props: MessageBoxProps) {
             aria-controls={menu.length > 0 ? listId : undefined}
             aria-autocomplete={menu.length > 0 ? 'list' : undefined}
             aria-activedescendant={menu.length > 0 ? suggestionOptionId(listId, shownHighlight) : undefined}
-            onChange={(event) => onText(event.target.value)}
+            onChange={(event) => {
+              longPaste.forgetUndo()
+              onText(event.target.value)
+            }}
+            onPaste={longPaste.onPaste}
             onKeyDown={onKeyDown}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}

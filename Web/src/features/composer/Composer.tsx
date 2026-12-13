@@ -29,6 +29,7 @@ import { useShortcut } from '@/features/shell/useShortcuts'
 import { PlanLimitNotice, usePlanLimitShown } from '@/features/usage/PlanLimits'
 import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
+import { isPasted } from '@/model/chat/pastedText'
 import { needsConfirmation } from '@/model/chat/threadEdit'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { Contact } from '@/model/contact'
@@ -176,7 +177,8 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
     <>
       <ChatDropZone enabled onDrop={(files) => composer.addAttachments(files)} />
       <ComposerBars bars={bars} phone={shell.isPhone} chatId={contact.id} />
-      {(thread.canHold || thread.outbox.length > 0) && composer.attachments.length > 0 && (
+      {(thread.canHold || thread.outbox.length > 0) && composer.attachments.some((file) => !isPasted(file.name)) && (
+        // Long pastes alone go as their text, which can wait (`pastesGoAsText`).
         // Files go up to the gateway before their message, so they can't wait with it, nor go ahead of what does.
         <p className="px-3.5 text-[12px] text-secondary-ink">
           {thread.canHold ? 'Files can’t wait to send. They stay here until you’re connected.' : 'Files go once the messages waiting in the chat have sent.'}
@@ -197,6 +199,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
           attachments: composer.attachments,
           add: (files) => composer.addAttachments(files),
           remove: (attachment) => composer.removeAttachment(attachment.id),
+          update: (attachment) => composer.replaceAttachment(attachment),
           canSend: thread.takesAttachments,
           isUploading: thread.isUploading,
           send: (text, files) => thread.sendWithAttachments(text, files),
