@@ -10,7 +10,7 @@
  * the first paint and go in front of what the chat already shows.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
-import { atlasChat, dated, diskTurn, forgeChat, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
+import { atlasChat, dated, diskTurn, forgeChat, heldQueueChat, heldQueueMessages, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
 import { demoDocuments, demoMedia } from '@/demo/media'
 import { demoProviders } from '@/demo/profileUsage'
 import { type DemoContext, registerDemo } from '@/demo/registry'
@@ -176,6 +176,14 @@ function showWork(model: GatewayModel, context: DemoContext) {
   ops.demoWidgetAnswered = (prompt) => {
     if (prompt.startsWith('Clear')) clearDemoDisk()
   }
+
+  // Scout's last reply was stopped on Hermes 1.0, and two messages wait, held, behind it: Resume
+  // sends them, and so does your next message, which goes after them.
+  const scout = thread('scout')
+  showChat(scout, dated(heldQueueChat, ago(3 * 1440 + 1), ago(3 * 1440)), (state) => state.addNotice('Stopped'))
+  scout.queue = heldQueueMessages.map((text, index) => ({ id: `demo-held-${index + 1}`, text, isHeld: false, admissionId: 'demo' }))
+  scout.ownerHoldsQueue = true
+  scout.gatewayHoldsQueue = true
 
   // Scribe's and Tutor's chats are long real ones, anonymized.
   const scribe = thread('scribe')

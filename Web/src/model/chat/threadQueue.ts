@@ -55,7 +55,7 @@ export class ThreadQueue {
 
   /** Whether Send Now can take `item` at the moment: files can't join a running reply, which takes only text. */
   canSendNow(this: ChatThread, item: QueuedMessage): boolean {
-    return this.canSend && !item.isFromWidget && (queuedFiles(item).length === 0 || !this.state.isRunning)
+    return this.canSend && !item.isFromWidget && (queuedFiles(item).length === 0 || !this.state.isRunning) && !this.isHeldByStop(item)
   }
 
   /** Sends a queued message at once: into the running reply as a steer, or as the next message when nothing runs. */
@@ -89,9 +89,10 @@ export class ThreadQueue {
     void this.takeBack(item)
   }
 
-  /** Queues the held messages again, in order. With nothing running the first starts at once. */
+  /** Sends the held messages, in order: the gateway's with `prompt.resume_queue`, and the ones held here queued again behind them. With nothing running the first starts at once. */
   resumeQueue(this: ChatThread) {
     if (!this.canSend) return
+    if (this.queueHeldByStop) this.releaseGatewayHold()
     const held = this.queue.filter((item) => item.isHeld)
     this.queue = this.queue.map((item) => (item.isHeld ? { ...item, isHeld: false } : item))
     if (this.isDemo) {
@@ -207,6 +208,7 @@ export class ThreadQueue {
   adoptQueue(this: ChatThread, info: unknown, attaching = false) {
     const pending = field(info, 'pending')
     if (!Array.isArray(pending)) return
+    this.adoptQueueHold(info)
     const runningField = field(info, 'running')
     const running = typeof runningField === 'boolean' ? runningField : this.state.isRunning
     const waiting: QueuedMessage[] = []

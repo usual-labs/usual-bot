@@ -102,6 +102,7 @@ export class ThreadEvents {
     if (type === 'message.complete' && (field(payload, 'status') !== undefined || field(payload, 'outcome') !== 'cancelled')) {
       this.widgetTurnRunning = false
       this.turnsEnded += 1
+      this.stopFailure = null
     }
     if (type === 'message.start') this.isCheckingGoal = false
     if (type === 'message.complete') {

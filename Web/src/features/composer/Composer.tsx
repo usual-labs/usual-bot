@@ -20,6 +20,7 @@ import { QueuedMessages } from '@/features/composer/QueuedMessages'
 import { RewindConfirmation } from '@/features/composer/RewindConfirmation'
 import { editingLabel } from '@/features/composer/rewind'
 import { RoomComposer } from '@/features/composer/RoomComposer'
+import { StopFailedBar } from '@/features/composer/StopFailedBar'
 import { pageSelection, selectionQuote } from '@/features/composer/selectionReply'
 import '@/features/composer/ChatModelSection'
 import { useShell } from '@/features/shell/ShellContext'
@@ -164,6 +165,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
     bars.push({ key: accessory.id, kind: accessory.kind?.(accessoryProps) ?? accessory.id, node: <accessory.render {...accessoryProps} /> })
   }
   if (thread.queue.length > 0) bars.push({ key: 'queue', kind: 'queue', node: <QueuedMessages thread={thread} /> })
+  if (thread.stopFailure !== null) bars.push({ key: 'stopFailed', kind: 'stopFailed', node: <StopFailedBar thread={thread} /> })
 
   return (
     <>

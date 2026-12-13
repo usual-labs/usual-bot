@@ -60,6 +60,7 @@ const bots: DemoBot[] = [
     section: backOffice
   },
   { id: 'tutor', name: 'Tutor', preview: tutorReply, minutesAgo: 18 * 60, about: 'Teaches Dutch in short daily lessons, with a review every week.' },
+  { id: 'scout', name: 'Scout', preview: 'Three new leads for next week', minutesAgo: 3 * 1440, about: 'Finds leads: new companies to talk to, each week.' },
   {
     id: 'ledger',
     name: 'Ledger',
@@ -119,6 +120,7 @@ export function showWorkDemo(model: GatewayModel, context: DemoContext) {
     thread('scribe').showDemo({ needsYou: true })
     thread('ops').showDemo({ working: true })
     thread('tutor').showDemo({})
+    thread('scout').showDemo({})
     // Marked unread from an earlier reply, to come back to: a dot, and no count.
     thread('ledger').showDemo({ needsYou: true, markedUnread: true })
     const launch = demo.makeRoomThread(room)

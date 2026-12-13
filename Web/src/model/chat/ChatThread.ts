@@ -37,6 +37,7 @@ import { ThreadDemo } from '@/model/chat/threadDemo'
 import { ThreadEdit } from '@/model/chat/threadEdit'
 import { ThreadEvents } from '@/model/chat/threadEvents'
 import { ThreadGoal } from '@/model/chat/threadGoal'
+import { ThreadHeldQueue } from '@/model/chat/threadHeldQueue'
 import { ThreadOpening } from '@/model/chat/threadOpening'
 import { ThreadPrompts } from '@/model/chat/threadPrompts'
 import { ThreadQueue } from '@/model/chat/threadQueue'
@@ -52,7 +53,7 @@ export { type DemoThreadState, StreamSignal, type ThreadContext, type ThreadPhas
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ChatThread
-  extends ThreadOpening, ThreadEvents, ThreadSending, ThreadQueue, ThreadEdit, ThreadGoal, ThreadSideWork, ThreadCommands, ThreadPrompts, ThreadConnections, ThreadDemo {}
+  extends ThreadOpening, ThreadEvents, ThreadSending, ThreadQueue, ThreadHeldQueue, ThreadEdit, ThreadGoal, ThreadSideWork, ThreadCommands, ThreadPrompts, ThreadConnections, ThreadDemo {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ChatThread extends Observable {
@@ -126,6 +127,12 @@ export class ChatThread extends Observable {
   botDeliveriesChecked = new Set<string>()
   /** Messages waiting for the running reply to end, in the order they'll go, then any held in this browser. */
   queue: QueuedMessage[] = []
+  /** The gateway holds its own queue on Stop (`hold_queue`; Hermes 1.0): its lists of what waits carry `queue_held` (`threadHeldQueue.ts`). */
+  ownerHoldsQueue = false
+  /** The gateway holds what's queued for your Stop, until you resume or send another message. */
+  gatewayHoldsQueue = false
+  /** Why Stop didn't reach Hermes, while the reply it was for runs on (`StopFailedBar`). */
+  stopFailure: string | null = null
   /** The goal the Bot is working toward by itself, as the gateway last reported it. `null` with none. */
   goal: Goal | null = null
   /** Stop, Continue or Clear is on its way to the gateway. */
@@ -469,6 +476,7 @@ applyMixins(ChatThread, [
   ThreadEvents,
   ThreadSending,
   ThreadQueue,
+  ThreadHeldQueue,
   ThreadEdit,
   ThreadGoal,
   ThreadSideWork,
