@@ -49,7 +49,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const navigation = useShellNavigation()
   const preferences = useChatPreferences()
   const composer = useComposerState(gateway.id, contact.id)
-  const showsTools = preferences.showsToolActivity
+  const showsTools = preferences.advancedView
   const agentName = contact.name
   const items = thread.state.items
   const running = thread.state.isRunning

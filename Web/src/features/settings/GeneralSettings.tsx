@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Settings/SettingsView.swift's `GeneralSettings` and its General page: appearance,
- * how chats show and send, the Bots you've hidden, a Bot's browser, and the web's own: installing
+ * Port of UsualUI/Settings/SettingsView.swift's `GeneralSettings` and its General page: the view,
+ * appearance, how chats show and send, the Bots you've hidden, a Bot's browser, and the web's own: installing
  * Usual Bot as an app. Kept per browser.
  *
  * Not on the web: Zoom (the browser's own zoom does it, ⌘+ and ⌘−), iPhone's chat text size (the
@@ -15,6 +15,7 @@ import { isAppleKeyboard } from '@/features/shell/keyboard'
 import { useIsPhone } from '@/features/shell/navigation'
 import { installPrompt } from '@/features/notifications/pwa'
 import { AboutSection } from '@/features/settings/About'
+import { ViewChoice } from '@/features/settings/ViewChoice'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { SettingsActions, SettingsNote, SettingsPicker, SettingsSection, SettingsToggle } from '@/features/settings/parts'
 import { useModel } from '@/model/observable'
@@ -26,6 +27,9 @@ export function GeneralSettings() {
   const gateway = useActiveGateway()
   return (
     <div className="flex flex-col gap-6">
+      <SettingsSection title="View">
+        <ViewChoice />
+      </SettingsSection>
       <AppearanceSection />
       <ChatSection showsSendKey={!isPhone} />
       {gateway && <HiddenBotsSettings />}
@@ -64,9 +68,8 @@ function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
   return (
     <SettingsSection
       title="Chat"
-      footer={`With tools hidden, chats show only messages, Bots talking to each other and routine results. With routine results not in full, each one is a line you click to read.${showsSendKey ? ' Shift-Return always adds a new line.' : ''}`}
+      footer={`With routine results not in full, each one is a line you click to read.${showsSendKey ? ' Shift-Return always adds a new line.' : ''}`}
     >
-      <SettingsToggle label="Show what Bots do with tools" checked={preferences.showsToolActivity} onChange={(on) => preferences.set('showsToolActivity', on)} />
       <SettingsToggle label="Show routine results in full" checked={preferences.showsRoutineResults} onChange={(on) => preferences.set('showsRoutineResults', on)} />
       {showsSendKey && (
         <SettingsPicker

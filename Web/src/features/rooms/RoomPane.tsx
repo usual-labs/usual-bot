@@ -85,7 +85,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
   const route = useShellRoute()
   const navigation = useShellNavigation()
   const preferences = useChatPreferences()
-  const showsTools = preferences.showsToolActivity
+  const showsTools = preferences.advancedView
   const items = room.state.items
   const agents = useMemo(() => gateway.contacts.filter((bot) => bot.kind === 'agent'), [gateway.contacts])
   const members = useMemo(() => contact.memberIds.flatMap((id) => gateway.contact(id) ?? []), [contact.memberIds, gateway])

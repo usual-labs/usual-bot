@@ -244,10 +244,10 @@ export function BotExchangeLine({ exchange, items, agentName, scope, running, re
   const [chosen, setChosen] = useState<boolean | null>(null)
   const open = chosen ?? reveals
   const first = items[exchange.start]
-  const rest = items.slice(exchange.start + 1, exchange.end).filter((item) => preferences.showsToolActivity || !isToolActivity(item))
+  const rest = items.slice(exchange.start + 1, exchange.end).filter((item) => preferences.advancedView || !isToolActivity(item))
   const steps = exchangeSteps(exchange, items)
   let title = exchangeSummary(exchange, false)
-  if (steps > 0 && preferences.showsToolActivity) title += ` · ${steps === 1 ? '1 step' : `${steps} steps`}`
+  if (steps > 0 && preferences.advancedView) title += ` · ${steps === 1 ? '1 step' : `${steps} steps`}`
   const Icon = exchange.isNote ? MessageSquare : MessagesSquare
   return (
     <div className="flex w-full min-w-0 flex-col gap-1">
