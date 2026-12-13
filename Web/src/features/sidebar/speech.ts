@@ -4,6 +4,7 @@
  * What screen readers say for the sidebar. A row's dot, count and moving avatar are each one fact,
  * so they're spoken as words rather than left to whatever the row's parts add up to.
  */
+import { processesPlainSummary } from '@/model/chat/backgroundProcess'
 import type { Activity, Contact } from '@/model/contact'
 import type { SidebarBlock } from '@/model/sidebar/blocks'
 
@@ -30,7 +31,8 @@ export function sectionSpeech(block: SidebarBlock, isFolded: boolean): string {
 }
 
 /** The row's second line: its newest message, or "Working…" while a first reply is on its way. */
-export function previewText(contact: Contact): string {
+export function previewText(contact: Contact, advanced = false): string {
+  if (contact.backgroundWork) return advanced ? contact.backgroundWork : processesPlainSummary
   if (contact.activity === 'working' && !contact.preview) return 'Working…'
   return contact.preview ?? ''
 }

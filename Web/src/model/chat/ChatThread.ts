@@ -19,6 +19,7 @@
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ServerRequest } from '@vendor/hermes/json-rpc-channel'
 import type { Attachment } from '@/model/chat/attachment'
+import type { BackgroundProcess } from '@/model/chat/backgroundProcess'
 import type { BotDelivery } from '@/model/chat/botTalk'
 import { type CachedThread, cachedItemLimit } from '@/model/chat/cachedThread'
 import type { ChatModel, ChatModelProvider, ChatUsage, PromptCache } from '@/model/chat/chatModel'
@@ -132,7 +133,9 @@ export class ChatThread extends Observable {
   /** `compress()` is running. */
   isCompressing = false
   /** Background processes the Bot started from this chat that are still running, as `process.list` last said. */
-  runningProcesses: string[] = []
+  runningProcesses: BackgroundProcess[] = []
+  /** Background processes Stop was asked for and `process.kill` hasn't answered yet, by ID. */
+  stoppingProcesses = new Set<string>()
   /** Goes up each time a turn ends, when an inline widget reads its page again: its Bot may have rewritten it. */
   turnsEnded = 0
   /** When this chat started loading with nothing to show, while it still is (ms). */

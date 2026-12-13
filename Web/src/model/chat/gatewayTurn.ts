@@ -45,7 +45,7 @@ const agentWorkFinished = 'A background helper finished'
 
 /** The line a turn Hermes started itself shows as, in a preview; `null` for a message someone wrote. */
 export function gatewayTurnPreview(text: string): string | null {
-  if (text.startsWith(processPrefix)) return 'Background process finished'
+  if (text.startsWith(processPrefix)) return 'Background command finished'
   if (text.startsWith(delegationPrefix)) return agentWorkFinished
   const routine = routineResult(text)
   if (routine) return fromRoutine(routine.name)

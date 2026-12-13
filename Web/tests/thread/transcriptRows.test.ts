@@ -69,8 +69,10 @@ describe('hidden tool activity', () => {
     expect(ids(transcriptRows(list, 7, 0, exchanges, false))).toEqual([0, 3, 4, 5, -1, -2])
   })
 
-  it('counts a background command’s report as a tool line, and other results as words', () => {
+  it('keeps a background command’s report and other results as words', () => {
     expect(isToolActivity(item(0, { kind: 'result', title: 'Done', detail: 'The weekly report is ready.' }))).toBe(false)
+    const report = '[IMPORTANT: Background process proc_1 completed normally (exit code 0).\nCommand: make test\nOutput:\nok]'
+    expect(isToolActivity(item(1, { kind: 'result', title: 'Background Process Finished', detail: report }))).toBe(false)
   })
 
   it('lets replies join across a hidden tool line, but not across a shown one or a date', () => {

@@ -14,6 +14,7 @@ import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { AvatarBadge, ContactIndicator } from '@/components/avatar/Badges'
 import type { MenuEntry } from '@/components/menu'
 import { ChatContextMenu, MoreButton, ShortcutHint } from '@/features/sidebar/ChatMenu'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { previewText, rowSpeech, stamp } from '@/features/sidebar/speech'
 import type { Contact } from '@/model/contact'
 import { cn } from '@/lib/utils'
@@ -57,7 +58,8 @@ export function ContactRow(props: RowProps) {
   const drag = useDraggable({ id: contact.id, disabled: !draggable })
   const drop = useDroppable({ id: `pin:${contact.id}`, disabled: !pinTarget })
   const phone = layout === 'phone'
-  const preview = previewText(contact)
+  const { advancedView } = useChatPreferences()
+  const preview = previewText(contact, advancedView)
   const when = phone && contact.lastActive !== undefined ? stamp(contact.lastActive) : null
   const press = pressHandlers(onOpen)
 

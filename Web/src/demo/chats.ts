@@ -120,6 +120,25 @@ function showWork(model: GatewayModel, context: DemoContext) {
       choices: ['once', 'session', 'always', 'deny']
     }
   ]
+  // Forge watches the pull request's checks, so the bar above the message box shows a background
+  // command and its output.
+  forge.runningProcesses = [
+    {
+      id: 'demo-checks',
+      command: 'gh pr checks 214 --watch --interval 30',
+      startedAt: ago(4),
+      output: [
+        'Some checks are still pending',
+        '0 failing, 3 successful, 0 skipped, and 2 pending checks',
+        '',
+        '✓  lint            41s',
+        '✓  unit-tests      2m10s',
+        '✓  typecheck       58s',
+        '*  e2e (chromium)  pending',
+        '*  e2e (webkit)    pending'
+      ].join('\n')
+    }
+  ]
 
   const ops = thread('ops')
   const opsHistory = [...dated(opsChat, ago(6 * 60 + 4), ago(6 * 60)), ...dated(diskTurn, ago(3 * 60 + 2), ago(3 * 60)), ...dated(voiceMemoTurn, ago(5), ago(4))]
@@ -278,7 +297,14 @@ function showHome(model: GatewayModel, context: DemoContext) {
   const hermes = model.thread('default')
   showChat(hermes, chats.default)
   hermes.unreadCount = 1
-  hermes.runningProcesses = ['demo-boiler-watch']
+  hermes.runningProcesses = [
+    {
+      id: 'demo-boiler-watch',
+      command: './watch-boiler.sh --until-temp 21',
+      startedAt: context.ago(12),
+      output: '00:41 living room 19.2°\n00:46 living room 19.8°\n00:51 living room 20.3°'
+    }
+  ]
   hermes.update()
   showChat(model.thread('pantry'), chats.pantry)
 }
