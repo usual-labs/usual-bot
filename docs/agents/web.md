@@ -210,12 +210,18 @@ and Notifications sections.
   no one.
 - The installable app and its offline start in a real browser's install flow, and the icon badge
   (`setAppBadge`), which only an installed app shows. Nor its shortcuts and Share Target.
-- What the December 2026 port brought from the apps ran in tests and demo mode only, not yet
-  against a gateway: Hermes 1.0's methods and routes, Back Up and Restore (and an archive over
-  1 MB through the relay), the checkup's actions, Hermes Cloud passes, scanning a setup code, the
-  Grok Bot export prompt against Hermes's importer, answering from a real notification, the phone's
-  swipes on a touch screen, and Sign In Again's links into Hermes's settings. Screen readers only
-  through the browser tests' roles and names. Its replies and message box ran in headless Chromium
-  only, with its stand-in microphone and screen: not Safari or Firefox (copying a picture in Safari),
-  a real phone, AltGr as Push to talk on Windows, or link previews and pull request chips against
-  live pages.
+- What the December 2026 port brought from the apps ran live against a throwaway Hermes 0.23.1
+  gateway, in headless Chromium through the dev server: the Welcome and You're In, the checkup's
+  plugin row, Models and keys, Messaging, the Plugins card, a reply's diagram, link preview and
+  date, Find, pins, Export Chat, the profile with its Allowed page and thinking levels, Back Up
+  hidden and Restore offered by their probes, Routines without an Inbox, Pause and Resume, New
+  Chat… with Earlier Chats, the outbox across a cut socket, a voice note on a gateway without
+  speech-to-text, and the phone layout. Not yet against a gateway: Hermes 1.0's methods and routes,
+  the approval card (that gateway runs commands without asking), Back Up and Restore themselves
+  (and an archive over 1 MB through the relay), the checkup's actions, Hermes Cloud passes, rooms,
+  scanning a setup code, the Grok Bot export prompt against Hermes's importer, answering from a
+  real notification, pull request chips, the phone's swipes on a touch screen, and Sign In Again's
+  links into Hermes's settings. Screen readers only through the browser tests' roles and names. Its
+  replies and message box ran in headless Chromium only, with its stand-in microphone and screen:
+  not Safari or Firefox (copying a picture in Safari), a real phone, or AltGr as Push to talk on
+  Windows.
