@@ -9,7 +9,7 @@ import { type ComponentProps, type ReactNode, useContext, useRef, useState } fro
 import { announce } from '@/components/announce'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { DetectedItemsContext } from '@/features/thread/detectedMarks'
-import { fileName, useMediaSource } from '@/features/thread/mediaSource'
+import { fileName, openMedia, useMediaSource } from '@/features/thread/mediaSource'
 import { calendarFile, copiedPath, type DetectedItem, detectedEvent, dialled, mapsURL } from '@/model/chat/detectedText'
 
 /** The `<data>` a reply's Markdown marks its items with (`rehypeDetected`). */
@@ -92,7 +92,7 @@ export function DetectedWords({ item, children }: { item: DetectedItem; children
                 the path is on the gateway's machine, so a file opens in the viewer beside the
                 chat; a folder has nothing to show there. */}
             {source && isFile(kind.path) && (
-              <DropdownMenuItem onSelect={() => source.openFile({ name: fileName(copiedPath(kind.path)), path: copiedPath(kind.path) })}>
+              <DropdownMenuItem onSelect={() => openMedia(source, { name: fileName(copiedPath(kind.path)), path: copiedPath(kind.path) })}>
                 <FileText aria-hidden="true" /> Open
               </DropdownMenuItem>
             )}

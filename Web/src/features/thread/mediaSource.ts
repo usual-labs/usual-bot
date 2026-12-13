@@ -5,6 +5,7 @@
  * copy until the gateway has them.
  */
 import { createContext, useContext, useEffect, useState } from 'react'
+import { fileKind } from '@/features/files/fileKind'
 import { loadFile, type ViewedFile } from '@/features/files/fileSource'
 import { describeError } from '@/gateway/errors'
 
@@ -19,6 +20,8 @@ export interface MediaSource {
   sentImages?: ReadonlyMap<string, Blob>
   /** Opens a file in the side panel (the whole page on a phone). */
   openFile: (file: ViewedFile) => void
+  /** Opens a picture full size among the chat's others (PictureViewer.tsx); `profile`: whose files its path names. */
+  openPicture?: (path: string, profile: string | null) => void
   /** The gateway's reachable, so a file not fetched yet can be. */
   isOnline: boolean
 }
@@ -27,6 +30,13 @@ export const MediaContext = createContext<MediaSource | null>(null)
 
 export function useMediaSource(): MediaSource | null {
   return useContext(MediaContext)
+}
+
+/** A file a message names, opened: a picture full size among the chat's others, anything else in the file viewer. */
+export function openMedia(source: MediaSource | null, file: { name: string; path: string }) {
+  if (!source) return
+  if (source.openPicture && fileKind(file.path) === 'image') source.openPicture(file.path, source.profile)
+  else source.openFile(file)
 }
 
 /** The file's name, from its path. */

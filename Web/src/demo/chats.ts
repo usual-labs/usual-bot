@@ -13,6 +13,7 @@ import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { atlasChat, dated, diskTurn, forgeChat, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
 import { addDemoSources, richRepliesTurn, tappableTextTurn } from '@/demo/richReplies'
 import { demoDocuments, demoMedia } from '@/demo/media'
+import { picturesTurn } from '@/demo/pictures'
 import { demoProviders } from '@/demo/profileUsage'
 import { type DemoContext, registerDemo } from '@/demo/registry'
 import { clearDemoDisk } from '@/demo/widgets'
@@ -117,7 +118,8 @@ function showWork(model: GatewayModel, context: DemoContext) {
   ]
 
   const forge = thread('forge')
-  showChat(forge, dated(forgeChat, ago(6), ago(2)), undefined, { name: 'forge', end: ago(2 * 1440) })
+  // Yesterday's screenshots, for the picture viewer (pictures.ts).
+  showChat(forge, [...dated(picturesTurn, ago(1440 + 40), ago(1440 + 30)), ...dated(forgeChat, ago(6), ago(2))], undefined, { name: 'forge', end: ago(2 * 1440) })
   forge.approvals = [
     {
       id: 'demo-approval',

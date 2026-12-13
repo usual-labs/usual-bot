@@ -19,7 +19,7 @@ import { detected } from '@/model/chat/detectedText'
 import { cn } from '@/lib/utils'
 import { ActivityLine, Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLines, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
 import { MediaView } from '@/features/thread/Media'
-import { fileName, MediaContext, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
+import { fileName, MediaContext, openMedia, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
 import { MessageBody, PlainText } from '@/features/thread/MessageText'
 import { MessageRow } from '@/features/thread/MessageRow'
 import { LinkPreviewRow } from '@/features/thread/LinkPreviewRow'
@@ -208,7 +208,7 @@ function AttachmentTile({ attachment }: { attachment: AttachmentRef }) {
     <button
       type="button"
       title={`Open ${name}`}
-      onClick={() => source?.openFile({ name, path: attachment.path })}
+      onClick={() => openMedia(source, { name, path: attachment.path })}
       className="flex cursor-pointer items-center gap-2 overflow-hidden rounded-[14px] border border-border bg-pane text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {isImage && phase.kind === 'ready' ? (

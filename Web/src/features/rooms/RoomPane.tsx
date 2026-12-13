@@ -33,6 +33,7 @@ import { ChatContactContext, NoticeLine, WorkingRow } from '@/features/thread/Fo
 import { WidgetContext, type WidgetChat } from '@/features/thread/InlineWidget'
 import { ItemView, type MemberAuthor, UserBubbleContent } from '@/features/thread/ItemView'
 import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
+import { usePictureViewer } from '@/features/pictures/PictureViewer'
 import { type MessageActions, MessageActionsContext } from '@/features/thread/messageActions'
 import { DateLabel, Transcript } from '@/features/thread/Transcript'
 import { isToolActivity, type Row, widgetSuccession } from '@/features/thread/transcriptRows'
@@ -131,8 +132,16 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
   useEffect(() => {
     opener.current = openFile
   }, [openFile])
+  // A member's picture is read from its own profile, as MemberMedia reads it.
+  const pictures = usePictureViewer(items, contact.name, contact.id, (memberId) => {
+    const member = author(memberId)
+    return { name: member?.name ?? memberId, profile: member?.contact ? profileOf(member.contact) : null }
+  })
   // Files a room's replies name are on the gateway, not in one Bot's chat.
-  const media = useMemo<MediaSource>(() => ({ gatewayId: gateway.id, profile: null, sessionId: null, isDemo: gateway.isDemo, openFile: (file) => opener.current(file), isOnline }), [gateway.id, gateway.isDemo, isOnline])
+  const media = useMemo<MediaSource>(
+    () => ({ gatewayId: gateway.id, profile: null, sessionId: null, isDemo: gateway.isDemo, openFile: (file) => opener.current(file), openPicture: pictures.open, isOnline }),
+    [gateway.id, gateway.isDemo, pictures.open, isOnline]
+  )
   // A room's widgets can't send: there's no one Bot's chat for a message to go to.
   const widgets = useMemo<WidgetChat>(() => ({ send: null, turnsEnded: 0, succession: widgetSuccession(items) }), [items])
 
@@ -253,6 +262,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
             header={header}
             label={`Conversation in ${contact.name}`}
           />
+          {pictures.viewer}
         </WidgetContext.Provider>
       </MediaContext.Provider>
     </MessageActionsContext.Provider>

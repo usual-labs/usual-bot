@@ -29,6 +29,7 @@ import { ChatContactContext, NoticeLine, ProgressLines, WorkingRow } from '@/fea
 import { WidgetContext, type WidgetChat } from '@/features/thread/InlineWidget'
 import { BotExchangeLine, ItemView } from '@/features/thread/ItemView'
 import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
+import { usePictureViewer } from '@/features/pictures/PictureViewer'
 import { type MessageActions, MessageActionsContext } from '@/features/thread/messageActions'
 import { BotDirectoryContext, type BotDirectory } from '@/features/thread/ReportLines'
 import { DateLabel, Transcript } from '@/features/thread/Transcript'
@@ -119,7 +120,8 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const newLine = newLineValue === null ? null : Number(newLineValue)
 
   const actions = useChatActions(gateway, contact, thread)
-  const media = useMediaContext(gateway, contact, thread, openFile)
+  const pictures = usePictureViewer(items, agentName, contact.id)
+  const media = useMediaContext(gateway, contact, thread, openFile, pictures.open)
   const turnsEnded = thread.turnsEnded
   const widgets = useMemo<WidgetChat>(() => ({ send: (prompt) => thread.sendFromWidget(prompt), turnsEnded, succession: widgetSuccession(items) }), [thread, turnsEnded, items])
   const directory = useMemo<BotDirectory>(() => ({ contacts: gateway.contacts.filter((bot) => bot.kind === 'agent'), open: (id) => navigation.openContact(id) }), [gateway.contacts, navigation])
@@ -252,6 +254,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                   header={header}
                   label={`Conversation with ${agentName}`}
                 />
+                {pictures.viewer}
               </WaitingAsksContext.Provider>
             </BotDirectoryContext.Provider>
           </ChatContactContext.Provider>
@@ -299,7 +302,7 @@ function useChatActions(gateway: GatewayModel, contact: Contact, thread: ChatThr
 }
 
 /** Where a chat's media comes from: the Bot's files on the gateway, or images you sent from this browser. */
-function useMediaContext(gateway: GatewayModel, contact: Contact, thread: ChatThread, openFile: (file: ViewedFile) => void): MediaSource {
+function useMediaContext(gateway: GatewayModel, contact: Contact, thread: ChatThread, openFile: (file: ViewedFile) => void, openPicture: MediaSource['openPicture']): MediaSource {
   const opener = useRef(openFile)
   useEffect(() => {
     opener.current = openFile
@@ -308,7 +311,7 @@ function useMediaContext(gateway: GatewayModel, contact: Contact, thread: ChatTh
   const sessionId = thread.sessionId ?? contact.chatId ?? null
   const isOnline = gateway.linkState.isOnline
   return useMemo<MediaSource>(
-    () => ({ gatewayId: gateway.id, profile, sessionId, isDemo: gateway.isDemo, sentImages: thread.sentImages, openFile: (file) => opener.current(file), isOnline }),
-    [gateway.id, gateway.isDemo, profile, sessionId, thread.sentImages, isOnline]
+    () => ({ gatewayId: gateway.id, profile, sessionId, isDemo: gateway.isDemo, sentImages: thread.sentImages, openFile: (file) => opener.current(file), openPicture, isOnline }),
+    [gateway.id, gateway.isDemo, profile, sessionId, thread.sentImages, openPicture, isOnline]
   )
 }
