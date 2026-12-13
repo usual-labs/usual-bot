@@ -88,6 +88,7 @@ export class ThreadEvents {
       return
     }
     this.state.apply(event)
+    this.noteBranchEvent(type)
     if (type === 'message.complete' && wasRunning && !this.isVisible && !forABot) {
       const reply = this.state.items
         .slice(Math.min(itemsBefore, this.state.items.length))

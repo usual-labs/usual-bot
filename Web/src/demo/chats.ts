@@ -140,6 +140,19 @@ function showWork(model: GatewayModel, context: DemoContext) {
     }
   ]
 
+  // Forge builds the docs-search index on one branch while a helper writes the fallback's test in a
+  // worktree of its own, so the Advanced view shows "2 branches" above the message box.
+  const docsRepo = '/home/hermes/code/docs-site'
+  forge.branches = [
+    { path: docsRepo, branch: 'feat/search-index', repo: docsRepo, workers: [{}] },
+    {
+      path: docsRepo + '/.worktrees/search-fallback',
+      branch: 'test/search-fallback',
+      repo: docsRepo,
+      workers: [{ subagentId: 'demo-fallback', goal: 'Write a test for the search fallback' }]
+    }
+  ]
+
   const ops = thread('ops')
   const opsHistory = [...dated(opsChat, ago(6 * 60 + 4), ago(6 * 60)), ...dated(diskTurn, ago(3 * 60 + 2), ago(3 * 60)), ...dated(voiceMemoTurn, ago(5), ago(4))]
   const opsNow = (state: ThreadState) => {

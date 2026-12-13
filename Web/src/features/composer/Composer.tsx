@@ -23,6 +23,7 @@ import { RoomComposer } from '@/features/composer/RoomComposer'
 import { StopFailedBar } from '@/features/composer/StopFailedBar'
 import { pageSelection, selectionQuote } from '@/features/composer/selectionReply'
 import '@/features/composer/ChatModelSection'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShell } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
 import { PlanLimitNotice, usePlanLimitShown } from '@/features/usage/PlanLimits'
@@ -89,6 +90,8 @@ export function composerPlaceholder(thread: ChatThread, agentName: string): stri
 
 function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; thread: ChatThread; draft: DraftEntry; contact: Contact }) {
   const shell = useShell()
+  // Which bars show can follow the view (branches are the Advanced view's).
+  useChatPreferences()
   const composer = useComposerState(gateway.id, contact.id)
   const agentName = contact.name
   const edited = composer.editing === null ? null : (thread.state.items.find((item) => item.id === composer.editing) ?? null)

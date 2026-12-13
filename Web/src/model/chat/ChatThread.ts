@@ -31,6 +31,7 @@ import { findReturnPoint, type NewLine, NewLineKeeper, type ReadableItem, type R
 import { emptySummary, sameSummary, type SidebarSummary } from '@/model/chat/sidebarSummary'
 import type { SlashCommand } from '@/model/chat/slashCommand'
 import { summarizeState } from '@/model/chat/summary'
+import { type ChatBranch, ThreadBranches } from '@/model/chat/threadBranches'
 import { ThreadCommands } from '@/model/chat/threadCommands'
 import { ThreadConnections } from '@/model/chat/threadConnections'
 import { ThreadDemo } from '@/model/chat/threadDemo'
@@ -53,7 +54,19 @@ export { type DemoThreadState, StreamSignal, type ThreadContext, type ThreadPhas
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ChatThread
-  extends ThreadOpening, ThreadEvents, ThreadSending, ThreadQueue, ThreadHeldQueue, ThreadEdit, ThreadGoal, ThreadSideWork, ThreadCommands, ThreadPrompts, ThreadConnections, ThreadDemo {}
+  extends ThreadOpening,
+    ThreadEvents,
+    ThreadSending,
+    ThreadQueue,
+    ThreadHeldQueue,
+    ThreadEdit,
+    ThreadGoal,
+    ThreadSideWork,
+    ThreadBranches,
+    ThreadCommands,
+    ThreadPrompts,
+    ThreadConnections,
+    ThreadDemo {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ChatThread extends Observable {
@@ -143,6 +156,8 @@ export class ChatThread extends Observable {
   runningProcesses: BackgroundProcess[] = []
   /** Background processes Stop was asked for and `process.kill` hasn't answered yet, by ID. */
   stoppingProcesses = new Set<string>()
+  /** The git checkouts this chat and its helpers work in (Hermes 1.0's `session.worktrees`). */
+  branches: ChatBranch[] = []
   /** Goes up each time a turn ends, when an inline widget reads its page again: its Bot may have rewritten it. */
   turnsEnded = 0
   /** When this chat started loading with nothing to show, while it still is (ms). */
@@ -157,6 +172,9 @@ export class ChatThread extends Observable {
   // What the mixins keep. Not for views.
   /** @internal */ processTimer: ReturnType<typeof setTimeout> | null = null
   /** @internal */ processGeneration = 0
+  /** @internal */ branchTimer: ReturnType<typeof setTimeout> | null = null
+  /** @internal */ branchGeneration = 0
+  /** @internal The gateway refused `session.worktrees` since this chat last attached. */ branchesUnsupported = false
   /** @internal */ announcedRequests = new Set<string>()
   /** @internal Background tasks' answers, kept apart: the gateway's copy of the chat lacks them. Newest last. */ backgroundResults: BackgroundResult[] = []
   /** @internal The newest event seen from the live session, and the numbering it belongs to. */ lastSeq = 0
@@ -480,6 +498,7 @@ applyMixins(ChatThread, [
   ThreadEdit,
   ThreadGoal,
   ThreadSideWork,
+  ThreadBranches,
   ThreadCommands,
   ThreadPrompts,
   ThreadConnections,

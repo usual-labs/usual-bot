@@ -137,6 +137,7 @@ export class ThreadOpening {
     this.forcesFullOpen = false
     this.recoverMissed(true, true)
     this.checkProcesses()
+    this.checkBranchesOnAttach()
     this.update()
     return true
   }
@@ -210,6 +211,7 @@ export class ThreadOpening {
     }
     this.recoverMissed(rejoined)
     this.checkProcesses()
+    this.checkBranchesOnAttach()
     this.update()
   }
 
@@ -247,6 +249,9 @@ export class ThreadOpening {
     this.processGeneration++
     if (this.processTimer) clearTimeout(this.processTimer)
     this.processTimer = null
+    this.branchGeneration++
+    if (this.branchTimer) clearTimeout(this.branchTimer)
+    this.branchTimer = null
     this.sessionId = null
     this.vaultPrompts = []
     this.approvals = []

@@ -24,6 +24,7 @@ import { useGateway, useThread } from '@/model/react'
 import { Conversation } from '@/features/thread/Conversation'
 import '@/features/thread/SideCards'
 import '@/features/composer/ProcessesBar'
+import '@/features/composer/BranchesBar'
 import '@/features/thread/thread.css'
 
 /** The file beside a chat until you drag it, and how far it goes. */
