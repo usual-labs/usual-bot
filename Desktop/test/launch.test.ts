@@ -5,8 +5,9 @@ import { notificationFrom } from '../src/notificationData.js'
 
 describe('launchFrom', () => {
   it('reads the demo, hidden and data switches', () => {
-    assert.deepEqual(launchFrom({}), { demo: false, hidden: false, dataDir: null })
-    assert.deepEqual(launchFrom({ USUALBOT_DEMO: '1', USUALBOT_DESKTOP_HIDDEN: '1', USUALBOT_DESKTOP_DATA: ' /tmp/x ' }), { demo: true, hidden: true, dataDir: '/tmp/x' })
+    assert.deepEqual(launchFrom({}), { demo: false, hidden: false, painting: false, dataDir: null })
+    assert.deepEqual(launchFrom({ USUALBOT_DEMO: '1', USUALBOT_DESKTOP_HIDDEN: '1', USUALBOT_DESKTOP_DATA: ' /tmp/x ' }), { demo: true, hidden: true, painting: false, dataDir: '/tmp/x' })
+    assert.deepEqual(launchFrom({ USUALBOT_DESKTOP_HIDDEN: 'painting' }), { demo: false, hidden: true, painting: true, dataDir: null })
     assert.equal(launchFrom({ USUALBOT_DEMO: 'true' }).demo, false)
   })
 })
