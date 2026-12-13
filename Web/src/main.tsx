@@ -14,6 +14,10 @@ applyAppearance()
 // Usual Bot Desktop gets no Web Push and its server is always there, so it needs no service worker.
 if (isDesktop) document.documentElement.classList.add('desktop-app')
 else registerServiceWorker()
+// A browser stops a hidden tab's loops itself; a hidden Electron window still ticks them (styles.css).
+const markHidden = () => document.documentElement.classList.toggle('page-hidden', document.visibilityState === 'hidden')
+markHidden()
+document.addEventListener('visibilitychange', markHidden)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

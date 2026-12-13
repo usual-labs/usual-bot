@@ -136,3 +136,16 @@ describe('Usual Bot Desktop’s keys', () => {
     expect(shortcuts).toBe(webShortcuts)
   })
 })
+
+describe('⌥ in a combo', () => {
+  it('reads the key from its place, as ⌥ types another character or a dead key', () => {
+    const newChat = desktopShortcuts.newChat.mac[0]
+    // ⌥⌘N on a US Mac keyboard: a dead key, or ˜ once composed.
+    expect(matches(newChat, key('Dead', 'KeyN', { altKey: true, metaKey: true }))).toBe(true)
+    expect(matches(newChat, key('˜', 'KeyN', { altKey: true, metaKey: true }))).toBe(true)
+    // A layout where ⌥ still gives a plain-looking letter from another key.
+    expect(matches(newChat, key('n', 'KeyB', { altKey: true, metaKey: true }))).toBe(false)
+    expect(matches(desktopShortcuts.openInNewWindow.mac[0], key('ø', 'KeyO', { altKey: true, metaKey: true }))).toBe(true)
+    expect(matches(webShortcuts.findInChat.mac[0], key('ƒ', 'KeyF', { altKey: true, metaKey: true }))).toBe(true)
+  })
+})

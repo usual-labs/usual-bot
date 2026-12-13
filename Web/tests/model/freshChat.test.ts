@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { chatKeeps } from '@/model/chat/chatKeeps'
-import { freshChatWords, isRetired, newChatUnavailable, readEarlierChat, startNewChat } from '@/model/chat/freshChat'
+import { freshChatWords, isRetired, newChatRequest, newChatUnavailable, readEarlierChat, startNewChat } from '@/model/chat/freshChat'
 import { ThreadState } from '@/model/chat/threadState'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { OfflineCache } from '@/model/offline/OfflineCache'
@@ -106,6 +106,16 @@ describe('New Chat', () => {
       }
     })
     await expect(startNewChat(gone.model, gone.contact, gone.thread)).rejects.toThrow(freshChatWords.chatGone)
+  })
+
+  it('asks for the chat on screen, says why it can’t start, and does nothing without a Bot Chat', async () => {
+    const { model, contact, thread } = await setUp()
+    expect(newChatRequest(model, 'scout')).toEqual({ contact, thread })
+    // As Scout's demo chat has: messages waiting to go. File ▸ New Chat… says so instead of nothing.
+    thread.queue = [{ id: 'm', text: 'Next', isHeld: false }]
+    expect(newChatRequest(model, 'scout')).toEqual({ reason: 'Messages are waiting to go. Send or remove them first.' })
+    expect(newChatRequest(model, null)).toBeNull()
+    expect(newChatRequest(model, 'default-not-opened')).toBeNull()
   })
 
   it('says why it can’t start now', async () => {

@@ -192,8 +192,14 @@ const codeKeys: Record<string, string> = {
  * The key pressed, lowercase. The character the layout gives, while it's a plain one; ⌥ on a Mac
  * and AltGr elsewhere turn letters into others (⌥K is ˚), so then the key's place says it.
  */
-export function keyOf(event: Pick<KeyLike, 'key' | 'code'>): string {
+export function keyOf(event: Pick<KeyLike, 'key' | 'code'> & { altKey?: boolean }): string {
   const key = event.key
+  // With ⌥ held a Mac types another character or a dead key (⌥N is ˜, ⌥1 is ¡), which can still
+  // look plain on some layouts: a letter or digit is read from its place instead.
+  if (event.altKey) {
+    const placed = /^Key([A-Z])$/.exec(event.code)?.[1] ?? /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1]
+    if (placed) return placed.toLowerCase()
+  }
   if (key === ' ') return 'space'
   if (key.length === 1 && /[a-z0-9,./`]/i.test(key)) return key.toLowerCase()
   const named = codeKeys[key]

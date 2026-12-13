@@ -36,6 +36,14 @@ export interface ShownDesktopNotification {
 /** What the menu bar asks the page to do: a shortcut ID from `keyboard.ts`. */
 export type DesktopCommand = string
 
+/** What the traffic lights cover of the page's top left, in the page's pixels at its zoom. */
+export interface DesktopTitleBar {
+  /** Keep the sidebar's buttons right of this. */
+  left: number
+  /** Keep content that starts at the very top (the phone's layout) below this. */
+  top: number
+}
+
 /** `window.usualBotDesktop`, from Desktop/src/preload.ts. */
 export interface DesktopBridge {
   readonly version: 1
@@ -50,4 +58,6 @@ export interface DesktopBridge {
   closeNotification(tag: string): void
   /** A notification was clicked: its `data`. */
   onNotificationClick(handler: (data: Record<string, unknown>) => void): () => void
+  /** The traffic lights' room, after each load and zoom change. */
+  onTitleBar(handler: (room: DesktopTitleBar) => void): () => void
 }

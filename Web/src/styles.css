@@ -278,9 +278,16 @@
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
-/* The phone's layout, at a high zoom, starts below the traffic lights. */
+/* The phone's layout, at a high zoom, starts below the traffic lights, which move with the zoom. */
 @media (max-width: 699.98px) {
   .desktop-app #root {
-    padding-top: 28px;
+    padding-top: var(--desktop-lights-top, 38px);
   }
+}
+
+/* Nothing loops while nobody can see it: the working pulses and spinners wait, and pick up on return. */
+.page-hidden *,
+.page-hidden *::before,
+.page-hidden *::after {
+  animation-play-state: paused !important;
 }

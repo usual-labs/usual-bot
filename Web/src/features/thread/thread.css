@@ -48,16 +48,6 @@
   background: linear-gradient(to top, var(--pane), transparent);
 }
 
-/* A Bot's working dot: still, as the words beside it say what's happening (WorkingPulse). */
-@keyframes thread-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-.working-pulse {
-  animation: thread-pulse 1.4s ease-in-out infinite;
-}
-
 /* Markdown in a message (MessageText.swift): 15 px with 1.5 line height from `.message-text`. */
 .message-markdown {
   overflow-wrap: anywhere;

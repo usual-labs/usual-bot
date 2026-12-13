@@ -11,6 +11,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildAll, desktopDir } from './build.mjs'
+import { cpuOver } from './cpu.mjs'
 
 const deadline = (ms) => Date.now() + ms
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -162,6 +163,10 @@ try {
     })()`
   )
   check('the demo’s Bots are listed', bots.length > 1, `${bots.length} rows, e.g. ${bots.slice(0, 3).map((row) => row.split(',')[0]).join(', ')}`)
+  // At 100% the lights cover 90 by 38 of the page (src/titleBar.ts): the list's buttons keep clear.
+  const lights = await page.evaluate(`JSON.stringify({ top: getComputedStyle(document.documentElement).getPropertyValue('--desktop-lights-top'), sidebar: document.querySelector('aside[aria-label="Chats"]')?.getBoundingClientRect().width })`)
+  const { top, sidebar } = JSON.parse(lights)
+  check('the app tells the page where the traffic lights are', top === '38px' && sidebar >= 238, `top ${top}, sidebar ${sidebar} px`)
 
   await page.evaluate(`(() => {
     const list = document.querySelector('nav[aria-label="Chat list"]')
@@ -193,6 +198,20 @@ try {
   check('…and a wrong secret', wrongSecret === 403, `HTTP ${wrongSecret}`)
   const upgrade = await upgradeWithoutSecret(origin)
   check('…and a socket without it', upgrade === 403, `HTTP ${upgrade}`)
+
+  // What it costs while nobody looks: the window is hidden, as after ⌘W or behind other windows.
+  const visibility = await page.evaluate('document.visibilityState')
+  check('the hidden window counts as hidden', visibility === 'hidden', visibility)
+  const animating = await page.evaluate(`JSON.stringify(document.getAnimations().filter((a) => a.playState === 'running').map((a) => {
+    const target = a.effect?.target
+    const named = target?.closest?.('[aria-label],[title]')
+    return (a.animationName ?? a.constructor.name) + ' on ' + (named?.getAttribute('aria-label') ?? named?.getAttribute('title') ?? String(target?.getAttribute?.('class') ?? '?'))
+  }))`)
+  console.log(`     running animations: ${animating}`)
+  await sleep(3000)
+  const idle = await cpuOver(pid, 15000)
+  const parts = idle.each.filter((row) => row.percent >= 0.05).map((row) => `${row.name} ${row.percent.toFixed(1)}%`).join(', ')
+  check('idle and hidden, it costs next to nothing', idle.total < 1, `${idle.total.toFixed(1)}% of a core over 15 s${parts ? `: ${parts}` : ''}`)
 
   page.close()
 } catch (error) {

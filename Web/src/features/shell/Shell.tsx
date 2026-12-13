@@ -15,7 +15,7 @@ import { ChatArea, NoChat, panelSpecOf } from '@/features/shell/ChatArea'
 import { numberKeyLabel } from '@/features/shell/keyboard'
 import { openChatWindow } from '@/features/shell/chatLinks'
 import { askNewChat } from '@/features/thread/NewChat'
-import { newChatUnavailable, offersNewChat } from '@/model/chat/freshChat'
+import { newChatRequest } from '@/model/chat/freshChat'
 import { useIsPhone, useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { ShellOverlays } from '@/features/shell/Overlays'
 import { useRouteSync } from '@/features/shell/routeSync'
@@ -122,10 +122,11 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   useShortcut('routines', () => navigation.openRoutines())
   // File ▸ New Chat and Open in New Window: keys in Usual Bot Desktop only (keyboard.ts).
   useShortcut('newChat', () => {
-    const contact = openChat ? gateway.contact(openChat) : undefined
-    const thread = contact?.kind === 'agent' ? gateway.existingThread(contact.id) : null
-    if (!contact || !thread || !offersNewChat(contact, thread) || newChatUnavailable(gateway, thread, contact.name) !== null) return false
-    askNewChat(shell, gateway, contact, thread)
+    const request = newChatRequest(gateway, openChat)
+    if (!request) return false
+    // The menu item can't dim with the chat, so a press that can't start says why.
+    if ('reason' in request) toast('Can’t start a new chat yet', { description: request.reason })
+    else askNewChat(shell, gateway, request.contact, request.thread)
   })
   useShortcut('openInNewWindow', () => (openChat && !isPhone ? openChatWindow(gateway.id, openChat) : false))
   useShortcut('previousChat', () => step(-1))
