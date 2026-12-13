@@ -9,6 +9,7 @@ import { ChevronLeft } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { askHermes } from '@/features/askHermes/askHermes'
+import { BringOverSection } from '@/features/bringOver/BringOverHost'
 import { MessagingAppsEntry, MessagingAppsSections } from '@/features/setup/MessagingApps'
 import { ModelSections, ModelSettingsEntry } from '@/features/setup/ModelSettings'
 import { SettingsSection } from '@/features/settings/parts'
@@ -53,6 +54,7 @@ export function GatewaySetupSections({ gateway, open }: { gateway: GatewayModel;
           Ask Hermes…
         </button>
       </SettingsSection>
+      <BringOverSection />
     </>
   )
 }
