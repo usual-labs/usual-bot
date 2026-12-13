@@ -87,8 +87,9 @@ struct NewBotSheet: View {
                     .lineLimit(1...4)
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    // Not once it's made: the name is then the new Bot's own, so it's taken.
-                    if made == nil, let nameProblem, !name.isEmpty {
+                    // Not once Create is pressed: the Bot being made is listed then, so its own
+                    // name reads as taken.
+                    if !isCreating, made == nil, let nameProblem, !name.isEmpty {
                         Text(nameProblem).foregroundStyle(Theme.danger)
                     }
                     Text("It starts with Hermes's own model, skills and tools. Change them in the Hermes app.")

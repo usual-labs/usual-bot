@@ -109,7 +109,8 @@ export function FirstBotView({ gateway, created }: { gateway: GatewayModel; crea
   const [made, setMade] = useState<{ bot: NewBot; note: string } | null>(null)
   const ids = { name: useId(), role: useId(), nameNote: useId() }
   const typed = botName(name)
-  const nameProblem = botNameProblem(typed, gateway.takenBotNames)
+  // Once Create is pressed the Bot being made is listed, so its own name would read as taken.
+  const nameProblem = !isCreating && !made ? botNameProblem(typed, gateway.takenBotNames) : null
   const unavailable = gateway.botEditingUnavailable
   const canCreate = starter !== null && !isCreating && !made && nameProblem === null && unavailable === null && name.trim().length <= longestBotName
   const locked = isCreating || made !== null

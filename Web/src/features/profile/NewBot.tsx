@@ -54,7 +54,8 @@ export function NewBotForm({
   const ids = { title: useId(), name: useId(), about: useId(), nameNote: useId() }
   const typed = botName(name)
   const unavailable = gateway ? gateway.botEditingUnavailable : 'You’re not connected to a gateway.'
-  const nameProblem = gateway ? botNameProblem(typed, gateway.takenBotNames) : null
+  // Once Create is pressed the Bot being made is listed, so its own name would read as taken.
+  const nameProblem = gateway && !creating && !made ? botNameProblem(typed, gateway.takenBotNames) : null
   const canCreate = !creating && !made && nameProblem === null && unavailable === null && name.trim().length <= longestBotName && gateway !== null
   const use = async (file: Blob) => {
     const square = await preparePicture(file)
@@ -150,7 +151,7 @@ export function NewBotForm({
           <p>It starts with Hermes’s own model, skills and tools. Change them in the Hermes app.</p>
         </div>
       </fieldset>
-      {gateway && !made && <RestoreEntry gateway={gateway} pick={restoring} problem={setProblem} />}
+      {gateway && !made && <RestoreEntry gateway={gateway} pick={restoring} problem={setProblem} disabled={creating} />}
       {made && <p className="text-[13.5px] whitespace-pre-wrap text-ink">{made.note}</p>}
       {problem && (
         <p className="text-[13px] text-danger" role="alert">

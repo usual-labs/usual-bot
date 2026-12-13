@@ -15,7 +15,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { newBotNote } from '@/features/profile/NewBot'
 
 /** New Bot's way to Restore, where the gateway can. `pick` gets the chosen file, `problem` what's wrong with it. */
-export function RestoreEntry({ gateway, pick, problem }: { gateway: GatewayModel; pick: (file: File) => void; problem: (words: string | null) => void }) {
+export function RestoreEntry({ gateway, pick, problem, disabled = false }: { gateway: GatewayModel; pick: (file: File) => void; problem: (words: string | null) => void; disabled?: boolean }) {
   const backups = useModel(botBackups(gateway))
   const online = gateway.linkState.kind === 'online'
   useEffect(() => {
@@ -37,7 +37,7 @@ export function RestoreEntry({ gateway, pick, problem }: { gateway: GatewayModel
   }
   return (
     <div className="flex flex-col items-start gap-1">
-      <Button type="button" variant="outline" size="sm" onClick={choose}>
+      <Button type="button" variant="outline" size="sm" onClick={choose} disabled={disabled}>
         Restore from a Backup…
       </Button>
       <p className="text-[12px] text-secondary-ink">Makes a new Bot from a file saved with Back Up.</p>
@@ -69,7 +69,8 @@ export function RestoreBotForm({
   const [made, setMade] = useState<{ bot: NewBot; note: string } | null>(null)
   const ids = { title: useId(), name: useId(), nameNote: useId() }
   const unavailable = gateway.botEditingUnavailable
-  const nameProblem = restoreNameProblem(name, gateway.takenBotNames)
+  // Once Restore is pressed the Bot being made is listed, so its own name would read as taken.
+  const nameProblem = !restoring && !made ? restoreNameProblem(name, gateway.takenBotNames) : null
   const canRestore = !restoring && !made && nameProblem === null && unavailable === null && name.trim().length <= longestBotName
   const restore = async () => {
     if (!canRestore) return
@@ -110,13 +111,12 @@ export function RestoreBotForm({
           placeholder="Bot name"
           autoFocus
           maxLength={longestBotName + 20}
-          aria-invalid={!made && name !== '' && nameProblem !== null}
+          aria-invalid={name !== '' && nameProblem !== null}
           aria-describedby={ids.nameNote}
           onChange={(event) => setName(event.target.value)}
         />
         <div id={ids.nameNote} className="flex flex-col gap-1.5 text-[12px] text-secondary-ink">
-          {/* Not once it's made: the name is then the new Bot's own, so it's taken. */}
-          {!made && name !== '' && nameProblem && <p className="text-danger">{nameProblem}</p>}
+          {name !== '' && nameProblem && <p className="text-danger">{nameProblem}</p>}
           <p className="break-words">“{backup.name}” becomes a new Bot. No Bot that’s here changes.</p>
         </div>
       </fieldset>
