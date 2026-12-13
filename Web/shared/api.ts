@@ -22,6 +22,8 @@ export interface GatewaySummary {
   signedIn: boolean
   provider?: string
   userId?: string
+  /** For a Hermes Cloud machine: the gateway whose Nous sign-in hands out its passes. */
+  cloudHome?: string
 }
 
 export interface UpdateInfo {
@@ -44,6 +46,15 @@ export interface SignInProvider {
   /** True for a username/password form; otherwise the browser has to visit the gateway. */
   password: boolean
   label?: string
+}
+
+/** A Hermes Cloud machine to add, as the home gateway's `/api/cloud/machines` lists it. */
+export interface AddCloudMachineRequest {
+  machine: string
+  account: string
+  name: string
+  /** Its Webapp (`dashboardUrl`). */
+  address: string
 }
 
 export interface AddGatewayRequest {

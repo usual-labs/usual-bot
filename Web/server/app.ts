@@ -13,6 +13,7 @@ import {
 } from '../shared/api.js'
 import { widgetFrameHTML, widgetFramePath, widgetFramePolicy } from '../shared/widgetFrame.js'
 import { normalizeAddress } from './address.js'
+import { type AddCloudMachine, addCloudMachine, newGatewayName } from './cloud.js'
 import { config } from './config.js'
 import { GatewayError, GatewaySession } from './gateway.js'
 import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
@@ -44,7 +45,7 @@ export function createApp(store: StateStore) {
   const sessions = new Map<string, GatewaySession>()
   const session = (id: string) => {
     let found = sessions.get(id)
-    if (!found) sessions.set(id, (found = new GatewaySession(store, id)))
+    if (!found) sessions.set(id, (found = new GatewaySession(store, id, session)))
     return found
   }
 
@@ -81,7 +82,8 @@ export function createApp(store: StateStore) {
     address: gateway.address,
     signedIn: Boolean(gateway.tokens),
     provider: gateway.tokens?.provider,
-    userId: gateway.tokens?.userId
+    userId: gateway.tokens?.userId,
+    cloudHome: gateway.cloud?.home
   })
 
   // The document an inline widget runs in, sandboxed by the page (shared/widgetFrame.ts).
@@ -117,7 +119,7 @@ export function createApp(store: StateStore) {
       const existing = state.gateways.find((gateway) => gateway.address === address)
       if (existing) return existing
       if (state.gateways.length >= MAX_GATEWAYS) return null
-      const gateway: SavedGateway = { id: randomUUID(), name: body.name?.trim() || new URL(address).hostname, address }
+      const gateway: SavedGateway = { id: randomUUID(), name: body.name?.trim() || newGatewayName(state.gateways), address }
       state.gateways.push(gateway)
       return gateway
     })
@@ -143,6 +145,18 @@ export function createApp(store: StateStore) {
     })
     sessions.delete(id)
     return c.body(null, 204)
+  })
+
+  // A Hermes Cloud machine the gateway `:id` lists, added signed in with a pass from it (server/cloud.ts).
+  app.post('/api/gateways/:id/cloud-machines', async (c) => {
+    const body = await c.req.json<Partial<AddCloudMachine>>().catch(() => null)
+    if (!body || typeof body.machine !== 'string' || typeof body.account !== 'string' || typeof body.address !== 'string') {
+      return c.json({ error: 'bad_machine', message: 'That machine can’t be added. Reload the list and try again.' }, 400)
+    }
+    const home = session(c.req.param('id'))
+    await home.saved()
+    const added = await addCloudMachine(store, home, { machine: body.machine, account: body.account, address: body.address, name: typeof body.name === 'string' ? body.name : '' })
+    return c.json(summary(added))
   })
 
   app.get('/api/gateways/:id/providers', async (c) => c.json(await session(c.req.param('id')).providers()))

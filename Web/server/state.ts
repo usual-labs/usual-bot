@@ -12,12 +12,22 @@ export interface Tokens {
   userId: string
 }
 
+/** A Hermes Cloud machine's link to the gateway that hands out its passes (HermesKit CloudLink). */
+export interface CloudLink {
+  /** The gateway whose Nous sign-in lists the machine and mints its passes. */
+  home: string
+  machine: string
+  account: string
+}
+
 export interface SavedGateway {
   id: string
   name: string
   address: string
   tokens?: Tokens
   shared?: SharedSettings
+  /** Set for a Hermes Cloud machine, whose sign-in is a pass from `home` (`server/cloud.ts`). */
+  cloud?: CloudLink
 }
 
 export interface State {
