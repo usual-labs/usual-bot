@@ -51,6 +51,8 @@ export function AttachButton({
   const photos = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
   const scan = useRef<HTMLInputElement>(null)
+  // What's on screen gives the box the keyboard once the picture is in; the closing menu mustn't hand it back to +.
+  const leavesFocus = useRef(false)
   const take = async (input: HTMLInputElement | null, scanned = false) => {
     if (!input?.files?.length) return
     const picked = await attachmentsFrom(Array.from(input.files))
@@ -123,7 +125,15 @@ export function AttachButton({
             </TooltipTrigger>
             <TooltipContent side="top">{tip}</TooltipContent>
           </Tooltip>
-          <DropdownMenuContent side="top" align="start">
+          <DropdownMenuContent
+            side="top"
+            align="start"
+            onCloseAutoFocus={(event) => {
+              if (!leavesFocus.current) return
+              leavesFocus.current = false
+              event.preventDefault()
+            }}
+          >
             <DropdownMenuItem onSelect={() => any.current?.click()}>
               <FolderOpen aria-hidden="true" />
               Choose Files…
@@ -135,7 +145,12 @@ export function AttachButton({
               </DropdownMenuItem>
             )}
             {onScreen && (
-              <DropdownMenuItem onSelect={onScreen}>
+              <DropdownMenuItem
+                onSelect={() => {
+                  leavesFocus.current = true
+                  onScreen()
+                }}
+              >
                 <MonitorUp aria-hidden="true" />
                 Add What’s on Screen…
               </DropdownMenuItem>
