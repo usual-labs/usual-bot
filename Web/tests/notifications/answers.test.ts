@@ -97,7 +97,8 @@ describe('answering in the chat', () => {
   it('answers an approval the chat shows, once', async () => {
     const { model } = setUp()
     expect(await answerWhenLoaded(model, 'forge', allowOnce, quick)).toEqual({ kind: 'done' })
-    expect(model.thread('forge').approvals).toEqual([])
+    // The folder behind the command still asks.
+    expect(model.thread('forge').approvals.map((approval) => approval.id)).toEqual(['demo-folder'])
     // Answered: a second answer isn't sent.
     expect(await answerWhenLoaded(model, 'forge', allowOnce, quick)).toEqual({ kind: 'settled' })
   })
@@ -133,7 +134,7 @@ describe('the tab', () => {
     vi.useFakeTimers()
     const { center, model, posted } = setUp()
     await center.answer('demo-work', 'forge', allowOnce)
-    expect(model.thread('forge').approvals).toEqual([])
+    expect(model.thread('forge').approvals.map((approval) => approval.id)).toEqual(['demo-folder'])
     expect(posted).toEqual([])
 
     const again = center.answer('demo-work', 'forge', allowOnce)
@@ -155,6 +156,6 @@ describe('the tab', () => {
 
   it('gives the answer kept for the tab the worker opened', async () => {
     const { model } = setUp({ gateway: 'demo-work', chat: 'forge', response: { kind: 'approve', prompt: 'demo-approval', choice: 'deny' }, at: Date.now() })
-    await vi.waitFor(() => expect(model.thread('forge').approvals).toEqual([]))
+    await vi.waitFor(() => expect(model.thread('forge').approvals.map((approval) => approval.id)).toEqual(['demo-folder']))
   })
 })

@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShell } from '@/features/shell/ShellContext'
-import { type ApprovalKind, plainDescription } from '@/model/chat/approvalWords'
+import { approvalHeading, type ApprovalKind, plainDescription } from '@/model/chat/approvalWords'
 import type { ApprovalChoice } from '@/model/chat/prompts'
 import { CardButton, CardCode, CardNote, CardSurface, CardTitle } from '@/features/thread/cards/Card'
 
@@ -28,18 +28,6 @@ const titles: Record<ApprovalChoice, string> = { once: 'Allow once', session: 'A
 
 /** The key that picks a choice while its card waits and the message box is empty: only the two safe answers, so a stray digit never allows more than this once. */
 export const approvalKeys: Partial<Record<string, ApprovalChoice>> = { Enter: 'once', '1': 'once', '2': 'deny' }
-
-/** What `approval` asks for, as its card and the "Waiting on you" rows say it. */
-export function approvalHeading(approval: Pick<ApprovalShown, 'kind' | 'readWrite'>, agentName: string): string {
-  switch (approval.kind ?? 'command') {
-    case 'folder':
-      return approval.readWrite ? `${agentName} wants to read and change a folder` : `${agentName} wants to read a folder`
-    case 'site':
-      return `${agentName} wants to reach a site`
-    default:
-      return `${agentName} wants to run a command`
-  }
-}
 
 /** What a choice covers, from Hermes. On a folder or site, `once` lasts until the sandbox is switched off and `always` saves the rule. */
 function explanation(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): string {

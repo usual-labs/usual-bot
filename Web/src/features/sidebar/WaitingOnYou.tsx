@@ -5,6 +5,7 @@
  * their chat. Answering the last one leaves the sheet saying so, with Done to close it.
  */
 import { CircleCheck, Hand } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -12,15 +13,38 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShell } from '@/features/shell/ShellContext'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { useModel } from '@/model/observable'
+import { type Observable, useModel } from '@/model/observable'
 import { sidebarWaitingRows, type WaitingRow } from '@/model/sidebar/waiting'
 import { cn } from '@/lib/utils'
+
+/**
+ * The rows, kept up to date: the gateway says when a chat starts or stops needing you, and each
+ * chat or room listed says when one of its requests is answered, as when a Bot asks twice.
+ */
+function useWaitingRows(gateway: GatewayModel, advanced: boolean): WaitingRow[] {
+  useModel(gateway)
+  const [, setVersion] = useState(0)
+  const rows = sidebarWaitingRows(gateway, advanced)
+  const ids = [...new Set(rows.map((row) => row.contact.id))]
+  const key = ids.join('\n')
+  useEffect(() => {
+    const sources: Observable[] = ids.flatMap((id) => {
+      const source = gateway.existingThread(id) ?? gateway.rooms.get(id)
+      return source ? [source] : []
+    })
+    const stops = sources.map((source) => source.subscribe(() => setVersion((version) => version + 1)))
+    return () => stops.forEach((stop) => stop())
+    // `key` stands for `ids`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gateway, key])
+  return rows
+}
 
 /** The row above the chats: "Waiting on you" and its count, in the amber of the needs-you dot. In the rail, the hand with the count alone. Nothing while nothing waits. */
 export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: GatewayModel; layout: 'mac' | 'phone' | 'rail'; openChat: (id: string) => void }) {
   const shell = useShell()
   const advanced = useChatPreferences().advancedView
-  const count = sidebarWaitingRows(gateway, advanced).length
+  const count = useWaitingRows(gateway, advanced).length
   if (!count) return null
   const open = () => shell.showDialog((close) => <WaitingSheet gateway={gateway} openChat={openChat} close={close} />)
   const badge = (
@@ -62,9 +86,8 @@ export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: Gatewa
 
 /** Every row, approvals answered in place. */
 export function WaitingSheet({ gateway, openChat, close }: { gateway: GatewayModel; openChat: (id: string) => void; close: () => void }) {
-  useModel(gateway)
   const advanced = useChatPreferences().advancedView
-  const rows = sidebarWaitingRows(gateway, advanced)
+  const rows = useWaitingRows(gateway, advanced)
   const online = gateway.isDemo || gateway.onlineLink !== null
   const open = (id: string) => {
     close()

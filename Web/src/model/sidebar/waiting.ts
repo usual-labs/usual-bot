@@ -7,8 +7,8 @@
  * since the web has no messaging apps settings to follow them; and a Bot needing you at its
  * computer, which the web's chat doesn't show.
  */
-import { waitingDetail } from '@/model/chat/approvalWords'
-import type { ApprovalChoice, ApprovalPrompt, SecretPrompt } from '@/model/chat/prompts'
+import { approvalHeading, waitingDetail } from '@/model/chat/approvalWords'
+import type { ApprovalChoice, SecretPrompt } from '@/model/chat/prompts'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { isList } from '@/model/chat/connectionRequest'
 import type { Contact } from '@/model/contact'
@@ -32,11 +32,6 @@ export interface WaitingRow {
   /** The command an approval is for, or what to know before acting. */
   detail?: string
   action: WaitingAction
-}
-
-/** ApprovalCard.swift's `heading`: what it wants, by whom. */
-export function approvalHeading(_approval: Pick<ApprovalPrompt, 'command'>, agentName: string): string {
-  return `${agentName} wants to run a command`
 }
 
 /** SecretCards' title, for a row. */

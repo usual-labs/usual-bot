@@ -16,6 +16,18 @@ export interface ApprovalForWords {
   description: string
 }
 
+/** What `approval` asks for, as its card and the "Waiting on you" rows say it (ApprovalCard.swift's `heading`). */
+export function approvalHeading(approval: { kind?: ApprovalKind; readWrite?: boolean }, agentName: string): string {
+  switch (approval.kind ?? 'command') {
+    case 'folder':
+      return approval.readWrite ? `${agentName} wants to read and change a folder` : `${agentName} wants to read a folder`
+    case 'site':
+      return `${agentName} wants to reach a site`
+    default:
+      return `${agentName} wants to run a command`
+  }
+}
+
 export function plainDescription(approval: ApprovalForWords): string {
   if ((approval.kind ?? 'command') !== 'command') return approval.description
   return plainWords(approval.description) ?? approval.description.slice(0, 1).toUpperCase() + approval.description.slice(1)

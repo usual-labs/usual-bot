@@ -25,6 +25,8 @@ describe('waiting on you', () => {
       'Scribe has a question (open)',
       'Scribe wants to connect Notion and Google Drive (open)',
       'Forge wants to run a command (approve)',
+      'Forge wants to read and change a folder (approve)',
+      'Forge in Launch crew wants to run a command (approve)',
       'Ledger needs your sudo password (open)',
       'Ledger needs a secret (open)',
       'Ledger needs you for a sign-in (open)',
@@ -45,8 +47,11 @@ describe('waiting on you', () => {
     const model = work()
     const total = waitingCount(model)
     expect(total).toBe(sidebarWaitingRows(model, false).length)
-    expect(waitingCount(model, (id) => id === 'forge')).toBe(1)
-    expect(waitingLead(model, (id) => id === 'forge')).toBe('Forge needs you')
+    // Its command and the folder behind it.
+    expect(waitingCount(model, (id) => id === 'forge')).toBe(2)
+    expect(waitingLead(model, (id) => id === 'forge')).toBe('2 waiting on you')
+    expect(waitingLead(model, (id) => id === 'scribe')).toBe('2 waiting on you')
+    expect(waitingLead(model, (id) => id.startsWith('room:'))).toBe('Launch crew needs you')
     expect(waitingLead(model)).toBe(`${total} waiting on you`)
     expect(waitingLead(model, () => false)).toBeNull()
   })
