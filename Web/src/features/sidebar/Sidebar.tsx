@@ -2,7 +2,7 @@
  * Port of the Mac's sidebar in UsualUI/RootView.swift (`ContactsSplitView.sidebar`,
  * `sidebarFooter`, `sidebarToolbar`, `resizeEdge`, `newButton`, `pluginsButton`).
  *
- * The chats on the left of a wide page: Sidebar toggle, Search and New at the top; the list; then
+ * The chats on the left of a wide page: Sidebar toggle, Search, Filter and New at the top; the list; then
  * the update notes, the gateway's status, Plugins and Settings at the foot. Drag its edge to resize
  * it; narrower than a list fits, it's the rail of avatars.
  */
@@ -20,6 +20,7 @@ import { UpdateNotices } from '@/features/shell/UpdateBanner'
 import type { UpdateWatch } from '@/features/shell/updates'
 import { ContactList } from '@/features/sidebar/ContactList'
 import { GatewayStatusButton } from '@/features/sidebar/GatewayStatusButton'
+import { FilterButton } from '@/features/sidebar/SidebarFilter'
 import { dragged, settledWidth } from '@/features/sidebar/sidebarWidth'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -69,6 +70,7 @@ export function Sidebar({
           <div className="flex items-center gap-0.5 rounded-full bg-floating p-0.5 shadow-float">
             <IconButton look="plain" size={32} label="Collapse Sidebar" tip={withShortcut('Collapse Sidebar', 'toggleSidebar')} icon={PanelLeft} onClick={shell.toggleSidebar} />
             <IconButton look="plain" size={32} label="Search" tip={withShortcut('Search', 'search')} icon={Search} onClick={() => shell.setPalette(true)} />
+            <FilterButton gateway={gateway} />
             <NewButton gateway={gateway} />
           </div>
         )}
@@ -82,7 +84,12 @@ export function Sidebar({
             query=""
             selected={selected}
             onOpen={(id) => navigation.openContact(id)}
-            onRemoved={(id) => id === selected && navigation.closeChat()}
+            onRemoved={(id, next) => {
+              // The chat below it opens, or the one above; with none left, nothing.
+              if (id !== selected) return
+              if (next) navigation.openContact(next, { replace: true })
+              else navigation.closeChat()
+            }}
             numbers={numbers}
             numberKey={numberKey}
           />

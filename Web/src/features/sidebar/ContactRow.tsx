@@ -5,7 +5,8 @@
  * works or needs you. As in Grok, the phone's list says when each chat was last active and the
  * Mac's sidebar doesn't. In the narrow window's rail it's the avatar alone with the count as a
  * badge. A pinned chat is a row only in a search and the rail (`PinnedTiles` otherwise), and a
- * search marks it with a pin.
+ * search marks it with a pin. A Bot with a short role (`contactRole`) shows it after its name, and
+ * a chat whose notifications are muted or turned down shows a bell with a line through it.
  */
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { Pin } from 'lucide-react'
@@ -13,9 +14,16 @@ import type { PointerEvent } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { AvatarBadge, ContactIndicator } from '@/components/avatar/Badges'
 import type { MenuEntry } from '@/components/menu'
+import { MutedMark } from '@/features/notifications/ChatAlertsControls'
 import { ChatContextMenu, MoreButton, ShortcutHint } from '@/features/sidebar/ChatMenu'
 import { previewText, rowSpeech, stamp } from '@/features/sidebar/speech'
+import { SwipeRow, type Swipes } from '@/features/sidebar/SwipeRow'
 import type { Contact } from '@/model/contact'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { alertsOf } from '@/model/notifications/alertRules'
+import { alertsSummary } from '@/model/notifications/chatAlerts'
+import { useModel } from '@/model/observable'
+import { contactRole } from '@/model/sidebar/botRole'
 import { cn } from '@/lib/utils'
 
 export type RowLayout = 'mac' | 'phone' | 'rail'
@@ -37,6 +45,10 @@ export interface RowProps {
   /** A pinned chat in the rail: another dropped on it takes its place. */
   pinTarget?: boolean
   highlighted?: boolean
+  /** The gateway the chat is on, for its notification rules. */
+  gateway?: GatewayModel | null
+  /** A phone row's swipe actions. */
+  swipes?: Swipes | null
 }
 
 /** Opens on press with a mouse, as the Mac's rows do (`OpensOnPress`), and on click otherwise. */
@@ -53,13 +65,15 @@ export function pressHandlers(open: () => void) {
 }
 
 export function ContactRow(props: RowProps) {
-  const { contact, members, layout, selected, number, numberKey, menu, onOpen, draggable, pinTarget = false, highlighted = false } = props
+  const { contact, members, layout, selected, number, numberKey, menu, onOpen, draggable, pinTarget = false, highlighted = false, gateway = null, swipes = null } = props
   const drag = useDraggable({ id: contact.id, disabled: !draggable })
   const drop = useDroppable({ id: `pin:${contact.id}`, disabled: !pinTarget })
   const phone = layout === 'phone'
   const preview = previewText(contact)
   const when = phone && contact.lastActive !== undefined ? stamp(contact.lastActive) : null
   const press = pressHandlers(onOpen)
+  const alerts = useChatAlertsWords(gateway, contact)
+  const role = contactRole(contact)
 
   if (layout === 'rail') {
     return (
@@ -94,7 +108,7 @@ export function ContactRow(props: RowProps) {
     )
   }
 
-  return (
+  const row = (
     <div className="group relative">
       <ChatContextMenu entries={menu}>
         <button
@@ -102,7 +116,7 @@ export function ContactRow(props: RowProps) {
           type="button"
           data-contact-id={contact.id}
           aria-current={selected ? 'page' : undefined}
-          aria-label={rowSpeech(contact, preview, when)}
+          aria-label={rowSpeech(contact, preview, when, alerts)}
           {...drag.listeners}
           onPointerDown={(event) => {
             drag.listeners?.onPointerDown?.(event)
@@ -124,6 +138,13 @@ export function ContactRow(props: RowProps) {
               <span className="flex min-w-0 items-baseline gap-[5px]">
                 <span className={cn('truncate text-ink', phone ? 'text-[17px]' : 'text-[14px] font-medium')}>{contact.name}</span>
                 {contact.isPinned && <Pin className="size-[10px] shrink-0 fill-current text-secondary-ink/75" aria-hidden="true" />}
+                {gateway && <MutedMark gateway={gateway} contact={contact} className={cn('shrink-0 self-center text-secondary-ink/75', phone ? 'size-3' : 'size-[10px]')} />}
+                {/* Quiet, so the name still leads; it gives way before the name is cut short. */}
+                {role && (
+                  <span aria-hidden="true" className={cn('min-w-0 shrink-[100] truncate rounded-full border border-border px-1.5 text-secondary-ink', phone ? 'text-[13.5px]' : 'text-[11px]')}>
+                    {role}
+                  </span>
+                )}
               </span>
               {when && <span className="ml-auto shrink-0 text-[14px] text-secondary-ink/75">{when}</span>}
             </span>
@@ -139,4 +160,12 @@ export function ContactRow(props: RowProps) {
       {!phone && <MoreButton label={`More for ${contact.name}`} entries={menu} className="absolute top-1.5 right-1.5 bg-window" />}
     </div>
   )
+  return phone && swipes ? <SwipeRow swipes={swipes}>{row}</SwipeRow> : row
+}
+
+/** "Muted for 42 more minutes", or what its level lets through, for a screen reader after the row. */
+function useChatAlertsWords(gateway: GatewayModel | null, contact: Contact): string | null {
+  const rules = useModel(gateway ? alertsOf(gateway) : null)
+  if (!rules?.isQuiet(contact.id)) return null
+  return alertsSummary(rules.alerts(contact.id))
 }

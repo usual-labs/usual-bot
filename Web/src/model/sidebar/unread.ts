@@ -96,3 +96,12 @@ export function markRoomRead(model: GatewayModel, id: string) {
   model.room(id)?.markViewed()
   model.events.emit('alertsCleared', id)
 }
+
+/**
+ * The chat on screen picked again, in the sidebar or from its tile: for one marked unread, that's
+ * opening it, as in Messages (ChatThread+ReadState.swift's `openedAgain`). Otherwise nothing.
+ */
+export function openedAgain(model: GatewayModel, id: string) {
+  const thread = model.existingThread(id)
+  if (thread?.isMarkedUnread) thread.opened()
+}

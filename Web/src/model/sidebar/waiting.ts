@@ -44,17 +44,23 @@ function secretTitle(prompt: SecretPrompt, agentName: string): string {
   return prompt.prompt.kind === 'secret' ? `${agentName} needs a secret` : `${agentName} needs your sudo password`
 }
 
-/** Every row, in sidebar order: `contacts` as the sidebar lists them. */
+/**
+ * Every row, in sidebar order: `contacts` as the sidebar lists them. A chat that needs you with
+ * nothing this page has read yet (its chat not open here) is one row that opens it.
+ */
 export function waitingRows(model: GatewayModel, contacts: Contact[], advanced: boolean): WaitingRow[] {
   return contacts
     .filter((contact) => contact.activity === 'needsYou')
     .flatMap((contact) => {
+      let rows: WaitingRow[] = []
       if (contact.kind === 'room') {
         const room = model.rooms.get(contact.id)
-        return room ? roomRows(room, contact, model.contacts, advanced) : []
+        if (room) rows = roomRows(room, contact, model.contacts, advanced)
+      } else {
+        const thread = model.existingThread(contact.id)
+        if (thread) rows = chatRows(thread, contact, advanced)
       }
-      const thread = model.existingThread(contact.id)
-      return thread ? chatRows(thread, contact, advanced) : []
+      return rows.length ? rows : [{ id: `chat/${contact.id}`, contact, title: `${contact.name} needs you`, action: { kind: 'open' } }]
     })
 }
 
@@ -111,24 +117,27 @@ export function roomRows(room: RoomThread, contact: Contact, agents: Contact[], 
   return [...approvals, ...retries]
 }
 
-/**
- * How many things wait on you, for the badge and the tab's title: each request, or one for a chat
- * that needs you with nothing this page has read yet. `counts` leaves out chats whose requests
- * don't notify (`ChatAlertRules.allows`).
- */
-export function waitingCount(model: GatewayModel, counts: (id: string) => boolean = () => true): number {
-  const contacts = model.sidebarContacts.filter((contact) => contact.activity === 'needsYou' && counts(contact.id))
-  const rows = waitingRows(model, contacts, false)
-  const withRows = new Set(rows.map((row) => row.contact.id))
-  return rows.length + contacts.filter((contact) => !withRows.has(contact.id)).length
+/** The sidebar’s rows of what waits on you, in its order. A snoozed chat that needs you is back in the list, so it’s here too. */
+export function sidebarWaitingRows(model: GatewayModel, advanced: boolean): WaitingRow[] {
+  return waitingRows(model, model.orderedContacts, advanced)
 }
 
-/** What leads the tab's title: "Scribe needs you", or "3 waiting on you"; `null` for nothing. */
+/**
+ * How many things wait on you, for the sidebar's entry, the badge and the tab's title. `counts`
+ * leaves out chats whose requests don't notify (`ChatAlertRules.allows`).
+ */
+export function waitingCount(model: GatewayModel, counts: (id: string) => boolean = () => true): number {
+  return waitingRows(
+    model,
+    model.sidebarContacts.filter((contact) => counts(contact.id)),
+    false
+  ).length
+}
+
+/** What leads the tab's title: "Scribe needs you", or "3 waiting on you"; `null` for nothing, or only the chat on screen. */
 export function waitingLead(model: GatewayModel, counts: (id: string) => boolean = () => true): string | null {
-  const contacts = model.sidebarContacts.filter((contact) => contact.activity === 'needsYou' && counts(contact.id) && !model.isShown(contact.id))
-  if (!contacts.length) return null
+  const contacts = model.sidebarContacts.filter((contact) => counts(contact.id) && !model.isShown(contact.id))
   const rows = waitingRows(model, contacts, false)
-  const withRows = new Set(rows.map((row) => row.contact.id))
-  const total = rows.length + contacts.filter((contact) => !withRows.has(contact.id)).length
-  return total === 1 ? `${contacts[0].name} needs you` : `${total} waiting on you`
+  if (!rows.length) return null
+  return rows.length === 1 ? `${rows[0].contact.name} needs you` : `${rows.length} waiting on you`
 }

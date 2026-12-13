@@ -6,6 +6,7 @@
  */
 import type { Activity, Contact } from '@/model/contact'
 import type { SidebarBlock } from '@/model/sidebar/blocks'
+import { contactRole } from '@/model/sidebar/botRole'
 import { snoozedLine } from '@/model/sidebar/snoozeWording'
 
 function facts(activity: Activity, unreadCount: number, marked: boolean): string[] {
@@ -17,9 +18,17 @@ function facts(activity: Activity, unreadCount: number, marked: boolean): string
   return said
 }
 
-/** "Forge, pinned, needs you, 2 unread, Needs your OK…, 10:44 AM". */
-export function rowSpeech(contact: Contact, preview: string, stamp: string | null): string {
-  return [contact.name, ...(contact.isPinned ? ['pinned'] : []), ...facts(contact.activity, contact.unreadCount, contact.isMarkedUnread === true), preview, stamp ?? '']
+/** "Forge, Builds the app, pinned, needs you, 2 unread, Needs your OK…, 10:44 AM, Muted for 42 more minutes": its role after its name, and what holds its notifications last. */
+export function rowSpeech(contact: Contact, preview: string, stamp: string | null, alerts: string | null = null): string {
+  return [
+    contact.name,
+    contactRole(contact) ?? '',
+    ...(contact.isPinned ? ['pinned'] : []),
+    ...facts(contact.activity, contact.unreadCount, contact.isMarkedUnread === true),
+    preview,
+    stamp ?? '',
+    alerts ?? ''
+  ]
     .filter((part) => part !== '')
     .join(', ')
 }

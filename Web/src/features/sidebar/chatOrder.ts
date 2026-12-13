@@ -20,6 +20,14 @@ export function stepChat(current: string | null, step: number, ids: string[]): s
   return ids[(((index + step) % ids.length) + ids.length) % ids.length]
 }
 
+/** The chat to open once `id` is gone, deleted or hidden: the one below it, else the one above (`ChatOrder.neighbour`). */
+export function neighbour(id: string, ids: string[]): string | null {
+  const index = ids.indexOf(id)
+  if (index < 0) return null
+  if (index + 1 < ids.length) return ids[index + 1]
+  return index > 0 ? ids[index - 1] : null
+}
+
 /** ⌥1 to ⌥9 open the first nine chats of that order. */
 export function numberedChats(ids: string[]): Map<string, number> {
   const numbers = new Map<string, number>()

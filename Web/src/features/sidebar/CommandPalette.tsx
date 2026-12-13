@@ -10,6 +10,8 @@ import {
   AudioLines,
   Contrast,
   Keyboard,
+  ListFilter,
+  MailOpen,
   Moon,
   Search,
   PanelLeft,
@@ -32,9 +34,10 @@ import { SearchResults } from '@/features/search/SearchResults'
 import { contactMatches } from '@/features/sidebar/chatOrder'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import type { AppModel } from '@/model/AppModel'
-import type { Contact } from '@/model/contact'
+import { type Contact, hasUnread } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useThread } from '@/model/react'
+import { markAllRead, unreadOnly } from '@/model/sidebar/unread'
 import { appearance, type Appearance, setAppearance } from '@/theme/appearance'
 
 interface Action {
@@ -100,6 +103,8 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
   const actions: Action[] = [
     { id: 'new-bot', title: 'New Bot', icon: UserPlus, keys: keys('newBot'), run: shell.newBot },
     ...(bots >= 2 ? [{ id: 'new-room', title: 'New Room', icon: Plus, keys: keys('newRoom'), run: shell.newRoom }] : []),
+    ...(contacts.some(hasUnread) ? [{ id: 'mark-all-read', title: 'Mark All as Read', icon: MailOpen, run: () => markAllRead(gateway) }] : []),
+    { id: 'unread-only', title: unreadOnly.on ? 'Show All Chats' : 'Show Unread Only', icon: ListFilter, run: () => unreadOnly.toggle() },
     { id: 'settings', title: 'Settings', icon: Settings, keys: keys('settings'), run: () => navigation.openSettings() },
     { id: 'shortcuts', title: 'Keyboard Shortcuts', icon: Keyboard, keys: keys('keyboardShortcuts'), run: () => shell.setShortcutsSheet(true) },
     theme('system', 'Theme: System', Contrast),

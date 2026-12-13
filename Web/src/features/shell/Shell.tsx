@@ -33,6 +33,7 @@ import { CommandPalette } from '@/features/sidebar/CommandPalette'
 import { PhoneList } from '@/features/sidebar/PhoneList'
 import { Sidebar } from '@/features/sidebar/Sidebar'
 import { useSidebarSize } from '@/features/sidebar/useSidebarSize'
+import { unreadFilterShows, useUnreadOnly } from '@/model/sidebar/unread'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useActiveGateway, useApp } from '@/model/react'
@@ -77,15 +78,20 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const shellState = useShellState({ isPhone, isRail: !isPhone && size.isRail, toggleSidebar: size.toggle })
   const shell = shellState.ui
 
-  // ⌥1–9 and ⌥↑/↓ follow the sidebar's order, without the chats in folded sections.
+  // ⌥1–9 and ⌥↑/↓ follow the sidebar's order, without the chats in folded sections or those the Unread filter leaves out.
   const sections = gateway.sections
-  const order = useMemo(() => sidebarOrder(gateway.blocks, (id) => sections.isFolded(id), size.isRail).map((contact) => contact.id), [gateway.blocks, sections, size.isRail])
+  const unreadOnly = useUnreadOnly().on
+  const openChat = routeContactId(route)
+  const listed = useMemo(
+    () => (unreadOnly ? sections.blocks(gateway.sidebarContacts.filter((contact) => unreadFilterShows(contact, openChat))) : gateway.blocks),
+    [unreadOnly, sections, gateway.sidebarContacts, gateway.blocks, openChat]
+  )
+  const order = useMemo(() => sidebarOrder(listed, (id) => sections.isFolded(id), size.isRail).map((contact) => contact.id), [listed, sections, size.isRail])
   const optionHeld = useOptionHeld()
   const chatNumbers = useMemo(() => numberedChats(order), [order])
   const numbers = optionHeld && !isPhone ? chatNumbers : noNumbers
   const numberKey = isAppleKeyboard() ? '⌥' : 'Alt+'
   const bots = gateway.contacts.filter((contact) => contact.kind === 'agent').length + gateway.hiddenBots.length
-  const openChat = routeContactId(route)
   const openIsBot = openChat !== null && gateway.contact(openChat)?.kind === 'agent'
 
   useShortcutListener()
