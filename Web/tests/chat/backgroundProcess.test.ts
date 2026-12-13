@@ -64,7 +64,7 @@ describe('background commands', () => {
     // Asked twice, it goes once.
     thread.stopProcess('p1')
     const params = await gateway.answer(1, 'process.kill', {}, { code: 5000, message: 'no such process' })
-    expect(params).toEqual({ session_id: 'local-chat', process_id: 'p1' })
+    expect(params).toEqual({ session_id: 'local-chat', process_id: 'p1', profile: 'scout' })
     await until(() => thread.stoppingProcesses.size === 0, 'Stop to finish')
     expect(gateway.sent.filter((frame) => frame.method === 'process.kill')).toHaveLength(1)
     const notices = thread.state.items.flatMap((item) => (item.content.kind === 'notice' ? [item.content.text] : []))
