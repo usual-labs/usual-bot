@@ -12,7 +12,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { askHermes } from '@/features/askHermes/askHermes'
 import { SettingsNote, SettingsSection } from '@/features/settings/parts'
 import { Confirm } from '@/features/setup/Confirm'
-import { drawsQRCodes, MessagingConnectSheet } from '@/features/setup/MessagingConnectSheet'
+import { MessagingConnectSheet } from '@/features/setup/MessagingConnectSheet'
 import { EntryButton } from '@/features/setup/ModelSettings'
 import { cn } from '@/lib/utils'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -36,8 +36,8 @@ import {
 import type { SetupPlatform } from '@/model/messaging/messagingSetup'
 import { useModel } from '@/model/observable'
 
-/** Hermes connects these here; the rest go through the main Bot. WhatsApp only once the web can show its code. */
-const connectsHere: SetupPlatform[] = drawsQRCodes ? ['telegram', 'whatsapp'] : ['telegram']
+/** Hermes connects these here; the rest go through the main Bot. */
+const connectsHere: SetupPlatform[] = ['telegram', 'whatsapp']
 
 function connectable(id: string): SetupPlatform | null {
   return (connectsHere as string[]).includes(id) ? (id as SetupPlatform) : null

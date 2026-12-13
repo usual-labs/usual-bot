@@ -4,14 +4,11 @@
  * after you say yes. Telegram can take a token from @BotFather instead, in a masked field; it goes
  * to Hermes and nowhere else. A Hermes that starts the bot itself shows Connecting… until it's up,
  * so that way doesn't ask.
- *
- * The web draws no QR codes yet: that needs a package (`qrcode`, which Hermes's own web app uses).
- * Telegram's link opens without one; WhatsApp links only by scanning, so the page doesn't offer it
- * here until then (`drawsQRCodes`).
  */
 import { ExternalLink, LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { CopyButton } from '@/components/CopyButton'
+import { QRCode } from '@/components/QRCode'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -25,9 +22,6 @@ import type { MessagingApps } from '@/model/messaging/messagingApps'
 import { type MessagingRestart, restartWords } from '@/model/messaging/messagingPlatform'
 import { MessagingSetup, type SetupPlatform, type SetupStep, telegramIds, type WhatsAppNumber } from '@/model/messaging/messagingSetup'
 import { useModel } from '@/model/observable'
-
-/** Whether the web can show a code to scan. WhatsApp needs one. */
-export const drawsQRCodes = false
 
 type Way = 'newBot' | 'token'
 
@@ -170,21 +164,19 @@ function Steps({
     case 'waiting':
       return (
         <SheetSection
-          footer={platform === 'telegram' ? 'Open the link, here or on your phone, then tap Start in Telegram.' : 'In WhatsApp, open Settings › Linked Devices › Link a Device, and scan it.'}
+          footer={platform === 'telegram' ? 'Scan it with your phone’s camera, or open it here, then tap Start in Telegram.' : 'In WhatsApp, open Settings › Linked Devices › Link a Device, and scan it.'}
         >
-          {step.link ? (
-            <div className="flex flex-col gap-2">
-              <p className="rounded-lg bg-code-fill px-2.5 py-1.5 font-mono text-[13px] text-ink select-text [overflow-wrap:anywhere]">{step.link}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" onClick={() => openPage(step.link ?? '')}>
-                  <ExternalLink aria-hidden="true" />
-                  Open in Telegram
-                </Button>
-                <CopyButton text={step.link} label="Copy Link" accessibleLabel="Copy the link" />
-              </div>
+          <div className="flex justify-center">
+            <QRCode text={step.code} label={`Code to scan in ${name}`} failed="Usual Bot couldn’t draw the code." />
+          </div>
+          {step.link && (
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button type="button" size="sm" onClick={() => openPage(step.link ?? '')}>
+                <ExternalLink aria-hidden="true" />
+                Open in Telegram
+              </Button>
+              <CopyButton text={step.link} label="Copy Link" accessibleLabel="Copy the link" />
             </div>
-          ) : (
-            <p className="text-[14px] text-secondary-ink">Usual Bot can’t show the code to scan here yet. Connect {name} in Hermes instead.</p>
           )}
           <Progress text={`Waiting for ${name}…`} />
         </SheetSection>

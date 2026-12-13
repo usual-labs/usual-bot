@@ -5,7 +5,7 @@
  * Bot, and Bring Over after "I'm moving from another bot" signed in.
  */
 import { useEffect } from 'react'
-import { openBringOver } from '@/features/connect/bringOver'
+import { openBringOver } from '@/features/bringOver/BringOverFlow'
 import { FirstBotHost } from '@/features/connect/FirstBot'
 import { SetupConfirmationHost } from '@/features/connect/SetupConfirmation'
 import { YoureInHost } from '@/features/connect/YoureInDialog'

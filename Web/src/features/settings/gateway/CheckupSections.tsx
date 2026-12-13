@@ -16,6 +16,7 @@ import type { GatewaySummary } from '@shared/api'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { mainModelLabel } from '@/model/checkup/hermesUpdate'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { modelSetup } from '@/model/setup/modelSetup'
 import { useModel } from '@/model/observable'
 
 /** How our server reaches it, in a word: Tailscale, this server, your network or the internet. */
@@ -51,7 +52,9 @@ export function CheckupSections({ gateway, summary }: { gateway: GatewayModel; s
     if (online && !checkup.hasChecked) void checkup.refresh()
   }, [checkup, online])
   const line = summaryLine(gateway, summary)
-  const model = mainModelLabel(checkup.mainModel)
+  const setup = useModel(modelSetup(gateway))
+  // The Model row (Models and keys) stands for it where Hermes has that page's routes.
+  const model = setup.phase.kind === 'unsupported' ? mainModelLabel(checkup.mainModel) : null
   const rows = checkup.worthDoing
   const name = gatewayName(summary)
 

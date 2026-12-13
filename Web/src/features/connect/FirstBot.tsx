@@ -3,9 +3,7 @@
  * "What should it help with?", a new user's first Bot in one tap. Picking what it's for fills in a
  * name, a drawn picture and a role (`botStarters`); Edit changes any of them, and Create makes the
  * Bot as New Bot does, then opens its chat. Not Now is for those who'd rather look around first.
- *
- * The Mac first asks how Hermes should reply when it has no model that works (PowerHermesView);
- * that's the models-and-keys page's, and here a Bot made without one says so, as New Bot does.
+ * When Hermes says it has no model that works, how it should reply comes first (`PowerHermes`).
  */
 import { useEffect, useId, useState } from 'react'
 import { AgentAvatar, avatarArt } from '@/components/avatar/AgentAvatar'
@@ -15,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { describeError } from '@/gateway/errors'
 import { newBotNote } from '@/features/profile/NewBot'
+import { PowerHermes } from '@/features/setup/FreeModel'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { cn } from '@/lib/utils'
 import { preparePicture } from '@/model/bots/botPictureFile'
@@ -25,6 +24,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
 import { botName, botNameProblem } from '@/model/roster/botName'
+import { modelSetup } from '@/model/setup/modelSetup'
 
 /** The six chips, wrapping onto as many rows as they need. */
 export function StarterChips({ selected, pick, centered = false, disabled = false }: { selected: BotStarter | null; pick: (starter: BotStarter) => void; centered?: boolean; disabled?: boolean }) {
@@ -59,6 +59,14 @@ export function FirstBotHost() {
   const gateway = useActiveGateway()
   const navigation = useShellNavigation()
   const open = run.requestedFirstBot && gateway !== null && !app.showsConnect
+  const setup = useModel(gateway ? modelSetup(gateway) : null)
+  useModel(gateway)
+  const online = gateway?.linkState.kind === 'online' || gateway?.isDemo === true
+  useEffect(() => {
+    if (open && online) void setup?.refresh()
+  }, [open, online, setup])
+  // Hermes said it can't reply. A Hermes without that check never asks here.
+  const needsModel = setup?.needsModel === true
   return (
     <Dialog open={open} onOpenChange={(next) => !next && run.closeFirstBot()}>
       <DialogContent className="max-h-[min(720px,calc(100%-32px))] overflow-y-auto bg-window shadow-float sm:max-w-[460px]" onInteractOutside={(event) => event.preventDefault()} showCloseButton={false}>
@@ -67,7 +75,13 @@ export function FirstBotHost() {
             Not Now
           </Button>
         </div>
-        {open && gateway && (
+        {open && gateway && needsModel && setup && (
+          <>
+            <DialogTitle className="sr-only">How should Hermes reply?</DialogTitle>
+            <PowerHermes setup={setup} online={online} />
+          </>
+        )}
+        {open && gateway && !needsModel && (
           <FirstBotView
             gateway={gateway}
             created={(id) => {
