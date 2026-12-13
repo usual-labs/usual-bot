@@ -49,7 +49,8 @@ function Overlay({
           onEscapeKeyDown={(event) => !escapeCloses && event.preventDefault()}
           className={cn(
             'overlay-in fixed z-40 flex flex-col overflow-hidden bg-window outline-none',
-            full ? 'inset-0' : 'top-1/2 left-1/2 h-[min(720px,calc(100%-48px))] w-[min(820px,calc(100%-48px))] -translate-x-1/2 -translate-y-1/2 rounded-card border border-border shadow-float'
+            // Full-window, it clears Usual Bot Desktop's traffic lights as the page does (styles.css).
+            full ? 'desktop-lights-below inset-0' : 'top-1/2 left-1/2 h-[min(720px,calc(100%-48px))] w-[min(820px,calc(100%-48px))] -translate-x-1/2 -translate-y-1/2 rounded-card border border-border shadow-float'
           )}
         >
           <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>

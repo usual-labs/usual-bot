@@ -17,6 +17,7 @@ const titleBarListeners = new Set<() => void>()
 desktop?.onTitleBar((room) => {
   titleBar = room
   document.documentElement.style.setProperty('--desktop-lights-top', `${room.top}px`)
+  document.documentElement.style.setProperty('--desktop-lights-left', `${room.left}px`)
   for (const listener of titleBarListeners) listener()
 })
 

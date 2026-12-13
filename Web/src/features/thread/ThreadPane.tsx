@@ -91,7 +91,7 @@ export function ConversationFrame({ gatewayId, contactId, children }: { gatewayI
         </div>
         <Composer gatewayId={gatewayId} contactId={contactId} />
       </div>
-      {viewer && (shell.isPhone ? <div className="push-in fixed inset-0 z-40 bg-pane pt-[env(safe-area-inset-top)]">{viewer}</div> : <FileSide>{viewer}</FileSide>)}
+      {viewer && (shell.isPhone ? <div className="push-in fixed inset-0 z-40 bg-pane pt-[env(safe-area-inset-top)]"><div className="desktop-lights-below h-full">{viewer}</div></div> : <FileSide>{viewer}</FileSide>)}
     </div>
   )
 }

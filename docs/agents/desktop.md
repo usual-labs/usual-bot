@@ -64,6 +64,12 @@ users, and nothing in `App/` or `Packages/` depends on it.
   (`src/titleBar.ts`, `onTitleBar`). The sidebar's list then stays wide enough for its buttons to
   clear them, and the phone's layout starts below them. Their width is measured from screenshots,
   not read from macOS.
+- **Every view that reaches the top left clears the lights**, not only the main window. Wide, a bar
+  along the window's top starts right of them (`.desktop-lights-row`: a Bot's Computer and
+  Browser, a picture full size). On the phone's layout the page starts below them, and so must every full-window view
+  over it (`.desktop-lights-below`): a `fixed` or portaled view doesn't get `#root`'s padding. The
+  smoke test opens each such view, wide and at the phone's width, and fails on any control under
+  the lights (`scripts/corner.mjs`); a new full-window view belongs in its list.
 - **Nothing moves while nobody uses it.** Any running animation costs what Chromium's 60 frames a
   second cost on a Mac, however small: one working ring is about 7% of a core, and Ops's open chat
   about 10%. Stepping it (`steps(10)`) or moving it from script a few times a second still costs 3–5%,
