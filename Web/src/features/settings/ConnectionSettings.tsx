@@ -16,6 +16,7 @@ import { displayAddress } from '@/gateway/errors'
 import { linkStatusText } from '@/gateway/linkStatus'
 import { gatewayName, NewsDot, SignOutDialog, signOutNote } from '@/features/sidebar/GatewayStatusButton'
 import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
+import { GatewaySetupSections, GatewaySubpageView, useGatewaySubpage } from '@/features/setup/GatewaySetup'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notificationCenter } from '@/model/notifications/center'
@@ -33,6 +34,8 @@ export function connectionStatus(gateway: GatewayModel): string {
 export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }) {
   const app = useApp()
   const gateway = useActiveGateway()
+  const subpage = useGatewaySubpage()
+  if (gateway && subpage.page) return <GatewaySubpageView page={subpage.page} gateway={gateway} backLabel="Connection" close={() => subpage.open(null)} />
   if (!gateway) {
     return (
       <SettingsSection title="Gateway">
@@ -43,6 +46,7 @@ export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }
   return (
     <div className="flex flex-col gap-6">
       {showsGateways && <GatewayList app={app} />}
+      <GatewaySetupSections gateway={gateway} open={subpage.open} />
       <GatewayDetails key={gateway.id} app={app} gateway={gateway} />
     </div>
   )
