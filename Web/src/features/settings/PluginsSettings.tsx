@@ -41,7 +41,7 @@ function GatewayPlugins({ gateway }: { gateway: GatewayModel }) {
   const hub = mediaHub(app)
   const bots = gateway.contacts.filter((contact) => contact.kind === 'agent').sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
   const botIds = bots.map((bot) => bot.id).join('\n')
-  const online = gateway.linkState.kind === 'online' || gateway.isDemo
+  const online = gateway.linkState.kind === 'online'
   const [checks, checkAgain] = useReducer((count: number) => count + 1, 0)
 
   const refresh = useCallback(() => {

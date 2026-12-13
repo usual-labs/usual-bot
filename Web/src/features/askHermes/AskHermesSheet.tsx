@@ -61,7 +61,7 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
   const state = mainBotState(gateway)
   const thread = state.kind === 'ready' ? gateway.existingThread(state.bot.id) : null
   useModel(thread)
-  const online = gateway.isDemo || gateway.linkState.kind === 'online'
+  const online = gateway.linkState.kind === 'online'
   useEffect(() => prepareMainBot(gateway), [gateway, state.kind])
 
   const terminal = mainBotTerminal(gateway)
