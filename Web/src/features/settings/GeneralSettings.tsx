@@ -70,9 +70,10 @@ function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
   return (
     <SettingsSection
       title="Chat"
-      footer={`With routine results not in full, each one is a line you click to read.${showsSendKey ? ' Shift-Return always adds a new line.' : ''}`}
+      footer={`With routine results not in full, each one is a line you click to read. Link previews are fetched by the server this page runs on from each site a reply links to, which sees the server’s address.${showsSendKey ? ' Shift-Return always adds a new line.' : ''}`}
     >
       <SettingsToggle label="Show routine results in full" checked={preferences.showsRoutineResults} onChange={(on) => preferences.set('showsRoutineResults', on)} />
+      <SettingsToggle label="Show link previews" checked={preferences.showsLinkPreviews} onChange={(on) => preferences.set('showsLinkPreviews', on)} />
       {showsSendKey && (
         <SettingsPicker
           label="Send messages with"

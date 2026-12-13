@@ -30,6 +30,9 @@
   --new-pill: #1f5fd6;
   --danger: #b42318;
   --online: #1fa971;
+  /* A merged pull request or a done issue, and one in progress (TrackedLinkChip.swift, Theme.updateDot). */
+  --merged: #8250df;
+  --update-dot: #e09b00;
   --found-fill: #fff3bf;
   --found-border: #f2c94c;
   /* Settings › Usage: the chart's three kinds of tokens, a palette checked for colour blindness (UsageParts.swift). */
@@ -97,6 +100,8 @@
   --new-line: #5b95f5;
   --new-pill: #2f6fe4;
   --danger: #f97066;
+  --merged: #a371f7;
+  --update-dot: #f5c36b;
   --found-fill: #3d3410;
   --found-border: #8a7320;
   --usage-reused: #3987e5;
@@ -159,6 +164,8 @@
   --color-new-pill: var(--new-pill);
   --color-danger: var(--danger);
   --color-online: var(--online);
+  --color-merged: var(--merged);
+  --color-update-dot: var(--update-dot);
   --color-found-fill: var(--found-fill);
   --color-found-border: var(--found-border);
   --color-usage-reused: var(--usage-reused);

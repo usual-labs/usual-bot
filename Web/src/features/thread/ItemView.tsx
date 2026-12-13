@@ -15,17 +15,23 @@ import { type BotExchange, exchangeSteps, exchangeSummary } from '@/model/chat/b
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
+import type { WebSource } from '@/model/chat/webSources'
+import { detected } from '@/model/chat/detectedText'
 import { cn } from '@/lib/utils'
 import { AnsweredApprovalsLine, PluginCardLine } from '@/features/thread/ChatCardLines'
 import { ActivityLine, Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLines, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
 import { MediaView } from '@/features/thread/Media'
-import { fileName, MediaContext, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
+import { fileName, MediaContext, openMedia, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
 import { useChatFinder } from '@/features/thread/chatFinder'
 import { MessageBody, PlainText } from '@/features/thread/MessageText'
 import { MessageRow } from '@/features/thread/MessageRow'
+import { LinkPreviewRow } from '@/features/thread/LinkPreviewRow'
+import { SourcesRow } from '@/features/thread/SourcesRow'
 import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
 import { isToolActivity, type WorkingWords } from '@/features/thread/transcriptRows'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
+
+const noSources: readonly WebSource[] = []
 
 /** Rooms only: who wrote a member's reply. */
 export interface MemberAuthor {
@@ -46,6 +52,10 @@ export interface ItemViewProps {
   joinsBelow?: boolean
   /** Transcripts for a reply's voice memos, by path. */
   spokenTexts?: Record<string, string>
+  /** The pages the reply's turn searched or read, shown under it (chats only). */
+  sources?: readonly WebSource[]
+  /** The message still being written: its dates, addresses and the like aren't looked for until it's done. */
+  writing?: boolean
   /** What the Bot is doing now, for the newest tool line to say. */
   working?: WorkingWords | null
   author?: MemberAuthor | null
@@ -57,7 +67,7 @@ export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = fa
     <div
       // What a jump to this message outlines (`.found-row` in thread.css).
       data-found-bubble={found || undefined}
-      className="bot-side max-w-(--bubble-max) min-w-0 bg-bubble px-3 py-[9px] text-ink max-[699.98px]:px-3.5"
+      className="bot-side max-w-[min(var(--bubble-max),100%)] min-w-0 bg-bubble px-3 py-[9px] text-ink max-[699.98px]:px-3.5"
       style={{ borderRadius: `${joinsAbove ? 6 : 18}px 18px 18px ${joinsBelow ? 6 : 18}px` }}
     >
       {children}
@@ -65,23 +75,28 @@ export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = fa
   )
 }
 
-export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, working = null, author = null }: ItemViewProps) {
+export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, sources = noSources, writing = false, working = null, author = null }: ItemViewProps) {
   const content = item.content
   const readingKey = `${scope}:${item.id}`
   switch (content.kind) {
     case 'user':
       return (
         <MessageRow item={item} text={messageParts(splitAttachments(content.text).text).flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n\n')} author="You" isMine readingKey={readingKey}>
-          <UserBubbleContent text={content.text} itemId={item.id} />
+          <UserBubbleContent text={content.text} itemId={item.id} detects={!writing} said={item.date} />
         </MessageRow>
       )
     case 'assistant':
       return (
         <div className={cn(joinsAbove && '-mt-2')}>
           <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
-            <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow} found>
-              <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} />
-            </AgentBubble>
+            {/* Each at its own width, as the Mac's leading VStack, and never wider than the row. */}
+            <div className="flex max-w-full min-w-0 flex-col items-start gap-2">
+              <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow} found>
+                <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} detects={!writing} said={item.date} />
+              </AgentBubble>
+              <LinkPreviewRow text={content.text} excluding={sources} />
+              {sources.length > 0 && <SourcesRow sources={sources} />}
+            </div>
           </MessageRow>
         </div>
       )
@@ -91,15 +106,17 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
         <MessageRow item={item} text={content.text} author={name} mention={author?.handle ?? null} isMine={false} readsAloud readingKey={readingKey} bubbleInset={author?.contact ? 38 : 0}>
           <div className="flex min-w-0 items-start gap-2.5">
             {author?.contact && <AgentAvatar contact={author.contact} size={28} showsStatus={false} />}
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-col items-start gap-1">
               <span className={cn('text-[12.5px] font-semibold', author?.color ? memberColorClass : 'text-secondary-ink')} style={author?.color ? memberColorStyle(author.color) : undefined}>
                 {name}
               </span>
-              <AgentBubble found>
-                <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
-                  <MessageBody text={content.text} place={{ item: item.id, author: content.id }} />
-                </MemberMedia>
-              </AgentBubble>
+              <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
+                <AgentBubble found>
+                  <MessageBody text={content.text} place={{ item: item.id, author: content.id }} detects={!writing} said={item.date} />
+                </AgentBubble>
+                {/* A pull request's state is asked of the Bot that wrote it. No Sources: a room keeps members' replies, not their steps. */}
+                <LinkPreviewRow text={content.text} />
+              </MemberMedia>
             </div>
           </div>
         </MessageRow>
@@ -156,7 +173,7 @@ function BotAskRow({ item }: { item: TranscriptItem }) {
 
 /** Your message as wide as its text: attachments above the bubble, and inside it what it quotes, each quote with what you said to it. */
 /** Your message as wide as its text: attachments above the bubble, and inside it what it quotes. `itemId`: the message it is, for a quote in it to come back to; absent while it's being sent. */
-export function UserBubbleContent({ text, itemId = null }: { text: string; itemId?: number | null }) {
+export function UserBubbleContent({ text, itemId = null, detects = false, said = null }: { text: string; itemId?: number | null; detects?: boolean; said?: number | null }) {
   const finder = useChatFinder()
   const { text: withQuote, attachments } = splitAttachments(text)
   const parts = messageParts(withQuote)
@@ -203,7 +220,7 @@ export function UserBubbleContent({ text, itemId = null }: { text: string; itemI
                 </p>
               )
             ) : (
-              <PlainText key={index} text={part.text} />
+              <PlainText key={index} text={part.text} items={detects ? detected(part.text, said) : undefined} />
             )
           )}
         </div>
@@ -222,7 +239,7 @@ function AttachmentTile({ attachment }: { attachment: AttachmentRef }) {
     <button
       type="button"
       title={`Open ${name}`}
-      onClick={() => source?.openFile({ name, path: attachment.path })}
+      onClick={() => openMedia(source, { name, path: attachment.path })}
       className="flex cursor-pointer items-center gap-2 overflow-hidden rounded-[14px] border border-border bg-pane text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {isImage && phase.kind === 'ready' ? (
@@ -301,8 +318,8 @@ export function BotExchangeLine({ exchange, items, agentName, scope, running, re
               <ReportPeek text={first.content.text} style="markdown" />
             </>
           )}
-          {rest.map((item) => (
-            <ItemView key={item.id} item={item} scope={scope} agentName={agentName} />
+          {rest.map((item, index) => (
+            <ItemView key={item.id} item={item} scope={scope} agentName={agentName} writing={running && index === rest.length - 1} />
           ))}
         </div>
       )}

@@ -37,6 +37,7 @@ import { ChatContactContext, NoticeLine, WorkingRow } from '@/features/thread/Fo
 import { WidgetContext, type WidgetChat } from '@/features/thread/InlineWidget'
 import { ItemView, type MemberAuthor, UserBubbleContent } from '@/features/thread/ItemView'
 import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
+import { usePictureViewer } from '@/features/pictures/PictureViewer'
 import { type MessageActions, MessageActionsContext } from '@/features/thread/messageActions'
 import { DateLabel, Transcript } from '@/features/thread/Transcript'
 import { useFinderJump, useFinding } from '@/features/thread/chatFinder'
@@ -145,8 +146,16 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
   useEffect(() => {
     opener.current = openFile
   }, [openFile])
+  // A member's picture is read from its own profile, as MemberMedia reads it.
+  const pictures = usePictureViewer(items, contact.name, contact.id, (memberId) => {
+    const member = author(memberId)
+    return { name: member?.name ?? memberId, profile: member?.contact ? profileOf(member.contact) : null }
+  })
   // Files a room's replies name are on the gateway, not in one Bot's chat.
-  const media = useMemo<MediaSource>(() => ({ gatewayId: gateway.id, profile: null, sessionId: null, isDemo: gateway.isDemo, openFile: (file) => opener.current(file), isOnline }), [gateway.id, gateway.isDemo, isOnline])
+  const media = useMemo<MediaSource>(
+    () => ({ gatewayId: gateway.id, profile: null, sessionId: null, isDemo: gateway.isDemo, openFile: (file) => opener.current(file), openPicture: pictures.open, isOnline }),
+    [gateway.id, gateway.isDemo, pictures.open, isOnline]
+  )
   // A room's widgets can't send: there's no one Bot's chat for a message to go to.
   const widgets = useMemo<WidgetChat>(() => ({ send: null, turnsEnded: 0, succession: widgetSuccession(items) }), [items])
 
@@ -238,7 +247,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
       <>
         {date && <DateLabel text={date} />}
         {quote && <RoomReplyQuote author={quote.memberId === null ? 'You' : (quoted?.name ?? room.state.name(quote.memberId))} text={quote.text} color={quoted?.color ?? null} onShow={() => navigation.openContact(contact.id, { messageId: quote.itemId })} />}
-        {!filesOnly && <ItemView item={item} scope={contact.id} agentName={contact.name} author={item.content.kind === 'member' ? author(item.content.id) : null} />}
+        {!filesOnly && <ItemView item={item} scope={contact.id} agentName={contact.name} author={item.content.kind === 'member' ? author(item.content.id) : null} writing={room.isBusy && row.index === items.length - 1} />}
         {files && <RoomFilesRow files={files} room={room} isMine={item.content.kind === 'user'} openFile={openFile} />}
       </>
     )
@@ -282,6 +291,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
             header={header}
             label={`Conversation in ${contact.name}`}
           />
+          {pictures.viewer}
         </WidgetContext.Provider>
       </MediaContext.Provider>
     </MessageActionsContext.Provider>

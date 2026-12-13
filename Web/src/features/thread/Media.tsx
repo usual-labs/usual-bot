@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fileKind } from '@/features/files/fileKind'
 import { isSpeechFile } from '@/model/chat/spokenAudio'
 import { cn } from '@/lib/utils'
-import { fileName, startedPlaying, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
+import { fileName, openMedia, startedPlaying, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
 
 /** A file on the gateway a message delivered. `voice`: the reply asked for its audio as a voice message; `transcript`: what it says. */
 export function MediaView({ path, voice = false, transcript }: { path: string; voice?: boolean; transcript?: string }) {
@@ -34,7 +34,7 @@ function ReplyImage({ path }: { path: string }) {
       type="button"
       aria-label={`Image ${name}`}
       title={`Open ${name}`}
-      onClick={() => source?.openFile({ name, path })}
+      onClick={() => openMedia(source, { name, path })}
       className="block max-w-full cursor-zoom-in overflow-hidden rounded-[14px] border border-border bg-bubble outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       style={{ maxWidth }}
     >

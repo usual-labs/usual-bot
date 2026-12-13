@@ -4,20 +4,28 @@
  *
  * A reply's Markdown goes to Streamdown, drawn with the app's own pieces (no copy bars, the page's
  * colours); its files and widgets show between the words where the reply put them, and files named
- * in its words show under them. Your own messages are plain text with their links.
+ * in its words show under them. Your own messages are plain text with their links. In both, the
+ * dates, addresses, phone numbers and paths a finished message holds can be clicked (DetectedWords.tsx).
  */
 import 'katex/dist/katex.min.css'
 import { createMathPlugin } from '@streamdown/math'
 import { ExternalLink } from 'lucide-react'
-import { type ComponentProps, Fragment, memo, type ReactNode } from 'react'
-import { Streamdown } from 'streamdown'
+import { type ComponentProps, Fragment, memo, type ReactNode, useMemo } from 'react'
+import { defaultRehypePlugins, Streamdown } from 'streamdown'
 import { CodeBlock } from '@/features/thread/CodeBlock'
+import { DetectedItemsContext, rehypeDetected } from '@/features/thread/detectedMarks'
+import { DetectedData, DetectedWords } from '@/features/thread/DetectedWords'
+import { DiagramBlock } from '@/features/thread/DiagramBlock'
 import { InlineWidget } from '@/features/thread/InlineWidget'
 import { MediaView } from '@/features/thread/Media'
 import { messageBlocks, namedFiles } from '@/features/thread/markdownBlocks'
+import { withMath } from '@/features/thread/mathText'
+import { ReplyTable } from '@/features/thread/ReplyTable'
 import { cn } from '@/lib/utils'
+import { type DetectedItem, detected, detectedParts } from '@/model/chat/detectedText'
 
-// Single dollars stay money: "$5 to $10" is a price far more often than maths in a chat.
+// Single dollars stay money: "$5 to $10" is a price far more often than maths in a chat. The
+// Mac's own rules for `$…$`, `\(…\)` and `\[…\]` rewrite those into `$$` first (`withMath`).
 const math = createMathPlugin({ singleDollarTextMath: false })
 
 /** Only these open, in a new tab; anything else stays words. */
@@ -73,15 +81,9 @@ function Code(props: ComponentProps<'code'> & { 'data-block'?: unknown; node?: u
   const { className, children } = props
   if (!('data-block' in props)) return <code>{children}</code>
   const language = /language-([\w+#.-]+)/.exec(className ?? '')?.[1] ?? null
-  return <CodeBlock code={String(children ?? '').replace(/\n+$/, '')} language={language} />
-}
-
-function Table({ children }: ComponentProps<'table'>) {
-  return (
-    <div className="thin-scroll max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
-      <table>{children}</table>
-    </div>
-  )
+  const code = String(children ?? '').replace(/\n+$/, '')
+  if (language?.toLowerCase() === 'mermaid') return <DiagramBlock source={code} />
+  return <CodeBlock code={code} language={language} />
 }
 
 const components = {
@@ -89,15 +91,22 @@ const components = {
   img: Picture,
   code: Code,
   inlineCode: ({ children }: ComponentProps<'code'>) => <code>{children}</code>,
-  table: Table
+  table: ReplyTable,
+  data: DetectedData
 }
 
+const noItems: readonly DetectedItem[] = []
+const plainPlugins = Object.values(defaultRehypePlugins)
+
 /** Markdown alone, as a side answer or a reply's text shows it. */
-export const MessageMarkdown = memo(function MessageMarkdown({ text, className }: { text: string; className?: string }) {
+export const MessageMarkdown = memo(function MessageMarkdown({ text, className, items = noItems }: { text: string; className?: string; items?: readonly DetectedItem[] }) {
+  const rehypePlugins = useMemo(() => (items.length > 0 ? [...plainPlugins, [rehypeDetected, { items }] as [typeof rehypeDetected, { items: readonly DetectedItem[] }]] : undefined), [items])
   return (
-    <Streamdown mode="static" controls={false} plugins={{ math }} components={components} className={cn('message-markdown message-text text-ink', className)} parseIncompleteMarkdown={false}>
-      {text}
-    </Streamdown>
+    <DetectedItemsContext.Provider value={items}>
+      <Streamdown mode="static" controls={false} plugins={{ math }} rehypePlugins={rehypePlugins} components={components} className={cn('message-markdown message-text text-ink', className)} parseIncompleteMarkdown={false}>
+        {withMath(text)}
+      </Streamdown>
+    </DetectedItemsContext.Provider>
   )
 })
 
@@ -111,13 +120,15 @@ export interface WidgetPlace {
  * A reply as its blocks: Markdown, then each file and widget where the reply put it, and the
  * images and documents its words name under them, each once.
  */
-export const MessageBody = memo(function MessageBody({ text, place, spokenTexts }: { text: string; place: WidgetPlace | null; spokenTexts?: Record<string, string> }) {
+export const MessageBody = memo(function MessageBody({ text, place, spokenTexts, detects = false, said = null }: { text: string; place: WidgetPlace | null; spokenTexts?: Record<string, string>; detects?: boolean; said?: number | null }) {
   const blocks = messageBlocks(text)
+  // Not while it's still being written: the words change on every word that comes in.
+  const items = detects ? detected(text, said) : noItems
   const shown = new Set(blocks.flatMap((block) => (block.kind === 'media' ? [block.path] : [])))
   const parts: ReactNode[] = []
   blocks.forEach((block, index) => {
     if (block.kind === 'markdown') {
-      parts.push(<MessageMarkdown key={`m${index}`} text={block.text} />)
+      parts.push(<MessageMarkdown key={`m${index}`} text={block.text} items={items} />)
       for (const path of namedFiles(block.text)) {
         if (shown.has(path)) continue
         shown.add(path)
@@ -156,13 +167,17 @@ export function linkParts(text: string): TextPart[] {
   return parts
 }
 
-/** Your own words: plain, with the addresses in them as links. */
-export function PlainText({ text }: { text: string }) {
+/** Your own words: plain, with the addresses in them as links, and with what `items` finds in them to click. */
+export function PlainText({ text, items = noItems }: { text: string; items?: readonly DetectedItem[] }) {
   return (
     <span className="whitespace-pre-wrap">
       {linkParts(text).map((part, index) =>
         part.kind === 'text' ? (
-          part.text
+          items.length === 0 ? (
+            part.text
+          ) : (
+            <Fragment key={index}>{detectedParts(part.text, items).map((piece, at) => (piece.item === null ? piece.text : <DetectedWords key={at} item={items[piece.item]}>{piece.text}</DetectedWords>))}</Fragment>
+          )
         ) : (
           <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
             {part.text}

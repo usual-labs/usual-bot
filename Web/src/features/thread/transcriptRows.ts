@@ -6,6 +6,7 @@
 import type { BotExchange } from '@/model/chat/botTalk'
 import { parseHelperReport, parseProcessReport } from '@/model/chat/resultReports'
 import { deliveredSpeech, speechTranscripts } from '@/model/chat/spokenAudio'
+import { replySources, type WebSource } from '@/model/chat/webSources'
 import type { ThreadState } from '@/model/chat/threadState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { widgetOpening } from '@/model/chat/widgetDirective'
@@ -89,6 +90,24 @@ export function shownItem(items: readonly TranscriptItem[], index: number): Tran
   if (item.content.kind !== 'assistant') return item
   const text = deliveredSpeech(item.content.text, items, index)
   return text === item.content.text ? item : { ...item, content: { kind: 'assistant', text } }
+}
+
+const noSources: readonly WebSource[] = []
+const keptSources = new Map<string, readonly WebSource[]>()
+
+/**
+ * The pages behind the reply at `index` (`replySources`), the same list each time while they don't
+ * change, so a row that didn't change isn't built again.
+ */
+export function sourcesOf(items: readonly TranscriptItem[], index: number): readonly WebSource[] {
+  const found = replySources(items, index)
+  if (found.length === 0) return noSources
+  const key = JSON.stringify(found)
+  const known = keptSources.get(key)
+  if (known) return known
+  if (keptSources.size >= 100) keptSources.delete(keptSources.keys().next().value!)
+  keptSources.set(key, found)
+  return found
 }
 
 /** The voice memo transcripts for a reply's audio, by path; empty for the rest. */

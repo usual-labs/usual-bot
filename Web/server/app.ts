@@ -11,11 +11,14 @@ import {
   type PasswordSignInRequest,
   type SharedSettings
 } from '../shared/api.js'
+import { linkPreviewPath } from '../shared/linkPreview.js'
+import { renderedFrameHTML, renderedFramePath, renderedFramePolicy } from '../shared/renderedFrame.js'
 import { widgetFrameHTML, widgetFramePath, widgetFramePolicy } from '../shared/widgetFrame.js'
 import { isAllowedGateway, normalizeAddress } from './address.js'
 import { type AddCloudMachine, addCloudMachine, newGatewayName } from './cloud.js'
 import { config } from './config.js'
 import { GatewayError, GatewaySession } from './gateway.js'
+import { PreviewRefused, sharedLinkPreview } from './linkPreview.js'
 import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
 import type { SavedGateway, StateStore } from './state.js'
 import { update } from './updates.js'
@@ -90,6 +93,25 @@ export function createApp(store: StateStore) {
   app.get(widgetFramePath, (c) => {
     c.header('Content-Security-Policy', widgetFramePolicy)
     return c.html(widgetFrameHTML)
+  })
+
+  // The document a reply's diagram is drawn in, sandboxed by the page (shared/renderedFrame.ts).
+  app.get(renderedFramePath, (c) => {
+    c.header('Content-Security-Policy', renderedFramePolicy)
+    return c.html(renderedFrameHTML)
+  })
+
+  // A reply's link preview: the page's title and icon, fetched here because the page can't read
+  // other sites (server/linkPreview.ts says how it's guarded). Checked like every /api route above.
+  app.get(linkPreviewPath, async (c) => {
+    const url = c.req.query('url') ?? ''
+    if (url === '' || url.length > 2048) return c.json({ error: 'refused', message: 'That isn’t a web address.' }, 400)
+    try {
+      return c.json(await sharedLinkPreview(url))
+    } catch (error) {
+      if (error instanceof PreviewRefused) return c.json({ error: 'refused', message: error.message }, 400)
+      return c.json({ error: 'unreachable', message: 'Couldn’t read that page.' }, 502)
+    }
   })
 
   app.get('/api/app', async (c) => {

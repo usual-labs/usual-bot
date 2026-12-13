@@ -48,6 +48,7 @@ const otherVerbs: Record<string, string> = {
   todo_list: 'to-do',
   cronjob: 'routine',
   text_to_speech: 'speak',
+  fish_speak: 'speak',
   vision_analyze: 'look',
   image_generate: 'image'
 }

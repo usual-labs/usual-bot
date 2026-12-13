@@ -161,7 +161,8 @@ export function plainPreview(text: string): string {
   // A widget line, whole or cut short by the gateway, isn't words to read.
   const words = text.replace(/::preview\{[^}]*\}?/g, '')
   if (words !== text && words.trim() === '') return widgetSentWords
-  const speech = /(MEDIA:)?[`"']?(\/|~\/)\S*tts_\d/.exec(words)
+  // Hermes's `tts_<date>…` or Fish Audio's `fish-<hex>` (`isSpeechFile`).
+  const speech = /(MEDIA:)?[`"']?(\/|~\/)\S*(tts_\d|fish-[0-9a-f])/.exec(words)
   if (speech) {
     // A Bot naming the voice file it made; often cut short, so the name can't be checked.
     const label = words.slice(0, speech.index).trim()
