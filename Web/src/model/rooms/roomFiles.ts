@@ -191,3 +191,29 @@ export async function postSample(room: RoomThread, text: string, files: Attachme
   if (event) room.state.apply([event])
   room.update()
 }
+
+const pathPrefix = 'room-file:'
+
+/**
+ * How the picture viewer names a room's file: it steps through paths, and a room's files have
+ * none, only their attachment ID.
+ */
+export function roomFilePath(attachmentId: string): string {
+  return pathPrefix + attachmentId
+}
+
+/** The room's file `path` names (`roomFilePath`); `null` for any other path. */
+export function roomFileAt(room: RoomThread, path: string): RoomFile | null {
+  if (!path.startsWith(pathPrefix)) return null
+  const id = path.slice(pathPrefix.length)
+  for (const files of room.state.files.values()) {
+    const file = files.find((item) => item.attachmentId === id)
+    if (file) return file
+  }
+  return null
+}
+
+/** The pictures that came with message `itemId`, for the picture viewer. */
+export function roomPictures(room: RoomThread, itemId: number): Array<{ path: string; name: string }> {
+  return (room.state.files.get(itemId) ?? []).filter((file) => file.kind === 'image').map((file) => ({ path: roomFilePath(file.attachmentId), name: file.name }))
+}

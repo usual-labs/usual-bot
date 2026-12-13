@@ -170,7 +170,8 @@ export class RoomThread extends RoomThreadSettings {
   /** The room list's newest word on this room. */
   update(summary?: RoomSummary) {
     if (summary) this.name = summary.name
-    const told = `${this.activity}|${this.unreadCount}|${this.preview}`
+    // With how many requests wait, which the tab's title and the app badge count.
+    const told = `${this.activity}|${this.unreadCount}|${this.preview}|${this.approvals.length}|${this.retries.length}`
     if (told !== this.told) {
       this.told = told
       this.context.sidebarChanged()

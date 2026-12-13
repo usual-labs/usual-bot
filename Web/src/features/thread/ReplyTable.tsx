@@ -6,6 +6,7 @@
 import { ArrowDownUp, ChevronDown, ChevronUp, Copy, Maximize2 } from 'lucide-react'
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
+import { ScrollCueBox } from '@/components/ScrollCueBox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { columnName, sortedOrder, tableCSV, tableMarkdown, tableModel, type TableModel, type TableSort, type TreeNode } from '@/features/thread/tableTools'
@@ -28,9 +29,9 @@ function TableView({ children, fullSize = false }: { children: ReactNode; fullSi
   return fullSize ? (
     <table>{children}</table>
   ) : (
-    <div className="thin-scroll max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
+    <ScrollCueBox axis="x" className="thin-scroll max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
       <table>{children}</table>
-    </div>
+    </ScrollCueBox>
   )
 }
 

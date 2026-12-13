@@ -7,6 +7,7 @@
  */
 import { ArrowDown, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Tip } from '@/components/ui/tooltip'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
 /** A message someone else wrote, which the pill counts while you read further up. */
@@ -80,25 +81,27 @@ export function NewMessagesPill({ count, onJump, onDismiss }: { count: number; o
   const text = newMessagesText(count)
   return (
     <div role="group" aria-label={text} className="pointer-events-auto flex h-[26px] items-center rounded-full bg-new-pill text-on-color shadow-float">
-      <button
-        type="button"
-        title="Jump to latest message"
-        aria-label={`Jump to latest message, ${text}`}
-        onClick={onJump}
-        className="flex h-full cursor-pointer items-center gap-1 rounded-l-full pr-1 pl-2.5 text-[12px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      >
-        <ArrowDown className="size-3 stroke-[2.5]" aria-hidden="true" />
-        {text}
-      </button>
-      <button
-        type="button"
-        title="Dismiss"
-        aria-label="Dismiss new messages"
-        onClick={onDismiss}
-        className="flex h-full cursor-pointer items-center rounded-r-full pr-2.5 pl-0.5 opacity-80 outline-none hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      >
-        <X className="size-3 stroke-[3]" aria-hidden="true" />
-      </button>
+      <Tip text="Jump to latest message">
+        <button
+          type="button"
+          aria-label={`Jump to latest message, ${text}`}
+          onClick={onJump}
+          className="flex h-full cursor-pointer items-center gap-1 rounded-l-full pr-1 pl-2.5 text-[12px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <ArrowDown className="size-3 stroke-[2.5]" aria-hidden="true" />
+          {text}
+        </button>
+      </Tip>
+      <Tip text="Dismiss">
+        <button
+          type="button"
+          aria-label="Dismiss new messages"
+          onClick={onDismiss}
+          className="flex h-full cursor-pointer items-center rounded-r-full pr-2.5 pl-0.5 opacity-80 outline-none hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <X className="size-3 stroke-[3]" aria-hidden="true" />
+        </button>
+      </Tip>
     </div>
   )
 }

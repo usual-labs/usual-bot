@@ -6,6 +6,7 @@
  */
 import { Command, Sparkles } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { useScrollCue } from '@/lib/scrollCue'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { cn } from '@/lib/utils'
 import { type Suggestion, suggestionId } from '@/features/composer/slash'
@@ -36,6 +37,7 @@ export function SuggestionMenu({
   useEffect(() => {
     list.current?.querySelector(`#${CSS.escape(suggestionOptionId(id, highlighted))}`)?.scrollIntoView({ block: 'nearest' })
   }, [id, highlighted])
+  useScrollCue(list)
   const label = items[0]?.kind === 'mention' ? 'Room members' : 'Skills and commands'
   return (
     <div
@@ -43,7 +45,7 @@ export function SuggestionMenu({
       id={id}
       role="listbox"
       aria-label={label}
-      className="thin-scroll overflow-y-auto rounded-[14px] border border-border bg-floating p-1 shadow-float"
+      className="thin-scroll scroll-cue-y overflow-y-auto rounded-[14px] border border-border bg-floating p-1 shadow-float"
       style={{ maxHeight: visibleRows * rowHeight + 8 }}
       // Clicking a row mustn't take focus from the box.
       onMouseDown={(event) => event.preventDefault()}

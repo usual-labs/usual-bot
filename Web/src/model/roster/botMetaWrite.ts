@@ -43,6 +43,14 @@ export const BotMetaWrite = {
     })
   },
 
+  /** A new Bot's name and, once its picture is stored, its picture kind, in one write. */
+  setNewBot(rpc: RPC, profile: string, title: string, isPhoto: boolean) {
+    return update(rpc, profile, (meta) => {
+      meta.title = title
+      if (isPhoto) meta.imageKind = 'photo'
+    })
+  },
+
   /** Hides the Bot from the sidebar, or shows it again; the official app writes `false` to show. */
   setHidden(rpc: RPC, profile: string, isHidden: boolean) {
     return update(rpc, profile, (meta) => {

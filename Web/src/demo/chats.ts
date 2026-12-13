@@ -26,7 +26,7 @@ import type { ChatUsage } from '@/model/chat/chatModel'
 import { makeGoal } from '@/model/chat/goal'
 import type { SlashCommand } from '@/model/chat/slashCommand'
 import { ThreadState } from '@/model/chat/threadState'
-import type { HistoryMessage } from '@/model/chat/transcriptItem'
+import { type HistoryMessage, parseHistoryMessage } from '@/model/chat/transcriptItem'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { roomContactId } from '@/model/rooms/room'
 import { nameRoomMembers } from '@/model/rooms/roomCalls'
@@ -62,17 +62,11 @@ async function longHistory(name: LongChat, end: number): Promise<HistoryMessage[
   const last = [...rows].reverse().find((row) => typeof row.timestamp === 'number')?.timestamp as number | undefined
   if (last === undefined) return []
   const shift = end / 1000 - last
-  return rows.map((row) => ({
-    role: String(row.role),
-    text: row.text as string | undefined,
-    name: row.name as string | undefined,
-    context: row.context as string | undefined,
-    toolCallId: row.tool_call_id as string | undefined,
-    timestamp: typeof row.timestamp === 'number' ? row.timestamp + shift : undefined,
-    reactions: [],
-    displayKind: row.display_kind as string | undefined,
-    args: row.args
-  }))
+  // As the gateway's history is read, so they're cleaned up the same way (`parseHistoryMessage`).
+  return rows.flatMap((row) => {
+    const message = parseHistoryMessage({ ...row, timestamp: typeof row.timestamp === 'number' ? row.timestamp + shift : undefined })
+    return message ? [message] : []
+  })
 }
 
 /** What other demo files add to a chat's transcript, by Bot ID (`chatCards.ts`): added with `extras`, so it stays once the long history loads. */

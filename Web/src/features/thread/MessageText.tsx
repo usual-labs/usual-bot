@@ -14,6 +14,7 @@ import { type ComponentProps, Fragment, memo, type ReactNode, useMemo } from 're
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
 import { CodeBlock } from '@/features/thread/CodeBlock'
 import { DetectedItemsContext, rehypeDetected } from '@/features/thread/detectedMarks'
+import { rehypeSingleBreaks } from '@/features/thread/singleBreaks'
 import { DetectedData, DetectedWords } from '@/features/thread/DetectedWords'
 import { DiagramBlock } from '@/features/thread/DiagramBlock'
 import { InlineWidget } from '@/features/thread/InlineWidget'
@@ -96,14 +97,14 @@ const components = {
 }
 
 const noItems: readonly DetectedItem[] = []
-const plainPlugins = Object.values(defaultRehypePlugins)
+const plainPlugins = [...Object.values(defaultRehypePlugins), rehypeSingleBreaks]
 
 /** Markdown alone, as a side answer or a reply's text shows it. */
 export const MessageMarkdown = memo(function MessageMarkdown({ text, className, items = noItems }: { text: string; className?: string; items?: readonly DetectedItem[] }) {
   const rehypePlugins = useMemo(() => (items.length > 0 ? [...plainPlugins, [rehypeDetected, { items }] as [typeof rehypeDetected, { items: readonly DetectedItem[] }]] : undefined), [items])
   return (
     <DetectedItemsContext.Provider value={items}>
-      <Streamdown mode="static" controls={false} plugins={{ math }} rehypePlugins={rehypePlugins} components={components} className={cn('message-markdown message-text text-ink', className)} parseIncompleteMarkdown={false}>
+      <Streamdown mode="static" controls={false} plugins={{ math }} rehypePlugins={rehypePlugins ?? plainPlugins} components={components} className={cn('message-markdown message-text text-ink', className)} parseIncompleteMarkdown={false}>
         {withMath(text)}
       </Streamdown>
     </DetectedItemsContext.Provider>

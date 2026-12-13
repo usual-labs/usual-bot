@@ -12,6 +12,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 're
 import { useStickToBottom } from 'use-stick-to-bottom'
 import { announce } from '@/components/announce'
 import { RowBoundary } from '@/components/RowBoundary'
+import { Tip } from '@/components/ui/tooltip'
 import { useReducedMotion } from '@/features/shell/navigation'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
@@ -164,7 +165,8 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
   return (
     <div className="relative h-full min-h-0">
       <div ref={stick.scrollRef} role="log" aria-label={label} aria-live="off" tabIndex={-1} className="thin-scroll h-full overflow-x-hidden overflow-y-auto outline-none [overflow-anchor:none]">
-        <div ref={stick.contentRef} className="mx-auto flex w-full max-w-(--column-max) flex-col gap-4 px-4 pt-4 pb-6 max-[699.98px]:px-3">
+        {/* Its first lines below Find's bars and the pinned bar while they show (`--find-bars`). */}
+        <div ref={stick.contentRef} className="mx-auto flex w-full max-w-(--column-max) flex-col gap-4 px-4 pt-[calc(1rem+var(--find-bars,0px))] pb-6 max-[699.98px]:px-3">
           <div ref={topSentinel} aria-hidden="true" className="h-px" />
           {start === 0 && header}
           {shown.map((row) => {
@@ -182,9 +184,9 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
         </div>
       </div>
       <div aria-hidden="true" className="edge-scrim-top pointer-events-none absolute inset-x-0 top-0 h-4" />
-      {/* Above the fade behind the bars and the message box. */}
+      {/* Above the message box's fade, over a fade of its own: on the text itself it read as part of it. */}
       {!stick.isAtBottom && newBelow.count > 0 && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-7 flex justify-center">
+        <div className="edge-scrim-bottom pointer-events-none absolute inset-x-0 bottom-0 flex justify-center pt-6 pb-7">
           <NewMessagesPill
             count={newBelow.count}
             onJump={() => void stick.scrollToBottom(reduced ? 'instant' : 'smooth')}
@@ -196,18 +198,19 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
         </div>
       )}
       {!stick.isAtBottom && newBelow.count === 0 && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-7 flex justify-center">
-          <button
-            type="button"
-            aria-label="Jump to latest message"
-            aria-description={hasNew ? 'New messages' : undefined}
-            title="Jump to latest message"
-            onClick={() => void stick.scrollToBottom(reduced ? 'instant' : 'smooth')}
-            className="pointer-events-auto relative flex size-9 cursor-pointer items-center justify-center rounded-full bg-floating text-ink shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            <ArrowDown className="size-4" aria-hidden="true" />
-            {hasNew && <span aria-hidden="true" className="absolute top-0 right-0 size-2.5 rounded-full border-2 border-floating bg-new-line" />}
-          </button>
+        <div className="edge-scrim-bottom pointer-events-none absolute inset-x-0 bottom-0 flex justify-center pt-6 pb-7">
+          <Tip text="Jump to latest message">
+            <button
+              type="button"
+              aria-label="Jump to latest message"
+              aria-description={hasNew ? 'New messages' : undefined}
+              onClick={() => void stick.scrollToBottom(reduced ? 'instant' : 'smooth')}
+              className="pointer-events-auto relative flex size-9 cursor-pointer items-center justify-center rounded-full bg-floating text-ink shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <ArrowDown className="size-4" aria-hidden="true" />
+              {hasNew && <span aria-hidden="true" className="absolute top-0 right-0 size-2.5 rounded-full border-2 border-floating bg-new-line" />}
+            </button>
+          </Tip>
         </div>
       )}
     </div>

@@ -6,6 +6,7 @@
  */
 import { BadgeCheck, Check, ChevronDown, ChevronRight, ChevronsUpDown, Cpu, Search } from 'lucide-react'
 import { useState } from 'react'
+import { ScrollCueBox } from '@/components/ScrollCueBox'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -218,7 +219,7 @@ export function ModelList({ thread, agentName, agentDefault, picking, dismiss, p
         />
       </label>
       <div className="border-t border-border" />
-      <div role="group" aria-label="Models" className={cn('thin-scroll overflow-y-auto p-1.5', phone ? 'min-h-0 flex-1' : 'max-h-[360px]')}>
+      <ScrollCueBox role="group" aria-label="Models" className={cn('thin-scroll overflow-y-auto p-1.5', phone ? 'min-h-0 flex-1' : 'max-h-[360px]')}>
         {thread.modelProviders.length === 0 ? (
           // The catalogue hasn't arrived (or can't): the current model, at least.
           row(model.name, model.provider)
@@ -227,7 +228,7 @@ export function ModelList({ thread, agentName, agentDefault, picking, dismiss, p
         ) : (
           groups.map(section)
         )}
-      </div>
+      </ScrollCueBox>
       <div className="flex items-center gap-2 border-t border-border p-2.5">
         <span className="flex-1 text-[11.5px] text-secondary-ink">Changes this chat only</span>
         {isBotDefault(agentDefault, model.name, model.provider) ? (

@@ -22,6 +22,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Tip } from '@/components/ui/tooltip'
 import { displayAddress } from '@/gateway/errors'
 import { type LinkState, linkStatusText } from '@/gateway/linkStatus'
 import { useShellNavigation } from '@/features/shell/navigation'
@@ -59,22 +60,23 @@ export function GatewayStatusButton({ app, gateway }: { app: AppModel; gateway: 
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label={`Gateway ${name}, ${status}`}
-            aria-description={hasNews ? 'New notifications on your other gateway' : undefined}
-            title={`${name}: ${status}`}
-            className="@container flex h-9 min-w-0 flex-1 cursor-pointer rounded-full bg-floating px-3.5 text-[12.5px] text-secondary-ink shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            {/* With Library, Plugins and Routines beside it, a narrow list leaves no room for words: the dot stands alone rather than "W…". */}
-            <span className="flex h-full w-full min-w-0 items-center gap-2 @max-[6rem]:justify-center">
-              <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', linkDotClass(state))} />
-              <span className="truncate @max-[6rem]:hidden">{label}</span>
-              {hasNews && <NewsDot />}
-            </span>
-          </button>
-        </DropdownMenuTrigger>
+        <Tip text={`${name}: ${status}`}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Gateway ${name}, ${status}`}
+              aria-description={hasNews ? 'New notifications on your other gateway' : undefined}
+              className="@container flex h-9 min-w-0 flex-1 cursor-pointer rounded-full bg-floating px-3.5 text-[12.5px] text-secondary-ink shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              {/* With Library, Plugins and Routines beside it, a narrow list leaves no room for words: the dot stands alone rather than "W…". */}
+              <span className="flex h-full w-full min-w-0 items-center gap-2 @max-[6rem]:justify-center">
+                <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', linkDotClass(state))} />
+                <span className="truncate @max-[6rem]:hidden">{label}</span>
+                {hasNews && <NewsDot />}
+              </span>
+            </button>
+          </DropdownMenuTrigger>
+        </Tip>
         <DropdownMenuContent side="top" align="start" className="w-64 bg-floating shadow-float">
           <DropdownMenuLabel className="flex flex-col gap-0.5">
             <span className="truncate">{name}</span>

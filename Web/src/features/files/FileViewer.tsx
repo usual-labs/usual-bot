@@ -8,9 +8,10 @@
  * file to download.
  */
 import { Download, FileText, FileImage, FileAudio, FileVideo, File as FileIcon, LoaderCircle, RotateCw, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Streamdown } from 'streamdown'
 import { Button } from '@/components/ui/button'
+import { Tip } from '@/components/ui/tooltip'
 import { CodeView } from '@/features/files/CodeView'
 import { fileKind, type FileKind } from '@/features/files/fileKind'
 import { loadFile, type ViewedFile } from '@/features/files/fileSource'
@@ -25,6 +26,35 @@ type Phase = { kind: 'loading' } | { kind: 'ready'; url: string; text: string | 
 
 const icons: Record<FileKind, typeof FileIcon> = { image: FileImage, pdf: FileText, markdown: FileText, text: FileText, audio: FileAudio, video: FileVideo, other: FileIcon }
 
+/**
+ * Takes the keyboard when the file opens, so Esc reaches it, and gives it back where it was when it
+ * closes, unless you've moved on.
+ */
+function useReturningFocus() {
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const element = panel.current
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    element?.focus({ preventScroll: true })
+    return () => {
+      const focus = document.activeElement
+      const lost = focus === null || focus === document.body || (element?.contains(focus) ?? false)
+      if (lost && before?.isConnected) before.focus({ preventScroll: true })
+    }
+  }, [])
+  return panel
+}
+
+const blobIds = new WeakMap<Blob, number>()
+let nextBlobId = 0
+
+/** The same bytes, the same file: another object for them isn't another file. */
+function blobId(blob: Blob): number {
+  let id = blobIds.get(blob)
+  if (id === undefined) blobIds.set(blob, (id = ++nextBlobId))
+  return id
+}
+
 export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose: () => void; contactId?: string | null }) {
   const { gatewayId, file, onClose } = props
   const gateway = useGateway(gatewayId)
@@ -37,7 +67,8 @@ export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose
   const profile = contact && contact.kind === 'agent' ? profileOf(contact) : null
   const sessionId = contact?.chatId ?? null
   const isDemo = gateway?.isDemo ?? false
-  const key = useMemo(() => [file.path, file.url, file.name, profile, attempt].join('\u0000'), [file.path, file.url, file.name, profile, attempt])
+  const panel = useReturningFocus()
+  const key = useMemo(() => [file.path, file.data ? blobId(file.data) : '', file.name, profile, attempt].join('\u0000'), [file.path, file.data, file.name, profile, attempt])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -69,22 +100,38 @@ export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose
 
   const Icon = icons[kind]
   return (
-    <section aria-label={file.name} className="flex h-full min-h-0 flex-col bg-pane" data-slot="file-viewer">
+    <section
+      ref={panel}
+      tabIndex={-1}
+      aria-label={file.name}
+      className="flex h-full min-h-0 flex-col bg-pane outline-none"
+      data-slot="file-viewer"
+      onKeyDown={(event) => {
+        // Esc closes it, as Done closes the Mac's file sheet; a PDF or a player keeps its own keys.
+        if (event.key !== 'Escape' || event.defaultPrevented) return
+        event.preventDefault()
+        onClose()
+      }}
+    >
       <header className="flex min-h-12 items-center gap-2 border-b border-border py-1.5 pr-2 pl-4">
         <Icon className="size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
         <h2 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink" title={file.name}>
           {file.name}
         </h2>
         {phase.kind === 'ready' && (
-          <Button asChild variant="ghost" size="icon-sm">
-            <a href={phase.url} download={file.name} aria-label={`Download ${file.name}`} title={`Download ${file.name}`}>
-              <Download aria-hidden="true" />
-            </a>
-          </Button>
+          <Tip text={`Download ${file.name}`} side="bottom">
+            <Button asChild variant="ghost" size="icon-sm">
+              <a href={phase.url} download={file.name} aria-label={`Download ${file.name}`}>
+                <Download aria-hidden="true" />
+              </a>
+            </Button>
+          </Tip>
         )}
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" title="Close" onClick={onClose}>
-          <X aria-hidden="true" />
-        </Button>
+        <Tip text="Close" side="bottom">
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
+            <X aria-hidden="true" />
+          </Button>
+        </Tip>
       </header>
       <div className="relative min-h-0 flex-1 overflow-auto">
         {phase.kind === 'loading' && (

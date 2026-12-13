@@ -51,16 +51,12 @@ export async function createBot(model: GatewayModel, name: BotName, about: strin
     const profile = await BotProfiles.create(rpc, name, description)
     contact = { ...contact, id: profile, details: { profile, description: description ?? undefined } }
     // The profile exists from here on, so nothing below undoes it: a name that didn't save shows as
-    // the profile's, and the picture can be set again.
-    await BotMetaWrite.setTitle(rpc, profile, name.title).catch(() => undefined)
-    if (picture) {
-      try {
-        await BotProfiles.setPicture(rpc, profile, picture)
-      } catch {
-        pictureFailed = true
-      }
-    }
-    canReply = (await BotProfiles.canReply(rpc, profile)) ?? true
+    // the profile's, and the picture can be set again. Asking whether it can reply takes Hermes up
+    // to 4 s (`setup.runtime_check`), so it runs beside the name and picture, which go in one write:
+    // each write first lists every profile. The Mac does these one after another.
+    const [saved, replies] = await Promise.all([saveLook(rpc, profile, name.title, picture), BotProfiles.canReply(rpc, profile)])
+    pictureFailed = picture !== null && !saved
+    canReply = replies ?? true
     // In the background: Hermes clones the plugin for it, which can take a while.
     void installPluginInto(model, profile, rpc)
   }
@@ -70,6 +66,19 @@ export async function createBot(model: GatewayModel, name: BotName, about: strin
   }
   listNewBot(model, contact)
   return { id: contact.id, canReply, pictureFailed }
+}
+
+/** Names a new Bot and stores its picture, if any; `false` when the picture didn't save. */
+async function saveLook(rpc: Link, profile: string, title: string, picture: string | null): Promise<boolean> {
+  const stored = picture === null ? false : await BotProfiles.storePicture(rpc, profile, picture).then(
+    () => true,
+    () => false
+  )
+  const written = await BotMetaWrite.setNewBot(rpc, profile, title, stored).then(
+    () => true,
+    () => false
+  )
+  return stored && written
 }
 
 /** Shows a Bot just made here at once, before the gateway's next roster says so. */

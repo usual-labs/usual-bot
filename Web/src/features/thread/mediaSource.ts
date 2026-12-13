@@ -24,6 +24,8 @@ export interface MediaSource {
   openPicture?: (path: string, profile: string | null) => void
   /** The gateway's reachable, so a file not fetched yet can be. */
   isOnline: boolean
+  /** A room's file a path names (`roomFilePath`), read the room's way; `null` for any other path. */
+  roomFile?: (path: string) => Promise<Blob> | null
 }
 
 export const MediaContext = createContext<MediaSource | null>(null)
@@ -88,14 +90,16 @@ export function useGatewayFile(path: string | null, enabled = true): { phase: Fi
         if (url) URL.revokeObjectURL(url)
       }
     }
-    if (!online && !source.isDemo) {
+    // A room's file may be in this browser already, as the demo's always are.
+    const fromRoom = source.roomFile?.(path) ?? null
+    if (!fromRoom && !online && !source.isDemo) {
       setPhase({ kind: 'failed', message: 'Not downloaded yet. Connect to your gateway to see it.' })
       return
     }
     const controller = new AbortController()
     setPhase({ kind: 'loading' })
     const file: ViewedFile = { name: fileName(path), path }
-    loadFile({ gatewayId: source.gatewayId, file, profile: source.profile, sessionId: source.sessionId, isDemo: source.isDemo, signal: controller.signal }).then(
+    ;(fromRoom ?? loadFile({ gatewayId: source.gatewayId, file, profile: source.profile, sessionId: source.sessionId, isDemo: source.isDemo, signal: controller.signal })).then(
       (blob) => {
         if (controller.signal.aborted) return
         keep(key, blob)

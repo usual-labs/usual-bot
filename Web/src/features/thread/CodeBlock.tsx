@@ -5,9 +5,10 @@
  * reply has code. JSON can show as a tree (JSONTree.swift); a diagram's code has Show Diagram.
  */
 import { Check, Copy } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { JSONTreeView } from '@/features/thread/JSONTreeView'
 import { isContainer, isJSONLanguage, jsonTree } from '@/features/thread/jsonTree'
+import { useScrollCue } from '@/lib/scrollCue'
 import { cn } from '@/lib/utils'
 
 interface Token {
@@ -47,6 +48,9 @@ export function CodeBlock({ code, language, alternative }: { code: string; langu
   const [lines, setLines] = useState<Token[][] | null>(null)
   const [copied, setCopied] = useState(false)
   const [showsTree, setShowsTree] = useState(false)
+  // A line wider than the block scrolls across; its edge fades so you can tell.
+  const scroller = useRef<HTMLPreElement>(null)
+  useScrollCue(scroller, 'x')
   // Parsed for a JSON block only, to offer a tree when it is one, and remembered.
   const tree = isJSONLanguage(language) ? jsonTree(code) : null
   const offersTree = tree !== null && isContainer(tree)
@@ -98,7 +102,7 @@ export function CodeBlock({ code, language, alternative }: { code: string; langu
       {showsTree && tree ? (
         <JSONTreeView root={tree} />
       ) : (
-      <pre tabIndex={0} aria-label={language ? `${language} code` : 'Code'} className="thin-scroll overflow-x-auto px-3 pb-3 font-mono text-[12.5px] leading-[1.55] text-code-ink outline-none select-text focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <pre ref={scroller} tabIndex={0} aria-label={language ? `${language} code` : 'Code'} className="thin-scroll scroll-cue-x overflow-x-auto px-3 pb-3 font-mono text-[12.5px] leading-[1.55] text-code-ink outline-none select-text focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <code>
           {lines
             ? lines.map((line, index) => (

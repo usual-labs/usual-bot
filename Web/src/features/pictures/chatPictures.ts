@@ -30,6 +30,9 @@ export interface ChatPicture {
 /** A room member's name and the profile its files live in. */
 export type MemberOf = (id: string) => { name: string; profile: string | null }
 
+/** The pictures that came with a room's message, by item ID, named as the viewer reads them (`roomFilePath`). */
+export type FilesOf = (itemId: number) => ReadonlyArray<{ path: string; name: string }>
+
 const isPicture = (path: string) => fileKind(path) === 'image'
 
 /** Pictures a reply holds, in order: its files, the ones its Markdown shows, and the paths its words name. */
@@ -53,8 +56,8 @@ function decodeURIComponentSafely(path: string): string {
   }
 }
 
-/** The chat's pictures, oldest first, each where its message is. */
-export function picturesIn(items: readonly TranscriptItem[], memberOf?: MemberOf): ChatPicture[] {
+/** The chat's pictures, oldest first, each where its message is. A room's also come with its messages (`filesOf`). */
+export function picturesIn(items: readonly TranscriptItem[], memberOf?: MemberOf, filesOf?: FilesOf): ChatPicture[] {
   const pictures: ChatPicture[] = []
   const add = (item: TranscriptItem, path: string, name: string, author: PictureAuthor, profile: string | null) =>
     pictures.push({ id: `${item.id}:${pictures.length}`, path, name, profile, author, date: item.date, itemId: item.id })
@@ -69,6 +72,10 @@ export function picturesIn(items: readonly TranscriptItem[], memberOf?: MemberOf
     } else if (content.kind === 'member') {
       const member = memberOf?.(content.id) ?? { name: content.id, profile: null }
       for (const path of replyPictures(content.text)) add(item, path, fileName(path), { kind: 'member', name: member.name }, member.profile)
+    }
+    for (const file of filesOf?.(item.id) ?? []) {
+      const author: PictureAuthor = content.kind === 'member' ? { kind: 'member', name: memberOf?.(content.id).name ?? content.id } : { kind: 'you' }
+      add(item, file.path, file.name, author, null)
     }
   }
   return pictures

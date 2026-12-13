@@ -114,6 +114,23 @@ test('quotes a late reply in a room, shows its files, and changes its members', 
   await expect(room.getByText('Ops joined the room')).toBeVisible()
 })
 
+test('opens a room’s picture in the picture viewer and its file beside the room, from the demo’s own copies', async ({ page }) => {
+  await page.goto('/g/demo-work/r/launch')
+  const room = chat(page, 'Launch crew')
+  await room.getByRole('button', { name: 'Image launch-hero.png' }).click()
+  const viewer = page.getByRole('dialog', { name: 'launch-hero.png' })
+  await expect(viewer.getByRole('img')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toBeHidden()
+
+  await room.getByRole('button', { name: 'File launch-checklist.md' }).click()
+  const file = page.getByRole('region', { name: 'launch-checklist.md' })
+  await expect(file.getByText('Migration on staging')).toBeVisible()
+  await expect(file.getByRole('alert')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(file).toBeHidden()
+})
+
 test('runs a widget in one frame, and makes it again when its page leaves', async ({ page }) => {
   let frames = 0
   page.on('request', (request) => {

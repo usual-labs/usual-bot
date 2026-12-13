@@ -426,7 +426,10 @@ export class ChatThread extends Observable {
     }
     const summary = summarizeState(this.state, this.turnIsForABot)
     if (!sameSummary(summary, this.sidebar)) this.sidebar = summary
-    const told = `${this.activity}|${this.unreadCount}|${this.markedUnreadAt}|${JSON.stringify(this.sidebar)}`
+    // With how many requests wait: the tab's title and the app badge count each one, so one answered
+    // while another waits changes them though the chat still needs you.
+    const requests = [this.approvals.length, this.questions.length, this.secrets.length, this.vaultPrompts.length, this.connection?.request.id ?? '', this.computerAsk?.id ?? ''].join(',')
+    const told = `${this.activity}|${this.unreadCount}|${this.markedUnreadAt}|${requests}|${JSON.stringify(this.sidebar)}`
     if (told !== this.told) {
       this.told = told
       this.context.sidebarChanged()

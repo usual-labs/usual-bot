@@ -9,6 +9,7 @@ import { field, int, num, rows, str } from '@/gateway/json'
 import type { AnsweredApproval } from '@/model/chat/answeredApproval'
 import type { BotAnswer, BotAsk } from '@/model/chat/botTalk'
 import { stripInjectedContext } from '@/model/chat/injectedContext'
+import { storedText } from '@/model/chat/storedContent'
 import type { Helper, Todo } from '@/model/chat/liveActivity'
 
 /** What one transcript item shows. `kind` says which. */
@@ -180,7 +181,7 @@ export function parseHistoryMessage(row: unknown): HistoryMessage | null {
   const text = str(field(row, 'text'))
   const metadata = field(row, 'display_metadata')
   const message: HistoryMessage = { role, reactions: reactionList(field(metadata, 'reactions')) }
-  if (text !== undefined) message.text = role === 'user' ? stripInjectedContext(text) : text
+  if (text !== undefined) message.text = role === 'user' ? stripInjectedContext(storedText(text)) : role === 'assistant' ? storedText(text) : text
   const name = str(field(row, 'name'))
   if (name !== undefined) message.name = name
   const context = str(field(row, 'context'))

@@ -11,7 +11,8 @@ import RFB from '@novnc/novnc'
 import { Keyboard } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Failed, OverlayButton, Overlay, ScreenBar, Stage, StatusPill, Working, type PillTone } from '@/features/screen/ScreenParts'
+import { controlPill } from '@/features/screen/controlPill'
+import { Failed, OverlayButton, Overlay, ScreenBar, Stage, StatusPill, Working } from '@/features/screen/ScreenParts'
 import type { Contact } from '@/model/contact'
 import { isUsingTool } from '@/model/terminal/botCommands'
 import { Keysym, keysymFor } from '@/model/screen/keysym'
@@ -50,14 +51,7 @@ export function ComputerView({ contact, screen, thread, isOnline, onClose }: { c
     if (control !== 'you') setShowsKeyboard(false)
   }, [control])
 
-  const pill: [string, PillTone] =
-    control === 'you'
-      ? ['You’re in control', 'danger']
-      : control === 'someoneElse'
-        ? ['Someone else is in control', 'needsYou']
-        : thread && isUsingTool(thread.items, thread.isRunning, isComputerTool)
-          ? [`${name} is using it`, 'online']
-          : [`${name} is in control`, 'secondary']
+  const pill = controlPill(control, status?.running ?? null, thread !== null && isUsingTool(thread.items, thread.isRunning, isComputerTool), name)
 
   // What's worth knowing under the bar, most pressing first.
   const lines: string[] = []

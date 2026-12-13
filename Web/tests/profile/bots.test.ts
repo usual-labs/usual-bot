@@ -116,13 +116,37 @@ describe('making and changing Bots', () => {
     const bot = await createBot(model, botName('Job Scout'), '  Finds roles  ', picture)
     expect(bot).toEqual({ id: 'job-scout', canReply: false, pictureFailed: false })
     expect(writes(link, 'profiles.create')[0]).toMatchObject({ name: 'job-scout', share_auth: true, description: 'Finds roles' })
-    expect(writes(link, 'profiles.configure').map((params) => (params.ui_meta as Record<string, Record<string, unknown>>)['hermes-bots'])).toEqual([
-      { title: 'Job Scout' },
-      { title: 'Job Scout', imageKind: 'photo' }
-    ])
+    // The name and the picture's kind in one write, after the picture is stored.
+    expect(writes(link, 'profiles.configure').map((params) => (params.ui_meta as Record<string, Record<string, unknown>>)['hermes-bots'])).toEqual([{ title: 'Job Scout', imageKind: 'photo' }])
+    const order = link.sent.map((call) => call.method)
+    expect(order.indexOf('profiles.set_asset')).toBeLessThan(order.indexOf('profiles.configure'))
     const contact = model.contact('job-scout')!
     expect(contact).toMatchObject({ name: 'Job Scout', picture: { isPhoto: true } })
     await expect(createBot(model, botName('job scout'), null, null)).rejects.toThrow()
+  })
+
+  it('asks whether a new Bot can reply while it names it, not after', async () => {
+    const { model, link } = gateway()
+    await online(model, link)
+    let answer: (value: unknown) => void = () => undefined
+    link.answers['setup.runtime_check'] = () => new Promise((resolve) => (answer = resolve))
+    const making = createBot(model, botName('Job Scout'), null, picture)
+    await vi.waitFor(() => expect(writes(link, 'profiles.configure')).toHaveLength(1))
+    const order = link.sent.map((call) => call.method)
+    expect(order.indexOf('setup.runtime_check')).toBeLessThan(order.indexOf('profiles.configure'))
+    answer({ ok: true })
+    expect(await making).toEqual({ id: 'job-scout', canReply: true, pictureFailed: false })
+  })
+
+  it('says the picture didn’t save when storing it fails, and still names the Bot', async () => {
+    const { model, link } = gateway()
+    await online(model, link)
+    link.answers['profiles.set_asset'] = () => {
+      throw new Error('disk full')
+    }
+    const bot = await createBot(model, botName('Job Scout'), null, picture)
+    expect(bot.pictureFailed).toBe(true)
+    expect(writes(link, 'profiles.configure').map((params) => (params.ui_meta as Record<string, Record<string, unknown>>)['hermes-bots'])).toEqual([{ title: 'Job Scout' }])
   })
 
   it('renames a Bot everywhere, keeping its profile', async () => {

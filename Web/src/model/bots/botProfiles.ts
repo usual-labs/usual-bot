@@ -37,8 +37,13 @@ export const BotProfiles = {
    * photo, which gives the Bot a new revision so every app reads the picture again.
    */
   async setPicture(rpc: RPC, profile: string, dataURL: string) {
-    await rpc.request('profiles.set_asset', { name: profile, asset: 'avatar', data: dataURL })
+    await BotProfiles.storePicture(rpc, profile, dataURL)
     await BotMetaWrite.setPictureKind(rpc, profile, true)
+  },
+
+  /** Stores the picture alone; apps read it again only once it's marked a photo (`setPictureKind`). */
+  async storePicture(rpc: RPC, profile: string, dataURL: string) {
+    await rpc.request('profiles.set_asset', { name: profile, asset: 'avatar', data: dataURL })
   },
 
   /** Removes the Bot's picture, so apps draw its face again. */

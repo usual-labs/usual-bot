@@ -62,3 +62,23 @@
     animation: none;
   }
 }
+
+/* A scrolling box with more past an edge fades there (scrollCue.ts). */
+.scroll-cue-y[data-more-before] {
+  mask-image: linear-gradient(to bottom, transparent, #000 24px);
+}
+.scroll-cue-y[data-more-after] {
+  mask-image: linear-gradient(to top, transparent, #000 24px);
+}
+.scroll-cue-y[data-more-before][data-more-after] {
+  mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.scroll-cue-x[data-more-before] {
+  mask-image: linear-gradient(to right, transparent, #000 24px);
+}
+.scroll-cue-x[data-more-after] {
+  mask-image: linear-gradient(to left, transparent, #000 24px);
+}
+.scroll-cue-x[data-more-before][data-more-after] {
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}

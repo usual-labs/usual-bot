@@ -1,7 +1,8 @@
 /**
  * Port of UsualUI/Room/RoomMessageParts.swift: what a member's reply answers, as a quote over it,
- * and the files that came with a room message, as tiles. Images show a small copy; any file opens
- * in the file viewer once it's read from the gateway (`groups.attachment.download`).
+ * and the files that came with a room message, as tiles. Images show a small copy and open in the
+ * picture viewer among the room's others; any other file opens in the file viewer once it's read
+ * from the gateway (`groups.attachment.download`).
  */
 import { FileText, ImageIcon, LoaderCircle, Reply } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -9,8 +10,10 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import type { ViewedFile } from '@/features/files/fileSource'
 import { memberColorClass, memberColorStyle, type MemberColor } from '@/features/rooms/memberColor'
 import { describeError } from '@/gateway/errors'
+import { Tip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { opensFiles, roomFileData } from '@/model/rooms/roomFiles'
+import { useMediaSource } from '@/features/thread/mediaSource'
+import { opensFiles, roomFileData, roomFilePath } from '@/model/rooms/roomFiles'
 import type { RoomFile } from '@/model/rooms/roomMessages'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 
@@ -24,22 +27,23 @@ export const memberInset = 38
 export function RoomReplyQuote({ author, text, color, onShow }: { author: string; text: string; color: MemberColor | null; onShow: () => void }) {
   const style = color ? memberColorStyle(color) : undefined
   return (
-    <button
-      type="button"
-      onClick={onShow}
-      title="Show the message this answers"
-      aria-label={`Answering ${author}: ${text}`}
-      aria-description="Shows that message"
-      style={{ ...style, marginLeft: memberInset, maxWidth: `min(calc(100% - ${memberInset}px), 560px)` }}
-      className="mb-1 flex cursor-pointer items-center gap-1.5 rounded-[6px] text-left text-[12.5px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-    >
-      <span aria-hidden="true" className={cn('h-4 w-0.5 shrink-0 rounded-full opacity-70', color ? 'bg-[var(--member-light)] dark:bg-[var(--member-dark)]' : 'bg-ink')} />
-      <Reply aria-hidden="true" className="size-3 shrink-0 text-secondary-ink" />
-      <span className="min-w-0 truncate">
-        <span className={cn('font-semibold', color ? memberColorClass : 'text-ink')}>{author}</span>
-        <span className="text-secondary-ink">{'  '}{text}</span>
-      </span>
-    </button>
+    <Tip text="Show the message this answers">
+      <button
+        type="button"
+        onClick={onShow}
+        aria-label={`Answering ${author}: ${text}`}
+        aria-description="Shows that message"
+        style={{ ...style, marginLeft: memberInset, maxWidth: `min(calc(100% - ${memberInset}px), 560px)` }}
+        className="mb-1 flex cursor-pointer items-center gap-1.5 rounded-[6px] text-left text-[12.5px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <span aria-hidden="true" className={cn('h-4 w-0.5 shrink-0 rounded-full opacity-70', color ? 'bg-[var(--member-light)] dark:bg-[var(--member-dark)]' : 'bg-ink')} />
+        <Reply aria-hidden="true" className="size-3 shrink-0 text-secondary-ink" />
+        <span className="min-w-0 truncate">
+          <span className={cn('font-semibold', color ? memberColorClass : 'text-ink')}>{author}</span>
+          <span className="text-secondary-ink">{'  '}{text}</span>
+        </span>
+      </button>
+    </Tip>
   )
 }
 
@@ -78,6 +82,7 @@ export function RoomFilesRow({ files, room, isMine, openFile }: { files: RoomFil
 /** One file from a room message: an image as a small picture once read, anything else by name. */
 function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThread; openFile: (file: ViewedFile) => void }) {
   const opens = opensFiles(room)
+  const source = useMediaSource()
   const [thumbnail, setThumbnail] = useState<string | null>(() => addresses.get(file.attachmentId) ?? null)
   const [loading, setLoading] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -102,9 +107,11 @@ function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThre
   }, [file, room, opens, thumbnail])
 
   const open = () => {
+    // A picture opens in the picture viewer, among the room's others, which reads it itself.
+    if (file.kind === 'image' && source?.openPicture) return source.openPicture(roomFilePath(file.attachmentId), null)
     setLoading(true)
-    addressOf(room, file)
-      .then(({ url }) => openFile({ name: file.name, url, mime: file.mime, size: file.size }))
+    roomFileData(room, file)
+      .then((data) => openFile({ name: file.name, data, mime: file.mime, size: file.size }))
       .catch((error: unknown) => setProblem(`“${file.name}” couldn’t be read from the gateway. ${describeError(error)}`))
       .finally(() => setLoading(false))
   }
@@ -112,32 +119,35 @@ function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThre
   const label = `${file.kind === 'image' ? 'Image' : 'File'} ${file.name}`
   return (
     <>
-      <button
-        type="button"
-        onClick={open}
-        disabled={!opens || loading}
-        title={opens ? `Open ${file.name}` : 'This gateway can’t send files back'}
-        aria-label={label}
-        className="cursor-pointer rounded-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default"
-      >
-        {file.kind === 'image' && thumbnail ? (
-          <img src={thumbnail} alt="" className="block size-16 rounded-[12px] object-cover" />
-        ) : (
-          <span className="flex min-h-10 items-center gap-2 rounded-[12px] bg-selection px-3 py-1.5 text-left">
-            {loading ? (
-              <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin text-secondary-ink" />
-            ) : file.kind === 'image' ? (
-              <ImageIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-ink" />
-            ) : (
-              <FileText aria-hidden="true" className="size-4 shrink-0 text-secondary-ink" />
-            )}
-            <span className="flex min-w-0 flex-col">
-              <span className="max-w-[220px] truncate text-[13px] text-ink">{file.name}</span>
-              <span className="text-[11px] text-secondary-ink">{fileSizeWords(file.size)}</span>
+      <Tip text={opens ? `Open ${file.name}` : 'This gateway can’t send files back'}>
+        <button
+          type="button"
+          // Not `disabled` while the gateway can't send it: a disabled button gets no tip saying why.
+          onClick={() => opens && open()}
+          disabled={loading}
+          aria-disabled={!opens || undefined}
+          aria-label={label}
+          className="cursor-pointer rounded-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default aria-disabled:cursor-default"
+        >
+          {file.kind === 'image' && thumbnail ? (
+            <img src={thumbnail} alt="" className="block size-16 rounded-[12px] object-cover" />
+          ) : (
+            <span className="flex min-h-10 items-center gap-2 rounded-[12px] bg-selection px-3 py-1.5 text-left">
+              {loading ? (
+                <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin text-secondary-ink" />
+              ) : file.kind === 'image' ? (
+                <ImageIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-ink" />
+              ) : (
+                <FileText aria-hidden="true" className="size-4 shrink-0 text-secondary-ink" />
+              )}
+              <span className="flex min-w-0 flex-col">
+                <span className="max-w-[220px] truncate text-[13px] text-ink">{file.name}</span>
+                <span className="text-[11px] text-secondary-ink">{fileSizeWords(file.size)}</span>
+              </span>
             </span>
-          </span>
-        )}
-      </button>
+          )}
+        </button>
+      </Tip>
       {problem !== null && (
         <AlertDialog open onOpenChange={(isOpen) => !isOpen && setProblem(null)}>
           <AlertDialogContent className="bg-floating">

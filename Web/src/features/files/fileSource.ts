@@ -12,7 +12,11 @@ import { mimeType } from '@/features/files/fileKind'
 export interface ViewedFile {
   name: string
   path?: string
-  url?: string
+  /**
+   * The file's bytes, when this browser has them (a room's file). Never an object URL to fetch:
+   * the page's `connect-src` refuses `blob:`, which read as "Not connected".
+   */
+  data?: Blob
   mime?: string
   size?: number
 }
@@ -41,6 +45,7 @@ export function downloadPath(path: string, profile: string | null, sessionId: st
 export async function loadFile(options: { gatewayId: string; file: ViewedFile; profile: string | null; sessionId: string | null; isDemo: boolean; signal?: AbortSignal }): Promise<Blob> {
   const { file } = options
   const type = mimeType(file.name, file.mime)
+  if (file.data) return file.data.type === type ? file.data : new Blob([file.data], { type })
   if (file.path && options.isDemo) {
     const make = demoFiles.get(file.path)
     if (!make) throw new FileProblem('This file isn’t in the demo.')
@@ -56,11 +61,10 @@ export async function loadFile(options: { gatewayId: string; file: ViewedFile; p
     }
     return blob.type === type ? blob : new Blob([blob], { type })
   }
+  if (!file.path) throw new FileProblem('This file isn’t on the gateway.')
   let response: Response
   try {
-    response = file.path
-      ? await gatewayFetch(options.gatewayId, downloadPath(file.path, options.profile, options.sessionId), { signal: options.signal })
-      : await fetch(file.url ?? '', { signal: options.signal })
+    response = await gatewayFetch(options.gatewayId, downloadPath(file.path, options.profile, options.sessionId), { signal: options.signal })
   } catch (error) {
     if ((error as Error)?.name === 'AbortError') throw error
     throw new FileProblem(errorWords.notConnected)

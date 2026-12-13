@@ -190,6 +190,16 @@
     0 0 0 6px var(--found-border);
 }
 
+/* The words Find found (findHighlights.ts): in every message it found them in, and stronger in the one shown. */
+::highlight(find-match) {
+  background-color: var(--found-fill);
+  color: var(--ink);
+}
+::highlight(find-current) {
+  background-color: var(--found-border);
+  color: var(--ink);
+}
+
 /* A table at full size (ReplyTable.tsx): every column at its own width, scrolling both ways. */
 .full-table th,
 .full-table td {

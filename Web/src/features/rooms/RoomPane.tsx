@@ -29,6 +29,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useGateway, useRoom } from '@/model/react'
 import { roomContactId } from '@/model/rooms/room'
 import { roomEditingUnavailable } from '@/model/rooms/roomEditing'
+import { roomFileAt, roomFileData, roomPictures } from '@/model/rooms/roomFiles'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 import { appearedAnnouncement } from '@/features/thread/announcements'
 import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
@@ -147,14 +148,32 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     opener.current = openFile
   }, [openFile])
   // A member's picture is read from its own profile, as MemberMedia reads it.
-  const pictures = usePictureViewer(items, contact.name, contact.id, (memberId) => {
-    const member = author(memberId)
-    return { name: member?.name ?? memberId, profile: member?.contact ? profileOf(member.contact) : null }
-  })
+  const pictures = usePictureViewer(
+    items,
+    contact.name,
+    contact.id,
+    (memberId) => {
+      const member = author(memberId)
+      return { name: member?.name ?? memberId, profile: member?.contact ? profileOf(member.contact) : null }
+    },
+    (itemId) => roomPictures(room, itemId)
+  )
   // Files a room's replies name are on the gateway, not in one Bot's chat.
   const media = useMemo<MediaSource>(
-    () => ({ gatewayId: gateway.id, profile: null, sessionId: null, isDemo: gateway.isDemo, openFile: (file) => opener.current(file), openPicture: pictures.open, isOnline }),
-    [gateway.id, gateway.isDemo, pictures.open, isOnline]
+    () => ({
+      gatewayId: gateway.id,
+      profile: null,
+      sessionId: null,
+      isDemo: gateway.isDemo,
+      openFile: (file) => opener.current(file),
+      openPicture: pictures.open,
+      isOnline,
+      roomFile: (path) => {
+        const file = roomFileAt(room, path)
+        return file ? roomFileData(room, file) : null
+      }
+    }),
+    [gateway.id, gateway.isDemo, pictures.open, isOnline, room]
   )
   // A room's widgets can't send: there's no one Bot's chat for a message to go to.
   const widgets = useMemo<WidgetChat>(() => ({ send: null, turnsEnded: 0, succession: widgetSuccession(items) }), [items])

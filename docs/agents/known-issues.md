@@ -526,6 +526,15 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   chat. Until that read, seconds after connecting, the old chat shows; a message sent in that window
   goes into the archived chat. The share sheet opens by title, so it never does.
 
+- **A message with a picture can come back from history as `\0json:` and its parts as JSON.**
+  That's how Hermes stores a message with parts; it decodes it on the way out, but a row can return
+  still encoded (`session_rules/turns.py`), and then the chat showed the JSON and the picture's
+  base64. The web reads the words out of it (`storedContent.ts`); the Mac doesn't yet. Seen in a
+  real history (the demo's Scribe chat keeps one), not reproduced on a live gateway.
+- **The web page can't `fetch` a `blob:` address:** its Content-Security-Policy has
+  `connect-src 'self'`, and the refusal reads as "Not connected to the gateway". Hand the bytes
+  over (`ViewedFile.data`), not an object URL. `<img>` and media can show `blob:`.
+
 - **On the web, New Chat keeps a reply quote from the earlier chat** above the message box: drafts
   are kept per Bot, which the new chat shares, so its first message can quote words the new chat
   doesn't show.

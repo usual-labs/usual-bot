@@ -25,7 +25,7 @@ import {
   UserPlus,
   type LucideIcon
 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -42,6 +42,7 @@ import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import type { AppModel } from '@/model/AppModel'
 import { type Contact, hasUnread } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useScrollCue } from '@/lib/scrollCue'
 import { useThread } from '@/model/react'
 import { markAllRead, unreadOnly } from '@/model/sidebar/unread'
 import { appearance, type Appearance, setAppearance } from '@/theme/appearance'
@@ -88,6 +89,8 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
   const navigation = useShellNavigation()
   const route = useShellRoute()
   const [query, setQuery] = useState('')
+  const list = useRef<HTMLDivElement>(null)
+  useScrollCue(list)
   const apple = isAppleKeyboard()
   const openId = routeContactId(route)
   const open = openId ? gateway.contact(openId) : null
@@ -156,7 +159,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
           className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-secondary-ink"
         />
       </div>
-      <CommandList className="max-h-[400px] p-2">
+      <CommandList ref={list} className="scroll-cue-y max-h-[400px] p-2">
         {chats.length > 0 && (
           <CommandGroup heading={term ? 'Chats' : undefined} className="p-0">
             {chats.map((contact) => (

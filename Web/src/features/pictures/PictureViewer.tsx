@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import {
   type ChatPicture,
+  type FilesOf,
   fullSize,
   isZoomed,
   type MemberOf,
@@ -41,15 +42,15 @@ interface PictureShowing {
  * A chat's or room's picture viewer: `open` shows a picture among the chat's others, or alone when
  * it isn't one of them; `viewer` goes inside the conversation's `MediaContext`.
  */
-export function usePictureViewer(items: readonly TranscriptItem[], chatName: string, contactId: string, memberOf?: MemberOf): { open: (path: string, profile: string | null) => void; viewer: ReactNode } {
+export function usePictureViewer(items: readonly TranscriptItem[], chatName: string, contactId: string, memberOf?: MemberOf, filesOf?: FilesOf): { open: (path: string, profile: string | null) => void; viewer: ReactNode } {
   const [showing, setShowing] = useState<PictureShowing | null>(null)
-  const latest = useRef({ items, chatName, contactId, memberOf })
+  const latest = useRef({ items, chatName, contactId, memberOf, filesOf })
   useEffect(() => {
-    latest.current = { items, chatName, contactId, memberOf }
+    latest.current = { items, chatName, contactId, memberOf, filesOf }
   })
   const open = useCallback((path: string, profile: string | null) => {
-    const { items, chatName, contactId, memberOf } = latest.current
-    const pictures = picturesIn(items, memberOf)
+    const { items, chatName, contactId, memberOf, filesOf } = latest.current
+    const pictures = picturesIn(items, memberOf, filesOf)
     const start = pictureIndex(pictures, path, profile)
     const alone: ChatPicture = { id: 'opened', path, name: fileName(path), profile, author: null, date: null, itemId: null }
     setShowing(start === null ? { pictures: [alone], start: 0, chatName, contactId } : { pictures, start, chatName, contactId })

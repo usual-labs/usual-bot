@@ -4,10 +4,11 @@
  * couldn't happen, and the pinned messages. Chats and rooms alike.
  */
 import { ChevronDown, ChevronUp, CornerLeftDown, Pin, PinOff, Search, X } from 'lucide-react'
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react'
 import { announce } from '@/components/announce'
 import { IconButton } from '@/components/IconButton'
 import { type ChatFinder, useChatFinder } from '@/features/thread/chatFinder'
+import { useBarsInset, useFindHighlights } from '@/features/thread/findHighlights'
 import { chatKeeps } from '@/model/chat/chatKeeps'
 import type { PinnedMessage } from '@/model/chat/pinnedMessage'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -40,29 +41,39 @@ export function ChatFindingBars({ gateway, contactId, isRoom }: { gateway: Gatew
   const shown = finder.isFinding || finder.back !== null || finder.notice !== null || pins.length > 0
   if (!shown) return null
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-1.5 z-10 flex justify-center px-5 max-[699.98px]:px-3">
-      <div className="flex w-full max-w-[560px] flex-col items-center gap-1.5">
-        {finder.isFinding && <FindBar finder={finder} isRoom={isRoom} partial={!finder.hasAll()} />}
-        {finder.back !== null && <BackFromQuote finder={finder} />}
-        {finder.notice && (
-          <p role="status" className="overlay-in pointer-events-auto rounded-full bg-floating px-3 py-1.5 text-[12.5px] text-secondary-ink shadow-float">
-            {finder.notice}
-          </p>
-        )}
-        {pins.length > 0 && (
-          <PinnedBar
-            finder={finder}
-            pins={pins}
-            unpin={(pin) => {
-              keeps.setPins(
-                contactId,
-                keeps.pins(contactId).filter((other) => other !== pin)
-              )
-              announce('Unpinned')
-            }}
-          />
-        )}
-      </div>
+    <Bars finder={finder}>
+      {finder.isFinding && <FindBar finder={finder} isRoom={isRoom} partial={!finder.hasAll()} />}
+      {finder.back !== null && <BackFromQuote finder={finder} />}
+      {finder.notice && (
+        <p role="status" className="overlay-in pointer-events-auto rounded-full bg-floating px-3 py-1.5 text-[12.5px] text-secondary-ink shadow-float">
+          {finder.notice}
+        </p>
+      )}
+      {pins.length > 0 && (
+        <PinnedBar
+          finder={finder}
+          pins={pins}
+          unpin={(pin) => {
+            keeps.setPins(
+              contactId,
+              keeps.pins(contactId).filter((other) => other !== pin)
+            )
+            announce('Unpinned')
+          }}
+        />
+      )}
+    </Bars>
+  )
+}
+
+/** Where the bars sit, over the conversation's top: its first lines start below them, and Find marks the words it found in it. */
+function Bars({ finder, children }: { finder: ChatFinder; children: ReactNode }) {
+  const bars = useRef<HTMLDivElement>(null)
+  useBarsInset(bars)
+  useFindHighlights(finder, bars)
+  return (
+    <div ref={bars} className="pointer-events-none absolute inset-x-0 top-1.5 z-10 flex justify-center px-5 max-[699.98px]:px-3">
+      <div className="flex w-full max-w-[560px] flex-col items-center gap-1.5">{children}</div>
     </div>
   )
 }

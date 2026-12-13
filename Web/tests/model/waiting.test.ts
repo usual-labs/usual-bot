@@ -68,6 +68,32 @@ describe('waiting on you', () => {
   })
 })
 
+describe('the tab’s count of what waits', () => {
+  it('follows a request answered in a chat that still waits on another', () => {
+    const model = work()
+    const before = waitingLead(model)
+    let told = 0
+    model.subscribe(() => told++)
+    const forge = model.thread('forge')
+    forge.answerApproval(forge.approvals[0], 'once')
+    // The chat still needs you, so only its count of requests changed: the title and badge read the gateway model.
+    expect(forge.approvals).toHaveLength(1)
+    expect(told).toBeGreaterThan(0)
+    expect(waitingLead(model)).not.toBe(before)
+  })
+
+  it('follows an approval answered in a room that still waits on a retry', () => {
+    const model = work()
+    const room = model.rooms.get(model.sidebarContacts.find((contact) => contact.kind === 'room' && contact.activity === 'needsYou')!.id)!
+    room.retries = ['task-1']
+    room.update()
+    let told = 0
+    model.subscribe(() => told++)
+    room.answer(room.approvals[0], 'once')
+    expect(told).toBeGreaterThan(0)
+  })
+})
+
 describe('leaving the open chat', () => {
   it('opens the one below, or the one above when it was last', () => {
     expect(neighbour('b', ['a', 'b', 'c'])).toBe('c')
