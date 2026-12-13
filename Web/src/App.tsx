@@ -16,7 +16,7 @@ import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
 import { AppProvider } from '@/model/react'
-import { isDesktop } from '@/lib/desktop'
+import { isDesktop, serverGone } from '@/lib/desktop'
 
 /**
  * Loads what the server knows (gateways, build, update) into the app model, then shows sign-in
@@ -45,7 +45,7 @@ export function App() {
         setApp(made)
       },
       (error: unknown) => {
-        if (!cancelled) setProblem(error instanceof ApiFailure ? error.message : 'Can’t reach the Usual Bot server.')
+        if (!cancelled) setProblem(error instanceof ApiFailure ? error.message : serverGone)
       }
     )
     return () => {

@@ -6,6 +6,7 @@ import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { groupWeek, type GroupWeekEntry, type RoutineGroup } from '@/model/routines/groups'
 import { routineTitle } from '@/model/routines/routine'
 import { ProfileNote, ProfileSection } from '@/features/profile/ProfileParts'
+import { isDesktop } from '@/lib/desktop'
 
 export function RoutineWeekView({ groups, open, now = Date.now() }: { groups: RoutineGroup[]; open: (group: RoutineGroup, routineId: string) => void; now?: number }) {
   const days = groupWeek(groups, now)
@@ -19,7 +20,7 @@ export function RoutineWeekView({ groups, open, now = Date.now() }: { groups: Ro
           ))}
         </ProfileSection>
       ))}
-      <p className="px-1 text-[12.5px] text-secondary-ink">Paused routines aren’t shown. Times are this browser’s.</p>
+      <p className="px-1 text-[12.5px] text-secondary-ink">Paused routines aren’t shown. Times are {isDesktop ? 'this Mac’s' : 'this browser’s'}.</p>
     </>
   )
 }

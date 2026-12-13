@@ -20,6 +20,7 @@ import { useGateway } from '@/model/react'
 import { messageSearcher, type MessageSearchStatus } from '@/model/search/MessageSearcher'
 import { hitId, isEarlier, type MessageHit, MessageSearch } from '@/model/search/messageSearch'
 import { cn } from '@/lib/utils'
+import { isDesktop } from '@/lib/desktop'
 
 export function SearchResults({
   gatewayId,
@@ -172,7 +173,7 @@ function StatusLine({ status, className }: { status: MessageSearchStatus; classN
   return (
     <p role="status" className={cn('flex items-center gap-2 text-[12.5px] text-secondary-ink', className)}>
       {status === 'searching' && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
-      {status === 'searching' ? 'Searching older messages on the gateway…' : 'Not connected, so only messages in this browser are searched.'}
+      {status === 'searching' ? 'Searching older messages on the gateway…' : `Not connected, so only messages ${isDesktop ? 'on this Mac' : 'in this browser'} are searched.`}
     </p>
   )
 }

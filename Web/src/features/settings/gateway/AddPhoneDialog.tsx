@@ -13,14 +13,17 @@ import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import { isTailnet } from '@/gateway/errors'
 import type { GatewaySummary } from '@shared/api'
 import { cleanSetupName, setupHost, setupLink } from '@/model/setup/gatewaySetup'
+import { isDesktop } from '@/lib/desktop'
 
 /** What the page can say about the iPhone reaching the address, without trying it. */
 function reachNote(address: string): string {
   const host = new URL(address).hostname.replace(/^\[|\]$/g, '').toLowerCase()
   if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) {
-    return 'This address answers only on the Usual Bot server’s own machine, so the iPhone can’t use it. Give Hermes an address the iPhone reaches, such as its Tailscale one.'
+    const machine = isDesktop ? 'this Mac' : 'the Usual Bot server’s own machine'
+    return `This address answers only on ${machine}, so the iPhone can’t use it. Give Hermes an address the iPhone reaches, such as its Tailscale one.`
   }
   const route = isTailnet(address) ? ' Over Tailscale, the iPhone needs Tailscale on.' : ''
+  if (isDesktop) return `Usual Bot can’t check that the iPhone reaches this address.${route}`
   return `This page can’t check that the iPhone reaches this address: the Usual Bot server reaches Hermes, not this browser.${route}`
 }
 

@@ -18,6 +18,7 @@ import { mainModelLabel } from '@/model/checkup/hermesUpdate'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { modelSetup } from '@/model/setup/modelSetup'
 import { useModel } from '@/model/observable'
+import { isDesktop } from '@/lib/desktop'
 
 /** How our server reaches it, in a word: Tailscale, this server, your network or the internet. */
 export function routeName(address: string): string | null {
@@ -28,7 +29,7 @@ export function routeName(address: string): string | null {
     return null
   }
   if (isTailnet(address)) return 'Tailscale'
-  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return 'This server'
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return isDesktop ? 'This Mac' : 'This server'
   if (/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(host) || /\.(local|lan|home\.arpa)$/.test(host) || !host.includes('.')) return 'Your network'
   return 'Internet'
 }

@@ -9,6 +9,7 @@ import type {
   SharedSettings,
   SignInProvider
 } from '@shared/api'
+import { isDesktop, serverGone } from '@/lib/desktop'
 
 /** Calls to our own server (never to a gateway directly: browsers can't, see docs/agents/web.md). */
 export class ApiFailure extends Error {
@@ -29,7 +30,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: { ...(init.body ? { 'content-type': 'application/json' } : {}), ...init.headers }
     })
   } catch {
-    throw new ApiFailure(0, 'offline', 'Can’t reach the Usual Bot server. Check your connection.')
+    throw new ApiFailure(0, 'offline', isDesktop ? serverGone : 'Can’t reach the Usual Bot server. Check your connection.')
   }
   if (response.status === 204) return undefined as T
   const body = (await response.json().catch(() => null)) as (T & Partial<ApiError>) | null

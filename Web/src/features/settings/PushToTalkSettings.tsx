@@ -12,6 +12,7 @@ import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { PushToTalk } from '@/model/voice/pushToTalk'
 import { holdKeyChoices, pushToTalkChoices, type HoldKeyCode } from '@/model/voice/pushToTalkKey'
+import { isDesktop } from '@/lib/desktop'
 
 export function PushToTalkSettings() {
   const choices = useModel(pushToTalkChoices)
@@ -46,7 +47,9 @@ export function PushToTalkSettings() {
 
 function footer(key: string | null): string {
   if (key === null) {
-    return 'Hold a key to talk to a Bot, and let go to send. The browser passes the key on only while Usual Bot is in front, so it doesn’t work from another tab or app. The microphone is on only while you hold it.'
+    return isDesktop
+      ? 'Hold a key to talk to a Bot, and let go to send. It works only while Usual Bot is in front, not from another app. The microphone is on only while you hold it.'
+      : 'Hold a key to talk to a Bot, and let go to send. The browser passes the key on only while Usual Bot is in front, so it doesn’t work from another tab or app. The microphone is on only while you hold it.'
   }
   return `Hold ${key} and talk, then let go to send. Esc, another key or a click cancels. Speech is heard by the gateway’s speech-to-text, as dictation is. With no chat on screen, it goes to your first Bot. Only while Usual Bot is in front.`
 }

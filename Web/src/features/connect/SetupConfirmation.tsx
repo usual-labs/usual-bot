@@ -17,6 +17,7 @@ import {
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import { type GatewaySetup, gatewaySetups, isUnencrypted, type SetupChoice, setupChoice, setupHost } from '@/model/setup/gatewaySetup'
+import { isDesktop } from '@/lib/desktop'
 
 function title(choice: SetupChoice, host: string): string {
   switch (choice.kind) {
@@ -35,9 +36,9 @@ function message(choice: SetupChoice, setup: GatewaySetup): string[] {
   const address = setup.address
   switch (choice.kind) {
     case 'switchTo':
-      return [`${address} is already on this Usual Bot server.`]
+      return [isDesktop ? `${address} is already in Usual Bot.` : `${address} is already on this Usual Bot server.`]
     case 'inUse':
-      return [`This page is already connected to ${address}.`]
+      return [isDesktop ? `Usual Bot is already connected to ${address}.` : `This page is already connected to ${address}.`]
     case 'full':
       return ['Usual Bot connects to two gateways at most. Sign out of one in Settings first.']
     case 'add': {

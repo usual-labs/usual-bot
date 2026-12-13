@@ -22,6 +22,7 @@ import { ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileRow, P
 import { type AllowRule, gatewayAllowLists, isGlob, ruleCovers } from '@/model/chat/alwaysAllowList'
 import { useModel } from '@/model/observable'
 import { useThread } from '@/model/react'
+import { isDesktop } from '@/lib/desktop'
 
 export function AllowedPage({ gateway, contact }: ProfilePageProps) {
   const list = useModel(gatewayAllowLists(gateway).list(contact))
@@ -79,7 +80,7 @@ export function AllowedPage({ gateway, contact }: ProfilePageProps) {
           <>
             {list.isOldFormat ? (
               <ProfileNote>
-                {agentName} has rules saved in an older form this page can’t read. Hermes still uses them. See command_allowlist in {agentName}’s config.yaml on the gateway.
+                {agentName} has rules saved in an older form {isDesktop ? 'Usual Bot' : 'this page'} can’t read. Hermes still uses them. See command_allowlist in {agentName}’s config.yaml on the gateway.
               </ProfileNote>
             ) : (
               list.rules.length === 0 && <ProfileNote>None. Choosing Always allow on a card adds a rule here.</ProfileNote>

@@ -15,6 +15,7 @@ import { ReportProblemButton } from '@/features/report/ErrorCodeLine'
 import { isNewerBuild, updateGuideURL, updateTitle } from '@/features/shell/updates'
 import { SettingsActions, SettingsLink, SettingsNote, SettingsSection, SettingsValue } from '@/features/settings/parts'
 import { useApp } from '@/model/react'
+import { isDesktop } from '@/lib/desktop'
 
 const repository = 'https://github.com/usual-labs/usual-bot'
 export const userGuideURL = `${repository}/blob/main/docs/guides/user-guide.md`
@@ -46,8 +47,9 @@ export function AboutSection() {
   }, [app])
   const build = app.info.build
   const pageVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : build.version
-  const stale = isNewerBuild(build, latest.build, pageVersion)
-  const update = latest.update && latest.update.build > 0 ? latest.update : null
+  // Usual Bot Desktop's page and server come from one build, and a new image doesn't update it.
+  const stale = !isDesktop && isNewerBuild(build, latest.build, pageVersion)
+  const update = !isDesktop && latest.update && latest.update.build > 0 ? latest.update : null
 
   return (
     <SettingsSection title="About Usual Bot" footer={independenceLine}>
@@ -113,7 +115,7 @@ function LicencesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
         </DialogHeader>
         <section aria-label="Hermes’s client" className="flex flex-col gap-2 text-[13px]">
           <h3 className="font-semibold text-ink">Hermes Agent’s TypeScript client{tag ? ` (${tag})` : ''}</h3>
-          <p className="text-secondary-ink">This page talks to your gateway with code copied unchanged from Hermes Agent, under this license:</p>
+          <p className="text-secondary-ink">{isDesktop ? 'Usual Bot' : 'This page'} talks to your gateway with code copied unchanged from Hermes Agent, under this license:</p>
           <pre className="rounded-lg bg-code-fill p-3 font-mono text-[11.5px] leading-snug whitespace-pre-wrap text-code-ink">{hermesLicense.trim()}</pre>
         </section>
         <section aria-label="Open-source parts" className="flex flex-col gap-2 text-[13px]">

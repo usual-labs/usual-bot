@@ -23,6 +23,7 @@ import { PauseAllSection } from '@/features/pause/Pausing'
 import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { type Appearance, appearance, setAppearance } from '@/theme/appearance'
+import { isDesktop } from '@/lib/desktop'
 
 export function GeneralSettings() {
   const isPhone = useIsPhone()
@@ -48,7 +49,10 @@ export function GeneralSettings() {
 function AppearanceSection() {
   const [choice, setChoice] = useState<Appearance>(appearance)
   return (
-    <SettingsSection title="Appearance" footer="To make everything bigger or smaller, use your browser’s zoom.">
+    <SettingsSection
+      title="Appearance"
+      footer={isDesktop ? 'To make everything bigger or smaller, use View › Zoom In and Zoom Out (⌘+ and ⌘−).' : 'To make everything bigger or smaller, use your browser’s zoom.'}
+    >
       <SettingsPicker
         label="Theme"
         value={choice}
@@ -72,7 +76,7 @@ function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
   return (
     <SettingsSection
       title="Chat"
-      footer={`With routine results not in full, each one is a line you click to read. Link previews are fetched by the server this page runs on from each site a reply links to, which sees the server’s address.${showsSendKey ? ' Shift-Return always adds a new line.' : ''}`}
+      footer={`With routine results not in full, each one is a line you click to read. ${isDesktop ? 'Link previews are fetched by this Mac from each site a reply links to, which sees its address.' : 'Link previews are fetched by the server this page runs on from each site a reply links to, which sees the server’s address.'}${showsSendKey ? ' Shift-Return always adds a new line.' : ''}`}
     >
       <SettingsToggle label="Show routine results in full" checked={preferences.showsRoutineResults} onChange={(on) => preferences.set('showsRoutineResults', on)} />
       <SettingsToggle label="Show link previews" checked={preferences.showsLinkPreviews} onChange={(on) => preferences.set('showsLinkPreviews', on)} />
@@ -94,7 +98,8 @@ function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
 /** Install as an app, where the browser offers it; on iPhone and iPad, how to add it to the Home Screen. */
 function InstallSection() {
   const prompt = useModel(installPrompt)
-  if (prompt.installed) return null
+  // Usual Bot Desktop is the app already.
+  if (isDesktop || prompt.installed) return null
   if (!prompt.canPrompt && !prompt.needsHomeScreen) return null
   return (
     <SettingsSection

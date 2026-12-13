@@ -27,3 +27,9 @@ export const desktopTitleBar = {
     return () => titleBarListeners.delete(listener)
   }
 }
+
+/** Where a link out of Usual Bot opens: a new tab, or from the app, the default browser (Desktop/src/policy.ts). */
+export const newTab = isDesktop ? 'in your browser' : 'in a new tab'
+
+/** The page can't reach the server it came from. In the app that server is its own, and the app quits when it stops. */
+export const serverGone = isDesktop ? 'Usual Bot’s own server stopped. Quit Usual Bot and open it again.' : 'Can’t reach the Usual Bot server.'

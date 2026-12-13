@@ -15,6 +15,7 @@ import { useModel } from '@/model/observable'
 import { callSpeeds, voiceLanguages, voicePreferences, voicesFor, type CallEngineChoice } from '@/model/voice/callSettings'
 import { microphoneUnavailable } from '@/model/voice/microphone'
 import { BrowserVoice } from '@/model/voice/readAloud'
+import { isDesktop } from '@/lib/desktop'
 
 const sampleId = 'settings-voice-sample'
 const sample = 'This is how your Bots’ messages sound when you choose Read Aloud.'
@@ -80,9 +81,13 @@ export function VoiceSettings() {
       <SettingsSection
         title="Read Aloud"
         footer={
-          BrowserVoice.isAvailable
-            ? 'Read Aloud uses this browser’s voices. Voices marked “online” send the words to the browser maker’s speech service. Gateway and GPT-Live voices are set on the gateway.'
-            : 'This browser has no voices to read messages aloud with. Try another browser.'
+          isDesktop
+            ? BrowserVoice.isAvailable
+              ? 'Read Aloud uses this Mac’s voices. Gateway and GPT-Live voices are set on the gateway.'
+              : 'This Mac has no voices to read messages aloud with.'
+            : BrowserVoice.isAvailable
+              ? 'Read Aloud uses this browser’s voices. Voices marked “online” send the words to the browser maker’s speech service. Gateway and GPT-Live voices are set on the gateway.'
+              : 'This browser has no voices to read messages aloud with. Try another browser.'
         }
       >
         <SettingsPicker

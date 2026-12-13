@@ -80,7 +80,7 @@ export function createApp(store: StateStore) {
   app.onError((error, c) => {
     if (error instanceof GatewayError) return c.json({ error: error.code, message: error.message }, error.status as ContentfulStatusCode)
     console.error('[usual-bot-web]', error instanceof Error ? error.message : error)
-    return c.json({ error: 'internal', message: 'Something went wrong on the server. Try again; if it keeps happening, check its log.' }, 500)
+    return c.json({ error: 'internal', message: isDesktop ? 'Something went wrong in Usual Bot. Try again; if it keeps happening, quit it and open it again.' : 'Something went wrong on the server. Try again; if it keeps happening, check its log.' }, 500)
   })
 
   const summary = (gateway: SavedGateway): GatewaySummary => ({
@@ -161,7 +161,7 @@ export function createApp(store: StateStore) {
       if (gateway && name?.trim()) gateway.name = name.trim()
       return gateway
     })
-    return result ? c.json(summary(result)) : c.json({ error: 'unknown_gateway', message: 'That gateway isn’t on this server any more.' }, 404)
+    return result ? c.json(summary(result)) : c.json({ error: 'unknown_gateway', message: isDesktop ? 'That gateway isn’t in Usual Bot any more.' : 'That gateway isn’t on this server any more.' }, 404)
   })
 
   app.delete('/api/gateways/:id', async (c) => {
@@ -216,7 +216,7 @@ export function createApp(store: StateStore) {
   app.put('/api/gateways/:id/shared', async (c) => {
     const body = await c.req.json<SharedSettings>().catch(() => null)
     if (!body || typeof body !== 'object' || Array.isArray(body) || JSON.stringify(body).length > 256_000) {
-      return c.json({ error: 'bad_settings', message: 'Those settings aren’t in a form this server keeps. Reload the page and try again.' }, 400)
+      return c.json({ error: 'bad_settings', message: isDesktop ? 'Those settings aren’t in a form Usual Bot keeps. Try again.' : 'Those settings aren’t in a form this server keeps. Reload the page and try again.' }, 400)
     }
     const id = c.req.param('id')
     await store.update((state) => {

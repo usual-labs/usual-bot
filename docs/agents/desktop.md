@@ -62,6 +62,12 @@ users, and nothing in `App/` or `Packages/` depends on it.
   `pnpm smoke` measures hidden (under 1%) and, in a second launch that draws without being shown
   (`USUALBOT_DESKTOP_HIDDEN=painting`), behind other windows with Ops working (under 3%) and in
   front (reported only).
+- **Words.** The app has no browser or server the person knows of, so where the web says "this
+  browser" or "this server" the page says "this Mac" behind `isDesktop`, and the web keeps its own
+  words (`Web/tests/shell/desktopWords.test.ts`). Links out say they open in your browser, as they
+  do. The update notices (a new Docker image, a tab older than its server) and Install Usual Bot
+  don't show: the page and server come from one build. Sign-in steps that happen in the default
+  browser, the gateway's single sign-on included, keep their words.
 - **Navigation:** windows show only the server's origin (`src/policy.ts`). Other `http`, `https`
   and `mailto` links go to the default browser; anything else is refused, `about:blank` included
   (the page opens a blank tab only to be allowed one, and copes without it).

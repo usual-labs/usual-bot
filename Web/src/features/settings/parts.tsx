@@ -7,6 +7,7 @@ import { type ReactNode, useId } from 'react'
 import { Switch } from '@/components/ui/switch'
 import { SettingsPicker, SettingsRow, SettingsSection } from '@/features/voice/SettingsParts'
 import { cn } from '@/lib/utils'
+import { newTab } from '@/lib/desktop'
 
 export { SettingsPicker, SettingsRow, SettingsSection }
 
@@ -61,7 +62,7 @@ export function SettingsLink({ href, children }: { href: string; children: React
     <a href={href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection">
       <span className="min-w-0 flex-1">{children}</span>
       <ExternalLink aria-hidden="true" className="size-3.5 text-secondary-ink" />
-      <span className="sr-only">(opens in a new tab)</span>
+      <span className="sr-only">({`opens ${newTab}`})</span>
     </a>
   )
 }

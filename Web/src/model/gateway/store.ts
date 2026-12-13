@@ -13,6 +13,7 @@ import { draftsKey } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import type { OfflineCache, OfflineSnapshot } from '@/model/offline/OfflineCache'
 import { roomIdOf } from '@/model/rooms/room'
+import { isDesktop } from '@/lib/desktop'
 
 /** Where the deployment's settings are kept: our server (`api.shared`), or a fake in tests. */
 export interface SharedStore {
@@ -194,7 +195,7 @@ export class GatewayStore {
       .save(this.model.id, { ...sections.shared })
       .catch((error: unknown) => {
         console.warn('[usual-bot] Couldn’t save the sidebar’s settings', error)
-        sections.problem = 'Couldn’t save the sidebar’s sections on the Usual Bot server. They’re saved with your next change.'
+        sections.problem = isDesktop ? 'Couldn’t save the sidebar’s sections. They’re saved with your next change.' : 'Couldn’t save the sidebar’s sections on the Usual Bot server. They’re saved with your next change.'
         this.model.notify()
       })
       .finally(() => {

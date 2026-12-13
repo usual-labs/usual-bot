@@ -18,6 +18,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { alertsOf, type ChatAlertRules } from '@/model/notifications/alertRules'
 import { type AlertLevel, alertLevels, alertsSummary, isMuted, levelExplanation, levelTitle, muteLengths, muteTitle } from '@/model/notifications/chatAlerts'
 import { useModel } from '@/model/observable'
+import { isDesktop } from '@/lib/desktop'
 
 /** Why the controls are off now; `null` when they can change. */
 function lockedReason(gateway: GatewayModel, rules: ChatAlertRules): string | null {
@@ -60,7 +61,7 @@ export function alertMenuEntries(gateway: GatewayModel, contact: Contact): MenuE
     })
   }
   if (locked) entries.push({ kind: 'note', label: locked })
-  else if (!rules.onGateway) entries.push({ kind: 'note', label: 'In this browser only' })
+  else if (!rules.onGateway) entries.push({ kind: 'note', label: isDesktop ? 'On this Mac only' : 'In this browser only' })
   return [{ kind: 'sub', label: 'Notifications', icon: rules.isQuiet(contact.id) ? BellOff : Bell, entries }]
 }
 
