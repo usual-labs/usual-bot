@@ -9,7 +9,8 @@ import os
 ///
 /// Every field is logged public, so callers put in only durations, sizes, counts, method names,
 /// random IDs and `tag`s: never words, names, paths or tokens. Lines are `notice`s, the lowest level
-/// iOS keeps for `log collect`.
+/// iOS keeps for `log collect`. The last few minutes of them are also kept in memory, for a problem
+/// report to show (`recent`, `ReportRedaction`); nothing writes them anywhere.
 public enum Trace {
     static let log = Logger(subsystem: "UsualBot", category: "perf")
     static let signposter = OSSignposter(subsystem: "UsualBot", category: "perf")
@@ -21,6 +22,30 @@ public enum Trace {
     public static func event(_ name: String, _ fields: String = "") {
         let line = fields.isEmpty ? name : name + " " + fields
         log.notice("\(line, privacy: .public)")
+        keep(line)
+    }
+
+    /// A line `event` logged, and when.
+    public struct Line: Sendable, Equatable {
+        public let at: Date
+        public let text: String
+    }
+
+    /// The most lines kept: a busy few minutes, a few tens of kilobytes.
+    static let keptLimit = 400
+    private static let kept = OSAllocatedUnfairLock(initialState: [Line]())
+
+    static func keep(_ text: String, at date: Date = .now) {
+        kept.withLock { lines in
+            lines.append(Line(at: date, text: text))
+            if lines.count > keptLimit { lines.removeFirst(lines.count - keptLimit) }
+        }
+    }
+
+    /// What was logged in the last `seconds`, oldest first, as logged: run it through
+    /// `ReportRedaction.traceLine` before it goes anywhere.
+    public static func recent(within seconds: TimeInterval = 300, now: Date = .now) -> [Line] {
+        kept.withLock { $0.filter { now.timeIntervalSince($0.at) <= seconds } }
     }
 
     /// Starts timing `name`, an interval in Instruments; `Span.end` logs how long it took.

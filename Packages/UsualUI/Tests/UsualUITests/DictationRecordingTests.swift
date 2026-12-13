@@ -86,6 +86,39 @@ struct DictationRecordingTests {
         #expect(box.text == "One two three")
     }
 
+    @Test func pushToTalkSendsOnceTheFinalWordsAreIn() async {
+        let box = Box()
+        let dictation = Dictation()
+        let recognizer = FakeRecognizer()
+        await dictation.listen(into: box, with: recognizer)
+        recognizer.hears("Ship it")
+        var sent: String?
+        dictation.stop { sent = box.text }
+        #expect(sent == nil)
+        recognizer.ends(with: "Ship it.")
+        #expect(sent == "Ship it.")
+    }
+
+    @Test func pushToTalkWithNothingListeningSendsAtOnce() {
+        let dictation = Dictation()
+        var called = false
+        dictation.stop { called = true }
+        #expect(called)
+    }
+
+    @Test func cancellingPushToTalkSendsNothing() async {
+        let box = Box()
+        let dictation = Dictation()
+        let recognizer = FakeRecognizer()
+        await dictation.listen(into: box, with: recognizer)
+        recognizer.hears("Ship it")
+        var called = false
+        dictation.stop { called = true }
+        dictation.cancel()
+        recognizer.ends(with: "Ship it.")
+        #expect(!called)
+    }
+
     @Test func dictatingAgainAddsAfterWhatsThere() async {
         // Dictated, stopped, typed, then dictated again: each adds after what's in the box.
         let box = Box(text: "Can you")

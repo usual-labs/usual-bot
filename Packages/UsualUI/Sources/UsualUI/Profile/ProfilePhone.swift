@@ -80,6 +80,7 @@
         let agentName: String
         let agentDefault: AgentDetails?
         @State private var picking = ModelPicking()
+        @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
         var body: some View {
             if let model = thread.model {
@@ -93,19 +94,22 @@
                     if let usage = thread.usage, let context = usage.context {
                         NavigationLink {
                             ContextPage(thread: thread)
-                                .navigationTitle("Context")
+                                .navigationTitle(ContextGauge.title(advanced: advanced))
                                 .navigationBarTitleDisplayMode(.inline)
                         } label: {
                             LabeledContent {
                                 HStack(spacing: 8) {
-                                    Text("\(approx(context))\(context.percent)% used")
+                                    (advanced
+                                        ? Text("\(approx(context))\(context.percent)% used")
+                                        : Text("\(approx(context))\(context.percent)% full"))
                                         .foregroundStyle(
                                             ContextGauge.isFilling(context) ? Theme.needsYouInk : Theme.secondaryInk)
                                     ContextRing(context: context)
                                 }
                             } label: {
                                 ProfileRowLabel(
-                                    title: "Context", systemName: "gauge.with.dots.needle.33percent", color: .gray)
+                                    title: ContextGauge.title(advanced: advanced),
+                                    systemName: "gauge.with.dots.needle.33percent", color: .gray)
                             }
                         }
                         .accessibilityValue(Text("\(context.percent) percent full"))
@@ -120,11 +124,11 @@
         private func thinking(_ model: ChatModel) -> some View {
             Menu {
                 Picker("Thinking", selection: level(model)) {
-                    ForEach(ReasoningLevel.allCases, id: \.self) { level in
+                    ForEach(thread.reasoningLevels(for: model), id: \.self) { level in
                         Text(ModelControls.name(of: level)).tag(Optional(level))
                     }
                 }
-                if model.reasoning != nil {
+                if thread.shownReasoning(model) != nil {
                     Section {
                         Button("Make Default for \(agentName)", systemImage: "pin") {
                             Task { await thread.makeReasoningDefault() }
@@ -133,21 +137,22 @@
                 }
             } label: {
                 LabeledContent {
-                    MenuValue(text: ModelControls.levelName(model.reasoning))
+                    MenuValue(text: ModelControls.levelName(thread.shownReasoning(model)))
                 } label: {
                     ProfileRowLabel(title: "Thinking", systemName: "brain", color: .purple)
                 }
             }
             .accessibilityLabel(Text("Thinking"))
-            .accessibilityValue(Text(ModelControls.levelName(model.reasoning)))
+            .accessibilityValue(Text(ModelControls.levelName(thread.shownReasoning(model))))
             .accessibilityHint(Text("How hard the Bot thinks in this chat"))
         }
 
+        /// A saved level the model doesn't take shows as the one Hermes sends instead.
         private func level(_ model: ChatModel) -> Binding<ReasoningLevel?> {
             Binding(
-                get: { model.reasoning },
+                get: { thread.shownReasoning(model) },
                 set: { level in
-                    if let level, level != model.reasoning { thread.setReasoning(level) }
+                    if let level, level != thread.shownReasoning(model) { thread.setReasoning(level) }
                 })
         }
 
@@ -189,9 +194,10 @@
     }
 
     /// The chat's context with room for it: how much is used of the model's window, the totals so
-    /// far, and Compress with what it does.
+    /// far, and Compress with what it does. The Simple view: how full it is, and Make Room.
     struct ContextPage: View {
         let thread: ChatThread
+        @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
         var body: some View {
             List {
@@ -199,46 +205,50 @@
                     let filling = ContextGauge.isFilling(context)
                     Section {
                         VStack(alignment: .leading, spacing: 10) {
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text("\(approx(context))\(ChatThread.tokens(context.used))")
+                            if advanced {
+                                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                    Text("\(approx(context))\(ChatThread.tokens(context.used))")
+                                        .font(.largeTitle.bold())
+                                        .monospacedDigit()
+                                    Text("of \(ChatThread.tokens(context.max)) tokens")
+                                        .foregroundStyle(Theme.secondaryInk)
+                                }
+                                .accessibilityElement(children: .combine)
+                            } else {
+                                Text("\(approx(context))\(context.percent)% full")
                                     .font(.largeTitle.bold())
                                     .monospacedDigit()
-                                Text("of \(ChatThread.tokens(context.max)) tokens")
-                                    .foregroundStyle(Theme.secondaryInk)
                             }
-                            .accessibilityElement(children: .combine)
                             ProgressView(value: min(max(Double(context.percent) / 100, 0), 1))
                                 .tint(filling ? Theme.needsYouInk : Theme.ink)
                                 .accessibilityLabel(Text("Context"))
                                 .accessibilityValue(Text("\(context.percent) percent full"))
-                            Text(window(context))
-                                .zoomedFont(.subheadline)
-                                .foregroundStyle(filling ? Theme.needsYouInk : Theme.secondaryInk)
+                            if advanced {
+                                Text(window(context))
+                                    .zoomedFont(.subheadline)
+                                    .foregroundStyle(filling ? Theme.needsYouInk : Theme.secondaryInk)
+                            }
                         }
                         .padding(.vertical, 6)
                     }
-                    Section {
-                        LabeledContent("Sent to the model", value: ChatThread.tokens(usage.input))
-                        LabeledContent("Written by the model", value: ChatThread.tokens(usage.output))
-                        LabeledContent("Calls", value: usage.calls.formatted())
-                        if usage.compressions > 0 {
-                            LabeledContent("Compressed") { Text("^[\(usage.compressions) time](inflect: true)") }
-                        }
-                    } header: {
-                        ProfileSectionHeader("This Chat So Far")
-                    }
-                    .monospacedDigit()
+                    if advanced { totals(usage) }
                     Section {
                         if thread.isCompressing {
                             HStack(spacing: 10) {
                                 ProgressView()
-                                Text("Compressing… summarizing older messages.")
-                                    .foregroundStyle(Theme.secondaryInk)
+                                Text(
+                                    advanced
+                                        ? LocalizedStringKey("Compressing… summarizing older messages.")
+                                        : "Making room…"
+                                )
+                                .foregroundStyle(Theme.secondaryInk)
                             }
                         } else {
-                            Button("Compress Chat") { Task { await thread.compress() } }
-                                .disabled(!thread.canCompress)
-                                .tint(filling ? Theme.needsYouInk : nil)
+                            Button(advanced ? LocalizedStringKey("Compress Chat") : "Make Room") {
+                                Task { await thread.compress() }
+                            }
+                            .disabled(!thread.canCompress)
+                            .tint(filling ? Theme.needsYouInk : nil)
                         }
                     } footer: {
                         Text(compressFooter(filling: filling))
@@ -252,6 +262,20 @@
             .task { await thread.loadUsage() }
         }
 
+        private func totals(_ usage: ChatUsage) -> some View {
+            Section {
+                LabeledContent("Sent to the model", value: ChatThread.tokens(usage.input))
+                LabeledContent("Written by the model", value: ChatThread.tokens(usage.output))
+                LabeledContent("Calls", value: usage.calls.formatted())
+                if usage.compressions > 0 {
+                    LabeledContent("Compressed") { Text("^[\(usage.compressions) time](inflect: true)") }
+                }
+            } header: {
+                ProfileSectionHeader("This Chat So Far")
+            }
+            .monospacedDigit()
+        }
+
         private func window(_ context: ChatUsage.Context) -> String {
             let model = thread.model.map { ModelControls.short($0.name) }
             if let model {
@@ -263,6 +287,11 @@
         private func compressFooter(filling: Bool) -> String {
             if !thread.canCompress, !thread.isCompressing, thread.canSend {
                 return String(localized: "Compress works between replies. Try again when the Bot has finished.")
+            }
+            guard advanced else {
+                let what = String(
+                    localized: "Sums up older messages so the Bot has room again. You still see them here.")
+                return filling ? String(localized: "Nearly full. \(what)") : what
             }
             let what = String(
                 localized:

@@ -10,6 +10,8 @@ struct ProfileRow: Decodable, Sendable {
     let provider: String?
     let skillCount: Int?
     let bot: BotMeta?
+    /// The pause Usual Bot keeps for this Bot in `ui_meta['usual-bot']` (`BotPauseCopy`).
+    let pause: BotPauseCopy?
     /// The revision of each `ui_meta` namespace; `hermes-bots` is the Bot Mode settings.
     let uiMetaRevisions: [String: Int]?
     /// Whether the profile has an `avatar` asset (read with `profiles.get_asset`).
@@ -81,7 +83,9 @@ struct ProfileRow: Decodable, Sendable {
         model = try? container.decodeIfPresent(String.self, forKey: .model)
         provider = try? container.decodeIfPresent(String.self, forKey: .provider)
         skillCount = try? container.decodeIfPresent(Int.self, forKey: .skillCount)
-        bot = (try? container.decodeIfPresent(UIMeta.self, forKey: .uiMeta))?.bot
+        let meta = try? container.decodeIfPresent(UIMeta.self, forKey: .uiMeta)
+        bot = meta?.bot
+        pause = meta?.usual?.pause
         uiMetaRevisions = (try? container.decodeIfPresent([String: JSONValue].self, forKey: .uiMetaRevisions))?
             .compactMapValues(\.intValue)
         hasAvatar = try? container.decodeIfPresent(Bool.self, forKey: .hasAvatar)
@@ -91,13 +95,30 @@ struct ProfileRow: Decodable, Sendable {
 
     private struct UIMeta: Decodable {
         let bot: BotMeta?
+        let usual: UsualMeta?
 
         init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             bot = try? container.decodeIfPresent(BotMeta.self, forKey: .bot)
+            usual = try? container.decodeIfPresent(UsualMeta.self, forKey: .usual)
         }
 
-        private enum CodingKeys: String, CodingKey { case bot = "hermes-bots" }
+        private enum CodingKeys: String, CodingKey {
+            case bot = "hermes-bots"
+            case usual = "usual-bot"
+        }
+    }
+
+    /// `ui_meta['usual-bot']`, which only Usual Bot writes.
+    private struct UsualMeta: Decodable {
+        let pause: BotPauseCopy?
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            pause = try? container.decodeIfPresent(BotPauseCopy.self, forKey: .pause)
+        }
+
+        private enum CodingKeys: String, CodingKey { case pause }
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -148,8 +169,10 @@ extension Contact {
         // A widget line, whole or cut short by the gateway, isn't words to read.
         let words = text.replacing(/::preview\{[^}]*\}?/, with: "")
         if words != text, words.allSatisfy(\.isWhitespace) { return WidgetDirective.sentWords }
-        let text = words
-        if let speech = text.range(of: #"(MEDIA:)?[`"']?(/|~/)\S*tts_\d"#, options: .regularExpression) {
+        let text = Self.flattenBlocks(words)
+        // Hermes's `tts_<date>…` or Fish Audio's `fish-<hex>` (`SpokenAudio.isSpeechFile`).
+        let speechPath = #"(MEDIA:)?[`"']?(/|~/)\S*(tts_\d|fish-[0-9a-f])"#
+        if let speech = text.range(of: speechPath, options: .regularExpression) {
             // An agent naming the voice file it made; often cut short, so the name can't be checked.
             let label = text[..<speech.lowerBound].trimmingCharacters(in: .whitespaces)
             if label.isEmpty || label.hasSuffix(":") { return String(localized: "Voice memo") }
@@ -162,6 +185,37 @@ extension Contact {
         }
         let trimmed = plain.trimmingCharacters(in: .whitespaces).drop { "#>".contains($0) }
         return trimmed.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// Tables, lists and code fences as the words in them, which inline Markdown leaves alone: a
+    /// table's cells and rows run on with " · " between them, the row under its header goes (whole or
+    /// cut short), and so do list markers and fence lines.
+    private static func flattenBlocks(_ text: String) -> String {
+        var lines: [String] = []
+        var lastWasRow = false
+        for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            var line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("```") || line.hasPrefix("~~~") { continue }
+            if line.hasPrefix("|") {
+                let cells = line.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                if cells.allSatisfy({ $0.allSatisfy { "-:".contains($0) } }) { continue }
+                let row = cells.joined(separator: " · ")
+                if lastWasRow, let previous = lines.popLast() {
+                    lines.append(previous + " · " + row)
+                } else {
+                    lines.append(row)
+                }
+                lastWasRow = true
+                continue
+            }
+            if !line.isEmpty { lastWasRow = false }
+            if let marker = line.firstMatch(of: /^(?:[-*+]|\d{1,3}[.)])\s+/) {
+                line = String(line[marker.range.upperBound...])
+            }
+            lines.append(line)
+        }
+        return lines.joined(separator: "\n")
     }
 
     /// A link the gateway's cut left open in its address, as just its words: Markdown can't read it,

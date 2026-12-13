@@ -1,8 +1,8 @@
 import HermesKit
 import SwiftUI
 
-/// One app: where it runs, its switch, its tools from a connection test, sign-in when it uses
-/// the provider's page, and removing it.
+/// One app: where it runs, its switch, its tools from a connection test (each with a switch where
+/// Hermes takes them), sign-in when it uses the provider's page, and removing it.
 struct AppDetailSheet: View {
     let list: MCPServerList
     let agentName: String
@@ -59,7 +59,9 @@ struct AppDetailSheet: View {
         #endif
         .task {
             // Show its tools straight away, unless it's off or already tested.
+            async let switches: Void = list.checkToolSwitches()
             if server.enabled, list.checks[server.id] == nil { await list.test(server) }
+            await switches
         }
         .confirmationDialog(
             "Remove “\(server.name)”?", isPresented: $isRemoving, titleVisibility: .visible
@@ -91,10 +93,16 @@ struct AppDetailSheet: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 if let plugin = server.plugin {
-                    Text("Comes with the \(plugin) plugin, so it can't be changed or removed here.")
-                        .scaledFont(size: 12.5)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Group {
+                        if list.switchesTools(of: server) {
+                            Text("Comes with the \(plugin) plugin. Only its tools can be switched here.")
+                        } else {
+                            Text("Comes with the \(plugin) plugin, so it can't be changed or removed here.")
+                        }
+                    }
+                    .scaledFont(size: 12.5)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -181,18 +189,18 @@ struct AppDetailSheet: View {
                 .foregroundStyle(Theme.secondaryInk)
         case .passed(let tools):
             ForEach(tools) { tool in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tool.name)
-                        .scaledFont(size: 13.5, design: .monospaced)
-                        .foregroundStyle(Theme.ink)
-                    if let description = tool.description, !description.isEmpty {
-                        Text(description)
-                            .scaledFont(size: 12.5)
-                            .foregroundStyle(Theme.secondaryInk)
-                            .lineLimit(3)
+                if list.switchesTools(of: server) {
+                    Toggle(
+                        isOn: Binding(
+                            get: { server.isToolOn(tool.name) },
+                            set: { on in Task { await list.setTool(tool.name, on: on, for: server) } })
+                    ) {
+                        AppToolLabel(tool: tool, descriptionLines: 1)
                     }
+                    .toggleStyle(.systemSwitch)
+                } else {
+                    AppToolLabel(tool: tool, descriptionLines: 3)
                 }
-                .accessibilityElement(children: .combine)
             }
         case .failed(let message):
             Text(message)
@@ -207,6 +215,42 @@ struct AppDetailSheet: View {
             )
             .scaledFont(size: 13)
             .foregroundStyle(Theme.secondaryInk)
+        }
+    }
+}
+
+/// A tool's name, what its server says it does to things, and its description.
+private struct AppToolLabel: View {
+    let tool: MCPTool
+    let descriptionLines: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(tool.name)
+                    .scaledFont(size: 13.5, design: .monospaced)
+                    .foregroundStyle(Theme.ink)
+                if let effect {
+                    Text(effect)
+                        .scaledFont(size: 11.5)
+                        .foregroundStyle(Theme.secondaryInk)
+                }
+            }
+            if let description = tool.description, !description.isEmpty {
+                Text(description)
+                    .scaledFont(size: 12.5)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .lineLimit(descriptionLines)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var effect: LocalizedStringKey? {
+        switch tool.effect {
+        case .readsOnly: "Reads only"
+        case .changesThings: "Can change things"
+        case nil: nil
         }
     }
 }

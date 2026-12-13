@@ -50,10 +50,12 @@ public struct ClickableButtonStyle<Base: PrimitiveButtonStyle>: PrimitiveButtonS
         #endif
     }
 
-    /// The Mac's bordered buttons set their label's font themselves, whatever the window's font.
+    /// The Mac's bordered and glass buttons set their label's font themselves, whatever the
+    /// window's font.
     private static var drawsOwnLabel: Bool {
         Base.self == BorderedButtonStyle.self || Base.self == BorderedProminentButtonStyle.self
-            || Base.self == DefaultButtonStyle.self
+            || Base.self == DefaultButtonStyle.self || Base.self == GlassButtonStyle.self
+            || Base.self == GlassProminentButtonStyle.self
     }
 }
 

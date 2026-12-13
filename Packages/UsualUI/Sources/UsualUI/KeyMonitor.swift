@@ -15,8 +15,9 @@
         }
 
         /// ⌘= zooms in as ⌘+ does: + shares the = key on most keyboards, where ⌘+ needs Shift too.
-        func zoomKeys(_ zoom: Binding<Int>) -> some View {
-            onKeyEvents(.keyDown) { event in
+        /// Off while something else zooms, such as the picture viewer.
+        func zoomKeys(_ zoom: Binding<Int>, enabled: Bool = true) -> some View {
+            onKeyEvents(.keyDown, enabled: enabled) { event in
                 guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
                     event.charactersIgnoringModifiers == "="
                 else { return false }

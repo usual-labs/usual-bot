@@ -8,6 +8,243 @@ Changes that aren't in a release yet are in the
 [merged pull requests](https://github.com/usual-labs/usual-bot/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc),
 each under its **Changelog** heading.
 
+## 0.7.0 - 2026-12-12
+
+### Added
+
+- **Easy to start.** Usual Bot starts by asking how you're starting: you use Hermes, you're moving
+  from another bot, or you're new. On a Mac with Hermes, connect in one click, and Get Hermes waits
+  for a new install and signs in by itself. Otherwise pick your Hermes from your tailnet, scan its
+  code or type its address. On iPhone, scan the code your Mac shows, and Add iPhone… on the Mac
+  checks that the iPhone can reach it.
+- **Your first Bot.** Pick what it should help with to make it in one tap. Its chat starts with
+  things to try.
+- **Simple and Advanced views.** Usual Bot starts in Simple, which shows what your Bots say and what
+  they need from you. An approval says what a command does, work in the background is one line with
+  Stop, and the context is Chat memory. Advanced also shows how they work: commands, tool steps,
+  branches, the Mac's terminal and token counts. You pick one when you sign in, and Settings ›
+  General changes it. It replaces Show what Bots do with tools.
+- **Set up Hermes from the app.** Choose Hermes's default model, sign in to providers and add API
+  keys. Connect Telegram and WhatsApp, and approve who may message your Bots. For setup the app has
+  no screen for, it writes a message to your main Bot, and you see it before it goes. Keys never go
+  in the chat.
+- **Bring over another bot.** Your main Bot imports your Bots from Grok Bot, OpenClaw, OpenBot,
+  Claude Code, Codex, Cursor and others. Their routines arrive paused.
+- **Waiting on you on every device.** It's at the top of the Mac sidebar and the iPhone chat list.
+  The menu bar shows its count, with Allow Once and Don't allow. Home Screen, Lock Screen and Mac
+  widgets show who waits on you and who's working. On iPhone, a reply you sent shows as a Live
+  Activity.
+- **Answer from the notification.** Allow or deny an approval, pick an answer to a question, or
+  reply to a message, without opening the app. Needs the Usual Bot plugin 0.18.0.
+- **Notification levels and mute.** Each Bot and room notifies for everything, only when it needs
+  you, or not at all. You can also mute one for an hour, until tomorrow morning or until you turn it
+  back on.
+- **Phone access.** Bots can read your calendar, add events, manage reminders, look up a contact and
+  ask where you are, through your iPhone. Turn it on per Bot in its profile's new Phone page. Needs
+  Hermes 0.23.6 or later; plugin 0.20.0 lets it work while the app is closed.
+- **Hermes 1.0.** With Hermes 1.0:
+  - Back Up… in a Bot's profile saves it to one file, without its keys. Restore from a Backup… in
+    New Bot makes a new Bot from one, and never changes a Bot that's there.
+  - Add your Hermes Cloud machines from Settings › Gateway or Add Gateway, without typing an
+    address, once Hermes is signed in to Nous.
+  - A Bot's Vault can change a saved login, card or address, without ever showing what's stored.
+  - Links to GitHub pull requests and Linear issues show whether they're open, merged or done, with
+    the title on hover or touch and hold.
+  - A chat whose Bot and helpers work in separate git branches shows them above the message box,
+    with who works on each and Copy Branch Name.
+  - Each of an app's tools has its own switch, with a short note on whether it only reads or can
+    change things.
+  - Models and keys offers Nous's free model once Hermes has it, and "I'm new" offers it first when
+    Hermes has no working model.
+  - Settings › Gateway lists plugins with updates and problems in a Bot's config, with Update,
+    Update All and Ask Hermes to Fix.
+- **Write while offline.** A message written while offline or reconnecting waits at the end of the
+  chat and sends once you're back. One the gateway turns down says "Not sent", with Retry, Edit and
+  Delete.
+- **Why a reply failed.** A failed reply says what went wrong and offers one thing to do, such as
+  Sign In Again, Add Credit, Switch Model or Continue When the Limit Resets.
+- **Richer replies.** Replies draw diagrams and maths, open JSON as a tree, list the pages a Bot
+  read as Sources and preview links. Tables can be sorted, opened full size and copied.
+- **Find in a long chat.** Find in a chat or room (⌘F on the Mac), jump between your own messages,
+  follow a quote to its message and back, and pin messages.
+- **A Bot's helpers.** See what each helper is doing, tell it something, or stop it without stopping
+  the reply.
+- **See and stop background commands.** When a Bot leaves a command running, such as one watching a
+  pull request, the chat shows it above the message box with how long it has run and what it printed
+  last. Stop ends it, and the Bot is told. When it ends, the chat says so, even with tool activity
+  hidden.
+- **How long a reply took.** A finished reply says how many steps it took and how long, and opens to
+  each step.
+- **Start a fresh chat.** New Chat starts a Bot's chat over. The earlier one stays readable from the
+  Bot's profile.
+- **The Bot's computer.** A Bot's profile shows its screen. When the Bot needs you there for a
+  sign-in or a code, a card in the chat says so.
+- **What You've Allowed.** See what you allowed in a chat and a Bot's Always-allow rules, and remove
+  a rule.
+- **Pause a Bot.** Pause one Bot or all of them: they stop what they're doing, and their routines
+  stay off until you resume.
+- **Roles, unread and snooze in the sidebar.** The sidebar shows what each Bot is for, finds and
+  filters unread chats, marks everything read, and snoozes a chat.
+- **A pill says how many messages came in below.** Scrolled up in a chat or room, a blue pill above
+  the message box counts what Bots and others sent meanwhile. Click it to go down to them, or its ×
+  to keep reading where you are.
+- **Livelier rooms.** Each Bot's name is in its own colour, and a late reply quotes the message it
+  answers. Change Members… adds and removes Bots, and rooms take files. They update live on Hermes
+  0.23.3 and later.
+- **Routines across Bots.** All your Bots' routines in one list or week. Stop a running routine, see
+  each run, and use more schedule options.
+- **Routine Inbox.** Read routine results in an Inbox, reply to carry a run on, and choose where
+  results go. Needs Hermes 0.23.6.
+- **Library and Export Chat.** Every file, image and link from your chats in one place (⇧⌘L on the
+  Mac). Export Chat saves a Bot's chat as Markdown, a web page or JSON.
+- **Pictures full size.** Step through a chat's pictures full size, and mark one up before sending.
+- **Tappable dates, places, numbers and paths.** Add a date to Calendar, open an address in Maps,
+  call a number, or show a file in Finder.
+- **More ways to send.** A long paste goes as a file you can open or put back. On iPhone you can
+  scan documents. Voice notes go through the Bot's speech-to-text.
+- **Send from the share sheet.** Pick a Bot or room and send without opening the app.
+- **Siri and Shortcuts.** Message or ask a Bot, open a chat, start a voice chat or run a routine
+  from Siri, Shortcuts, the Action button and the app icon.
+- **Chat windows and links.** On the Mac, open a chat in its own window. Copy a link to a chat or
+  message, and it opens there on the Mac or iPhone.
+- **Ask about your screen.** In the ⌥Space panel, add a picture of the window you were in, an area
+  you drag out, or the text you selected.
+- **Push to talk.** On the Mac, hold a key in any app to talk to a Bot, and let go to send.
+- **App lock.** Require Face ID, Touch ID or your passcode to open Usual Bot.
+- **Report a Problem.** A short form that shows everything it sends, and sends nothing private.
+- **The prompt cache's time left.** A chat's profile shows how much longer its prompt stays cached,
+  which makes the next message cheaper, or that it's gone cold. Needs Hermes 0.23.6.
+- **Plugin cards and reactions.** Cards a plugin posts and a Bot's reactions show as they arrive.
+- **A soft tap when a Bot answers.** On iPhone, each message a Bot sends into the chat or room you
+  have open comes with a light haptic tap.
+- **Automatic Updates tip.** The first launch after a TestFlight update offers to turn on Automatic
+  Updates.
+
+### Changed
+
+- **Replies appear when they're complete.** The chat shows "Typing…" until then. The "Show replies
+  as they're written" setting is gone.
+- **Reconnecting is much quicker.** A chat fetches only what it missed instead of reloading, a dead
+  connection is noticed in seconds, and the app reconnects as soon as your network comes back or
+  changes. On Hermes 1.0, chats come back in one round trip.
+- **The app says when the connection is down.** Under the chat's name it says **Connecting…** or
+  **No network**. After a few seconds, a note above the message box says you're seeing the chat as
+  it last loaded, with **Retry**. On iPhone the chat list shows the same between its two buttons.
+- **The Mac is quicker in chats.** Scrolling a long chat keeps up with a mouse wheel and a trackpad,
+  a wheel's steps glide instead of jumping, and it uses far less of the processor. A chat in the
+  sidebar opens as the mouse button goes down, not when you let go. The last eight chats you were in
+  stay ready, up from three, and other chats open faster too.
+- **Approvals make the safe choice obvious.** Allow once is the default and answers to Return, the
+  card says what the wider choices cover, and answered approvals fold. Deny is now Don't allow, in
+  chats, rooms, Waiting on you, the menu bar and notifications.
+- **"Needs you" notifications go away once they're answered.** When you answer a question or
+  approval on any device, or it times out, its notification goes from your other devices.
+  Password-manager prompts now notify too. Needs plugin 0.16.0 and Hermes 0.23.4 or later.
+- **What a Bot says on the way to its reply reaches only the device you're using.** Your other
+  devices hear just the reply, 20 seconds later instead of 15, unless you've read that chat by then.
+  Needs plugin 0.15.0.
+- **Settings › Gateway and one plugin.** Settings › Connection is now Gateway. It shows what works
+  and what's worth doing, with one button each: install or update the plugin, update Hermes, or
+  restart it. The plugin is installed once, in your main Bot, and every other Bot uses that copy. On
+  the Mac the Plugins sheet is one card with the plugin, Bot's Browser and Bot's Computer, each with
+  one button, and there are no commands to copy. The update button says Update.
+- **A Bot's page on iPhone feels like iPhone.** The Bot is centred at the top, with its description
+  in an About card. Model and thinking are rows with menus. Context opens its own page with the
+  numbers and Compress Chat. Hide Bot and Delete Bot… sit at the bottom.
+- **A calmer message box.** The chat fades out behind the bars above the message box instead of
+  showing through, on the Mac and iPhone, in chats and rooms. On iPhone those bars fold into one
+  strip. On the Mac, attach, the mic and Stop sit on a grey circle, as on iPhone. The box says "Tell
+  Forge more" while a Bot works, and "Answer the card above" while a card waits.
+- **A working Bot shows a ring from its status dot.** It replaces the breathing picture, and a
+  window with a working Bot no longer keeps the Mac busy.
+- **Dots and counts sit at the bottom right.** The working dot on a Bot's avatar, unread counts and
+  status dots on pinned chats and the Mac's narrow sidebar, and the dots on the chat's buttons all
+  moved there.
+- **Stop keeps your queue.** On Hermes 1.0, messages waiting behind a reply stay held after Stop
+  until you resume or send another. Helpers in the background keep working, and a Stop that fails
+  offers Retry.
+- **Thinking offers only what the model takes.** On Hermes 1.0, the Thinking control lists only the
+  levels the chat's model takes.
+- **Messaging apps connect without a restart.** A Telegram bot token connects while Hermes runs and
+  says Connecting… until it's up, on Hermes 0.23.6 and later. Hermes 1.0's catalog apps, such as
+  Feishu, install from More apps, and Set up with Hermes… finishes them.
+- **Routines run on your clock.** A new routine runs at the hour you pick in your own time zone. A
+  routine on another clock says which, as in "8:00 AM UTC".
+- **Routine names drop a repeated Bot tag.** A routine named `[bot:atlas] daily digest` shows as
+  "daily digest" on Atlas's page.
+- **Rooms show each Bot by its name and model.** Members and notices use the name in your sidebar,
+  and a Bot with no model of its own shows the one the gateway gives it. Click a member to open its
+  chat.
+- **Search shows a message's words.** Results and the sidebar no longer show Markdown links or table
+  pipes. Jumping to a result outlines just that message.
+- **Models by name.** A chat's model shows as "Claude Sonnet 5.5", not its ID.
+- **A new gateway is named Hermes,** then Hermes 2, instead of showing its address.
+- **A question that timed out says so** in the chat, instead of its card just disappearing.
+- **A message to another Bot shows as waiting for as long as that Bot is still working on it,** not
+  for a fixed 32 minutes. Needs Hermes 0.23.3 or later.
+- **A very long chat opens with its newest messages** instead of empty.
+- **Keyboard Shortcuts shows your Quick Message shortcut, or says it's off.** ⌥Space is skipped when
+  macOS uses it to switch keyboard input sources.
+
+### Fixed
+
+- **Chats hold on through a slow or dropped connection.** A slow gateway made the app reconnect
+  again and again and show "Updating…" for minutes, or replaced a chat with an error. It now waits
+  longer, keeps what the chat showed and tries again by itself. After a reconnect the open chat
+  comes back, a stopped reply keeps its Stopped line, a command keeps its time and whether it
+  failed, and the profile keeps its Context figure.
+- **Coming back to the app is quicker.** Chats with nothing new no longer reload their whole
+  history, and the chat you're looking at loads before the others.
+- **What a Bot says before it starts working shows once.** Coming back to a chat while a Bot was
+  still working could show its "On it…" line twice until the reply finished.
+- **Side panels slide smoothly again.** On the Mac, a Bot's profile, a room's details and the file
+  viewer had started to appear and go at once, and opening one made the chat stutter. They slide in
+  and out again, and only the panel moves.
+- **Scrolling no longer flashes each message's buttons.** With the pointer resting on a chat, every
+  message that passed under it showed its buttons for a moment. The message under the pointer now
+  keeps them until the scroll ends.
+- **Dictation keeps what you type and shows your voice.** Typing while you dictate stops dictation,
+  and tapping the mic again adds after what you typed; before, your next words replaced it. The bars
+  between ✕ and Stop, which were mostly dots, rise to the full height of the buttons when you speak
+  up.
+- **Bots asking for a secret wait while you type it again.** On Hermes 0.23.6, typing a secret into
+  the masked field counted against the Bot's time limit, so a slow answer could fail. Update the
+  plugin from **Plugins** to fix it.
+- **Waiting on you says what each request is and who asks.** Every approval said "wants to run a
+  command", and a room's request showed the room instead of the Bot asking.
+- **A routine that didn't run says why.** Run Now, the routine and Past Runs say "Didn't run" and
+  give the reason, such as a skill that isn't set up, instead of "Finished" and then "Running".
+- **Photos shared from Telegram reach the Bot as photos.** A photo shared without a file extension
+  went as a file the Bot couldn't look at. It now goes as an image.
+- **Messages with a file show only what you wrote.** A message naming a file could show the text
+  Hermes adds for the Bot after it. Now it shows your words and the file.
+- **A plugin's card no longer shows as your message.** It showed as "[plugin posted a card …]" from
+  you.
+- **Voice messages from Fish Audio show as voice memos.** A clip from Fish Audio's Hermes plugin
+  showed as an audio file headed by a generated name like `fish-1d7c649008b1.ogg`, with the play
+  button out of line. It now shows as a voice memo, with its transcript.
+- **Hiding or deleting the open chat opens the next one.** On the Mac, the chat below it opens, or
+  the one above if it was last, instead of an empty window.
+- **Opening a chat you marked unread clears the mark.** Clicking it again in the sidebar, or its
+  pinned tile, now counts as opening it.
+- **Adding an app works on Hermes 1.0.** Hermes 1.0 has no app catalog, so New App showed an empty
+  list. It now opens on Custom there.
+- **Images and voice memos you've seen show at once** when you return to a chat, without a spinner.
+- **Typing in one chat no longer slows down the others.**
+- **A covered or minimized Computer or Browser window** no longer draws every frame.
+- **The offline copy is kept when you lock your iPhone.**
+- **Smaller fixes:**
+  - Machine counts the skills a Bot can use.
+  - New App lists apps by name.
+  - The app menu says "Usual Bot".
+  - The gateway menu ticks the gateway in use.
+  - Tables and code select like prose.
+  - Many buttons now show the pointing hand on the Mac.
+  - The working dot in a chat's header is one green on iPhone.
+  - Text under the message box no longer shows through it on the Mac.
+  - Zooming the Mac window enlarges everything in the profile, including the model picker, Compress
+    and the Thinking labels.
+
 ## 0.6.0 - 2026-11-27
 
 ### Added

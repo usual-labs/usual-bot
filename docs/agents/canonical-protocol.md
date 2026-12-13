@@ -49,6 +49,21 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   before the resume returns, or its `last_sequence` would mark them seen. Anything other than the
   same epoch, the same session and no `snapshot_required` loads in full (decisions.md › A bad
   network). Verified from v0.23.0 source only.
+- **On Hermes 1.0 the link's first call is `client.hello`** when `gateway.ready` says
+  `resumed_handshake`. It carries the capabilities and, for each chat that will catch up, its
+  session, epoch, last `seq` and profile (at most 256). Each chat's window in the answer is that
+  session's `session.events.since` answer, read by the same handler, so it also sets the replay
+  cursor the resume writes from, and the order above holds. The channel keeps each window until
+  its chat catches up, and uses it only while the chat stands where the hello said; otherwise, and
+  for a refusal other than `not_found`, the chat asks for itself as before. `not_found` loads in
+  full. The answer's `open_requests` aren't handed on: the resume after it lists the same requests.
+  Any error falls back to `client.capabilities` on the same socket, as Hermes's own client does
+  (`apps/shared/src/json-rpc-channel.ts`). Only the ready frame decides: `gateway.capabilities`
+  says it too, but can't be asked before the first frame.
+- **`sessions.changed` names what changed from Hermes 1.0** (`changes`: profile name, changed and
+  deleted session IDs, `tree_changed`). A Bot Chat named reads its read time and the roster;
+  another chat of a Bot (a routine's) only the Inbox; chats made or deleted, or a Bot the app
+  doesn't know, all three. `{}` (before 1.0) and `full_refresh` read everything, as before.
 - **Images ride with the message.** `image.attach_bytes` only stages a file; the paths go as
   `prompt.submit`'s `attachments`. Taking one back is local. A queued message names its own
   `attachments` (empty for none), uploaded while the reply ran, so it never takes images staged for
@@ -68,14 +83,15 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   compression summarised (`invalid_params`, detail `compacted: …`).
 - **Closing detaches this app's subscription only** (`session.detach`). A `session.replay_gap`
   detaches too; the next roster refresh attaches again with a fresh snapshot.
-- **The queue is read from `pending`, and changed only with `prompt.cancel`.** Every message is an
+- **The queue is read from `pending`, and changed with `prompt.cancel`** (and released with
+  `prompt.resume_queue`, below). Every message is an
   admission in the chat's FIFO: `prompt.submit` answers `queued` even on an idle chat, and the
   attach snapshot and each `session.info` about the queue list what's waiting and running, by the
   `submission_id` it was sent under (`input_id`). So the app sends its own `submission_id` with
   every message, to tell its sends from its queue, and shows another app's row only behind a
   running turn and only when it has `controls` (a typed message, not a routine's result). Edit,
-  Send Now, Remove and Stop all take the message back with `prompt.cancel` and act on the text
-  here: Send Now then steers with `session.steer`. `prompt.steer_queued` and
+  Send Now, Remove and Stop (where the gateway can't hold the queue) take the message back with
+  `prompt.cancel` and act on the text here: Send Now then steers with `session.steer`. `prompt.steer_queued` and
   `prompt.replace_queued` aren't used. The first hands the message to the turn but returns it to
   the queue if the turn ends without reading it, so "now" isn't certain; the second re-admits at
   the back of the queue anyway and can lose a race with the turn starting.
@@ -126,7 +142,19 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   sends `message.complete` with `outcome: cancelled` and no `status`: no turn ended.
 - A queued message steered into the turn (by the official app) sends the same frame with
   `outcome: steered`, and is listed `started` with `steering: true` meanwhile.
-- **`session.interrupt` leaves the queue alone**, so the next queued message starts at once.
+- **`session.interrupt` leaves the queue alone**, so the next queued message starts at once,
+  unless it carries `hold_queue: true` (Hermes 1.0). Then the gateway holds every row queued at
+  that moment until `prompt.resume_queue` or the next new `prompt.submit`, which runs after the
+  held rows; the hold is in memory, so a gateway restart lets it go. An owner that can hold reports
+  `queue_held` in the attach snapshot and in each `session.info` with `pending`, and one that
+  can't refuses the parameter, so the app sends it only after seeing `queue_held`. With it, Stop
+  doesn't take the queue back; a message you send while it's held is queued behind the held rows
+  rather than shown as sent, since they run first. Read in the 1.0 source
+  (`gateway/session_queue_hold.py`), not run against a real 1.0 gateway.
+- **Stop ends the turn, not background work.** The interrupt reaches the turn's own helpers, which
+  end `interrupted`; background delegations and background commands run on (`/stop` and closing
+  the session end them). After Stop the app re-reads `subagent.list` rather than marking every
+  helper stopped. Same comment in 0.23.6's `session_authority.py`.
 - **`prompt.cancel` on a message that has started interrupts its turn** and answers `started`, not
   `cancelled`. Taking a message back can lose that race; the app then shows it as sent and says
   its reply was stopped.
@@ -181,6 +209,10 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   `room.assignment`, `room.routed` and `room.continued` events and a real pause, which need a model.
   None of it in the app against a gateway.
 - `clarify.settled` gives no reason, so a question that timed out shows no notice.
+- `client.hello` and the named `sessions.changed`: read from the v1.0.0 source
+  (`gateway/session_hello.py`, `tui_gateway/change_watcher.py`, `change_notice_log.py`) and run
+  against fakes only. That the IDs `sessions.changed` names are the Bot Chat's stored ID, as the
+  roster gives it, is read, not seen.
 - Hidden turns (widgets) against fakes and the demo only: a hidden `prompt.submit` on either
   dialect, queued behind a reply, a hidden row in `pending` and `display_messages`, and the push
   plugin's hook seeing `display_kind` in `conversation_history` are read from Hermes `2bd378ed1b`.

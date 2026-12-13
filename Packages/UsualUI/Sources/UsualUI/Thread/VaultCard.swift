@@ -133,7 +133,7 @@ struct VaultCard: View {
     }
 
     private var skipTitle: LocalizedStringKey {
-        if case .unlock = prompt.kind { return "Keep Locked" }
+        if case .unlock = prompt.kind { return "Keep locked" }
         return "Skip"
     }
 }

@@ -4,6 +4,8 @@ A Hermes plugin with what Usual Bot needs from your gateway:
 
 - **Push.** Tells your devices when a Bot replies, messages you or needs you, even when Usual Bot is
   closed: Macs and iPhones through Usual's push relay, browsers through their own push services.
+- **Phone access.** Wakes your iPhone when a Bot uses one of Hermes Mobile's phone tools, so
+  Usual Bot answers it even when it's closed.
 - **A Bot's browser.** Lets you watch a Bot's browser live, while it runs headless on your gateway.
 - **A shell.** Opens a shell on your gateway's computer in a Bot's terminal drawer on the Mac.
 - **Where the Bot is.** Tells a Bot, in the chats Usual Bot opened, that it's talking through
@@ -15,8 +17,11 @@ It does nothing for chats you have in a terminal, the Hermes app or anywhere els
 
 ## Install
 
-In Usual Bot, open **Plugins** from the sidebar's footer on a Mac and choose **Install**. It goes
-into every Bot, and into each Bot you make in the app afterwards.
+In Usual Bot, open **Plugins** from the sidebar's footer on a Mac and choose **Install**. Hermes
+installs one copy, in the main Bot (the default profile's `plugins/usual-bot`), and every other Bot's
+`plugins/usual-bot` becomes a link to it, turned on there. Update changes that one copy, and a Bot
+you make in the app afterwards gets a link. A folder by that name that isn't this plugin is left
+alone.
 
 Or, where your gateway runs:
 
@@ -26,9 +31,17 @@ sh usual-bot/Integrations/install-usual-bot.sh
 ```
 
 Then restart your gateway (`hermes gateway restart`), and its dashboard if you run one. The script
-adds the plugin to every profile, and running it again after adding a profile covers that one too.
+copies the plugin into the default profile and links every other profile to it; running it again
+after adding a profile links that one too, and turns older copies into links.
 It also removes `usual-push` and `usual-browser`, the two plugins this one replaces; your devices and
 settings stay.
+
+The app links profiles with `POST /api/plugins/usual-bot/links`, answered only in the default
+profile. It answers `{"ok", "profiles": [{"name", "result"}]}`, each `result` one of `linked`,
+`kept` (already a link to the main copy), `relinked` (a dangling or wrong link), `replaced` (an
+older copy), `foreign` (a folder by that name that isn't this plugin, left alone) or `failed`. Only the
+code is shared: what the plugin writes stays where it was, in each profile's home, and your devices
+in the Hermes root's `usual-push/`.
 
 ## Push
 
@@ -49,7 +62,9 @@ What it sends:
   or later when it asks to unlock your password manager, for a one-time code or to save a login.
   Passwords and your answers never reach the plugin. On Hermes 0.23.4 or later, once you've
   answered, or the question times out or is withdrawn, the notification goes away on every device
-  that showed it, and devices still waiting their turn don't get it.
+  that showed it, and devices still waiting their turn don't get it. From 0.18.0, an approval's
+  notification says whether it can be allowed once, and a question's carries its choices when
+  there are four or fewer (none with previews off), so you can answer from the notification.
 
 Helpers, routines and other platforms stay quiet, and so does the reply to a prompt Hermes sends
 itself (a goal's next step), a Bot's reply to another Bot's message (it goes back to that Bot,
@@ -65,16 +80,38 @@ To hear from a routine, set its **Results** to **Post in this chat**. Its output
 Bot's chat, the Bot replies there, and that reply notifies you. Don't have a Bot load this plugin's
 files to send its own notifications: they're private and change between versions.
 
+Each Bot and room has a level, the same on every device: **All**, **Only When It Needs Me** (the
+"needs you" pushes above, and a run that failed) or **Nothing**, and can be muted for a while or
+until it's turned back on. The plugin skips what they leave out for every device, and checks again
+before your other devices hear 20 seconds later. Usual Bot sets them with
+`PUT /api/plugins/usual-bot/alerts/<chat>` (`{"level": "all" | "needs_you" | "none", "muted",
+"until"}`, `until` in seconds since 1970, the chat a profile's name or `room:<id>`), and reads them in
+`GET /api/plugins/usual-bot/settings` under `alerts`. A test notification always goes.
+
 Settings are in `~/.hermes/usual-push/`, readable only by your user: each device's choices and the
-two keys it gave your gateway. Signing out of Usual Bot removes that device.
+two keys it gave your gateway, and each chat's level and mute. Signing out of Usual Bot removes that
+device.
 
 A device signed in to two gateways gives each one its own ID, which the plugin seals into every
 notification, so the app can tell your gateways' `default` Bots apart and switch to the right
 gateway when you tap.
 
+## Phone access
+
+Hermes Mobile, Nous's phone connector, gives Bots tools that read your iPhone's Calendar,
+Reminders, Contacts and location. It wakes Nous's own app through Nous's relay, which can't reach
+Usual Bot. So from 0.20.0, when a Bot calls one of those tools (`mobile_*`, except `mobile_devices`
+and `mobile_request_result`), this plugin sends a silent push through Usual's relay to each device
+that gave that Bot Phone access. Usual Bot opens and answers the Bot's request. The push is sealed
+like the others and names only that Bot. Each device is woken at most once every 10 seconds per Bot.
+
+Usual Bot turns it on per Bot with `PUT /api/plugins/usual-bot/devices/<id>?profile=<Bot>` and
+`{"phone": true | false}`, and reads it back as that device's `phone`. A device that never sent it
+has no Phone access.
+
 ## Push to a browser
 
-Usual Bot's web client gets notifications too (plugin 0.17.0 and later). Each browser signs up as a
+Usual Bot's web client gets notifications too (plugin 0.21.0 and later). Each browser signs up as a
 device beside your Macs and iPhones, and the plugin sends it Web Push itself, straight to that
 browser's push service (Google's, Mozilla's, Apple's…). Usual's relay isn't involved. Each
 notification is encrypted for that one browser (`aes128gcm`, RFC 8291) and signed with your
@@ -104,7 +141,7 @@ Under `/api/plugins/usual-bot`, behind the gateway's sign-in, like the app's:
 
 - `GET /web-push` answers `{"key": "<base64url>"}`: the gateway's public key (65 bytes, P-256), to
   pass as `applicationServerKey` to `pushManager.subscribe({userVisibleOnly: true, …})`. A 404 means
-  a plugin older than 0.17.0. The key doesn't change; a subscription made with another key
+  a plugin older than 0.21.0. The key doesn't change; a subscription made with another key
   (`subscription.options.applicationServerKey`) has to be dropped and made again.
 - `PUT /devices/<id>` signs a browser up, or changes it. The page makes `<id>` once (a random UUID)
   and keeps it for that browser and gateway. The body:
@@ -127,7 +164,7 @@ Under `/api/plugins/usual-bot`, behind the gateway's sign-in, like the app's:
   load: browsers renew it, and the plugin forgets a browser whose subscription ended. Answers `200`
   with the device as `/settings` lists it, or `400 {"detail": "…"}` for an endpoint that isn't
   `https://`, keys that aren't a P-256 point and a 16-byte secret, or relay keys in the same body.
-- `GET /settings` answers `{"version": "0.17.0", "devices": [...]}`; find yours by `id`. A browser's
+- `GET /settings` answers `{"version": "0.21.0", "devices": [...]}`; find yours by `id`. A browser's
   entry has `platform`, `name`, `gateway`, `always`, `message`, `needs_you`, `previews`, `sound` and
   `muted`, never its subscription.
 - `DELETE /devices/<id>` answers `{"ok": true}`. Send it when the browser signs out of that gateway
@@ -158,6 +195,7 @@ The service worker's `push` event gets JSON (`event.data.json()`):
 | `sent_at` | When the gateway sent it, in seconds since 1970. Not in the test. |
 | `interim` | `true` for what a Bot says before its reply. |
 | `prompt` | The prompt a "needs you" is about. |
+| `ask` | What the notification can answer without opening the page, as for the apps: `{"kind": "approval", "allows_once": true}`, or `{"kind": "question", "choices": [...]}` (no choices: answer in the page). |
 
 It's at most 4 KB encrypted, as every push service takes: a name too long for that is cut, and the
 preview is dropped.

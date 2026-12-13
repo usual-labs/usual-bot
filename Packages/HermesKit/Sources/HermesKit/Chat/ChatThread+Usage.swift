@@ -2,8 +2,8 @@ import Foundation
 
 /// How much of the model's context a chat fills, and the tokens it has used, as the gateway
 /// reports them (`session.usage`, and with every reply). Hermes keeps no cost for a chat.
-public struct ChatUsage: Equatable, Sendable {
-    public struct Context: Equatable, Sendable {
+public struct ChatUsage: Equatable, Sendable, Codable {
+    public struct Context: Equatable, Sendable, Codable {
         public let used: Int
         public let max: Int
         public let percent: Int
@@ -72,13 +72,15 @@ public struct PromptCache: Equatable, Sendable {
 }
 
 extension ChatThread {
-    /// Asks the gateway how full this chat's context is. Keeps what's known if it can't answer.
+    /// Asks the gateway how full this chat's context is. Keeps what's known if it can't answer:
+    /// Hermes knows the context only once it has built the chat's agent again, after a restart or
+    /// a while away, which waits for the next message.
     public func loadUsage() async {
         guard let sessionID, let channel = channel(),
             let result = try? await channel.call("session.usage", params: ["session_id": .string(sessionID)]),
             let usage = ChatUsage(result)
         else { return }
-        self.usage = usage
+        if usage.context != nil || self.usage?.context == nil { self.usage = usage }
         notePromptCache(in: ["usage": result])
     }
 

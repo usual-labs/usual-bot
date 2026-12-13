@@ -13,10 +13,14 @@ public struct Attachment: Identifiable, Equatable, Sendable {
     public let id = UUID()
     public let name: String
     public let data: Data
+    /// What each numbered pin on a marked-up picture says, in pin order; they go with the message
+    /// as text (`PictureNotes`), since the Bot can't read them off the picture reliably.
+    public let notes: [String]
 
-    public init(name: String, data: Data) {
+    public init(name: String, data: Data, notes: [String] = []) {
         self.name = name
         self.data = data
+        self.notes = notes
     }
 
     /// Image types the gateway accepts as images. Others, HEIC included, go as files; the app

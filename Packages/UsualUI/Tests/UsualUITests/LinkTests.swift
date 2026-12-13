@@ -14,6 +14,12 @@ struct LinkTests {
         #expect(links(Links.detect(in: "see www.example.com or mail ops@example.com")).count == 2)
     }
 
+    @Test func copiedAppLinksOpenHere() {
+        let text = Links.detect(in: "the deploy: usualbot://chat/forge?gateway=0a1b2c3d4e5f&row=42.")
+        #expect(links(text) == ["usualbot://chat/forge?gateway=0a1b2c3d4e5f&row=42"])
+        #expect(links(Links.detect(in: "(usualbot://chat/room:abc-123)")) == ["usualbot://chat/room:abc-123"])
+    }
+
     @Test func fileNamesStayWords() {
         #expect(links(Links.detect(in: "I left topics.md and README.md alone")).isEmpty)
     }

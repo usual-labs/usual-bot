@@ -10,12 +10,11 @@ import Testing
 @MainActor
 struct CatchUpTests {
     /// The socket the chat uses now, swapped as the link drops and comes back.
-    private final class Link {
+    final class Link {
         var channel: JSONRPCChannel?
     }
 
-    private func connect(_ recording: RecordedGatewayTests.Recording) async throws -> (JSONRPCChannel, ScriptedGateway)
-    {
+    func connect(_ recording: RecordedGatewayTests.Recording) async throws -> (JSONRPCChannel, ScriptedGateway) {
         let gateway = ScriptedGateway()
         let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
@@ -24,19 +23,19 @@ struct CatchUpTests {
         return (channel, gateway)
     }
 
-    private func route(_ channel: JSONRPCChannel, to thread: ChatThread) -> Task<Void, Never> {
+    func route(_ channel: JSONRPCChannel, to thread: ChatThread) -> Task<Void, Never> {
         let events = channel.events
         return Task { @MainActor in for await event in events { thread.apply(event) } }
     }
 
     /// The chat turn's numbered frames, each as the event `params` a replay or the socket carries.
-    private func frames(_ recording: RecordedGatewayTests.Recording) throws -> [JSONValue] {
+    func frames(_ recording: RecordedGatewayTests.Recording) throws -> [JSONValue] {
         try recording.events(after: "prompt.submit").compactMap(\.["params"]).filter { $0["seq"] != nil }
     }
 
     /// Attaches `thread` on a first socket, sends the recorded message, takes the reply's frames up
     /// to `cut`, then drops the link. Returns the question and the frames not taken.
-    private func startTurnThenDrop(
+    func startTurnThenDrop(
         _ thread: ChatThread, link: Link, recording: RecordedGatewayTests.Recording, cut: Int
     ) async throws -> (question: String, rest: [JSONValue]) {
         let (channel, gateway) = try await connect(recording)
@@ -61,7 +60,7 @@ struct CatchUpTests {
     }
 
     /// The recorded attach as the gateway answers one without the transcript, at `last`.
-    private func resumedWithoutMessages(_ recording: RecordedGatewayTests.Recording, last: Int) throws -> JSONValue {
+    func resumedWithoutMessages(_ recording: RecordedGatewayTests.Recording, last: Int) throws -> JSONValue {
         guard case .object(var result) = try recording.result(of: "session.resume") else { return .null }
         result["messages"] = []
         result["display_messages"] = []

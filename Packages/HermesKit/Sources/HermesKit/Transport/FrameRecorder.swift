@@ -19,7 +19,9 @@
 
         private static let lock = Mutex(())
         /// Calls whose params hold secrets, and which params.
-        private static let secretParams = ["vault.add": ["secret"], "vault.unlock": ["password"]]
+        private static let secretParams = [
+            "vault.add": ["secret"], "vault.update": ["secret"], "vault.unlock": ["password"],
+        ]
         /// Tests: sees every line as it would be written.
         static let observer = Mutex<(@Sendable (String) -> Void)?>(nil)
 

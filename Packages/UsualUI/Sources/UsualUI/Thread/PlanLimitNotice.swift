@@ -8,7 +8,7 @@ import SwiftUI
 struct PlanLimitNotice: View {
     let warning: PlanLimitWarning
     let text: String
-    @AppStorage("dismissedPlanLimits") private var dismissed = ""
+    @AppStorage(PlanLimitNotice.dismissedKey) private var dismissed = ""
 
     var body: some View {
         if !isDismissed {
@@ -46,9 +46,14 @@ struct PlanLimitNotice: View {
         }
     }
 
-    private var isDismissed: Bool {
-        !warning.limit.isUsedUp && dismissed.split(separator: "\n").contains { $0 == warning.dismissKey }
+    private var isDismissed: Bool { Self.isDismissed(warning, in: dismissed) }
+
+    /// Hidden with its ✕. `list` is what `dismissedPlanLimits` holds.
+    static func isDismissed(_ warning: PlanLimitWarning, in list: String) -> Bool {
+        !warning.limit.isUsedUp && list.split(separator: "\n").contains { $0 == warning.dismissKey }
     }
+
+    nonisolated static let dismissedKey = "dismissedPlanLimits"
 
     /// The newest keys only: a key stops mattering once its limit resets.
     static func adding(_ key: String, to list: String) -> String {

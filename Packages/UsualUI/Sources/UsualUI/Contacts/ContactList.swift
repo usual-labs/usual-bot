@@ -2,8 +2,11 @@ import HermesKit
 import SwiftUI
 
 /// The sidebar: the pinned chats as tiles in the order you put them, then every other agent and
-/// room by its newest message, grouped into sections once there are any. A search lists its matches together, then on iPhone the
-/// messages that match, and the rail groups without tiles or headings.
+/// room by its newest message, grouped into sections once there are any, and last the snoozed
+/// chats, folded. A search lists its matches together, snoozed ones too, then on iPhone the
+/// messages that match, and the rail groups without tiles or headings and leaves snoozed chats out.
+/// The Unread filter keeps chats with something unread or waiting on you, and a pill floats over
+/// the list while unread chats are scrolled out of sight.
 struct ContactList: View {
     let contacts: [Contact]
     /// How the list is grouped; `nil` lists everything together.
@@ -20,6 +23,8 @@ struct ContactList: View {
     /// Whether the gateway is still searching older messages, or can't be asked.
     var status: MessageSearchStatus = .idle
     var openMessage: (MessageHit) -> Void = { _ in }
+    /// Unread chats only (`UnreadFilter`), which the list can turn off.
+    var unreadOnly: Binding<Bool> = .constant(false)
 
     /// The section whose name is being edited in its heading.
     @State private var renaming: ContactSection.ID?
@@ -28,6 +33,12 @@ struct ContactList: View {
     @State private var dropTarget: SidebarDropTarget?
     @State private var roomEdit: RoomEdit?
     @State private var botEdit: BotEdit?
+    /// Rows at least partly on screen, for the unread pill.
+    @State var visibleRows: Set<Contact.ID> = []
+    /// A chat swiped to snooze on iPhone, until a length is chosen.
+    @State private var snoozing: Contact?
+    /// The Snoozed list starts folded.
+    @State var showsSnoozed = false
     #if os(macOS)
         @State private var scrollPosition = ScrollPosition()
         @State private var dragGeometry = SidebarDragGeometry()
@@ -35,12 +46,29 @@ struct ContactList: View {
     @Environment(\.roomEditing) private var roomEditing
     @Environment(\.botEditing) private var botEditing
     @Environment(\.readMarking) private var readMarking
+    @Environment(\.chatSnoozing) private var chatSnoozing
+    @Environment(\.botPausing) private var botPausing
+    @Environment(\.chatLinking) private var chatLinking
+    /// "Waiting on you" above the chats, while anything is (`WaitingSheet`).
+    @Environment(\.waitingEntry) private var waitingEntry
 
     var body: some View {
         let byID = Dictionary((contacts + hiddenBots).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let matching = contacts.filter { Self.matches($0, query) }
+        let filtering = isFiltering
+        let matching = contacts.filter {
+            Self.matches($0, query) && (!filtering || UnreadFilter.shows($0, selection: selection))
+        }
         Group {
-            if matching.isEmpty, messages.isEmpty, status != .searching, !contacts.isEmpty {
+            if filtering, matching.isEmpty {
+                ContentUnavailableView {
+                    Label("No Unread Chats", systemImage: "checkmark.circle")
+                } description: {
+                    Text("You've read everything.")
+                } actions: {
+                    Button("Show All Chats") { unreadOnly.wrappedValue = false }
+                        .buttonStyle(.clickable(.bordered))
+                }
+            } else if matching.isEmpty, messages.isEmpty, status != .searching, !contacts.isEmpty {
                 ContentUnavailableView {
                     Label("No Results", systemImage: "magnifyingglass")
                 } description: {
@@ -50,9 +78,10 @@ struct ContactList: View {
                     )
                 }
             } else {
-                list(blocks(of: matching), byID: byID)
+                list(blocks(of: matching), snoozed: snoozed(in: matching), byID: byID)
             }
         }
+        .snoozeDialog($snoozing, snoozing: chatSnoozing)
         .roomEditor($roomEdit)
         .botEditor($botEdit)
         .confirmationDialog(
@@ -82,11 +111,17 @@ struct ContactList: View {
             || contact.preview?.localizedCaseInsensitiveContains(query) == true
     }
 
-    private var isSearching: Bool {
+    var isSearching: Bool {
         !term.isEmpty
     }
 
     private var term: String { query.trimmingCharacters(in: .whitespaces) }
+
+    /// Hidden while nothing waits, and during a search.
+    private var shownWaiting: WaitingEntry? {
+        guard let waitingEntry, waitingEntry.count > 0, !isSearching else { return nil }
+        return waitingEntry
+    }
 
     private var searchesMessages: Bool {
         #if os(iOS)
@@ -134,12 +169,20 @@ struct ContactList: View {
         #endif
     }
 
-    private func movePinned(_ id: Contact.ID, to target: Contact.ID, among pinned: [Contact.ID]) {
-        withAnimation(.smooth(duration: 0.25)) { sections?.movePinned(id, to: target, among: pinned) }
+    /// Moves pinned chat `id` to where `target` is. The tiles shown can be fewer than the pinned
+    /// chats (the Unread filter, a snooze), so the move is made among all of them, or the ones not
+    /// shown would drop to the end of the order.
+    private func movePinned(_ id: Contact.ID, to target: Contact.ID) {
+        withAnimation(.smooth(duration: 0.25)) { sections?.movePinned(id, to: target, among: allPinned) }
+    }
+
+    /// Every pinned chat in its order, whether the list shows it or not.
+    private var allPinned: [Contact.ID] {
+        SidebarBlock.ordered(contacts.filter(\.isPinned), pinOrder: sections?.pinOrder ?? []).map(\.id)
     }
 
     /// The rail has no heading to open a folded section with, so it folds nothing.
-    private func isFolded(_ block: SidebarBlock) -> Bool {
+    func isFolded(_ block: SidebarBlock) -> Bool {
         showsHeadings && sections?.isFolded(block.id) == true
     }
 
@@ -154,9 +197,21 @@ struct ContactList: View {
         sections?.rename(section, to: name, contacts: contacts)
     }
 
-    @ViewBuilder private func list(_ blocks: [SidebarBlock], byID: [Contact.ID: Contact]) -> some View {
+    @ViewBuilder private func list(
+        _ blocks: [SidebarBlock], snoozed: [Contact], byID: [Contact.ID: Contact]
+    ) -> some View {
+        let jump = isSearching ? nil : UnreadJump.find(rows: rows(of: blocks), visible: visibleRows)
         ScrollViewReader { proxy in
-            platformList(blocks, byID: byID)
+            platformList(blocks, snoozed: snoozed, byID: byID)
+                .overlay(alignment: jump?.isBelow == false ? .top : .bottom) {
+                    if let jump {
+                        UnreadPill(jump: jump, compact: compact) {
+                            withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(jump.target, anchor: .center) }
+                        }
+                        .padding(.vertical, 10)
+                    }
+                }
+                .animation(.smooth(duration: 0.2), value: jump)
                 .onChange(of: renaming) { _, section in
                     if let section { withAnimation { proxy.scrollTo(section) } }
                 }
@@ -164,17 +219,33 @@ struct ContactList: View {
         }
     }
 
-    @ViewBuilder private func platformList(_ blocks: [SidebarBlock], byID: [Contact.ID: Contact]) -> some View {
+    @ViewBuilder private func platformList(
+        _ blocks: [SidebarBlock], snoozed: [Contact], byID: [Contact.ID: Contact]
+    ) -> some View {
         #if os(macOS)
             // A plain stack instead of `List`, so the selected row gets the light grey pill from the
             // mockups rather than the system accent highlight. Arrow keys move the selection.
             let shown = blocks.flatMap { isFolded($0) ? [] : $0.contacts }
-            // Without headings an empty block shows nothing.
-            let visible = blocks.filter { showsHeadings || !$0.contacts.isEmpty }
+            // Without headings an empty block shows nothing, and the Unread filter leaves empty
+            // sections out.
+            let visible = blocks.filter { (showsHeadings && !isFiltering) || !$0.contacts.isEmpty }
             ScrollView {
                 LazyVStack(spacing: 4) {
+                    if let waiting = shownWaiting {
+                        WaitingEntryRow(entry: waiting, compact: compact).padding(.bottom, 4)
+                    }
+                    if isFiltering, !compact { filterBar }
                     ForEach(visible) { block in
                         blockView(block, byID: byID, isFirst: block.id == visible.first?.id)
+                    }
+                    if !snoozed.isEmpty {
+                        VStack(spacing: 4) {
+                            snoozedHeading(snoozed)
+                            if showsSnoozed {
+                                ForEach(snoozed) { row($0, byID: byID) }
+                            }
+                        }
+                        .padding(.top, 8)
                     }
                 }
                 .padding(.horizontal, compact ? 6 : 10)
@@ -204,7 +275,15 @@ struct ContactList: View {
             .background(Theme.window)
         #else
             List(selection: $selection) {
-                ForEach(blocks) { block in
+                if let waiting = shownWaiting {
+                    Section {
+                        WaitingEntryRow(entry: waiting).selectionDisabled()
+                    }
+                }
+                if isFiltering {
+                    Section { filterBar }
+                }
+                ForEach(blocks.filter { !isFiltering || !$0.contacts.isEmpty }) { block in
                     if block.isPinned {
                         Section {
                             pinnedTiles(block, byID: byID)
@@ -216,15 +295,20 @@ struct ContactList: View {
                         Section {
                             if !isFolded(block) {
                                 if showsHeadings, block.contacts.isEmpty { emptyHint(.phone) }
-                                ForEach(block.contacts) { contact in
-                                    ContactRow(contact: contact, members: Self.members(of: contact, in: byID))
-                                        .tag(contact.id)
-                                        .contextMenu { rowMenu(contact) }
-                                }
+                                ForEach(block.contacts) { contact in phoneRow(contact, byID: byID) }
                             }
                         } header: {
                             if showsHeadings { heading(block) }
                         }
+                    }
+                }
+                if !snoozed.isEmpty {
+                    Section {
+                        if showsSnoozed {
+                            ForEach(snoozed) { contact in phoneRow(contact, byID: byID) }
+                        }
+                    } header: {
+                        snoozedHeading(snoozed)
                     }
                 }
                 if searchesMessages { messageSection(byID: byID) }
@@ -235,6 +319,22 @@ struct ContactList: View {
     }
 
     #if os(iOS)
+        /// A row, with the same choices as its menu in its swipe actions.
+        private func phoneRow(_ contact: Contact, byID: [Contact.ID: Contact]) -> some View {
+            ContactRow(contact: contact, members: Self.members(of: contact, in: byID))
+                .tag(contact.id)
+                .contextMenu { rowMenu(contact) }
+                .modifier(
+                    SidebarSwipes(
+                        contact: contact, canPin: sections != nil, setPinned: { setPinned($0, contact) },
+                        snooze: { snoozing = contact },
+                        hide: contact.kind == .agent && botEditing != nil && botEditing?.unavailable == nil
+                            ? { botEdit = .hide(contact) } : nil)
+                )
+                .onScrollVisibilityChange(threshold: 0.6) { setVisible(contact.id, $0) }
+                .onDisappear { visibleRows.remove(contact.id) }
+        }
+
         /// Under the chats: each message that matches, which opens its chat at that message.
         private func messageSection(byID: [Contact.ID: Contact]) -> some View {
             Section {
@@ -322,25 +422,32 @@ struct ContactList: View {
     /// once it's unpinned. A tile moves among the other `pinned` chats; the rail and a search,
     /// which list them as rows, leave that out.
     @ViewBuilder private func rowMenu(_ contact: Contact, pinned: [Contact.ID] = []) -> some View {
-        if let readMarking, contact.kind == .agent {
+        ChatLinkItems(chat: contact.id)
+        if let readMarking, contact.kind == .agent || contact.hasUnread {
             readMarking.rowItem(for: contact)
-            Divider()
         }
-        if let sections {
+        // Bot Chats and rooms alike: a room's members can be just as chatty.
+        ChatAlertsMenu(contact: contact)
+        Divider()
+        // A snoozed chat comes back before it's pinned or filed.
+        if contact.snoozedUntil != nil {
+            if let chatSnoozing { chatSnoozing.menuItems(for: contact) }
+        } else if let sections {
             if contact.isPinned {
                 Button("Unpin", systemImage: "pin.slash") { setPinned(false, contact) }
                 if pinned.count > 1, let index = pinned.firstIndex(of: contact.id) {
                     Button("Move Left", systemImage: "arrow.left") {
-                        movePinned(contact.id, to: pinned[index - 1], among: pinned)
+                        movePinned(contact.id, to: pinned[index - 1])
                     }
                     .disabled(index == 0)
                     Button("Move Right", systemImage: "arrow.right") {
-                        movePinned(contact.id, to: pinned[index + 1], among: pinned)
+                        movePinned(contact.id, to: pinned[index + 1])
                     }
                     .disabled(index == pinned.count - 1)
                 }
             } else {
                 Button("Pin", systemImage: "pin") { setPinned(true, contact) }
+                if let chatSnoozing { chatSnoozing.menuItems(for: contact) }
                 if sections.sections.isEmpty {
                     Button("Move to New Section", systemImage: "folder.badge.plus") {
                         createSection(moving: contact)
@@ -360,6 +467,10 @@ struct ContactList: View {
                     }
                 }
             }
+        }
+        if contact.kind == .agent, let botPausing {
+            Divider()
+            botPausing.menuItems(for: contact)
         }
         if contact.kind == .agent, let botEditing {
             Divider()
@@ -404,7 +515,7 @@ struct ContactList: View {
         /// Does what `SidebarDropRules` said dropping chat `id` on `target` would.
         private func drop(_ id: Contact.ID, on target: SidebarDropTarget, in blocks: [SidebarBlock]) {
             guard let sections, let contact = contacts.first(where: { $0.id == id }) else { return }
-            let pinned = blocks.first(where: \.isPinned)?.contacts.map(\.id) ?? []
+            let pinned = allPinned
             withAnimation(.smooth(duration: 0.25)) {
                 switch target {
                 case .pin(let other) where contact.isPinned:
@@ -438,10 +549,18 @@ struct ContactList: View {
                     .contentShape(RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(OpensOnPress { selection = contact.id })
+            // ⌘-double-click opens the chat in a window of its own, as a Finder folder in a new tab.
+            .simultaneousGesture(
+                TapGesture(count: 2).modifiers(.command).onEnded { chatLinking?.openWindow?(contact.id) },
+                isEnabled: chatLinking?.openWindow != nil
+            )
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .contextMenu { rowMenu(contact) }
+            .onScrollVisibilityChange(threshold: 0.6) { setVisible(contact.id, $0) }
+            .onDisappear { visibleRows.remove(contact.id) }
             .overlay {
-                if !isSearching {
+                // A snoozed chat stays put until it comes back.
+                if !isSearching, contact.snoozedUntil == nil {
                     SidebarDragSource(id: contact.id) {
                         ContactRow(contact: contact, members: members, compact: true)
                     }

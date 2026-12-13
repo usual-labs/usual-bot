@@ -7,6 +7,10 @@
         let contacts: [Contact]
         let members: (Contact) -> [Contact]
         let canCreateRoom: Bool
+        /// The sidebar's Unread filter.
+        let unreadOnly: Binding<Bool>
+        /// `nil` while nothing is unread.
+        let markAllRead: (() -> Void)?
         let search: MessageSearching
         let open: (Contact.ID) -> Void
         let openMessage: (MessageHit) -> Void
@@ -230,19 +234,32 @@
             if let newBot {
                 list.append(
                     Entry(
-                        id: "new-bot", title: String(localized: "New Bot"), detail: "",
+                        id: "new-bot", title: String(localized: "New Bot…"), detail: "",
                         look: .icon("person.crop.circle.badge.plus"), run: newBot))
             }
             if canCreateRoom {
                 list.append(
                     Entry(
-                        id: "new-room", title: String(localized: "New Room"), detail: "", look: .icon("plus"),
+                        id: "new-room", title: String(localized: "New Room…"), detail: "", look: .icon("person.2"),
                         run: newRoom)
                 )
             }
+            if let markAllRead {
+                list.append(
+                    Entry(
+                        id: "mark-all-read", title: String(localized: "Mark All as Read"), detail: "",
+                        look: .icon("envelope.open"), run: markAllRead))
+            }
             list.append(
                 Entry(
-                    id: "settings", title: String(localized: "Settings"), detail: "", look: .icon("gearshape"),
+                    id: "unread-only",
+                    title: unreadOnly.wrappedValue
+                        ? String(localized: "Show All Chats") : String(localized: "Show Unread Only"),
+                    detail: "", look: .icon("line.3.horizontal.decrease.circle")
+                ) { [unreadOnly] in unreadOnly.wrappedValue.toggle() })
+            list.append(
+                Entry(
+                    id: "settings", title: String(localized: "Settings…"), detail: "", look: .icon("gearshape"),
                     run: settings))
             list.append(theme("system", String(localized: "Theme: System"), icon: "circle.lefthalf.filled"))
             list.append(theme("light", String(localized: "Theme: Light"), icon: "sun.max"))

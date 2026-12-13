@@ -48,7 +48,7 @@ struct NotificationSettings: View {
             Text("Alerts")
         } footer: {
             Text(
-                "Alerts appear unless you’re reading that chat. Hiding previews keeps what Bots say and ask for out of new notifications."
+                "Alerts appear unless you're reading that chat. Hiding previews keeps what Bots say and ask for out of new notifications."
             )
         }
         // On the top section: a list loads lower ones only when they scroll into view, and the
@@ -86,13 +86,13 @@ struct NotificationSettings: View {
         #if os(iOS)
             Section {
                 Text(
-                    "Without push, iPhone alerts aren’t instant: the connection closes soon after you leave the app, and iOS decides when Usual Bot can check for new messages, which can take hours."
+                    "Without push, iPhone alerts aren't instant: the connection closes soon after you leave the app, and iOS decides when Usual Bot can check for new messages, which can take hours."
                 )
                 .foregroundStyle(Theme.secondaryInk)
             }
         #endif
         Section {
-            Text("Your device’s notification settings and Focus can also silence alerts.")
+            Text("Your device's notification settings and Focus can also silence alerts.")
                 .foregroundStyle(Theme.secondaryInk)
         }
     }

@@ -84,7 +84,7 @@ You can add a second gateway in Settings, as on the Mac.
 
 ## Notifications
 
-1. Install the Usual Bot plugin on your gateway: notifications need version 0.17.0 or later.
+1. Install the Usual Bot plugin on your gateway: notifications need version 0.21.0 or later.
    Settings › Plugins installs or updates it in every Bot.
 2. In each browser you want them in, open Settings › Notifications, click **Turn On
    Notifications** and allow them. **Send Test** checks the whole way. On an iPhone or iPad, first
@@ -172,7 +172,7 @@ Images you build don't check for updates. To work on it, see [Web/AGENTS.md](../
   check the `usual-bot` device can reach the gateway's device in your access rules.
 - **Too many sign-in attempts:** the gateway allows ten password attempts a minute, and sees all of
   them coming from your server. Wait a minute.
-- **No notifications:** check the plugin is 0.17.0 or later (Settings › Notifications), that the
+- **No notifications:** check the plugin is 0.21.0 or later (Settings › Notifications), that the
   browser allows them, and on iPhone that you opened the Home Screen app, not Safari.
 
 The [troubleshooting guide](troubleshooting.md) covers gateway messages, which are the same as in

@@ -6,7 +6,9 @@ struct ConversationScroll<Content: View>: View {
     var reload = 0
     var arrival: [Int] = []
     /// Your messages: one more brings the end back into view.
-    var sent = SentMessages()
+    var sent = MessageCount()
+    /// Others' messages, counted on the way back while you read further up.
+    var received = MessageCount()
     var jump: MessageJump? = nil
     /// Told the jump was taken, so it isn't taken again.
     var jumped: () -> Void = {}
@@ -28,6 +30,8 @@ struct ConversationScroll<Content: View>: View {
         /// A message's words, shown to select part of.
         @State private var selecting: SelectingText?
         @State private var reveal = TimeReveal()
+        /// A fold you opened, to bring into sight.
+        @State private var foldReveal = FoldReveal()
         @ScaledSize(relativeTo: .caption) private var revealWidth: CGFloat = 64
         @Environment(\.showConversationDetails) private var showDetails
     #else
@@ -124,31 +128,40 @@ struct ConversationScroll<Content: View>: View {
     #else
         private func phoneScroll(_ proxy: ScrollViewProxy) -> some View {
             following(
-                ScrollView { messages }
-                    .gesture(timesSwipe)
-                    .scrollPosition($position)
-                    .scrollDismissesKeyboard(.interactively)
-                    .defaultScrollAnchor(.bottom, for: .initialOffset)
-                    // No size-change anchor: only this policy moves the viewport as the content changes.
-                    .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
-                        ConversationViewport(
-                            contentHeight: geometry.contentSize.height, height: geometry.containerSize.height,
-                            offset: geometry.contentOffset.y + geometry.contentInsets.top)
-                    } action: { _, viewport in
-                        viewportChanged(viewport) { scrollTo($0, with: proxy) }
-                    }
-                    .onScrollPhaseChange { _, phase in
-                        let byHand = phase == .tracking || phase == .interacting || phase == .decelerating
-                        // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
-                        let touching = phase == .tracking || phase == .interacting
-                        let lifted = scroll.isTouching && !touching
-                        apply { $0.scrollingByHand(byHand, touching: touching) }
-                        // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
-                        // Only then: when coasting stops, the last geometry can be from before a move.
-                        if lifted, scroll.nearsTop { addEarlier() }
-                    },
+                ScrollView {
+                    messages
+                        .coordinateSpace(.named(FoldReveal.space))
+                        .environment(\.foldReveal, foldReveal)
+                }
+                .gesture(timesSwipe)
+                .scrollPosition($position)
+                .scrollDismissesKeyboard(.interactively)
+                .defaultScrollAnchor(.bottom, for: .initialOffset)
+                // No size-change anchor: only this policy moves the viewport as the content changes.
+                .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
+                    ConversationViewport(
+                        contentHeight: geometry.contentSize.height, height: geometry.containerSize.height,
+                        offset: geometry.contentOffset.y + geometry.contentInsets.top)
+                } action: { _, viewport in
+                    viewportChanged(viewport) { scrollTo($0, with: proxy) }
+                }
+                .onScrollPhaseChange { _, phase in
+                    let byHand = phase == .tracking || phase == .interacting || phase == .decelerating
+                    // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
+                    let touching = phase == .tracking || phase == .interacting
+                    let lifted = scroll.isTouching && !touching
+                    apply { $0.scrollingByHand(byHand, touching: touching) }
+                    // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
+                    // Only then: when coasting stops, the last geometry can be from before a move.
+                    if lifted, scroll.nearsTop { addEarlier() }
+                },
                 reach: { scrollTo($0, with: proxy) }
             )
+            .onChange(of: foldReveal.frame) { _, frame in
+                guard let frame else { return }
+                foldReveal.frame = nil
+                show(fold: frame)
+            }
             .environment(\.selectText) { selecting = SelectingText(text: $0, quote: $1) }
             .sheet(item: $selecting) { SelectTextSheet(text: $0.text, quote: $0.quote) }
         }
@@ -213,18 +226,36 @@ struct ConversationScroll<Content: View>: View {
                 }
             }
             .onChange(of: sent, initial: true) { apply { $0.sent(sent) } }
+            .onChange(of: received, initial: true) {
+                apply {
+                    $0.received(received)
+                    return nil
+                }
+            }
             // Over the scroll view, so it sits above the message box and stays put as you scroll.
             // Not for a conversation kept out of sight, which is under the one shown.
             .overlay(alignment: .bottom) {
                 WhileShown {
                     ZStack {
-                        if chrome.isAwayFromEnd {
+                        if chrome.isAwayFromEnd, chrome.newMessagesBelow > 0 {
+                            NewMessagesPill(count: chrome.newMessagesBelow) {
+                                apply { $0.jumpToEnd() }
+                            } dismiss: {
+                                apply {
+                                    $0.dismissNew()
+                                    return nil
+                                }
+                            }
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
+                        } else if chrome.isAwayFromEnd {
                             JumpToLatestButton(hasNew: chrome.hasNewBelow) { apply { $0.jumpToEnd() } }
                                 .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
                         }
                     }
-                    .padding(.bottom, 12)
+                    // As high as the messages end, clear of the message box's fade (`ComposerFloor`).
+                    .padding(.bottom, 16)
                     .animation(.easeOut(duration: 0.18), value: chrome.isAwayFromEnd)
+                    .animation(.easeOut(duration: 0.18), value: chrome.newMessagesBelow > 0)
                 }
             }
     }
@@ -349,6 +380,19 @@ struct ConversationScroll<Content: View>: View {
     }
 
     #if os(iOS)
+        /// Scrolls up just enough to show a fold you opened under the message box and its bars,
+        /// keeping its line in sight when what it opened is taller than the screen. Following the
+        /// newest message, the chat already moves for it.
+        private func show(fold frame: CGRect) {
+            guard let viewport = scroll.viewport, !scroll.followsEnd, !scroll.isScrollingByHand else { return }
+            let margin: CGFloat = 12
+            let hidden = frame.maxY + margin - (viewport.offset + viewport.height)
+            guard hidden > 0 else { return }
+            let target = min(viewport.offset + hidden, frame.minY - margin, viewport.end)
+            guard target > viewport.offset + 1 else { return }
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { position.scrollTo(y: target) }
+        }
+
         private func scrollTo(_ itemID: Int, with proxy: ScrollViewProxy) -> Bool {
             var transaction = Transaction()
             transaction.disablesAnimations = true
@@ -445,6 +489,54 @@ struct TakesOfferedSize: Layout {
         of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
         cache: inout ()
     ) -> CGFloat? { nil }
+}
+
+/// Back to the newest message with a count of what others sent while you read further up, as in
+/// Grok's app. The × leaves you where you are and puts the plain way back in its place.
+private struct NewMessagesPill: View {
+    let count: Int
+    let action: () -> Void
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.down")
+                        .zoomedFont(size: 11, weight: .semibold)
+                    Text("^[\(count) new message](inflect: true)")
+                        .zoomedFont(size: 12, weight: .medium)
+                }
+                .padding(.leading, 10)
+                .padding(.trailing, 4)
+                .zoomedFrame(height: 26)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.clickable)
+            .tip("Jump to latest message", hint: false)
+            .accessibilityLabel(Text("Jump to latest message"))
+            .accessibilityValue(Text("^[\(count) new message](inflect: true)"))
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .zoomedFont(size: 9, weight: .bold)
+                    .opacity(0.8)
+                    .padding(.leading, 2)
+                    .padding(.trailing, 9)
+                    .zoomedFrame(height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.clickable)
+            .tip("Dismiss", hint: false)
+            .accessibilityLabel(Text("Dismiss new messages"))
+        }
+        .foregroundStyle(.white)
+        .background(Theme.newPill, in: Capsule())
+        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+        #if os(macOS)
+            .handOverText()
+        #endif
+        .accessibilityElement(children: .contain)
+    }
 }
 
 /// Back to the newest message, shown while you're reading further up. A dot says more came in.

@@ -55,10 +55,12 @@ extension HTTPTransport {
     }
 
     /// FastAPI errors carry `{"detail": "..."}`; the auth routes use `{"error": "..."}`. Some
-    /// details are objects with their own `error`, like a routine saved but not scheduled.
+    /// details are objects with their own `error`, like a routine saved but not scheduled, or
+    /// `{code, message}`, like the Hermes Cloud routes'.
     static func message(in data: Data) -> String? {
         guard let body = try? JSONDecoder().decode([String: JSONValue].self, from: data) else { return nil }
-        return body["detail"]?.stringValue ?? body["detail"]?["error"]?.stringValue ?? body["error"]?.stringValue
+        return body["detail"]?.stringValue ?? body["detail"]?["error"]?.stringValue
+            ?? body["detail"]?["message"]?.stringValue ?? body["error"]?.stringValue
     }
 }
 

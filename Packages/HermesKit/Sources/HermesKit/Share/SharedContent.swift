@@ -90,6 +90,11 @@ public struct SharedContent: Equatable, Sendable {
         if !links.contains(url) { links.append(url) }
     }
 
+    /// What you typed in the share sheet, then what was shared.
+    public static func message(note: String, _ shared: String) -> String {
+        [note.trimmingCharacters(in: .whitespacesAndNewlines), shared].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
     /// What goes in the message box: the text, then the links. A link the text already spells out
     /// isn't repeated.
     public var message: String {

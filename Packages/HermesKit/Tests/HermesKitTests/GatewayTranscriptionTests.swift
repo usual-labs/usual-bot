@@ -118,9 +118,9 @@ struct GatewayTranscriptionTests {
         // A missing profile is a 404 too, with its own words.
         #expect(
             problem(404, "Profile 'ghost' does not exist.")
-                == "The gateway couldn’t transcribe that: Profile 'ghost' does not exist.")
+                == "The gateway couldn't transcribe that: Profile 'ghost' does not exist.")
         #expect(
-            problem(400, "Audio recording is empty") == "The gateway couldn’t transcribe that: Audio recording is empty"
+            problem(400, "Audio recording is empty") == "The gateway couldn't transcribe that: Audio recording is empty"
         )
     }
 

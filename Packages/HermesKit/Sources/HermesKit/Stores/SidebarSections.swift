@@ -54,11 +54,12 @@ public struct SidebarBlock: Identifiable, Hashable, Sendable {
 
     /// The sidebar's groups for `contacts`: the pinned ones if any, each of `sections`, then what's
     /// left, including anything filed under a section this device doesn't have. With no sections
-    /// what isn't pinned is one block, and the sidebar shows no headings.
+    /// what isn't pinned is one block, and the sidebar shows no headings. Snoozed chats are in
+    /// none: the sidebar lists them apart.
     public static func blocks(
         for contacts: [Contact], in sections: [ContactSection], pinOrder: [Contact.ID] = []
     ) -> [SidebarBlock] {
-        let ordered = ordered(contacts, pinOrder: pinOrder)
+        let ordered = ordered(contacts.filter { $0.snoozedUntil == nil }, pinOrder: pinOrder)
         let pinned = ordered.filter(\.isPinned)
         let unpinned = ordered.filter { !$0.isPinned }
         let known = Set(sections.map(\.id))

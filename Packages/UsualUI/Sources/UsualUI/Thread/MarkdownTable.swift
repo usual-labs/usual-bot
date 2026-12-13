@@ -43,12 +43,24 @@ struct MarkdownTable: Equatable {
 /// table scrolls sideways and fades at the edge that has more.
 struct MarkdownTableView: View {
     let table: MarkdownTable
+    /// The column it's sorted by, which its header marks (`ReplyTable`).
+    var sort: TableSort? = nil
     /// Gives a cell's bold, italic and code their fonts, as the rest of the reply.
     let styled: (AttributedString, Font.Weight) -> AttributedString
+    /// In its own sheet, which scrolls both ways: every column at its own width.
+    var fullSize = false
     @Environment(\.messageTextSize) private var messageSize
     @State private var moreToTheRight = false
 
     var body: some View {
+        if fullSize {
+            cells(TableLayout(columns: table.alignments.count, narrowestIsIdeal: false))
+        } else {
+            fitted
+        }
+    }
+
+    private var fitted: some View {
         // The narrowest the columns go is the first form's ideal width, so it's picked whenever
         // wrapping makes the table fit, and the scrolling form only when it can't.
         ViewThatFits(in: .horizontal) {
@@ -83,19 +95,13 @@ struct MarkdownTableView: View {
         }
     }
 
-    /// A cell's words. One with a link is a text view on the Mac, so the link gets the pointing
-    /// hand, opens and has the menu a link has elsewhere in the reply; `Text` shows the I-beam over
-    /// its links.
+    /// A cell's words. A text view on the Mac, as the reply's paragraphs are: a `Text` there
+    /// showed the arrow and wouldn't select by dragging, and showed the I-beam over its links.
     @ViewBuilder private func words(_ text: AttributedString, isHeader: Bool, alignment: MarkdownTable.Alignment)
         -> some View
     {
         #if os(macOS)
-            if text.runs[\.link].contains(where: { $0.0 != nil }) {
-                MessageText(
-                    content: .cell(text, size: messageSize, isHeader: isHeader, alignment: alignment))
-            } else {
-                plainWords(text, isHeader: isHeader, alignment: alignment)
-            }
+            MessageText(content: .cell(text, size: messageSize, isHeader: isHeader, alignment: alignment))
         #else
             plainWords(text, isHeader: isHeader, alignment: alignment)
         #endif
@@ -110,11 +116,27 @@ struct MarkdownTableView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// What VoiceOver adds to the header the table is sorted by.
+    private func sortedValue(_ sorted: Bool) -> Text {
+        guard sorted, let sort else { return Text(verbatim: "") }
+        return sort.ascending ? Text("Sorted ascending") : Text("Sorted descending")
+    }
+
     private func cell(_ text: AttributedString, row: Int, column: Int, isLastRow: Bool) -> some View {
         let isHeader = row == 0
         let alignment = table.alignments[column]
         let header = String(table.header[column].characters)
+        let sorted = isHeader && sort?.column == column
         return words(text, isHeader: isHeader, alignment: alignment)
+            .overlay(alignment: .trailing) {
+                if sorted, let sort {
+                    Image(systemName: sort.ascending ? "chevron.up" : "chevron.down")
+                        .scaledFont(size: 9, weight: .bold)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .offset(x: 12)
+                        .accessibilityHidden(true)
+                }
+            }
             .padding(.vertical, 6)
             // The gap between columns is inside each cell, so the lines under a row don't break.
             .padding(.trailing, column == table.alignments.count - 1 ? 0 : TableLayout.gap)
@@ -134,6 +156,7 @@ struct MarkdownTableView: View {
                 isHeader || header.isEmpty ? Text(text) : Text(verbatim: "\(header): \(String(text.characters))")
             )
             .accessibilityAddTraits(isHeader ? .isHeader : [])
+            .accessibilityValue(sortedValue(sorted))
     }
 }
 

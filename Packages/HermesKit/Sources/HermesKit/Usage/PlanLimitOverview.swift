@@ -67,6 +67,12 @@ public final class PlanLimitOverview {
         return BotPlan(provider: provider, model: result["model"]?.stringValue)
     }
 
+    /// What `bot` runs on by default, once read. Where its profile names no model, this is the one
+    /// Hermes falls back to, the gateway's default, which the roster leaves out.
+    public func plan(for bot: Contact) -> BotPlan? {
+        plans[Self.profile(of: bot)]
+    }
+
     /// Logins with limits, the fullest first.
     public var accounts: [Account] {
         var groups: [(provider: ModelProvider, bots: [Contact])] = []
@@ -101,7 +107,8 @@ public final class PlanLimitOverview {
     nonisolated static func newer(_ a: ModelProvider, _ b: ModelProvider) -> ModelProvider {
         let limits = zip(a.limits, b.limits).map { a, b in a.usedPercent >= b.usedPercent ? a : b }
         return ModelProvider(
-            slug: a.slug, name: a.name, models: a.models, withoutReasoning: a.withoutReasoning, limits: limits)
+            slug: a.slug, name: a.name, models: a.models, withoutReasoning: a.withoutReasoning,
+            declaredLevels: a.declaredLevels, withoutOff: a.withoutOff, limits: limits)
     }
 
     /// The fullest limit near or past its end among `members`, with every member it stops.

@@ -18,6 +18,10 @@ struct MessageSearching {
     var lookUp: (String) -> Void = { _ in }
     /// Where a result is, loading its chat first when the gateway found it.
     var locate: (MessageHit) async -> MessageLocation = { .item($0.itemID ?? 0) }
+    /// A copied link's message, if its chat holds it already (`MessageRef`).
+    var loadedLinked: (MessageRequest) -> Int? = { _ in nil }
+    /// Where a copied link's message is, loading its chat first when it isn't there yet.
+    var locateLinked: (MessageRequest) async -> MessageLocation = { _ in .unavailable("") }
 }
 
 /// Under the results: the gateway is still searching, or can't be asked.

@@ -5,6 +5,9 @@
 	<!-- Push through Usual's relay. -->
 	<key>aps-environment</key>
 	<string>development</string>
+	<!-- An approval's notification comes through Focus, as it times out. -->
+	<key>com.apple.developer.usernotifications.time-sensitive</key>
+	<true/>
 	<!-- Its own group first, so sign-in stays its own; then the one the notification extension shares. -->
 	<key>keychain-access-groups</key>
 	<array>

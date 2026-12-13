@@ -36,7 +36,7 @@ function fakePlatform(): FakePlatform {
 }
 
 /** The plugin's routes, keeping every body sent; `answers` overrides one. */
-function gateway(version = '0.17.0', answers: Record<string, (body: unknown) => unknown> = {}) {
+function gateway(version = '0.21.0', answers: Record<string, (body: unknown) => unknown> = {}) {
   const sent: Array<{ key: string; body: unknown }> = []
   const devices: Array<Record<string, unknown>> = []
   const routes: Record<string, (body: unknown) => unknown> = {
@@ -54,7 +54,7 @@ function gateway(version = '0.17.0', answers: Record<string, (body: unknown) => 
   return { http, sent, devices, routes }
 }
 
-async function setUp(version = '0.17.0', answers: Record<string, (body: unknown) => unknown> = {}) {
+async function setUp(version = '0.21.0', answers: Record<string, (body: unknown) => unknown> = {}) {
   const server = gateway(version, answers)
   const plugin = new PluginStatus()
   await plugin.refresh(server.http)
@@ -201,7 +201,7 @@ describe('PushDevice', () => {
     expect(device.status).toBe('connected')
   })
 
-  it('says when the plugin is missing or older than 0.17.0', async () => {
+  it('says when the plugin is missing or older than 0.21.0', async () => {
     const old = await setUp('0.16.4')
     await old.device.refresh()
     expect(old.device.status).toBe('oldPlugin')
@@ -273,7 +273,7 @@ describe('PushDevice', () => {
   })
 
   it('signs up again when the test finds the gateway forgot this browser', async () => {
-    const { server, device } = await setUp('0.17.0', {
+    const { server, device } = await setUp('0.21.0', {
       [`POST ${base}/test`]: () => {
         throw new GatewayHTTPFailure(404, 'Not found', { detail: 'Unknown device' })
       }

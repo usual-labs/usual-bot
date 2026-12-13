@@ -18,6 +18,7 @@ struct MarkdownBlockTests {
             case .image(let url, let alt): return "img(\(alt)):" + url.absoluteString
             case .table(let table): return "table:" + table.lines.joined(separator: " / ")
             case .widget(let widget): return "widget:" + widget.file
+            case .math(let math): return (math.display ? "math$$:" : "math$:") + math.text
             }
         }
     }
@@ -234,6 +235,8 @@ struct ActivitySummaryTests {
     @Test func showsProgressAndFailures() {
         #expect(ActivitySummary.current(in: [step("read_file"), step("terminal", .running)]) == "Running a command")
         #expect(ActivitySummary.current(in: [step("todo_list", .running)]) == "Using todo list")
+        #expect(ActivitySummary.current(in: [step("mobile_calendar_events", .running)]) == "Asking your iPhone")
+        #expect(ActivitySummary.verb(for: "mobile_reminder_create") == "iPhone")
         #expect(ActivitySummary.current(in: [step("terminal")]) == nil)
         #expect(
             ActivitySummary.line(for: [step("terminal", .failed, duration: 75)], agent: "Hermes")

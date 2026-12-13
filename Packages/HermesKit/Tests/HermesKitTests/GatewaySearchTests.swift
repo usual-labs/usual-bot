@@ -49,6 +49,21 @@ struct GatewaySnippetTests {
         #expect(hit.matches.map { String(hit.snippet[$0]) } == ["Hetzner"])
     }
 
+    @Test func aLinksAddressIsNotAWordToFindTheMessageBy() throws {
+        // The loaded message is searched as plain text, where a link is only its words; an
+        // address the gateway's cut left open counts as much as a whole one.
+        let search = try #require(MessageSearch("limits"))
+        for snippet in [
+            "see [their >>>limits<<<](https://docs.example.com/limits) for the free plan",
+            "the free plan: see [their >>>limits<<<](https://docs.example...",
+        ] {
+            let result = GatewaySearchResult(sessionId: "s", lineageRoot: nil, role: "assistant", snippet: snippet)
+            let hit = try #require(result.hit(in: "atlas", query: search))
+            #expect(!hit.needle.contains { ["https", "docs", "example", "com"].contains($0) })
+            #expect(hit.needle.contains("limits"))
+        }
+    }
+
     @Test func onlyYourMessagesAndTheAgentsBecomeHits() throws {
         let search = try #require(MessageSearch("deploy"))
         for role in ["tool", "system", nil] as [String?] {

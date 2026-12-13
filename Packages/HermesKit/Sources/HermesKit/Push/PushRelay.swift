@@ -133,14 +133,14 @@ public final class PushRelay {
             await received(token: data)
         } catch {
             Self.log.error("Couldn't register for push: \(error.localizedDescription, privacy: .public)")
-            phase = .failed(String(localized: "Couldn’t reach the push relay. Try again later."))
+            phase = .failed(String(localized: "Couldn't reach the push relay. Try again later."))
         }
     }
 
     public func failedToRegister(_ error: Error) {
         guard relay != nil else { return }
         Self.log.error("Apple refused push: \(error.localizedDescription, privacy: .public)")
-        phase = .failed(String(localized: "This device couldn’t sign up for notifications."))
+        phase = .failed(String(localized: "This device couldn't sign up for notifications."))
     }
 
     /// Sends a test straight from this device through the relay, which tests Apple and the relay

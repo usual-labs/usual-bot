@@ -24,8 +24,10 @@ The demo exists only in Debug builds. A Release build ignores `USUALBOT_DEMO` an
 real gateway with the saved sign-in, so measure performance on Debug, old build against new.
 
 Capture the PID you started, and stop only that one. Launch arguments set stored UI choices for one
-run: `-selectedContact forge -showsProfile YES -sidebarWidth 300`. Other switches are in
-`CONTRIBUTING.md` under Debug switches.
+run: `-selectedContact forge -showsProfile YES -sidebarWidth 300`. A launch argument outranks what
+the app stores, so with `-selectedContact` clicking another chat, the palette or a pinned tile leaves
+that chat open: leave it off when you test switching chats. Other switches are in `CONTRIBUTING.md`
+under Debug switches.
 
 ## iPhone
 

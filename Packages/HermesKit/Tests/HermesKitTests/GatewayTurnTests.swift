@@ -146,7 +146,7 @@ struct GatewayTurnTests {
     }
 
     @Test func theSidebarSaysWhatHappened() {
-        #expect(Contact.plainPreview(Self.notice) == "Background process finished")
+        #expect(Contact.plainPreview(Self.notice) == "Background command finished")
         #expect(Contact.plainPreview("[ASYNC DELEGATION COMPLETE — d1]\nDone") == "A background helper finished")
         #expect(Contact.plainPreview("[IMPORTANT: read this first") == "[IMPORTANT: read this first")
     }

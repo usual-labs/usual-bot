@@ -1,5 +1,6 @@
 #if os(iOS)
     import Foundation
+    import HermesKit
     import Observation
     import SwiftUI
     import Tailnet
@@ -37,6 +38,20 @@
         func session() async throws -> URLSession {
             guard isOn else { return .shared }
             return try await tailnet.session()
+        }
+
+        /// The connect screen's list of Hermes machines on the tailnet: each online machine is
+        /// asked through the device, a few at a time. Looks only while the device is on.
+        func finder() -> HermesFinder {
+            let tailnet = self.tailnet
+            return HermesFinder(place: .tailnet, isAvailable: { [weak self] in self?.isOn ?? false }) {
+                // Waits for the node, including a first Tailscale sign-in.
+                guard let session = try? await tailnet.session() else { return [] }
+                let machines = await tailnet.peers().compactMap { peer in
+                    peer.address.map { HermesProbe.Machine(name: peer.name, host: $0, dnsName: peer.dnsName) }
+                }
+                return await HermesProbe.find(on: machines, session: session)
+            }
         }
 
         /// Turns the device on or off. The gateway connection should reconnect afterwards.
@@ -88,7 +103,7 @@
                     Text("Built-in Tailscale")
                         .scaledFont(size: 15)
                         .foregroundStyle(Theme.ink)
-                    Text("Reach a gateway on your tailnet without the Tailscale VPN.")
+                    Text("Find Hermes on your tailnet without the Tailscale VPN.")
                         .scaledFont(size: 13)
                         .foregroundStyle(Theme.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)

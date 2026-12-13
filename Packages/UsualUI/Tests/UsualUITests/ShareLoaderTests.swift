@@ -12,5 +12,10 @@ struct ShareLoaderTests {
         #expect(ShareLoader.name(for: copy, suggested: nil) == "8F2C-91AB.jpeg")
         #expect(ShareLoader.name(for: copy, suggested: "  ") == "8F2C-91AB.jpeg")
         #expect(ShareLoader.name(for: URL(filePath: "/tmp/notes"), suggested: "Notes") == "Notes")
+        // Telegram shares a photo as "image", with no extension: it takes the shared type's.
+        let telegram = URL(filePath: "/tmp/image")
+        #expect(ShareLoader.name(for: telegram, suggested: "image", type: .jpeg) == "image.jpeg")
+        #expect(ShareLoader.name(for: telegram, suggested: nil, type: .png) == "image.png")
+        #expect(ShareLoader.name(for: telegram, suggested: "image", type: .data) == "image")
     }
 }

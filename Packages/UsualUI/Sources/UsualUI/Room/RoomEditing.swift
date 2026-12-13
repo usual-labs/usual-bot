@@ -11,6 +11,8 @@ struct RoomEditing: Equatable {
     let delete: (Contact) async throws -> Void
     /// Saves who answers in a room, its purpose and its notes.
     var saveSettings: (Contact, RoomSettings) async throws -> Void = { _, _ in }
+    /// Seats these Bots of this gateway in a room, where the gateway can (`RoomThread.editsMembers`).
+    var updateMembers: (Contact, [Contact]) async throws -> Void = { _, _ in }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.unavailable == rhs.unavailable }
 }
@@ -41,14 +43,25 @@ private struct RoomEditor: ViewModifier {
     @Binding var edit: RoomEdit?
     @Environment(\.roomEditing) private var editing
     @State private var name = ""
+    /// The room being renamed, set together with `name`. Shown straight from `edit`, the alert
+    /// could open before `name` was set (seen from the room panel's button): its field then held
+    /// the name unselected, with the caret after it, or nothing.
+    @State private var renaming: Contact?
     @State private var problem: String?
 
     func body(content: Content) -> some View {
         content
-            .alert("Rename Room", isPresented: asking { if case .rename = $0 { true } else { false } }) {
+            .alert(
+                "Rename Room", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { stopRenaming() } }),
+                presenting: renaming
+            ) { contact in
                 TextField("Room name", text: $name)
                 Button("Cancel", role: .cancel) {}
-                Button("Rename") { rename() }.disabled(!canRename)
+                // The room comes with the alert: by the time a button runs, closing it may have
+                // cleared `edit` already.
+                Button("Rename") { rename(contact) }.disabled(!canRename)
+            } message: { _ in
+                Text("Only the name changes. Its messages, Bots and settings stay as they are.")
             }
             .confirmationDialog(
                 "Delete “\(deleting?.name ?? "")”?",
@@ -69,9 +82,17 @@ private struct RoomEditor: ViewModifier {
             } message: {
                 Text(problem ?? "")
             }
-            .onChange(of: edit) {
-                if case .rename(let contact) = edit { name = contact.name }
+            .onChange(of: edit, initial: true) {
+                if case .rename(let contact) = edit {
+                    name = contact.name
+                    renaming = contact
+                }
             }
+    }
+
+    private func stopRenaming() {
+        renaming = nil
+        if case .rename = edit { edit = nil }
     }
 
     private func asking(_ matches: @escaping (RoomEdit) -> Bool) -> Binding<Bool> {
@@ -89,8 +110,8 @@ private struct RoomEditor: ViewModifier {
         return !trimmed.isEmpty && trimmed.count <= Self.longestName
     }
 
-    private func rename() {
-        guard case .rename(let contact) = edit, let editing, canRename else { return }
+    private func rename(_ contact: Contact) {
+        guard let editing, canRename else { return }
         let name = name
         Task {
             do {
@@ -123,6 +144,9 @@ struct RetryCard: View {
     var canRetry = true
     /// Other turns are running or waiting, and Dismiss would stop them.
     let othersBusy: Bool
+    /// Why it failed, from the room's log (`RoomThread.retryReason`), and whether trying again
+    /// can help as things stand.
+    var reason: (text: String, helps: Bool)? = nil
     let retry: () -> Void
     let dismiss: () -> Void
 
@@ -143,10 +167,10 @@ struct RetryCard: View {
             HStack(spacing: 8) {
                 if canRetry {
                     Button("Try Again", action: retry)
-                        .cardButton(prominent: true)
+                        .cardButton(prominent: reason?.helps != false)
                 }
                 Button("Dismiss", action: dismiss)
-                    .cardButton(prominent: !canRetry)
+                    .cardButton(prominent: !canRetry || reason?.helps == false)
             }
         }
         .cardSurface()
@@ -172,8 +196,18 @@ struct RetryCard: View {
             agentName.map {
                 String(localized: "\($0) may have done part of the work, so trying again can repeat it.")
             } ?? String(localized: "The Bot may have done part of the work, so trying again can repeat it.")
-        guard othersBusy else { return work }
-        return work + " " + String(localized: "Dismiss also stops the replies still running or waiting in this room.")
+        var lines = [work]
+        if let reason {
+            // "It couldn't answer: its provider is out of credit or quota."
+            lines.insert(String(localized: "It couldn't answer: \(reason.text)"), at: 0)
+            if !reason.helps {
+                lines[1] = String(localized: "Trying again won't help until that's fixed in Hermes on your gateway.")
+            }
+        }
+        if othersBusy {
+            lines.append(String(localized: "Dismiss also stops the replies still running or waiting in this room."))
+        }
+        return lines.joined(separator: " ")
     }
 }
 

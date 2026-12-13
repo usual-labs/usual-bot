@@ -14,16 +14,38 @@ public struct SavedGateway: Codable, Identifiable, Equatable, Sendable {
     public var notifies: Bool
     /// What was open when you left it, by setting (`AppModel.rememberedKeys`), for coming back.
     var remembered: [String: String]
+    /// A Hermes Cloud machine, signed in with a pass from the Hermes that listed it. `nil` for one
+    /// signed in through the browser, and in what older builds saved.
+    public internal(set) var cloud: CloudLink?
 
-    public init(id: String = UUID().uuidString, address: GatewayAddress, name: String? = nil, notifies: Bool = true) {
+    public init(
+        id: String = UUID().uuidString, address: GatewayAddress, name: String? = nil, notifies: Bool = true,
+        cloud: CloudLink? = nil
+    ) {
         self.id = id
         self.address = address
         self.name = name
         self.notifies = notifies
+        self.cloud = cloud
         remembered = [:]
     }
 
     public var displayName: String { name?.nonBlank ?? address.displayName }
+}
+
+/// Where a Hermes Cloud machine's passes come from: the saved gateway whose Hermes listed it,
+/// signed in to Nous, and the machine and Nous account it named (`/api/cloud/agents/{id}/token`).
+public struct CloudLink: Codable, Equatable, Sendable {
+    /// The `SavedGateway.id` of the Hermes that hands out its passes.
+    public let home: String
+    public let machine: String
+    public let account: String
+
+    public init(home: String, machine: String, account: String) {
+        self.home = home
+        self.machine = machine
+        self.account = account
+    }
 }
 
 /// The saved gateways, in UserDefaults. `gatewayAddress` still names the one in use, as it did

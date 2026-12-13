@@ -32,7 +32,7 @@ struct RoutineTemplateForm: View {
     }
 
     var body: some View {
-        SheetForm(
+        RoutineForm(
             title: Text(verbatim: template.title),
             back: SheetBack(label: Text("Back to templates"), perform: back),
             cancel: cancel,
@@ -64,9 +64,7 @@ struct RoutineTemplateForm: View {
                 }
             }
         }
-        #if os(macOS)
-            .zoomedFrame(width: 460, height: 520)
-        #endif
+        .routineSheetFrame(height: 520)
     }
 
     /// A row per question: its label and control, with what's wrong or what it's for under it.
@@ -137,9 +135,8 @@ struct RoutineTemplateForm: View {
 
     private var results: some View {
         Section {
-            Picker("Results", selection: $delivery) {
-                Text("Post in this chat").tag(RoutineDelivery.thisChat)
-                Text("Keep in past runs only").tag(RoutineDelivery.pastRunsOnly)
+            Picker("Send results to", selection: $delivery) {
+                RoutineDeliveryChoices(list: list, original: nil)
             }
             .clickable()
             #if os(macOS)
@@ -148,6 +145,7 @@ struct RoutineTemplateForm: View {
                 .pickerStyle(.menu)
             #endif
         }
+        .task { await list.loadDeliveryTargets() }
     }
 
     private var canCreate: Bool { template.isComplete(values) && !isSaving }

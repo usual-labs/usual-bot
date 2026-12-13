@@ -31,6 +31,8 @@
                 .padding(TerminalStyle.padding)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
+                // A terminal's screen takes typing and selects, so the I-beam.
+                .pointerStyle(.horizontalText)
             }
             .scrollIndicators(.automatic)
             .defaultScrollAnchor(.bottom, for: .initialOffset)

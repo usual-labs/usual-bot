@@ -92,13 +92,18 @@ extension AppModel {
             contact.picture = Contact.Picture(revision: -1, isPhoto: true)
             pictures.show(png, for: contact.id)
         }
+        listNewBot(contact)
+        return NewBot(id: contact.id, canReply: canReply, pictureFailed: pictureFailed)
+    }
+
+    /// Shows a Bot just made at once, before the gateway's list has it.
+    func listNewBot(_ contact: Contact) {
         rosterHolds.add(contact)
         // Hermes lets a new profile take a renamed one's old ID; that ID is this Bot's now.
         renamedAgents[contact.id] = nil
         contacts.removeAll { $0.id == contact.id }
         contacts.append(contact)
         sections.reconcile(contacts)
-        return NewBot(id: contact.id, canReply: canReply, pictureFailed: pictureFailed)
     }
 
     /// Renames a Bot everywhere it shows, in every app. Only its name changes: its profile, and so
@@ -230,6 +235,8 @@ extension AppModel {
     /// again under the new ID, keeping what it showed; lists reload when next opened.
     func moveAgent(from old: Contact.ID, to new: Contact.ID) {
         renamedAgents[old] = new
+        // First, so the chat made under the new ID finds what waits to send.
+        drafts.move(from: old, to: new)
         if let thread = threads.removeValue(forKey: old) {
             let released = thread.release()
             if threads[new] == nil, thread.phase == .ready {
@@ -241,7 +248,9 @@ extension AppModel {
         dropLists(of: old)
         pictures.move(old, to: new)
         sections.renameAgent(from: old, to: new)
-        drafts.move(from: old, to: new)
+        snoozes.renameAgent(from: old, to: new)
+        pauses.renameAgent(from: old, to: new)
+        phone.renameAgent(from: old, to: new)
         if let index = contacts.firstIndex(where: { $0.id == old }) {
             contacts[index] = contacts[index].renamed(to: new)
         }
@@ -256,6 +265,9 @@ extension AppModel {
         dropLists(of: id)
         pictures.forget(id)
         sections.forget(id)
+        snoozes.forget(id)
+        pauses.forget(id)
+        phone.forgetAgent(id)
         drafts.forget(id)
         alertsCleared?(id)
         if visibleContactID == id { visibleContactID = nil }
@@ -267,6 +279,7 @@ extension AppModel {
         vaultLists[id] = nil
         appLists[id] = nil
         connectorLists[id] = nil
+        allowLists[id] = nil
         // Its computer belongs to the old profile; closing it hands control back if you had it.
         screens.removeValue(forKey: id)?.disconnect()
         browsers.removeValue(forKey: id)?.disconnect()

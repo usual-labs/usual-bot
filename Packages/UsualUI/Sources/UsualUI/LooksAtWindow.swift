@@ -10,6 +10,8 @@ extension View {
 private struct LooksAtWindow: ViewModifier {
     @Binding var isLooking: Bool
     @Environment(\.scenePhase) private var scenePhase
+    /// Behind the lock's cover, nothing is seen.
+    @Environment(\.appIsLocked) private var isLocked
     #if os(macOS)
         @State private var screenIsAsleep = false
     #endif
@@ -17,6 +19,7 @@ private struct LooksAtWindow: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: scenePhase, initial: true) { update() }
+            .onChange(of: isLocked) { update() }
             #if os(macOS)
                 // A Mac window behind another app stays `.active`.
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -39,9 +42,9 @@ private struct LooksAtWindow: ViewModifier {
 
     private func update() {
         #if os(macOS)
-            isLooking = scenePhase == .active && NSApp.isActive && !screenIsAsleep
+            isLooking = scenePhase == .active && NSApp.isActive && !screenIsAsleep && !isLocked
         #else
-            isLooking = scenePhase == .active
+            isLooking = scenePhase == .active && !isLocked
         #endif
     }
 

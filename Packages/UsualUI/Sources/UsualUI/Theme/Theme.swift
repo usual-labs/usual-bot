@@ -72,6 +72,9 @@ public enum Theme {
     static let updateDot = Color(light: 0xE09B00, dark: 0xF5C36B)
     /// The NEW line above unread replies: blue, as in Grok, the one colour in a transcript of greys.
     static let newLine = Color(light: 0x1F5FD6, dark: 0x5B95F5)
+    /// The pill counting new messages below, in the NEW line's blue: deep enough in dark mode for
+    /// white text at 4.5:1.
+    static let newPill = Color(light: 0x1F5FD6, dark: 0x2F6FE4)
     public static let danger = Color(light: 0xB42318, dark: 0xF97066)
     /// Code blocks, which sit on a bubble, and a result's report. A folded line's rows hang off a
     /// rail instead (`FoldedRow`).

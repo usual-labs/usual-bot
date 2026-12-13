@@ -33,7 +33,8 @@
             Self.installHandler()
             let id = Self.nextID
             Self.nextID += 1
-            for combo in combos {
+            let system = Self.systemShortcuts()
+            for combo in combos where !system.contains(where: { $0 == (combo.keyCode, combo.modifiers) }) {
                 var ref: EventHotKeyRef?
                 let status = RegisterEventHotKey(
                     combo.keyCode, combo.modifiers, EventHotKeyID(signature: Self.signature, id: id),
@@ -46,6 +47,23 @@
                     Self.actions[id] = action
                     break
                 }
+            }
+        }
+
+        /// The shortcuts macOS has switched on for itself in Keyboard settings. Carbon registers
+        /// some of them anyway, and macOS gets the presses: ⌥Space, set for the previous input
+        /// source, switched the keyboard instead of opening Quick Message.
+        private static func systemShortcuts() -> [(keyCode: UInt32, modifiers: UInt32)] {
+            var unmanaged: Unmanaged<CFArray>?
+            guard CopySymbolicHotKeys(&unmanaged) == noErr,
+                let keys = unmanaged?.takeRetainedValue() as? [[String: Any]]
+            else { return [] }
+            return keys.compactMap { key in
+                guard key[kHISymbolicHotKeyEnabled as String] as? Bool == true,
+                    let code = key[kHISymbolicHotKeyCode as String] as? Int,
+                    let modifiers = key[kHISymbolicHotKeyModifiers as String] as? Int
+                else { return nil }
+                return (UInt32(code), UInt32(modifiers))
             }
         }
 

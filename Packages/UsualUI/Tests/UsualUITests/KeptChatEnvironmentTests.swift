@@ -40,7 +40,7 @@ struct KeptChatEnvironmentTests {
                 canDelete: { _ in true }, rooms: { _ in [] })
         }
         #expect(bots() == bots())
-        #expect(bots().afterRemoving { _ in } == bots())
+        #expect(bots().afterRemoving { _ in {} } == bots())
         #expect(bots(unavailable: "Offline") != bots())
         #expect(bots(taken: ["forge", "ops"]) != bots())
     }

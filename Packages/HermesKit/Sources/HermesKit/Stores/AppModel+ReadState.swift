@@ -21,10 +21,26 @@ extension AppModel {
         readSync.markUnread(contact.id)
     }
 
-    /// Mark as Read on a chat's row: what it has stops counting as unread, on every device.
+    /// Mark as Read on a chat's row: what it has stops counting as unread, on every device. A
+    /// room's count is this device's own (Hermes keeps no read position for rooms), so it clears here.
     public func markRead(_ contact: Contact) {
-        guard contact.kind == .agent, let thread = threads[contact.id] else { return }
-        thread.markRead()
+        if contact.kind == .agent, let thread = threads[contact.id] {
+            thread.markRead()
+        } else if let room = rooms[contact.id] {
+            room.markRead()
+        } else {
+            return
+        }
         alertsCleared?(contact.id)
+    }
+
+    /// The chats with something unread, snoozed ones included.
+    public var unreadChats: [Contact] {
+        sidebarContacts.filter(\.hasUnread)
+    }
+
+    /// Mark All as Read: every chat and room in the sidebar, snoozed ones included.
+    public func markAllRead() {
+        for contact in unreadChats { markRead(contact) }
     }
 }

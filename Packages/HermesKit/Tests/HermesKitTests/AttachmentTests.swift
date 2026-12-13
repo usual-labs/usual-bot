@@ -1,5 +1,7 @@
 import Foundation
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
 
 @testable import HermesKit
 
@@ -69,6 +71,46 @@ struct AttachmentRefTests {
         #expect(AttachmentRef(kind: .file, path: "a b.pdf").line == "@file:`a b.pdf`")
         #expect(AttachmentRef(kind: .image, path: "it`s (1).png").line == "@image:\"it`s (1).png\"")
         #expect(AttachmentRef(line: AttachmentRef(kind: .file, path: "a b.pdf").line)?.path == "a b.pdf")
+    }
+
+    /// A message naming a file comes back from history with what Hermes read from it after the
+    /// words (`agent/context_references.py`); the chat shows only the words and the file.
+    @Test func historyDropsHermesAttachedContext() {
+        let block =
+            "📎 @file:.hermes/attachments/image (application/octet-stream, 432.6 KB) — binary file, "
+            + "not inlined as text. It is available on disk at `/Users/h/.hermes/attachments/image`."
+        let row = "Add this to my calendar\n\n@file:.hermes/attachments/image\n\n--- Attached Context ---\n\n" + block
+        let (text, attachments) = AttachmentRef.split(InjectedContext.strip(row))
+        #expect(text == "Add this to my calendar")
+        #expect(attachments == [AttachmentRef(kind: .file, path: ".hermes/attachments/image")])
+
+        // Older Hermes took the reference out of the words: it comes back from the block.
+        let older =
+            "Read this\n\n--- Context Warnings ---\n- big\n\n--- Attached Context ---\n\n"
+            + "📄 @file:`notes v2.md` (12 tokens)\n```md\nhello\n```"
+        #expect(InjectedContext.strip(older) == "Read this\n\n@file:`notes v2.md`")
+        #expect(InjectedContext.strip("Hi\n\n--- Context Warnings ---\n- missing") == "Hi")
+        let typed = "My notes say --- Attached Context --- here"
+        #expect(InjectedContext.strip(typed) == typed)
+    }
+
+    /// A photo pasted or shared as just "image" goes as an image, not a file the agent can't see.
+    @Test func namesAnImageWithoutAnExtensionByItsContent() throws {
+        let png = NSMutableData()
+        let context = try #require(
+            CGContext(
+                data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let destination = try #require(CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try #require(context.makeImage()), nil)
+        #expect(CGImageDestinationFinalize(destination))
+
+        let image = Attachment.converting(name: "image", data: png as Data)
+        #expect(image.name == "image.png")
+        #expect(image.kind == .image)
+        #expect(Attachment.converting(name: "", data: png as Data).name == "Image.png")
+        #expect(Attachment.converting(name: "notes.txt", data: png as Data).name == "notes.txt")
+        #expect(Attachment.converting(name: "README", data: Data("hello".utf8)).name == "README")
     }
 
     @Test func kindFollowsTheExtension() {

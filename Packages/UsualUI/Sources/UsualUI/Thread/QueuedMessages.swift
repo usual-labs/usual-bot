@@ -2,9 +2,10 @@ import HermesKit
 import SwiftUI
 
 /// The messages waiting above the message box, in the order they'll go: held ones first (Stop took
-/// them back, and they wait for Resume), then the ones the gateway sends when the reply ends. Each
-/// can be edited (back into the box, files too), sent now or removed. Files can't steer a reply,
-/// so a message with files is sent now only when nothing runs.
+/// them back, or the gateway holds them for it, and they wait for Resume), then the ones the
+/// gateway sends when the reply ends. Each can be edited (back into the box, files too), sent now
+/// or removed. Files can't steer a reply, so a message with files is sent now only when nothing
+/// runs.
 struct QueuedMessages: View {
     let thread: ChatThread
     /// About four one-line rows before the list scrolls. It grows with the text, short of taking
@@ -12,20 +13,27 @@ struct QueuedMessages: View {
     @ScaledSize(relativeTo: .body) private var listHeight: CGFloat = 136
 
     var body: some View {
-        let held = thread.queue.filter(\.isHeld)
-        let waiting = thread.queue.filter { !$0.isHeld }
+        // What you wrote offline shows in the chat instead (`OutboxBubbles`).
+        let queued = thread.queuedOnGateway
+        let held = queued.filter(\.isHeld)
+        // Hermes 1.0 holds its own queue on Stop; your next message lets it go, behind them.
+        let heldByStop = queued.filter { thread.isHeldByStop($0) }
+        let waiting = queued.filter { !$0.isHeld && !thread.isHeldByStop($0) }
         VStack(alignment: .leading, spacing: 6) {
+            if !heldByStop.isEmpty {
+                HStack(spacing: 8) {
+                    heading("Held after Stop. Your next message sends these first.")
+                    Spacer(minLength: 0)
+                    resume
+                }
+                rows(heldByStop)
+            }
             if !held.isEmpty {
                 HStack(spacing: 8) {
                     heading("Held. These aren't sent until you resume.")
                     Spacer(minLength: 0)
-                    Button("Resume") { thread.resumeQueue() }
-                        .buttonStyle(.clickable(.borderless))
-                        .scaledFont(size: 12, weight: .semibold)
-                        .disabled(!thread.canSend)
-                        .accessibilityLabel(Text("Resume the held messages"))
-                        .accessibilityHint(Text("Sends them one after another, in this order"))
-                        .padding(.trailing, 8)
+                    // One Resume sends both lists.
+                    if heldByStop.isEmpty { resume }
                 }
                 rows(held)
             }
@@ -44,6 +52,16 @@ struct QueuedMessages: View {
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Queued messages"))
+    }
+
+    private var resume: some View {
+        Button("Resume") { thread.resumeQueue() }
+            .buttonStyle(.clickable(.borderless))
+            .scaledFont(size: 12, weight: .semibold)
+            .disabled(!thread.canSend)
+            .accessibilityLabel(Text("Resume the held messages"))
+            .accessibilityHint(Text("Sends them one after another, in this order"))
+            .padding(.trailing, 8)
     }
 
     private func heading(_ text: LocalizedStringKey) -> some View {
@@ -117,10 +135,12 @@ private struct QueuedMessageRow: View {
                 .disabled(!ready || !message.canEdit)
                 button(
                     "arrow.up", "Send Now",
-                    hint: !thread.state.isRunning
-                        ? "Sends it as your next message"
-                        : message.files.isEmpty
-                            ? "Steers the reply that's running" : "Unavailable: a running reply can't take files"
+                    hint: thread.isHeldByStop(message)
+                        ? "Unavailable while held: Resume sends them in order"
+                        : !thread.state.isRunning
+                            ? "Sends it as your next message"
+                            : message.files.isEmpty
+                                ? "Steers the reply that's running" : "Unavailable: a running reply can't take files"
                 ) { thread.sendNow(message) }
                 .disabled(!ready || !thread.canSendNow(message))
             }
@@ -134,7 +154,8 @@ private struct QueuedMessageRow: View {
     private var accessibilityLabel: Text {
         let text =
             message.text.isEmpty ? files : message.files.isEmpty ? message.text : "\(message.text), with \(files)"
-        return message.isHeld ? Text("Held message: \(text)") : Text("Queued message: \(text)")
+        return message.isHeld || thread.isHeldByStop(message)
+            ? Text("Held message: \(text)") : Text("Queued message: \(text)")
     }
 
     private func button(

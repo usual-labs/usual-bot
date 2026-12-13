@@ -477,6 +477,20 @@ struct AppReadSyncTests {
         #expect(sessionRequests(http).contains("GET /api/sessions/stored-1"))
     }
 
+    /// Hermes 1.0 names the chat that changed.
+    @Test func aChangeNamingTheChatClearsItHere() async throws {
+        let (model, thread, socket, _, server) = try await signedIn()
+        defer {
+            server.cancel()
+            model.signOut()
+        }
+        thread.unreadCount = 1
+        socket.deliver(
+            #"{"jsonrpc":"2.0","method":"event","params":{"type":"sessions.changed","payload":{"profiles":["scout"],"#
+                + #""changes":[{"profile":"scout","seq":3,"session_ids":["stored-1"]}]}}}"#)
+        try await waitUntilOnMain { thread.unreadCount == 0 }
+    }
+
     @Test func openingAChatTellsTheGateway() async throws {
         // Last read before the reply at 200, which this device then shows.
         let (model, _, _, http, server) = try await signedIn(readAt: 100)

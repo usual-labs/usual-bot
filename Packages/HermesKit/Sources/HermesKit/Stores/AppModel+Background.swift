@@ -2,11 +2,12 @@ import Foundation
 
 /// What keeps iPhone notifications going once the app has left the screen.
 extension AppModel {
-    /// Tells the push plugin which chat you're reading, and what the chats are called.
+    /// Tells the push plugin which chat you're reading, and what the chats are called. Its
+    /// presence names one chat: the one in the window in front, a chat's own or the main one.
     func reportFocus() {
         guard isSignedIn else { return }
         let names = Dictionary(contacts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        let visible = visibleContactID
+        let visible = keyChatWindow.flatMap { windowChats[$0] } ?? visibleContactID
         Task { await push.report(visible: visible, names: names) }
         reportActivity()
     }
@@ -18,8 +19,12 @@ extension AppModel {
     func reportActivity() {
         #if os(macOS)
             guard reportsActivity, let channel else { return }
-            let session = isFocused ? visibleContactID.flatMap { threads[$0]?.sessionID } : nil
-            let sessions: [JSONValue] = session.map { [.string($0)] } ?? []
+            // The main window's chat, and those in windows of their own (`windowChats`).
+            var shown = [visibleContactID].compactMap(\.self)
+            for id in windowChats.values.sorted() where !shown.contains(id) { shown.append(id) }
+            // The contract takes at most 16 (`maxItems`); more and the whole report is refused.
+            let sessions: [JSONValue] =
+                isFocused ? shown.compactMap { threads[$0]?.sessionID }.prefix(16).map { .string($0) } : []
             // Saying "none" again changes nothing.
             guard !sessions.isEmpty || lastActivityHadSessions else { return }
             lastActivityHadSessions = !sessions.isEmpty
@@ -34,8 +39,11 @@ extension AppModel {
     /// you are; others still do.
     public var isFocused: Bool { push.isFocused }
 
-    public func setWindowFocused(_ focused: Bool) {
-        push.isWindowFocused = focused
+    /// Whether you're at a window of the app. Each Mac window says so for itself, by `window`, so
+    /// one closing doesn't speak for another still in front.
+    public func setWindowFocused(_ focused: Bool, window: String = "main") {
+        if focused { focusedWindows.insert(window) } else { focusedWindows.remove(window) }
+        push.isWindowFocused = !focusedWindows.isEmpty
         reportFocus()
     }
 
@@ -52,20 +60,6 @@ extension AppModel {
 
     /// Whether what you type into Settings would cross the network unencrypted.
     public var gatewayIsUnencrypted: Bool { auth?.gateway.isUnencrypted ?? false }
-
-    /// Opens the chat a `usualbot://chat/<id>` link names: what a push notification carries. A
-    /// `share` link is the share extension's, which left something in the shared folder. It comes
-    /// under the build's own scheme as well (`UsualAppScheme`), so a development build's extension
-    /// opens that build and not the released app.
-    public func open(_ url: URL) {
-        guard let scheme = url.scheme?.lowercased(), scheme == "usualbot" || scheme == Self.ownScheme else { return }
-        if url.host() == "share" { return lookForSharedItems() }
-        guard url.scheme == "usualbot", url.host() == "chat", url.pathComponents.count == 2 else { return }
-        requestedContactID = url.pathComponents[1]
-    }
-
-    /// The link scheme only this build answers to: its bundle identifier.
-    static var ownScheme: String? { Bundle.main.bundleIdentifier?.lowercased() }
 
     /// Whether a chat or room is mid-reply, so closing the link now would lose the end of it.
     public var isWorking: Bool {
@@ -84,11 +78,14 @@ extension AppModel {
     /// connected raises alerts. iOS may have launched the app just for this.
     public func checkIn(within limit: Duration = .seconds(20)) async {
         await restore()
-        guard let auth, !isForeground else { return }
+        // A Hermes Cloud machine that's asleep would wake for it: it checks in when it notifies.
+        guard let auth, !isForeground, !activeIsCloudMachine else { return }
         isCheckingIn = true
         let traced = Trace.begin("push.checkin")
         defer {
-            isCheckingIn = false
+            // A notification's answer or a Shortcut still running keeps the link it uses, and closes
+            // it itself when it ends.
+            if !isAnsweringNotification, shortcutsRunning == 0 { isCheckingIn = false }
             traced.end("online=\(link.isOnline) attached=\(allChatsAttached)")
         }
         connect(auth)
@@ -100,6 +97,7 @@ extension AppModel {
         }
         guard !isForeground else { return }
         saveCache(for: auth.gateway)
+        guard !isAnsweringNotification, shortcutsRunning == 0 else { return }
         linkTask?.cancel()
         linkTask = nil
     }
@@ -128,9 +126,10 @@ extension AppModel {
         if !isForeground { saveCache(for: auth.gateway) }
     }
 
-    /// Closes the link `warmUp` left up, unless you came to the app meanwhile. Answers whether it did.
+    /// Closes the link `warmUp` or a notification's action left up, unless you came to the app
+    /// meanwhile or an action still needs it. Answers whether it did.
     @discardableResult public func endWarmUp() -> Bool {
-        guard isCheckingIn, !isForeground, let auth else { return false }
+        guard isCheckingIn, !isForeground, answeringNotifications == 0, let auth else { return false }
         isCheckingIn = false
         saveCache(for: auth.gateway)
         linkTask?.cancel()

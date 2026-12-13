@@ -2,7 +2,7 @@
 
 ## What Usual Bot won't compromise on
 
-- **Small.** A messenger for Hermes agents, not a second Hermes app. Agent configuration, skill setup and gateway administration stay in the official app; an agent's routines and MCP servers, and making, renaming and deleting Bots, are the exceptions.
+- **Easy to start.** A messenger for your Hermes Bots that also gets Hermes working: connecting, models and keys, messaging apps, the plugin and updates. What it has no screen for, it asks the main Bot to do in its chat, and you see the message before it goes.
 - **Native and dependency-free on Apple platforms.** SwiftUI on Mac and iPhone, with no third-party
   packages. The web client (`Web/`) reuses what it can instead: Hermes's own TypeScript client and
   the libraries its web app uses ([Web/AGENTS.md](Web/AGENTS.md)).

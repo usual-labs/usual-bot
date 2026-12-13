@@ -20,10 +20,10 @@ struct BrowserSettings: View {
             }
             .clickable()
         } header: {
-            Text("Bot’s Browser")
+            Text("Bot's Browser")
         } footer: {
             Text(
-                "For watching a Bot’s browser on this device. Best is lossless and several times bigger than Standard. 2× makes text sharper on high-resolution screens and uses about four times the data. Neither changes the Bot’s browser."
+                "For watching a Bot's browser on this device. Best is lossless and several times bigger than Standard. 2× makes text sharper on high-resolution screens and uses about four times the data. Neither changes the Bot's browser."
             )
         }
     }

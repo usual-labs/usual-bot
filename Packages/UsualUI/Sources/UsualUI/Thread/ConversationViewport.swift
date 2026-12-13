@@ -8,6 +8,9 @@ struct ConversationViewport: Equatable {
 
     var end: CGFloat { max(contentHeight - height, 0) }
     var isNearEnd: Bool { offset >= end - 40 }
+    /// Less than a quarter of a page below: too little for a way back to be worth covering the
+    /// end of the conversation (a card's buttons) with.
+    var isWithinReachOfEnd: Bool { offset >= end - height / 4 }
     var isUsable: Bool {
         height > 0 && height.isFinite && contentHeight >= 0 && contentHeight.isFinite && offset.isFinite
     }
@@ -19,6 +22,7 @@ struct ConversationViewport: Equatable {
 struct ConversationChrome: Equatable {
     var isAwayFromEnd = false
     var hasNewBelow = false
+    var newMessagesBelow = 0
     var releases = 0
 }
 
@@ -27,7 +31,7 @@ struct ConversationScrollState {
     /// How many screens of earlier messages are kept ready above what's shown.
     var reach: CGFloat = 1
     private(set) var followsEnd = true {
-        didSet { if followsEnd { hasNewBelow = false } }
+        didSet { if followsEnd { forgetNew() } }
     }
     private(set) var isScrollingByHand = false
     /// A finger is on the screen. iPhone's drag puts back a move made under it, so earlier messages,
@@ -36,11 +40,16 @@ struct ConversationScrollState {
     private(set) var viewport: ConversationViewport?
     /// Something arrived at the end while the reader was away from it.
     private(set) var hasNewBelow = false
+    /// Messages from others that came in since the reader left the end, for the pill that counts them.
+    private(set) var newMessagesBelow = 0
+    /// Messages from others as last counted, and how many of them the reader had seen.
+    private var lastReceived: MessageCount?
+    private var receivedSeen = 0
     /// The transcript load a search jumped into, which mustn't send the reader to the end.
     private var jumpedLoad: Int?
     private var arrivalLoad: Int?
     /// Your messages as last counted, to tell one you sent from a reload.
-    private var lastSent: SentMessages?
+    private var lastSent: MessageCount?
     /// The content's height when earlier messages were added above it, until they're measured.
     private var heightBeforeAbove: CGFloat?
     /// The scroll view leaves what's shown where it is as they come in (the Mac's), so there's
@@ -54,19 +63,27 @@ struct ConversationScrollState {
     private(set) var releases = 0
     /// That space is out of sight: you've scrolled more than its most above the end.
     private var spaceHidden = false
+    /// iPhone: when the space for the conversation changes (the bars over the message box grow or
+    /// go, the keyboard comes up), what was at the bottom of the screen stays there, as in other
+    /// messengers. Anchored at the top, a taller strip of bars covered the last lines. The Mac's
+    /// window keeps what's at its top.
+    var keepsBottomOnResize = ComposerBar.onPhone
 
     /// Away from the newest message, so a button offers the way back.
     var isAwayFromEnd: Bool {
         guard !followsEnd, let viewport else { return false }
-        return !viewport.isNearEnd
+        return !viewport.isWithinReachOfEnd
     }
 
     var chrome: ConversationChrome {
-        ConversationChrome(isAwayFromEnd: isAwayFromEnd, hasNewBelow: hasNewBelow, releases: releases)
+        ConversationChrome(
+            isAwayFromEnd: isAwayFromEnd, hasNewBelow: hasNewBelow, newMessagesBelow: newMessagesBelow,
+            releases: releases)
     }
 
     mutating func update(_ viewport: ConversationViewport) -> CGFloat? {
         guard viewport.isUsable else { return nil }
+        let previous = self.viewport
         self.viewport = viewport
         if let moving = movingAbove, abs(viewport.offset - moving.to) < abs(viewport.offset - moving.from) {
             movingAbove = nil
@@ -74,6 +91,9 @@ struct ConversationScrollState {
         let hidden = !followsEnd && viewport.offset + viewport.height < viewport.contentHeight - GrowsOnly.limit
         if hidden, !spaceHidden { releases += 1 }
         spaceHidden = hidden
+        if keepsBottomOnResize, let previous, let offset = keepingBottom(from: previous, to: viewport) {
+            return offset
+        }
         if let before = heightBeforeAbove, viewport.contentHeight != before {
             heightBeforeAbove = nil
             // Even mid-gesture: what grew is above the reader, so this keeps them where they were.
@@ -84,6 +104,16 @@ struct ConversationScrollState {
             }
         }
         return correction
+    }
+
+    /// Where to scroll so what was at the bottom of the screen stays there, when only the space
+    /// for the conversation changed. Following the end, `correction` already shows the end.
+    private func keepingBottom(from previous: ConversationViewport, to viewport: ConversationViewport) -> CGFloat? {
+        guard !followsEnd, !isScrollingByHand, heightBeforeAbove == nil, movingAbove == nil,
+            viewport.contentHeight == previous.contentHeight, viewport.height != previous.height
+        else { return nil }
+        let offset = min(max(previous.offset + previous.height - viewport.height, 0), viewport.end)
+        return abs(offset - viewport.offset) > 1 ? offset : nil
     }
 
     /// How much of the conversation is built above what's shown.
@@ -184,12 +214,31 @@ struct ConversationScrollState {
         if !followsEnd, load == arrivalLoad { hasNewBelow = true }
     }
 
+    /// Counts the messages from others. Another load holds other messages, so it counts none as new.
+    mutating func received(_ messages: MessageCount) {
+        defer { lastReceived = messages }
+        guard !followsEnd, lastReceived?.load == messages.load else {
+            receivedSeen = messages.count
+            return
+        }
+        newMessagesBelow = max(messages.count - receivedSeen, 0)
+    }
+
+    /// The pill's ×: what came stays below, but the reader doesn't want to be told about it.
+    mutating func dismissNew() { forgetNew() }
+
+    private mutating func forgetNew() {
+        hasNewBelow = false
+        newMessagesBelow = 0
+        receivedSeen = lastReceived?.count ?? 0
+    }
+
     /// The jump-to-latest button: back to the newest message, and follow it again.
     mutating func jumpToEnd() -> CGFloat? { showEnd() }
 
     /// You sent a message: show it and what comes back, wherever you'd scrolled to. Another load
     /// holds other messages, so it says nothing about sending.
-    mutating func sent(_ messages: SentMessages) -> CGFloat? {
+    mutating func sent(_ messages: MessageCount) -> CGFloat? {
         defer { lastSent = messages }
         guard let lastSent, lastSent.load == messages.load else { return nil }
         // An undo took your message back: what went with it was your doing.
@@ -217,8 +266,8 @@ struct ConversationScrollState {
     }
 }
 
-/// How many of the conversation's messages are yours, in which transcript load.
-struct SentMessages: Equatable {
+/// How many of the conversation's messages are of a kind (yours, or others'), in which transcript load.
+struct MessageCount: Equatable {
     var load = 0
     var count = 0
 }

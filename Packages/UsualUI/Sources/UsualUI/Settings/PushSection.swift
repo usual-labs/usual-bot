@@ -6,7 +6,7 @@ struct PushSection: View {
     let push: PushSettings
     let bots: [Contact]
     let choices: PushSettings.Choices
-    /// You turned this gateway's notifications off, in its Connection settings.
+    /// You turned this gateway's notifications off, in Settings › Gateway.
     var isOffHere = false
     /// Two gateways, and this one's plugin can't say which sent a notification.
     var needsUpdate = false
@@ -24,7 +24,7 @@ struct PushSection: View {
             case .loading:
                 Text("Checking your gateway…").foregroundStyle(Theme.secondaryInk)
             case .notInstalled:
-                Text("Your gateway doesn’t have the Usual Bot plugin yet.")
+                Text("Your gateway doesn't have the Usual Bot plugin yet.")
                 Link("How to install it", destination: Self.guide)
             case .failed(let reason):
                 Text(reason).foregroundStyle(Theme.danger)
@@ -36,7 +36,7 @@ struct PushSection: View {
             Text("Push")
         } footer: {
             Text(
-                "Reach this device even when Usual Bot is closed. Your gateway seals each notification for this device alone; Usual’s relay and Apple only pass it on."
+                "Reach this device even when Usual Bot is closed. Your gateway seals each notification for this device alone; Usual's relay and Apple only pass it on."
             )
         }
         .onChange(of: choices) { _, choices in
@@ -51,17 +51,19 @@ struct PushSection: View {
             } header: {
                 Text("Bots on this device")
             } footer: {
-                Text("Turning a Bot off here keeps it quiet on this device only.")
+                Text(
+                    "Turning a Bot off here keeps it quiet on this device only. To mute a Bot or room everywhere, or hear from it only when it needs you, use Notifications in its profile or its menu."
+                )
             }
         }
     }
 
     @ViewBuilder private var ready: some View {
         if isOffHere {
-            Text("Notifications from this gateway are off. Turn them on in its Connection settings.")
+            Text("Notifications from this gateway are off. Turn them on in Settings › Gateway.")
                 .foregroundStyle(Theme.secondaryInk)
         } else if !push.isAvailable {
-            Text("This copy of Usual Bot can’t receive push notifications. The TestFlight version can.")
+            Text("This copy of Usual Bot can't receive push notifications. The TestFlight version can.")
                 .foregroundStyle(Theme.secondaryInk)
         } else if !push.isConnected {
             Text("Adding this device to your gateway…").foregroundStyle(Theme.secondaryInk)

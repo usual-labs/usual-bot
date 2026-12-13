@@ -20,6 +20,21 @@
         let focused: FocusState<Bool>.Binding
         let enabled: Bool
 
+        /// When keys were last moved into a field and sent again. A key sent again was typed
+        /// somewhere else, so it mustn't act on the field's shortcuts (an approval's 1 and 2).
+        @MainActor private static var redirectedAt: Date?
+
+        /// Whether a key now reaching a field may be one this sent again, or follows one closely.
+        @MainActor static var justRedirected: Bool {
+            redirectedAt.map { Date.now.timeIntervalSince($0) < 0.5 } ?? false
+        }
+
+        /// Whether the key window's field is in the middle of composing (Japanese, Chinese): a
+        /// Return or digit then finishes the text, and must not act on anything else.
+        @MainActor static var isComposing: Bool {
+            (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() == true
+        }
+
         func makeNSView(context: Context) -> NSView {
             let view = NSView()
             context.coordinator.view = view
@@ -75,6 +90,7 @@
                     !Self.takesKeys(window.firstResponder)
                 else { return false }
                 held = [event]
+                TypingFocus.redirectedAt = .now
                 focused.wrappedValue = true
                 Task { @MainActor [weak self, weak window] in
                     // SwiftUI moves focus on a later pass. If it never lands, the keys go where
@@ -90,7 +106,9 @@
                     guard let self else { return }
                     let keys = held
                     held = []
+                    TypingFocus.redirectedAt = .now
                     for key in keys { window?.sendEvent(key) }
+                    TypingFocus.redirectedAt = .now
                 }
                 return true
             }

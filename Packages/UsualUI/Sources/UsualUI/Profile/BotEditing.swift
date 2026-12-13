@@ -17,9 +17,23 @@ struct BotEditing: Equatable {
     let canDelete: (Contact) -> Bool
     /// The rooms a Bot is in, to say what deleting it does to them.
     let rooms: (Contact) -> [Contact]
+    /// Every Bot's name as a profile ID would spell it, so a quick start doesn't suggest a name a
+    /// Bot already shows under another ID.
+    var takenTitles: Set<String> = []
+    /// Which of Back Up and Restore the gateway has; neither until it's been asked.
+    var backups = BotBackupSupport()
+    /// Asks the gateway, for `backups`.
+    var checkBackups: () async -> Void = {}
+    var backUp: (Contact) async throws -> BotBackupFile = { _ in throw GatewayError.disconnected }
+    /// Makes a new Bot from a backup's bytes, under the name given.
+    var restore: (Data, BotName) async throws -> NewBot = { _, _ in throw GatewayError.disconnected }
+
+    /// Names a quick start mustn't fill in: IDs and names in use.
+    var namesInUse: Set<String> { takenNames.union(takenTitles) }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.unavailable == rhs.unavailable && lhs.takenNames == rhs.takenNames
+        lhs.unavailable == rhs.unavailable && lhs.takenNames == rhs.takenNames && lhs.takenTitles == rhs.takenTitles
+            && lhs.backups == rhs.backups
     }
 }
 
@@ -34,23 +48,33 @@ extension BotEditing {
             hide: { try await model.hideBot($0) },
             delete: { try await model.deleteBot($0) },
             canDelete: { model.canDeleteBot($0) },
-            rooms: { model.rooms(including: $0) })
+            rooms: { model.rooms(including: $0) },
+            takenTitles: Set(
+                (model.contacts + model.hiddenBots).filter { $0.kind == .agent }.map { BotName($0.name).profile }),
+            backups: model.backups.support,
+            checkBackups: { await model.backups.check() },
+            backUp: { try await model.backUpBot($0) },
+            restore: { try await model.restoreBot(from: $0, as: $1) })
     }
 
-    /// The same, with `gone` told once a Bot is out of the sidebar: hidden or deleted.
-    func afterRemoving(_ gone: @escaping (Contact) -> Void) -> BotEditing {
+    /// The same, for a Bot leaving the sidebar, hidden or deleted: `leaving` is asked while it's
+    /// still listed, and what it returns runs once it's gone.
+    func afterRemoving(_ leaving: @escaping (Contact) -> () -> Void) -> BotEditing {
         let (hide, delete) = (hide, delete)
         return BotEditing(
             unavailable: unavailable, takenNames: takenNames, create: create, rename: rename, setPicture: setPicture,
             removePicture: removePicture,
             hide: { contact in
+                let gone = leaving(contact)
                 try await hide(contact)
-                gone(contact)
+                gone()
             },
             delete: { contact in
+                let gone = leaving(contact)
                 try await delete(contact)
-                gone(contact)
-            }, canDelete: canDelete, rooms: rooms)
+                gone()
+            }, canDelete: canDelete, rooms: rooms, takenTitles: takenTitles, backups: backups,
+            checkBackups: checkBackups, backUp: backUp, restore: restore)
     }
 }
 

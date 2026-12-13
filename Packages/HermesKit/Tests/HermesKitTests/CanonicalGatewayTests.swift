@@ -134,7 +134,11 @@ struct CanonicalGatewayTests {
         for frame in events[(asking + 1)...] { try gateway.socket.deliver(frame) }
         try await waitUntilOnMain { !thread.state.isRunning }
         #expect(thread.approvals.isEmpty)
-        #expect(thread.state.items.contains { $0.content == .notice("You denied “rm -rf /tmp/usualbot-fixture-none”") })
+        #expect(
+            thread.state.items.contains {
+                $0.content
+                    == .approvals([AnsweredApproval(command: "rm -rf /tmp/usualbot-fixture-none", choice: .deny)])
+            })
         // Streamed after the tool, so it starts on a new paragraph.
         guard case .assistant(let reply) = thread.state.items.last?.content else {
             Issue.record("Expected the reply, got \(thread.state.items.map(\.content))")

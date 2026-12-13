@@ -14,11 +14,19 @@ public struct MCPServer: Identifiable, Equatable, Sendable, Decodable {
     /// `oauth`, `header`, or nil for none.
     public let auth: String?
     public var enabled: Bool
-    /// The plugin that provides it. Such a server can't be changed or removed here.
+    /// The plugin that provides it. Such a server can't be switched or removed here, only its tools.
     public let plugin: String?
+    /// Which of its tools the Bot gets, when that's narrowed.
+    public var toolFilter: MCPToolFilter?
 
     public var id: String { name }
     public var isFromPlugin: Bool { plugin != nil }
+    /// Hermes decodes `%2F` before routing, so a name with "/" (some plugins' servers) only reaches
+    /// the routes declared `{name:path}`, which is sign-in alone.
+    public var isReachableByName: Bool { !name.contains("/") }
+
+    /// Whether the Bot gets this tool.
+    public func isToolOn(_ tool: String) -> Bool { toolFilter?.allows(tool) ?? true }
     /// Signs in through the provider's web page.
     public var usesSignIn: Bool { auth == "oauth" }
 
@@ -33,7 +41,7 @@ public struct MCPServer: Identifiable, Equatable, Sendable, Decodable {
 
     public init(
         name: String, url: String? = nil, command: String? = nil, args: [String] = [], envNames: [String] = [],
-        auth: String? = nil, enabled: Bool = true, plugin: String? = nil
+        auth: String? = nil, enabled: Bool = true, plugin: String? = nil, toolFilter: MCPToolFilter? = nil
     ) {
         self.name = name
         self.url = url
@@ -43,10 +51,11 @@ public struct MCPServer: Identifiable, Equatable, Sendable, Decodable {
         self.auth = auth
         self.enabled = enabled
         self.plugin = plugin
+        self.toolFilter = toolFilter
     }
 
     private enum CodingKeys: String, CodingKey {
-        case name, url, command, args, env, auth, enabled, source, plugin
+        case name, url, command, args, env, auth, enabled, source, plugin, tools
     }
 
     public init(from decoder: any Decoder) throws {
@@ -63,19 +72,94 @@ public struct MCPServer: Identifiable, Equatable, Sendable, Decodable {
         let source = try container.decodeIfPresent(String.self, forKey: .source)
         let plugin = try container.decodeIfPresent(String.self, forKey: .plugin)
         self.plugin = source == "plugin" ? (plugin ?? "") : nil
+        toolFilter = try? container.decodeIfPresent(MCPToolFilter.self, forKey: .tools)
+    }
+}
+
+/// A server's `tools` setting: `include` lists the only tools the Bot gets (even none), and
+/// otherwise `exclude` lists the ones it doesn't. Entries can be globs like `delete_*`.
+public struct MCPToolFilter: Equatable, Sendable, Decodable {
+    public var include: [String]?
+    public var exclude: [String]
+
+    public init(include: [String]? = nil, exclude: [String] = []) {
+        self.include = include
+        self.exclude = exclude
+    }
+
+    private enum CodingKeys: String, CodingKey { case include, exclude }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        include = try? container.decodeIfPresent([String].self, forKey: .include)
+        exclude = (try? container.decodeIfPresent([String].self, forKey: .exclude)) ?? []
+    }
+
+    public func allows(_ tool: String) -> Bool {
+        if let include { return include.contains { Self.matches(tool, $0) } }
+        return !exclude.contains { Self.matches(tool, $0) }
+    }
+
+    /// The filter with one tool switched, keeping its kind: an `include` list stays one (Hermes
+    /// treats an empty one as "none"), an `exclude` list drops entries the tool matched.
+    public func switching(_ tool: String, on: Bool) -> MCPToolFilter {
+        var next = self
+        if var include {
+            include.removeAll { $0 == tool }
+            if on { include.append(tool) }
+            next.include = include
+        } else {
+            next.exclude.removeAll { Self.matches(tool, $0) }
+            if !on { next.exclude.append(tool) }
+        }
+        return next
+    }
+
+    /// `fnmatch`, as Hermes matches them.
+    static func matches(_ tool: String, _ pattern: String) -> Bool {
+        tool == pattern || fnmatch(pattern, tool, 0) == 0
     }
 }
 
 /// A tool a server offers, as a connection test lists it.
 public struct MCPTool: Identifiable, Equatable, Sendable, Decodable {
+    /// What the server says the tool does to things, from its MCP annotations (Hermes 1.0 on).
+    public enum Effect: Sendable, Equatable {
+        case readsOnly
+        case changesThings
+    }
+
     public let name: String
     public let description: String?
+    /// Nil when the server or the gateway doesn't say.
+    public let effect: Effect?
 
     public var id: String { name }
 
-    public init(name: String, description: String? = nil) {
+    public init(name: String, description: String? = nil, effect: Effect? = nil) {
         self.name = name
         self.description = description
+        self.effect = effect
+    }
+
+    private enum CodingKeys: String, CodingKey { case name, description, annotations }
+
+    private struct Annotations: Decodable {
+        let readOnlyHint: Bool?
+        let destructiveHint: Bool?
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decode(String.self, forKey: .name)
+        description = try container.decodeIfPresent(String.self, forKey: .description)
+        let hints = try? container.decodeIfPresent(Annotations.self, forKey: .annotations)
+        effect =
+            switch (hints?.readOnlyHint, hints?.destructiveHint) {
+            case (true?, _): .readsOnly
+            case (false?, _), (_, true?): .changesThings
+            default: nil
+            }
     }
 }
 
@@ -115,14 +199,23 @@ public struct MCPCatalogEntry: Identifiable, Equatable, Sendable, Decodable {
     /// The gateway fetches and builds it first, which takes a while.
     public let needsInstall: Bool
     public let installed: Bool
+    /// The connected account it goes with, when it has one: that has the app's proper name.
+    public let connectorSlug: String?
 
     public var id: String { name }
     public var usesSignIn: Bool { authType == "oauth" }
 
+    /// What to call it: the catalog has only a lowercase ID (`google-workspace`), so the connected
+    /// account's name where there is one, the ID's words capitalized otherwise.
+    public func title(connectorNames: [String: String]) -> String {
+        connectorNames[connectorSlug ?? name] ?? connectorNames[name] ?? ConnectionRequest.Target.title(for: name)
+    }
+
     public init(
         name: String, description: String, authType: String = "none", requiredEnv: [Key] = [], url: String? = nil,
-        command: String? = nil, needsInstall: Bool = false, installed: Bool = false
+        command: String? = nil, needsInstall: Bool = false, installed: Bool = false, connectorSlug: String? = nil
     ) {
+        self.connectorSlug = connectorSlug
         self.name = name
         self.description = description
         self.authType = authType
@@ -134,7 +227,7 @@ public struct MCPCatalogEntry: Identifiable, Equatable, Sendable, Decodable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case name, description, authType, requiredEnv, url, command, needsInstall, installed
+        case name, description, authType, requiredEnv, url, command, needsInstall, installed, connectorSlug
     }
 
     public init(from decoder: any Decoder) throws {
@@ -147,6 +240,7 @@ public struct MCPCatalogEntry: Identifiable, Equatable, Sendable, Decodable {
         command = try container.decodeIfPresent(String.self, forKey: .command)
         needsInstall = try container.decodeIfPresent(Bool.self, forKey: .needsInstall) ?? false
         installed = try container.decodeIfPresent(Bool.self, forKey: .installed) ?? false
+        connectorSlug = try container.decodeIfPresent(String.self, forKey: .connectorSlug)?.lowercased()
     }
 }
 

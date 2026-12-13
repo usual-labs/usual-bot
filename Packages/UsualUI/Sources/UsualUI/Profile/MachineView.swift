@@ -11,16 +11,22 @@ struct MachineView: View {
     let gateway: GatewayAddress
     let link: AppModel.Link
     let gatewayDetails: GatewayDetails?
+    /// The skills the Bot can use, as the panel's Skills row counts them. The roster's own count
+    /// is only the profile's skills folder: 0 for a Bot using 39.
+    let skillsOn: Int?
     let load: () async -> Void
+    /// The Bot and its computer, for a still of its screen; `nil` without one.
+    var computer: (contact: Contact, screen: BotScreen)? = nil
     var top: AnyView?
 
     var body: some View {
         ProfileForm(top: top) {
+            if let computer { ComputerSection(contact: computer.contact, screen: computer.screen) }
             Section {
                 row("Profile", details?.profile)
                 row("Model", details?.model)
                 row("Provider", details?.provider)
-                row("Skills", details?.skillCount.map { String($0) })
+                row("Skills", skillsOn.map { String($0) })
             } header: {
                 ProfileSectionHeader("Bot")
             }
@@ -37,11 +43,19 @@ struct MachineView: View {
                     Section {
                         Button("Open Hermes for advanced settings") { NSWorkspace.shared.open(settings) }
                             .buttonStyle(.clickable(.bordered))
+                    } footer: {
+                        // hermes://open/settings names no gateway or profile.
+                        Text("Hermes opens on the gateway it's signed in to, which may not be this one.")
                     }
                 }
             #endif
         }
         .task { await load() }
+        // Whether the Bot has a computer, and the gateway a still of it.
+        .task(id: computer?.contact.id) {
+            guard let screen = computer?.screen, screen.status == nil || screen.offersStill == nil else { return }
+            await screen.refreshWithStill()
+        }
     }
 
     private var statusText: String {

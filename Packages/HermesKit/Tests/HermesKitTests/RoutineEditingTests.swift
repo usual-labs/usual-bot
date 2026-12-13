@@ -97,8 +97,9 @@ struct RoutineFieldTests {
         #expect(draft.isComplete())
         #expect(!RoutineDraft(prompt: "Check", schedule: " ").isComplete())
         #expect(
-            draft.createBody(profile: "scout") == [
+            draft.createBody(profile: "scout", timeZone: TimeZone(identifier: "Europe/Berlin")!) == [
                 "name": "", "prompt": "Check the build", "schedule": "0 9 * * *", "deliver": "bot-chat:scout",
+                "timezone": "Europe/Berlin",
             ])
     }
 }

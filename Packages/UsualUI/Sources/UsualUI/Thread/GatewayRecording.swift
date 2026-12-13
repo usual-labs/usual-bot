@@ -17,6 +17,14 @@ final class GatewayRecording: @unchecked Sendable {
     private let lock = NSLock()
     private var output: AVAudioFile?
     private var frames = 0
+    private var stopped = false
+    #if os(iOS)
+        /// The session as it was: `MediaPlayback` leaves a `.record` session alone, so one left
+        /// behind would keep playback and Read Aloud silent.
+        private let category: AVAudioSession.Category
+        private let mode: AVAudioSession.Mode
+        private let options: AVAudioSession.CategoryOptions
+    #endif
 
     /// How much has been recorded.
     var seconds: Double { lock.withLock { Double(frames) / 16_000 } }
@@ -25,6 +33,7 @@ final class GatewayRecording: @unchecked Sendable {
         file = FileManager.default.temporaryDirectory.appending(path: "dictation-\(UUID().uuidString).m4a")
         #if os(iOS)
             let audio = AVAudioSession.sharedInstance()
+            (category, mode, options) = (audio.category, audio.mode, audio.categoryOptions)
             try audio.setCategory(.record, mode: .measurement, options: .duckOthers)
             try audio.setActive(true, options: .notifyOthersOnDeactivation)
         #endif
@@ -35,12 +44,18 @@ final class GatewayRecording: @unchecked Sendable {
                 commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false),
             let converter = AVAudioConverter(from: format, to: target)
         else {
+            stop()
             throw Problem(message: String(localized: "No microphone is connected."))
         }
-        output = try AVAudioFile(
-            forWriting: file,
-            settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1],
-            commonFormat: .pcmFormatFloat32, interleaved: false)
+        do {
+            output = try AVAudioFile(
+                forWriting: file,
+                settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1],
+                commonFormat: .pcmFormatFloat32, interleaved: false)
+        } catch {
+            stop()
+            throw error
+        }
         input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
             let level = MicLevel.of(buffer)
             Task { @MainActor in onLevel(level) }
@@ -55,19 +70,26 @@ final class GatewayRecording: @unchecked Sendable {
         do {
             try engine.start()
         } catch {
-            input.removeTap(onBus: 0)
+            stop()
             try? FileManager.default.removeItem(at: file)
             throw error
         }
     }
 
-    /// Stops the microphone and finishes the file.
+    /// Stops the microphone and finishes the file. Also after iOS stopped the engine itself (a call,
+    /// or the app leaving the screen): the session still goes back to how it was.
     func stop() {
-        if engine.isRunning {
-            engine.stop()
+        let first = lock.withLock {
+            defer { stopped = true }
+            return !stopped
+        }
+        if first {
+            if engine.isRunning { engine.stop() }
             engine.inputNode.removeTap(onBus: 0)
             #if os(iOS)
-                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                let audio = AVAudioSession.sharedInstance()
+                try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+                try? audio.setCategory(category, mode: mode, options: options)
             #endif
         }
         lock.withLock {

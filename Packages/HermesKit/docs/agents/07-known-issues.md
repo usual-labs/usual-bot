@@ -119,4 +119,29 @@ Hermes's messaging platforms attach a `text_to_speech` file to the reply themsel
 agent, which wrote "Voice memo saved to: /…/tts_….mp3" instead of a `MEDIA:` line.
 `SpokenAudio.delivered` turns such a path into a player and gives the turn's last reply any file its
 calls made. History keeps only the calls' arguments, so a reply that never names its file has no
-player after a reload.
+player after a reload, except on the device that played it (see below).
+
+## A reloaded chat can't get back what only the live events said (source finding, 2026-12-07)
+
+Read from Hermes 0.23's source (`tui_gateway/session_history.py`, `tui_gateway/tool_progress.py`,
+`agent/message_sanitization.py`):
+
+- `session.resume` (and `session.transcript`, the same projection) sends a tool row's name, preview
+  and arguments, never its result, except for `write_file`, `patch` and `skill_manage`. So a failed
+  command reads as done, with no output or exit code.
+- A call's duration is timed in memory (`tool_started_at`) and stored nowhere.
+- A stopped turn marks its closing row `display_metadata.interrupted`. When the stop kept some of
+  the reply's words, that row comes through and the chat says Stopped from history on any device.
+  When it stopped after a call with no words, the closing row is a hidden placeholder, which the
+  projection drops.
+- `session.usage` knows the context only once Hermes has built the chat's agent again, which waits
+  for the next message after a gateway restart or a reaped session. It answers without it until then.
+
+So `ThreadState.keepLiveDetails(from:)` takes these from the transcript a load replaces, on screen or
+from the offline cache (its last 60 items), matched by call ID or by the message the Stopped line
+followed, and a usage answer without the context keeps the last known one, which the cache keeps
+too. Another device, or a turn older than the cache, still shows the command as done with no time
+and no Stopped line after a call, and no Context row until the Bot replies. The REST
+`/api/sessions/{id}/messages` returns the stored rows with results and the hidden row; reading it on
+every load would bring every tool's output, so it isn't used for this. Not checked against a live
+gateway's frames.

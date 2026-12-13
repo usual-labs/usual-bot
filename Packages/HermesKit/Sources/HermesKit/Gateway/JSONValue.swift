@@ -58,6 +58,15 @@ public enum JSONValue: Hashable, Sendable, Codable {
         return nil
     }
 
+    /// A string that holds a JSON object, as that object; anything else as it is. Some tool results
+    /// arrive that way, as an interrupted `terminal` call's `{"output", "exit_code", "error"}` did.
+    var unwrappingObjectString: JSONValue {
+        guard case .string(let text) = self, text.first == "{", let data = text.data(using: .utf8),
+            let value = try? JSONDecoder().decode(JSONValue.self, from: data), case .object = value
+        else { return self }
+        return value
+    }
+
     /// Decodes this value as `T`, using the gateway's snake_case key convention.
     public func decode<T: Decodable>(_ type: T.Type) throws -> T {
         try JSONDecoder.gateway.decode(T.self, from: JSONEncoder().encode(self))

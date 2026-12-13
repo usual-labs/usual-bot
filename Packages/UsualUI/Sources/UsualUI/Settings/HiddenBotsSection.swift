@@ -40,11 +40,11 @@ struct HiddenBotsSection: View {
                 if !bots.isEmpty, let reason = model.botEditingUnavailable { Text(reason) }
                 #if os(macOS)
                     Text(
-                        "Hidden Bots keep working: their routines run and they reply in rooms, but they don’t notify you. To hide one, use its menu in the sidebar."
+                        "Hidden Bots keep working: their routines run and they reply in rooms, but they don't notify you. To hide one, use its menu in the sidebar."
                     )
                 #else
                     Text(
-                        "Hidden Bots keep working: their routines run and they reply in rooms, but they don’t notify you. To hide one, touch and hold it in Chats."
+                        "Hidden Bots keep working: their routines run and they reply in rooms, but they don't notify you. To hide one, touch and hold it in Chats."
                     )
                 #endif
             }

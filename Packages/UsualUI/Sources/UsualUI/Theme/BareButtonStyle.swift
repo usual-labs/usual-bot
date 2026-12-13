@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// An icon with nothing behind it, for the message box's quiet buttons and the Mac's hover bar:
-/// the glass around them read as a row of filled circles. `inset` keeps the spot a glass button
-/// took, so the whole circle stays clickable.
+/// An icon with no glass behind it, for the message box's quiet buttons and the Mac's hover bar:
+/// glass around them read as a row of filled discs. `inset` keeps the spot a glass button took, so
+/// the whole circle stays clickable.
 struct BareButtonStyle: ButtonStyle {
     var inset: CGFloat = 0
-    /// A grey circle behind the icon: the message box's secondary buttons on iPhone.
+    /// A grey circle behind the icon: the message box's secondary buttons.
     var filled = false
 
     func makeBody(configuration: Configuration) -> some View {

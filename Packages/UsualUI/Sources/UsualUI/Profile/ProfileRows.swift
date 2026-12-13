@@ -12,15 +12,6 @@ extension Contact.Activity {
     }
 }
 
-#if os(iOS)
-    extension Theme {
-        /// A grey page with lighter cards, like Settings, for the phone's room panel.
-        static let groupedPage = Color(light: 0xF2F2F2, dark: 0x1F1F1F)
-        static let groupedCard = Color(light: 0xFFFFFF, dark: 0x2A2A2A)
-        static let groupedBorder = Color(light: 0xE6E6E6, dark: 0x363636)
-    }
-#endif
-
 /// The profile's pages as rows, one each, with what's in it at a glance: on iPhone each pushes its
 /// page, as in Settings; in the Mac panel each opens it in place, with a way back. Rows replaced the
 /// Mac's five tabs (November 2026), which no longer fit the panel's narrowest width.
@@ -30,41 +21,100 @@ struct ProfileRows<Destination: View>: View {
     let skills: SkillList
     let apps: MCPServerList
     let vault: VaultList
+    let allowed: AlwaysAllowList
+    /// Phone access; nil, or a Mac, leaves its row out.
+    var phone: PhoneAccess? = nil
     /// The Mac opens a page in the panel.
     var open: (ProfilePanel.Tab) -> Void = { _ in }
     /// iPhone pushes the page.
     @ViewBuilder let destination: (ProfilePanel.Tab) -> Destination
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
+    /// The Simple view's Advanced row, opened.
+    @State private var showsAdvanced = false
+
+    /// Pages the Simple view keeps under Advanced. They stay reachable there, so an Always allow
+    /// can still be found and taken back.
+    static var advancedTabs: Set<ProfilePanel.Tab> { [.skills, .allowed, .machine] }
 
     var body: some View {
         Section {
-            ForEach(ProfilePanel.Tab.allCases, id: \.self) { tab in
-                #if os(iOS)
-                    // A link to its view, not a value: no destination to register on the chat's stack.
-                    NavigationLink {
-                        destination(tab)
-                    } label: {
-                        label(tab)
-                    }
-                #else
-                    Button {
-                        open(tab)
-                    } label: {
-                        HStack(spacing: 6) {
-                            label(tab)
-                            Image(systemName: "chevron.right")
-                                .imageScale(.small)
-                                .foregroundStyle(Theme.secondaryInk)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.clickable)
-                    .foregroundStyle(Theme.ink)
-                    .accessibilityHint(Text("Opens \(Text(tab.title))"))
-                #endif
+            if advanced {
+                ForEach(tabs, id: \.self) { row($0) }
+            } else {
+                ForEach(tabs.filter { !Self.advancedTabs.contains($0) }, id: \.self) { row($0) }
+                advancedRow
+                if showsAdvanced {
+                    ForEach(tabs.filter(Self.advancedTabs.contains), id: \.self) { row($0) }
+                }
             }
         } header: {
             ProfileSectionHeader("Bot")
         }
+    }
+
+    private var advancedRow: some View {
+        Button {
+            withAnimation(.smooth(duration: 0.2)) { showsAdvanced.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                LabeledContent {
+                    if !showsAdvanced {
+                        Text("Skills, Allowed, Machine").foregroundStyle(Theme.secondaryInk).lineLimit(1)
+                    }
+                } label: {
+                    #if os(iOS)
+                        ProfileRowLabel(title: "Advanced", systemName: "gearshape.fill", color: .gray)
+                    #else
+                        Label {
+                            Text("Advanced")
+                        } icon: {
+                            Image(systemName: "gearshape").zoomedFrame(width: 20)
+                        }
+                    #endif
+                }
+                Image(systemName: "chevron.right")
+                    .imageScale(.small)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .rotationEffect(.degrees(showsAdvanced ? 90 : 0))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.clickable)
+        .foregroundStyle(Theme.ink)
+        .accessibilityValue(Text(showsAdvanced ? "Shown" : "Skills, Allowed and Machine"))
+        .accessibilityHint(Text(showsAdvanced ? "Hides Skills, Allowed and Machine" : "Shows them"))
+    }
+
+    @ViewBuilder private func row(_ tab: ProfilePanel.Tab) -> some View {
+        #if os(iOS)
+            // A link to its view, not a value: no destination to register on the chat's stack.
+            NavigationLink {
+                destination(tab)
+            } label: {
+                label(tab)
+            }
+        #else
+            Button {
+                open(tab)
+            } label: {
+                HStack(spacing: 6) {
+                    label(tab)
+                    Image(systemName: "chevron.right")
+                        .imageScale(.small)
+                        .foregroundStyle(Theme.secondaryInk)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.clickable)
+            .foregroundStyle(Theme.ink)
+            .accessibilityHint(Text("Opens \(Text(tab.title))"))
+        #endif
+    }
+
+    /// Phone only where this device answers a Bot's phone tools: the Mac would offer switches for
+    /// a phone it isn't.
+    private var tabs: [ProfilePanel.Tab] {
+        ProfilePanel.Tab.allCases.filter { $0 != .phone || phone?.isAvailable == true }
     }
 
     private func label(_ tab: ProfilePanel.Tab) -> some View {
@@ -75,7 +125,12 @@ struct ProfileRows<Destination: View>: View {
             #if os(iOS)
                 ProfileRowLabel(title: tab.title, systemName: phoneIcon(tab).symbol, color: phoneIcon(tab).color)
             #else
-                Label(tab.title, systemImage: icon(tab))
+                // In a column of one width, so the names line up whatever each symbol's width.
+                Label {
+                    Text(tab.title)
+                } icon: {
+                    Image(systemName: icon(tab)).zoomedFrame(width: 20)
+                }
             #endif
         }
     }
@@ -88,7 +143,9 @@ struct ProfileRows<Destination: View>: View {
             case .skills: ("book.closed.fill", .blue)
             case .apps: ("square.grid.2x2.fill", .green)
             case .vault: ("key.fill", .gray)
-            case .machine: ("desktopcomputer", .teal)
+            case .allowed: ("checkmark.shield.fill", .indigo)
+            case .phone: ("iphone", .pink)
+            case .machine: ("server.rack", .teal)
             }
         }
     #endif
@@ -99,7 +156,10 @@ struct ProfileRows<Destination: View>: View {
         case .skills: "book.closed"
         case .apps: "square.grid.2x2"
         case .vault: "key"
-        case .machine: "desktopcomputer"
+        case .allowed: "checkmark.shield"
+        case .phone: "iphone"
+        // An outline like the others: the computer symbols draw a filled screen.
+        case .machine: "server.rack"
         }
     }
 
@@ -111,17 +171,30 @@ struct ProfileRows<Destination: View>: View {
             return Self.switchedOn(routines.routines.filter(\.isOn).count, of: routines.routines.count)
         case .skills:
             guard skills.phase == .ready else { return nil }
-            return skills.skills.filter(\.enabled).count.formatted()
+            return Self.count(skills.skills.filter(\.enabled).count)
         case .apps:
             guard apps.phase == .ready else { return nil }
             return Self.switchedOn(apps.servers.filter(\.enabled).count, of: apps.servers.count)
         case .vault:
             guard vault.phase == .ready else { return nil }
-            return vault.items.count.formatted()
+            return Self.count(vault.items.count)
+        case .allowed:
+            // Always-allow rules: what holds beyond this chat.
+            guard allowed.phase == .ready else { return nil }
+            return Self.count(allowed.rules.count)
+        case .phone:
+            guard let phone else { return nil }
+            let kinds = phone.choices(for: contact.details?.profile ?? contact.id).kinds.count
+            return kinds == 0 ? String(localized: "Off") : String(localized: "\(kinds) on")
         case .machine:
             // What it's doing is already under its name.
             return nil
         }
+    }
+
+    /// None rather than 0, as Routines and Apps say it.
+    private static func count(_ count: Int) -> String {
+        count == 0 ? String(localized: "None") : count.formatted()
     }
 
     /// "0 on" reads as a fault; say whether there are none at all, or all are off.

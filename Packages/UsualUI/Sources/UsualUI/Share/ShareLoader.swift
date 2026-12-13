@@ -50,16 +50,18 @@ enum ShareLoader {
         return await withCheckedContinuation { continuation in
             _ = provider.loadFileRepresentation(for: type) { url, _, _ in
                 // The file is gone once this returns, so it's copied here.
-                continuation.resume(returning: url.flatMap { copy($0, suggested: suggested, into: folder) })
+                continuation.resume(returning: url.flatMap { copy($0, suggested: suggested, type: type, into: folder) })
             }
         }
     }
 
-    private nonisolated static func copy(_ url: URL, suggested: String?, into folder: URL) -> SharedContent.File? {
+    private nonisolated static func copy(_ url: URL, suggested: String?, type: UTType, into folder: URL)
+        -> SharedContent.File?
+    {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return nil }
-        let name = name(for: url, suggested: suggested)
+        let name = name(for: url, suggested: suggested, type: type)
         guard SharedContent.problem(withFileNamed: name, size: size) == nil else {
             return SharedContent.File(name: name, url: url, size: size)
         }
@@ -75,10 +77,13 @@ enum ShareLoader {
     }
 
     /// Photos names its copies by an ID; the provider's suggested name is the one you know.
-    nonisolated static func name(for url: URL, suggested: String?) -> String {
-        let ext = url.pathExtension
+    /// Telegram hands over a photo as just "image", so a copy without an extension takes the
+    /// shared type's: without it the photo would go to the agent as a file it can't see.
+    nonisolated static func name(for url: URL, suggested: String?, type: UTType? = nil) -> String {
+        let ext = url.pathExtension.isEmpty ? type?.preferredFilenameExtension ?? "" : url.pathExtension
+        let file = url.lastPathComponent + (url.pathExtension.isEmpty && !ext.isEmpty ? "." + ext : "")
         guard let base = suggested?.trimmingCharacters(in: .whitespacesAndNewlines), !base.isEmpty else {
-            return url.lastPathComponent
+            return file
         }
         let hasIt = (base as NSString).pathExtension.caseInsensitiveCompare(ext) == .orderedSame
         return ext.isEmpty || hasIt ? base : base + "." + ext

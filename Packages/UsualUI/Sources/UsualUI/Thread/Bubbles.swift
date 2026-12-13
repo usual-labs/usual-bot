@@ -1,3 +1,4 @@
+import Foundation
 import HermesKit
 import SwiftUI
 
@@ -23,8 +24,11 @@ struct UpToWidth: Layout {
 struct AgentBubble<Content: View>: View {
     var joinsAbove = false
     var joinsBelow = false
+    /// The message's item when search just jumped to it, to outline the bubble.
+    var found: Int? = nil
     @ViewBuilder let content: Content
     @Zoomed private var maximum = Theme.bubbleWidth
+    @Environment(\.bubblesOnGlass) private var onGlass
 
     var body: some View {
         UpToWidth(maximum: maximum) {
@@ -32,10 +36,16 @@ struct AgentBubble<Content: View>: View {
                 .padding(.horizontal, Theme.bubblePadding)
                 .padding(.vertical, 9)
                 .background(
-                    Theme.bubble,
+                    // On the ⌥Space panel's glass the bubble's grey is the glass's own, so a reply
+                    // read as bare text: a fill there, as the panel's field has.
+                    onGlass ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Theme.bubble),
                     in: UnevenRoundedRectangle(
                         topLeadingRadius: joinsAbove ? 6 : 18, bottomLeadingRadius: joinsBelow ? 6 : 18,
-                        bottomTrailingRadius: 18, topTrailingRadius: 18))
+                        bottomTrailingRadius: 18, topTrailingRadius: 18)
+                )
+                .background {
+                    if let found { FoundHighlight(item: found, cornerRadius: 24) }
+                }
         }
         .padding(.trailing, Theme.agentSideRoom)
     }
@@ -113,9 +123,11 @@ extension AnyTransition {
 /// What the agent is doing, under the last message: its avatar with the working dot, and the words.
 struct WorkingRow: View {
     /// The words, and what VoiceOver reads when that differs: it leaves Hermes's faces out.
+    /// `since`: when the reply began, for how long it has gone (`ReplyElapsed`); `nil` when unknown.
     struct Words: Equatable {
         let text: String
         var spoken: String?
+        var since: Date?
     }
 
     let words: Words
@@ -131,6 +143,7 @@ struct WorkingRow: View {
             }
             WorkingWords(text: words.text)
                 .accessibilityLabel(words.spoken ?? words.text)
+            if let since = words.since { ReplyElapsed(since: since) }
         }
         .padding(.leading, 8)
         .zoomedFrame(minHeight: 28)
@@ -145,6 +158,12 @@ struct WorkingRow: View {
     /// agent's reasoning first, then the kind of tool running, then the face and verb Hermes
     /// picked for this model call.
     nonisolated static func words(for state: ThreadState) -> Words {
+        var words = activity(in: state)
+        words.since = state.replyBegan
+        return words
+    }
+
+    private nonisolated static func activity(in state: ThreadState) -> Words {
         if !state.draft.isEmpty { return Words(text: typing) }
         if let said = state.live.status ?? state.live.thought { return Words(text: said) }
         if case .activity(let steps) = state.items.last?.content,
@@ -168,4 +187,9 @@ struct WorkingWords: View {
     var body: some View {
         Text(text).scaledFont(size: 13).lineLimit(1, accessibility: 3).foregroundStyle(Theme.secondaryInk)
     }
+}
+
+extension EnvironmentValues {
+    /// The conversation sits on glass (the ⌥Space panel) rather than on the chat's pane.
+    @Entry var bubblesOnGlass = false
 }

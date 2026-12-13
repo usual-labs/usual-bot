@@ -21,8 +21,8 @@ struct CanonicalRefusal: Error, Equatable {
         case "permission_denied": return String(localized: "Hermes didn't allow that. Reconnect and try again.")
         case "profile_mismatch": return String(localized: "This gateway doesn't run this Bot, so it can't open here.")
         case "runtime_draining": return String(localized: "Hermes is restarting. Try again in a moment.")
-        case "session_busy": return String(localized: "The agent is busy with this chat. Try again when it's done.")
-        case "queue_full": return String(localized: "Too many messages are waiting. Let the agent catch up first.")
+        case "session_busy": return String(localized: "The Bot is busy with this chat. Try again when it's done.")
+        case "queue_full": return String(localized: "Too many messages are waiting. Try again in a moment.")
         case "stale_generation": return String(localized: "That reply has already ended.")
         case "storage_unavailable": return String(localized: "Hermes couldn't reach its storage. Try again.")
         case "model_resolution_failed": return String(localized: "Hermes couldn't find that model.")
@@ -31,6 +31,7 @@ struct CanonicalRefusal: Error, Equatable {
         case "runtime_coordination_required":
             return String(localized: "The gateway can't run rooms right now. Restart Hermes and try again.")
         case "unsupported_command": return detail ?? String(localized: "Hermes doesn't run that command here.")
+        case "export_too_large": return String(localized: "This chat is too long for Hermes to export.")
         case "invalid_params":
             return detail.map { String(localized: "Hermes didn't accept the request: \($0)") }
                 ?? String(localized: "Hermes didn't accept the request. Updating Usual Bot or Hermes may fix it.")
@@ -111,6 +112,13 @@ extension JSONRPCChannel {
                 fields["replay_epoch"] = .string(epoch)
             }
             return try await routedSend(method, .object(fields), timeout: timeout)
+        case ("prompt.resolve_unknown", let session?) where params["execution_generation"] == nil:
+            // The lost turn's own generation, when its row didn't carry one: the session's newest.
+            var fields = Self.fields(params)
+            if let generation = canonical.session(session)?.generation {
+                fields["execution_generation"] = .number(Double(generation))
+            }
+            return try await send(method, params: .object(fields), timeout: timeout)
         case ("config.set", let session?) where params["key"] == "model":
             return try await switchModel(params, session: session, timeout: timeout)
         default:

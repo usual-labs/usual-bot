@@ -29,7 +29,7 @@ extension AppModel.Link {
         }
     }
 
-    var isOnline: Bool {
+    public var isOnline: Bool {
         if case .online = self { return true }
         return false
     }

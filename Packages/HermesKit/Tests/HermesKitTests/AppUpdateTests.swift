@@ -88,4 +88,73 @@ struct AppUpdateTests {
         await update.check()
         #expect(update.newest == nil)
     }
+
+    // MARK: The tip after an update
+
+    @Test func aFirstRunOnlyRemembersTheBuild() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let first = update(answer: answer(build: "1"), defaults: defaults)
+        #expect(!first.showsUpdatedTip)
+        #expect(defaults.string(forKey: "updateLastRunBuild") == "202611010900")
+    }
+
+    @Test func theTipShowsOnceAfterANewerBuildAndGoesWhenClosed() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        _ = update(installed: "202611010900", answer: "", defaults: defaults)
+        let updated = update(version: "0.6.0", installed: "202611090217", answer: "", defaults: defaults)
+        #expect(updated.showsUpdatedTip)
+        #expect(updated.installedVersionName == "0.6.0")
+        updated.dismissTip()
+        #expect(!updated.showsUpdatedTip)
+
+        // Once ever: not again on the next launch, nor after the next update.
+        let relaunched = update(installed: "202611090217", answer: "", defaults: defaults)
+        #expect(!relaunched.showsUpdatedTip)
+        let next = update(installed: "202611100217", answer: "", defaults: defaults)
+        #expect(!next.showsUpdatedTip)
+    }
+
+    @Test func theSameBuildAgainShowsNoTip() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        _ = update(answer: "", defaults: defaults)
+        #expect(!update(answer: "", defaults: defaults).showsUpdatedTip)
+    }
+
+    @Test func aBuildWithoutAFeedShowsNoTip() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        defaults.set("1", forKey: "updateLastRunBuild")
+        let update = AppUpdate(feed: nil, installedVersion: "0.6.0", installedBuild: "2", defaults: defaults) { _ in
+            Data()
+        }
+        #expect(!update.showsUpdatedTip)
+        #expect(defaults.string(forKey: "updateLastRunBuild") == "1")
+    }
+
+    @Test func aNewerBuildsBannerWinsOverTheTip() async {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        _ = update(installed: "202611010900", answer: "", defaults: defaults)
+        let updated = update(installed: "202611090217", answer: answer(build: "202611100217"), defaults: defaults)
+        #expect(updated.showsUpdatedTip)
+        await updated.check()
+        #expect(updated.available != nil)
+        #expect(!updated.showsUpdatedTip)
+        // Later on that build brings the tip back, as it hasn't been closed.
+        updated.putOff()
+        #expect(updated.available == nil)
+        #expect(updated.showsUpdatedTip)
+    }
+
+    @Test func showMeOpensTheAppsPageFromTheLastCheckOrTestFlight() async {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let update = update(answer: answer(build: "202611090217"), defaults: defaults)
+        #expect(update.testFlightPage.absoluteString == "itms-beta://")
+        await update.check()
+        #expect(update.testFlightPage.absoluteString == "itms-beta://beta.itunes.apple.com/v1/app/6754321098")
+        // A failed check keeps it.
+        let failing = AppUpdate(feed: feed, installedVersion: "0.5.0", installedBuild: "1", defaults: defaults) { _ in
+            throw URLError(.notConnectedToInternet)
+        }
+        await failing.check()
+        #expect(failing.testFlightPage.absoluteString == "itms-beta://beta.itunes.apple.com/v1/app/6754321098")
+    }
 }

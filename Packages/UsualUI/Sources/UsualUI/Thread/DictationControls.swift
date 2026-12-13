@@ -1,14 +1,46 @@
+import Foundation
 import SwiftUI
 
 /// The mic in the message box: tap to dictate, tap again to stop. While the gateway transcribes,
 /// a spinner takes its place, the same one files show going up; in gateway dictation's last 15
-/// seconds a ring runs down around it.
+/// seconds a ring runs down around it. With `talk`, it's also push-to-talk: on iPhone, hold it to
+/// talk, let go to send, slide away to cancel; with VoiceOver, its "Talk, then send" action starts
+/// it and activating the button sends.
 struct MicButton: View {
     let dictation: Dictation
     /// Gateway dictation is chosen: said in the label, not drawn.
     var throughGateway = false
+    /// Push-to-talk, where the box offers it.
+    var talk: Talk?
+    /// Push-to-talk is listening: Stop sends what it heard.
+    var talking = false
     let start: () -> Void
     @Environment(\.composerButtonSize) private var size
+    #if os(iOS)
+        /// The finger has held the button long enough: it's listening until you let go.
+        @State private var holding = false
+        /// The finger moved off the button while holding: letting go cancels.
+        @State private var slidAway = false
+        /// A hold just ended; the button's own tap, which follows it, is skipped.
+        @State private var held = false
+        /// The long press has fired and the finger is still down. Unlike `holding`, it resets when
+        /// iOS cancels the touch (an alert, a call), which calls no `onEnded`.
+        @GestureState private var pressing = false
+        /// The permission alerts are up from a hold, which they ended.
+        @State private var asking = false
+    #endif
+
+    /// What push-to-talk does: start listening, send what it heard, or drop it.
+    struct Talk {
+        let begin: () -> Void
+        let send: () -> Void
+        let cancel: () -> Void
+    }
+
+    /// Held this long, the mic is push-to-talk; a shorter press is a tap.
+    static let holdDelay = 0.35
+    /// Sliding this far from the button while holding cancels.
+    static let slideAway: CGFloat = 70
 
     var body: some View {
         // The ✕ beside the waveform cancels, so there's no Stop to tap twice and throw the
@@ -17,7 +49,7 @@ struct MicButton: View {
             ProgressView()
                 .controlSize(.small)
                 .frame(width: size, height: size)
-                .accessibilityLabel(Text("Transcribing"))
+                .accessibilityLabel(Text(talking ? "Transcribing, then sending" : "Transcribing"))
         } else {
             button
         }
@@ -25,10 +57,21 @@ struct MicButton: View {
 
     private var button: some View {
         Button {
-            if dictation.isListening { dictation.stop() } else { start() }
+            #if os(iOS)
+                if held {
+                    held = false
+                    return
+                }
+            #endif
+            if talking, let talk {
+                talk.send()
+            } else if dictation.isListening {
+                dictation.stop()
+            } else {
+                start()
+            }
         } label: {
-            ComposerGlyph(
-                systemImage: dictation.isActive ? "stop.fill" : "mic.fill", scale: dictation.isActive ? 11 : 13)
+            ComposerGlyph(systemImage: glyph, scale: dictation.isActive ? 11 : 13)
         }
         .composerGlass()
         .overlay {
@@ -42,14 +85,99 @@ struct MicButton: View {
                     .allowsHitTesting(false)
             }
         }
+        #if os(iOS)
+            .simultaneousGesture(hold)
+            .onChange(of: pressing) { _, pressing in
+                guard !pressing else { return }
+                // After `onEnded`, if it's coming: a hold still on now was cancelled.
+                Task {
+                    guard holding else { return }
+                    holding = false
+                    slidAway = false
+                    held = false
+                    talk?.cancel()
+                }
+            }
+            .sensoryFeedback(trigger: holding) { _, holding in holding ? .start : nil }
+            .sensoryFeedback(.warning, trigger: slidAway) { _, away in away }
+        #endif
         .help(label)
         .accessibilityLabel(Text(label))
+        .accessibilityActions {
+            if let talk, !dictation.isActive {
+                Button("Talk, then send", action: talk.begin)
+            }
+            if let talk, talking {
+                Button("Cancel without sending", action: talk.cancel)
+            }
+        }
+    }
+
+    private var glyph: String {
+        #if os(iOS)
+            if holding { return slidAway ? "xmark" : "arrow.up" }
+        #endif
+        if talking { return "arrow.up" }
+        return dictation.isActive ? "stop.fill" : "mic.fill"
     }
 
     private var label: String {
+        #if os(iOS)
+            if holding, slidAway { return String(localized: "Let go to cancel") }
+            if holding { return String(localized: "Let go to send") }
+        #endif
+        if talking { return String(localized: "Stop and send") }
         if dictation.isListening { return String(localized: "Stop dictation") }
         return throughGateway ? String(localized: "Dictate through your gateway") : String(localized: "Dictate")
     }
+
+    #if os(iOS)
+        /// Held past `holdDelay`, the mic listens until you let go, then sends; off the button by
+        /// `slideAway`, letting go cancels. A tap is the button's own, and isn't held.
+        private var hold: some Gesture {
+            LongPressGesture(minimumDuration: Self.holdDelay)
+                // In the screen's space: the box can grow while you hold, and the button move with it.
+                .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+                .updating($pressing) { value, pressing, _ in
+                    if case .second(true, _) = value { pressing = true }
+                }
+                .onChanged { value in
+                    guard let talk, case .second(true, let drag) = value else { return }
+                    if !holding {
+                        // Already dictating by tap: the press is a tap that stops it.
+                        guard !dictation.isActive, !asking else { return }
+                        if Dictation.permissionsUndecided(speech: !throughGateway) {
+                            // Asked now, the alerts end the touch; the next hold talks.
+                            asking = true
+                            let speech = !throughGateway
+                            Task {
+                                _ = await Dictation.permissionProblem(speech: speech)
+                                asking = false
+                            }
+                            return
+                        }
+                        holding = true
+                        held = true
+                        slidAway = false
+                        talk.begin()
+                    }
+                    if let drag {
+                        slidAway = hypot(drag.translation.width, drag.translation.height) > Self.slideAway
+                    }
+                }
+                .onEnded { _ in
+                    guard holding, let talk else { return }
+                    holding = false
+                    if slidAway { talk.cancel() } else { talk.send() }
+                    slidAway = false
+                    // Let go off the button, there's no tap to skip.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        held = false
+                    }
+                }
+        }
+    #endif
 }
 
 /// The ✕ that starts the row under the words while you dictate: the recording goes, and so do

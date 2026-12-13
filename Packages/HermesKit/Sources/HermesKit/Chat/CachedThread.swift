@@ -18,6 +18,8 @@ struct CachedThread: Codable, Equatable, Sendable {
     /// Marked unread, and the message it was marked from (`ChatThread+ReadState.swift`).
     var markedUnreadAt: Date? = nil
     var returnPoint: ReturnPoint? = nil
+    /// How full the context was, which the gateway can't say again until the next message.
+    var usage: ChatUsage? = nil
 }
 
 extension TranscriptItem {

@@ -166,6 +166,8 @@ struct ReplyChip: View {
     /// Clicking the chip changes what you said; `nil` where there's nothing to change.
     var edit: (() -> Void)?
     let cancel: () -> Void
+    /// While the find bar is open, Escape closes it instead.
+    @Environment(\.chatFinder) private var finder
 
     init(quote: QuotedMessage, escapes: Bool = true, edit: @escaping () -> Void, cancel: @escaping () -> Void) {
         text = "\(quote.author): \(quote.excerpt)"
@@ -194,7 +196,7 @@ struct ReplyChip: View {
             }
             .buttonStyle(.clickable(.borderless))
             .foregroundStyle(.secondary)
-            .keyboardShortcut(escapes ? .cancelAction : nil)
+            .keyboardShortcut(escapes && finder?.isFinding != true ? .cancelAction : nil)
             .accessibilityLabel(Text(cancelLabel))
         }
         .padding(.leading, 12)

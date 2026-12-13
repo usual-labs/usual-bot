@@ -62,7 +62,7 @@ public struct GatewayAddress: Hashable, Sendable, Codable {
 
     /// A Tailscale address (100.64.0.0/10, fd7a:115c:a1e0::/48) or MagicDNS name (`*.ts.net`),
     /// which a device reaches only while Tailscale is on and signed in to the same tailnet.
-    var isTailnet: Bool {
+    public var isTailnet: Bool {
         guard let host = baseURL.host(percentEncoded: false)?.lowercased() else { return false }
         if host.hasSuffix(".ts.net") || host.hasPrefix("fd7a:115c:a1e0:") { return true }
         guard let octets = Self.ipv4Octets(host) else { return false }
@@ -78,6 +78,12 @@ public struct GatewayAddress: Hashable, Sendable, Codable {
         }
         return !Self.isLoopback(host: host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased())
             && !isTailnet
+    }
+
+    /// This computer only (`localhost`, 127.x, `::1`): no other device reaches it.
+    public var isLoopback: Bool {
+        guard let host = baseURL.host(percentEncoded: false) else { return false }
+        return Self.isLoopback(host: host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased())
     }
 
     private static func isLoopback(host: String) -> Bool {

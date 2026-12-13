@@ -1,6 +1,6 @@
 /**
  * Port of HermesKit/Push/PushSettings.swift for a browser: how the gateway reaches this browser
- * when no tab of it is in front. The `usual-bot` plugin (0.17.0 and later) sends Web Push itself,
+ * when no tab of it is in front. The `usual-bot` plugin (0.21.0 and later) sends Web Push itself,
  * encrypted for this browser and signed with the gateway's own key, straight to the browser's push
  * service; Usual's relay isn't involved (Integrations/usual-bot/README.md › Push to a browser).
  *
@@ -17,7 +17,7 @@ import { Observable } from '@/model/observable'
 import { isOlderPlugin, type PluginStatus, UsualPlugin } from '@/model/plugin'
 
 /** The plugin version that first sent Web Push. */
-export const webPushSince = '0.17.0'
+export const webPushSince = '0.21.0'
 
 /** How long a sign-up stands before another read of the plugin sends it again. */
 const signUpAgainAfterMs = 60_000
@@ -27,7 +27,7 @@ export type DeviceStatus =
   | 'checking'
   /** The gateway doesn't have the plugin. */
   | 'noPlugin'
-  /** The plugin is older than 0.17.0: it pushes only to Macs and iPhones. */
+  /** The plugin is older than 0.21.0: it pushes only to Macs and iPhones. */
   | 'oldPlugin'
   /** The plugin couldn't be read (`problem`). */
   | 'failed'

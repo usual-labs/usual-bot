@@ -227,6 +227,22 @@ struct MCPServerListTests {
         #expect(apps.needsApply)
     }
 
+    @Test func catalogEntriesReadAsNamesNotIDs() async throws {
+        let catalog = """
+            {"entries":[{"name":"google-workspace","description":"","connector_slug":"googleworkspace"},\
+            {"name":"airtable","description":""}],"diagnostics":[]}
+            """
+        let (apps, _) = await loaded { _ in (200, catalog) }
+        await apps.loadCatalog()
+        let workspace = try #require(apps.catalog.first)
+        #expect(workspace.connectorSlug == "googleworkspace")
+        #expect(workspace.title(connectorNames: [:]) == "Google Workspace")
+        #expect(
+            workspace.title(connectorNames: ["googleworkspace": "Google Workspace (Gmail)"])
+                == "Google Workspace (Gmail)")
+        #expect(apps.catalog[1].title(connectorNames: ["airtable": "Airtable"]) == "Airtable")
+    }
+
     @Test func aRefusedInstallLeavesTheKeyOut() async {
         let (apps, _) = await loaded { _ in (400, #"{"detail":"bad value key-123"}"#) }
         let entry = MCPCatalogEntry(name: "brave-search", description: "")

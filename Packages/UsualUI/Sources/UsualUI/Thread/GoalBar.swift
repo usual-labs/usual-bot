@@ -14,12 +14,13 @@ struct GoalBar: View {
     let agentName: String
     @State private var isOpen = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Button(action: toggle) { line.accessibilityHidden(true) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.clickable)
                     // One button, not the spinner inside it: the spinner would give it its own role.
                     .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isButton)
@@ -89,7 +90,8 @@ struct GoalBar: View {
 
     private var sideNote: String? {
         if !thread.isAttached { return String(localized: "Offline") }
-        guard phase == .working || phase == .waiting, goal.turnsAllowed > 0 else { return nil }
+        // Turns are the Advanced view's: the bar's own line says the goal and how it's going.
+        guard advanced, phase == .working || phase == .waiting, goal.turnsAllowed > 0 else { return nil }
         return String(localized: "\(goal.turnsUsed) of \(goal.turnsAllowed)")
     }
 
@@ -211,7 +213,7 @@ enum GoalWording {
             lines.append(
                 String(
                     localized:
-                        "\(agent) keeps working on this by itself. After each reply, Hermes checks whether it's done."
+                        "\(agent) keeps working on this by itself. After each reply, the gateway checks whether it's done."
                 ))
         case .waiting:
             lines.append(
@@ -226,8 +228,9 @@ enum GoalWording {
             lines.append(goal.stopSentence)
         case .done:
             lines.append(
-                goal.lastCheck.map { String(localized: "Hermes judged it done: \($0)") }
-                    ?? String(localized: "Hermes judged it done."))
+                // "The gateway", not "Hermes": that's also the name of a Bot, maybe not this one.
+                goal.lastCheck.map { String(localized: "The gateway's check found it done: \($0)") }
+                    ?? String(localized: "The gateway's check found it done."))
         }
         if goal.turnsAllowed > 0, phase != .done { lines.append(turns(goal)) }
         if phase == .working || phase == .waiting || phase == .notRunning, let check = goal.lastCheck {

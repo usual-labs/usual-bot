@@ -71,6 +71,24 @@
             }
         }
 
+        /// Another machine in the tailnet, as this device's status lists it.
+        public struct Peer: Sendable, Equatable {
+            /// Its machine name, e.g. `mac-mini`.
+            public let name: String
+            /// Its Tailscale IPv4 address, or IPv6 when it has no IPv4.
+            public let address: String?
+            /// Its full MagicDNS name, e.g. `mac-mini.example.ts.net`.
+            public let dnsName: String?
+        }
+
+        /// The tailnet's machines that are online now. Empty while the node isn't running.
+        public func peers() async -> [Peer] {
+            guard case .running = state, let node, let status = await Status.read(node) else { return [] }
+            return (status.peers ?? [:]).values.filter { $0.online == true }.map {
+                Peer(name: $0.name, address: $0.ipv4 ?? $0.tailscaleIPs?.first, dnsName: $0.dnsName)
+            }
+        }
+
         /// Stops the node until the next `session()`, which starts it again with the keys it has.
         public func stop() {
             guard let node else { return }
@@ -176,6 +194,8 @@
             let hostName: String
             let dnsName: String?
             let tailscaleIPs: [String]?
+            /// Peers only: whether it's connected to the tailnet now.
+            let online: Bool?
 
             /// The name the tailnet gave it: the first label of its MagicDNS name, which carries a
             /// suffix when another device already had the host name.
@@ -186,17 +206,21 @@
                 case hostName = "HostName"
                 case dnsName = "DNSName"
                 case tailscaleIPs = "TailscaleIPs"
+                case online = "Online"
             }
         }
 
         let backendState: String
         let authURL: String?
         let me: Node?
+        /// The tailnet's other machines, by their node key.
+        let peers: [String: Node]?
 
         enum CodingKeys: String, CodingKey {
             case backendState = "BackendState"
             case authURL = "AuthURL"
             case me = "Self"
+            case peers = "Peer"
         }
 
         static func read(_ node: TailscaleNode) async -> Status? {

@@ -24,6 +24,11 @@ extension AppModel {
                 return String(
                     localized: "\(host) is on the public internet, so use https:// to keep your sign-in private.")
             }
+        case let error as GatewaySetup.Problem:
+            switch error {
+            case .notSetupCode: return String(localized: "That isn't a Usual Bot setup code.")
+            case .address(let error): return describe(error)
+            }
         case let error as GatewayError:
             return error.errorDescription ?? String(describing: error)
         default:
