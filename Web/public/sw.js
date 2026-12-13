@@ -18,6 +18,12 @@ const APP_CACHE = 'usualbot-app-v1'
 // Hashed files from older builds pile up; the oldest go past this many.
 const APP_CACHE_LIMIT = 150
 const APP_FILES = ['/manifest.webmanifest', '/icon-192.png', '/icon-512.png']
+// An answer picked on a notification while no tab was open, for the tab opened to give it.
+const ANSWER_URL = '/__usualbot/answer'
+// A question's choices show as buttons only this many or fewer, each cut to this length
+// (src/model/notifications/answers.ts, NotificationActions.swift).
+const MAX_CHOICES = 4
+const MAX_CHOICE_LENGTH = 40
 
 /** `{gateway, device}` from a push registration's scope; empty for the app's own. */
 function scopeParts(scope) {
@@ -43,8 +49,54 @@ function chatOf(url) {
   return null
 }
 
+/** The gateway a page's address is on, or null (`/g/<gateway>/…`). */
+function gatewayOf(url) {
+  const parts = new URL(url).pathname.split('/').filter(Boolean)
+  return parts[0] === 'g' && parts[1] ? decodeURIComponent(parts[1]) : null
+}
+
+/** How many buttons this browser's notifications show: Chromium 2, Safari and Firefox none. */
+function maxActions() {
+  return typeof Notification !== 'undefined' && Notification.maxActions > 0 ? Notification.maxActions : 0
+}
+
+/** A choice as its button shows it: one line, cut with "…" when long. */
+function choiceTitle(choice) {
+  const line = Array.from(String(choice).split(/\r\n|\r|\n/).join(' '))
+  return line.length <= MAX_CHOICE_LENGTH ? line.join('') : line.slice(0, MAX_CHOICE_LENGTH - 1).join('') + '…'
+}
+
+/**
+ * The buttons a notification asking `ask` shows (`actionsFor` in answers.ts is the page's copy):
+ * Allow once and Don't allow, or a question's choices. A question shows all its choices or none,
+ * so a button never hides that there were others. Browsers have no typed reply on a notification.
+ */
+function actionsFor(ask, max) {
+  if (!ask || !max) return []
+  if (ask.kind === 'approval') {
+    const deny = { action: 'deny', title: 'Don’t allow' }
+    return (ask.allows_once ? [{ action: 'allow', title: 'Allow once' }, deny] : [deny]).slice(0, max)
+  }
+  const choices = ask.kind === 'question' && Array.isArray(ask.choices) ? ask.choices : []
+  if (!choices.length || choices.length > Math.min(max, MAX_CHOICES)) return []
+  return choices.map((choice, index) => ({ action: 'choice.' + index, title: choiceTitle(choice) }))
+}
+
+/** The answer an action on a notification carrying `data` gives, or null for one that only opens the chat (`NotificationResponse`). */
+function responseFor(action, data) {
+  if (!action || !data || !data.chat || !data.prompt || !data.ask) return null
+  const ask = data.ask
+  if (ask.kind === 'approval' && (action === 'allow' || action === 'deny')) return { kind: 'approve', prompt: data.prompt, choice: action === 'allow' ? 'once' : 'deny' }
+  const match = /^choice\.(\d+)$/.exec(action)
+  if (!match || ask.kind !== 'question') return null
+  const index = Number(match[1])
+  // The choice the button said, so a question that changed since doesn't take it.
+  const shown = Array.isArray(ask.choices) && typeof ask.choices[index] === 'string' ? ask.choices[index] : null
+  return { kind: 'pick', prompt: data.prompt, index, shown }
+}
+
 /** What `showNotification` gets for a push. With two gateways the body starts with which one, as the Mac's subtitle does. */
-function notificationFor(payload, gateway, names) {
+function notificationFor(payload, gateway, names, max = maxActions()) {
   const title = payload.title || 'Usual Bot'
   const named = gateway && names && Object.keys(names).length > 1 ? names[gateway] : null
   const body = named ? named + ' · ' + (payload.body || '') : payload.body || ''
@@ -53,8 +105,11 @@ function notificationFor(payload, gateway, names) {
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     silent: payload.sound === false,
-    data: { gateway: gateway || null, chat: payload.chat || null, kind: payload.kind || null, prompt: payload.prompt || null }
+    data: { gateway: gateway || null, chat: payload.chat || null, kind: payload.kind || null, prompt: payload.prompt || null, ask: (payload.prompt && payload.ask) || null }
   }
+  // Only a request a Bot Chat shows carries `ask`: one asked in another app's chat is answered there.
+  const actions = actionsFor(options.data.ask, max)
+  if (actions.length) options.actions = actions
   // A chat's new notification replaces its last, and still alerts.
   if (payload.tag) {
     options.tag = payload.tag
@@ -130,6 +185,36 @@ async function openChat(data) {
     return
   }
   await self.clients.openWindow(chatPath(gateway, chat))
+}
+
+/**
+ * Hands what you picked on a notification to a tab, which answers in the chat: one on that
+ * gateway if there is one, as it needn't switch. With none open, one opens on the chat and finds
+ * the answer kept for it. The tab says how it went only when it didn't.
+ */
+async function handAnswer(data, response) {
+  const gateway = data.gateway || null
+  const windows = await pages()
+  const tab =
+    windows.find((client) => gateway && gatewayOf(client.url) === gateway) ||
+    windows.find((client) => client.focused) ||
+    windows.find((client) => client.visibilityState === 'visible') ||
+    windows[0]
+  if (tab) {
+    tab.postMessage({ type: 'usualbot:answer', gateway, chat: data.chat, response })
+    return
+  }
+  const cache = await caches.open(STATE_CACHE)
+  const kept = { gateway, chat: data.chat, response, at: Date.now() }
+  await cache.put(ANSWER_URL, new Response(JSON.stringify(kept), { headers: { 'content-type': 'application/json' } }))
+  await self.clients.openWindow(chatPath(gateway, data.chat))
+}
+
+function onNotificationClick(event) {
+  event.notification.close()
+  const data = event.notification.data
+  const response = responseFor(event.action, data)
+  return response ? handAnswer(data, response) : openChat(data)
 }
 
 function keyBytes(key) {
@@ -210,13 +295,10 @@ if (typeof self.addEventListener === 'function') {
   self.addEventListener('install', () => self.skipWaiting())
   self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
   self.addEventListener('push', (event) => event.waitUntil(onPush(event)))
-  self.addEventListener('notificationclick', (event) => {
-    event.notification.close()
-    event.waitUntil(openChat(event.notification.data))
-  })
+  self.addEventListener('notificationclick', (event) => event.waitUntil(onNotificationClick(event)))
   self.addEventListener('pushsubscriptionchange', (event) => event.waitUntil(resubscribe(event)))
   self.addEventListener('fetch', onFetch)
 }
 
 // For tests (tests/notifications/sw.test.ts), which run this file with a stand-in `self`.
-self.usualBotWorker = { scopeParts, chatPath, chatOf, notificationFor, onPush, openChat, resubscribe, onFetch }
+self.usualBotWorker = { scopeParts, chatPath, chatOf, gatewayOf, notificationFor, actionsFor, choiceTitle, responseFor, onPush, openChat, handAnswer, onNotificationClick, resubscribe, onFetch }

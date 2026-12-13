@@ -7,7 +7,7 @@
  * push doesn't (in-tab alerts, or the browser's notification while the tab is hidden). Keeps the
  * tab's title and the app icon's badge on the unread count, takes a chat's notifications down once
  * it's read, and opens the chat a notification names (the service worker asks; the shell
- * navigates, `events.open`).
+ * navigates, `events.open`). Answers a request picked on a notification's buttons (answers.ts).
  */
 import { gatewayFetch } from '@/api'
 import { displayAddress } from '@/gateway/errors'
@@ -27,6 +27,7 @@ import { browserPush, type PushPlatform } from '@/model/notifications/platform'
 import { forgetBrowser, PushDevice } from '@/model/notifications/PushDevice'
 import { aboutChat, browserShelf, gatewaysShown, type NotificationShelf } from '@/model/notifications/shelf'
 import { alertsOf } from '@/model/notifications/alertRules'
+import { actionsFor, answerWhenLoaded, askFor, maxActions, notAnswerable, type NotificationOutcome, outcomeWords, parsePendingAnswer, parseResponse } from '@/model/notifications/answers'
 import { Observable } from '@/model/observable'
 import { waitingCount, waitingLead } from '@/model/sidebar/waiting'
 
@@ -51,9 +52,11 @@ export interface NotificationCenterOptions {
 
 /** What a page says to the service worker, and back (sw.js). */
 export interface WorkerMessage {
-  type: 'usualbot:open' | 'usualbot:pushed' | 'usualbot:push'
+  type: 'usualbot:open' | 'usualbot:pushed' | 'usualbot:push' | 'usualbot:answer'
   gateway?: string | null
   chat?: string | null
+  /** What was picked on a notification, for `usualbot:answer` (answers.ts `NotificationResponse`). */
+  response?: unknown
 }
 
 export class NotificationCenter extends Observable {
@@ -111,6 +114,7 @@ export class NotificationCenter extends Observable {
     }
     this.follow(app.active)
     void this.lookForNews()
+    void this.takeKeptAnswer()
   }
 
   stop() {
@@ -240,12 +244,49 @@ export class NotificationCenter extends Observable {
     // With two gateways, the notification says which one, as the Mac's subtitle does.
     const gateway = this.app.gateways.length > 1 ? this.app.gateways.find((item) => item.id === gatewayId) : undefined
     const named = gateway ? gateway.name || displayAddress(gateway.address) : null
+    // A request this tab shows can be answered from its notification, as a pushed one can.
+    const thread = alert.kind === 'needsYou' && this.model?.id === gatewayId ? this.model.existingThread(contact.id) : null
+    let ask = thread ? askFor(thread, alert.id) : null
+    // With previews off, a question's buttons would say what was asked.
+    if (ask?.kind === 'question' && !this.choices.get('previews')) ask = { kind: 'question', choices: [] }
     await this.shelf.show(words.title, {
       body: named ? `${named} · ${words.body}` : words.body,
       tag: chatTag(gatewayId, contact.id),
       silent: !this.choices.get('sound'),
-      data: { gateway: gatewayId, chat: contact.id, kind: alert.kind, alertId: alert.id }
+      data: { gateway: gatewayId, chat: contact.id, kind: alert.kind, alertId: alert.id, ...(ask ? { prompt: alert.id, ask } : {}) },
+      ...(ask ? { actions: actionsFor(ask, maxActions()) } : {})
     })
+  }
+
+  // MARK: - Answering from a notification
+
+  /** The answer sw.js kept when it opened this tab for one. */
+  private async takeKeptAnswer() {
+    const kept = parsePendingAnswer(await this.shelf.takeAnswer?.().catch(() => null))
+    if (!kept) return
+    // The tab is still switching to the gateway its address names.
+    await this.untilActive(kept.gateway)
+    await this.answer(kept.gateway, kept.chat, kept.response)
+  }
+
+  private async untilActive(gatewayId: string | null, limitMs = 10_000) {
+    const deadline = Date.now() + limitMs
+    while (Date.now() < deadline && !(gatewayId === null ? this.app.active : this.app.active?.id === gatewayId)) await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+
+  /** Answers what was picked on a notification, and says how it went when it didn't go. */
+  async answer(gatewayId: string | null, chat: string | null, raw: unknown) {
+    const response = parseResponse(raw)
+    if (!chat || !response) {
+      this.events.emit('open', { gatewayId, chat })
+      return
+    }
+    const why = notAnswerable(this.app, gatewayId)
+    const model = this.app.active
+    const outcome: NotificationOutcome = why !== null || !model ? { kind: 'failed', reason: why ?? '' } : await answerWhenLoaded(model, chat, response)
+    const words = outcomeWords(outcome, model?.contact(chat)?.name ?? null)
+    if (!words) return
+    await this.shelf.show(words.title, { body: words.body, tag: `answer/${gatewayId ?? ''}/${chat}`, silent: !this.choices.get('sound'), data: { gateway: gatewayId, chat } })
   }
 
   private async withdraw(id: string) {
@@ -280,6 +321,7 @@ export class NotificationCenter extends Observable {
     if (!message || typeof message !== 'object') return
     if (message.type === 'usualbot:open') this.events.emit('open', { gatewayId: message.gateway ?? null, chat: message.chat ?? null })
     else if (message.type === 'usualbot:pushed') void this.lookForNews()
+    else if (message.type === 'usualbot:answer') void this.answer(message.gateway ?? null, message.chat ?? null, message.response)
   }
 
   /** A choice changed: the gateway hears it. Turning a gateway's notifications on or off goes through `PushDevice`, which signs up or leaves. */
