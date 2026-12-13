@@ -43,7 +43,8 @@ if (spawnSync('iconutil', ['-c', 'icns', iconset, '-o', icon], { stdio: 'inherit
 
 const release = join(desktopDir, 'release')
 rmSync(release, { recursive: true, force: true })
-const [appPath] = await packager({
+// @electron/packager answers with the folder it made, which holds the .app.
+const [outDir] = await packager({
   dir: desktopDir,
   out: release,
   name: 'Usual Bot Desktop',
@@ -64,6 +65,11 @@ const [appPath] = await packager({
     NSCameraUsageDescription: 'Usual Bot Desktop uses the camera when you scan something for a Bot.'
   }
 })
+const appPath = join(outDir, 'Usual Bot Desktop.app')
 // Ad hoc: macOS runs it on this Mac and keeps its microphone and Keychain answers for this build.
 if (spawnSync('codesign', ['--force', '--deep', '--sign', '-', appPath], { stdio: 'inherit' }).status !== 0) process.exit(1)
+if (spawnSync('codesign', ['--verify', '--deep', '--strict', '--verbose=2', appPath], { stdio: 'inherit' }).status !== 0) {
+  console.error(`${appPath} isn’t signed as it should be.`)
+  process.exit(1)
+}
 console.log(`Usual Bot Desktop is in ${appPath}`)

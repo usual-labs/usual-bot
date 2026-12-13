@@ -47,6 +47,16 @@ users, and nothing in `App/` or `Packages/` depends on it.
 - **The window:** hidden inset title bar. The traffic lights sit in the sidebar's empty top left;
   `.desktop-app` in `Web/src/styles.css` makes the top rows drag the window. Closing the main window
   hides it, and the Dock icon brings it back; a chat opened in its own window closes for good.
+- **The lights follow the zoom.** The page zooms and the lights don't, so the app moves them onto
+  the top row's centre at each step and tells the page how much of its top left they cover
+  (`src/titleBar.ts`, `onTitleBar`). The sidebar's list then stays wide enough for its buttons to
+  clear them, and the phone's layout starts below them. Their width is measured from screenshots,
+  not read from macOS.
+- **Nothing draws while nobody looks.** `backgroundThrottling` is on, and a window shown never
+  (`paintWhenInitiallyHidden: false`, the smoke test) or hidden reads as hidden to the page.
+  Chromium still runs CSS animations in a hidden Electron window, which a browser tab doesn't, so
+  `html.page-hidden` pauses every animation. Only a working Bot animates at all; `pnpm smoke`
+  measures the hidden app's CPU and fails above 1% of a core.
 - **Navigation:** windows show only the server's origin (`src/policy.ts`). Other `http`, `https`
   and `mailto` links go to the default browser; anything else is refused, `about:blank` included
   (the page opens a blank tab only to be allowed one, and copes without it).
@@ -60,19 +70,21 @@ users, and nothing in `App/` or `Packages/` depends on it.
 - **Keep `Desktop/`'s `hono`, `@hono/node-server` and `ws` at `Web/`'s versions.** The packaged
   server resolves them from `Desktop/`'s dependencies, not `Web/`'s.
 - **Modules the unit tests load never import `electron`** (`policy`, `zoom`, `bounds`, `env`,
-  `commands`, `notificationData`): `node --test` can't load Electron's API.
+  `commands`, `notificationData`, `titleBar`): `node --test` can't load Electron's API.
 - **The ad hoc signature changes with every build**, so the Keychain asks again for the sealed
   sign-ins, and macOS may ask again for the microphone.
 - **In the hidden smoke test, `readyState` can be `complete` before the page's module has run**: wait
   for something React drew.
+- **`@electron/packager` returns the folder it made, not the `.app`** inside it: sign and verify the
+  `.app`.
 
 ## Not verified
 
-The smoke test (`pnpm smoke`) is the only run so far: the app in demo mode with its window hidden
-lists the demo's Bots, opens a chat, reaches its server and sockets with the secret, and its server
-refuses requests, sockets and the page without it. Nothing visible has been seen: the traffic
-lights and drag regions, the menus and their keys (that a key isn't handled twice), notifications
-and their clicks, the Dock badge, zoom and the window's place across launches, the microphone and
-screen pictures with macOS's permissions, light and dark, VoiceOver. Nor `pnpm package` and the
-packaged app, the Keychain seal with a real sign-in, a real gateway at all, or holding ⌘D to
-dictate (macOS may send no key-up while ⌘ is held).
+`pnpm smoke` runs the app in demo mode with its window hidden: it lists the demo's Bots, opens a
+chat, reaches its server and sockets with the secret, its server refuses requests, sockets and the
+page without it, and the hidden app stays under 1% of a core. One packaged demo run by hand showed
+the window, lights, menus, ⌘K, ⇧⌘R, ⌘1, ⌘W, zoom and quit working. Not seen yet: the lights moved
+for each zoom step, a covered or minimised window going quiet (Chromium's occlusion), notifications
+and their clicks, the Dock badge, the microphone and screen pictures with macOS's permissions, light
+mode, dragging, a second window, VoiceOver, the Keychain seal with a real sign-in, a real gateway
+at all, or holding ⌘D to dictate (macOS may send no key-up while ⌘ is held).

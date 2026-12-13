@@ -73,6 +73,17 @@ describe('sidebar width', () => {
     expect(shownWidth(280, 300, 600, 0)).toBe(300)
   })
 
+  it('keeps the header’s buttons clear of Usual Bot Desktop’s traffic lights', () => {
+    // At 100% the lights take 90 px and any list clears them; at 67% they take 135.
+    expect(shownWidth(220, null, 1200, 0, 90)).toBe(238)
+    expect(shownWidth(280, null, 1200, 0, 90)).toBe(280)
+    expect(shownWidth(280, null, 1200, 0, 135)).toBe(283)
+    // Never past the widest list, never on the rail, and not while you drag.
+    expect(shownWidth(280, null, 1200, 0, 400)).toBe(380)
+    expect(shownWidth(100, null, 1200, 0, 135)).toBe(railWidth)
+    expect(shownWidth(280, 250, 1200, 0, 135)).toBe(250)
+  })
+
   it('settles a drag on the rail or a list', () => {
     expect(dragged(280, -500)).toBe(railWidth)
     expect(dragged(280, 500)).toBe(380)

@@ -22,7 +22,8 @@ const bridge: DesktopBridge = {
   notify: (notification) => ipcRenderer.send('desktop:notify', notification),
   shownNotifications: () => ipcRenderer.invoke('desktop:shown-notifications'),
   closeNotification: (tag) => ipcRenderer.send('desktop:close-notification', tag),
-  onNotificationClick: (handler) => listen('desktop:notification-click', handler)
+  onNotificationClick: (handler) => listen('desktop:notification-click', handler),
+  onTitleBar: (handler) => listen('desktop:title-bar', handler)
 }
 
 contextBridge.exposeInMainWorld('usualBotDesktop', bridge)
