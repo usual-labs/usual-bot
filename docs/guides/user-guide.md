@@ -427,8 +427,9 @@ sending also puts the keyboard away; tap the message box to write again.
 - **Tables.** Under a table, **Sort** orders it by a column (pick it again to reverse, or
   **Original Order**), the arrows open it at full size in its own window, and **Copy Table** copies
   it as Markdown or CSV, sorted as shown.
-- **Sources.** When the Bot searched the web or read pages to answer, a row of cards under its reply
-  names each page and its site. Click or tap one to read what the Bot read there and open the page.
+- **Sources.** When the Bot searched the web or read pages to answer, a **Sources** line under its
+  reply says how many pages there were. Click or tap it to show a row of cards naming each page and
+  its site, and again to hide them. Click or tap a card to read what the Bot read there and open the page.
   A chat reloaded from the gateway knows only the pages the Bot read, not their titles or what it
   found in a search. Rooms don't show sources.
 - **Link previews.** Links in a reply get a card with the page's title and icon, which your device
