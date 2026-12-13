@@ -1,17 +1,22 @@
 /**
- * Port of HermesKit/Stores/Demo+AskHermes.swift: the Home main Bot's answer to Ask Hermes's
- * "Connect email", and where it runs commands.
+ * Port of HermesKit/Stores/Demo+AskHermes.swift and Demo.swift's `modelSetup.showDemo`: the demo's
+ * Models and keys (`showModelSetupDemo`), its messaging apps (`messagingApps` answers from
+ * `DemoMessaging` on a demo gateway), and the Home main Bot's answer to Ask Hermes's "Connect email".
  *
- * Query switch: `?demo-sandbox` (the main Bot runs commands in Docker, so Ask Hermes shows the
- * command to run).
+ * Query switches: `?demo-no-model` (Hermes can't reply: Models and keys says why), and
+ * `?demo-sandbox` (the main Bot runs commands in Docker, so Ask Hermes shows the command to run).
  */
+import { demoProviders } from '@/demo/profileUsage'
 import { registerDemo } from '@/demo/registry'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { demoMainBotSends } from '@/model/mainBot'
+import { modelSetup } from '@/model/setup/modelSetup'
+import { showModelSetupDemo } from '@/model/setup/modelSetupDemo'
 
 type Step = [pause: number, type: string, payload: Record<string, unknown>]
 
 registerDemo((model, context) => {
+  showModelSetupDemo(modelSetup(model), demoProviders(context.now), context.flags.has('demo-no-model'))
   // The Home main Bot runs commands on the gateway's computer, or in Docker.
   if (model.contacts.some((contact) => contact.id === 'default')) {
     model.thread('default').terminalBackend = context.flags.has('demo-sandbox') ? 'docker' : 'local'

@@ -3,7 +3,7 @@
  * (`USUALBOT_DEMO=1`) shows it, with two made-up gateways, Work and Home, so the switcher shows.
  * Nothing connects and nothing is saved: the demo's models have no link, and drafts last only as
  * long as the page. Query switches: `?demo-link-down`, `?demo-no-network`, `?demo-plugin-update`,
- * `?demo-sandbox`.
+ * `?demo-no-model`, `?demo-sandbox`.
  */
 import type { AppInfo, GatewaySummary } from '@shared/api'
 import { errorWords } from '@/gateway/errors'
