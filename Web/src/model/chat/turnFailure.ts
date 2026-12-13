@@ -8,6 +8,7 @@
  * of them: then the card shows Hermes's own text with Try Again, as the notice did before.
  */
 import { at, bool, field, int, nonBlank, num, str } from '@/gateway/json'
+import type { ErrorCode } from '@/model/report/errorCode'
 
 export type FailureReason =
   /** The provider's sign-in ended, or it turned down the API key. `keyName`: the setting that holds the key, when Hermes said. */
@@ -240,7 +241,7 @@ export function failureHint(failure: TurnFailure, opensHermes: boolean): string 
 }
 
 /** The card's code, for a report or a search (docs/guides/error-codes.md). A reply you stopped shows no card, so it has none. */
-export function failureErrorCode(failure: TurnFailure): string | null {
+export function failureErrorCode(failure: TurnFailure): ErrorCode | null {
   const reason = failure.reason
   switch (reason.kind) {
     case 'signIn':

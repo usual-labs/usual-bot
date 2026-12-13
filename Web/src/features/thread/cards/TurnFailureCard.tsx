@@ -7,7 +7,7 @@
  * The web has no Model page, so Set Up Model stands as Try Again, and Sign In Again and Update Key
  * open Hermes's own settings on the gateway in a new tab.
  */
-import { Clock, Copy, CreditCard, Cpu, TextQuote, TriangleAlert, UserX, X, type LucideIcon } from 'lucide-react'
+import { Clock, CreditCard, Cpu, TextQuote, TriangleAlert, UserX, X, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -16,6 +16,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Contact } from '@/model/contact'
 import { useModel } from '@/model/observable'
 import { type FailureAction, failureAction, failureErrorCode, failureHint, failureTitle, limitTime, type TurnFailure } from '@/model/chat/turnFailure'
+import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
 import { CardButton, CardSurface } from '@/features/thread/cards/Card'
 import { NoticeLine } from '@/features/thread/FoldedLines'
 
@@ -167,27 +168,5 @@ function SwitchModel({ thread, contact, disabled }: { thread: ChatThread; contac
       </Popover>
       {picking.alerts}
     </>
-  )
-}
-
-/** The card's code, for a report or a search, with Copy. */
-function ErrorCodeLine({ code }: { code: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <p className="flex items-center gap-1.5 text-[12px] text-secondary-ink">
-      <span>
-        Error code <span className="font-mono select-text">{code}</span>
-      </span>
-      <button
-        type="button"
-        // The clipboard needs a secure context; on plain http the code stays selectable instead.
-        onClick={() => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => undefined)}
-        aria-label={copied ? 'Copied' : `Copy ${code}`}
-        className="flex cursor-pointer items-center gap-1 rounded-md px-1 text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      >
-        <Copy className="size-3" aria-hidden="true" />
-        {copied ? 'Copied' : 'Copy'}
-      </button>
-    </p>
   )
 }
