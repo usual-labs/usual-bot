@@ -3,7 +3,8 @@
  * `readSettings`: what `groups.state` says of a room, read into plain values for `RoomThread`.
  */
 import { bool, field, int, rows, str } from '@/gateway/json'
-import { shortCommand } from '@/model/chat/prompts'
+import { waitingAsk } from '@/model/chat/approvalWords'
+import { chatPreferences } from '@/features/settings/chatPreferences'
 import { gatewayDate } from '@/model/chat/replyTime'
 import { parseRoomMember, type RoomMember } from '@/model/rooms/room'
 import { parseRetryAction, parseRoomApproval, type RoomApproval, type RoomRetryAction } from '@/model/rooms/roomApproval'
@@ -89,7 +90,7 @@ export function readRoomSettings(result: unknown): SettingsRead {
   return { settings, routingModes: modes.includes(settings.routing) ? modes : [...modes, settings.routing], maxContinues }
 }
 
-/** What a room waits on you for, in the words its alert says. */
+/** What a room waits on you for, in the words its alert says: an approval's command only in the Advanced view. */
 export function waitingRequests(
   approvals: RoomApproval[],
   retries: string[],
@@ -98,7 +99,7 @@ export function waitingRequests(
   name: (memberId: string) => string
 ): { id: string; text: string }[] {
   return [
-    ...approvals.map((approval) => ({ id: approval.id, text: `${name(approval.memberId)} wants to run “${shortCommand(approval.prompt)}”` })),
+    ...approvals.map((approval) => ({ id: approval.id, text: waitingAsk(approval.prompt, chatPreferences.advancedView, name(approval.memberId)) })),
     ...retries.map((taskId) => {
       const member = retryMember(taskId)
       let text = 'A reply stopped partway. Open the room to try again.'

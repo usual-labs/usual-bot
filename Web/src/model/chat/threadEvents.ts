@@ -12,6 +12,8 @@ import { parseChatModel, parseChatUsage } from '@/model/chat/chatModel'
 import { terminalBackendOf } from '@/model/chat/terminalBackend'
 import { connectionAlertText } from '@/model/chat/connectionRequest'
 import { parseApproval, parseClarify, parseSecret, parseVault, secretAsk, shortCommand, vaultMethods } from '@/model/chat/prompts'
+import { waitingAsk } from '@/model/chat/approvalWords'
+import { chatPreferences } from '@/features/settings/chatPreferences'
 import { adoptTurnStart } from '@/model/chat/replyTime'
 import { type HistoryMessage, isReply, type TranscriptItem } from '@/model/chat/transcriptItem'
 import { failureAlertText } from '@/model/chat/turnFailure'
@@ -208,7 +210,7 @@ export class ThreadEvents {
   /** Alerts about what's newly waiting on you, and takes back what no longer is. */
   announceRequests(this: ChatThread) {
     const waiting = [
-      ...this.approvals.map((item) => ({ id: item.id, text: `Wants to run “${shortCommand(item)}”` })),
+      ...this.approvals.map((item) => ({ id: item.id, text: waitingAsk(item, chatPreferences.advancedView) })),
       ...this.questions.map((item) => ({ id: item.id, text: item.questions[0] ? plainMarkdown(item.questions[0].text) : 'Has a question' })),
       ...this.secrets.map((item) => ({ id: item.id, text: secretAsk(item) })),
       ...this.vaultPrompts.map((item) => ({ id: item.id, text: 'Needs you for a sign-in' })),
