@@ -15,7 +15,9 @@ test.describe('wide page', () => {
   test('lists the Work gateway’s Bots and opens a chat', async ({ page }) => {
     await page.goto('/')
     await expect(row(page, 'Forge')).toBeVisible()
-    for (const name of ['Atlas', 'Scribe', 'Ops', 'Tutor', 'Ledger', 'Launch crew']) await expect(row(page, name)).toBeVisible()
+    for (const name of ['Atlas', 'Scribe', 'Ops', 'Ledger', 'Launch crew']) await expect(row(page, name)).toBeVisible()
+    // Tutor is snoozed, in the folded Snoozed list.
+    await expect(row(page, 'Tutor')).toHaveCount(0)
     // Hidden Bots stay out of the list.
     await expect(row(page, 'Courier')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Product' })).toBeVisible()
@@ -99,8 +101,9 @@ test.describe('wide page', () => {
     await expect(page).toHaveURL(/\/c\/ops$/)
     await page.keyboard.press('Alt+Digit1')
     await expect(page).toHaveURL(/\/c\/atlas$/)
+    // From the first, up goes round to the last: the room, as snoozed Tutor isn't in the order.
     await page.keyboard.press('Alt+ArrowUp')
-    await expect(page).toHaveURL(/\/c\/tutor$/)
+    await expect(page).toHaveURL(/\/r\/launch$/)
     await page.keyboard.press(`${appKey}+s`)
     await expect(sidebar(page)).toHaveCSS('width', '280px')
   })
