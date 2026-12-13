@@ -9,6 +9,8 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router'
 import { toast } from 'sonner'
+import { AskHermesHost } from '@/features/askHermes/AskHermesSheet'
+import { BringOverHost } from '@/features/bringOver/BringOverHost'
 import { ChatArea, NoChat, panelSpecOf } from '@/features/shell/ChatArea'
 import { isAppleKeyboard } from '@/features/shell/keyboard'
 import { useIsPhone, useShellNavigation, useShellRoute } from '@/features/shell/navigation'
@@ -166,6 +168,10 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       <RoomEditorHost />
       {/* You're In, the first Bot, and Bring Over after signing in. */}
       <ShellStartHosts />
+      {/* Setup with no screen of its own, as a message to the main Bot (`askHermes`). */}
+      <AskHermesHost />
+      {/* Bring Over, and "<Names> are here" once an import's Bots arrive. */}
+      <BringOverHost />
       {shellState.dialogs.map((dialog) => (
         <Fragment key={dialog.id}>{dialog.render(() => shellState.closeDialog(dialog.id))}</Fragment>
       ))}

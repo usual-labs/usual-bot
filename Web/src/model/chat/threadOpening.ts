@@ -9,6 +9,7 @@ import type { ReplayCursor } from '@/gateway/hello'
 import { catchUpBotChat, type Opened, openBotChat, type RejoinPoint } from '@/model/chat/botChat'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { parseChatModel } from '@/model/chat/chatModel'
+import { terminalBackendOf } from '@/model/chat/terminalBackend'
 import { news } from '@/model/chat/gatewayTurn'
 import { parseApproval, parseClarify, parseSecret } from '@/model/chat/prompts'
 import { beginReplay, carriedReplyTimes, endReplay } from '@/model/chat/replyTime'
@@ -127,6 +128,7 @@ export class ThreadOpening {
     this.sessionId = opened.sessionId
     if (opened.storedId) this.context.chatOpened(opened.storedId)
     this.model = parseChatModel(opened.info) ?? this.model
+    this.terminalBackend = terminalBackendOf(opened.info) ?? this.terminalBackend
     this.adoptOpenState(opened)
     this.phase = 'ready'
     this.failure = null
@@ -189,6 +191,7 @@ export class ThreadOpening {
     if (opened.storedId) this.context.chatOpened(opened.storedId)
     this.seqEpoch = epoch
     this.model = parseChatModel(opened.info) ?? this.model
+    this.terminalBackend = terminalBackendOf(opened.info) ?? this.terminalBackend
     // Another stored session (a fresh chat) starts with no grants. Not the live ID: each attach gets a new one.
     if (opened.storedId) {
       if (opened.storedId !== this.allowedSession) this.allowedInChat = []

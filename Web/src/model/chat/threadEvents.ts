@@ -9,6 +9,7 @@ import { plainMarkdown } from '@/model/chat/agentAlert'
 import { lastExchange } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { parseChatModel, parseChatUsage } from '@/model/chat/chatModel'
+import { terminalBackendOf } from '@/model/chat/terminalBackend'
 import { connectionAlertText } from '@/model/chat/connectionRequest'
 import { parseApproval, parseClarify, parseSecret, parseVault, secretAsk, shortCommand, vaultMethods } from '@/model/chat/prompts'
 import { adoptTurnStart } from '@/model/chat/replyTime'
@@ -45,6 +46,7 @@ export class ThreadEvents {
         return this.update()
       case 'session.info':
         this.model = parseChatModel(payload) ?? this.model
+        this.terminalBackend = terminalBackendOf(payload) ?? this.terminalBackend
         this.adoptGoalTurns(payload)
         this.showTurnElsewhere(payload)
         adoptTurnStart(this.state, payload)
