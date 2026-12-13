@@ -18,6 +18,7 @@ import { AboutSection } from '@/features/settings/About'
 import { ViewChoice } from '@/features/settings/ViewChoice'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { SettingsActions, SettingsNote, SettingsPicker, SettingsSection, SettingsToggle } from '@/features/settings/parts'
+import { PauseAllSection } from '@/features/pause/Pausing'
 import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { type Appearance, appearance, setAppearance } from '@/theme/appearance'
@@ -33,6 +34,7 @@ export function GeneralSettings() {
       <AppearanceSection />
       <ChatSection showsSendKey={!isPhone} />
       {gateway && <HiddenBotsSettings />}
+      {gateway && <PauseAllSection gateway={gateway} />}
       <BrowserSettings />
       <InstallSection />
       {/* On a phone About is at the end of the Settings list, as on iPhone. */}
