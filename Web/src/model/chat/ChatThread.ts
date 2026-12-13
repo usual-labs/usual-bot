@@ -75,6 +75,8 @@ export class ChatThread extends Observable {
   returnPoint: ReturnPoint | null = null
   /** The live session the gateway routes this chat's events to; `null` while offline or not open yet. */
   sessionId: string | null = null
+  /** The stored conversation the live session holds, as the last attach said; `null` before one did, and after starting over (`freshChat.ts`). */
+  storedSessionId: string | null = null
 
   /** The transcript. Replaced, or changed and followed by `update()`. */
   state = new ThreadState()

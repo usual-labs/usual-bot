@@ -37,6 +37,10 @@ import { useFinderJump, useFinding } from '@/features/thread/chatFinder'
 import { messagePins } from '@/features/thread/messagePins'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
 import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
+import { useShell } from '@/features/shell/ShellContext'
+// The profile's Earlier Chats section, which starts a new chat with this one's Bot.
+import '@/features/profile/EarlierChatsSection'
+import { NewChatLine } from '@/features/thread/NewChat'
 import { cardsIndex, isToolActivity, joins, type Row, shownItem, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
 
 /** Who a message is from and its words, for Reply's quote; `null` for lines that aren't messages. */
@@ -51,6 +55,7 @@ function quoted(item: TranscriptItem, agentName: string): { author: string; text
 export function Conversation({ gateway, contact, thread, openFile }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; openFile: (file: ViewedFile) => void }) {
   const route = useShellRoute()
   const navigation = useShellNavigation()
+  const shell = useShell()
   const preferences = useChatPreferences()
   const composer = useComposerState(gateway.id, contact.id)
   const showsTools = preferences.advancedView
@@ -228,6 +233,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
 
   const header = (
     <>
+      <NewChatLine shell={shell} gateway={gateway} contact={contact} />
       {thread.banner && <NoticeLine text={thread.banner} />}
       {items.length === 0 && !running && (
         <div className="pt-10">

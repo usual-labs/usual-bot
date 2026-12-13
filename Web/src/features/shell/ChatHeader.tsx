@@ -195,7 +195,8 @@ function PhoneMore({ gateway, contact, canCall }: { gateway: GatewayModel; conta
   const shell = useShell()
   const navigation = useShellNavigation()
   const isBot = contact.kind === 'agent'
-  const more = useChatMoreEntries(gateway, contact)
+  const thread = useThread(isBot ? contact.id : null)
+  const more = useChatMoreEntries(shell, gateway, contact, thread)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
