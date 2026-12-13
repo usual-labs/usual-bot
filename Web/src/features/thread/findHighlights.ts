@@ -7,7 +7,7 @@
  * Also keeps the conversation's first lines below the bars over it (`--find-bars`), as the Mac's
  * bars sit in the scroll view's top inset.
  */
-import { type RefObject, useEffect } from 'react'
+import { type RefObject, useEffect, useLayoutEffect } from 'react'
 import type { ChatFinder } from '@/features/thread/chatFinder'
 import { MessageSearch } from '@/model/search/messageSearch'
 
@@ -75,17 +75,29 @@ function rangesIn(row: HTMLElement, search: MessageSearch): Range[] {
 
 /** Tells the conversation under the bars how far down they reach, so its first lines start below them. */
 export function useBarsInset(bars: RefObject<HTMLElement | null>) {
-  useEffect(() => {
+  // Before the page is drawn, so the chat never shows a frame moved.
+  useLayoutEffect(() => {
     const element = bars.current
     const conversation = element?.parentElement
     if (!element || !conversation) return
-    const measure = () => conversation.style.setProperty('--find-bars', `${element.offsetTop + element.offsetHeight}px`)
-    const observer = new ResizeObserver(measure)
+    // The chat's first lines move down by what the bars add; scrolling by as much keeps the line
+    // being read where it was (the log doesn't anchor itself). At the top it stays at the top, where
+    // the inset is for.
+    const log = conversation.querySelector<HTMLElement>('[role="log"]')
+    let inset = 0
+    const set = (next: number) => {
+      const delta = next - inset
+      inset = next
+      if (next > 0) conversation.style.setProperty('--find-bars', `${next}px`)
+      else conversation.style.removeProperty('--find-bars')
+      if (log && delta !== 0 && log.scrollTop > 0) log.scrollTop += delta
+    }
+    const observer = new ResizeObserver(() => set(element.offsetTop + element.offsetHeight))
     observer.observe(element)
-    measure()
+    set(element.offsetTop + element.offsetHeight)
     return () => {
       observer.disconnect()
-      conversation.style.removeProperty('--find-bars')
+      set(0)
     }
   }, [bars])
 }

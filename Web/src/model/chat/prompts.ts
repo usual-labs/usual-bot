@@ -263,3 +263,19 @@ export function vaultTimedOutNotice(prompt: VaultPrompt): string {
       return 'Nobody entered the code in time.'
   }
 }
+
+/**
+ * Which requests a chat waits on you for, as a key that changes when any is answered: the tab's
+ * title and the app badge count each one, so one answered while another waits changes them though
+ * the chat still needs you.
+ */
+export function waitingRequestsKey(thread: {
+  approvals: readonly unknown[]
+  questions: readonly unknown[]
+  secrets: readonly unknown[]
+  vaultPrompts: readonly unknown[]
+  connection: { request: { id: string } } | null
+  computerAsk: { id: string } | null
+}): string {
+  return [thread.approvals.length, thread.questions.length, thread.secrets.length, thread.vaultPrompts.length, thread.connection?.request.id ?? '', thread.computerAsk?.id ?? ''].join(',')
+}

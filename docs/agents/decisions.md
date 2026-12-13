@@ -1161,7 +1161,10 @@ read at Hermes `2bd378ed1b`.
   deletes it either way. `/api/chat/file-upload` would pick the path itself, but it caps at 16 MB
   and exists only on the Webapp surface. Each action is shown only after its route answers a probe
   Hermes refuses with a 400 before doing anything (the reserved name `sudo`, an empty archive path);
-  404 or 405 hides it. Asked from the profile and New Bot, again after ten minutes.
+  404 or 405 hides it. Hermes has no route that only reads this, and a GET of either path gets the
+  Webapp's page. The Mac asks from the profile and New Bot, again after ten minutes; the web asks
+  once per gateway while it runs, when the + menu, a profile or New Bot opens, and again only after
+  an ask that failed or took over 8 s.
 - **Restore always names the new Bot,** from the file name ("Scout backup …" → Scout, then "Scout 2"
   when taken), so it never lands on an existing Bot: the app refuses a taken name, and Hermes's import
   refuses one too. The title is set as Create sets it. No separate confirmation: the page's one line

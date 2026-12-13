@@ -55,7 +55,7 @@ describe('restoring a Bot', () => {
   it('makes a new Bot from the file, names it and lists it at once', async () => {
     const { model, link, http, uploads } = await online()
     const bot = await restoreBot(model, new Blob([new Uint8Array([0x1f, 0x8b])]), ' Scout 2 ')
-    expect(bot).toEqual({ id: 'scout-2', canReply: true, pictureFailed: false })
+    expect(bot).toEqual({ id: 'scout-2', canReply: true, pictureFailed: false, nameFailed: false })
     expect(uploads).toEqual(['/api/gateways/gw/http/api/files/upload-stream'])
     expect(http.calls).toContain('POST /api/profiles/import')
     expect(http.calls.at(-1)).toBe('DELETE /api/files')

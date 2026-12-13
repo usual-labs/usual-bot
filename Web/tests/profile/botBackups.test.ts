@@ -72,22 +72,34 @@ describe('what the gateway can do', () => {
     })
     expect(await backupSupport(down.gateway)).toBe(null)
     const backups = new BotBackups(() => down.gateway, false)
-    await backups.check(0)
-    await backups.check(1)
+    await backups.check()
+    await backups.check()
     // Two probes each time: once above, then twice here, as nothing stood.
     expect(down.calls).toHaveLength(6)
     expect(backups.support).toEqual({ canBackUp: false, canRestore: false })
   })
 
-  it('keeps an answer for ten minutes', async () => {
+  it('keeps an answer while the app runs, and asks once at a time', async () => {
     const current = gatewayWith(() => refuse(400, 'reserved'))
     const backups = new BotBackups(() => current.gateway, false)
-    await backups.check(0)
-    await backups.check(60_000)
+    await Promise.all([backups.check(), backups.check()])
+    expect(current.calls).toHaveLength(2)
+    await backups.check()
     expect(current.calls).toHaveLength(2)
     expect(backups.support).toEqual({ canBackUp: true, canRestore: true })
-    await backups.check(11 * 60_000)
-    expect(current.calls).toHaveLength(4)
+  })
+
+  it('counts a gateway that doesn’t answer in time as not asked', async () => {
+    let answered = 0
+    let asked = 0
+    const slow: BackupGateway = { http: (() => (asked++, new Promise(() => undefined))) as GatewayHTTP, fetch: () => new Promise(() => undefined) }
+    const backups = new BotBackups(() => slow, false, 10)
+    backups.subscribe(() => answered++)
+    await backups.check()
+    expect(answered).toBe(0)
+    expect(backups.support).toEqual({ canBackUp: false, canRestore: false })
+    await backups.check()
+    expect(asked).toBe(4)
   })
 
   it('changes nothing when it asks', async () => {

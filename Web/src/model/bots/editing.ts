@@ -22,6 +22,8 @@ export interface NewBot {
   canReply: boolean
   /** The Bot was made, but its picture didn't save. */
   pictureFailed: boolean
+  /** The Bot was made, but its name didn't save: the gateway shows its profile's name. */
+  nameFailed: boolean
 }
 
 function link(model: GatewayModel): Link {
@@ -46,6 +48,7 @@ export async function createBot(model: GatewayModel, name: BotName, about: strin
   let contact = makeContact({ id: name.profile, name: name.title, preview: description ?? undefined, details: { profile: name.profile, description: description ?? undefined } })
   let canReply = true
   let pictureFailed = false
+  let nameFailed = false
   if (!model.isDemo) {
     const rpc = link(model)
     const profile = await BotProfiles.create(rpc, name, description)
@@ -54,8 +57,10 @@ export async function createBot(model: GatewayModel, name: BotName, about: strin
     // the profile's, and the picture can be set again. Asking whether it can reply takes Hermes up
     // to 4 s (`setup.runtime_check`), so it runs beside the name and picture, which go in one write:
     // each write first lists every profile. The Mac does these one after another.
-    const [saved, replies] = await Promise.all([saveLook(rpc, profile, name.title, picture), BotProfiles.canReply(rpc, profile)])
-    pictureFailed = picture !== null && !saved
+    const [look, replies] = await Promise.all([saveLook(rpc, profile, name.title, picture), BotProfiles.canReply(rpc, profile)])
+    // A stored picture shows only once the same write says it's a photo.
+    pictureFailed = picture !== null && !(look.stored && look.named)
+    nameFailed = !look.named
     canReply = replies ?? true
     // In the background: Hermes clones the plugin for it, which can take a while.
     void installPluginInto(model, profile, rpc)
@@ -65,20 +70,20 @@ export async function createBot(model: GatewayModel, name: BotName, about: strin
     model.pictures.show(picture, contact.id)
   }
   listNewBot(model, contact)
-  return { id: contact.id, canReply, pictureFailed }
+  return { id: contact.id, canReply, pictureFailed, nameFailed }
 }
 
-/** Names a new Bot and stores its picture, if any; `false` when the picture didn't save. */
-async function saveLook(rpc: Link, profile: string, title: string, picture: string | null): Promise<boolean> {
+/** Stores a new Bot's picture, if any, then names it and says the picture is a photo, in one write. */
+async function saveLook(rpc: Link, profile: string, title: string, picture: string | null): Promise<{ stored: boolean; named: boolean }> {
   const stored = picture === null ? false : await BotProfiles.storePicture(rpc, profile, picture).then(
     () => true,
     () => false
   )
-  const written = await BotMetaWrite.setNewBot(rpc, profile, title, stored).then(
+  const named = await BotMetaWrite.setNewBot(rpc, profile, title, stored).then(
     () => true,
     () => false
   )
-  return stored && written
+  return { stored, named }
 }
 
 /** Shows a Bot just made here at once, before the gateway's next roster says so. */

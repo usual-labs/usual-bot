@@ -40,29 +40,31 @@ export function SuggestionMenu({
   useScrollCue(list)
   const label = items[0]?.kind === 'mention' ? 'Room members' : 'Skills and commands'
   return (
-    <div
-      ref={list}
-      id={id}
-      role="listbox"
-      aria-label={label}
-      className="thin-scroll scroll-cue-y overflow-y-auto rounded-[14px] border border-border bg-floating p-1 shadow-float"
-      style={{ maxHeight: visibleRows * rowHeight + 8 }}
-      // Clicking a row mustn't take focus from the box.
-      onMouseDown={(event) => event.preventDefault()}
-    >
-      {items.map((item, index) => (
-        <div
-          key={suggestionId(item)}
-          id={suggestionOptionId(id, index)}
-          role="option"
-          aria-selected={index === highlighted}
-          className={cn('flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5', index === highlighted && 'bg-ink/8')}
-          onMouseMove={() => index !== highlighted && highlight(index)}
-          onClick={() => pick(item)}
-        >
-          {item.kind === 'command' ? <CommandRow item={item} /> : <MentionRow item={item} />}
-        </div>
-      ))}
+    <div className="scroll-cue-y overflow-hidden rounded-[14px] border border-border bg-floating shadow-float [--cue-bg:var(--floating)]">
+      <div
+        ref={list}
+        id={id}
+        role="listbox"
+        aria-label={label}
+        className="thin-scroll overflow-y-auto p-1"
+        style={{ maxHeight: visibleRows * rowHeight + 8 }}
+        // Clicking a row mustn't take focus from the box.
+        onMouseDown={(event) => event.preventDefault()}
+      >
+        {items.map((item, index) => (
+          <div
+            key={suggestionId(item)}
+            id={suggestionOptionId(id, index)}
+            role="option"
+            aria-selected={index === highlighted}
+            className={cn('flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5', index === highlighted && 'bg-ink/8')}
+            onMouseMove={() => index !== highlighted && highlight(index)}
+            onClick={() => pick(item)}
+          >
+            {item.kind === 'command' ? <CommandRow item={item} /> : <MentionRow item={item} />}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

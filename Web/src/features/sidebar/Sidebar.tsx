@@ -27,6 +27,7 @@ import { dragged, settledWidth } from '@/features/sidebar/sidebarWidth'
 import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { botBackups } from '@/model/bots/backups'
 import { cn } from '@/lib/utils'
 
 export interface SidebarWidthControl {
@@ -131,7 +132,9 @@ export function NewButton({ gateway, look = 'plain', size = 32 }: { gateway: Gat
   const shell = useShell()
   const bots = gateway.contacts.filter((contact) => contact.kind === 'agent').length + gateway.hiddenBots.length
   return (
-    <DropdownMenu>
+    // Asks now whether the gateway can restore Bots, so New Bot opens with "Restore from a Backup…"
+    // in place rather than moving down when the answer comes.
+    <DropdownMenu onOpenChange={(open) => open && gateway.linkState.kind === 'online' && void botBackups(gateway).check()}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>

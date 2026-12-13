@@ -75,7 +75,7 @@ export async function restoreBot(model: GatewayModel, archive: Blob, typed: stri
     void installPluginInto(model, profile, rpc)
   }
   listNewBot(model, contact)
-  return { id: contact.id, canReply, pictureFailed: false }
+  return { id: contact.id, canReply, pictureFailed: false, nameFailed: false }
 }
 
 /** Hands a file to the browser to save, under `filename`. */

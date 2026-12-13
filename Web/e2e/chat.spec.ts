@@ -123,6 +123,7 @@ test('opens a room’s picture in the picture viewer and its file beside the roo
   await page.keyboard.press('Escape')
   await expect(viewer).toBeHidden()
 
+  await expect(room.getByRole('button', { name: 'File launch-checklist.md' })).toHaveAccessibleDescription('Open launch-checklist.md')
   await room.getByRole('button', { name: 'File launch-checklist.md' }).click()
   const file = page.getByRole('region', { name: 'launch-checklist.md' })
   await expect(file.getByText('Migration on staging')).toBeVisible()
@@ -166,4 +167,46 @@ test.describe('phone', () => {
     await more.click()
     await expect(main.getByRole('button', { name: 'Show fewer' })).toBeVisible()
   })
+})
+
+test('keeps the line being read in place while Find’s bar opens and closes', async ({ page }) => {
+  await page.goto('/g/demo-work/c/ops')
+  const log = chat(page, 'Ops').getByRole('log')
+  // The long chat before the last messages loads after them.
+  await expect.poll(() => log.evaluate((box) => box.scrollHeight > box.clientHeight * 2)).toBe(true)
+  // Scrolled up as a reader does, so the chat no longer keeps to its end; again if the long chat
+  // arrived meanwhile and took it back down.
+  await log.hover()
+  await expect(async () => {
+    await page.mouse.wheel(0, -1500)
+    expect(await log.evaluate((box) => box.scrollHeight - box.clientHeight - box.scrollTop)).toBeGreaterThan(1000)
+  }).toPass()
+  // A wheel's scroll goes on after the event: measure once it has stopped.
+  let last = -1
+  await expect
+    .poll(async () => {
+      const top = await log.evaluate((box) => box.scrollTop)
+      const still = top === last
+      last = top
+      return still
+    }, { intervals: [200] })
+    .toBe(true)
+  // A row partway down, measured again by its ID.
+  const id = await log.evaluate((box) => {
+    const top = box.getBoundingClientRect().top
+    return [...box.querySelectorAll<HTMLElement>('[data-row-id]')].find((each) => each.getBoundingClientRect().top > top + 200)?.dataset.rowId
+  })
+  expect(id).toBeTruthy()
+  const row = log.locator(`[data-row-id="${id}"]`)
+  const rowTop = async () => Math.round((await row.boundingBox())?.y ?? -1)
+  const before = await rowTop()
+
+  await page.keyboard.press(`${mod}+Alt+f`)
+  const field = page.getByRole('textbox', { name: 'Find in this chat' })
+  await expect(field).toBeVisible()
+  expect(await rowTop()).toBe(before)
+
+  await page.keyboard.press('Escape')
+  await expect(field).toBeHidden()
+  expect(await rowTop()).toBe(before)
 })

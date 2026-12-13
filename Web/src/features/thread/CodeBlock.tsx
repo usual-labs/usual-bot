@@ -102,21 +102,23 @@ export function CodeBlock({ code, language, alternative }: { code: string; langu
       {showsTree && tree ? (
         <JSONTreeView root={tree} />
       ) : (
-      <pre ref={scroller} tabIndex={0} aria-label={language ? `${language} code` : 'Code'} className="thin-scroll scroll-cue-x overflow-x-auto px-3 pb-3 font-mono text-[12.5px] leading-[1.55] text-code-ink outline-none select-text focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <code>
-          {lines
-            ? lines.map((line, index) => (
-                <span key={index} className={cn('block', line.length === 0 && 'min-h-[1.55em]')}>
-                  {line.map((token, at) => (
-                    <span key={at} style={{ color: token.color, fontStyle: (token.fontStyle ?? 0) & 1 ? 'italic' : undefined, fontWeight: (token.fontStyle ?? 0) & 2 ? 600 : undefined }}>
-                      {token.content}
-                    </span>
-                  ))}
-                </span>
-              ))
-            : code}
-        </code>
-      </pre>
+      <div className="scroll-cue-x [--cue-bg:var(--code-fill)]">
+        <pre ref={scroller} tabIndex={0} aria-label={language ? `${language} code` : 'Code'} className="thin-scroll overflow-x-auto px-3 pb-3 font-mono text-[12.5px] leading-[1.55] text-code-ink outline-none select-text focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+          <code>
+            {lines
+              ? lines.map((line, index) => (
+                  <span key={index} className={cn('block', line.length === 0 && 'min-h-[1.55em]')}>
+                    {line.map((token, at) => (
+                      <span key={at} style={{ color: token.color, fontStyle: (token.fontStyle ?? 0) & 1 ? 'italic' : undefined, fontWeight: (token.fontStyle ?? 0) & 2 ? 600 : undefined }}>
+                        {token.content}
+                      </span>
+                    ))}
+                  </span>
+                ))
+              : code}
+          </code>
+        </pre>
+      </div>
       )}
     </figure>
   )

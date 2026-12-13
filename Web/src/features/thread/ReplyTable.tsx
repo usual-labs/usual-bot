@@ -29,7 +29,7 @@ function TableView({ children, fullSize = false }: { children: ReactNode; fullSi
   return fullSize ? (
     <table>{children}</table>
   ) : (
-    <ScrollCueBox axis="x" className="thin-scroll max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
+    <ScrollCueBox axis="x" cueColor="var(--bubble)" className="thin-scroll max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
       <table>{children}</table>
     </ScrollCueBox>
   )

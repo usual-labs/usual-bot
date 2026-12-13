@@ -30,7 +30,8 @@ export function storedText(text: string): string {
       // Not a whole string: left out.
     }
   }
-  return words.join('\n\n')
+  // Nothing whole to show: the row as it came, as Hermes's `decode_content` returns a row it can't read.
+  return words.length > 0 ? words.join('\n\n') : text
 }
 
 function isTextPart(part: unknown): part is { type: 'text'; text: string } {

@@ -159,7 +159,8 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
           className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-secondary-ink"
         />
       </div>
-      <CommandList ref={list} className="scroll-cue-y max-h-[400px] p-2">
+      <div className="scroll-cue-y [--cue-bg:var(--floating)]">
+      <CommandList ref={list} className="max-h-[400px] p-2">
         {chats.length > 0 && (
           <CommandGroup heading={term ? 'Chats' : undefined} className="p-0">
             {chats.map((contact) => (
@@ -187,6 +188,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
         {/* It also says when nothing matches at all, as only it knows whether messages do. */}
         <SearchResults gatewayId={gateway.id} query={query} variant="palette" onOpen={close} nothingElse={!chats.length && !shownActions.length} />
       </CommandList>
+      </div>
     </Command>
   )
 }

@@ -63,22 +63,58 @@
   }
 }
 
-/* A scrolling box with more past an edge fades there (scrollCue.ts). */
-.scroll-cue-y[data-more-before] {
-  mask-image: linear-gradient(to bottom, transparent, #000 24px);
+/* A scrolling box's frame fades its edge where more is past it (scrollCue.ts), over the box rather
+   than masking it, so the box's focus ring shows whole. Tall enough to fade part of a row. */
+.scroll-cue-x,
+.scroll-cue-y {
+  position: relative;
 }
-.scroll-cue-y[data-more-after] {
-  mask-image: linear-gradient(to top, transparent, #000 24px);
+.scroll-cue-x::before,
+.scroll-cue-x::after,
+.scroll-cue-y::before,
+.scroll-cue-y::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  visibility: hidden;
 }
-.scroll-cue-y[data-more-before][data-more-after] {
-  mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+.scroll-cue-y::before,
+.scroll-cue-y::after {
+  inset-inline: 0;
+  height: 40px;
 }
-.scroll-cue-x[data-more-before] {
-  mask-image: linear-gradient(to right, transparent, #000 24px);
+.scroll-cue-y::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--cue-bg, var(--pane)), transparent);
 }
-.scroll-cue-x[data-more-after] {
-  mask-image: linear-gradient(to left, transparent, #000 24px);
+.scroll-cue-y::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--cue-bg, var(--pane)), transparent);
 }
-.scroll-cue-x[data-more-before][data-more-after] {
-  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+.scroll-cue-x::before,
+.scroll-cue-x::after {
+  inset-block: 0;
+  width: 32px;
+}
+.scroll-cue-x::before {
+  left: 0;
+  background: linear-gradient(to right, var(--cue-bg, var(--pane)), transparent);
+}
+.scroll-cue-x::after {
+  right: 0;
+  background: linear-gradient(to left, var(--cue-bg, var(--pane)), transparent);
+}
+.scroll-cue-x[data-more-before]::before,
+.scroll-cue-x[data-more-after]::after,
+.scroll-cue-y[data-more-before]::before,
+.scroll-cue-y[data-more-after]::after {
+  visibility: visible;
+}
+/* A focused box's ring is inside it (the code block's frame clips past it): the fade stays inside that. */
+.scroll-cue-x:has(> :focus-visible)::before,
+.scroll-cue-x:has(> :focus-visible)::after,
+.scroll-cue-y:has(> :focus-visible)::before,
+.scroll-cue-y:has(> :focus-visible)::after {
+  margin: 3px;
 }

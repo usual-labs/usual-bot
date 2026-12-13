@@ -73,6 +73,9 @@ export interface BackupGateway {
  * Asks each route something it refuses with a 400 before doing anything: a reserved Bot name, an
  * empty path. A gateway without the route answers 404, or 405 from the Webapp's page fallback.
  * `null` when the gateway couldn't be asked.
+ *
+ * Only these POSTs can tell: Hermes has no route that reads whether it can back up or restore, and
+ * a GET of either path gets the Webapp's page, from any version. So it's asked rarely (`BotBackups`).
  */
 export async function backupSupport(gateway: BackupGateway): Promise<BotBackupSupport | null> {
   const answers = async (path: string, body: Record<string, string>) => {
@@ -155,21 +158,22 @@ export async function importBackup(gateway: BackupGateway, archive: Blob, profil
 /** Why `typed` can't name a restored Bot, as New Bot says it; `null` when it can. */
 export const restoreNameProblem = (typed: string, taken: Set<string>) => botNameProblem(botName(typed), taken)
 
-/** How long an answer stands before the next open asks again. */
-const recheckMs = 10 * 60 * 1000
+/** How long the gateway has to answer before it counts as not asked, and the next open asks again. */
+const answerWithinMs = 8000
 
 /**
  * Whether the gateway in use can back up and restore Bots, asked of the gateway itself, never read
- * from its version. Asked when a profile or New Bot opens, and again after a while, as Hermes can be
- * updated under the app.
+ * from its version. Asked once per gateway while the app runs, when something about to offer Back Up
+ * or Restore opens (the + menu, a profile, New Bot), and again only if that ask failed.
  */
 export class BotBackups extends Observable {
   private found: BotBackupSupport | null = null
-  private askedAt: number | null = null
+  private asking: Promise<void> | null = null
 
   constructor(
     private readonly gateway: () => BackupGateway | null,
-    readonly isDemo: boolean
+    readonly isDemo: boolean,
+    private readonly answerWithin = answerWithinMs
   ) {
     super()
   }
@@ -180,17 +184,19 @@ export class BotBackups extends Observable {
     return this.found ?? { canBackUp: false, canRestore: false }
   }
 
-  async check(now = Date.now()) {
+  check(): Promise<void> {
     const gateway = this.gateway()
-    if (this.isDemo || !gateway) return
-    if (this.askedAt !== null && now - this.askedAt < recheckMs) return
-    this.askedAt = now
-    const support = await backupSupport(gateway)
+    if (this.isDemo || !gateway || this.found) return Promise.resolve()
+    this.asking ??= this.ask(gateway).finally(() => (this.asking = null))
+    return this.asking
+  }
+
+  private async ask(gateway: BackupGateway) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), this.answerWithin)))
+    const support = await Promise.race([backupSupport(gateway), late]).finally(() => clearTimeout(timer))
     // Not asked after all: the next open tries again.
-    if (!support) {
-      this.askedAt = null
-      return
-    }
+    if (!support) return
     this.found = support
     this.changed()
   }

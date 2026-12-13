@@ -24,7 +24,8 @@ import { RestoreBotForm, RestoreEntry } from '@/features/profile/RestoreBot'
 export function newBotNote(bot: NewBot, name: string): string | null {
   const notes: string[] = []
   if (!bot.canReply) notes.push(`${name} is ready, but it can’t reply yet: Hermes found no model it can use. Choose one for it in the Hermes app.`)
-  if (bot.pictureFailed) notes.push(`${name} is ready, but its picture didn’t save. Try again from its profile.`)
+  if (bot.nameFailed) notes.push(`${name} is ready, but its name${bot.pictureFailed ? ' and picture' : ''} didn’t save. Set ${bot.pictureFailed ? 'them' : 'it'} again from its profile.`)
+  else if (bot.pictureFailed) notes.push(`${name} is ready, but its picture didn’t save. Try again from its profile.`)
   return notes.length ? notes.join('\n\n') : null
 }
 

@@ -25,7 +25,7 @@ import { type CachedThread, cachedItemLimit } from '@/model/chat/cachedThread'
 import type { ChatModel, ChatModelProvider, ChatUsage, PromptCache } from '@/model/chat/chatModel'
 import type { ConnectionCard } from '@/model/chat/connectionRequest'
 import type { Goal } from '@/model/chat/goal'
-import type { ApprovalPrompt, ClarifyPrompt, SecretPrompt, VaultPrompt } from '@/model/chat/prompts'
+import { type ApprovalPrompt, type ClarifyPrompt, type SecretPrompt, type VaultPrompt, waitingRequestsKey } from '@/model/chat/prompts'
 import { type BackgroundTask, cachedQueued, type QueuedMessage, type SideQuestion } from '@/model/chat/queuedMessage'
 import { findReturnPoint, type NewLine, NewLineKeeper, type ReadableItem, type ReturnPoint, returnPointFor } from '@/model/chat/readState'
 import { emptySummary, sameSummary, type SidebarSummary } from '@/model/chat/sidebarSummary'
@@ -426,10 +426,7 @@ export class ChatThread extends Observable {
     }
     const summary = summarizeState(this.state, this.turnIsForABot)
     if (!sameSummary(summary, this.sidebar)) this.sidebar = summary
-    // With how many requests wait: the tab's title and the app badge count each one, so one answered
-    // while another waits changes them though the chat still needs you.
-    const requests = [this.approvals.length, this.questions.length, this.secrets.length, this.vaultPrompts.length, this.connection?.request.id ?? '', this.computerAsk?.id ?? ''].join(',')
-    const told = `${this.activity}|${this.unreadCount}|${this.markedUnreadAt}|${requests}|${JSON.stringify(this.sidebar)}`
+    const told = `${this.activity}|${this.unreadCount}|${this.markedUnreadAt}|${waitingRequestsKey(this)}|${JSON.stringify(this.sidebar)}`
     if (told !== this.told) {
       this.told = told
       this.context.sidebarChanged()

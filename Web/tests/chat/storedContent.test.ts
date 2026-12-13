@@ -26,6 +26,11 @@ describe('a message stored with parts', () => {
     expect(parseHistoryMessage({ role: 'user', text: cut })!.text).toBe(`sure. here you have more data as well\n\n${image}`)
   })
 
+  it('shows the row as it came when not even its first words are whole', () => {
+    const cut = `\u0000json:${JSON.stringify(parts).slice(0, 30)}`
+    expect(parseHistoryMessage({ role: 'user', text: cut })!.text).toBe(cut)
+  })
+
   it('leaves other messages as they are', () => {
     expect(parseHistoryMessage({ role: 'user', text: 'json: not a stored row' })!.text).toBe('json: not a stored row')
   })

@@ -90,6 +90,18 @@ test.describe('wide page', () => {
     await expect(page.locator('html')).not.toHaveClass(/dark/)
   })
 
+  test('tells a screen reader what a button’s tip says and the key it names', async ({ page }) => {
+    const appKey = mod === 'Meta' ? 'Control+Meta' : 'Control+Alt'
+    await page.goto('/g/demo-work/c/forge')
+    const search = sidebar(page).getByRole('button', { name: 'Search', exact: true })
+    await expect(search).toHaveAttribute('aria-keyshortcuts', `${mod === 'Meta' ? 'Meta' : 'Control'}+K`)
+    await expect(search).toHaveAccessibleDescription(/^Search \(.+K\)$/)
+    const collapse = sidebar(page).getByRole('button', { name: 'Collapse Sidebar' })
+    await expect(collapse).toHaveAttribute('aria-keyshortcuts', `${appKey}+S`)
+    // A tip that only says the label again isn't said twice.
+    await expect(sidebar(page).getByRole('button', { name: 'New Bot or Room' })).not.toHaveAttribute('aria-description')
+  })
+
   test('collapses the sidebar to the rail, and goes from chat to chat by key', async ({ page }) => {
     const appKey = mod === 'Meta' ? 'Control+Meta' : 'Control+Alt'
     await page.goto('/g/demo-work/c/forge')

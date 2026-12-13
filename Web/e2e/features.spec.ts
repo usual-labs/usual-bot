@@ -116,6 +116,23 @@ test.describe('wide page', () => {
     await expect(palette.getByText('No chats, messages or actions match “zzqx”')).toBeVisible()
   })
 
+  test('fades the ⌘K list’s edge while it holds more rows', async ({ page }) => {
+    await page.goto('/g/demo-work/c/tutor')
+    await expect(sidebar(page).getByRole('button', { name: /^Forge\b/ })).toBeVisible()
+    await page.keyboard.press(`${mod}+k`)
+    await page.keyboard.type('s')
+    const list = page.getByRole('dialog', { name: 'Search' }).getByRole('listbox')
+    const frame = list.locator('xpath=..')
+    await expect(list.getByRole('option').first()).toBeVisible()
+    expect(await list.evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true)
+    await expect(frame).toHaveAttribute('data-more-after')
+    await expect(frame).not.toHaveAttribute('data-more-before')
+
+    await list.evaluate((box) => (box.scrollTop = box.scrollHeight))
+    await expect(frame).toHaveAttribute('data-more-before')
+    await expect(frame).not.toHaveAttribute('data-more-after')
+  })
+
   test('switches the appearance in Settings', async ({ page }) => {
     await page.goto('/g/demo-work/c/forge')
     await expect(page.getByRole('heading', { level: 1, name: 'Forge' })).toBeVisible()
