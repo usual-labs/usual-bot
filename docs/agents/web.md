@@ -119,6 +119,16 @@ way:
   dropping the trace's events first, else the report is copied.
 - **Back Up** downloads the archive (no save panel), and **Restore** uploads through
   `/api/files/upload-stream`, up to 100 MB, deleting the upload even when Hermes refuses it.
+- **Link previews** are fetched by our server, since the page can't read other sites, so the sites
+  see the server's address. It fetches public pages only (`server/linkPreview.ts`): our server may
+  sit inside a tailnet or a home network. Settings › General turns previews off per browser.
+- **Voice notes** are what the browser records (Opus in `.weba` or `.ogg`), not `.m4a`.
+- **Scan** is a camera photo on a phone, with no page detection or cropping. **A picture of the
+  screen** goes through `getDisplayMedia`, so the browser asks each time; not on phones.
+- **Push to talk** hears the key only while the page has the keyboard: Right ⌥, ⌘ or ⌃ on a Mac,
+  Right Alt or Ctrl elsewhere, never Fn, which a page can't see.
+- **Clickable dates** download an `.ics` file, and addresses open Apple Maps on the web.
+- **The picture viewer zooms** with +, − and 0 alone: ⌘+ is the browser's own zoom.
 
 ## Traps
 
@@ -142,14 +152,29 @@ way:
 
 - **`SheetForm` wraps a `<form>`**: a sheet opened inside one can't hold another.
 
+- **streamdown keeps a message's processor by its plugins' function names and their options as
+  JSON.** A plugin that closes over one message's data (its links, its sources) gets another
+  message's: pass the data as `[plugin, options]`.
+
+- **The transcript is virtualized**: a message off screen isn't in the page, so a browser test
+  scrolls to it before looking for it.
+
+- **The + menu puts focus back on + when it closes**, after the item's own action. An item that
+  moves focus somewhere else, even later (a sheet, the box), has to stop that.
+
+- **Every bar above the message box gives `shows`.** A phone folds the bars into a strip led by the
+  first one that shows; a bar that draws nothing still leads it without `shows`. Work that must run
+  while its bar is hidden goes in `watch`.
+
 ## Not on the web
 
 The ⌥Space panel, the menu bar item, Built-in Tailscale, launch at login, and the connect screen's
 This Mac card and tailnet picker (our server dials, not the browser) have no web form, nor sharing
 from other apps where the browser has no Web Share Target. Dictation is the gateway's only (no
-on-device speech); Read Aloud uses the browser's voices. Shortcuts the browser keeps for itself (⌘N,
-⌘W, ⌘T, ⌘L, ⌘F, ⇧⌘R…) get other keys; the shortcut sheet lists the web's. `usualbot://` links can't
-open the page.
+on-device speech); Read Aloud uses the browser's voices. Push to talk can't listen from another tab
+or app, the iPhone's document scanner has no web form, and a picture of a window can't be taken
+without the browser asking. Shortcuts the browser keeps for itself (⌘N, ⌘W, ⌘T, ⌘L, ⌘F, ⇧⌘R…) get
+other keys; the shortcut sheet lists the web's. `usualbot://` links can't open the page.
 
 Left out for now: a chat's outline rail and Go To…, following a quote in a room reply, messaging
 pairing requests in Waiting on you, the Inbox's notification, a room's "working since" and failure
@@ -190,4 +215,7 @@ and Notifications sections.
   1 MB through the relay), the checkup's actions, Hermes Cloud passes, scanning a setup code, the
   Grok Bot export prompt against Hermes's importer, answering from a real notification, the phone's
   swipes on a touch screen, and Sign In Again's links into Hermes's settings. Screen readers only
-  through the browser tests' roles and names.
+  through the browser tests' roles and names. Its replies and message box ran in headless Chromium
+  only, with its stand-in microphone and screen: not Safari or Firefox (copying a picture in Safari),
+  a real phone, AltGr as Push to talk on Windows, or link previews and pull request chips against
+  live pages.

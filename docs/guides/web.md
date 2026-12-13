@@ -33,6 +33,11 @@ on the web, such as ⌥⌘F for Find in Chat (⌘F stays the browser's); press ?
 Windows and Linux) to see them. Report a Problem can't add a screenshot, and forgets what it
 recorded when you reload the page.
 
+Push to talk works only while Usual Bot's page is in front, with Right ⌥, ⌘ or ⌃ (Right Alt or Ctrl
+on Windows and Linux); set it in Settings › General. Adding a picture of your screen asks the
+browser each time. Scan, on a phone, takes a photo without finding the page's edges. A voice note
+recorded on the web shows in the Mac and iPhone apps as an audio file, with its transcript.
+
 ## What you need
 
 - **A computer that runs Docker** and stays on: a home server, a NAS, a small VPS, or the Mac or
@@ -158,6 +163,10 @@ sidebar sections and pinned chats shared by your browsers. It's readable only by
 user, but not encrypted: treat the volume like a password store. Removing a gateway in the page
 deletes its sign-in. Passwords you add to a Bot's Vault pass through the server on their way to the
 gateway; it doesn't keep them.
+
+Link previews in replies are fetched by the server, so the sites see the server's address, not
+yours. It fetches only pages on the public internet. Turn them off in Settings › General › Show
+link previews.
 
 Each browser keeps its own appearance, drafts, notification choices, pinned messages, snoozed chats
 and an offline copy of your chats, so you can read them while the gateway is away. Signing out of a

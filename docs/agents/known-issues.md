@@ -354,6 +354,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   lets only the latest write or end; after Stop the final words go only into a box still as
   dictation left it, and after Send or ✕ not at all (`DictationRecordingTests`).
 
+- **A voice note from the web shows on the Mac and iPhone as a plain audio file.** The apps
+  recognize a voice note by `Voice note*.m4a`, and a browser records Opus in `.weba` or `.ogg`. It
+  still plays, and the transcript line is in the message.
+
 ## Failed turns
 
 - **Continue When the Limit Resets waits in the app.** Quit it, or let iOS end it, and the retry
