@@ -7,6 +7,7 @@ import { ChevronRight, Clock, GitBranch, MessageSquare, MessagesSquare } from 'l
 import { memo, type ReactNode, useContext, useMemo, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { messageParts } from '@/features/composer/quotes'
+import { memberColorClass, memberColorStyle, type MemberColor } from '@/features/rooms/memberColor'
 import { fileKind } from '@/features/files/fileKind'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { refName, splitAttachments, type AttachmentRef } from '@/model/chat/attachment'
@@ -30,6 +31,8 @@ export interface MemberAuthor {
   contact: Contact | null
   /** The member's handle: a quote of its words mentions it, so the reply goes to that member. */
   handle?: string | null
+  /** Its avatar's colour, which its name shows in. */
+  color?: MemberColor | null
 }
 
 export interface ItemViewProps {
@@ -85,7 +88,9 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
           <div className="flex min-w-0 items-start gap-2.5">
             {author?.contact && <AgentAvatar contact={author.contact} size={28} showsStatus={false} />}
             <div className="flex min-w-0 flex-col gap-1">
-              <span className="text-[12.5px] font-semibold text-secondary-ink">{name}</span>
+              <span className={cn('text-[12.5px] font-semibold', author?.color ? memberColorClass : 'text-secondary-ink')} style={author?.color ? memberColorStyle(author.color) : undefined}>
+                {name}
+              </span>
               <AgentBubble>
                 <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
                   <MessageBody text={content.text} place={{ item: item.id, author: content.id }} />

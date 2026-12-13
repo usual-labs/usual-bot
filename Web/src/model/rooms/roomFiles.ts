@@ -22,8 +22,8 @@ export const maxRoomFileBytes = 15_000_000
 export const maxRoomMessageBytes = 25_000_000
 
 interface FileCache {
-  /** Files' bytes by attachment ID: what you sent, and small ones read back. */
-  downloaded: Map<string, Blob>
+  /** Files' bytes by attachment ID: what you sent, small ones read back, and the demo's, which may still be being made. */
+  downloaded: Map<string, Blob | Promise<Blob>>
   /** The upload ID each file went up under, by attachment: sending again reuses it, so the gateway files it once. */
   uploadIds: Map<string, string>
 }
@@ -140,7 +140,7 @@ async function upload(room: RoomThread, file: Attachment, link: Link, cache: Fil
 export async function roomFileData(room: RoomThread, file: RoomFile): Promise<Blob> {
   const cache = cacheOf(room)
   const known = cache.downloaded.get(file.attachmentId)
-  if (known) return known
+  if (known) return await known
   const link = room.context.link()
   if (!link) throw new Disconnected()
   const result = await link.request(
@@ -164,7 +164,7 @@ export async function roomFileData(room: RoomThread, file: RoomFile): Promise<Bl
 }
 
 /** The demo: a file the room already has, by attachment ID. */
-export function keepRoomFile(room: RoomThread, attachmentId: string, data: Blob) {
+export function keepRoomFile(room: RoomThread, attachmentId: string, data: Blob | Promise<Blob>) {
   cacheOf(room).downloaded.set(attachmentId, data)
 }
 
