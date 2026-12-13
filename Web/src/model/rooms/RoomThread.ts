@@ -1,15 +1,16 @@
 /**
- * Port of HermesKit/Rooms/RoomThread.swift and RoomThread+Settings.swift: one room, its transcript,
- * who is answering, the approvals its Bots wait on, sending, and its lead, routing, purpose and
- * notes.
+ * Port of HermesKit/Rooms/RoomThread.swift: one room, its transcript, who is answering, the
+ * approvals its Bots wait on, and sending. Its lead, routing, purpose and notes are
+ * `RoomThreadSettings`'s; files and members are in roomFiles.ts and roomMembers.ts.
  *
- * Rooms push nothing, so a room is read by polling: `sync()` reads the log after the last event it
- * has, then the room's status. The room view calls `watch()` while it's on screen, which syncs every
- * 2 s, and the gateway model calls `sync()` when the room list shows new events
+ * `sync()` reads the log after the last event it has, then the room's status. A gateway that says
+ * when a room moves (`groups.changed`, Hermes 0.23.3 and later) has it read then, and the room view
+ * polls only as a backstop (`pollInterval`); an older one is polled every 2 s while the room is on
+ * screen. The gateway model also calls `sync()` when the room list shows new events
  * (`refreshRooms`). The web speaks only the canonical protocol, whose rooms take `groups.discard`.
  */
 import { describeError } from '@/gateway/errors'
-import { bool, field, rows, uuid } from '@/gateway/json'
+import { bool, field, int, rows, uuid } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
 import { plainMarkdown } from '@/model/chat/agentAlert'
 import type { CachedRoom } from '@/model/chat/cachedThread'
@@ -17,17 +18,19 @@ import { type ApprovalChoice, approvalNotice, shortCommand } from '@/model/chat/
 import { NewLineKeeper, type NewLine } from '@/model/chat/readState'
 import { readable } from '@/model/chat/summary'
 import type { Activity } from '@/model/contact'
-import { Observable } from '@/model/observable'
 import { parseRoomEvent, roomContactId, type RoomEvent, type RoomMember, type RoomSummary } from '@/model/rooms/room'
 import type { RoomApproval } from '@/model/rooms/roomApproval'
-import { type PausedDiscussion, parseRoomSettings, type RoomRouting, roomRoutings, type RoomSettings, sameSettings, settingsParams } from '@/model/rooms/roomSettings'
-import { parseRoomStatus, readRoomSettings, statusMembers, waitingRequests } from '@/model/rooms/roomStatus'
+import { roomRoutings, type RoomSettings } from '@/model/rooms/roomSettings'
+import { parseRoomStatus, statusMembers, waitingRequests } from '@/model/rooms/roomStatus'
 import { type DemoRoomState, type PendingRoomMessage, pollEvery, type RoomContext, type RoomPhase, stopParams, userEventId } from '@/model/rooms/roomContext'
+import { postSample } from '@/model/rooms/roomFiles'
+import { rosterRowsIn, sampleMethods } from '@/model/rooms/roomMembers'
 import { RoomState } from '@/model/rooms/roomState'
+import { RoomThreadSettings } from '@/model/rooms/roomThreadSettings'
 
 export { type DemoRoomState, type PendingRoomMessage, type RoomContext, type RoomPhase, userEventId } from '@/model/rooms/roomContext'
 
-export class RoomThread extends Observable {
+export class RoomThread extends RoomThreadSettings {
   readonly roomId: string
   readonly contactId: string
   name: string
@@ -46,12 +49,6 @@ export class RoomThread extends Observable {
   retries: string[] = []
   /** Retries Hermes can only dismiss: it can't tell whether the turn finished. */
   unretryable = new Set<string>()
-  /** The room's purpose, notes and who answers; `null` where the gateway's Hermes has none (before 0.23). */
-  settings: RoomSettings | null = null
-  /** The ways of choosing who answers that the gateway takes; empty where it has none. */
-  routingModes: RoomRouting[] = []
-  /** How many times one discussion can carry on past its cap; `null` where the gateway can't. */
-  maxContinues: number | null = null
   /** Your messages sent but not yet back in the log. */
   pending: PendingRoomMessage[] = []
   /** A message that didn't send, for the message box to take back so its text isn't lost; set it back to `null` once taken. */
@@ -62,16 +59,27 @@ export class RoomThread extends Observable {
   lastViewed: number | null = null
   /** Whether the gateway's room service is running; rooms can't be used without it. */
   driverRunning = true
+  /** The room calls the gateway takes (`groups.capabilities`'s `methods`); empty where it can't say. */
+  methods: ReadonlySet<string> = new Set()
+  /** The Bots the gateway would seat (`groups.capabilities`'s `seatable_profiles`); `null` where it didn't say. */
+  seatable: ReadonlySet<string> | null = null
+  /** The gateway says when this room moves (`groups.state`'s `change_events`), so polling is only a backstop. */
+  pushesChanges = false
+  /** The room's revision at the last read, which a change of members must name. */
+  revision: number | null = null
+  /** The members as `groups.state` listed them, which a change of members sends back. */
+  rosterRows: unknown[] = []
+  /** A demo room: it takes messages, files and changes of members with no gateway, and nobody answers. */
+  isSample = false
 
   /** Whose turn each retry is, where that could be told (`retryMember`). */
   private retryMembers = new Map<string, string>()
   /** What the gateway reported with each retry, which retrying or dismissing it must name. */
   private retryTasks = new Map<string, { member: string; generation: number }>()
-  /** Pauses you answered here: carried on, or left alone until the page next loads. */
-  private answeredPauses = new Set<string>()
   /** Members with a turn running or queued at the last read. */
   private lastLive = new Set<string>()
   private syncing = false
+  private syncAgain = false
   private announcedRequests = new Set<string>()
   /** The newest message as the sidebar showed it, until the log is read. */
   private cachedPreview: string | null = null
@@ -178,17 +186,27 @@ export class RoomThread extends Observable {
     this.update()
   }
 
-  // MARK: - Reading
-
-  /** Syncs now and every 2 s until the returned function is called: the room view's, while the room is on screen. */
-  watch(): () => void {
-    return pollEvery(2000, () => this.sync())
+  /** Names members as the sidebar names their Bots, by profile. */
+  useNames(names: ReadonlyMap<string, string>) {
+    if (this.state.useNames(names)) this.update()
   }
 
-  /** Reads new events and the room's status. Safe to call often; overlapping calls are skipped. */
+  // MARK: - Reading
+
+  /** How long the room view waits between reads while the room is on screen, in ms. */
+  get pollInterval(): number {
+    return this.pushesChanges ? 30_000 : 2000
+  }
+
+  /** Syncs now and every `pollInterval` until the returned function is called: the room view's, while the room is on screen. */
+  watch(): () => void {
+    return pollEvery(() => this.pollInterval, () => this.sync())
+  }
+
+  /** Reads new events and the room's status. Safe to call often: a call while one runs makes that one read once more as it ends, so a change told meanwhile isn't missed. */
   async sync(): Promise<void> {
     const link = this.context.link()
-    if (this.syncing || this.disposed) return
+    if (this.disposed) return
     if (!link) {
       // The demo has no gateway: its room is shown as it is.
       if (this.context.isDemo && this.phase === 'loading') {
@@ -197,7 +215,22 @@ export class RoomThread extends Observable {
       }
       return
     }
+    if (this.syncing) {
+      this.syncAgain = true
+      return
+    }
     this.syncing = true
+    try {
+      do {
+        this.syncAgain = false
+        await this.read(link)
+      } while (this.syncAgain && !this.disposed)
+    } finally {
+      this.syncing = false
+    }
+  }
+
+  private async read(link: Link) {
     const before = this.fingerprint()
     try {
       let hasMore = true
@@ -229,8 +262,6 @@ export class RoomThread extends Observable {
         this.failure = describeError(error)
       }
       console.error('[usual-bot] Room sync failed', describeError(error))
-    } finally {
-      this.syncing = false
     }
     // An empty read every 2 s mustn't redraw the open room.
     if (this.fingerprint() !== before) this.update()
@@ -273,6 +304,9 @@ export class RoomThread extends Observable {
     const result = await link.request('groups.state', { room_id: this.roomId })
     const members = statusMembers(result)
     if (members.length > 0 && JSON.stringify(members) !== JSON.stringify(this.state.members)) this.state.replaceMembers(members)
+    this.rosterRows = rosterRowsIn(result) ?? this.rosterRows
+    this.revision = int(field(field(result, 'room'), 'revision')) ?? null
+    this.pushesChanges = bool(field(result, 'change_events')) === true
     this.readSettings(result)
     // The gateway leaves the status out when its room service isn't running.
     const status = parseRoomStatus(result)
@@ -312,12 +346,13 @@ export class RoomThread extends Observable {
   // MARK: - Your actions
 
   get canSend(): boolean {
-    return this.phase === 'ready' && this.driverRunning && this.context.link() !== null
+    return this.phase === 'ready' && this.driverRunning && (this.context.link() !== null || this.isSample)
   }
 
   /** Sends a message to the room. Without @mentions every member answers (or the room's routing picks); with them, only those named. */
   send(text: string) {
     const words = text.trim()
+    if (this.isSample && words !== '') return void postSample(this, words, [])
     const link = this.context.link()
     if (!this.canSend || words === '' || !link) return
     const clientId = uuid().toLowerCase()
@@ -399,69 +434,6 @@ export class RoomThread extends Observable {
     await link.request('groups.disband', stopParams(this.roomId))
   }
 
-  // MARK: - Settings (RoomThread+Settings.swift)
-
-  /** `groups.state`'s `context`, and the routing the room service takes (`readRoomSettings`). */
-  readSettings(result: unknown) {
-    const read = readRoomSettings(result)
-    this.settings = read.settings
-    this.routingModes = read.routingModes
-    this.maxContinues = read.maxContinues
-  }
-
-  /** The lead's member ID, while the lead picks who answers. */
-  get leadId(): string | null {
-    return this.settings?.routing === 'lead' ? this.settings.leadId : null
-  }
-
-  /** Saves the room's settings for everyone in it. Members see them from the next message. */
-  async save(changed: RoomSettings, link: Link) {
-    const result = await link.request('groups.context', settingsParams(changed, this.roomId, this.routingModes.length > 0))
-    const context = field(result, 'context')
-    this.settings = context === undefined ? changed : parseRoomSettings(context)
-    this.update()
-  }
-
-  /** The same with no gateway, for the demo. */
-  adopt(changed: RoomSettings) {
-    if (sameSettings(changed, this.settings)) return
-    this.settings = changed
-    this.update()
-  }
-
-  /** The discussion paused at its cap, while it can still carry on. */
-  get pause(): PausedDiscussion | null {
-    const pause = this.state.pause
-    if (!pause || this.maxContinues === null || pause.grant > this.maxContinues || this.answeredPauses.has(pause.id)) return null
-    return pause
-  }
-
-  /** How many more times `pause` can carry on, this one included. */
-  continuesLeft(pause: PausedDiscussion): number {
-    return Math.max((this.maxContinues ?? 0) - pause.grant + 1, 0)
-  }
-
-  /** Lets the Bots carry on a discussion the gateway paused at its cap, for one more budget. */
-  carryOn(pause: PausedDiscussion) {
-    const link = this.context.link()
-    if (!link) return
-    this.answeredPauses.add(pause.id)
-    this.update()
-    void link
-      .request('groups.continue', { room_id: this.roomId, discussion_event_id: pause.discussionId })
-      .catch((error) => {
-        this.answeredPauses.delete(pause.id)
-        this.addNotice(`The discussion didn’t carry on: ${describeError(error)}`)
-      })
-      .then(() => this.sync())
-  }
-
-  /** Leaves a paused discussion where it stopped. Nothing is told to the gateway: the offer only goes from this browser, until the page next loads. */
-  leavePaused(pause: PausedDiscussion) {
-    this.answeredPauses.add(pause.id)
-    this.update()
-  }
-
   // MARK: - The app model
 
   cacheEntry(): CachedRoom {
@@ -490,6 +462,8 @@ export class RoomThread extends Observable {
     const retries = options.retries ?? {}
     this.retries = Object.keys(retries).sort()
     this.retryMembers = new Map(Object.entries(retries).flatMap(([taskId, member]) => (member === null ? [] : [[taskId, member] as const])))
+    this.isSample = true
+    this.methods = sampleMethods
     this.phase = 'ready'
     this.update()
   }

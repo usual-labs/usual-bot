@@ -10,6 +10,7 @@ import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { contactFromProfile, isHiddenRow, parseProfileList, type ProfileRow } from '@/model/roster/profileRow'
 import { contactFromRoom, parseRoomSummary, roomContactId, type RoomSummary } from '@/model/rooms/room'
+import { applyRoomCalls, readRoomCalls } from '@/model/rooms/roomCalls'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 
 /** How long a roster read may take before it's skipped (the link stays: a slow gateway isn't a dead one). */
@@ -172,9 +173,12 @@ export async function refreshRooms(model: GatewayModel, rpc: RPC): Promise<Conta
   }
   if (!Array.isArray(result?.rooms) || edits !== model.roomEdits) return null
   const summaries = result.rooms.map(parseRoomSummary).filter((summary) => summary !== null)
+  const calls = summaries.length === 0 ? null : await readRoomCalls(rpc)
+  if (edits !== model.roomEdits) return null
   const listed = new Map<string, RoomThread>()
   for (const summary of summaries) {
     const room = roomThread(model, summary)
+    if (calls) applyRoomCalls(calls, room)
     listed.set(room.contactId, room)
     // A room asking for approval writes no event, so one at work is read until it's done.
     if (summary.latestSeq > room.cursor || room.phase !== 'ready' || room.activity !== 'idle') void room.sync()
