@@ -43,7 +43,8 @@ export function gatewayHit(result: GatewaySearchResult, contactId: string, query
   if (parsed.text === '') return null
   // Hermes's LIKE fallback marks nothing; show the query's words instead.
   const matches = parsed.matches.length ? parsed.matches : query.rangesIn(parsed.text)
-  const words = fold(parsed.text)
+  // The loaded message is searched without its links' addresses (`plainMessage`), whole or left open by the cut.
+  const words = fold(parsed.text.replace(/\]\([^)\s]*\)?/g, ']'))
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length >= 2)
   const shown = leadingUpTo(matches[0]?.start ?? null, parsed.text, matches)
