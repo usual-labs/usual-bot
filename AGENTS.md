@@ -53,6 +53,7 @@ The likely defect is a change that works where you tested and is missing elsewhe
 - [app-shell.md](docs/agents/app-shell.md) — Usual Bot: app shell.
 - [canonical-protocol.md](docs/agents/canonical-protocol.md) — Usual Bot: the canonical protocol (the gateway's Webapp).
 - [web.md](docs/agents/web.md) — Usual Bot: the web client, why a server sits in the middle, and its decisions.
+- [desktop.md](docs/agents/desktop.md) — Usual Bot Desktop: the web client in an Electron window, an experiment.
 - [improvement-ideas.md](docs/agents/improvement-ideas.md) — Usual Bot: cross-project improvement ideas.
 - [decisions.md](docs/agents/decisions.md) — Usual Bot: product and gateway decisions, and what isn't verified.
 - [known-issues.md](docs/agents/known-issues.md) — Usual Bot: cross-project known issues.

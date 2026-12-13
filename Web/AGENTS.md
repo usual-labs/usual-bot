@@ -24,6 +24,7 @@ surface. Why it's built this way is in [docs/agents/web.md](../docs/agents/web.m
 | `src/features/<area>/` | Screens and components for one area, ported from UsualUI (`shell`, `sidebar`, `thread`, `composer`, `rooms`, `profile`, `routines`, `apps`, `settings`, `setup`, `askHermes`, `bringOver`, `voice`, `terminal`, `screen`, `search`, `library`, `files`, `vault`, `pause`, `notifications`, `installed`, `report`, `usage`, `connect`) |
 | `src/components/ui/` | shadcn/ui components, restyled with our tokens where needed |
 | `src/demo/` | Demo mode's made-up gateways and Bots (the port of `AppModel.demo()`) |
+| `src/lib/desktop.ts`, `shared/desktop.ts`, `server/desktop.ts` | Usual Bot Desktop (`../Desktop`, an experiment): the page's bridge to the Electron app and the server's guard there. Everything for it is behind `isDesktop`; see docs/agents/desktop.md |
 | `src/styles.css` | Theme tokens from UsualUI's `Theme.swift`, light and dark |
 | `public/sw.js` | The service worker: Web Push and the installable app |
 | `tests/` | Vitest; protocol tests replay `../Packages/HermesKit/Tests/HermesKitTests/Fixtures/*.jsonl` |

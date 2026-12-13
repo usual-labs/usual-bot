@@ -1,0 +1,93 @@
+/**
+ * Usual Bot Desktop, an experiment: the web client (Web/) in a Mac window. The app runs the web
+ * client's own server on a loopback port, lets only its own window reach it, and shows the page.
+ * docs/agents/desktop.md has the why and the traps.
+ */
+import { join } from 'node:path'
+import { app, dialog, session } from 'electron'
+import { desktopCookie } from './cookie.js'
+import { startBridge } from './bridge.js'
+import { launchFrom } from './env.js'
+import { buildMenu } from './menu.js'
+import { grantPagePermissions } from './permissions.js'
+import { type RunningServer, startServer, webBuilt } from './server.js'
+import { SettingsFile } from './settings.js'
+import { Windows } from './windows.js'
+
+const launch = launchFrom(process.env)
+
+// Each kind of run keeps everything apart: the page's storage, the server's sign-ins, the window's
+// place and the one-instance lock. A demo never sees real sign-ins.
+if (launch.dataDir) app.setPath('userData', launch.dataDir)
+else if (launch.demo) app.setPath('userData', join(app.getPath('appData'), 'Usual Bot Desktop Demo'))
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  void run()
+}
+
+async function run() {
+  // Out of the Dock and never in front: the smoke test runs while you work.
+  if (launch.hidden) app.dock?.hide()
+  await app.whenReady()
+  if (launch.hidden) app.setActivationPolicy('accessory')
+  app.setAboutPanelOptions({
+    applicationName: 'Usual Bot Desktop',
+    applicationVersion: app.getVersion(),
+    version: `Electron ${process.versions.electron}`,
+    credits: 'An experiment: Usual Bot for the web in a Mac window. Not affiliated with Nous Research.'
+  })
+
+  // The packaged app carries the web client's built files in `web/`; a checkout uses Web/ beside it.
+  const webDir = app.isPackaged ? join(app.getAppPath(), 'web') : join(app.getAppPath(), '..', 'Web')
+  if (!webBuilt(webDir)) return fail(`The web client isn’t built in ${webDir}. Run \`pnpm dev\` in Desktop/, which builds it.`)
+
+  const windows: { current: Windows | null } = { current: null }
+  let server: RunningServer
+  try {
+    server = await startServer({
+      webDir,
+      dataDir: join(app.getPath('userData'), 'Server'),
+      demo: launch.demo,
+      // The demo keeps no sign-ins, and the smoke test must never meet a Keychain prompt.
+      seal: !launch.demo && !launch.hidden,
+      onExit: (code) => {
+        if (windows.current?.quitting) return
+        fail(`Usual Bot Desktop’s server stopped (exit code ${code}). Open the app again.`)
+      }
+    })
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error))
+  }
+
+  // The secret goes with every request and socket from the app's windows, and nowhere else.
+  const ownSession = session.defaultSession
+  await ownSession.cookies.set({ url: server.origin, name: desktopCookie, value: server.secret, httpOnly: true, sameSite: 'strict' })
+  grantPagePermissions(ownSession, server.origin)
+
+  const settings = new SettingsFile(join(app.getPath('userData'), 'desktop.json'))
+  const all = new Windows({ origin: server.origin, preload: join(import.meta.dirname, 'preload.cjs'), settings, hidden: launch.hidden })
+  windows.current = all
+  startBridge({ origin: server.origin, hidden: launch.hidden, reveal: (window) => all.reveal(window) })
+  buildMenu(all)
+  all.createMain()
+
+  app.on('second-instance', () => all.reveal())
+  app.on('activate', () => all.reveal())
+  app.on('before-quit', () => {
+    all.quitting = true
+    settings.flush()
+    // This launch's secret is worthless after it; the cookie goes anyway.
+    void ownSession.cookies.remove(server.origin, desktopCookie)
+  })
+  app.on('will-quit', () => server.process.kill())
+  // Windows close; the app stays, as Mac apps do.
+  app.on('window-all-closed', () => undefined)
+}
+
+function fail(message: string) {
+  console.error(`[usual-bot-desktop] ${message}`)
+  if (!launch.hidden) dialog.showErrorBox('Usual Bot Desktop can’t start', message)
+  app.exit(1)
+}

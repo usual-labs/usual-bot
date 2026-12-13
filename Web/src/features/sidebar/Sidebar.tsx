@@ -69,7 +69,8 @@ export function Sidebar({
       className={cn('relative flex h-full shrink-0 flex-col bg-window', !size.isDragging && 'motion-safe:transition-[width] motion-safe:duration-250')}
       style={{ width: size.width }}
     >
-      <div className={cn('flex h-[54px] shrink-0 items-center', isRail ? 'justify-center' : 'justify-end px-2.5')}>
+      {/* Its empty left holds Usual Bot Desktop's traffic lights, and dragging it moves that window. */}
+      <div className={cn('desktop-drag flex h-[54px] shrink-0 items-center', isRail ? 'justify-center' : 'justify-end px-2.5')}>
         {!isRail && (
           <div className="flex items-center gap-0.5 rounded-full bg-floating p-0.5 shadow-float">
             <IconButton look="plain" size={32} label="Collapse Sidebar" tip={withShortcut('Collapse Sidebar', 'toggleSidebar')} icon={PanelLeft} onClick={shell.toggleSidebar} />

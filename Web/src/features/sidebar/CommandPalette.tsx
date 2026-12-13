@@ -29,7 +29,7 @@ import { useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { formatCombo, isAppleKeyboard, type ShortcutId, shortcutLabels, shortcuts } from '@/features/shell/keyboard'
+import { isAppleKeyboard, numberKeyLabel, type ShortcutId, shortcutLabels, shortcuts } from '@/features/shell/keyboard'
 import { openLibrary } from '@/features/library/LibraryView'
 import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { routeContactId } from '@/features/shell/routes'
@@ -163,7 +163,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
               <CommandItem key={contact.id} value={`chat:${contact.id}`} onSelect={() => run(() => navigation.openContact(contact.id))} className="h-[50px] gap-3 rounded-[12px] px-2.5">
                 <ContactAvatar contact={contact} members={membersOf(contact)} size={32} showsStatus={false} />
                 <Row title={contact.name} detail={contact.preview} />
-                {numbers.has(contact.id) && <CommandShortcut>{formatCombo({ key: String(numbers.get(contact.id)), alt: true }, apple)}</CommandShortcut>}
+                {numbers.has(contact.id) && <CommandShortcut>{`${numberKeyLabel(apple)}${numbers.get(contact.id)}`}</CommandShortcut>}
               </CommandItem>
             ))}
           </CommandGroup>

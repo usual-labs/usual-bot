@@ -1,0 +1,5 @@
+node_modules/
+out/
+release/
+# The web client's built files, copied in by `pnpm package`.
+web/

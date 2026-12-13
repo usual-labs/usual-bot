@@ -5,7 +5,8 @@
  * (the thread its Stop, the composer its Dictate) the same way.
  */
 import { useEffect, useRef, useState } from 'react'
-import { chatNumber, combosOf, isAppleKeyboard, isPlain, matches, type ShortcutId, shortcuts } from '@/features/shell/keyboard'
+import { chatNumber, combosOf, holdsNumberKey, isAppleKeyboard, isPlain, matches, numberKey, type ShortcutId, shortcuts } from '@/features/shell/keyboard'
+import { desktop } from '@/lib/desktop'
 import { pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 
 /** Return `false` to leave the key to the browser after all. */
@@ -84,9 +85,23 @@ function run(id: ShortcutId, event: KeyboardEvent): void | false {
 }
 
 /**
- * Whether ⌥ (Alt elsewhere) is held by itself a moment, so the sidebar shows the number that opens
- * each chat. Long enough that ⌥-typed letters don't flash the numbers; once they show, they stay
- * while the key does, to go from chat to chat.
+ * Usual Bot Desktop's menu bar: an item picked with the pointer does what its key does. Its keys
+ * aren't registered with the menu, so a key still reaches the page once, through the listener above.
+ */
+export function useDesktopCommands() {
+  useEffect(() => {
+    if (!desktop) return
+    return desktop.onCommand((command) => {
+      if (!(command in shortcuts) || isModalOpen()) return
+      run(command as ShortcutId, new KeyboardEvent('keydown'))
+    })
+  }, [])
+}
+
+/**
+ * Whether ⌥ (Alt elsewhere; ⌘ in Usual Bot Desktop) is held by itself a moment, so the sidebar
+ * shows the number that opens each chat. Long enough that ⌥-typed letters don't flash the
+ * numbers; once they show, they stay while the key does, to go from chat to chat.
  */
 export function useOptionHeld(): boolean {
   const [held, setHeld] = useState(false)
@@ -99,11 +114,14 @@ export function useOptionHeld(): boolean {
       shown = value
       setHeld(value)
     }
-    const alone = (event: KeyboardEvent) => event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey
+    // ⌥ on the web, ⌘ in Usual Bot Desktop (Ctrl off a Mac).
+    const apple = isAppleKeyboard()
+    const modifier = numberKey === 'alt' ? 'Alt' : apple ? 'Meta' : 'Control'
+    const alone = (event: KeyboardEvent) => holdsNumberKey(event, numberKey, apple)
     const down = (event: KeyboardEvent) => {
       // Right ⌥ held to talk isn't ⌥ held for a chat's number.
       if (!alone(event) || event.code === pushToTalkChoices.key) return set(false)
-      if (event.key === 'Alt') {
+      if (event.key === modifier) {
         if (!shown && !pending) pending = setTimeout(() => set(true), 250)
       } else if (pending) {
         // A shortcut pressed straight away needs no numbers.
@@ -112,7 +130,7 @@ export function useOptionHeld(): boolean {
       }
     }
     const up = (event: KeyboardEvent) => {
-      if (event.key === 'Alt' || !event.altKey) set(false)
+      if (event.key === modifier || !alone(event)) set(false)
     }
     // Switching apps or tabs takes the key's release with it.
     const left = () => set(false)

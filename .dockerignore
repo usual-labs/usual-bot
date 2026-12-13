@@ -7,3 +7,5 @@ Web/data
 Web/test-results
 Web/playwright-report
 .git
+# Usual Bot Desktop (an experiment) isn't in the image.
+Desktop

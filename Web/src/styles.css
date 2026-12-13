@@ -255,3 +255,32 @@
   --color-terminal-selected-tab: var(--terminal-selected-tab);
   --color-terminal-failed: var(--terminal-failed);
 }
+
+/*
+ * Usual Bot Desktop (Desktop/): its window has no title bar. The traffic lights sit in the sidebar's
+ * empty top left, the top of the window moves it (`.desktop-titlebar`, and the sidebar's and the
+ * chat's top rows), and what can be clicked there still clicks. `html.desktop-app` is set only there.
+ */
+.desktop-app .desktop-titlebar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 28px;
+  /* Clicks pass through to the page; the window server still sees the region to drag. */
+  pointer-events: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.desktop-app .desktop-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.desktop-app :is(button, a, input, textarea, select, [role='button'], [role='tab'], [role='menuitem'], [data-no-drag]) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+/* The phone's layout, at a high zoom, starts below the traffic lights. */
+@media (max-width: 699.98px) {
+  .desktop-app #root {
+    padding-top: 28px;
+  }
+}

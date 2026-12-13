@@ -17,6 +17,7 @@ import { widgetFrameHTML, widgetFramePath, widgetFramePolicy } from '../shared/w
 import { isAllowedGateway, normalizeAddress } from './address.js'
 import { type AddCloudMachine, addCloudMachine, newGatewayName } from './cloud.js'
 import { config } from './config.js'
+import { carriesSecret, isDesktop } from './desktop.js'
 import { GatewayError, GatewaySession } from './gateway.js'
 import { PreviewRefused, sharedLinkPreview } from './linkPreview.js'
 import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
@@ -61,6 +62,9 @@ export function createApp(store: StateStore) {
     // A route with rules of its own keeps them: the widget frame (`widgetFramePolicy`).
     if (!c.res.headers.has('Content-Security-Policy')) c.header('Content-Security-Policy', contentSecurityPolicy)
   })
+
+  // In Usual Bot Desktop, only the app's own window, which carries this launch's secret (server/desktop.ts).
+  if (isDesktop) app.use('*', async (c, next) => (carriesSecret(c.req.header('cookie')) ? next() : c.text('Usual Bot Desktop answers only its own window.', 403)))
 
   app.use('/api/*', async (c, next) => {
     const reason = refusal(

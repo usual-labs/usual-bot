@@ -4,7 +4,11 @@
  * (the inventory's "Mac keyboard shortcuts and web replacements"). On a Mac ⌃⌘ stands where the
  * app had ⌘; elsewhere Ctrl stands for ⌘ (the Windows key is the system's) and Ctrl+Alt for ⌃⌘.
  * Keep this table, the sheet and docs/guides/web.md in step.
+ *
+ * Usual Bot Desktop (`Desktop/`) has no browser keeping keys, so there the Mac app's own keys apply
+ * (`desktopShortcuts`), and its menu bar shows them.
  */
+import { isDesktop } from '@/lib/desktop'
 
 /** A key and its modifiers on one kind of keyboard. `key` is lowercase: `k`, `1`, `/`, `arrowdown`, `space`… */
 export interface Combo {
@@ -46,7 +50,8 @@ const appKey = (key: string, shift = false): Pick<ShortcutSpec, 'mac' | 'other'>
 const option = (key: string): Pick<ShortcutSpec, 'mac' | 'other'> => ({ mac: [{ key, alt: true }], other: [{ key, alt: true }] })
 const shown = (mac: string[], other: string[] = mac): Pick<ShortcutSpec, 'mac' | 'other' | 'label'> => ({ mac: [], other: [], label: { mac, other } })
 
-export const shortcuts = {
+/** The web's keys. */
+export const webShortcuts = {
   search: { title: 'Search', section: 'Essentials', ...primary('k') },
   newBot: { title: 'New Bot', section: 'Essentials', ...appKey('n') },
   newRoom: { title: 'New Room', section: 'Essentials', ...appKey('n', true) },
@@ -93,10 +98,64 @@ export const shortcuts = {
   library: { title: 'Library', section: 'Navigation', hint: 'Files, images and links from your chats', ...appKey('l', true) },
   zoom: { title: 'Zoom in / out', section: 'Window', hint: 'The browser’s own', ...shown(['⌘+', '⌘−'], ['Ctrl++', 'Ctrl+−']) },
   actualSize: { title: 'Actual size', section: 'Window', hint: 'The browser’s own', ...shown(['⌘0'], ['Ctrl+0']) },
-  fullScreen: { title: 'Full screen', section: 'Window', hint: 'The browser’s own', ...shown(['⌃⌘F'], ['F11']) }
+  fullScreen: { title: 'Full screen', section: 'Window', hint: 'The browser’s own', ...shown(['⌃⌘F'], ['F11']) },
+  // The Mac app's, which a browser keeps (⌥⌘N, ⇧⌘R) or has no use for: only Usual Bot Desktop has a key for them.
+  newChat: { title: 'New chat with the open Bot', section: 'Essentials', mac: [], other: [] },
+  openInNewWindow: { title: 'Open in a new window', section: 'Chat', mac: [], other: [] },
+  routines: { title: 'Every Bot’s routines', section: 'Navigation', mac: [], other: [] }
 } satisfies Record<string, ShortcutSpec>
 
-export type ShortcutId = keyof typeof shortcuts
+export type ShortcutId = keyof typeof webShortcuts
+
+/** ⌘X on a Mac and Ctrl+X elsewhere, with ⇧ or ⌥ too. */
+const appOwn = (key: string, more: { shift?: boolean; alt?: boolean } = {}): Pick<ShortcutSpec, 'mac' | 'other'> => ({
+  mac: [{ key, meta: true, ...more }],
+  other: [{ key, ctrl: true, ...more }]
+})
+
+/**
+ * Usual Bot Desktop's keys where they differ from the web's: the Mac app's (UsualUI/AppCommands.swift,
+ * KeyboardShortcutsSheet.swift). The app's menu bar draws them; the page still hears the key.
+ */
+const desktopKeys: Partial<Record<ShortcutId, Partial<ShortcutSpec>>> = {
+  newBot: appOwn('n'),
+  newRoom: appOwn('n', { shift: true }),
+  newChat: appOwn('n', { alt: true }),
+  settings: appOwn(','),
+  keyboardShortcuts: { mac: [{ key: '?' }, { key: '/', meta: true }], other: [{ key: '?' }, { key: '/', ctrl: true }] },
+  dictate: appOwn('d'),
+  replyToSelection: appOwn('l'),
+  findInChat: appOwn('f'),
+  exportChat: appOwn('e', { shift: true }),
+  stopReply: appOwn('.'),
+  details: appOwn('i'),
+  terminal: { mac: [{ key: 'j', meta: true }, { key: '`', ctrl: true }], other: [{ key: 'j', ctrl: true }, { key: '`', ctrl: true }] },
+  endCall: appOwn('h', { shift: true }),
+  openInNewWindow: appOwn('o', { alt: true }),
+  // The Go menu's Back and Forward.
+  backForward: { hint: undefined },
+  // ⌥↑ and ⌥↓ stay as on the web; ⌃Tab is the Mac app's.
+  previousChat: {
+    mac: [{ key: 'tab', ctrl: true, shift: true }, { key: 'arrowup', alt: true }],
+    other: [{ key: 'tab', ctrl: true, shift: true }, { key: 'arrowup', alt: true }]
+  },
+  nextChat: { mac: [{ key: 'tab', ctrl: true }, { key: 'arrowdown', alt: true }], other: [{ key: 'tab', ctrl: true }, { key: 'arrowdown', alt: true }] },
+  goToChat: { hint: 'Hold ⌘ to see the numbers', label: { mac: ['⌘1–9'], other: ['Ctrl+1–9'] } },
+  library: appOwn('l', { shift: true }),
+  routines: appOwn('r', { shift: true }),
+  // The View menu's own.
+  zoom: { hint: undefined },
+  actualSize: { hint: undefined },
+  fullScreen: { hint: undefined, label: { mac: ['⌃⌘F'], other: ['F11'] } }
+}
+
+/** The web's table with Usual Bot Desktop's keys. */
+export const desktopShortcuts: Record<ShortcutId, ShortcutSpec> = Object.fromEntries(
+  Object.entries(webShortcuts).map(([id, spec]) => [id, { ...spec, ...desktopKeys[id as ShortcutId] }])
+) as Record<ShortcutId, ShortcutSpec>
+
+/** The keys in use here. */
+export const shortcuts: Record<ShortcutId, ShortcutSpec> = isDesktop ? desktopShortcuts : webShortcuts
 
 export const shortcutSections: ShortcutSection[] = ['Essentials', 'Chat', 'Navigation', 'Window']
 
@@ -164,9 +223,26 @@ export function shortcutFor<Id extends string>(event: KeyLike, specs: Record<Id,
   return null
 }
 
-/** ⌥1 to ⌥9 (Alt elsewhere): the chat to open, counting from the pinned ones. */
-export function chatNumber(event: KeyLike): number | null {
-  if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return null
+/** The key held with 1 to 9 to open a chat: ⌥ on the web (⌘1–9 are the browser's tabs), ⌘ in Usual Bot Desktop as in the Mac app. */
+export type NumberKey = 'alt' | 'meta'
+export const numberKey: NumberKey = isDesktop ? 'meta' : 'alt'
+
+/** "⌥" or "⌘" beside a chat's number, "Alt+" or "Ctrl+" off a Mac. */
+export function numberKeyLabel(apple = isAppleKeyboard(), key: NumberKey = numberKey): string {
+  if (key === 'meta') return apple ? '⌘' : 'Ctrl+'
+  return apple ? '⌥' : 'Alt+'
+}
+
+/** Whether `event` holds the number key alone: ⌘ off a Mac is Ctrl. */
+export function holdsNumberKey(event: Pick<KeyLike, 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>, key: NumberKey = numberKey, apple = isAppleKeyboard()): boolean {
+  if (event.shiftKey) return false
+  if (key === 'alt') return event.altKey && !event.metaKey && !event.ctrlKey
+  return !event.altKey && (apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
+}
+
+/** ⌥1 to ⌥9 (Alt elsewhere; ⌘ in Usual Bot Desktop): the chat to open, counting from the pinned ones. */
+export function chatNumber(event: KeyLike, key: NumberKey = numberKey, apple = isAppleKeyboard()): number | null {
+  if (!holdsNumberKey(event, key, apple)) return null
   const digit = /^Digit([1-9])$/.exec(event.code)?.[1] ?? (/^[1-9]$/.test(event.key) ? event.key : null)
   return digit ? Number(digit) : null
 }
@@ -176,8 +252,8 @@ export function isPlain(combo: Combo): boolean {
   return !combo.meta && !combo.ctrl && !combo.alt
 }
 
-const macSymbols: Record<string, string> = { arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→', enter: '↵', space: 'Space', escape: 'Esc' }
-const otherNames: Record<string, string> = { arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→', enter: 'Enter', space: 'Space', escape: 'Esc' }
+const macSymbols: Record<string, string> = { arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→', enter: '↵', space: 'Space', escape: 'Esc', tab: 'Tab' }
+const otherNames: Record<string, string> = { arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→', enter: 'Enter', space: 'Space', escape: 'Esc', tab: 'Tab' }
 
 /** "⌃⌘N" on a Mac, "Ctrl+Alt+N" elsewhere. */
 export function formatCombo(combo: Combo, apple = isAppleKeyboard()): string {
@@ -191,7 +267,7 @@ export function shortcutLabels(spec: ShortcutSpec, apple = isAppleKeyboard()): s
   if (spec.label) return apple ? spec.label.mac : spec.label.other
   const combos = combosOf(spec, apple)
   // ? and ⌃⌘/ open the same sheet; both are shown. Stop's second key is a fallback, not shown.
-  return spec === shortcuts.keyboardShortcuts ? combos.map((combo) => formatCombo(combo, apple)) : combos.slice(0, 1).map((combo) => formatCombo(combo, apple))
+  return spec.title === webShortcuts.keyboardShortcuts.title ? combos.map((combo) => formatCombo(combo, apple)) : combos.slice(0, 1).map((combo) => formatCombo(combo, apple))
 }
 
 /** "Search (⌘K)", for a button's tooltip. */

@@ -16,6 +16,7 @@ import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
 import { AppProvider } from '@/model/react'
+import { isDesktop } from '@/lib/desktop'
 
 /**
  * Loads what the server knows (gateways, build, update) into the app model, then shows sign-in
@@ -55,6 +56,8 @@ export function App() {
 
   return (
     <TooltipProvider delayDuration={500}>
+      {/* Usual Bot Desktop's title bar: first, so what's clickable below it stays clickable (styles.css). */}
+      {isDesktop && <div className="desktop-titlebar" aria-hidden="true" />}
       {app ? (
         <AppProvider app={app}>
           <Screen app={app} />
