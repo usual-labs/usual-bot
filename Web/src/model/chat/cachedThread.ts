@@ -28,6 +28,8 @@ export interface CachedThread {
   backgroundResults?: unknown
   heldMessages?: unknown
   goal?: unknown
+  /** How full the context was (`ChatUsage`), which the gateway can't say again until the next message. */
+  usage?: unknown
 }
 
 /** What a room keeps between visits: rooms have no read time in Hermes, so their read state is this browser's. */
