@@ -1,4 +1,5 @@
 /** Port of HermesKit/Routines/Routine.swift. */
+import { isZone, offsetClock, type RoutineClock } from '@/model/routines/clock'
 
 /** A scheduled job a Bot runs on its own (a Hermes cron job). Dates are milliseconds since 1970. */
 export interface Routine {
@@ -26,6 +27,32 @@ export interface Routine {
   worksWithoutPrompt: boolean
   /** Why the last run's result couldn't be posted where it goes, in the gateway's words. The run itself may have worked. */
   deliveryError?: string
+  /**
+   * The last run never started: Hermes's check before a run found something missing, such as a
+   * skill that isn't set up. `lastError` says what.
+   */
+  lastRunBlocked: boolean
+  /**
+   * The clock its schedule keeps: the zone the job is pinned to, or else the gateway's, read from
+   * the offset of its next or last run. Absent when neither says.
+   */
+  timeZone?: RoutineClock
+  /** Stops for good after this many runs (`repeat.times`); absent runs until removed. */
+  repeatTimes?: number
+  /** Runs counted toward `repeatTimes` so far. */
+  repeatCompleted: number
+  /** Each run is handed the last one's output: `self` in `context_from`. */
+  continuity: boolean
+  /** Other routines whose output each run is handed, kept as they are when continuity changes. */
+  contextFrom: string[]
+  /** What a run missed while the gateway was off does: run once when back (`true`), skip (`false`) or Hermes's default (absent). */
+  catchUp?: boolean
+  /** A run is going on the gateway now, whoever started it (`live_execution`). */
+  isRunningNow: boolean
+  /** The last run was stopped before it finished. */
+  lastRunCancelled: boolean
+  /** `once`, `interval` or `cron`, as the gateway parsed the schedule. */
+  scheduleKind?: string
 }
 
 type JSONObject = Record<string, unknown>
@@ -43,6 +70,12 @@ export function makeRoutine(fields: Partial<Routine> & Pick<Routine, 'id' | 'nam
     prompt: '',
     deliver: 'local',
     worksWithoutPrompt: false,
+    lastRunBlocked: false,
+    repeatCompleted: 0,
+    continuity: false,
+    contextFrom: [],
+    isRunningNow: false,
+    lastRunCancelled: false,
     ...fields,
     scheduleText: fields.scheduleText ?? fields.schedule
   }
@@ -59,7 +92,14 @@ export function parseRoutine(job: unknown): Routine | null {
   // A one-off's display ("once at 2026-11-02 09:00") doesn't parse again; its time does.
   const editable = str(schedule.kind) === 'once' ? (str(schedule.run_at) ?? display) : display
   const hasSkills = Array.isArray(job.skills) ? job.skills.length > 0 : nonBlank(job.skill) !== undefined
-  const failed = ['error', 'failed'].includes(str(job.last_status) ?? '') || state === 'error'
+  const status = str(job.last_status) ?? ''
+  // Hermes's check before a run refused to start it (`scheduler_preflight.py`): not a failed run,
+  // and not a finished one either.
+  const blocked = status === 'blocked_config'
+  const failed = !blocked && (['error', 'failed'].includes(status) || state === 'error')
+  const context = contextList(job.context_from)
+  const repeat = isObject(job.repeat) ? job.repeat : {}
+  const times = whole(repeat.times) ?? whole(job.repeat)
   return makeRoutine({
     id,
     name: nonBlank(job.name) ?? nonBlank(job.prompt) ?? id,
@@ -72,10 +112,60 @@ export function parseRoutine(job: unknown): Routine | null {
     prompt: str(job.prompt) ?? '',
     deliver: deliverText(job.deliver),
     scheduleText: editable,
-    lastError: failed ? nonBlank(job.last_error) : undefined,
+    lastError: failed || blocked ? nonBlank(withoutMarker(str(job.last_error))) : undefined,
     worksWithoutPrompt: hasSkills || nonBlank(job.script) !== undefined,
-    deliveryError: nonBlank(job.last_delivery_error)
+    deliveryError: nonBlank(job.last_delivery_error),
+    lastRunBlocked: blocked,
+    timeZone: clockOf(job),
+    // A count of 0 or less runs forever.
+    repeatTimes: times !== undefined && times > 0 ? times : undefined,
+    repeatCompleted: whole(repeat.completed) ?? 0,
+    continuity: context.some((source) => source.toLowerCase() === 'self'),
+    contextFrom: context.filter((source) => source.toLowerCase() !== 'self'),
+    catchUp: typeof job.catch_up === 'boolean' ? job.catch_up : undefined,
+    isRunningNow: isObject(job.live_execution),
+    lastRunCancelled: status === 'cancelled',
+    scheduleKind: str(schedule.kind)
   })
+}
+
+/** Runs once and is done: a schedule like "in 2h" or a date. */
+export function isOneOff(routine: Routine): boolean {
+  return routine.scheduleKind === 'once'
+}
+
+/** A whole number, as JSON or text. */
+function whole(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.round(value)
+  if (typeof value === 'string' && /^-?\d+$/.test(value.trim())) return Number(value.trim())
+  return undefined
+}
+
+/** `context_from` as a list, or IDs in one string. */
+function contextList(value: unknown): string[] {
+  if (typeof value === 'string') return value.split(',').map((part) => part.trim())
+  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string')
+  return []
+}
+
+/** A blocked run's error leads with the marker Hermes files it under: `[blocked_config] …`, or `[blocked_config:silent] …` once it has said so. */
+function withoutMarker(error: string | undefined): string | undefined {
+  return error?.replace(/^\[blocked_config[^\]]*\]\s*/, '')
+}
+
+/**
+ * The zone a job is pinned to (`timezone`, Hermes 0.22.6 on), or else the gateway's offset, which
+ * its next or last run carries: Hermes writes both in the clock the job keeps.
+ */
+function clockOf(job: JSONObject): RoutineClock | undefined {
+  const name = nonBlank(job.timezone)?.trim()
+  if (name !== undefined && isZone(name)) return { kind: 'zone', id: name }
+  for (const key of ['next_run_at', 'last_run_at']) {
+    const text = nonBlank(job[key])?.trim()
+    const clock = text === undefined ? null : offsetClock(text)
+    if (clock) return clock
+  }
+  return undefined
 }
 
 /**
@@ -102,16 +192,20 @@ export type RoutineDelivery =
   | { kind: 'thisChat' }
   /** Kept only in the routine's past runs. */
   | { kind: 'pastRunsOnly' }
+  /** Filed in the Bot's Inbox, unread until opened (Hermes 0.23.6 and later). */
+  | { kind: 'inbox' }
   /** Somewhere Usual Bot doesn't set up itself, like Telegram, kept as the gateway has it. */
   | { kind: 'elsewhere'; raw: string }
 
 export const thisChat: RoutineDelivery = { kind: 'thisChat' }
 export const pastRunsOnly: RoutineDelivery = { kind: 'pastRunsOnly' }
+export const inbox: RoutineDelivery = { kind: 'inbox' }
 
 export function deliveryOf(deliver: string, profile: string): RoutineDelivery {
   const value = deliver.trim().toLowerCase()
   if (value === '' || value === 'local') return pastRunsOnly
   if (value === 'bot-chat' || value === `bot-chat:${profile.toLowerCase()}`) return thisChat
+  if (value === 'inbox') return inbox
   return { kind: 'elsewhere', raw: deliver }
 }
 
@@ -122,6 +216,8 @@ export function deliveryValue(delivery: RoutineDelivery, profile: string): strin
       return `bot-chat:${profile}`
     case 'pastRunsOnly':
       return 'local'
+    case 'inbox':
+      return 'inbox'
     case 'elsewhere':
       return delivery.raw
   }
@@ -140,6 +236,7 @@ export function deliveryPlaces(deliver: string, profile: string): string {
     const delivery = deliveryOf(token, profile)
     if (delivery.kind === 'thisChat') return 'this chat'
     if (delivery.kind === 'pastRunsOnly') return 'past runs'
+    if (delivery.kind === 'inbox') return 'the Inbox'
     const platform = token.split(':')[0] || token
     switch (platform.toLowerCase()) {
       case 'origin':
@@ -153,49 +250,6 @@ export function deliveryPlaces(deliver: string, profile: string): string {
     }
   })
   return andList.format(names)
-}
-
-/** What the New Routine and Edit forms hold. */
-export interface RoutineDraft {
-  name: string
-  /** What to do each time. */
-  prompt: string
-  /** When, as text the gateway parses: "every day at 9am", "0 9 * * 1-5", "every 2h". */
-  schedule: string
-  delivery: RoutineDelivery
-}
-
-export function emptyDraft(): RoutineDraft {
-  return { name: '', prompt: '', schedule: '', delivery: thisChat }
-}
-
-/** A form filled with `routine` as it is. */
-export function draftFrom(routine: Routine, profile: string): RoutineDraft {
-  return { name: routine.name, prompt: routine.prompt, schedule: routine.scheduleText, delivery: deliveryOf(routine.deliver, profile) }
-}
-
-/** Something to do and a time to do it. An existing routine that runs a script or skills may have no prompt. */
-export function draftIsComplete(draft: RoutineDraft, editing?: Routine | null): boolean {
-  if (draft.schedule.trim() === '') return false
-  return draft.prompt.trim() !== '' || editing?.worksWithoutPrompt === true
-}
-
-/** The body for `POST /api/cron/jobs`. A blank name lets the gateway name it from the prompt. */
-export function createBody(draft: RoutineDraft, profile: string): Record<string, string> {
-  return { name: draft.name.trim(), prompt: draft.prompt.trim(), schedule: draft.schedule.trim(), deliver: deliveryValue(draft.delivery, profile) }
-}
-
-/**
- * The `updates` for `PUT /api/cron/jobs/{id}`: only what changed, so an unchanged schedule keeps its
- * next run and other settings the form doesn't show stay as they are.
- */
-export function draftUpdates(draft: RoutineDraft, routine: Routine, profile: string): Record<string, string> {
-  const updates: Record<string, string> = {}
-  if (draft.name.trim() !== '' && draft.name.trim() !== routine.name) updates.name = draft.name.trim()
-  if (draft.prompt.trim() !== routine.prompt.trim()) updates.prompt = draft.prompt.trim()
-  if (draft.schedule.trim() !== routine.scheduleText.trim()) updates.schedule = draft.schedule.trim()
-  if (!sameDelivery(draft.delivery, deliveryOf(routine.deliver, profile))) updates.deliver = deliveryValue(draft.delivery, profile)
-  return updates
 }
 
 /**

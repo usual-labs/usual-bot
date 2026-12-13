@@ -10,6 +10,7 @@
  *   /g/:gatewayId/c/:contactId/computer …with its computer over the page (`/browser` for its browser)
  *   /g/:gatewayId/r/:roomId             a room
  *   /g/:gatewayId/r/:roomId/info        …with its details open
+ *   /g/:gatewayId/routines              every Bot's routines and the Inbox (the Mac's Routines window)
  *   /settings, /settings/:tab           Settings, over the gateway in use
  *
  * A search hit adds `?m=<message id>` to a chat or room, for the chat to scroll to.
@@ -31,6 +32,7 @@ export type ShellRoute =
       screen: ScreenKind | null
     }
   | { kind: 'room'; gatewayId: string; roomId: string; contactId: string; info: boolean }
+  | { kind: 'routines'; gatewayId: string }
   | { kind: 'settings'; tab: string | null }
   | { kind: 'unknown' }
 
@@ -51,6 +53,7 @@ export function parseRoute(pathname: string): ShellRoute {
   if (parts[0] !== 'g' || !parts[1]) return { kind: 'unknown' }
   const gatewayId = parts[1]
   if (parts.length === 2) return { kind: 'gateway', gatewayId }
+  if (parts[2] === 'routines') return parts.length === 3 ? { kind: 'routines', gatewayId } : { kind: 'unknown' }
   const [, , type, id, ...rest] = parts
   if (!id) return { kind: 'unknown' }
   if (type === 'c') {
@@ -69,7 +72,7 @@ export function parseRoute(pathname: string): ShellRoute {
 
 /** The gateway the address is about, if any. */
 export function routeGatewayId(route: ShellRoute): string | null {
-  return route.kind === 'gateway' || route.kind === 'chat' || route.kind === 'room' ? route.gatewayId : null
+  return route.kind === 'gateway' || route.kind === 'chat' || route.kind === 'room' || route.kind === 'routines' ? route.gatewayId : null
 }
 
 /** The chat or room the address opens, as a contact ID (`room:<id>` for a room). */
@@ -103,6 +106,10 @@ export function contactPath(gatewayId: string, contactId: string, options: { pan
   const roomId = roomIdOf(contactId)
   const path = roomId ? roomPath(gatewayId, roomId, { info: options.panel }) : chatPath(gatewayId, contactId, { profile: options.panel })
   return options.messageId === undefined ? path : `${path}?m=${encodeURIComponent(String(options.messageId))}`
+}
+
+export function routinesPath(gatewayId: string): string {
+  return `${gatewayPath(gatewayId)}/routines`
 }
 
 export function settingsPath(tab?: string | null): string {

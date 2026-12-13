@@ -13,6 +13,7 @@ import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { atlasChat, dated, diskTurn, forgeChat, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
 import { demoDocuments, demoMedia } from '@/demo/media'
 import { demoProviders } from '@/demo/profileUsage'
+import { demoRoomFiles, keepDemoRoomFiles } from '@/demo/roomFiles'
 import { type DemoContext, registerDemo, transformDemoHistory } from '@/demo/registry'
 import { clearDemoDisk } from '@/demo/widgets'
 import { launchRoom, opsTask, tutorReply } from '@/demo/work'
@@ -25,6 +26,7 @@ import { ThreadState } from '@/model/chat/threadState'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { roomContactId } from '@/model/rooms/room'
+import { nameRoomMembers } from '@/model/rooms/roomCalls'
 import { roomSettings } from '@/model/rooms/roomSettings'
 
 const commands: SlashCommand[] = [
@@ -238,25 +240,42 @@ function showWork(model: GatewayModel, context: DemoContext) {
   showLaunchRoom(model, context)
 }
 
-/** The Launch crew room: Forge leads, and gave your question to itself and Atlas. */
+/**
+ * The Launch crew room: Forge leads, and gave your question to itself and Atlas. Scribe joined
+ * later, you sent it a picture and a checklist, and Forge's answer came after the talk moved on,
+ * so it quotes your question. The room takes your posts and files, and nobody answers.
+ */
 function showLaunchRoom(model: GatewayModel, context: DemoContext) {
   const room = model.room(roomContactId(launchRoom(context).id))
   if (!room) return
   let seq = 0
   const you = { kind: 'user', id: 'you' }
   const member = (id: string) => ({ kind: 'member', id })
-  const event = (kind: string, actor: unknown, text: string, minutesAgo: number) => ({
+  const event = (kind: string, actor: unknown, text: string, minutesAgo: number, id?: string, extra: Record<string, unknown> = {}) => ({
     room_id: 'launch',
     seq: ++seq,
-    event_id: `demo-${seq}`,
+    event_id: id ?? `demo-${seq}`,
     kind,
     actor,
     authority_epoch: 1,
-    payload: { text, thread_id: 'main' },
+    payload: { text, thread_id: 'main', ...(kind === 'message.member' ? { member_id: (actor as { id: string }).id } : {}), ...extra },
     created_at: context.ago(minutesAgo) / 1000
   })
+  /** A reply to `question`, in its first round unless said. */
+  const answering = (question: string, round = 0) => ({ discussion_event_id: question, round_index: round })
+  const seat = (profile: string) => ({ member_id: profile, profile, handle: profile, target: { kind: 'local', profile } })
   const events = [
-    event('message.user', you, 'Launch is Thursday. What’s left?', 42),
+    // Scribe joined once the post was being written; the room says so.
+    {
+      room_id: 'launch',
+      seq: ++seq,
+      event_id: 'demo-scribe-joined',
+      kind: 'room.members_changed',
+      actor: { kind: 'system', id: 'room-control' },
+      payload: { previous_members: ['forge', 'atlas'].map(seat), members: ['forge', 'atlas', 'scribe'].map(seat), expected_revision: 1 },
+      created_at: context.ago(50) / 1000
+    },
+    event('message.user', you, 'Launch is Thursday. What’s left?', 42, 'demo-question'),
     {
       room_id: 'launch',
       seq: ++seq,
@@ -266,18 +285,25 @@ function showLaunchRoom(model: GatewayModel, context: DemoContext) {
       payload: { discussion_event_id: 'demo-question', thread_id: 'main', task_id: 'demo-routing', lead_member_id: 'forge', member_ids: ['forge', 'atlas'], fallback: false },
       created_at: context.ago(41) / 1000
     },
-    event('message.member', member('forge'), 'Search on Turbopuffer ships behind a flag tomorrow. Staging is waiting on one migration.', 40),
-    event('message.member', member('atlas'), pricingReply, 38),
-    event('message.user', you, '@scribe how’s the post?', 33),
+    event('message.member', member('forge'), 'Search on Turbopuffer ships behind a flag tomorrow. Staging is waiting on one migration.', 40, undefined, answering('demo-question')),
+    event('message.member', member('atlas'), pricingReply, 38, undefined, answering('demo-question')),
+    // Sent with a picture and a checklist, which open from the room.
+    event('message.user', you, '@scribe how’s the post? Here’s the hero image and the checklist.', 33, 'demo-post', { attachments: demoRoomFiles }),
     event(
       'message.member',
       member('scribe'),
       `The post is ready for a final read. I kept it under 600 words and led with the search demo.\nMEDIA:${demoDocuments.launchPostPath}`,
-      31
+      31,
+      undefined,
+      answering('demo-post')
     ),
-    event('message.member', member('scribe'), demoMedia.clipReply, 30)
+    event('message.member', member('scribe'), demoMedia.clipReply, 30, undefined, answering('demo-post')),
+    // Forge's answer to the first question came after the talk moved on, so it quotes it.
+    event('message.member', member('forge'), 'The migration ran on staging, so search is ready for Thursday.', 29, undefined, answering('demo-question'))
   ]
   room.showDemoRoom(events, roomSettings({ purpose: 'Ship the Thursday launch', notes: 'Staging first. Pricing stays as it is.', routing: 'lead', leadId: 'forge' }))
+  keepDemoRoomFiles(room)
+  nameRoomMembers(model)
 }
 
 function showHome(model: GatewayModel, context: DemoContext) {

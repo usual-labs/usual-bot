@@ -107,11 +107,12 @@ describe('the demo’s chats', () => {
     expect(scribe.questions).toEqual([])
   })
 
-  it('shows the launch room’s discussion, which can’t be sent to', () => {
+  // As on the Mac: your posts and files show at once, and nobody answers.
+  it('shows the launch room’s discussion, which takes your posts', () => {
     const room = work().room('room:launch')!
     expect(room.state.items.length).toBeGreaterThan(3)
     expect(room.members.map((member) => member.profile)).toEqual(['forge', 'atlas', 'scribe'])
     expect(room.leadId).toBe('forge')
-    expect(room.canSend).toBe(false)
+    expect(room.canSend).toBe(true)
   })
 })

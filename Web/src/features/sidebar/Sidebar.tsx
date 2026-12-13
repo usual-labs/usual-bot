@@ -3,7 +3,7 @@
  * `sidebarFooter`, `sidebarToolbar`, `resizeEdge`, `newButton`, `pluginsButton`).
  *
  * The chats on the left of a wide page: Sidebar toggle, Search, Filter and New at the top; the list; then
- * the update notes, the gateway's status, Plugins and Settings at the foot. Drag its edge to resize
+ * the update notes, the gateway's status, Library, Plugins, Routines and Settings at the foot. Drag its edge to resize
  * it; narrower than a list fits, it's the rail of avatars.
  */
 import { PanelLeft, Plus, Puzzle, Search, Settings, UserPlus, Users } from 'lucide-react'
@@ -22,6 +22,7 @@ import { ContactList } from '@/features/sidebar/ContactList'
 import { LibraryButton } from '@/features/library/LibraryView'
 import { GatewayStatusButton } from '@/features/sidebar/GatewayStatusButton'
 import { FilterButton } from '@/features/sidebar/SidebarFilter'
+import { RoutinesButton } from '@/features/routines/RoutinesButton'
 import { dragged, settledWidth } from '@/features/sidebar/sidebarWidth'
 import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
 import type { AppModel } from '@/model/AppModel'
@@ -108,6 +109,7 @@ export function Sidebar({
           {!isRail && <GatewayStatusButton app={app} gateway={gateway} />}
           {!isRail && <LibraryButton gateway={gateway} />}
           {!isRail && <PluginsButton gateway={gateway} onClick={() => navigation.openSettings('plugins')} />}
+          {!isRail && <RoutinesButton gateway={gateway} />}
           <IconButton
             label="Settings"
             tip={withShortcut('Settings', 'settings')}

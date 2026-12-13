@@ -3,30 +3,24 @@
  * what to do, when, and where results go. The gateway checks the schedule; when it can't read one,
  * its own explanation shows here.
  */
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { describeError } from '@/gateway/errors'
-import {
-  deliveryOf,
-  deliveryPlaces,
-  draftFrom,
-  draftIsComplete,
-  emptyDraft,
-  pastRunsOnly,
-  type Routine,
-  type RoutineDelivery,
-  thisChat
-} from '@/model/routines/routine'
+import { draftFrom, draftIsComplete, emptyDraft } from '@/model/routines/draft'
+import { otherClock } from '@/model/routines/clock'
+import { hasOptions } from '@/model/routines/features'
+import { deliveryOf, type Routine } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
 import {
   choiceExpression,
   choiceFrom,
   makeChoice,
+  isOneOffSchedule,
   plainWords,
+  presetHasAmount,
   presetHasTime,
   presetTitle,
   type ScheduleChoice,
@@ -35,6 +29,7 @@ import {
   weekdayName
 } from '@/model/routines/schedule'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
+import { AmountChoice, DeliveryChoices, RoutineOptions, resultsHint } from '@/features/routines/RoutineChoices'
 
 export function RoutineEditor({
   list,
@@ -61,6 +56,9 @@ export function RoutineEditor({
   const schedule = choiceExpression(choice) ?? custom
   const canSave = draftIsComplete({ ...draft, schedule }, routine) && !saving
   const original = routine ? deliveryOf(routine.deliver, list.profile) : null
+  useEffect(() => {
+    void list.loadDeliveryTargets()
+  }, [list])
   const save = async () => {
     if (!canSave) return
     const filled = { ...draft, schedule }
@@ -75,7 +73,6 @@ export function RoutineEditor({
     }
   }
   const scriptOnly = routine?.worksWithoutPrompt === true && routine.prompt.trim() === ''
-  const deliveryKey = (delivery: RoutineDelivery) => (delivery.kind === 'elsewhere' ? `elsewhere:${delivery.raw}` : delivery.kind)
   const time = `${String(choice.hour).padStart(2, '0')}:${String(choice.minute).padStart(2, '0')}`
   return (
     <SheetForm
@@ -146,6 +143,7 @@ export function RoutineEditor({
               </Select>
             </>
           )}
+          {presetHasAmount(choice.preset) && <AmountChoice choice={choice} onChange={setChoice} />}
           {presetHasTime(choice.preset) && (
             <>
               <Label htmlFor={ids.time} className="font-normal">
@@ -183,23 +181,16 @@ export function RoutineEditor({
             </p>
           </>
         ) : (
-          <p className="text-[12.5px] text-secondary-ink">{plainWords(schedule)}</p>
+          // An existing routine keeps its clock; a new one keeps this browser's.
+          <p className="text-[12.5px] text-secondary-ink">{plainWords(schedule, undefined, routine ? otherClock(routine) : null)}</p>
         )}
       </SheetSection>
-      <SheetSection title={<span id={ids.results}>Results</span>} footer={resultsHint(draft.delivery, agentName)}>
-        <RadioGroup
-          aria-labelledby={ids.results}
-          value={deliveryKey(draft.delivery)}
-          onValueChange={(key) => {
-            const delivery = key === 'thisChat' ? thisChat : key === 'pastRunsOnly' ? pastRunsOnly : original
-            if (delivery) setDraft({ ...draft, delivery })
-          }}
-        >
-          <Choice value="thisChat" label="Post in this chat" />
-          <Choice value="pastRunsOnly" label="Keep in past runs only" />
-          {original?.kind === 'elsewhere' && <Choice value={deliveryKey(original)} label={`Keep sending to ${deliveryPlaces(original.raw, list.profile)}`} />}
-        </RadioGroup>
+      <SheetSection title={<span id={ids.results}>Send results to</span>} footer={resultsHint(draft.delivery, agentName, list)}>
+        <DeliveryChoices list={list} original={original} value={draft.delivery} onChange={(delivery) => setDraft({ ...draft, delivery })} labelledBy={ids.results} />
       </SheetSection>
+      {hasOptions(list.features) && (
+        <RoutineOptions draft={draft} onChange={setDraft} features={list.features} isOneOff={isOneOffSchedule(schedule)} routine={routine} agentName={agentName} />
+      )}
       {problem && (
         <p className="text-[13px] text-danger select-text" role="alert">
           {problem}
@@ -207,22 +198,4 @@ export function RoutineEditor({
       )}
     </SheetForm>
   )
-}
-
-function Choice({ value, label }: { value: string; label: string }) {
-  const id = useId()
-  return (
-    <div className="flex items-center gap-2">
-      <RadioGroupItem id={id} value={value} />
-      <Label htmlFor={id} className="font-normal">
-        {label}
-      </Label>
-    </div>
-  )
-}
-
-export function resultsHint(delivery: RoutineDelivery, agentName: string): string {
-  if (delivery.kind === 'thisChat') return `${agentName} gets the result as a message here and replies to it, which uses a turn.`
-  if (delivery.kind === 'pastRunsOnly') return 'Nothing is posted. Open the routine to read each run.'
-  return 'Set up in Hermes. Usual Bot leaves it as it is.'
 }

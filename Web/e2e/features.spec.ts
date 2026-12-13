@@ -1,6 +1,7 @@
 /**
- * The rest of the app in demo mode: a Bot's profile and routines, making a room, searching
- * messages, Settings' appearance, and the phone's Back through a profile page.
+ * The rest of the app in demo mode: a Bot's profile and routines, every Bot's routines and the
+ * Inbox, making a room, searching messages, Settings' appearance, and the phone's Back through a
+ * profile page.
  */
 import { expect, type Page, test } from '@playwright/test'
 
@@ -33,7 +34,7 @@ test.describe('wide page', () => {
     await backups.click()
     const detail = page.getByRole('dialog', { name: 'Verify last night’s backups' })
     await expect(detail.getByRole('button', { name: 'Run Now' })).toBeVisible()
-    await expect(detail.getByRole('heading', { name: 'Past Runs' })).toBeVisible()
+    await expect(detail.getByRole('heading', { name: 'Runs' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(detail).toBeHidden()
     // Focus is back on the routine; Esc again goes back a page in the profile, as ⌘[ does on the Mac.
@@ -44,6 +45,35 @@ test.describe('wide page', () => {
     await profile.getByRole('button', { name: 'Back to Ops' }).click()
     await expect(page).toHaveURL(/\/c\/ops\/profile$/)
     await profile.getByRole('button', { name: 'Close Profile' }).click()
+    await expect(page).toHaveURL(/\/c\/ops$/)
+  })
+
+  test('shows every Bot’s routines, their week and the Inbox, and replies to a result', async ({ page }) => {
+    await page.goto('/g/demo-work/c/ops')
+    const footer = sidebar(page)
+    await footer.getByRole('button', { name: 'Routines' }).click()
+    await expect(page).toHaveURL(/\/g\/demo-work\/routines$/)
+    const routines = page.getByRole('main', { name: 'Routines' })
+    await expect(routines.getByText('2 routines went wrong last time.', { exact: false })).toBeVisible()
+    await expect(routines.getByRole('heading', { level: 2, name: 'Ops' })).toBeVisible()
+    await expect(routines.getByRole('heading', { level: 2, name: 'Atlas' })).toBeVisible()
+
+    await routines.getByRole('radio', { name: 'Week' }).click()
+    await expect(routines.getByRole('heading', { name: 'Today' })).toBeVisible()
+    await expect(routines.getByText('Paused routines aren’t shown.', { exact: false })).toBeVisible()
+
+    await routines.getByRole('radio', { name: 'Inbox, 1 unread' }).click()
+    await routines.getByRole('button', { name: /^Unread\. New papers on vector search, from Atlas/ }).click()
+    const result = page.getByRole('dialog', { name: 'New papers on vector search' })
+    await expect(result.getByText('Faster HNSW rebuilds')).toBeVisible()
+    await result.getByRole('textbox', { name: 'Reply' }).fill('Tell me more about the first')
+    await result.getByRole('button', { name: 'Send' }).click()
+    await expect(result.getByText('Picking this up from the run.', { exact: false })).toBeVisible()
+    await result.getByRole('button', { name: 'Done' }).click()
+    await expect(routines.getByRole('radio', { name: 'Inbox' })).toBeVisible()
+
+    // The chat in the sidebar leaves the page.
+    await footer.getByRole('button', { name: /^Ops\b/ }).click()
     await expect(page).toHaveURL(/\/c\/ops$/)
   })
 
@@ -148,6 +178,16 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: 'Chats' }).click()
     await expect(page).toHaveURL(/\/g\/demo-work$/)
     await expect(list).toBeVisible()
+  })
+
+  test('opens every Bot’s routines from the list, and goes back', async ({ page }) => {
+    await page.goto('/g/demo-work')
+    await page.getByRole('button', { name: 'Routines' }).click()
+    await expect(page).toHaveURL(/\/g\/demo-work\/routines$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Routines' })).toBeVisible()
+    await page.getByRole('button', { name: 'Chats' }).click()
+    await expect(page).toHaveURL(/\/g\/demo-work$/)
+    await expect(page.getByRole('navigation', { name: 'Chat list' })).toBeVisible()
   })
 
   test('searches from the list', async ({ page }) => {

@@ -26,6 +26,7 @@ import '@/demo/bringOver'
 import '@/demo/finding'
 import '@/demo/freshChat'
 import '@/demo/sidebar'
+import '@/demo/inbox'
 
 export const demoGateways: GatewaySummary[] = [
   { id: 'demo-work', name: 'Work', address: workAddress, signedIn: true },

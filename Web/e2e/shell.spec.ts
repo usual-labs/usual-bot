@@ -67,10 +67,10 @@ test.describe('wide page', () => {
     await expect(palette).toBeHidden()
     await expect(page.locator('html')).toHaveClass(/dark/)
 
-    // Chats come newest first: Launch crew's last message is Scribe's, so it matches too. Messages follow.
+    // Chats come first, then messages. Launch crew's last message is Forge's, so only Scribe's chat matches.
     await page.keyboard.press(`${mod}+k`)
     await page.keyboard.type('scri')
-    await expect(palette.getByRole('group', { name: 'Chats' }).getByRole('option')).toHaveCount(2)
+    await expect(palette.getByRole('group', { name: 'Chats' }).getByRole('option')).toHaveCount(1)
     await expect(palette.getByRole('group', { name: 'Messages' })).toBeVisible()
     await palette.getByRole('group', { name: 'Chats' }).getByRole('option', { name: /^Scribe/ }).click()
     await expect(page).toHaveURL(/\/c\/scribe$/)

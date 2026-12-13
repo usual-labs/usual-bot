@@ -4,10 +4,12 @@
  * header (the room's name, which opens `RoomInfoPanel`) above it; the message box is the
  * composer's `RoomComposer`.
  *
- * Rooms push nothing: the room reads new events every 2 s while it's on screen. Messages you sent
- * show faded until the room has them; who's replying shows after the newest message, then what
- * waits on you: a member asking to run a command, a reply that didn't finish, or a discussion the
- * gateway paused.
+ * The room reads new events while it's on screen: every 2 s, or every 30 s as a backstop where
+ * the gateway says when it moves (`RoomThread.pollInterval`). Messages you sent show faded until
+ * the room has them; who's replying shows after the newest message, then what waits on you: a
+ * member asking to run a command, a reply that didn't finish, or a discussion the gateway paused.
+ * Each Bot's name shows in its avatar's colour, a late reply quotes what it answers, and files
+ * show as tiles under their message (`RoomMessageParts`).
  */
 import { LoaderCircle } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useRef } from 'react'
@@ -16,6 +18,8 @@ import { RoomAvatar } from '@/components/avatar/AgentAvatar'
 import { composerState } from '@/features/composer/composerState'
 import { quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
 import type { ViewedFile } from '@/features/files/fileSource'
+import { memberColor } from '@/features/rooms/memberColor'
+import { RoomFilesRow, RoomReplyQuote, sendingFilesWords } from '@/features/rooms/RoomMessageParts'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { newLineItem, type ReadableItem } from '@/model/chat/readState'
@@ -49,7 +53,7 @@ export function RoomPane({ gatewayId, roomId }: { gatewayId: string; roomId: str
   const room = useRoom(contactId)
   const contact = gateway?.contact(contactId) ?? null
 
-  // Rooms push nothing: read new events while the room is on screen.
+  // Read new events while the room is on screen; the gateway's word on a change reads it sooner.
   useEffect(() => room?.watch(), [room])
 
   if (!gateway || !contact) return null
@@ -70,13 +74,14 @@ export function RoomPane({ gatewayId, roomId }: { gatewayId: string; roomId: str
   )
 }
 
-/** A room member's name and avatar: the Bot's own from the sidebar when it's on this gateway. */
+/** A room member's name, avatar and colour: the Bot's own from the sidebar when it's on this gateway. A member who left keeps them. */
 function memberAuthor(room: RoomThread, agents: readonly Contact[], memberId: string): MemberAuthor | null {
-  const member = room.state.member(memberId)
+  const member = room.state.anyMember(memberId)
   if (!member) return null
   const agent = member.profile === undefined ? undefined : agents.find((bot) => profileOf(bot) === member.profile)
-  if (agent) return { name: agent.name, contact: { ...agent, activity: 'idle' }, handle: member.handle }
-  return { name: room.state.name(memberId), contact: makeContact({ id: member.profile ?? member.id, name: member.handle }), handle: member.handle }
+  if (agent) return { name: agent.name, contact: { ...agent, activity: 'idle' }, handle: member.handle, color: memberColor(agent) }
+  const contact = makeContact({ id: member.profile ?? member.id, name: member.handle })
+  return { name: room.state.name(memberId), contact, handle: member.handle, color: memberColor(contact) }
 }
 
 function readableOf(item: TranscriptItem): ReadableItem {
@@ -91,7 +96,8 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
   const preferences = useChatPreferences()
   const showsTools = preferences.advancedView
   const items = room.state.items
-  const agents = useMemo(() => gateway.contacts.filter((bot) => bot.kind === 'agent'), [gateway.contacts])
+  // Hidden Bots too: one may still be in the room.
+  const agents = useMemo(() => [...gateway.contacts, ...gateway.hiddenBots].filter((bot) => bot.kind === 'agent'), [gateway.contacts, gateway.hiddenBots])
   const members = useMemo(() => contact.memberIds.flatMap((id) => gateway.contact(id) ?? []), [contact.memberIds, gateway])
   const author = (memberId: string) => memberAuthor(room, agents, memberId)
 
@@ -146,11 +152,15 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
 
   const live = (
     <>
-      {room.pending.map((message) => (
-        <div key={message.id} role="group" aria-label={`Sending: ${message.text}`} className="row-rise flex justify-end opacity-60">
-          <UserBubbleContent text={message.text} />
-        </div>
-      ))}
+      {room.pending.map((message) => {
+        const files = message.files ?? []
+        return (
+          <div key={message.id} role="group" aria-label={files.length > 0 ? `${sendingFilesWords(files)} ${message.text}` : `Sending: ${message.text}`} className="row-rise flex flex-col items-end gap-1 opacity-60">
+            {message.text !== '' && <UserBubbleContent text={message.text} />}
+            {files.length > 0 && <span className="text-[12px] text-secondary-ink">{sendingFilesWords(files)}</span>}
+          </div>
+        )
+      })}
       {[...room.working].sort().map((memberId) => {
         const who = author(memberId)
         if (!who) return null
@@ -219,10 +229,17 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     if (row.kind !== 'item') return null
     const item = items[row.index]
     const date = dates.get(item.id)
+    const files = room.state.files.get(item.id)
+    const quote = item.content.kind === 'member' ? room.state.replyTo(item.id) : undefined
+    const quoted = quote && quote.memberId !== null ? author(quote.memberId) : null
+    // Files alone are a message: no empty bubble over them.
+    const filesOnly = item.content.kind === 'user' && item.content.text === '' && files !== undefined
     return (
       <>
         {date && <DateLabel text={date} />}
-        <ItemView item={item} scope={contact.id} agentName={contact.name} author={item.content.kind === 'member' ? author(item.content.id) : null} />
+        {quote && <RoomReplyQuote author={quote.memberId === null ? 'You' : (quoted?.name ?? room.state.name(quote.memberId))} text={quote.text} color={quoted?.color ?? null} onShow={() => navigation.openContact(contact.id, { messageId: quote.itemId })} />}
+        {!filesOnly && <ItemView item={item} scope={contact.id} agentName={contact.name} author={item.content.kind === 'member' ? author(item.content.id) : null} />}
+        {files && <RoomFilesRow files={files} room={room} isMine={item.content.kind === 'user'} openFile={openFile} />}
       </>
     )
   }
@@ -279,7 +296,7 @@ function useRoomActions(gateway: GatewayModel, contact: Contact, room: RoomThrea
     const sender = (item: TranscriptItem): { author: string; mention: string | null } => {
       if (item.content.kind !== 'member') return { author: 'You', mention: null }
       const id = item.content.id
-      const handle = room.state.member(id)?.handle ?? null
+      const handle = room.state.anyMember(id)?.handle ?? null
       return { author: memberAuthor(room, agents, id)?.name ?? handle ?? id, mention: handle }
     }
     const never = () => false

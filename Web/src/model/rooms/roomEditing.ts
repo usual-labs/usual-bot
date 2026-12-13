@@ -9,6 +9,8 @@ import type { Link } from '@/gateway/link'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { contactFromRoom, parseRoomSummary, roomContactId, type RoomSummary } from '@/model/rooms/room'
+import { nameRoomMembers } from '@/model/rooms/roomCalls'
+import { memberProfiles, offers, updateMembers, updateSampleMembers } from '@/model/rooms/roomMembers'
 import { type RoomRouting, roomRoutings, roomSettings, type RoomSettings, sameSettings, settingsParams } from '@/model/rooms/roomSettings'
 
 function onlineLink(model: GatewayModel): Link {
@@ -108,6 +110,27 @@ export async function renameRoom(model: GatewayModel, contact: Contact, name: st
   model.contacts = model.contacts.map((item) => (item.id === contact.id ? { ...item, name: trimmed } : item))
   listed(model)
   void room.sync()
+}
+
+/** Changes which of this gateway's Bots are in a room. The room keeps its messages. */
+export async function updateRoomMembers(model: GatewayModel, contact: Contact, agents: Contact[]) {
+  const room = model.rooms.get(contact.id)
+  if (!room) return
+  const profiles = agents.map(profileOf)
+  if (JSON.stringify(profiles) === JSON.stringify(memberProfiles(room))) return
+  // The Bots Change Members listed; a member not among them stays in the room.
+  const offered = new Set(
+    [...model.contacts, ...model.hiddenBots]
+      .filter((item) => item.kind === 'agent')
+      .map(profileOf)
+      .filter((profile) => offers(room, profile))
+  )
+  if (model.isDemo) updateSampleMembers(room, profiles, offered)
+  else await updateMembers(room, profiles, offered, onlineLink(model))
+  model.roomEdits += 1
+  model.contacts = model.contacts.map((item) => (item.id === contact.id ? { ...item, memberIds: memberProfiles(room) } : item))
+  listed(model)
+  nameRoomMembers(model)
 }
 
 /** Stops a room and deletes it and its messages for good. Its Bots and their chats stay. */

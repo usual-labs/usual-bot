@@ -1,5 +1,6 @@
 /** Port of HermesKit/Routines/RoutineBackend.swift. */
 import { type HTTPSource, escapePart, isStatus, profilePath, requireHTTP } from '@/model/profile/http'
+import { deliveryApps, type DeliveryTarget, type RoutineFeatures } from '@/model/routines/features'
 import { isObject, parseRoutine, type Routine } from '@/model/routines/routine'
 import { parseRun, parseStoredMessage, type RoutineRun, type RunMessage } from '@/model/routines/run'
 import { parseCatalog, type RoutineTemplate } from '@/model/routines/template'
@@ -11,11 +12,15 @@ const invalid = () => new Error('The gateway sent a response Usual Bot doesn’t
 export interface RoutineBackend {
   list(): Promise<Routine[]>
   setOn(on: boolean, id: string): Promise<Routine | null>
-  create(body: Record<string, string>): Promise<Routine | null>
-  update(id: string, updates: Record<string, string>): Promise<Routine | null>
+  create(body: Record<string, unknown>): Promise<Routine | null>
+  update(id: string, updates: Record<string, unknown>): Promise<Routine | null>
   delete(id: string): Promise<void>
   /** Runs the routine now and answers when the run ends. */
   trigger(id: string): Promise<Routine | null>
+  /** Stops the run going now. Answers whether there was one to stop. */
+  cancel(id: string): Promise<boolean>
+  /** What the gateway's cron routes take. `null` when that couldn't be read, to ask again later. */
+  features(): Promise<RoutineFeatures | null>
   runs(id: string): Promise<RoutineRun[]>
   messages(runId: string): Promise<RunMessage[]>
   /** The fill-in templates New Routine offers. Empty on a gateway without them. */
@@ -24,6 +29,8 @@ export interface RoutineBackend {
   createFromTemplate(key: string, values: Record<string, string>): Promise<unknown>
   /** The Bot's skills, to tell which ones a new routine can't load. */
   skills(): Promise<Skill[]>
+  /** The messaging apps a routine's results can go to. */
+  deliveryTargets(): Promise<DeliveryTarget[]>
 }
 
 /**
@@ -36,7 +43,8 @@ export class GatewayRoutines implements RoutineBackend {
 
   constructor(
     private readonly profile: string,
-    private readonly http: HTTPSource
+    private readonly http: HTTPSource,
+    private readonly readFeatures: () => Promise<RoutineFeatures | null> = () => Promise.resolve(null)
   ) {}
 
   async list() {
@@ -49,11 +57,11 @@ export class GatewayRoutines implements RoutineBackend {
     return parseRoutine(await this.call(`/api/cron/jobs/${escapePart(id)}/${on ? 'resume' : 'pause'}`, 'POST'))
   }
 
-  async create(body: Record<string, string>) {
+  async create(body: Record<string, unknown>) {
     return parseRoutine(await this.call('/api/cron/jobs', 'POST', body))
   }
 
-  async update(id: string, updates: Record<string, string>) {
+  async update(id: string, updates: Record<string, unknown>) {
     return parseRoutine(await this.call(`/api/cron/jobs/${escapePart(id)}`, 'PUT', { updates }))
   }
 
@@ -63,6 +71,15 @@ export class GatewayRoutines implements RoutineBackend {
 
   async trigger(id: string) {
     return parseRoutine(await this.call(`/api/cron/jobs/${escapePart(id)}/trigger`, 'POST'))
+  }
+
+  async cancel(id: string) {
+    const answer = await this.call<unknown>(`/api/cron/jobs/${escapePart(id)}/cancel`, 'POST')
+    return isObject(answer) && typeof answer.cancelled === 'boolean' ? answer.cancelled : true
+  }
+
+  features() {
+    return this.readFeatures()
   }
 
   async runs(id: string) {
@@ -93,6 +110,10 @@ export class GatewayRoutines implements RoutineBackend {
 
   async skills() {
     return parseSkills(await this.call('/api/skills'))
+  }
+
+  async deliveryTargets() {
+    return deliveryApps(await this.call('/api/cron/delivery-targets'))
   }
 
   private call<T = unknown>(route: string, method = 'GET', body?: unknown, query = ''): Promise<T> {

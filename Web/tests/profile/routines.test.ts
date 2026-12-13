@@ -5,18 +5,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { GatewayRoutines } from '@/model/routines/backend'
-import {
-  deliveryOf,
-  deliveryPlaces,
-  draftFrom,
-  draftIsComplete,
-  draftUpdates,
-  emptyDraft,
-  makeRoutine,
-  parseRoutine,
-  routineTitle,
-  soonestRoutines
-} from '@/model/routines/routine'
+import { draftFrom, draftIsComplete, draftUpdates, emptyDraft } from '@/model/routines/draft'
+import { deliveryOf, deliveryPlaces, makeRoutine, parseRoutine, routineTitle, soonestRoutines } from '@/model/routines/routine'
 import { RoutineList } from '@/model/routines/RoutineList'
 import { parseRun, parseStoredMessage } from '@/model/routines/run'
 import { RunningRoutines } from '@/model/routines/RunningRoutines'
@@ -189,9 +179,10 @@ describe('the routine list', () => {
       },
       [`GET ${base}?profile=job-scout`]: () => [job({ id: 'new' })]
     })
+    routines.deviceTimeZone = 'Europe/Berlin'
     const created = await routines.create({ ...emptyDraft(), prompt: 'Summarise my inbox', schedule: '0 8 * * 1-5' })
     expect(created?.id).toBe('new')
-    expect(sent).toEqual({ name: '', prompt: 'Summarise my inbox', schedule: '0 8 * * 1-5', deliver: 'bot-chat:job-scout' })
+    expect(sent).toEqual({ name: '', prompt: 'Summarise my inbox', schedule: '0 8 * * 1-5', deliver: 'bot-chat:job-scout', timezone: 'Europe/Berlin' })
     expect(routines.routines.map((routine) => routine.id)).toEqual(['new'])
   })
 

@@ -97,8 +97,8 @@ export function launchRoom(context: DemoContext): RoomSummary {
     id: 'launch',
     name: 'Launch crew',
     members: ['forge', 'atlas', 'scribe'].map((id) => ({ id, profile: id, handle: id })),
-    updatedAt: context.ago(30),
-    latestSeq: 6
+    updatedAt: context.ago(29),
+    latestSeq: 9
   }
 }
 
@@ -106,7 +106,7 @@ export function launchRoom(context: DemoContext): RoomSummary {
 export function showWorkDemo(model: GatewayModel, context: DemoContext) {
   model.showDemo((demo) => {
     const room = launchRoom(context)
-    const roomContact = { ...contactFromRoom(room), preview: 'Scribe: Here’s the teaser for the post', lastActive: context.ago(30) }
+    const roomContact = { ...contactFromRoom(room), preview: 'Forge: The migration ran on staging, so search is ready for Thursday.', lastActive: context.ago(29) }
     demo.contacts = [...bots.map((bot) => agent(bot, context)), roomContact]
     // One Bot hidden, so Settings › General has one to show again.
     demo.hiddenBots = [agent(courier, context)]

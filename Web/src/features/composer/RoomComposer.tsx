@@ -1,10 +1,12 @@
 /**
  * The message box half of UsualUI/Room/RoomPane.swift: a room's box, with `@` suggesting its
  * members and `/` their skills (`RoomSkills`), the plan-limit strip of the fullest member above it,
- * and Stop asking everyone to stop. Rooms take text only: no files, queue or call.
+ * and Stop asking everyone to stop. Rooms take files where the gateway does (`takesFiles`), and
+ * have no queue or call.
  */
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { approvalPlaceholder } from '@/features/composer/approvalKeys'
+import { ChatDropZone } from '@/features/composer/ChatDropZone'
 import { useComposerState } from '@/features/composer/composerState'
 import { ConnectionNotice } from '@/features/composer/ConnectionNotice'
 import { MessageBox } from '@/features/composer/MessageBox'
@@ -18,6 +20,7 @@ import type { DraftEntry } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { useDraft, useGateway, useRoom } from '@/model/react'
+import { sendWithFiles, takesFiles } from '@/model/rooms/roomFiles'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 import type { SkillList } from '@/model/skills/SkillList'
 
@@ -94,8 +97,10 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
           ? 'The room is still loading. What you wrote stays here.'
           : 'The gateway’s room service isn’t running, so Bots won’t answer. What you wrote stays here.'
 
+  const attaches = takesFiles(room)
   return (
     <>
+      {attaches && <ChatDropZone enabled onDrop={(files) => composer.addAttachments(files)} />}
       <ConnectionNotice state={gateway.linkState} subject={contact.name} asOf={null} onRetry={() => gateway.reconnect()} />
       <RoomPlanLimitNotice gateway={gateway} members={members} />
       <MessageBox
@@ -109,6 +114,19 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
         cantSend={cantSend}
         stopLabel={`Stop everyone in ${contact.name}`}
         accent={null}
+        attaching={
+          attaches
+            ? {
+                attachments: composer.attachments,
+                add: (files) => composer.addAttachments(files),
+                remove: (attachment) => composer.removeAttachment(attachment.id),
+                canSend: room.canSend,
+                isUploading: room.pending.some((message) => (message.files?.length ?? 0) > 0),
+                send: (text, files) => sendWithFiles(room, text, files),
+                sent: (files) => composer.sent(files)
+              }
+            : null
+        }
         mentions={mentions}
         quotes={draft.quotes}
         onQuotes={(quotes) => draft.setQuotes(quotes)}

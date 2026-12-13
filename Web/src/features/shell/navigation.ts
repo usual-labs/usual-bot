@@ -16,6 +16,7 @@ import {
   parseRoute,
   roomPath,
   routeContactId,
+  routinesPath,
   routeHasPanel,
   type ScreenKind,
   type ShellRoute,
@@ -86,6 +87,9 @@ export interface ShellNavigation {
   /** Settings, at `tab`. Switching tabs replaces the address, so Back leaves Settings. */
   openSettings(tab?: string | null): void
   closeSettings(): void
+  /** Every Bot's routines and the Inbox, a page of its own. */
+  openRoutines(): void
+  closeRoutines(): void
   /** Takes the search hit (`?m=`) off the address once the chat scrolled to it. */
   clearMessageJump(): void
 }
@@ -148,6 +152,12 @@ export function useShellNavigation(): ShellNavigation {
         if (state?.from && state.fromList && window.history.length > 2) navigate(-2)
         else leave(navigate, location, lastChatPath(app) ?? '/')
       },
+      openRoutines: () => {
+        if (activeId && route.kind !== 'routines') go(routinesPath(activeId), false, { from: here(location) })
+      },
+      closeRoutines: () => {
+        if (route.kind === 'routines') leave(navigate, location, isPhone ? gatewayPath(route.gatewayId) : (lastChatPath(app) ?? gatewayPath(route.gatewayId)))
+      },
       clearMessageJump: () => {
         if (messageJump(location.search) !== null) navigate(location.pathname, { replace: true, state: location.state })
       }
@@ -175,4 +185,4 @@ export function useRouteContactId(): string | null {
   return routeContactId(useShellRoute())
 }
 
-export { chatPath, contactPath, gatewayPath, roomPath, settingsPath }
+export { chatPath, contactPath, gatewayPath, roomPath, routinesPath, settingsPath }

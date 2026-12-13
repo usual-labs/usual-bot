@@ -1,7 +1,7 @@
 /**
  * A chat in demo mode: sending and the scripted reply, an approval, a question, queueing a message
- * behind a running reply and stopping it, and replying to words picked in a room. The demo's chats
- * answer without a gateway.
+ * behind a running reply and stopping it, replying to words picked in a room, and a room's quotes,
+ * files and members. The demo's chats answer without a gateway.
  */
 import { expect, type Page, test } from '@playwright/test'
 
@@ -94,4 +94,21 @@ test('replies to words picked in a room member’s message', async ({ page }) =>
   const quotes = room.getByRole('group', { name: 'Quotes in your message' })
   await expect(quotes.getByRole('button', { name: 'Don’t reply to Forge' })).toBeVisible()
   await expect(room.getByRole('textbox')).toBeFocused()
+})
+
+test('quotes a late reply in a room, shows its files, and changes its members', async ({ page }) => {
+  await page.goto('/g/demo-work/r/launch/info')
+  const room = chat(page, 'Launch crew')
+  await expect(room.getByRole('button', { name: 'Answering You: Launch is Thursday. What’s left?' })).toBeVisible()
+  await expect(room.getByRole('button', { name: 'Image launch-hero.png' })).toBeVisible()
+  await expect(room.getByRole('button', { name: 'File launch-checklist.md' })).toBeVisible()
+  // Forge's ask in the room comes first: members change once nothing waits.
+  await room.getByRole('button', { name: 'Allow once' }).click()
+  await expect(room.getByRole('button', { name: 'Allow once' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Change Members…' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Change Members' })
+  await sheet.getByRole('checkbox', { name: /Ops/ }).click()
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(room.getByText('Ops joined the room')).toBeVisible()
 })

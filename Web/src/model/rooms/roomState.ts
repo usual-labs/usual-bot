@@ -8,6 +8,7 @@ import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
 import { roomFailureReason } from '@/model/chat/turnFailure'
 import { friendlyName } from '@/model/roster/profileRow'
 import { parseRoomMember, type RoomEvent, type RoomMember } from '@/model/rooms/room'
+import { type RoomFile, roomFiles, RoomReplies, type RoomReplyTo } from '@/model/rooms/roomMessages'
 import { type PausedDiscussion, pausedDiscussion, parseRoomSettings, type RoomSettings, roomSettings } from '@/model/rooms/roomSettings'
 
 /** `@handle` words, matching the gateway's own mention rule. */
@@ -16,6 +17,11 @@ export function mentionsIn(text: string): string[] {
 }
 
 const memberIds = (value: unknown): string[] => rows(value).flatMap((id) => (typeof id === 'string' ? [id] : []))
+const andList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
+
+type Entry = { kind: 'event'; event: RoomEvent } | { kind: 'notice'; text: string; date: number }
+
+const sameNames = (lhs: ReadonlyMap<string, string>, rhs: ReadonlyMap<string, string>) => lhs.size === rhs.size && [...lhs].every(([key, value]) => rhs.get(key) === value)
 
 export class RoomState {
   items: readonly TranscriptItem[] = []
@@ -45,6 +51,16 @@ export class RoomState {
   private grants = 0
   /** When the event being applied happened. Set only while applying it. */
   private eventDate: number | null = null
+  /** What the sidebar calls each Bot, by profile (`useNames`). */
+  agentNames: ReadonlyMap<string, string> = new Map()
+  /** What the items were built from, in order, to build them again under new names. */
+  private history: Entry[] = []
+  /** Files sent with messages, by transcript item. */
+  readonly files = new Map<number, RoomFile[]>()
+  /** What member replies answer. */
+  private replies = new RoomReplies()
+  /** Members the room had before an edit, by ID: their messages keep their names. */
+  private readonly formerMembers = new Map<string, RoomMember>()
 
   constructor(members: RoomMember[]) {
     this.members = members
@@ -54,13 +70,51 @@ export class RoomState {
     return this.members.find((member) => member.id === id)
   }
 
+  /** A member, or one the room had before its members were changed. */
+  anyMember(id: string): RoomMember | undefined {
+    return this.member(id) ?? this.formerMembers.get(id)
+  }
+
+  /** The member a Bot was when it was last in the room, to seat it again under the same ID. */
+  formerMember(profile: string): RoomMember | undefined {
+    return [...this.formerMembers.values()].filter((member) => member.profile === profile).sort((lhs, rhs) => (lhs.id < rhs.id ? -1 : lhs.id > rhs.id ? 1 : 0))[0]
+  }
+
+  /** The message a member's reply answers, where the order doesn't already show it. */
+  replyTo(itemId: number): RoomReplyTo | undefined {
+    return this.replies.quotes.get(itemId)
+  }
+
   /** Applies events after `cursor`, in order; anything at or before it was applied already. */
   apply(events: RoomEvent[]) {
     for (const event of [...events].sort((lhs, rhs) => lhs.seq - rhs.seq)) {
       if (event.seq <= this.cursor) continue
+      this.history.push({ kind: 'event', event })
       this.applyEvent(event)
       this.cursor = event.seq
     }
+  }
+
+  /**
+   * Names members as the sidebar names their Bots, by profile. Notices are text, so what's shown
+   * is built again from the log: a Bot renamed later reads the same in them as on its messages.
+   * The rows keep their IDs and dates. Says whether anything changed.
+   */
+  useNames(names: ReadonlyMap<string, string>): boolean {
+    if (sameNames(names, this.agentNames)) return false
+    const renamed = new RoomState(this.members)
+    renamed.agentNames = names
+    for (const entry of this.history) {
+      if (entry.kind === 'event') {
+        renamed.applyEvent(entry.event)
+        renamed.cursor = entry.event.seq
+      } else renamed.append({ kind: 'notice', text: entry.text }, entry.date)
+    }
+    renamed.history = this.history
+    // As the room's status last reported them; the log's own changes were replayed above.
+    renamed.members = this.members
+    Object.assign(this, renamed)
+    return true
   }
 
   private applyEvent(event: RoomEvent) {
@@ -91,7 +145,12 @@ export class RoomState {
         this.stopped = false
         this.grants = 0
         this.pause = null
-        if (nonBlank(words) !== undefined) this.append({ kind: 'user', text: words })
+        const sent = roomFiles(field(payload, 'attachments'), event.id)
+        // Files alone are a message too: the gateway takes one with no words.
+        if (nonBlank(words) === undefined && sent.length === 0) return
+        const itemId = this.append({ kind: 'user', text: nonBlank(words) ?? '' })
+        if (sent.length > 0) this.files.set(itemId, sent)
+        this.replies.user(event.id, itemId, words)
         return
       }
       case 'message.member': {
@@ -100,7 +159,15 @@ export class RoomState {
         const words = nonBlank(text('text'))
         if (words === undefined) return
         const author = text('member_id') ?? event.actorId ?? ''
-        this.append({ kind: 'member', id: author, text: words })
+        const itemId = this.append({ kind: 'member', id: author, text: words })
+        const sent = roomFiles(field(payload, 'attachments'), event.id)
+        if (sent.length > 0) this.files.set(itemId, sent)
+        const handle = this.anyMember(author)?.handle.toLowerCase()
+        const round = field(payload, 'round_index')
+        this.replies.member(event.id, itemId, author, words, text('discussion_event_id') ?? null, typeof round === 'number' ? round : null, (said) => {
+          const mentioned = new Set(mentionsIn(said).map((mention) => mention.toLowerCase()))
+          return mentioned.has('all') || mentioned.has('everyone') || (handle !== undefined && mentioned.has(handle))
+        })
         const handedTo = this.mentionedMembers(words, author)
         if (handedTo.length > 0) this.notice(`${this.name(author)} handed off to ${handedTo.map((id) => this.name(id)).join(', ')}`)
         return
@@ -161,11 +228,8 @@ export class RoomState {
         if (name !== undefined) this.notice(`Room renamed to “${name}”`)
         return
       }
-      case 'room.members_changed': {
-        const members = field(payload, 'members')
-        if (Array.isArray(members)) this.members = members.map(parseRoomMember).filter((member): member is RoomMember => member !== null)
-        return this.notice('Members changed')
-      }
+      case 'room.members_changed':
+        return this.applyMembersChanged(payload)
       case 'room.disbanded':
         return this.notice('This room was closed')
       default:
@@ -173,6 +237,25 @@ export class RoomState {
       // room's status reports; they add nothing to read. A Bot that passes (settles without
       // replying) leaves no line.
     }
+  }
+
+  private applyMembersChanged(payload: unknown) {
+    // Hermes ends any discussion before a change of members: Continue has nothing to reopen, even
+    // after a cap written late.
+    this.stopped = true
+    this.pause = null
+    this.choosingLead = null
+    const parse = (value: unknown) => (Array.isArray(value) ? value.map(parseRoomMember).filter((member): member is RoomMember => member !== null) : null)
+    const before = parse(field(payload, 'previous_members')) ?? this.members
+    for (const member of before) this.formerMembers.set(member.id, member)
+    this.members = parse(field(payload, 'members')) ?? this.members
+    const was = new Set(before.map((member) => member.id))
+    const now = new Set(this.members.map((member) => member.id))
+    const added = this.members.filter((member) => !was.has(member.id)).map((member) => this.name(member.id))
+    const removed = before.filter((member) => !now.has(member.id)).map((member) => this.name(member.id))
+    if (added.length > 0) this.notice(`${andList.format(added)} joined the room`)
+    if (removed.length > 0) this.notice(`${andList.format(removed)} left the room`)
+    if (added.length === 0 && removed.length === 0) this.notice('Members changed')
   }
 
   private applyActivity(payload: unknown) {
@@ -237,11 +320,12 @@ export class RoomState {
     return changed.notes !== this.settings.notes ? 'The room’s notes changed' : null
   }
 
-  /** The name a member shows. Bots use their sidebar name, resolved by the view. */
+  /** The name a member shows: its Bot's sidebar name where it's on this gateway, else the room's. */
   name(memberId: string): string {
-    const member = this.member(memberId)
+    const member = this.anyMember(memberId)
     if (!member) return memberId
-    return member.displayName ?? friendlyName(member.profile ?? member.handle)
+    const sidebar = member.profile === undefined ? undefined : this.agentNames.get(member.profile)
+    return sidebar ?? member.displayName ?? friendlyName(member.profile ?? member.handle)
   }
 
   /** Members @mentioned in a reply, in room order: the gateway routes the next round to them. */
@@ -252,7 +336,9 @@ export class RoomState {
   }
 
   addNotice(text: string) {
-    this.notice(text)
+    const date = Date.now()
+    this.append({ kind: 'notice', text }, date)
+    this.history.push({ kind: 'notice', text, date })
   }
 
   /** Adds an answer to the newest message's approvals line (`AnsweredApproval`), or starts one. */
@@ -270,8 +356,11 @@ export class RoomState {
     this.append({ kind: 'notice', text })
   }
 
-  private append(content: Content) {
-    this.items = [...this.items, { id: this.nextId, content, rowId: null, reactions: [], date: this.eventDate ?? Date.now() }]
+  /** Adds an item and returns its ID. */
+  private append(content: Content, date?: number): number {
+    const id = this.nextId
+    this.items = [...this.items, { id, content, rowId: null, reactions: [], date: date ?? this.eventDate ?? Date.now() }]
     this.nextId += 1
+    return id
   }
 }
