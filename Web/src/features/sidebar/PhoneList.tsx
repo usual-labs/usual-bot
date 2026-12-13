@@ -3,7 +3,7 @@
  * `phoneSettingsButton`).
  *
  * A narrow page is laid out as the iPhone app: Settings (its dot the gateway's state), the link's
- * pill once it has held a moment, and New at the top; the list; a search field at the foot that
+ * pill once it has held a moment, Routines and New at the top; the list; a search field at the foot that
  * filters the list and searches messages below it.
  */
 import { Search, Settings, X } from 'lucide-react'
@@ -17,6 +17,7 @@ import { SearchResults } from '@/features/search/SearchResults'
 import { ContactList } from '@/features/sidebar/ContactList'
 import { linkDotClass } from '@/features/sidebar/GatewayStatusButton'
 import { EmptyList, NewButton } from '@/features/sidebar/Sidebar'
+import { RoutinesButton } from '@/features/routines/RoutinesButton'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
 
@@ -46,7 +47,8 @@ export function PhoneList({ gateway, watch, selected }: { gateway: GatewayModel;
           </button>
         </div>
         <div>{note && <LinkPill note={note} onClick={() => navigation.openSettings('connection')} />}</div>
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          <RoutinesButton gateway={gateway} size={44} />
           <NewButton gateway={gateway} look="round" size={44} />
         </div>
       </header>

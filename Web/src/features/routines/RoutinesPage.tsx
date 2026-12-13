@@ -47,7 +47,7 @@ export function RoutinesPage({ list: shared, agentName, online }: { list: Routin
   )
 }
 
-function RoutineRow({ routine, list, open }: { routine: Routine; list: RoutineList; open: () => void }) {
+export function RoutineRow({ routine, list, open }: { routine: Routine; list: RoutineList; open: () => void }) {
   const title = routineTitle(routine, list.profile)
   return (
     <div className="flex items-center gap-3 px-3.5 py-2.5">

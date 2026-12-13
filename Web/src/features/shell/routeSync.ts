@@ -97,6 +97,6 @@ export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; 
   const title = contactId ? gateway?.contact(contactId)?.name : null
   useEffect(() => {
     // Through the notifications, which put the unread count in front (model/notifications/pageTitle.ts).
-    setPageTitle(route.kind === 'settings' ? 'Settings – Usual Bot' : title ? `${title} – Usual Bot` : 'Usual Bot')
+    setPageTitle(route.kind === 'settings' ? 'Settings – Usual Bot' : route.kind === 'routines' ? 'Routines – Usual Bot' : title ? `${title} – Usual Bot` : 'Usual Bot')
   }, [title, route.kind])
 }

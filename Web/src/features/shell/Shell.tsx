@@ -25,6 +25,7 @@ import { NewBotDialog } from '@/features/profile/NewBotDialog'
 import { NotificationHost } from '@/features/notifications/NotificationHost'
 import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
 import { RoomEditorHost } from '@/features/rooms/RoomEditing'
+import { AllRoutinesPage } from '@/features/routines/AllRoutinesPage'
 // The Bot profile's Vault page registers itself when this loads.
 import '@/features/vault/VaultPage'
 import { chatNumber } from '@/features/shell/keyboard'
@@ -70,6 +71,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
 
   const base = underneath(route, location.state)
   const onGateway = routeGatewayId(base) === gateway.id
+  const routines = onGateway && base.kind === 'routines' ? <AllRoutinesPage gateway={gateway} isPhone={isPhone} /> : null
   const contactId = onGateway ? routeContactId(base) : route.kind === 'settings' && !isPhone ? gateway.lastChat : null
   const spec = !isPhone && routeHasPanel(base) && contactId ? panelSpecOf(contactId) : null
   const panelWidth = spec ? panels.widthOf(spec) : 0
@@ -139,6 +141,10 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
             <div key={contactId} className="push-in absolute inset-0 flex">
               {chat}
             </div>
+          ) : routines ? (
+            <div key="routines" className="push-in absolute inset-0 flex">
+              {routines}
+            </div>
           ) : (
             <PhoneList gateway={gateway} watch={watch} selected={null} />
           )}
@@ -146,7 +152,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       ) : (
         <div className="flex h-full w-full overflow-hidden bg-window">
           <Sidebar app={app} gateway={gateway} watch={watch} size={size} selected={contactId} numbers={numbers} numberKey={numberKey} />
-          {chat ?? <NoChat gateway={gateway} />}
+          {chat ?? routines ?? <NoChat gateway={gateway} />}
         </div>
       )}
       <ShellOverlays route={route} gatewayId={gateway.id} />
