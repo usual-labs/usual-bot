@@ -9,6 +9,7 @@ import { loadAppInfo } from '@/features/notifications/pwa'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { Shell } from '@/features/shell/Shell'
 import { AppModel } from '@/model/AppModel'
+import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { AppProvider } from '@/model/react'
 
@@ -29,6 +30,8 @@ export function App() {
         if (cancelled) return
         made = info.demo ? createDemoApp(info) : new AppModel(info)
         made.start()
+        // The demo's switches for You're In and the first Bot (`?demo-youre-in`, `?demo-first-bot`).
+        if (made.isDemo) firstRun(made).showDemo(new URLSearchParams(window.location.search), made.active?.id ?? null)
         // A link or a reload names its gateway: go there before the stored one gets far connecting.
         const linked = routeGatewayId(parseRoute(window.location.pathname))
         if (linked) made.switchTo(linked)

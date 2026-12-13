@@ -25,6 +25,7 @@ import { NewBotDialog } from '@/features/profile/NewBotDialog'
 import { NotificationHost } from '@/features/notifications/NotificationHost'
 import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
 import { RoomEditorHost } from '@/features/rooms/RoomEditing'
+import { ShellStartHosts } from '@/features/connect/StartHosts'
 // The Bot profile's Vault page registers itself when this loads.
 import '@/features/vault/VaultPage'
 import { chatNumber } from '@/features/shell/keyboard'
@@ -161,6 +162,8 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       <NewRoomDialog open={shellState.newRoomOpen} onOpenChange={shellState.setNewRoomOpen} onCreated={(id) => navigation.openContact(id)} />
       {/* Rename and delete dialogs from the sidebar's room menu and the room's panel. */}
       <RoomEditorHost />
+      {/* You're In, the first Bot, and Bring Over after signing in. */}
+      <ShellStartHosts />
       {shellState.dialogs.map((dialog) => (
         <Fragment key={dialog.id}>{dialog.render(() => shellState.closeDialog(dialog.id))}</Fragment>
       ))}

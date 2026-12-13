@@ -26,6 +26,7 @@ import { ConnectCard } from '@/features/thread/cards/ConnectCard'
 import { QuestionCard } from '@/features/thread/cards/QuestionCard'
 import { SecretCard, VaultCard } from '@/features/thread/cards/SecretCards'
 import { ChatContactContext, NoticeLine, ProgressLines, WorkingRow } from '@/features/thread/FoldedLines'
+import { EmptyChatStart } from '@/features/thread/EmptyChatStart'
 import { WidgetContext, type WidgetChat } from '@/features/thread/InlineWidget'
 import { BotExchangeLine, ItemView } from '@/features/thread/ItemView'
 import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
@@ -220,11 +221,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const header = (
     <>
       {thread.banner && <NoticeLine text={thread.banner} />}
-      {items.length === 0 && !running && (
-        <div className="pt-10">
-          <NoticeLine text={`Say hello to ${agentName}.`} />
-        </div>
-      )}
+      {items.length === 0 && !running && <EmptyChatStart contact={contact} send={(text) => thread.send(text)} />}
     </>
   )
 

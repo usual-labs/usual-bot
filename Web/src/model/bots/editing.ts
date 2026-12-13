@@ -72,6 +72,8 @@ export async function createBot(model: GatewayModel, name: BotName, about: strin
   // Hermes lets a new profile take a renamed one's old ID; that ID is this Bot's now.
   model.renamedAgents.delete(contact.id)
   model.contacts = [...model.contacts.filter((item) => item.id !== contact.id), contact]
+  // The demo has no gateway to open its chat on: it opens empty, with things to try.
+  if (model.isDemo) model.thread(contact.id).showDemo({})
   listed(model)
   return { id: contact.id, canReply, pictureFailed }
 }
