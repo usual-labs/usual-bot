@@ -16,6 +16,7 @@ import { speechProblem, type GatewaySpeaker, type SpeechStream } from '@/model/v
 import { SpokenReply } from '@/model/voice/spokenReply'
 import { transcriptionProblem, type GatewayTranscriber, type TranscriptionStream } from '@/model/voice/transcription'
 import { TurnDetector } from '@/model/voice/turnDetector'
+import { isDesktop } from '@/lib/desktop'
 
 /** What a call needs of the microphone; a fake in tests. */
 export type CallMicrophone = Pick<Microphone, 'onPCM' | 'level' | 'muted' | 'cancelsEcho' | 'keepListening' | 'close'> & { readonly context: AudioContext }
@@ -334,7 +335,7 @@ export class GatewayCall extends Observable implements CallEngine {
           const clip = await this.options.speaker.speak(sentence, this.options.profile)
           if (token !== this.speechToken) return
           if (this.phase.kind === 'thinking') this.setPhase({ kind: 'speaking' })
-          if (!(await this.player?.playClip(clip.audio))) return this.fail('The gateway’s voice came back in a format this browser can’t play.')
+          if (!(await this.player?.playClip(clip.audio))) return this.fail(`The gateway’s voice came back in a format ${isDesktop ? 'Usual Bot' : 'this browser'} can’t play.`)
         } catch (error) {
           if (token === this.speechToken) this.fail(speechProblem(error))
           return

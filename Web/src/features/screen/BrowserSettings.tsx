@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { browserPictureChanged } from '@/features/screen/BrowserView'
 import { SettingsPicker, SettingsSection } from '@/features/voice/SettingsParts'
 import { saveBrowserPicture, savedBrowserPicture, type BrowserPicture } from '@/model/screen/botBrowser'
+import { isDesktop } from '@/lib/desktop'
 
 export function BrowserSettings() {
   const [picture, setPicture] = useState(savedBrowserPicture)
@@ -17,7 +18,7 @@ export function BrowserSettings() {
   return (
     <SettingsSection
       title="Bot’s Browser"
-      footer="For watching a Bot’s browser in this browser. Best is lossless and several times bigger than Standard. 2× makes text sharper on high-resolution screens and uses about four times the data. Neither changes the Bot’s browser."
+      footer={`For watching a Bot’s browser ${isDesktop ? 'in Usual Bot' : 'in this browser'}. Best is lossless and several times bigger than Standard. 2× makes text sharper on high-resolution screens and uses about four times the data. Neither changes the Bot’s browser.`}
     >
       <SettingsPicker
         label="Picture quality"

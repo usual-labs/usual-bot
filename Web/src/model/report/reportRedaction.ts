@@ -6,6 +6,7 @@
  * kept here.
  */
 import { isTailnet } from '@/gateway/errors'
+import { isDesktop } from '@/lib/desktop'
 
 /** Timings, sizes, counts, outcomes and the app's own words for states. `chat`, `device` and `id` stay out, as does any field not listed. */
 const keptFields = new Set([
@@ -96,7 +97,7 @@ export function addressKind(address: string): string {
   const scheme = url.protocol === 'https:' ? 'https' : 'http'
   const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
   if (isTailnet(address)) return `a Tailscale address, over ${scheme}`
-  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return `the Usual Bot server’s own machine, over ${scheme}`
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return `${isDesktop ? 'this Mac' : 'the Usual Bot server’s own machine'}, over ${scheme}`
   if (isLocalHost(host)) return `a local network address, over ${scheme}`
   return `hermes.example.com (a public address, not the real one), over ${scheme}`
 }

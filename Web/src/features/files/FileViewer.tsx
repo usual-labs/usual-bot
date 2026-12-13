@@ -17,6 +17,7 @@ import { loadFile, type ViewedFile } from '@/features/files/fileSource'
 import { describeError } from '@/gateway/errors'
 import { profileOf } from '@/model/contact'
 import { useGateway } from '@/model/react'
+import { isDesktop } from '@/lib/desktop'
 
 /** Text past this shows its start, with a note: a browser can't lay out a gigabyte log. */
 const textLimit = 2 * 1024 * 1024
@@ -107,9 +108,14 @@ export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose
   )
 }
 
+function brokenWords(kind: FileKind): string {
+  if (isDesktop) return kind === 'image' ? 'This isn’t an image Usual Bot can show. You can still download it.' : 'Usual Bot can’t play this file. You can still download it.'
+  return kind === 'image' ? 'This isn’t an image this browser can show. You can still download it.' : 'This browser can’t play this file. You can still download it.'
+}
+
 function Shown({ kind, name, phase }: { kind: FileKind; name: string; phase: Extract<Phase, { kind: 'ready' }> }) {
   const [broken, setBroken] = useState(false)
-  if (broken) return <Note text={kind === 'image' ? 'This isn’t an image this browser can show. You can still download it.' : 'This browser can’t play this file. You can still download it.'} />
+  if (broken) return <Note text={brokenWords(kind)} />
   switch (kind) {
     case 'image':
       return (

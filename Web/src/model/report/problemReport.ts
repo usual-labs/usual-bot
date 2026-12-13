@@ -15,6 +15,7 @@ import { UsualPlugin } from '@/model/plugin'
 import { connectionCode, type ErrorCode } from '@/model/report/errorCode'
 import { addressKind, isDotted, keptMethods, traceLine } from '@/model/report/reportRedaction'
 import { recentTrace, type TraceLine } from '@/model/report/trace'
+import { isDesktop } from '@/lib/desktop'
 
 export interface ReportSection {
   title: string
@@ -120,9 +121,10 @@ function versionNumbers(version: string | null | undefined): string | null {
 /** The browser in general terms. */
 function browserLine(): string {
   if (typeof navigator === 'undefined') return 'A browser'
+  const layout = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 699.98px)').matches ? 'phone layout' : 'wide layout'
+  if (isDesktop) return `Usual Bot Desktop, ${layout}`
   const kind = deviceNameFrom(navigator.userAgent, navigator.maxTouchPoints)
   const where = isStandalone() ? 'installed as an app' : 'in a tab'
-  const layout = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 699.98px)').matches ? 'phone layout' : 'wide layout'
   return `${kind}, ${where}, ${layout}`
 }
 

@@ -7,11 +7,12 @@ import { WifiOff, Wifi } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { errorWords } from '@/gateway/errors'
 import { type LinkState, linkStripDelayMs } from '@/gateway/linkStatus'
+import { serverGone } from '@/lib/desktop'
 
 /** "Can't reach your gateway. This is Forge's chat as of 14:05." */
 export function connectionNoticeText(state: Pick<LinkState, 'hasNetwork' | 'problem'>, subject: string, asOf: number | null, now = Date.now()): string {
   // The page reaches the gateway through our server: when the server is what's gone, say so.
-  const problem = !state.hasNetwork ? 'No network.' : state.problem === errorWords.serverUnreachable ? 'Can’t reach the Usual Bot server.' : 'Can’t reach your gateway.'
+  const problem = !state.hasNetwork ? 'No network.' : state.problem === errorWords.serverUnreachable ? serverGone : 'Can’t reach your gateway.'
   if (asOf === null) return `${problem} This is ${subject} as last loaded.`
   const date = new Date(asOf)
   const today = date.toDateString() === new Date(now).toDateString()

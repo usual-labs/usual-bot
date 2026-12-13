@@ -18,6 +18,7 @@ import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { GatewayStore } from '@/model/gateway/store'
 import { type OfflineCache, offlineCache } from '@/model/offline/OfflineCache'
 import { Observable } from '@/model/observable'
+import { isDesktop } from '@/lib/desktop'
 
 /** The calls to our server the app model makes; tests pass a fake. */
 export interface AppApi {
@@ -188,7 +189,7 @@ export class AppModel extends Observable {
       this.activate(added)
       this.events.emit('gatewayAdded', added)
     } else if (active && !summary?.signedIn) {
-      await this.signInEnded(active.id, 'You were signed out of this gateway, perhaps in another browser. Sign in again.')
+      await this.signInEnded(active.id, isDesktop ? 'You were signed out of this gateway. Sign in again.' : 'You were signed out of this gateway, perhaps in another browser. Sign in again.')
       return
     } else if (!this.active && this.connect === null && this.signedIn[0]) {
       this.activate(this.signedIn[0])

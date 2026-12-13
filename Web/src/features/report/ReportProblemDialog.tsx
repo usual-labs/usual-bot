@@ -17,6 +17,7 @@ import { useModel } from '@/model/observable'
 import type { ErrorCode } from '@/model/report/errorCode'
 import { problemReport, reportedHermesVersion, reportIssue, reportSections, reportText } from '@/model/report/problemReport'
 import { useApp } from '@/model/react'
+import { isDesktop, newTab } from '@/lib/desktop'
 
 /** Follows `reportRequests`: mounted once, over the app and the connect screen. */
 export function ReportProblemHost() {
@@ -27,7 +28,7 @@ export function ReportProblemHost() {
       <DialogContent className="max-h-[min(720px,calc(100%-32px))] overflow-y-auto bg-floating shadow-float sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Report a Problem</DialogTitle>
-          <DialogDescription>Everything the report includes is below. Nothing leaves this page until you choose how to send it.</DialogDescription>
+          <DialogDescription>Everything the report includes is below. Nothing leaves {isDesktop ? 'this Mac' : 'this page'} until you choose how to send it.</DialogDescription>
         </DialogHeader>
         {shown && <ReportForm code={shown.code} />}
       </DialogContent>
@@ -126,7 +127,7 @@ function ReportForm({ code }: { code: ErrorCode | null }) {
               </span>
             )}
             <span>
-              Nothing leaves this page until you choose here. Opening a GitHub issue puts the report in the link, so GitHub gets it and your browser’s history keeps it even before you submit,
+              Nothing leaves {isDesktop ? 'this Mac' : 'this page'} until you choose here. Opening a GitHub issue puts the report in the link, so GitHub gets it and your browser’s history keeps it even before you submit,
               and once submitted anyone can read it. Usual Bot is an independent app, not made by Nous Research, so report Hermes’s own problems to Hermes.
             </span>
           </span>
@@ -139,7 +140,7 @@ function ReportForm({ code }: { code: ErrorCode | null }) {
           <Button type="button" variant="outline" size="sm" onClick={() => void copy(text)?.then(() => setCopied(true), () => undefined)}>
             {copied ? 'Copied' : 'Copy Report'}
           </Button>
-          <Button type="button" variant="outline" size="sm" aria-description="Opens a new issue in a new tab, filled in, for you to read and submit" onClick={openIssue}>
+          <Button type="button" variant="outline" size="sm" aria-description={`Opens a new issue ${newTab}, filled in, for you to read and submit`} onClick={openIssue}>
             Open a GitHub Issue…
           </Button>
         </div>

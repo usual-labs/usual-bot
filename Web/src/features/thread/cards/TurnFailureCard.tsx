@@ -23,6 +23,7 @@ import { type FailureAction, failureAction, failureErrorCode, failureHint, failu
 import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
 import { CardButton, CardSurface } from '@/features/thread/cards/Card'
 import { NoticeLine } from '@/features/thread/FoldedLines'
+import { newTab } from '@/lib/desktop'
 
 const symbols: Record<TurnFailure['reason']['kind'], LucideIcon> = {
   signIn: UserX,
@@ -165,13 +166,13 @@ function ActionButton({ thread, action, contact, page, models, online, carryOn, 
     case 'updateKey':
       if (page === null) return tryAgain
       return (
-        <CardButton prominent disabled={disabled} onClick={() => window.open(page, '_blank', 'noopener,noreferrer')} aria-description="Opens Hermes’s settings on your gateway in a new tab">
+        <CardButton prominent disabled={disabled} onClick={() => window.open(page, '_blank', 'noopener,noreferrer')} aria-description={`Opens Hermes’s settings on your gateway ${newTab}`}>
           {action.kind === 'signInAgain' ? 'Sign In Again' : 'Update Key'}
         </CardButton>
       )
     case 'openBilling':
       return (
-        <CardButton prominent onClick={() => window.open(action.url, '_blank', 'noopener,noreferrer')} aria-description="Opens the provider’s billing page in a new tab">
+        <CardButton prominent onClick={() => window.open(action.url, '_blank', 'noopener,noreferrer')} aria-description={`Opens the provider’s billing page ${newTab}`}>
           Add Credit
         </CardButton>
       )

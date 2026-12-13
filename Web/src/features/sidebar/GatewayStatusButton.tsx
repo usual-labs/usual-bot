@@ -28,6 +28,7 @@ import { useShellNavigation } from '@/features/shell/navigation'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
+import { isDesktop } from '@/lib/desktop'
 
 export function gatewayName(gateway: Pick<GatewaySummary, 'name' | 'address'>): string {
   return gateway.name || displayAddress(gateway.address)
@@ -44,7 +45,9 @@ export function NewsDot() {
 }
 
 /** What signing out does, under the button and in its confirmation. On the web it's the whole deployment's. */
-export const signOutNote = 'Signing out removes this gateway’s sign-in from the Usual Bot server, for every browser that uses it, and its cached chats and drafts from this browser.'
+export const signOutNote = isDesktop
+  ? 'Signing out removes this gateway’s sign-in, and its cached chats and drafts, from this Mac.'
+  : 'Signing out removes this gateway’s sign-in from the Usual Bot server, for every browser that uses it, and its cached chats and drafts from this browser.'
 
 export function GatewayStatusButton({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const navigation = useShellNavigation()
@@ -159,7 +162,7 @@ export function RenameGatewayDialog({ app, gatewayId, open, onOpenChange }: { ap
         >
           <DialogHeader>
             <DialogTitle>Rename Gateway</DialogTitle>
-            <DialogDescription>Every browser that uses this Usual Bot server sees the name. Leave it empty to use the address.</DialogDescription>
+            <DialogDescription>{isDesktop ? '' : 'Every browser that uses this Usual Bot server sees the name. '}Leave it empty to use the address.</DialogDescription>
           </DialogHeader>
           <Input aria-label="Gateway name" autoFocus placeholder={host} value={name} onChange={(event) => setName(event.target.value)} />
           <DialogFooter>

@@ -33,7 +33,7 @@ export function NotificationSettings() {
 
   return (
     <div className="flex flex-col gap-6">
-      {blocked && (
+      {blocked && !isDesktop && (
         <SettingsSection title="Notifications are off">
           <SettingsNote tone="ink" role="alert">
             Notifications are blocked for this site. Allow them in your browser’s settings for this site (the icon beside the address), or none of the alerts below can appear outside this tab.
@@ -69,7 +69,7 @@ function AlertsSection({ choices }: { choices: NotificationChoices }) {
   return (
     <SettingsSection
       title="Alerts"
-      footer="Alerts appear unless you’re reading that chat. While Usual Bot is in front, they show inside the page. Hiding previews keeps what Bots say and ask for out of new notifications."
+      footer={`Alerts appear unless you’re reading that chat. While Usual Bot is in front, they show inside the ${isDesktop ? 'window' : 'page'}. Hiding previews keeps what Bots say and ask for out of new notifications.`}
     >
       <SettingsToggle label="Messages and replies" checked={choices.get('messages')} onChange={(on) => choices.set('messages', on)} />
       <SettingsToggle label="When a Bot needs you" checked={choices.get('needsYou')} onChange={(on) => choices.set('needsYou', on)} />

@@ -9,9 +9,12 @@ import { IconButton } from '@/components/IconButton'
 import { updateGuideURL, updateTitle, type UpdateWatch } from '@/features/shell/updates'
 import { useModel } from '@/model/observable'
 import { cn } from '@/lib/utils'
+import { isDesktop } from '@/lib/desktop'
 
 export function UpdateNotices({ watch, compact = false, className }: { watch: UpdateWatch; compact?: boolean; className?: string }) {
   useModel(watch)
+  // Usual Bot Desktop's page and server come from one build, and a new image doesn't update it.
+  if (isDesktop) return null
   const update = watch.update
   if (compact) {
     // The rail has no room for words; Reload is the one that matters there.

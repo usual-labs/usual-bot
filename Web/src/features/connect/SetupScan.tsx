@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { AppModel } from '@/model/AppModel'
 import { gatewaySetups, readSetupCode, setupWords } from '@/model/setup/gatewaySetup'
+import { isDesktop } from '@/lib/desktop'
 
 interface DetectedCode {
   rawValue: string
@@ -135,7 +136,9 @@ function ScannerDialog({ open, onOpenChange, found, picture }: { open: boolean; 
         const denied = error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')
         setProblem(
           denied
-            ? { title: 'Usual Bot Can’t Use the Camera', text: 'Allow the camera in your browser’s settings for this site to scan a code, or type the address instead.' }
+            ? { title: 'Usual Bot Can’t Use the Camera', text: isDesktop
+                ? 'Allow the camera for Usual Bot Desktop in System Settings › Privacy & Security › Camera, or type the address instead.'
+                : 'Allow the camera in your browser’s settings for this site to scan a code, or type the address instead.' }
             : { title: 'The Camera Isn’t Available', text: 'This browser doesn’t let Usual Bot use a camera right now. Type the address instead, or read the code from a picture.' }
         )
       })

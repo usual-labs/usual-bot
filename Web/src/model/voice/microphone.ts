@@ -12,6 +12,7 @@ import { floatToPCM16, micLevel, Resampler, speechRate } from '@/model/voice/pcm
 import { MicWatch } from '@/model/voice/turnDetector'
 // A file of its own, never inlined: the page's CSP doesn't let a worklet load from a data: URL.
 import workletURL from '@/model/voice/micTap.worklet.js?url&no-inline'
+import { isDesktop } from '@/lib/desktop'
 
 export class MicrophoneProblem extends Error {}
 
@@ -29,10 +30,12 @@ export function microphoneUnavailable(): string | null {
 export function microphoneProblem(error: unknown): string {
   const name = (error as { name?: string } | null)?.name
   if (name === 'NotAllowedError' || name === 'SecurityError') {
+    if (isDesktop) return 'The microphone is off for Usual Bot Desktop. Allow it in System Settings › Privacy & Security › Microphone, then try again.'
     return 'The microphone is off for Usual Bot in this browser. Allow it in the site’s settings (beside the address), then try again.'
   }
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone is connected.'
   if (name === 'NotReadableError' || name === 'AbortError') {
+    if (isDesktop) return 'Another app is using the microphone, or macOS won’t let Usual Bot use it. Close that app or check System Settings › Privacy & Security › Microphone, then try again.'
     return 'Another app is using the microphone, or the system won’t let the browser use it. Close that app or check the system’s privacy settings, then try again.'
   }
   if (error instanceof MicrophoneProblem) return error.message

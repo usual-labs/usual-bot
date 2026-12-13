@@ -23,6 +23,7 @@ import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
 import { type ErrorCode, signInCode } from '@/model/report/errorCode'
 import type { GatewaySetup } from '@/model/setup/gatewaySetup'
 import hermesMark from '@artwork/hermes-mark.png'
+import { isDesktop, newTab } from '@/lib/desktop'
 
 export function ConnectView({
   info,
@@ -138,7 +139,7 @@ export function ConnectView({
               <a href={note.link.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2">
                 {note.link.title}
                 <ExternalLink aria-hidden="true" className="size-3" />
-                <span className="sr-only">(opens in a new tab)</span>
+                <span className="sr-only">({`opens ${newTab}`})</span>
               </a>
             )}
           </div>
@@ -154,7 +155,7 @@ export function ConnectView({
             <div className="grid gap-4">
               {signedOut.length > 0 && (
                 <section aria-label="Signed out" className="grid gap-2">
-                  <p className="text-[12.5px] text-secondary-ink">Signed out on this server. Choose one to sign in again.</p>
+                  <p className="text-[12.5px] text-secondary-ink">{isDesktop ? 'Signed out on this Mac.' : 'Signed out on this server.'} Choose one to sign in again.</p>
                   {signedOut.map((item) => (
                     <div key={item.id} className="flex items-center gap-2">
                       <Button type="button" variant="secondary" className="min-w-0 flex-1 justify-start" disabled={busy} onClick={() => choose(item)}>
@@ -165,7 +166,7 @@ export function ConnectView({
                         variant="ghost"
                         size="icon"
                         aria-label={`Remove ${gatewayName(item)}`}
-                        title="Remove from this server"
+                        title={isDesktop ? 'Remove from this Mac' : 'Remove from this server'}
                         disabled={busy}
                         onClick={() =>
                           void run(async () => {
@@ -198,7 +199,7 @@ export function ConnectView({
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                 />
-                <p className="text-[12.5px] text-secondary-ink">The address of your Hermes gateway’s Webapp, as this server reaches it.</p>
+                <p className="text-[12.5px] text-secondary-ink">The address of your Hermes gateway’s Webapp, as {isDesktop ? 'this Mac' : 'this server'} reaches it.</p>
                 <Button type="submit" disabled={busy || !address.trim()}>
                   Continue
                 </Button>
@@ -315,7 +316,7 @@ export function ConnectView({
         )}
 
         <p className="mt-8 text-center text-[12px] text-secondary-ink">
-          Usual Bot isn’t affiliated with Nous Research. Your sign-in stays on this server and your gateway.
+          Usual Bot isn’t affiliated with Nous Research. Your sign-in stays on {isDesktop ? 'this Mac' : 'this server'} and your gateway.
         </p>
       </div>
     </main>

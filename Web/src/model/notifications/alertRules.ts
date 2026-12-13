@@ -35,6 +35,7 @@ import {
 import { mutedKey } from '@/model/notifications/choices'
 import { Observable } from '@/model/observable'
 import type { PluginStatus } from '@/model/plugin'
+import { isDesktop } from '@/lib/desktop'
 
 export const alertRulesKey = (gatewayId: string) => `chatAlerts.${gatewayId}`
 
@@ -117,8 +118,9 @@ export class ChatAlertRules extends Observable {
   /** Why the level and mute apply to this browser alone, or `null` when every device shares them. */
   hereOnly(plugin: Pick<PluginStatus, 'phase'>): string | null {
     if (this.onGateway) return null
-    if (plugin.phase === 'notInstalled') return 'This applies to this browser only. Install the Usual Bot plugin on your gateway to keep it the same on every device.'
-    return 'This applies to this browser only. Update the Usual Bot plugin on your gateway to keep it the same on every device.'
+    const here = isDesktop ? 'This applies to this Mac only.' : 'This applies to this browser only.'
+    if (plugin.phase === 'notInstalled') return `${here} Install the Usual Bot plugin on your gateway to keep it the same on every device.`
+    return `${here} Update the Usual Bot plugin on your gateway to keep it the same on every device.`
   }
 
   // MARK: - Changing
