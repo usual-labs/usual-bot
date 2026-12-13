@@ -1,16 +1,21 @@
 /**
  * Port of HermesKit/Chat/SpokenAudio.swift (data only: no playback here).
  *
- * Voice replies: audio Hermes's `text_to_speech` tool made, and the text it was asked to say.
+ * Voice replies: audio a speech tool made, and the text it was asked to say.
  */
 import { field, nonBlank, rows, str } from '@/gateway/json'
 import type { ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
 
-export const speechToolName = 'text_to_speech'
+/**
+ * Hermes's own, and Fish Audio's plugin (`fishaudio/fish-audio-hermes`), which speaks with its own
+ * tool, names the file itself and leaves out `[[audio_as_voice]]` on surfaces it counts as local.
+ * TTS plugins that are providers for `text_to_speech` need nothing here.
+ */
+export const speechToolNames: ReadonlySet<string> = new Set(['text_to_speech', 'fish_speak'])
 
-/** Reads a `text_to_speech` call's text and files from its `args` and `result`. */
+/** Reads a speech call's text and files from its `args` and `result`. */
 export function readSpeech(step: ToolStep, args: unknown, result?: unknown): void {
-  if (step.name !== speechToolName) return
+  if (!speechToolNames.has(step.name)) return
   const text = nonBlank(str(field(args, 'text')))
   if (text !== undefined) step.spokenText = text
   const paths = field(result, 'file_paths')
@@ -23,7 +28,7 @@ export function readSpeech(step: ToolStep, args: unknown, result?: unknown): voi
 }
 
 /**
- * Transcripts for the audio files a reply delivers, by path: what the `text_to_speech` calls in its
+ * Transcripts for the audio files a reply delivers, by path: what the speech calls in its
  * turn said. Live, a call names its files. History keeps only the call's arguments, so there calls
  * pair with the reply's audio in order, and only when the counts match: a transcript is never guessed.
  */
@@ -33,7 +38,7 @@ export function speechTranscripts(items: readonly TranscriptItem[], index: numbe
   for (let at = index - 1; at >= 0; at--) {
     const content = items[at].content
     if (content.kind === 'user') break
-    if (content.kind === 'activity') calls.unshift(...content.steps.filter((step) => step.name === speechToolName && step.spokenText !== undefined))
+    if (content.kind === 'activity') calls.unshift(...content.steps.filter((step) => speechToolNames.has(step.name) && step.spokenText !== undefined))
   }
   const transcripts: Record<string, string> = {}
   let paths = [...audioPaths]
@@ -60,7 +65,7 @@ export function speechTranscripts(items: readonly TranscriptItem[], index: numbe
  */
 export function deliveredSpeech(text: string, items: readonly TranscriptItem[], index: number): string {
   const last = isLastReplyOfTurn(items, index)
-  if (!text.includes('tts_') && (!last || turnFiles(items, index).length === 0)) return text
+  if (!text.includes('tts_') && !text.includes('fish-') && (!last || turnFiles(items, index).length === 0)) return text
   const lines: string[] = []
   const named = new Set<string>()
   let inFence = false
@@ -119,10 +124,14 @@ export function speechPaths(line: string): string[] {
     .filter((path) => (path.startsWith('/') || path.startsWith('~/')) && isSpeechFile(path))
 }
 
-/** Whether `path` has the name Hermes's TTS tool gives the files it writes: `tts_<date>_<time>_<microseconds>.<ext>`. */
+/**
+ * Whether `path` has the name a speech tool gives the files it writes by default: Hermes's
+ * `tts_<date>_<time>_<microseconds>.<ext>` (`_resolve_output_base` in `tools/tts_tool.py`), or Fish
+ * Audio's `fish-<12 hex>.<ext>` (`_speak` in `fish_audio/tools.py`).
+ */
 export function isSpeechFile(path: string): boolean {
   const name = path.slice(path.lastIndexOf('/') + 1)
-  return /^tts_\d{8}_\d{6}(_\d+)?\.[A-Za-z0-9]+$/.test(name)
+  return /^(tts_\d{8}_\d{6}(_\d+)?|fish-[0-9a-f]{12})\.[A-Za-z0-9]+$/.test(name)
 }
 
 function mediaPath(line: string): string {
@@ -144,7 +153,7 @@ function turnFiles(items: readonly TranscriptItem[], index: number): string[] {
   for (let at = Math.min(index, items.length) - 1; at >= 0; at--) {
     const content = items[at].content
     if (content.kind === 'user') return files
-    if (content.kind === 'activity') files.unshift(...content.steps.filter((step) => step.name === speechToolName).flatMap((step) => step.audioFiles ?? []))
+    if (content.kind === 'activity') files.unshift(...content.steps.filter((step) => speechToolNames.has(step.name)).flatMap((step) => step.audioFiles ?? []))
   }
   return files
 }
