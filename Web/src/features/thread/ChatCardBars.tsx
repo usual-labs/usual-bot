@@ -13,26 +13,34 @@ import { useShellNavigation } from '@/features/shell/navigation'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import { mediaHub } from '@/model/screen/mediaHub'
+import { screenStill } from '@/model/screen/screenStill'
+import { ScreenStillPicture } from '@/features/screen/ComputerStill'
 import { CardButton } from '@/features/thread/cards/Card'
 
 /**
  * Over the message box when the Bot's newest reply asks you to do a step on its computer (sign in, a
  * code, a payment): the Bot's own sentence, and what to do. Hermes sends no event for this
- * (`computerAsk.ts`), and nothing on the gateway waits for the card. The Mac's still of the screen
- * isn't here yet: it needs `display.thumbnail`.
+ * (`computerAsk.ts`), and nothing on the gateway waits for the card. Like the Mac's, it shows a
+ * still of the screen, so a gateway without `display.thumbnail` shows no card.
  */
 function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
   const app = useApp()
   const navigation = useShellNavigation()
   const { isPhone } = useShell()
   const screen = useModel(useMemo(() => (contact.kind === 'agent' ? mediaHub(app).screen(gateway, contact) : null), [app, gateway, contact]))
+  const still = useModel(useMemo(() => (screen ? screenStill(screen, () => gateway.onlineLink) : null), [screen, gateway]))
   const [isFinishing, setIsFinishing] = useState(false)
-  // The chat can ask you to the Bot's computer while its screen is on. The header's button reads the status.
-  const ready = gateway.isDemo || (screen !== null && screen.hasScreen && screen.status?.running === true)
+  // The chat can ask you to the Bot's computer while its screen is on and the gateway has a still of
+  // it. The header's button reads the status; whether there are stills is asked once here.
+  const ready = gateway.isDemo || still?.offersHandoff === true
+  const online = gateway.linkState.isOnline || gateway.isDemo
+  const asksStill = online && still !== null && still.offersStill === null && screen?.hasScreen === true && screen.status?.running === true
+  useEffect(() => {
+    if (asksStill) void still?.refreshStill()
+  }, [asksStill, still])
   useEffect(() => thread.setComputerReady(ready), [thread, ready])
   const ask = thread.computerAsk
   if (!ask) return null
-  const online = gateway.linkState.isOnline || gateway.isDemo
   const agentName = contact.name
 
   /** Hands control back if you have it, then tells the Bot to carry on. A hand back that fails sends nothing: the Bot couldn't use its computer yet. */
@@ -51,13 +59,26 @@ function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
 
   return (
     <section aria-label={`${agentName} needs you at its computer`} className="flex flex-col gap-2.5 rounded-[20px] bg-floating p-3 shadow-float">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h3 className="flex items-center gap-2 text-[13.5px] font-medium text-ink">
-          <Monitor className="size-4 shrink-0 text-needs-you-ink" aria-hidden="true" />
-          {agentName} needs you at its computer
-        </h3>
-        <p className="line-clamp-3 text-[13px] text-secondary-ink">{ask.why}</p>
-        {screen?.problem && <p className="text-[12px] text-danger">{screen.problem}</p>}
+      <div className="flex min-w-0 items-start gap-3">
+        {still && (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={() => navigation.openScreen('computer')}
+            className="w-[116px] shrink-0 cursor-pointer rounded-xl"
+          >
+            <ScreenStillPicture still={still} height={72} />
+          </button>
+        )}
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3 className="flex items-center gap-2 text-[13.5px] font-medium text-ink">
+            <Monitor className="size-4 shrink-0 text-needs-you-ink" aria-hidden="true" />
+            {agentName} needs you at its computer
+          </h3>
+          <p className="line-clamp-3 text-[13px] text-secondary-ink">{ask.why}</p>
+          {screen?.problem && <p className="text-[12px] text-danger">{screen.problem}</p>}
+        </div>
       </div>
       <div className={isPhone ? 'flex flex-col gap-2' : 'flex flex-wrap justify-end gap-2'}>
         <CardButton fill={isPhone} onClick={() => thread.skipComputerAsk()} aria-description={`Puts this away. Nothing is sent to ${agentName}.`}>
