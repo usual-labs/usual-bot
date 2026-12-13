@@ -278,9 +278,20 @@
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
-/* The phone's layout, at a high zoom, starts below the traffic lights, which move with the zoom. */
+/*
+ * Anything that reaches the window's top left keeps the lights' room clear, as the sidebar's top
+ * row does. Wide, a bar along the top starts right of the lights (`.desktop-lights-row`). The
+ * phone's layout starts below them instead, the page and every full-window view over it
+ * (`.desktop-lights-below`): there's no room beside them. Both move with the zoom.
+ */
+@media (min-width: 700px) {
+  .desktop-app .desktop-lights-row {
+    padding-left: var(--desktop-lights-left, 90px);
+  }
+}
 @media (max-width: 699.98px) {
-  .desktop-app #root {
+  .desktop-app #root,
+  .desktop-app .desktop-lights-below {
     padding-top: var(--desktop-lights-top, 38px);
   }
 }

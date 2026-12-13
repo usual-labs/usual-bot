@@ -6,6 +6,7 @@
 // quits only the apps it started. Not in CI: it needs macOS's window server.
 import { request } from 'node:http'
 import { buildAll } from './build.mjs'
+import { checkCorners } from './corner.mjs'
 import { cpuOver } from './cpu.mjs'
 import { connect, launch, runningAnimations, sleep, until } from './launch.mjs'
 
@@ -56,7 +57,8 @@ async function openOps(page) {
 /**
  * What a window you can see costs while a Bot works, measured in a second launch that is never
  * shown but draws as a window behind others does. Behind others, the loops hold still; in front
- * (focus emulated) they move, and that costs what Chromium's 60 frames a second cost.
+ * (focus emulated) they move, and that costs what Chromium's 60 frames a second cost. Then no
+ * control sits under the traffic lights in any view (corner.mjs).
  */
 async function shownBehind() {
   const shown = await launch('painting')
@@ -81,6 +83,10 @@ async function shownBehind() {
     await sleep(2000)
     const front = await cpuOver(shown.pid, 15000)
     console.log(`     in front, with Ops working: ${front.total.toFixed(1)}% of a core (Chromium drawing 60 frames a second; not a check)`)
+
+    // Last, and here: it loads the page many times, which the measures above mustn't see, and a
+    // chat's pictures load only in a window that draws.
+    await checkCorners(page, check)
     page.close()
   } finally {
     await shown.quit()
