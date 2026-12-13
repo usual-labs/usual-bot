@@ -8,10 +8,17 @@ import { describeError, errorWords } from '@/gateway/errors'
 import { field } from '@/gateway/json'
 import type { RPC } from '@/gateway/rpc'
 import { Observable } from '@/model/observable'
+import type { VaultEdit } from '@/model/vault/vaultEdit'
 import { parseVaultItems, parseVaultSources, type VaultDraft, type VaultItem, type VaultSource, isRemovable } from '@/model/vault/vaultItem'
 import { scrub } from '@/model/vault/vaultRedaction'
 
 export type VaultPhase = 'loading' | 'ready' | 'failed'
+
+/** Whether this gateway's Hermes can change a saved item (`vault.update`, Hermes 1.0). */
+export type VaultEditing = 'unknown' | 'available' | 'needsUpdate'
+
+/** Shown where Edit would be, on a Hermes without `vault.update`. */
+export const editingNeedsUpdate = 'Editing needs Hermes 1.0.'
 
 /** A password manager's own tool gets 30 s on the gateway, and a call there waits its turn. */
 const unlockTimeoutMs = 45_000
@@ -24,6 +31,7 @@ export class VaultList extends Observable {
   failure: string | null = null
   /** The last action that didn't go through, with any secret taken out. */
   problem: string | null = null
+  editing: VaultEditing = 'unknown'
   private refreshing = false
 
   constructor(
@@ -85,6 +93,47 @@ export class VaultList extends Observable {
       return true
     } catch (error) {
       this.setProblem(message(error, draft.secretValues))
+      return false
+    }
+  }
+
+  /**
+   * Finds out whether Hermes has `vault.update` by calling it with no id: Hermes 1.0 refuses that
+   * before it opens the vault, and an older one answers that there's no such method. Asks again on
+   * a later visit until it works, so updating Hermes brings Edit.
+   */
+  async checkEditing() {
+    const rpc = this.rpc()
+    if (this.editing === 'available' || !rpc) return
+    try {
+      await rpc.request('vault.update', this.scope({ id: '' }))
+      this.setEditing('available')
+    } catch (error) {
+      const code = (error as { code?: unknown } | null)?.code
+      // Offline or timed out: still unknown, so Edit stays hidden.
+      if (typeof code === 'number') this.setEditing(code === -32601 ? 'needsUpdate' : 'available')
+    }
+  }
+
+  /**
+   * Saves changes to an item. Returns whether they were saved; if not, `problem` says why and the
+   * caller keeps the form. On an unencrypted address no secret goes out without `allowingUnencrypted`.
+   */
+  async update(edit: VaultEdit, allowingUnencrypted = false): Promise<boolean> {
+    if (!edit.isComplete || (!allowingUnencrypted && edit.carriesSecret && this.isUnencrypted)) return false
+    this.setProblem(null)
+    try {
+      await this.connected().request('vault.update', this.scope(edit.params))
+      this.setEditing('available')
+      await this.refresh()
+      return true
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code === -32601) {
+        this.setEditing('needsUpdate')
+        this.setProblem(editingNeedsUpdate)
+      } else {
+        this.setProblem(message(error, edit.secretValues))
+      }
       return false
     }
   }
@@ -167,6 +216,12 @@ export class VaultList extends Observable {
   private fail(reason: string) {
     this.phase = 'failed'
     this.failure = reason
+    this.changed()
+  }
+
+  private setEditing(editing: VaultEditing) {
+    if (editing === this.editing) return
+    this.editing = editing
     this.changed()
   }
 

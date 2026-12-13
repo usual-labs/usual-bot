@@ -1,14 +1,16 @@
 /**
  * Port of UsualUI/Profile/VaultAddSheet.swift and `VaultUnlockSheet` in VaultView.swift: adding a
- * login, card or address to the Bot's vault, and unlocking a password manager. What's typed lives
- * only in the sheet, and goes when it's saved or closed.
+ * login, card or address to the Bot's vault, or changing a saved one, and unlocking a password
+ * manager. What's typed lives only in the sheet, and goes when it's saved or closed. Editing starts
+ * from what the list shows, never a stored secret: a secret field left empty keeps the saved value.
  */
 import { useState } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
 import { UnencryptedConsent, VaultSecureField, VaultTextField } from '@/features/vault/VaultFields'
 import { useModel } from '@/model/observable'
-import { type IdentifierType, VaultDraft, type VaultKind, type VaultSource } from '@/model/vault/vaultItem'
+import { VaultEdit } from '@/model/vault/vaultEdit'
+import { type IdentifierType, VaultDraft, type VaultItem, type VaultKind, type VaultSource } from '@/model/vault/vaultItem'
 import type { VaultList } from '@/model/vault/VaultList'
 
 /** Everything the form holds, cleared in one go. */
@@ -40,15 +42,33 @@ function draftOf(kind: VaultKind, form: Typed): VaultDraft {
   return VaultDraft.address(form)
 }
 
-export function VaultAddSheet({ list: shared, kind: initial, close }: { list: VaultList; kind: VaultKind; close: () => void }) {
+/** What the form starts with for a saved item: what the list shows of it, and no secret. */
+function startingForm(item: VaultItem | undefined): Typed {
+  if (!item) return blank
+  const type = item.identifierType
+  return {
+    ...blank,
+    label: item.label,
+    origin: item.origin ?? '',
+    identifierType: type === 'phone' || type === 'username' ? type : 'email',
+    identifier: item.identifier ?? ''
+  }
+}
+
+/** `editing` is the saved item being changed, which `isEditable` allows; without it, a new item of `kind`. */
+export function VaultAddSheet({ list: shared, kind: initial, editing: item, close }: { list: VaultList; kind: VaultKind; editing?: VaultItem; close: () => void }) {
   const list = useModel(shared)
   const [kind, setKind] = useState(initial)
-  const [form, setForm] = useState(blank)
+  const [form, setForm] = useState(() => startingForm(item))
   const [allowsUnencrypted, setAllowsUnencrypted] = useState(false)
   const [saving, setSaving] = useState(false)
   const set = (fields: Partial<Typed>) => setForm({ ...form, ...fields })
   const draft = draftOf(kind, form)
-  const canSave = draft.isComplete && !saving && (!list.isUnencrypted || allowsUnencrypted)
+  /** What Save sends to `vault.update`: only what changed. */
+  const edit = item ? new VaultEdit(item, draft) : null
+  /** A new item always carries a secret; an edit only once one is typed. */
+  const sendsSecret = edit?.carriesSecret ?? true
+  const canSave = (edit?.isComplete ?? draft.isComplete) && !saving && (!list.isUnencrypted || !sendsSecret || allowsUnencrypted)
 
   const cancel = () => {
     setForm(blank)
@@ -59,31 +79,38 @@ export function VaultAddSheet({ list: shared, kind: initial, close }: { list: Va
     if (!canSave) return
     setSaving(true)
     // A failure keeps the form to fix and try again, unless you cancel.
-    const added = await list.add(draft, allowsUnencrypted)
+    const saved = edit ? await list.update(edit, allowsUnencrypted) : await list.add(draft, allowsUnencrypted)
     setSaving(false)
-    if (added) {
+    if (saved) {
       setForm(blank)
       close()
     }
   }
 
   return (
-    <SheetForm title="New Item" cancel={cancel} action={{ title: 'Add', enabled: canSave, perform: () => void save() }} busy={saving ? 'Adding…' : null}>
+    <SheetForm
+      title={item ? 'Edit Item' : 'New Item'}
+      cancel={cancel}
+      action={{ title: item ? 'Save' : 'Add', enabled: canSave, perform: () => void save() }}
+      busy={saving ? (item ? 'Saving…' : 'Adding…') : null}
+    >
       <SheetSection>
-        <ToggleGroup type="single" variant="outline" size="sm" value={kind} onValueChange={(value) => value && setKind(value as VaultKind)} aria-label="Kind" className="w-full">
-          <ToggleGroupItem value="login" className="flex-1">
-            Login
-          </ToggleGroupItem>
-          <ToggleGroupItem value="payment" className="flex-1">
-            Card
-          </ToggleGroupItem>
-          <ToggleGroupItem value="address" className="flex-1">
-            Address
-          </ToggleGroupItem>
-        </ToggleGroup>
+        {!item && (
+          <ToggleGroup type="single" variant="outline" size="sm" value={kind} onValueChange={(value) => value && setKind(value as VaultKind)} aria-label="Kind" className="w-full">
+            <ToggleGroupItem value="login" className="flex-1">
+              Login
+            </ToggleGroupItem>
+            <ToggleGroupItem value="payment" className="flex-1">
+              Card
+            </ToggleGroupItem>
+            <ToggleGroupItem value="address" className="flex-1">
+              Address
+            </ToggleGroupItem>
+          </ToggleGroup>
+        )}
         <VaultTextField title="Name" value={form.label} onChange={(label) => set({ label })} autoFocus />
       </SheetSection>
-      <SheetSection>
+      <SheetSection footer={item && kind !== 'login' ? 'Leave a field empty to keep what’s saved.' : undefined}>
         {kind === 'login' && (
           <>
             <VaultTextField title="Site, like https://example.com" value={form.origin} onChange={(origin) => set({ origin })} isLiteral />
@@ -107,8 +134,13 @@ export function VaultAddSheet({ list: shared, kind: initial, close }: { list: Va
               </ToggleGroupItem>
             </ToggleGroup>
             <VaultTextField title="Email, phone or username" value={form.identifier} onChange={(identifier) => set({ identifier })} isLiteral />
-            <VaultSecureField title="Password" value={form.password} onChange={(password) => set({ password })} />
-            <VaultSecureField title="Authenticator key (optional)" value={form.authenticatorKey} onChange={(authenticatorKey) => set({ authenticatorKey })} />
+            <VaultSecureField title="Password" prompt={item ? 'Password (leave empty to keep it)' : undefined} value={form.password} onChange={(password) => set({ password })} />
+            <VaultSecureField
+              title={item ? 'Authenticator key' : 'Authenticator key (optional)'}
+              prompt={item?.hasOtp ? 'Authenticator key (leave empty to keep it)' : item ? 'Authenticator key (optional)' : undefined}
+              value={form.authenticatorKey}
+              onChange={(authenticatorKey) => set({ authenticatorKey })}
+            />
           </>
         )}
         {kind === 'payment' && (
@@ -134,7 +166,7 @@ export function VaultAddSheet({ list: shared, kind: initial, close }: { list: Va
           </>
         )}
       </SheetSection>
-      {list.isUnencrypted && <UnencryptedConsent allowed={allowsUnencrypted} onChange={setAllowsUnencrypted} />}
+      {list.isUnencrypted && sendsSecret && <UnencryptedConsent allowed={allowsUnencrypted} onChange={setAllowsUnencrypted} />}
       {list.problem && (
         <p className="text-[13px] text-danger" role="alert">
           {list.problem}
