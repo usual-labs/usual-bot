@@ -5,9 +5,10 @@
  * the plugin gets a copy with every `PUT /devices/<id>`, so this browser's copy is the one that
  * counts and a device the plugin forgot comes back as it was.
  *
- * Per gateway, also per browser: this browser's device ID with that gateway's plugin, whether that
- * gateway notifies here at all (Settings › Connection › Notifications), and the chats muted here.
- * `wipeGateway` deletes those when the gateway is signed out (`GatewayStore.wipe`).
+ * Per gateway, also per browser: this browser's device ID with that gateway's plugin, and whether
+ * that gateway notifies here at all (Settings › Connection › Notifications). `wipeGateway` deletes
+ * those when the gateway is signed out (`GatewayStore.wipe`). Each chat's level and mute are the
+ * gateway's (`alertRules.ts`), which replaced this browser's mute list (`mutedKey`).
  */
 import { local } from '@/lib/storage'
 import type { AgentAlert } from '@/model/chat/cachedThread'
@@ -44,6 +45,7 @@ export interface DeviceChoices {
 }
 
 export const deviceKey = (gatewayId: string) => `pushDevice.${gatewayId}`
+/** The mute list this browser kept before the gateway kept each chat's rules; `alertRules.ts` takes it in. */
 export const mutedKey = (gatewayId: string) => `muted.${gatewayId}`
 export const notifiesKey = (gatewayId: string) => `notifies.${gatewayId}`
 
@@ -76,15 +78,15 @@ export class NotificationChoices extends Observable {
     return this.get('messages') || this.get('needsYou') || this.get('tasks')
   }
 
-  /** This browser's choices as the plugin takes them, with the chats muted for `gatewayId`. */
-  device(gatewayId: string): DeviceChoices {
+  /** This browser's choices as the plugin takes them, with the chats silenced here (`ChatAlertRules.silenced`: none once the gateway keeps the rules). */
+  device(muted: string[] = []): DeviceChoices {
     return {
       message: this.get('messages'),
       needs_you: this.get('needsYou'),
       previews: this.get('previews'),
       sound: this.get('sound'),
       always: this.get('always'),
-      muted: [...this.muted(gatewayId)].sort()
+      muted: [...muted].sort()
     }
   }
 
@@ -112,37 +114,6 @@ export class NotificationChoices extends Observable {
   setNotifies(gatewayId: string, on: boolean) {
     if (this.notifies(gatewayId) === on) return
     this.store.set(notifiesKey(gatewayId), on ? null : '0')
-    this.changed()
-  }
-
-  /** Chats and rooms this browser doesn't hear about, by contact ID (a Bot's profile, `room:<id>`). */
-  muted(gatewayId: string): Set<string> {
-    const raw = this.store.get(mutedKey(gatewayId))
-    if (!raw) return new Set()
-    try {
-      const list: unknown = JSON.parse(raw)
-      return new Set(Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : [])
-    } catch {
-      return new Set()
-    }
-  }
-
-  setMuted(gatewayId: string, chat: string, muted: boolean) {
-    const next = this.muted(gatewayId)
-    if (next.has(chat) === muted) return
-    if (muted) next.add(chat)
-    else next.delete(chat)
-    this.store.set(mutedKey(gatewayId), next.size ? JSON.stringify([...next].sort()) : null)
-    this.changed()
-  }
-
-  /** A Bot renamed on the gateway keeps being muted under its new ID. */
-  moveMuted(gatewayId: string, from: string, to: string) {
-    const muted = this.muted(gatewayId)
-    if (!muted.has(from)) return
-    muted.delete(from)
-    muted.add(to)
-    this.store.set(mutedKey(gatewayId), JSON.stringify([...muted].sort()))
     this.changed()
   }
 

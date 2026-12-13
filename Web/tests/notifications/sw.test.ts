@@ -39,7 +39,11 @@ interface WorkerAPI {
   scopeParts(scope: string): { gateway?: string; device?: string }
   chatPath(gateway: string | null, chat: string | null): string
   chatOf(url: string): { gateway: string; chat: string } | null
-  notificationFor(payload: Record<string, unknown>, gateway: string | null, names: Record<string, string>): { title: string; options: Record<string, unknown> }
+  notificationFor(payload: Record<string, unknown>, gateway: string | null, names: Record<string, string>, max?: number): { title: string; options: Record<string, unknown> }
+  choiceTitle(choice: string): string
+  responseFor(action: string, data: unknown): unknown
+  onNotificationClick(event: { action: string; notification: { data: unknown; close(): void } }): Promise<void>
+  takeShare(request: Request): Promise<Response>
   onPush(event: { data: { json(): unknown; text(): string } | null }): Promise<void>
   openChat(data: unknown): Promise<void>
   resubscribe(event: Record<string, unknown>): Promise<void>
@@ -59,7 +63,9 @@ function worker({ scope = 'https://bot.example.com/push/gw/device-1/', windows =
       stores.set(name, store)
       return {
         match: async (key: string) => store.get(key)?.clone(),
-        put: async (key: string, response: Response) => void store.set(key, response)
+        put: async (key: string, response: Response) => void store.set(key, response),
+        delete: async (key: string) => store.delete(key),
+        keys: async () => [...store.keys()]
       }
     }
   }
@@ -96,7 +102,12 @@ function worker({ scope = 'https://bot.example.com/push/gw/device-1/', windows =
     const response = await (await caches.open('usualbot-state')).match('/__usualbot/state')
     return ((await response?.json()) as { badge: number }).badge
   }
-  return { api, shown, opened, badges, fetched, subscribedWith, badge }
+  const kept = async (key: string) => {
+    const response = await (await caches.open('usualbot-state')).match(key)
+    return response ? ((await response.json()) as Record<string, unknown>) : null
+  }
+  const stored = (name: string) => stores.get(name) ?? new Map<string, Response>()
+  return { api, shown, opened, badges, fetched, subscribedWith, badge, kept, stored }
 }
 
 const push = (payload: Record<string, unknown>) => ({ data: { json: () => payload, text: () => JSON.stringify(payload) } })
@@ -126,7 +137,7 @@ describe('notificationFor', () => {
     const { title, options } = api.notificationFor({ title: 'Forge', body: 'Done.', chat: 'forge', kind: 'message', tag: 'gw/forge', sound: false, sent_at: 1_700_000_000.25 }, 'gw', { gw: 'Work' })
     expect(title).toBe('Forge')
     expect(options).toMatchObject({ body: 'Done.', silent: true, tag: 'gw/forge', renotify: true, timestamp: 1_700_000_000_250 })
-    expect(options.data).toEqual({ gateway: 'gw', chat: 'forge', kind: 'message', prompt: null })
+    expect(options.data).toEqual({ gateway: 'gw', chat: 'forge', kind: 'message', prompt: null, ask: null })
   })
 
   it('says which gateway with two, as the Mac’s subtitle does', () => {
@@ -250,5 +261,106 @@ describe('onFetch', () => {
     const { event, responded } = request('https://bot.example.com/g/gw', 'navigate')
     api.onFetch(event)
     expect(responded).toEqual([])
+  })
+})
+
+describe('answering from a notification', () => {
+  const approval = { title: 'Forge needs you', body: 'Wants to run “psql”', kind: 'needs_you', chat: 'forge', prompt: 'p1', ask: { kind: 'approval', allows_once: true } }
+  const question = { ...approval, prompt: 'p2', ask: { kind: 'question', choices: ['Search that keeps up', 'Find anything in your docs'] } }
+  const actions = (payload: Record<string, unknown>, max = 2) => {
+    const { api } = worker()
+    return (api.notificationFor(payload, 'gw', {}, max).options.actions as Array<{ action: string; title: string }> | undefined)?.map((item) => `${item.action}:${item.title}`)
+  }
+
+  it('offers Allow once and Don’t allow, or Don’t allow alone', () => {
+    expect(actions(approval)).toEqual(['allow:Allow once', 'deny:Don’t allow'])
+    expect(actions({ ...approval, ask: { kind: 'approval', allows_once: false } })).toEqual(['deny:Don’t allow'])
+  })
+
+  it('offers a question’s choices only when they all fit, and nothing where the browser has no buttons', () => {
+    expect(actions(question)).toEqual(['choice.0:Search that keeps up', 'choice.1:Find anything in your docs'])
+    expect(actions({ ...question, ask: { kind: 'question', choices: ['A', 'B', 'C'] } })).toBeUndefined()
+    expect(actions({ ...question, ask: { kind: 'question', choices: [] } })).toBeUndefined()
+    expect(actions(approval, 0)).toBeUndefined()
+    // A request asked in another app's chat comes without `ask`.
+    expect(actions({ ...approval, ask: undefined })).toBeUndefined()
+  })
+
+  it('cuts a long choice to one line on its button', () => {
+    const { api } = worker()
+    expect(api.choiceTitle('Two\nlines')).toBe('Two lines')
+    const long = api.choiceTitle('x'.repeat(60))
+    expect(long).toHaveLength(40)
+    expect(long.endsWith('…')).toBe(true)
+  })
+
+  it('reads the answer from the button, checked against what the notification asked', () => {
+    const { api } = worker()
+    const data = (payload: Record<string, unknown>) => api.notificationFor(payload, 'gw', {}, 2).options.data
+    expect(api.responseFor('allow', data(approval))).toEqual({ kind: 'approve', prompt: 'p1', choice: 'once' })
+    expect(api.responseFor('deny', data(approval))).toEqual({ kind: 'approve', prompt: 'p1', choice: 'deny' })
+    expect(api.responseFor('choice.1', data(question))).toEqual({ kind: 'pick', prompt: 'p2', index: 1, shown: 'Find anything in your docs' })
+    expect(api.responseFor('choice.0', data(approval))).toBeNull()
+    expect(api.responseFor('allow', data(question))).toBeNull()
+    expect(api.responseFor('', data(approval))).toBeNull()
+  })
+
+  it('hands the answer to a tab on that gateway, without bringing it forward', async () => {
+    const other = window('https://bot.example.com/g/home/c/default', { focused: true, visibilityState: 'visible' })
+    const work = window('https://bot.example.com/g/gw')
+    const { api, opened } = worker({ windows: [other, work] })
+    let closed = false
+    const data = api.notificationFor(approval, 'gw', {}, 2).options.data
+    await api.onNotificationClick({ action: 'allow', notification: { data, close: () => void (closed = true) } })
+    expect(closed).toBe(true)
+    expect(work.messages).toEqual([{ type: 'usualbot:answer', gateway: 'gw', chat: 'forge', response: { kind: 'approve', prompt: 'p1', choice: 'once' } }])
+    expect(other.messages).toEqual([])
+    expect(work.focusCalls + other.focusCalls).toBe(0)
+    expect(opened).toEqual([])
+  })
+
+  it('opens a tab on the chat with none open, and keeps the answer for it', async () => {
+    const { api, opened, kept } = worker()
+    const data = api.notificationFor(question, 'gw', {}, 2).options.data
+    await api.onNotificationClick({ action: 'choice.0', notification: { data, close: () => undefined } })
+    expect(opened).toEqual(['/g/gw/c/forge'])
+    expect(await kept('/__usualbot/answer')).toMatchObject({ gateway: 'gw', chat: 'forge', response: { kind: 'pick', prompt: 'p2', index: 0, shown: 'Search that keeps up' } })
+  })
+
+  it('opens the chat for a click on the notification itself', async () => {
+    const { api, opened, kept } = worker()
+    const data = api.notificationFor(approval, 'gw', {}, 2).options.data
+    await api.onNotificationClick({ action: '', notification: { data, close: () => undefined } })
+    expect(opened).toEqual(['/g/gw/c/forge'])
+    expect(await kept('/__usualbot/answer')).toBeNull()
+  })
+})
+
+describe('sharing to the installed app', () => {
+  const share = (form: FormData) => new Request('https://bot.example.com/share', { method: 'POST', body: form })
+
+  it('keeps what was shared, files as they came, and opens the page to pick a chat', async () => {
+    const { api, stored } = worker({ scope: 'https://bot.example.com/' })
+    const form = new FormData()
+    form.set('title', 'Docs search')
+    form.set('text', 'Worth a look')
+    form.set('url', 'https://hermes.example.com/docs')
+    form.append('files', new File(['# Notes'], 'notes.md', { type: 'text/markdown' }))
+    const response = await api.takeShare(share(form))
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe('https://bot.example.com/?share=1')
+    const cache = stored('usualbot-share')
+    const meta = (await cache.get('/__usualbot/shared')!.clone().json()) as Record<string, unknown>
+    expect(meta).toMatchObject({ title: 'Docs search', text: 'Worth a look', url: 'https://hermes.example.com/docs', files: [{ name: 'notes.md', type: 'text/markdown' }] })
+    expect(await cache.get('/__usualbot/shared/0')!.clone().text()).toBe('# Notes')
+  })
+
+  it('takes the share only in the app’s registration', () => {
+    const responded: unknown[] = []
+    const post = { request: { method: 'POST', url: 'https://bot.example.com/share', mode: 'navigate' }, respondWith: (response: unknown) => void responded.push(response) }
+    worker({ scope: 'https://bot.example.com/push/gw/device-1/' }).api.onFetch(post)
+    expect(responded).toHaveLength(0)
+    worker({ scope: 'https://bot.example.com/' }).api.onFetch(post)
+    expect(responded).toHaveLength(1)
   })
 })

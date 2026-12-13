@@ -194,6 +194,41 @@ export class RoutineList extends Observable {
     return this.backend.messages(run.id)
   }
 
+  /** Reads the list again, and throws when it can't: pausing a Bot mustn't save routines as on from an old list. */
+  async reload() {
+    const loaded = await this.backend.list()
+    this.routines = loaded
+    this.phase = 'ready'
+    this.failure = null
+    this.changed()
+  }
+
+  /**
+   * Turns `ids` on or off, one at a time, for pausing and resuming a Bot. One already so, finished
+   * or gone is left alone. Answers why each that didn't change didn't.
+   */
+  async switchRoutines(ids: string[], on: boolean, goOn: () => boolean = () => true): Promise<Map<string, string>> {
+    const failed = new Map<string, string>()
+    for (const id of ids) {
+      if (!goOn()) {
+        failed.set(id, 'You left this gateway.')
+        continue
+      }
+      const routine = this.routine(id)
+      if (!routine || routine.isOn === on || routine.isFinished) continue
+      try {
+        const updated = await this.backend.setOn(on, id)
+        if (this.routine(id)) this.replace(updated ?? { ...routine, isOn: on, nextRun: on ? routine.nextRun : undefined })
+      } catch (error) {
+        if (isStatus(error, 404)) {
+          this.routines = this.routines.filter((item) => item.id !== id)
+          this.changed()
+        } else failed.set(id, gatewayReason(error))
+      }
+    }
+    return failed
+  }
+
   /** The demo, and tests: a list already showing `routines`. */
   showDemo(routines: Routine[]) {
     this.routines = routines

@@ -58,6 +58,12 @@ export interface Contact {
   sectionId?: string
   /** The section's name as last saved on the Bot, for rebuilding it on another device. */
   sectionName?: string
+  /** Snoozed in this browser until then (`ChatSnoozes`): out of the sidebar's sections. Not kept with the roster, and absent while the chat needs you. */
+  snoozedUntil?: number
+  /** When a snooze ended, which puts the chat at the top until something newer comes. */
+  returnedAt?: number
+  /** Paused since then (`BotPauses`). Not kept with the roster. */
+  pausedSince?: number
 }
 
 /** A contact with the defaults the Swift initializer gives. */
@@ -68,6 +74,13 @@ export function makeContact(fields: Partial<Contact> & Pick<Contact, 'id' | 'nam
 /** The profile name behind a Bot: what every call about it carries. */
 export function profileOf(contact: Contact): string {
   return contact.details?.profile ?? contact.id
+}
+
+/** Where it sorts by time: its newest message, or coming back from a snooze if that's later. */
+export function orderDate(contact: Pick<Contact, 'lastActive' | 'returnedAt'>): number | undefined {
+  const { lastActive, returnedAt } = contact
+  if (lastActive !== undefined && returnedAt !== undefined) return Math.max(lastActive, returnedAt)
+  return lastActive ?? returnedAt
 }
 
 /** Something unread: replies, or a mark. */
@@ -88,14 +101,14 @@ export function standardCompare(left: string, right: string): number {
 }
 
 /**
- * Pinned first, then most recently active, then by name. Contacts that have never been active sort
+ * Pinned first, then most recently active (or back from a snooze), then by name. Contacts that have never been active sort
  * after those that have. The sidebar puts its pinned chats in the order you gave them
  * (`orderedContacts`). A comparator: negative when `lhs` goes first.
  */
 export function rosterOrder(lhs: Contact, rhs: Contact): number {
   if (lhs.isPinned !== rhs.isPinned) return lhs.isPinned ? -1 : 1
-  const left = lhs.lastActive
-  const right = rhs.lastActive
+  const left = orderDate(lhs)
+  const right = orderDate(rhs)
   if (left !== undefined && right !== undefined && left !== right) return right - left
   if (left !== undefined && right === undefined) return -1
   if (left === undefined && right !== undefined) return 1

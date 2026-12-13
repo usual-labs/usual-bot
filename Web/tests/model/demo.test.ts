@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { AppInfo } from '@shared/api'
 import { createDemoApp, makeDemoGateway } from '@/demo'
 import { registerDemo } from '@/demo/registry'
+import { alertsOf } from '@/model/notifications/alertRules'
 import { pinnedBlockId, unassignedBlockId } from '@/model/sidebar/blocks'
 
 const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [], allowedGateways: [] }
@@ -25,12 +26,13 @@ describe('the demo', () => {
     expect(work.hiddenBots.map((contact) => contact.name)).toEqual(['Courier'])
     const blocks = work.blocks
     expect(blocks.map((block) => block.id)).toEqual([pinnedBlockId, 'demo-product', 'demo-back-office', unassignedBlockId])
-    expect(blocks.map((block) => block.contacts.map((contact) => contact.id))).toEqual([
-      ['atlas', 'scribe'],
-      ['forge'],
-      ['ops', 'ledger'],
-      ['room:launch', 'tutor']
-    ])
+    // Tutor is snoozed, in the Snoozed list.
+    expect(blocks.map((block) => block.contacts.map((contact) => contact.id))).toEqual([['atlas', 'scribe'], ['forge'], ['ops', 'ledger'], ['room:launch']])
+    const tutor = work.sidebarContacts.find((contact) => contact.id === 'tutor')!
+    expect(tutor.snoozedUntil).toBeGreaterThan(Date.now())
+    expect(tutor.pausedSince).toBeLessThan(Date.now())
+    expect(alertsOf(work).alerts('atlas').muted).toBe(true)
+    expect(alertsOf(work).allows('ledger', true)).toBe(false)
     expect(work.room('room:launch')?.members.map((member) => member.profile)).toEqual(['forge', 'atlas', 'scribe'])
   })
 

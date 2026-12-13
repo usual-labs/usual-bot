@@ -26,6 +26,8 @@ app.use('*', async (c, next) => {
   if (c.res.headers.get('content-type')?.startsWith('text/html') && !c.req.path.startsWith('/api/')) c.header('Cache-Control', 'no-cache')
 })
 app.use('/*', serveStatic({ root: relativeToCwd(config.staticDir) }))
+// A share reaches the server only when the installed app's service worker didn't take it: open the page, which says nothing came.
+app.post('/share', (c) => c.redirect('/?share=1', 303))
 app.get('*', async (c) => {
   if (c.req.path.startsWith('/api/')) return c.json({ error: 'not_found', message: 'No such API.' }, 404)
   // A build file that isn't there (an older page after an update) is missing, not the page.

@@ -82,10 +82,11 @@ export async function noteChat(http: GatewayHTTP, sessionId: string): Promise<vo
 
 export type PluginPhase = 'loading' | 'ready' | 'notInstalled' | 'failed'
 
-/** What `GET …/settings` answers: the devices it pushes to, and its version from 0.5.0. */
+/** What `GET …/settings` answers: the devices it pushes to, its version from 0.5.0, and each chat's notification rules from 0.17.0 (`alertRules.ts`). */
 export interface PluginSettings {
   devices: Array<Record<string, unknown>>
   version?: string
+  alerts?: unknown
 }
 
 /** Which plugin the gateway runs, read from its settings route. */
@@ -136,12 +137,12 @@ export class PluginStatus extends Observable {
     try {
       const settings = await http<PluginSettings>(`${UsualPlugin.path}/settings`)
       this.path = UsualPlugin.path
-      return { devices: Array.isArray(settings?.devices) ? settings.devices : [], version: settings?.version }
+      return { devices: Array.isArray(settings?.devices) ? settings.devices : [], version: settings?.version, alerts: settings?.alerts }
     } catch (error) {
       if (!(error instanceof GatewayHTTPFailure) || error.status !== 404) throw error
       const settings = await http<PluginSettings>(`${UsualPlugin.oldPushPath}/settings`)
       this.path = UsualPlugin.oldPushPath
-      return { devices: Array.isArray(settings?.devices) ? settings.devices : [], version: settings?.version }
+      return { devices: Array.isArray(settings?.devices) ? settings.devices : [], version: settings?.version, alerts: settings?.alerts }
     }
   }
 

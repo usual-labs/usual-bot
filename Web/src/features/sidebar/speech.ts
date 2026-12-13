@@ -6,6 +6,8 @@
  */
 import type { Activity, Contact } from '@/model/contact'
 import type { SidebarBlock } from '@/model/sidebar/blocks'
+import { contactRole } from '@/model/sidebar/botRole'
+import { snoozedLine } from '@/model/sidebar/snoozeWording'
 
 function facts(activity: Activity, unreadCount: number, marked: boolean): string[] {
   const said: string[] = []
@@ -16,9 +18,17 @@ function facts(activity: Activity, unreadCount: number, marked: boolean): string
   return said
 }
 
-/** "Forge, pinned, needs you, 2 unread, Needs your OK…, 10:44 AM". */
-export function rowSpeech(contact: Contact, preview: string, stamp: string | null): string {
-  return [contact.name, ...(contact.isPinned ? ['pinned'] : []), ...facts(contact.activity, contact.unreadCount, contact.isMarkedUnread === true), preview, stamp ?? '']
+/** "Forge, Builds the app, pinned, needs you, 2 unread, Needs your OK…, 10:44 AM, Muted for 42 more minutes": its role after its name, and what holds its notifications last. */
+export function rowSpeech(contact: Contact, preview: string, stamp: string | null, alerts: string | null = null): string {
+  return [
+    contact.name,
+    contactRole(contact) ?? '',
+    ...(contact.isPinned ? ['pinned'] : []),
+    ...facts(contact.activity, contact.unreadCount, contact.isMarkedUnread === true),
+    preview,
+    stamp ?? '',
+    alerts ?? ''
+  ]
     .filter((part) => part !== '')
     .join(', ')
 }
@@ -29,8 +39,14 @@ export function sectionSpeech(block: SidebarBlock, isFolded: boolean): string {
   return ['Folded', ...facts(block.needsYou ? 'needsYou' : 'idle', block.unreadCount, block.hasMarkedUnread)].join(', ')
 }
 
-/** The row's second line: its newest message, or "Working…" while a first reply is on its way. */
-export function previewText(contact: Contact): string {
+/**
+ * The row's second line: its newest message, or "Working…" while a first reply is on its way. A
+ * snoozed chat says until when, and a paused Bot says so, unless it's answering you: a message
+ * still reaches a paused Bot.
+ */
+export function previewText(contact: Contact, now = Date.now()): string {
+  if (contact.snoozedUntil !== undefined) return snoozedLine(contact.snoozedUntil, now)
+  if (contact.pausedSince !== undefined && contact.activity !== 'working') return contact.preview ? `Paused · ${contact.preview}` : 'Paused'
   if (contact.activity === 'working' && !contact.preview) return 'Working…'
   return contact.preview ?? ''
 }

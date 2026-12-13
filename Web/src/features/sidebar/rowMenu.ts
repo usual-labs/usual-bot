@@ -2,17 +2,24 @@
  * Port of `ContactList.rowMenu` (UsualUI/Contacts/ContactList.swift) and ReadMarking.swift: a chat's
  * menu in the sidebar, on right-click, touch and hold, and its ⋯ button.
  *
- * Mark as Read or Unread (Bot Chats only: rooms have no read time in Hermes), pin and where to file
- * it, then Hide Bot. Features add their own items with `registerRowMenu`: Bot editing its Rename…,
- * Change Picture… and Delete Bot…; rooms their Rename Room… and Delete Room….
+ * Mark as Read or Unread (a room only Mark as Read, and only in this browser: rooms have no read
+ * time in Hermes), its Notifications, then Snooze, pin and where to file it, then Pause and Hide
+ * Bot. A snoozed chat offers Bring Back Now in place of pinning and filing: it comes back first.
+ * Features add their own items with `registerRowMenu`: Bot editing its Rename…, Change Picture…
+ * and Delete Bot…; rooms their Rename Room… and Delete Room….
  */
-import { ArrowLeft, ArrowRight, EyeOff, Folder, FolderMinus, FolderPlus, Mail, MailOpen, Pin, PinOff } from 'lucide-react'
+import { ArrowLeft, ArrowRight, EyeOff, Folder, FolderMinus, FolderPlus, Mail, MailOpen, Moon, Pin, PinOff, Sunrise } from 'lucide-react'
 import { announce } from '@/components/announce'
 import { type MenuEntry, separator } from '@/components/menu'
 import { describeError } from '@/gateway/errors'
 import { type Contact, hasUnread } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { hideBot } from '@/features/sidebar/botActions'
+import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
+import { pauseMenuEntries } from '@/features/pause/Pausing'
+import { snoozeLengths, snoozeEnd, snoozesOf } from '@/model/sidebar/snoozes'
+import { snoozeChoice, snoozedUntilWords } from '@/model/sidebar/snoozeWording'
+import { markRoomRead } from '@/model/sidebar/unread'
 
 export interface RowMenuContext {
   gateway: GatewayModel
@@ -56,14 +63,21 @@ export function rowMenuEntries(context: RowMenuContext): MenuEntry[] {
               gateway.markUnread(contact)
               announce('Marked as unread')
             }
-          },
-      separator
+          }
     )
+  } else if (hasUnread(contact)) {
+    entries.push({ kind: 'item', label: 'Mark as Read', icon: MailOpen, onSelect: () => markRoomRead(gateway, contact.id) })
   }
-  entries.push(...pinEntries(context))
+  // Bot Chats and rooms alike: a room's members can be just as chatty.
+  entries.push(...alertMenuEntries(gateway, contact), separator)
+  if (contact.snoozedUntil !== undefined) entries.push(...snoozeEntries(context))
+  else {
+    entries.push(...pinEntries(context))
+    if (!contact.isPinned) entries.push(...snoozeEntries(context))
+  }
   if (contact.kind === 'agent') {
     const unavailable = gateway.botEditingUnavailable
-    entries.push(separator, {
+    entries.push(separator, ...pauseMenuEntries(gateway, contact), separator, {
       kind: 'item',
       label: 'Hide Bot',
       icon: EyeOff,
@@ -86,6 +100,45 @@ export function rowMenuEntries(context: RowMenuContext): MenuEntry[] {
     }
   }
   return entries
+}
+
+/** Snooze's choices, or Bring Back Now for a snoozed chat. A pinned chat is kept in view on purpose, so it has neither. Snoozes stay in this browser. */
+function snoozeEntries({ gateway, contact }: RowMenuContext): MenuEntry[] {
+  const snoozes = snoozesOf(gateway)
+  if (contact.snoozedUntil !== undefined) {
+    return [
+      {
+        kind: 'item',
+        label: 'Bring Back Now',
+        icon: Sunrise,
+        onSelect: () => {
+          snoozes.wake(contact.id)
+          announce(`${contact.name} is back`)
+        }
+      }
+    ]
+  }
+  return [
+    {
+      kind: 'sub',
+      label: 'Snooze',
+      icon: Moon,
+      entries: [
+        ...snoozeLengths.map(
+          (length): MenuEntry => ({
+            kind: 'item',
+            label: snoozeChoice(length),
+            onSelect: () => {
+              snoozes.snooze(contact.id, length)
+              announce(`${contact.name} snoozed ${snoozedUntilWords(snoozeEnd(length, Date.now()))}`)
+            }
+          })
+        ),
+        separator,
+        { kind: 'note', label: 'Snoozes stay in this browser' }
+      ]
+    }
+  ]
 }
 
 /** Pin a chat, and where to file it. A pinned chat shows in no section, so it's filed again once it's unpinned. */

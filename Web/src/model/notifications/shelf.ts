@@ -9,6 +9,8 @@
  * `data.gateway` and `data.chat`, so the page can find a chat's and close them once it's read.
  */
 
+import type { NotificationAction, NotificationAsk } from '@/model/notifications/answers'
+
 /** What a shown notification carries in `data` (sw.js sets it from the push, the page for its own). */
 export interface NotificationData {
   gateway?: string | null
@@ -16,6 +18,9 @@ export interface NotificationData {
   kind?: string
   /** The page's own alert's ID, so it can be taken back (`alertWithdrawn`). */
   alertId?: string
+  /** The request it can answer, and how (answers.ts). */
+  prompt?: string | null
+  ask?: NotificationAsk | null
 }
 
 export interface ShownNotification {
@@ -26,11 +31,13 @@ export interface ShownNotification {
 
 export interface NotificationShelf {
   /** Shows the page's own notification; nothing when the browser won't. */
-  show(title: string, options: { body: string; tag: string; silent: boolean; data: NotificationData }): Promise<void>
+  show(title: string, options: { body: string; tag: string; silent: boolean; data: NotificationData; actions?: NotificationAction[] }): Promise<void>
   /** Everything this site shows now, from every registration. */
   shown(): Promise<ShownNotification[]>
   /** Tells the service worker the badge and the gateways' names, for while no page is open. */
   remember(state: WorkerState): Promise<void>
+  /** The answer sw.js kept for the tab it opened, taken so it's given once (answers.ts `PendingAnswer`). */
+  takeAnswer?(): Promise<unknown>
 }
 
 /** What sw.js reads from the `usualbot-state` cache. */
@@ -43,6 +50,7 @@ export interface WorkerState {
 
 export const stateCache = 'usualbot-state'
 export const stateURL = '/__usualbot/state'
+export const answerURL = '/__usualbot/answer'
 
 function hasWorkers(): boolean {
   return typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined' && window.isSecureContext
@@ -71,6 +79,15 @@ export const browserShelf: NotificationShelf = {
       data: notification.data && typeof notification.data === 'object' ? (notification.data as NotificationData) : null,
       close: () => notification.close()
     }))
+  },
+
+  async takeAnswer() {
+    if (typeof caches === 'undefined' || !hasWorkers()) return null
+    const cache = await caches.open(stateCache).catch(() => null)
+    const kept = await cache?.match(answerURL).catch(() => undefined)
+    if (!cache || !kept) return null
+    await cache.delete(answerURL).catch(() => undefined)
+    return kept.json().catch(() => null)
   },
 
   async remember(state) {

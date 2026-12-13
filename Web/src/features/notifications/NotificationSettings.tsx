@@ -11,10 +11,10 @@ import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { describeError } from '@/gateway/errors'
+import { ChatAlertsSettings } from '@/features/notifications/ChatAlertsControls'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { SettingsActions, SettingsNote, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { type Contact, rosterOrder } from '@/model/contact'
 import { notificationCenter } from '@/model/notifications/center'
 import type { NotificationChoices } from '@/model/notifications/choices'
 import type { PushDevice } from '@/model/notifications/PushDevice'
@@ -41,7 +41,7 @@ export function NotificationSettings() {
       )}
       <AlertsSection choices={choices} />
       {gateway && device && <PushSection gateway={gateway} device={device} choices={choices} />}
-      {gateway && <MutedSection gateway={gateway} device={device} choices={choices} />}
+      {gateway && <ChatAlertsSettings gateway={gateway} />}
       <SettingsSection title="Browser permission">
         <SettingsValue label="Notifications">{permissionLabel(device)}</SettingsValue>
       </SettingsSection>
@@ -249,37 +249,4 @@ function Checking({ text }: { text: string }) {
   )
 }
 
-/** The Mac's "Bots on this device": a switch for each Bot, and here each room too. */
-function MutedSection({ gateway, device, choices }: { gateway: GatewayModel; device: PushDevice | null; choices: NotificationChoices }) {
-  const [problem, setProblem] = useState<string | null>(null)
-  const muted = choices.muted(gateway.id)
-  const contacts: Contact[] = [...gateway.contacts].sort(rosterOrder)
-  const bots = contacts.filter((contact) => contact.kind === 'agent')
-  const rooms = contacts.filter((contact) => contact.kind === 'room')
-  if (!bots.length && !rooms.length) return null
-  const toggle = (contact: Contact, on: boolean) => {
-    setProblem(null)
-    const change = device ? device.setMuted(contact.id, !on) : Promise.resolve(choices.setMuted(gateway.id, contact.id, !on))
-    change.catch((error: unknown) => setProblem(`Saved here, but your gateway didn’t take it yet. ${describeError(error)}`))
-  }
-  return (
-    <SettingsSection
-      title="Bots and rooms in this browser"
-      footer={
-        <div className="flex flex-col gap-1">
-          {problem && (
-            <p role="alert" className="text-danger">
-              {problem}
-            </p>
-          )}
-          <p>Turning one off here keeps it quiet in this browser only: no alerts, and its unread replies leave the count on the app’s icon.</p>
-        </div>
-      }
-    >
-      {[...bots, ...rooms].map((contact) => (
-        <SettingsToggle key={contact.id} label={contact.kind === 'room' ? `${contact.name} (room)` : contact.name} checked={!muted.has(contact.id)} onChange={(on) => toggle(contact, on)} />
-      ))}
-    </SettingsSection>
-  )
-}
 

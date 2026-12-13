@@ -8,6 +8,7 @@ import { createDemoApp } from '@/demo'
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import { memoryStore, NotificationChoices } from '@/model/notifications/choices'
 import { NotificationCenter } from '@/model/notifications/center'
+import { alertsOf } from '@/model/notifications/alertRules'
 import type { PushPlatform } from '@/model/notifications/platform'
 import type { NotificationShelf, ShownNotification } from '@/model/notifications/shelf'
 
@@ -71,7 +72,7 @@ describe('NotificationCenter', () => {
 
   it('stays quiet about a muted chat and a kind turned off', async () => {
     const { inTab, choices, model, say } = setUp()
-    choices.setMuted(model.id, 'forge', true)
+    await alertsOf(model).mute('forge', 'untilTurnedOn')
     choices.set('tasks', false)
     say('forge', { id: '3', kind: 'message', preview: 'Hi' })
     say('scribe', { id: '4', kind: 'taskFinished', preview: 'Done' })

@@ -1,14 +1,18 @@
 /**
  * Port of UsualUI/Contacts/ContactList.swift (and SidebarDrag.swift's drop layer, with dnd-kit).
  *
- * The sidebar: the pinned chats as tiles in the order you put them, then every other Bot and room by
- * its newest message, grouped into sections once there are any. A search lists its matches
- * together, and the rail groups without tiles or headings. ↑ and ↓ move between chats.
+ * The sidebar: "Waiting on you" while anything is, the pinned chats as tiles in the order you put
+ * them, then every other Bot and room by its newest message, grouped into sections once there are
+ * any, and last the snoozed chats, folded. A search lists its matches together, snoozed ones too,
+ * and the rail groups without tiles or headings and leaves snoozed chats out. The Unread filter
+ * keeps chats with something unread or waiting on you, and a pill floats over the list while
+ * unread chats are scrolled out of sight. ↑ and ↓ move between chats.
  */
 import { type CollisionDetection, DndContext, type DragEndEvent, type DragOverEvent, DragOverlay, PointerSensor, pointerWithin, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { describeError } from '@/gateway/errors'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import type { MenuEntry } from '@/components/menu'
 import { separator } from '@/components/menu'
@@ -22,15 +26,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
-import { contactMatches } from '@/features/sidebar/chatOrder'
+import { contactMatches, neighbour } from '@/features/sidebar/chatOrder'
 import { ContactRow, type RowLayout } from '@/features/sidebar/ContactRow'
 import { drop, dropTarget, type DropTarget, type Over, sameTarget } from '@/features/sidebar/dropRules'
 import { PinnedTiles } from '@/features/sidebar/PinnedTiles'
 import { rowMenuEntries } from '@/features/sidebar/rowMenu'
 import { SectionHeader, SectionNameField } from '@/features/sidebar/SectionHeader'
+import { NoUnreadChats, UnreadFilterBar, UnreadPill } from '@/features/sidebar/SidebarFilter'
+import { rowSwipes } from '@/features/sidebar/SwipeRow'
+import { WaitingEntryRow } from '@/features/sidebar/WaitingOnYou'
+import { hideBot } from '@/features/sidebar/botActions'
+import { useShell } from '@/features/shell/ShellContext'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { type ContactSection, type SidebarBlock, unassignedBlockId } from '@/model/sidebar/blocks'
+import { findUnreadJump, openedAgain, unreadFilterShows, useUnreadOnly } from '@/model/sidebar/unread'
 import { cn } from '@/lib/utils'
 
 export interface ContactListProps {
@@ -41,8 +51,8 @@ export interface ContactListProps {
   /** The chat on screen. */
   selected: string | null
   onOpen: (contactId: string) => void
-  /** The chat's Bot left the sidebar (hidden): close it if it's open. */
-  onRemoved: (contactId: string) => void
+  /** The chat left the sidebar (hidden or deleted): if it's open, open `next` (the one below it, or above), or close it with none. */
+  onRemoved: (contactId: string, next: string | null) => void
   /** ⌥1–9's numbers, while ⌥ is held. */
   numbers: Map<string, number>
   numberKey: string
@@ -62,12 +72,23 @@ function overOf(id: string | number | undefined): Over | null {
   return null
 }
 
-export function ContactList({ gateway, layout, query, selected, onOpen, onRemoved, numbers, numberKey }: ContactListProps) {
+export function ContactList({ gateway, layout, query, selected, onOpen: open, onRemoved, numbers, numberKey }: ContactListProps) {
+  // Picking the chat already open opens it again: one marked unread is read.
+  const onOpen = (id: string) => {
+    if (id === selected) openedAgain(gateway, id)
+    open(id)
+  }
   const [renaming, setRenaming] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<ContactSection | null>(null)
   const [target, setTarget] = useState<DropTarget | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
+  const [showsSnoozed, setShowsSnoozed] = useState(false)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
+  const filter = useUnreadOnly()
+  const shell = useShell()
+  // State, not a ref: the list can first appear after the Unread filter showed nothing.
+  const [listElement, setListElement] = useState<HTMLDivElement | null>(null)
+  const onScreen = useRowsOnScreen(listElement)
 
   const sections = gateway.sections
   const contacts = gateway.sidebarContacts
@@ -77,6 +98,14 @@ export function ContactList({ gateway, layout, query, selected, onOpen, onRemove
   const isGrouped = sections.sections.length > 0 && !searching
   const showsHeadings = isGrouped && layout !== 'rail'
   const draggable = layout !== 'phone' && !searching
+  // The Unread filter, which a search sets aside.
+  const filtering = filter.on && !searching
+  const kept = filtering ? contacts.filter((contact) => unreadFilterShows(contact, selected)) : contacts
+  // Soonest back first. The rail has no heading to unfold them with.
+  const snoozed =
+    searching || layout === 'rail'
+      ? []
+      : kept.filter((contact) => contact.snoozedUntil !== undefined).sort((lhs, rhs) => (lhs.snoozedUntil ?? 0) - (rhs.snoozedUntil ?? 0))
 
   const blocks: SidebarBlock[] = searching
     ? [
@@ -90,13 +119,23 @@ export function ContactList({ gateway, layout, query, selected, onOpen, onRemove
           hasMarkedUnread: false
         }
       ]
-    : gateway.blocks
-  // Without headings an empty block shows nothing.
-  const visible = blocks.filter((block) => showsHeadings || block.contacts.length > 0)
+    : filtering
+      ? sections.blocks(kept)
+      : gateway.blocks
+  // Without headings an empty block shows nothing, and the Unread filter leaves empty sections out.
+  const visible = blocks.filter((block) => (showsHeadings && !filtering) || block.contacts.length > 0)
   // The rail has no heading to open a folded section with, so it folds nothing.
   const isFolded = (block: SidebarBlock) => showsHeadings && sections.isFolded(block.id)
   const shown = visible.flatMap((block) => (isFolded(block) ? [] : block.contacts))
-  const pinnedIds = visible.find((block) => block.isPinned)?.contacts.map((contact) => contact.id) ?? []
+  // Made while the chat going is still listed: what opens once it's gone.
+  const shownIds = shown.map((contact) => contact.id)
+  // Every pinned chat in its order, whether the list shows it or not: the Unread filter can show fewer tiles, and a move among those alone would drop the others to the end.
+  const pinnedIds = sections.ordered(contacts.filter((contact) => contact.isPinned)).map((contact) => contact.id)
+  // The rows in order for the unread pill: not tiles, and not in folded sections.
+  const rows = visible.filter((block) => !(block.isPinned && layout !== 'rail') && !isFolded(block)).flatMap((block) => block.contacts)
+  const jump = searching ? null : findUnreadJump(rows, onScreen)
+  const scrollTo = (id: string) =>
+    listElement?.querySelector<HTMLElement>(`[data-contact-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 
   const newSection = (contact: Contact) => {
     const section = sections.create(contact)
@@ -105,7 +144,18 @@ export function ContactList({ gateway, layout, query, selected, onOpen, onRemove
   }
 
   const menuFor = (contact: Contact, pinned: string[]) => (): MenuEntry[] =>
-    rowMenuEntries({ gateway, contact, pinned, newSection, failed: (problem) => toast.error('Couldn’t change that chat', { description: problem }), removed: (gone) => onRemoved(gone.id) })
+    rowMenuEntries({ gateway, contact, pinned, newSection, failed: (problem) => toast.error('Couldn’t change that chat', { description: problem }), removed: (gone) => onRemoved(gone.id, neighbour(gone.id, shownIds)) })
+
+  /** Hide, for a Bot that can be hidden now: asks nothing, as in the menu. */
+  const hideFor = (contact: Contact) =>
+    contact.kind === 'agent' && gateway.botEditingUnavailable === null
+      ? () => {
+          hideBot(gateway, contact).then(
+            () => onRemoved(contact.id, neighbour(contact.id, shownIds)),
+            (error: unknown) => toast.error('Couldn’t change that chat', { description: describeError(error) })
+          )
+        }
+      : null
 
   const sectionMenu = (section: ContactSection) => (): MenuEntry[] => {
     const list = sections.sections
@@ -140,8 +190,11 @@ export function ContactList({ gateway, layout, query, selected, onOpen, onRemove
       numberKey={numberKey}
       menu={menuFor(contact, [])}
       onOpen={() => onOpen(contact.id)}
-      draggable={draggable}
+      // A snoozed chat stays put until it comes back.
+      draggable={draggable && contact.snoozedUntil === undefined}
       pinTarget={pinTarget && draggable}
+      gateway={gateway}
+      swipes={layout === 'phone' ? rowSwipes(gateway, contact, shell, hideFor(contact)) : null}
     />
   )
 
@@ -204,8 +257,28 @@ export function ContactList({ gateway, layout, query, selected, onOpen, onRemove
     return <p className={cn('px-4 py-6 text-center text-[13px] text-secondary-ink', layout === 'phone' && 'text-[15px]')}>No chats match “{query.trim()}”</p>
   }
 
+  const waiting = searching ? null : <WaitingEntryRow gateway={gateway} layout={layout} openChat={onOpen} />
+  if (filtering && !kept.length) {
+    return (
+      <>
+        {waiting}
+        {layout !== 'rail' && <NoUnreadChats phone={layout === 'phone'} />}
+      </>
+    )
+  }
+
+  const snoozedBlock: SidebarBlock = { id: 'snoozed', section: null, contacts: snoozed, isPinned: false, needsYou: false, unreadCount: snoozed.reduce((total, contact) => total + contact.unreadCount, 0), hasMarkedUnread: snoozed.some((contact) => contact.isMarkedUnread === true) }
+  const pill = jump && (
+    <div className={cn('pointer-events-none sticky z-10 flex justify-center py-2.5', jump.isBelow ? 'bottom-0' : 'top-0')}>
+      <UnreadPill jump={jump} compact={layout === 'rail'} onClick={() => scrollTo(jump.target)} />
+    </div>
+  )
+
   const list = (
-    <div onKeyDown={moveSelection} className={cn('flex flex-col', layout === 'phone' ? 'pb-2' : layout === 'rail' ? 'gap-1 px-1.5 py-1.5' : 'gap-1 px-2.5 py-1.5')}>
+    <div ref={setListElement} onKeyDown={moveSelection} className={cn('flex flex-col', layout === 'phone' ? 'pb-2' : layout === 'rail' ? 'gap-1 px-1.5 py-1.5' : 'gap-1 px-2.5 py-1.5')}>
+      {jump && !jump.isBelow && pill}
+      {waiting && <div className={layout === 'phone' ? undefined : 'pb-1'}>{waiting}</div>}
+      {filtering && layout !== 'rail' && <UnreadFilterBar phone={layout === 'phone'} />}
       {visible.map((block, index) => (
         <Block
           key={block.id}
@@ -246,6 +319,13 @@ export function ContactList({ gateway, layout, query, selected, onOpen, onRemove
           )}
         </Block>
       ))}
+      {snoozed.length > 0 && (
+        <div className={cn('flex flex-col', layout !== 'phone' && 'mt-2 gap-1')}>
+          <SectionHeader title="Snoozed" block={snoozedBlock} isFolded={!showsSnoozed} phone={layout === 'phone'} toggle={() => setShowsSnoozed((shows) => !shows)} menu={null} />
+          {showsSnoozed && snoozed.map((contact) => row(contact))}
+        </div>
+      )}
+      {jump?.isBelow && pill}
     </div>
   )
 
@@ -315,4 +395,56 @@ function Block({
       {children}
     </div>
   )
+}
+
+/**
+ * The rows at least partly on screen, for the unread pill: watched in the list's scrolling parent.
+ * Empty until the browser says, which shows no pill.
+ */
+function useRowsOnScreen(element: HTMLDivElement | null): Set<string> {
+  const [shown, setShown] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    if (!element || typeof IntersectionObserver === 'undefined') return
+    let scroller: HTMLElement | null = element.parentElement
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    const now = new Set<string>()
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = (entry.target as HTMLElement).dataset.contactId
+          if (!id) continue
+          if (entry.isIntersecting) now.add(id)
+          else now.delete(id)
+        }
+        setShown(new Set(now))
+      },
+      { root: scroller }
+    )
+    // Rows come and go as chats move, fold and filter; a row whose text changes stays watched.
+    const watched = new Set<HTMLElement>()
+    const watch = () => {
+      const rows = new Set(element.querySelectorAll<HTMLElement>('[data-contact-id]'))
+      let gone = false
+      for (const row of watched) {
+        if (rows.has(row)) continue
+        observer.unobserve(row)
+        watched.delete(row)
+        if (row.dataset.contactId) gone = now.delete(row.dataset.contactId) || gone
+      }
+      for (const row of rows) {
+        if (watched.has(row)) continue
+        observer.observe(row)
+        watched.add(row)
+      }
+      if (gone) setShown(new Set(now))
+    }
+    watch()
+    const changes = new MutationObserver(watch)
+    changes.observe(element, { childList: true, subtree: true })
+    return () => {
+      changes.disconnect()
+      observer.disconnect()
+    }
+  }, [element])
+  return shown
 }
