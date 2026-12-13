@@ -30,6 +30,8 @@ import { routeContactId } from '@/features/shell/routes'
 import { useShell } from '@/features/shell/ShellContext'
 import { SearchResults } from '@/features/search/SearchResults'
 import { contactMatches } from '@/features/sidebar/chatOrder'
+import { useLoadedFinder } from '@/features/thread/chatFinder'
+import { paletteChatActions } from '@/features/thread/chatMore'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import type { AppModel } from '@/model/AppModel'
 import type { Contact } from '@/model/contact'
@@ -83,6 +85,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
   const openId = routeContactId(route)
   const open = openId ? gateway.contact(openId) : null
   const thread = useThread(open?.kind === 'agent' ? open.id : null)
+  const finder = useLoadedFinder(open?.id ?? null)
   const contacts = gateway.sidebarContacts
   const byId = new Map([...gateway.hiddenBots, ...contacts].map((contact) => [contact.id, contact]))
   const membersOf = (contact: Contact) => contact.memberIds.flatMap((id) => byId.get(id) ?? [])
@@ -118,7 +121,8 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
     ...(shell.isPhone ? [] : [{ id: 'sidebar', title: shell.isRail ? 'Expand Sidebar' : 'Collapse Sidebar', icon: PanelLeft, keys: keys('toggleSidebar'), run: shell.toggleSidebar }]),
     ...(open?.kind === 'agent' && thread?.phase === 'ready' && shell.calling !== open.id
       ? [{ id: 'call', title: `Voice Call with ${open.name}`, icon: AudioLines, run: () => shell.startCall(open.id) }]
-      : [])
+      : []),
+    ...paletteChatActions(gateway, open, finder, { wide: !shell.isPhone, findKeys: keys('findInChat') })
   ]
 
   const chats = paletteChats(contacts, query)

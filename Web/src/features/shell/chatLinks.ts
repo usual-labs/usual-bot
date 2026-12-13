@@ -13,10 +13,14 @@
  * Open in New Window is ChatWindow.swift's: the chat in a browser window of its own, at the size of
  * the Mac's chat windows, which is narrow enough for the page to show the chat alone.
  */
+import { AppWindow, Link } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { announce } from '@/components/announce'
+import type { MenuEntry } from '@/components/menu'
+import { phoneBreakpoint } from '@/features/shell/navigation'
 import { contactPath } from '@/features/shell/routes'
+import { registerRowMenu } from '@/features/sidebar/rowMenu'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
 /** Which message a link names: the gateway's row for it, or, for one that arrived live and has no row here yet, when it was said (ms). Item IDs start again each time a chat loads, so neither is one. */
@@ -122,6 +126,22 @@ export function openChatWindow(gatewayId: string, contactId: string) {
   const top = Math.max(0, window.screenY + 60)
   window.open(contactPath(gatewayId, contactId), '_blank', `popup,width=${width},height=${height},left=${left},top=${top}`)
 }
+
+/** Whether the page is laid out wide now: a phone's layout has no windows to open, as on iPhone, and a chat's own window is laid out as a phone's. */
+function isWide(): boolean {
+  return typeof window !== 'undefined' && !window.matchMedia(`(max-width: ${phoneBreakpoint - 0.02}px)`).matches
+}
+
+/** ChatLinkItems: Open in New Window (wide only) and Copy Link, for a chat's or room's menus: its sidebar row, the name at its top, and the phone's ⋯. */
+export function chatLinkEntries(gatewayId: string, contactId: string): MenuEntry[] {
+  const entries: MenuEntry[] = []
+  if (isWide()) entries.push({ kind: 'item', label: 'Open in New Window', icon: AppWindow, onSelect: () => openChatWindow(gatewayId, contactId) })
+  entries.push({ kind: 'item', label: 'Copy Link', icon: Link, onSelect: () => copyChatLink(gatewayId, contactId) })
+  return entries
+}
+
+// First in a chat's sidebar menu, as on the Mac.
+registerRowMenu(({ gateway, contact }) => chatLinkEntries(gateway.id, contact.id), { first: true })
 
 /**
  * A message the address links to, once its chat or room holds it: the target for the conversation

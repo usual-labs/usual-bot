@@ -30,15 +30,20 @@ export interface RowMenuContext {
 export type RowMenuProvider = (context: RowMenuContext) => MenuEntry[]
 
 const providers: RowMenuProvider[] = []
+const leading: RowMenuProvider[] = []
 
-/** Adds items to every chat's menu, after the sidebar's own. Call it once, when your module loads. */
-export function registerRowMenu(provider: RowMenuProvider) {
-  providers.push(provider)
+/** Adds items to every chat's menu, after the sidebar's own (before them with `first`). Call it once, when your module loads. */
+export function registerRowMenu(provider: RowMenuProvider, options: { first?: boolean } = {}) {
+  if (options.first) leading.push(provider)
+  else providers.push(provider)
 }
 
 export function rowMenuEntries(context: RowMenuContext): MenuEntry[] {
   const { gateway, contact } = context
-  const entries: MenuEntry[] = []
+  const entries: MenuEntry[] = leading.flatMap((provider) => {
+    const added = provider(context)
+    return added.length ? [...added, separator] : []
+  })
   if (contact.kind === 'agent') {
     entries.push(
       hasUnread(contact)

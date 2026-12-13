@@ -11,15 +11,19 @@ import { ChevronLeft, Ellipsis, Globe, Monitor, SquareTerminal, UserRound, Audio
 import type { LucideIcon } from 'lucide-react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { IconButton } from '@/components/IconButton'
+import { ContextMenuEntries, DropdownMenuEntries } from '@/components/menu'
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { type LinkNote, linkNote } from '@/gateway/linkStatus'
+import { chatLinkEntries } from '@/features/shell/chatLinks'
 import { withShortcut } from '@/features/shell/keyboard'
 import { LinkNoteLine, useDelayedNote } from '@/features/shell/LinkNotes'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
 import { useScreenButtons } from '@/features/screen/ScreenView'
 import { useTerminalButton } from '@/features/terminal/TerminalDrawer'
+import { useChatMoreEntries } from '@/features/thread/chatMore'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useThread } from '@/model/react'
@@ -46,7 +50,7 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {isBot && <ScreenButtons gateway={gateway} contact={contact} size={44} />}
-          <PhoneMore contact={contact} canCall={isBot && thread?.phase === 'ready' && shell.calling !== contact.id} />
+          <PhoneMore gateway={gateway} contact={contact} canCall={isBot && thread?.phase === 'ready' && shell.calling !== contact.id} />
         </div>
       </header>
     )
@@ -54,12 +58,20 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
 
   return (
     <header className="relative flex h-[54px] shrink-0 items-center justify-center bg-pane px-[9px]">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <NamePill contact={contact} members={members} note={note} onClick={() => navigation.toggleDetails()} pressed={panelShown} hint={isBot ? 'Shows routines and details' : 'Shows who’s in the room'} />
-        </TooltipTrigger>
-        <TooltipContent side="bottom">{withShortcut(detailsLabel, 'details')}</TooltipContent>
-      </Tooltip>
+      {/* Right-click the name: Open in New Window and Copy Link, as on its sidebar row. */}
+      <ContextMenu>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <ContextMenuTrigger asChild>
+              <NamePill contact={contact} members={members} note={note} onClick={() => navigation.toggleDetails()} pressed={panelShown} hint={isBot ? 'Shows routines and details' : 'Shows who’s in the room'} />
+            </ContextMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">{withShortcut(detailsLabel, 'details')}</TooltipContent>
+        </Tooltip>
+        <ContextMenuContent className="min-w-52 bg-floating shadow-float">
+          <ContextMenuEntries entries={chatLinkEntries(gateway.id, contact.id)} />
+        </ContextMenuContent>
+      </ContextMenu>
       {isBot && (
         <div className="absolute top-0 right-[9px] flex h-full items-center gap-2">
           <ScreenButtons gateway={gateway} contact={contact} size={barItemHeight} />
@@ -179,10 +191,11 @@ function TerminalButton({ gateway, contact }: { gateway: GatewayModel; contact: 
 }
 
 /** The phone's ⋯: the chat's other ways in. The message box has the call too. */
-function PhoneMore({ contact, canCall }: { contact: Contact; canCall: boolean }) {
+function PhoneMore({ gateway, contact, canCall }: { gateway: GatewayModel; contact: Contact; canCall: boolean }) {
   const shell = useShell()
   const navigation = useShellNavigation()
   const isBot = contact.kind === 'agent'
+  const more = useChatMoreEntries(gateway, contact)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -205,6 +218,7 @@ function PhoneMore({ contact, canCall }: { contact: Contact; canCall: boolean })
             Voice Call
           </DropdownMenuItem>
         )}
+        <DropdownMenuEntries entries={more()} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

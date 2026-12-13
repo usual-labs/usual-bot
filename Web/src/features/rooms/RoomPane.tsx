@@ -106,7 +106,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
 
   const routeJump = route.messageId === null || Number.isNaN(Number(route.messageId)) ? null : Number(route.messageId)
   // Rooms read their whole log, so Find reaches all of it.
-  const finder = useFinding(items, () => true)
+  const finder = useFinding(contact.id, items, () => true)
   const finderJump = useFinderJump(finder)
   const linkJump = useLinkedMessage(gateway.id, contact.id, items, { missing: (text) => finder?.say(text) })
 

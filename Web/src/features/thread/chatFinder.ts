@@ -242,7 +242,7 @@ export function useChatFinder(): ChatFinder | null {
 }
 
 /** Hands the conversation's items to the pane's finder, which reads them when it finds or jumps, and finds again as they change. */
-export function useFinding(items: readonly TranscriptItem[], hasAll: () => boolean): ChatFinder | null {
+export function useFinding(contactId: string, items: readonly TranscriptItem[], hasAll: () => boolean): ChatFinder | null {
   const finder = useChatFinder()
   if (finder) {
     // Not observed: the finder asks when it finds or jumps.
@@ -252,7 +252,36 @@ export function useFinding(items: readonly TranscriptItem[], hasAll: () => boole
   useEffect(() => {
     finder?.itemsChanged()
   }, [finder, items])
+  useEffect(() => {
+    if (!finder) return
+    loaded.set(contactId, finder)
+    loadedChanged()
+    return () => {
+      if (loaded.get(contactId) !== finder) return
+      loaded.delete(contactId)
+      loadedChanged()
+    }
+  }, [finder, contactId])
   return finder
+}
+
+// The finders of loaded conversations, for Find in Chat in the bar's ⋯ and the palette, which sit
+// outside the conversation. One gateway shows at a time, so a chat's ID names it.
+const loaded = new Map<string, ChatFinder>()
+const loadedListeners = new Set<() => void>()
+function loadedChanged() {
+  for (const listener of loadedListeners) listener()
+}
+function subscribeLoaded(listener: () => void) {
+  loadedListeners.add(listener)
+  return () => {
+    loadedListeners.delete(listener)
+  }
+}
+
+/** The finder of `contactId`'s conversation once it has loaded; `null` before. */
+export function useLoadedFinder(contactId: string | null): ChatFinder | null {
+  return useSyncExternalStore(subscribeLoaded, () => (contactId === null ? null : (loaded.get(contactId) ?? null)))
 }
 
 /** The jump the finder asks the conversation to take, if any. */

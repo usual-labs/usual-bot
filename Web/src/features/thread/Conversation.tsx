@@ -63,7 +63,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const [returnJump, setReturnJump] = useState<number | null>(null)
   const routeJump = route.messageId === null || Number.isNaN(Number(route.messageId)) ? null : Number(route.messageId)
   // Find, your messages, a quote or a pin (`ChatFinder`).
-  const finder = useFinding(items, () => thread.hasFullHistory)
+  const finder = useFinding(contact.id, items, () => thread.hasFullHistory)
   const finderJump = useFinderJump(finder)
   const linkJump = useLinkedMessage(gateway.id, contact.id, items, { complete: thread.phase === 'ready' && thread.hasFullHistory, missing: (text) => finder?.say(text) })
   const target = routeJump ?? linkJump.target ?? finderJump ?? returnJump
