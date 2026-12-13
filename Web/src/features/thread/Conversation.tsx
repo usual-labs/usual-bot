@@ -36,6 +36,15 @@ import { type MessageActions, MessageActionsContext } from '@/features/thread/me
 import { BotDirectoryContext, type BotDirectory } from '@/features/thread/ReportLines'
 import { DateLabel, Transcript } from '@/features/thread/Transcript'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
+import { useFinderJump, useFinding } from '@/features/thread/chatFinder'
+import { messagePins } from '@/features/thread/messagePins'
+import { receivedCount } from '@/features/thread/NewMessagesPill'
+import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
+import { useShell } from '@/features/shell/ShellContext'
+// The profile's Earlier Chats section, which starts a new chat with this one's Bot.
+import '@/features/profile/EarlierChatsSection'
+import { NewChatLine } from '@/features/thread/NewChat'
+import { useExportShortcut } from '@/features/thread/ExportChatSheet'
 import { cardsIndex, isToolActivity, joins, type Row, shownItem, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
 
 /** Who a message is from and its words, for Reply's quote; `null` for lines that aren't messages. */
@@ -50,7 +59,9 @@ function quoted(item: TranscriptItem, agentName: string): { author: string; text
 export function Conversation({ gateway, contact, thread, openFile }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; openFile: (file: ViewedFile) => void }) {
   const route = useShellRoute()
   const navigation = useShellNavigation()
+  const shell = useShell()
   const preferences = useChatPreferences()
+  useExportShortcut(shell, gateway, contact, thread)
   const composer = useComposerState(gateway.id, contact.id)
   const showsTools = preferences.advancedView
   const agentName = contact.name
@@ -61,7 +72,11 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
 
   const [returnJump, setReturnJump] = useState<number | null>(null)
   const routeJump = route.messageId === null || Number.isNaN(Number(route.messageId)) ? null : Number(route.messageId)
-  const target = routeJump ?? returnJump
+  // Find, your messages, a quote or a pin (`ChatFinder`).
+  const finder = useFinding(contact.id, items, () => thread.hasFullHistory)
+  const finderJump = useFinderJump(finder)
+  const linkJump = useLinkedMessage(gateway.id, contact.id, items, { complete: thread.phase === 'ready' && thread.hasFullHistory, missing: (text) => finder?.say(text) })
+  const target = routeJump ?? linkJump.target ?? finderJump ?? returnJump
   const [jumpedTo, setJumpedTo] = useState<number | null>(null)
   useEffect(() => {
     if (target !== null) setJumpedTo(target)
@@ -228,9 +243,11 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
 
   const arrival = [items.length, running ? 1 : 0, waitingKey, thread.state.live.todos.length > 0 ? 1 : 0, thread.state.live.helpers.length > 0 ? 1 : 0].join('|')
   const sent = useMemo(() => items.filter((item) => item.content.kind === 'user').length, [items])
+  const received = useMemo(() => receivedCount(items), [items])
 
   const header = (
     <>
+      <NewChatLine shell={shell} gateway={gateway} contact={contact} />
       {thread.banner && <NoticeLine text={thread.banner} />}
       {items.length === 0 && !running && <EmptyChatStart contact={contact} send={(text) => thread.send(text)} />}
     </>
@@ -253,10 +270,13 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                   target={target}
                   onJumped={() => {
                     if (routeJump !== null) navigation.clearMessageJump()
+                    else if (linkJump.target !== null) linkJump.taken()
+                    else if (finderJump !== null) finder?.jumpTaken()
                     else setReturnJump(null)
                   }}
                   arrival={arrival}
                   sent={sent}
+                  received={received}
                   header={header}
                   label={`Conversation with ${agentName}`}
                 />
@@ -299,7 +319,9 @@ function useChatActions(gateway: GatewayModel, contact: Contact, thread: ChatThr
       edit: (item) => composer().startEditing(gateway.drafts, item),
       retry: () => composer().tryAgain(thread),
       undo: () => composer().undo(thread),
-      markUnread: (item) => gateway.markUnread(contact, thread.readableItems().find((readable) => readable.id === item.id) ?? null)
+      markUnread: (item) => gateway.markUnread(contact, thread.readableItems().find((readable) => readable.id === item.id) ?? null),
+      pins: messagePins(gateway, contact.id, (item) => (item.content.kind === 'user' ? 'You' : name)),
+      copyLink: (item) => copyChatLink(gateway.id, contact.id, item)
     }
     // `decides` stands for what the menu's choices read from the chat.
     // eslint-disable-next-line react-hooks/exhaustive-deps

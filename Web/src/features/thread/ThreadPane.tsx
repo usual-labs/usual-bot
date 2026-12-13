@@ -21,7 +21,11 @@ import { useShell } from '@/features/shell/ShellContext'
 import { clampedWidth, type PanelSpec, storedPanelWidth } from '@/features/shell/SidePanel'
 import { local } from '@/lib/storage'
 import { useGateway, useThread } from '@/model/react'
+import { useShortcut } from '@/features/shell/useShortcuts'
+import { ChatFindingBars } from '@/features/thread/ChatFindBars'
+import { ChatFinder, ChatFinderContext } from '@/features/thread/chatFinder'
 import { Conversation } from '@/features/thread/Conversation'
+import { roomIdOf } from '@/model/rooms/room'
 import '@/features/thread/ChatCardBars'
 import '@/features/thread/SideCards'
 import '@/features/thread/thread.css'
@@ -60,6 +64,8 @@ export function ConversationFrame({ gatewayId, contactId, children }: { gatewayI
   const navigation = useShellNavigation()
   const [file, setFile] = useState<ViewedFile | null>(null)
   const panelShown = routeHasPanel(route)
+  const gateway = useGateway(gatewayId)
+  const finder = useFinderShortcuts()
 
   // The profile or the room's details opening takes the file's place.
   useEffect(() => {
@@ -75,12 +81,36 @@ export function ConversationFrame({ gatewayId, contactId, children }: { gatewayI
   return (
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="relative min-h-0 flex-1">{children(openFile)}</div>
+        <div className="relative min-h-0 flex-1">
+          <ChatFinderContext.Provider value={finder}>
+            {children(openFile)}
+            {gateway && <ChatFindingBars gateway={gateway} contactId={contactId} isRoom={roomIdOf(contactId) !== null} />}
+          </ChatFinderContext.Provider>
+        </div>
         <Composer gatewayId={gatewayId} contactId={contactId} />
       </div>
       {viewer && (shell.isPhone ? <div className="push-in fixed inset-0 z-40 bg-pane pt-[env(safe-area-inset-top)]">{viewer}</div> : <FileSide>{viewer}</FileSide>)}
     </div>
   )
+}
+
+/**
+ * This pane's finder (ChatFinder.swift), and its keys: Find (⌥⌘F; ⌘F is the browser's) and your
+ * previous and next message (⌥⇧↑ and ⌥⇧↓; ⌥↑ and ⌥↓ go from chat to chat on the web). With a draft
+ * in the box, those two move through it as they always do.
+ */
+function useFinderShortcuts(): ChatFinder {
+  const [finder] = useState(() => new ChatFinder())
+  useEffect(() => () => finder.dispose(), [finder])
+  useShortcut('findInChat', () => finder.open())
+  const yours = (by: number) => (event: KeyboardEvent) => {
+    const target = event.target
+    if ((target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) && target.value !== '') return false
+    finder.stepYours(by)
+  }
+  useShortcut('previousOfYours', yours(-1))
+  useShortcut('nextOfYours', yours(1))
+  return finder
 }
 
 /** Why a conversation didn't load, and Try Again. */

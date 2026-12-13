@@ -10,6 +10,7 @@ import {
   AudioLines,
   Contrast,
   Keyboard,
+  LibraryBig,
   Moon,
   Search,
   PanelLeft,
@@ -25,11 +26,14 @@ import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { formatCombo, isAppleKeyboard, type ShortcutId, shortcutLabels, shortcuts } from '@/features/shell/keyboard'
+import { openLibrary } from '@/features/library/LibraryView'
 import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { routeContactId } from '@/features/shell/routes'
 import { useShell } from '@/features/shell/ShellContext'
 import { SearchResults } from '@/features/search/SearchResults'
 import { contactMatches } from '@/features/sidebar/chatOrder'
+import { useLoadedFinder } from '@/features/thread/chatFinder'
+import { paletteChatActions } from '@/features/thread/chatMore'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import type { AppModel } from '@/model/AppModel'
 import type { Contact } from '@/model/contact'
@@ -83,6 +87,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
   const openId = routeContactId(route)
   const open = openId ? gateway.contact(openId) : null
   const thread = useThread(open?.kind === 'agent' ? open.id : null)
+  const finder = useLoadedFinder(open?.id ?? null)
   const contacts = gateway.sidebarContacts
   const byId = new Map([...gateway.hiddenBots, ...contacts].map((contact) => [contact.id, contact]))
   const membersOf = (contact: Contact) => contact.memberIds.flatMap((id) => byId.get(id) ?? [])
@@ -100,6 +105,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
   const actions: Action[] = [
     { id: 'new-bot', title: 'New Bot', icon: UserPlus, keys: keys('newBot'), run: shell.newBot },
     ...(bots >= 2 ? [{ id: 'new-room', title: 'New Room', icon: Plus, keys: keys('newRoom'), run: shell.newRoom }] : []),
+    { id: 'library', title: 'Library', detail: 'Files, images and links', icon: LibraryBig, keys: keys('library'), run: () => openLibrary(shell, gateway) },
     { id: 'settings', title: 'Settings', icon: Settings, keys: keys('settings'), run: () => navigation.openSettings() },
     { id: 'shortcuts', title: 'Keyboard Shortcuts', icon: Keyboard, keys: keys('keyboardShortcuts'), run: () => shell.setShortcutsSheet(true) },
     theme('system', 'Theme: System', Contrast),
@@ -118,7 +124,8 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
     ...(shell.isPhone ? [] : [{ id: 'sidebar', title: shell.isRail ? 'Expand Sidebar' : 'Collapse Sidebar', icon: PanelLeft, keys: keys('toggleSidebar'), run: shell.toggleSidebar }]),
     ...(open?.kind === 'agent' && thread?.phase === 'ready' && shell.calling !== open.id
       ? [{ id: 'call', title: `Voice Call with ${open.name}`, icon: AudioLines, run: () => shell.startCall(open.id) }]
-      : [])
+      : []),
+    ...paletteChatActions(shell, gateway, open, thread, finder, { wide: !shell.isPhone, findKeys: keys('findInChat'), exportKeys: keys('exportChat') })
   ]
 
   const chats = paletteChats(contacts, query)

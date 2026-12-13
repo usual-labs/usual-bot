@@ -171,3 +171,17 @@
   box-shadow: inset 0 0 0 2px var(--found-border);
   border-radius: 14px;
 }
+
+/* A message is outlined round its bubble instead, 6px outside it: a box the column's width left a
+   short one sitting at one end (FoundHighlight in TranscriptView.swift). */
+.found-row:has([data-found-bubble]) > :last-child {
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.found-row [data-found-bubble] {
+  box-shadow:
+    0 0 0 4px var(--found-fill),
+    0 0 0 6px var(--found-border);
+}

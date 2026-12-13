@@ -19,6 +19,7 @@ import { AnsweredApprovalsLine, PluginCardLine } from '@/features/thread/ChatCar
 import { ActivityLine, Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLines, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
 import { MediaView } from '@/features/thread/Media'
 import { fileName, MediaContext, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
+import { useChatFinder } from '@/features/thread/chatFinder'
 import { MessageBody, PlainText } from '@/features/thread/MessageText'
 import { MessageRow } from '@/features/thread/MessageRow'
 import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
@@ -48,9 +49,11 @@ export interface ItemViewProps {
 }
 
 /** A Bot's message: as wide as its text, up to a message's width. Messages in a row share a corner where they meet. */
-export function AgentBubble({ joinsAbove = false, joinsBelow = false, children }: { joinsAbove?: boolean; joinsBelow?: boolean; children: ReactNode }) {
+export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = false, children }: { joinsAbove?: boolean; joinsBelow?: boolean; found?: boolean; children: ReactNode }) {
   return (
     <div
+      // What a jump to this message outlines (`.found-row` in thread.css).
+      data-found-bubble={found || undefined}
       className="bot-side max-w-(--bubble-max) min-w-0 bg-bubble px-3 py-[9px] text-ink max-[699.98px]:px-3.5"
       style={{ borderRadius: `${joinsAbove ? 6 : 18}px 18px 18px ${joinsBelow ? 6 : 18}px` }}
     >
@@ -66,14 +69,14 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
     case 'user':
       return (
         <MessageRow item={item} text={messageParts(splitAttachments(content.text).text).flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n\n')} author="You" isMine readingKey={readingKey}>
-          <UserBubbleContent text={content.text} />
+          <UserBubbleContent text={content.text} itemId={item.id} />
         </MessageRow>
       )
     case 'assistant':
       return (
         <div className={cn(joinsAbove && '-mt-2')}>
           <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
-            <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow}>
+            <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow} found>
               <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} />
             </AgentBubble>
           </MessageRow>
@@ -87,7 +90,7 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
             {author?.contact && <AgentAvatar contact={author.contact} size={28} showsStatus={false} />}
             <div className="flex min-w-0 flex-col gap-1">
               <span className="text-[12.5px] font-semibold text-secondary-ink">{name}</span>
-              <AgentBubble>
+              <AgentBubble found>
                 <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
                   <MessageBody text={content.text} place={{ item: item.id, author: content.id }} />
                 </MemberMedia>
@@ -147,7 +150,9 @@ function BotAskRow({ item }: { item: TranscriptItem }) {
 }
 
 /** Your message as wide as its text: attachments above the bubble, and inside it what it quotes, each quote with what you said to it. */
-export function UserBubbleContent({ text }: { text: string }) {
+/** Your message as wide as its text: attachments above the bubble, and inside it what it quotes. `itemId`: the message it is, for a quote in it to come back to; absent while it's being sent. */
+export function UserBubbleContent({ text, itemId = null }: { text: string; itemId?: number | null }) {
+  const finder = useChatFinder()
   const { text: withQuote, attachments } = splitAttachments(text)
   const parts = messageParts(withQuote)
   // Audio and video you sent get a player; the rest show as tiles.
@@ -155,7 +160,7 @@ export function UserBubbleContent({ text }: { text: string }) {
   const playable = attachments.filter(isPlayable)
   const tiles = attachments.filter((ref) => !isPlayable(ref))
   return (
-    <div className="flex max-w-(--bubble-max) min-w-0 flex-col items-end gap-1.5">
+    <div data-found-bubble={itemId !== null || undefined} className="flex max-w-(--bubble-max) min-w-0 flex-col items-end gap-1.5 rounded-[18px]">
       {playable.map((ref) => (
         <div key={ref.path} className="w-full max-w-[440px] rounded-[18px] bg-selection p-2.5">
           <MediaView path={ref.path} />
@@ -172,10 +177,26 @@ export function UserBubbleContent({ text }: { text: string }) {
         <div className="message-text flex min-w-0 flex-col gap-1.5 rounded-[18px] bg-user-bubble px-3 py-[9px] text-user-bubble-ink select-text max-[699.98px]:px-3.5" style={{ overflowWrap: 'anywhere' }}>
           {parts.map((part, index) =>
             part.kind === 'quote' ? (
-              // A little more room above a quote that follows your words.
-              <p key={index} className={cn('line-clamp-2 border-l-2 border-user-bubble-ink/35 pl-2 text-[13px] text-user-bubble-ink/70', index > 0 && parts[index - 1].kind !== 'quote' && 'mt-1')}>
-                {part.text}
-              </p>
+              // In a chat or room it shows the message it came from, with a way back.
+              finder && itemId !== null ? (
+                <button
+                  key={index}
+                  type="button"
+                  title="Show the quoted message"
+                  onClick={() => finder.followQuote(part.text, itemId)}
+                  className={cn(
+                    'line-clamp-2 cursor-pointer border-l-2 border-user-bubble-ink/35 pl-2 text-left text-[13px] text-user-bubble-ink/70 outline-none hover:text-user-bubble-ink focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                    index > 0 && parts[index - 1].kind !== 'quote' && 'mt-1'
+                  )}
+                >
+                  {part.text}
+                </button>
+              ) : (
+                // A little more room above a quote that follows your words.
+                <p key={index} className={cn('line-clamp-2 border-l-2 border-user-bubble-ink/35 pl-2 text-[13px] text-user-bubble-ink/70', index > 0 && parts[index - 1].kind !== 'quote' && 'mt-1')}>
+                  {part.text}
+                </p>
+              )
             ) : (
               <PlainText key={index} text={part.text} />
             )

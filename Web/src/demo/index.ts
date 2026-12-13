@@ -23,6 +23,8 @@ import '@/demo/composer'
 import '@/demo/notifications'
 import '@/demo/setup'
 import '@/demo/bringOver'
+import '@/demo/finding'
+import '@/demo/freshChat'
 
 export const demoGateways: GatewaySummary[] = [
   { id: 'demo-work', name: 'Work', address: workAddress, signedIn: true },

@@ -35,6 +35,10 @@ import { ItemView, type MemberAuthor, UserBubbleContent } from '@/features/threa
 import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
 import { type MessageActions, MessageActionsContext } from '@/features/thread/messageActions'
 import { DateLabel, Transcript } from '@/features/thread/Transcript'
+import { useFinderJump, useFinding } from '@/features/thread/chatFinder'
+import { messagePins } from '@/features/thread/messagePins'
+import { receivedCount } from '@/features/thread/NewMessagesPill'
+import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
 import { isToolActivity, type Row, widgetSuccession } from '@/features/thread/transcriptRows'
 import { Centred, ConversationFrame, LoadFailed } from '@/features/thread/ThreadPane'
 import '@/features/thread/thread.css'
@@ -101,6 +105,10 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
   }, [room])
 
   const routeJump = route.messageId === null || Number.isNaN(Number(route.messageId)) ? null : Number(route.messageId)
+  // Rooms read their whole log, so Find reaches all of it.
+  const finder = useFinding(contact.id, items, () => true)
+  const finderJump = useFinderJump(finder)
+  const linkJump = useLinkedMessage(gateway.id, contact.id, items, { missing: (text) => finder?.say(text) })
 
   // A member asking to run a command may be out of sight.
   const approvals = room.approvals.length
@@ -245,10 +253,15 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
             renderRow={renderRow}
             datedItems={datedItems}
             newLine={newLine}
-            target={routeJump}
-            onJumped={() => navigation.clearMessageJump()}
+            target={routeJump ?? linkJump.target ?? finderJump}
+            onJumped={() => {
+              if (routeJump !== null) navigation.clearMessageJump()
+              else if (linkJump.target !== null) linkJump.taken()
+              else finder?.jumpTaken()
+            }}
             arrival={arrival}
             sent={sent}
+            received={receivedCount(items)}
             header={header}
             label={`Conversation in ${contact.name}`}
           />
@@ -291,7 +304,9 @@ function useRoomActions(gateway: GatewayModel, contact: Contact, room: RoomThrea
       edit: () => {},
       retry: () => {},
       undo: () => {},
-      markUnread: null
+      markUnread: null,
+      pins: messagePins(gateway, contact.id, (item) => (item.content.kind === 'member' ? sender(item).author : item.content.kind === 'user' ? 'You' : contact.name)),
+      copyLink: (item) => copyChatLink(gateway.id, contact.id, item)
     }
   }, [gateway, contact, room, agents])
 }

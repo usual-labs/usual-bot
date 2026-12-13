@@ -61,6 +61,12 @@ export const shortcuts = {
   },
   dictate: { title: 'Dictate', section: 'Chat', hint: 'Hold to talk', ...appKey('m') },
   replyToSelection: { title: 'Reply to selection', section: 'Chat', ...appKey('l') },
+  // ⌘F is the browser's Find, and ⌃⌘F the Mac's full screen.
+  findInChat: { title: 'Find in chat', section: 'Chat', hint: '↵ and ⇧↵ go through what it finds', mac: [{ key: 'f', meta: true, alt: true }], other: [{ key: 'f', ctrl: true, alt: true }] },
+  // ⌥↑ and ⌥↓ go from chat to chat on the web, as before; with a draft, these move through it.
+  previousOfYours: { title: 'Your previous message', section: 'Chat', mac: [{ key: 'arrowup', alt: true, shift: true }], other: [{ key: 'arrowup', alt: true, shift: true }] },
+  nextOfYours: { title: 'Your next message', section: 'Chat', mac: [{ key: 'arrowdown', alt: true, shift: true }], other: [{ key: 'arrowdown', alt: true, shift: true }] },
+  exportChat: { title: 'Export chat', section: 'Chat', ...appKey('e', true) },
   /** Shown only; the message box queues. */
   queue: { title: 'Send when the reply ends', section: 'Chat', ...shown(['⌥↵'], ['Alt+Enter']) },
   // Safari keeps ⌘. for Stop Loading only while a page loads; ⌃⌘. is there for when it doesn't let go.
@@ -84,6 +90,7 @@ export const shortcuts = {
   nextChat: { title: 'Next chat', section: 'Navigation', ...option('arrowdown') },
   goToChat: { title: 'Go to chat', section: 'Navigation', hint: 'Hold ⌥ to see the numbers', ...shown(['⌥1–9'], ['Alt+1–9']) },
   toggleSidebar: { title: 'Collapse sidebar', section: 'Navigation', ...appKey('s') },
+  library: { title: 'Library', section: 'Navigation', hint: 'Files, images and links from your chats', ...appKey('l', true) },
   zoom: { title: 'Zoom in / out', section: 'Window', hint: 'The browser’s own', ...shown(['⌘+', '⌘−'], ['Ctrl++', 'Ctrl+−']) },
   actualSize: { title: 'Actual size', section: 'Window', hint: 'The browser’s own', ...shown(['⌘0'], ['Ctrl+0']) },
   fullScreen: { title: 'Full screen', section: 'Window', hint: 'The browser’s own', ...shown(['⌃⌘F'], ['F11']) }

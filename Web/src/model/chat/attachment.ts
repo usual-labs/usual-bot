@@ -115,7 +115,7 @@ export function splitAttachments(message: string): { text: string; attachments: 
   return { text: captionOnly ? '' : text, attachments }
 }
 
-/** A message's words alone, for search and one-line previews: no attachments, quotes, widgets, voice files or Markdown marks. */
+/** A message's words alone, for search and one-line previews: no attachments, quotes, widgets, voice files or Markdown marks, links by their words and a table's cells between dots. */
 export function plainMessage(text: string): string {
   const lines = splitAttachments(text).text.split(/\r?\n/).filter((line) => line !== '')
   // A reply's quote is another message, which has its own hit.
@@ -127,6 +127,17 @@ export function plainMessage(text: string): string {
       while (line.startsWith(mark)) line = line.slice(mark.length)
       line = line.replace(/^[ \t]+|[ \t]+$/g, '')
     }
+    // A table's cells between dots, and not the line under its header.
+    if (line.startsWith('|')) {
+      const cells = line
+        .split('|')
+        .map((cell) => cell.trim())
+        .filter((cell) => cell !== '')
+      if (cells.every((cell) => /^[-:]+$/.test(cell))) return []
+      line = cells.join(' · ')
+    }
+    // A link by its words.
+    if (line.includes('](')) line = line.replace(/\[([^\]]*)\]\([^)\s]*\)/g, '$1')
     for (const mark of ['**', '__', '~~', '`']) line = line.split(mark).join('')
     return line === '' ? [] : [line]
   })

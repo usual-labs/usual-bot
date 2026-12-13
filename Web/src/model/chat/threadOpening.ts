@@ -126,6 +126,7 @@ export class ThreadOpening {
    */
   rejoin(this: ChatThread, opened: Opened, missed: GatewayEvent[]): boolean {
     this.sessionId = opened.sessionId
+    if (opened.storedId) this.storedSessionId = opened.storedId
     if (opened.storedId) this.context.chatOpened(opened.storedId)
     this.model = parseChatModel(opened.info) ?? this.model
     this.terminalBackend = terminalBackendOf(opened.info) ?? this.terminalBackend
@@ -188,6 +189,7 @@ export class ThreadOpening {
     this.elsewherePrompt = null
     this.sessionId = opened.sessionId
     this.lastSessionId = opened.sessionId
+    if (opened.storedId) this.storedSessionId = opened.storedId
     if (opened.storedId) this.context.chatOpened(opened.storedId)
     this.seqEpoch = epoch
     this.model = parseChatModel(opened.info) ?? this.model

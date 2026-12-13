@@ -4,6 +4,7 @@
  * and that file is imported from `src/demo/index.ts`, so the demo shows it from the first paint.
  * Each extension runs on every demo gateway model as it's shown (switching rebuilds it).
  */
+import type { HistoryMessage } from '@/model/chat/transcriptItem'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 
 /** Which made-up gateway is being shown. */
@@ -36,4 +37,18 @@ export function applyDemoExtensions(model: GatewayModel, context: DemoContext) {
       console.error('[usual-bot] A demo extension failed', error)
     }
   }
+}
+
+/** Changes a long demo chat's rows as they load (`chats/<name>.json`), such as a reply that quotes an earlier message for Find. */
+export type DemoHistoryTransform = (chat: string, history: HistoryMessage[]) => HistoryMessage[]
+
+const historyTransforms: DemoHistoryTransform[] = []
+
+export function registerDemoHistory(transform: DemoHistoryTransform) {
+  historyTransforms.push(transform)
+}
+
+/** @internal Runs every history transform on a long demo chat's rows. */
+export function transformDemoHistory(chat: string, history: HistoryMessage[]): HistoryMessage[] {
+  return historyTransforms.reduce((rows, transform) => transform(chat, rows), history)
 }

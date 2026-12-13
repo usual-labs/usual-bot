@@ -19,6 +19,7 @@ import { useShell } from '@/features/shell/ShellContext'
 import { UpdateNotices } from '@/features/shell/UpdateBanner'
 import type { UpdateWatch } from '@/features/shell/updates'
 import { ContactList } from '@/features/sidebar/ContactList'
+import { LibraryButton } from '@/features/library/LibraryView'
 import { GatewayStatusButton } from '@/features/sidebar/GatewayStatusButton'
 import { dragged, settledWidth } from '@/features/sidebar/sidebarWidth'
 import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
@@ -98,6 +99,7 @@ export function Sidebar({
         <UpdateNotices watch={watch} compact={isRail} />
         <div className="flex items-center gap-2">
           {!isRail && <GatewayStatusButton app={app} gateway={gateway} />}
+          {!isRail && <LibraryButton gateway={gateway} />}
           {!isRail && <PluginsButton gateway={gateway} onClick={() => navigation.openSettings('plugins')} />}
           <IconButton
             label="Settings"
