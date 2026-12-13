@@ -152,6 +152,24 @@ test('holding the push-to-talk key sends what was heard to the chat on screen', 
   await expect(main.getByText('Can you check whether last night’s backup finished?').last()).toBeVisible()
 })
 
+test('holding Right ⌥ to talk doesn’t show the sidebar’s numbers, as Left ⌥ does', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('usualbot.pushToTalkKey', 'AltRight'))
+  await page.goto('/g/demo-work/c/tutor')
+  await expect(chat(page, 'Tutor').getByRole('textbox', { name: 'Ask Tutor' })).toBeVisible()
+  const firstNumber = page.getByRole('complementary', { name: 'Chats' }).getByText(/^(⌥|Alt\+?)1$/)
+
+  await page.keyboard.down('AltRight')
+  await expect(page.getByRole('status').filter({ hasText: /^Listening for Tutor$/ })).toHaveCount(1)
+  await page.waitForTimeout(500)
+  await expect(firstNumber).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.keyboard.up('AltRight')
+
+  await page.keyboard.down('AltLeft')
+  await expect(firstNumber).toBeVisible()
+  await page.keyboard.up('AltLeft')
+})
+
 test('Esc while holding the key sends nothing', async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('usualbot.pushToTalkKey', 'ControlRight'))
   await page.goto('/g/demo-work/c/tutor')

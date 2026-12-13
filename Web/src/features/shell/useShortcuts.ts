@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { chatNumber, combosOf, isAppleKeyboard, isPlain, matches, type ShortcutId, shortcuts } from '@/features/shell/keyboard'
+import { pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 
 /** Return `false` to leave the key to the browser after all. */
 export type ShortcutHandler = (event: KeyboardEvent) => void | false
@@ -100,7 +101,8 @@ export function useOptionHeld(): boolean {
     }
     const alone = (event: KeyboardEvent) => event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey
     const down = (event: KeyboardEvent) => {
-      if (!alone(event)) return set(false)
+      // Right ⌥ held to talk isn't ⌥ held for a chat's number.
+      if (!alone(event) || event.code === pushToTalkChoices.key) return set(false)
       if (event.key === 'Alt') {
         if (!shown && !pending) pending = setTimeout(() => set(true), 250)
       } else if (pending) {
