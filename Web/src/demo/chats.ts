@@ -14,7 +14,7 @@ import { atlasChat, dated, diskTurn, forgeChat, heldQueueChat, heldQueueMessages
 import { demoDocuments, demoMedia } from '@/demo/media'
 import { demoProviders } from '@/demo/profileUsage'
 import { type DemoContext, registerDemo } from '@/demo/registry'
-import { pasteTurn } from '@/demo/sending'
+import { pasteTurn, voiceNoteTurn } from '@/demo/sending'
 import { clearDemoDisk } from '@/demo/widgets'
 import { launchRoom, opsTask, tutorReply } from '@/demo/work'
 import { parseTarget, type ConnectionTarget } from '@/model/apps/connectionTarget'
@@ -236,7 +236,8 @@ function showWork(model: GatewayModel, context: DemoContext) {
     suggested: null,
     ending: null
   })
-  showChat(thread('tutor'), dated([{ role: 'assistant', text: tutorReply, reactions: [] }], ago(18 * 60), ago(18 * 60)), undefined, {
+  // Tutor heard a voice note you sent, and its transcript shows under it.
+  showChat(thread('tutor'), [...dated(voiceNoteTurn, ago(18 * 60 + 4), ago(18 * 60 + 2)), ...dated([{ role: 'assistant', text: tutorReply, reactions: [] }], ago(18 * 60), ago(18 * 60))], undefined, {
     name: 'tutor',
     end: ago(18 * 60 + 5)
   })

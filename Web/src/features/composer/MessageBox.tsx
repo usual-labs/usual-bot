@@ -24,6 +24,8 @@ import { hasReplies, quotedMessage } from '@/features/composer/quotes'
 import { useCommandReturn } from '@/features/composer/sendKey'
 import { complete, menuFor, menuText, type Mention, returnPicks, slashWord, type Suggestion } from '@/features/composer/slash'
 import { SuggestionMenu, suggestionOptionId } from '@/features/composer/SuggestionMenu'
+import { useVoiceNoteRecorder, VoiceNoteCancelButton, VoiceNoteLevels, VoiceNoteProblem, VoiceNoteStopButton } from '@/features/composer/VoiceNoteParts'
+import { VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
 import type { Attachment } from '@/model/chat/attachment'
 import type { SlashCommand } from '@/model/chat/slashCommand'
 import type { DraftQuote } from '@/model/drafts'
@@ -38,6 +40,8 @@ export interface AttachmentSending {
   /** Between turns, or into the queue behind a reply, and not already uploading. */
   canSend: boolean
   isUploading: boolean
+  /** Chats: Record Voice Note in the + menu. */
+  takesVoiceNotes?: boolean
   send: (text: string, files: Attachment[]) => Promise<boolean>
   sent: (files: Attachment[]) => void
 }
@@ -123,7 +127,9 @@ export function MessageBox(props: MessageBoxProps) {
   // Wide: 8 around the buttons, so one line is 44 px, roomier than the header's (PR #178).
   const inset = phone ? 6 : 8
   const fieldPadding = phone ? 5 : 3
-  const expanded = dictating || (phone ? focused && !!props.opensForTyping : wrapped)
+  const voiceNotes = useVoiceNoteRecorder(props.conversation, props.gatewayId, props.transcriptionContactId)
+  const recordingNote = voiceNotes.recorder.isRecording
+  const expanded = dictating || recordingNote || (phone ? focused && !!props.opensForTyping : wrapped)
 
   const menu = menuFor(text, { commands: props.commands?.list ?? null, mentions: props.mentions ?? [], dismissedText })
   const shownHighlight = Math.min(highlighted, Math.max(menu.length - 1, 0))
@@ -131,7 +137,7 @@ export function MessageBox(props: MessageBoxProps) {
   const hasNothingToSay = isEmpty && !hasReplies(quotes)
   const hasAttachments = (attaching?.attachments.length ?? 0) > 0
   const pastesAsText = !!attaching && !editing && pastesGoAsText(attaching.attachments, props.isRunning, attaching.canSend)
-  const canSubmit = !dictating && (pastesAsText ? props.canSend : hasAttachments ? !!attaching?.canSend : props.canSend && !hasNothingToSay)
+  const canSubmit = !dictating && !voiceNotes.recorder.isSending && (pastesAsText ? props.canSend : hasAttachments ? !!attaching?.canSend : props.canSend && !hasNothingToSay)
   const apple = isAppleKeyboard()
 
   const focus = () => field.current?.focus()
@@ -240,6 +246,8 @@ export function MessageBox(props: MessageBoxProps) {
   }
 
   const submit = (queueing = false) => {
+    // Return while a voice note records stops it; it then waits in the box with the rest.
+    if (recordingNote) return void voiceNotes.recorder.finish()
     if (!canSubmit) return
     if (attaching && pastesAsText) {
       // Long pastes that can't go as files now go as text: to wait offline, or to steer.
@@ -259,13 +267,17 @@ export function MessageBox(props: MessageBoxProps) {
       const files = attaching.attachments
       const quoted = quotes
       putKeyboardAway()
-      void attaching.send(quotedMessage(quoted, draft), files).then((ok) => {
-        if (!ok) return
-        if (latest.current.text === draft) latest.current.onText('')
-        // Quotes added while the files went up wait for the next message.
-        latest.current.onQuotes(latest.current.quotes.filter((quote) => !quoted.some((sent) => JSON.stringify(sent) === JSON.stringify(quote))))
-        attaching.sent(files)
-      })
+      // A voice note's words go after yours, once the Bot's speech-to-text has them.
+      void voiceNotes.recorder
+        .message(quotedMessage(quoted, draft), files)
+        .then((message) => attaching.send(message, files))
+        .then((ok) => {
+          if (!ok) return
+          if (latest.current.text === draft) latest.current.onText('')
+          // Quotes added while the files went up wait for the next message.
+          latest.current.onQuotes(latest.current.quotes.filter((quote) => !quoted.some((sent) => JSON.stringify(sent) === JSON.stringify(quote))))
+          attaching.sent(files)
+        })
       return
     }
     // Emptied before it goes: sending an edit ends it, and the box is then your draft's again.
@@ -327,7 +339,7 @@ export function MessageBox(props: MessageBoxProps) {
   }
 
   const kind = sendButtonKind({
-    isUploading: !!attaching?.isUploading,
+    isUploading: !!attaching?.isUploading || voiceNotes.recorder.isSending,
     isRunning: props.isRunning,
     // Pastes going as text are words to send: they steer a reply rather than wait for it.
     hasNothingToSay: hasNothingToSay && !pastesAsText,
@@ -361,6 +373,7 @@ export function MessageBox(props: MessageBoxProps) {
             <AttachmentChips
               attachments={attaching.attachments}
               onRemove={attaching.remove}
+              voiceNotes={voiceNotes.recorder}
               pastes={{
                 save: (file, words) => {
                   longPaste.forgetUndo()
@@ -387,13 +400,32 @@ export function MessageBox(props: MessageBoxProps) {
           className="grid items-end gap-x-2 gap-y-1"
           style={
             expanded
-              ? { gridTemplateColumns: 'auto 1fr auto', gridTemplateAreas: dictating ? '"text text text" "trail trail trail"' : '"text text text" "lead . trail"' }
+              ? { gridTemplateColumns: 'auto 1fr auto', gridTemplateAreas: dictating ? '"text text text" "trail trail trail"' : recordingNote ? '"text text text" "lead note trail"' : '"text text text" "lead . trail"' }
               : { gridTemplateColumns: attaching && !dictating ? 'auto 1fr auto' : '1fr auto', gridTemplateAreas: attaching && !dictating ? '"lead text trail"' : '"text trail"' }
           }
         >
           {attaching && !dictating && (
             <div style={{ gridArea: 'lead' }}>
-              <AttachButton phone={phone} size={buttonSize} onAdd={attaching.add} />
+              {recordingNote ? (
+                <VoiceNoteCancelButton recorder={voiceNotes.recorder} phone={phone} size={buttonSize} done={focus} />
+              ) : (
+                <AttachButton
+                  phone={phone}
+                  size={buttonSize}
+                  onAdd={attaching.add}
+                  onVoiceNote={
+                    attaching.takesVoiceNotes && !props.inCall && !editing && !VoiceNoteRecorder.hasNote(attaching.attachments)
+                      ? () => voiceNotes.start((files) => latest.current.attaching?.add(files))
+                      : null
+                  }
+                />
+              )}
+            </div>
+          )}
+          {recordingNote && (
+            // How long and how loud, between the ✕ and Stop.
+            <div className="flex min-w-0 self-center" style={{ gridArea: 'note' }}>
+              <VoiceNoteLevels recorder={voiceNotes.recorder} />
             </div>
           )}
           <textarea
@@ -421,7 +453,8 @@ export function MessageBox(props: MessageBoxProps) {
             style={{ gridArea: 'text', fontSize, lineHeight: `${lineHeight}px`, paddingTop: fieldPadding, paddingBottom: fieldPadding }}
           />
           <div className={cn('flex items-center gap-1.5', dictating && 'min-w-0')} style={{ gridArea: 'trail', justifySelf: dictating ? 'stretch' : 'end' }}>
-            {!props.inCall && (
+            {recordingNote && <VoiceNoteStopButton recorder={voiceNotes.recorder} phone={phone} size={buttonSize} done={focus} />}
+            {!props.inCall && !recordingNote && (
               <div className={cn('flex min-w-0 items-center', dictationLook(phone), dictating && 'flex-1 [&>[data-slot=dictation]]:flex-1')}>
                 <DictationButton
                   gatewayId={props.gatewayId}
@@ -433,23 +466,26 @@ export function MessageBox(props: MessageBoxProps) {
                 />
               </div>
             )}
-            <SendButtons
-              kind={kind}
-              accent={props.accent}
-              phone={phone}
-              size={buttonSize}
-              canSubmit={canSubmit}
-              cantSend={dictating ? 'Wait for your words to arrive.' : props.cantSend}
-              stopLabel={props.stopLabel}
-              stopTip={`${props.stopLabel} (${apple ? '⌘.' : 'Ctrl+.'})`}
-              queueTip={`Send when this reply ends (${apple ? '⌥↵' : 'Alt+Enter'})`}
-              onStop={props.stop}
-              onCall={() => props.startCall?.()}
-              onSend={() => submit()}
-              onQueue={() => submit(true)}
-            />
+            {!recordingNote && (
+              <SendButtons
+                kind={kind}
+                accent={props.accent}
+                phone={phone}
+                size={buttonSize}
+                canSubmit={canSubmit}
+                cantSend={dictating ? 'Wait for your words to arrive.' : props.cantSend}
+                stopLabel={props.stopLabel}
+                stopTip={`${props.stopLabel} (${apple ? '⌘.' : 'Ctrl+.'})`}
+                queueTip={`Send when this reply ends (${apple ? '⌥↵' : 'Alt+Enter'})`}
+                onStop={props.stop}
+                onCall={() => props.startCall?.()}
+                onSend={() => submit()}
+                onQueue={() => submit(true)}
+              />
+            )}
           </div>
         </div>
+        <VoiceNoteProblem recorder={voiceNotes.recorder} />
       </div>
     </div>
   )

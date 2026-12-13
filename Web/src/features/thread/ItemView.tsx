@@ -13,6 +13,7 @@ import { refName, splitAttachments, type AttachmentRef } from '@/model/chat/atta
 import { type BotExchange, exchangeSteps, exchangeSummary } from '@/model/chat/botTalk'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import { shownFileName } from '@/model/chat/pastedText'
+import { isVoiceNote, splitVoiceNote } from '@/model/chat/voiceNote'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
 import { cn } from '@/lib/utils'
@@ -145,7 +146,9 @@ function BotAskRow({ item }: { item: TranscriptItem }) {
 /** Your message as wide as its text: attachments above the bubble, and inside it what it quotes, each quote with what you said to it. */
 export function UserBubbleContent({ text }: { text: string }) {
   const { text: withQuote, attachments } = splitAttachments(text)
-  const parts = messageParts(withQuote)
+  // A voice note's transcript rides at the end of the text; it shows under the note instead.
+  const spoken = attachments.some((ref) => isVoiceNote(ref.path)) ? splitVoiceNote(withQuote) : { text: withQuote, transcript: null }
+  const parts = messageParts(spoken.text)
   // Audio and video you sent get a player; the rest show as tiles.
   const isPlayable = (ref: AttachmentRef) => ref.kind === 'file' && ['audio', 'video'].includes(fileKind(ref.path))
   const playable = attachments.filter(isPlayable)
@@ -154,7 +157,7 @@ export function UserBubbleContent({ text }: { text: string }) {
     <div className="flex max-w-(--bubble-max) min-w-0 flex-col items-end gap-1.5">
       {playable.map((ref) => (
         <div key={ref.path} className="w-full max-w-[440px] rounded-[18px] bg-selection p-2.5">
-          <MediaView path={ref.path} />
+          <MediaView path={ref.path} transcript={isVoiceNote(ref.path) ? (spoken.transcript ?? undefined) : undefined} voice={isVoiceNote(ref.path)} />
         </div>
       ))}
       {tiles.length > 0 && (

@@ -141,9 +141,7 @@ export class ThreadSending {
         this.sendDemo(text, attachments)
         return true
       }
-      const refs = attachments.map((attachment): AttachmentRef => ({ kind: attachmentKind(attachment), path: '/home/hermes/shared/' + attachment.name }))
-      refs.forEach((ref, index) => ref.kind === 'image' && this.sentImages.set(ref.path, attachments[index].data))
-      this.enqueueFiles(text, refs, attachments)
+      this.enqueueFiles(text, this.demoRefs(attachments), attachments)
       return true
     }
     const sessionId = this.sessionId

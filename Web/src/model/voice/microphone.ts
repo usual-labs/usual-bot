@@ -45,6 +45,8 @@ export interface MicrophoneOptions {
   echoCancellation: boolean
   /** Keep a compressed recording to upload (dictation). */
   record: boolean
+  /** The types to record in, best first; dictation's when left out. */
+  recordingTypes?: readonly string[]
 }
 
 /** Audio types MediaRecorder may make, best first. */
@@ -90,7 +92,7 @@ export class Microphone {
     })
     const context = new AudioContext()
     try {
-      const type = options.record && typeof MediaRecorder !== 'undefined' ? (recordingTypes.find((type) => MediaRecorder.isTypeSupported(type)) ?? '') : null
+      const type = options.record && typeof MediaRecorder !== 'undefined' ? ((options.recordingTypes ?? recordingTypes).find((type) => MediaRecorder.isTypeSupported(type)) ?? '') : null
       const microphone = new Microphone(stream, context, type)
       await microphone.listen()
       if (type !== null) microphone.record(type)

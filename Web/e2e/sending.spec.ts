@@ -1,10 +1,16 @@
 /**
- * More ways to send, in demo mode: a long paste goes as a file, and ⌘Z puts it back. The paste is
- * dispatched as an event, so the test never touches the system clipboard.
+ * More ways to send, in demo mode: a long paste goes as a file, and ⌘Z puts it back; a voice note
+ * goes with what the Bot's speech-to-text heard. The paste is dispatched as an event, so the test
+ * never touches the system clipboard, and the microphone is Chromium's fake one.
  */
 import { expect, type Page, test } from '@playwright/test'
 
-test.use({ viewport: { width: 1280, height: 800 } })
+test.use({
+  viewport: { width: 1280, height: 800 },
+  // Chromium's own fake microphone and an allowed prompt: nothing real is recorded.
+  launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+  permissions: ['microphone']
+})
 
 const chat = (page: Page, name: string) => page.getByRole('main', { name })
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
@@ -54,4 +60,34 @@ test('a pasted file opens to change or put back in the message', async ({ page }
 test('a log pasted earlier shows as pasted text', async ({ page }) => {
   await page.goto('/g/demo-work/c/forge')
   await expect(chat(page, 'Forge').getByRole('button', { name: /^Pasted text/ })).toBeVisible()
+})
+
+test.describe('voice notes', () => {
+  test('records a note, shows what the Bot heard, and sends it with the transcript', async ({ page }) => {
+    await page.goto('/g/demo-work/c/tutor')
+    const main = chat(page, 'Tutor')
+    await main.getByRole('button', { name: 'Attach' }).click()
+    await page.getByRole('menuitem', { name: 'Record Voice Note' }).click()
+    await expect(main.getByRole('status', { name: /^Recording a voice note, / })).toBeVisible()
+    await page.waitForTimeout(1_500)
+    await main.getByRole('button', { name: 'Stop recording' }).click()
+
+    // The demo's speech-to-text answers after a moment.
+    await expect(main.getByRole('img', { name: /^Voice note, 0:0\d\. “Can you check whether last night’s backup finished\?”$/ })).toBeVisible()
+    await main.getByRole('textbox', { name: 'Ask Tutor' }).fill('Did I say this right?')
+    await page.keyboard.press('Enter')
+    const sent = main.getByRole('article', { name: /^You, / }).last()
+    await expect(sent.getByRole('group', { name: 'Voice memo' })).toBeVisible()
+    await expect(sent).toContainText('Did I say this right?')
+    await sent.getByRole('button', { name: 'Show transcript' }).click()
+    await expect(sent).toContainText('Can you check whether last night’s backup finished?')
+  })
+
+  test('Tutor’s earlier note plays with its transcript', async ({ page }) => {
+    await page.goto('/g/demo-work/c/tutor')
+    const note = chat(page, 'Tutor').getByRole('group', { name: 'Voice memo' }).first()
+    await expect(note).toBeVisible()
+    await note.getByRole('button', { name: 'Show transcript' }).click()
+    await expect(note).toContainText('Ik wil graag een koffie met melk, alstublieft.')
+  })
 })

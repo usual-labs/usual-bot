@@ -1,27 +1,45 @@
 /**
  * Port of `AttachButton` and `AttachmentChips` in UsualUI/Thread/Attachments.swift.
  *
- * The + at the start of the message box: on a wide page it opens the file picker; on a phone it
- * offers Photo Library, Take Photo and Choose File, as the iPhone app does. Files waiting in the box
- * show as tiles above the text, each with a button to remove it; an image as its thumbnail, and a
- * long paste as its first line (`PastedTextChip`).
+ * The + at the start of the message box: on a wide page it opens the file picker, or in a chat
+ * offers Choose Files and Record Voice Note, as the Mac does; on a phone it offers Photo Library,
+ * Take Photo and Choose File, and in a chat Record Voice Note, as the iPhone app does. Files
+ * waiting in the box show as tiles above the text, each with a button to remove it; an image as its
+ * thumbnail, a long paste as its first line (`PastedTextChip`), and a voice note with what was
+ * heard in it (`VoiceNoteChip`).
  */
-import { Camera, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
+import { AudioLines, Camera, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { attachmentsFrom, tooLargeNote } from '@/features/composer/attachments'
 import { PastedTextChip } from '@/features/composer/PastedTextChip'
+import { VoiceNoteChip } from '@/features/composer/VoiceNoteChip'
 import { fileKind } from '@/features/files/fileKind'
 import { type Attachment, attachmentKind } from '@/model/chat/attachment'
 import { isPasted, shownFileName } from '@/model/chat/pastedText'
+import { isVoiceNote } from '@/model/chat/voiceNote'
+import type { VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
 
 /** The message box's round icon button (`ComposerGlass` without the glass): a bare icon, or on a phone a grey disc. */
 export const roundButton =
   'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40'
 
-export function AttachButton({ phone, size, onAdd, disabled }: { phone: boolean; size: number; onAdd: (files: Attachment[]) => void; disabled?: boolean }) {
+export function AttachButton({
+  phone,
+  size,
+  onAdd,
+  disabled,
+  onVoiceNote
+}: {
+  phone: boolean
+  size: number
+  onAdd: (files: Attachment[]) => void
+  disabled?: boolean
+  /** Record Voice Note, where a note can go: in a chat, with no call, dictation, edit or note already in the box. */
+  onVoiceNote?: (() => void) | null
+}) {
   const any = useRef<HTMLInputElement>(null)
   const photos = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
@@ -62,6 +80,44 @@ export function AttachButton({ phone, size, onAdd, disabled }: { phone: boolean;
               <FolderOpen aria-hidden="true" />
               Choose File
             </DropdownMenuItem>
+            {onVoiceNote && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={onVoiceNote}>
+                  <AudioLines aria-hidden="true" />
+                  Record Voice Note
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </>
+    )
+  }
+  if (onVoiceNote) {
+    return (
+      <>
+        {inputs}
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild disabled={disabled}>
+                <button type="button" aria-label="Attach" className={look} style={{ width: size, height: size }}>
+                  <Plus className="size-[17px]" strokeWidth={2} aria-hidden="true" />
+                </button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="top">Attach files or record a voice note</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent side="top" align="start">
+            <DropdownMenuItem onSelect={() => any.current?.click()}>
+              <FolderOpen aria-hidden="true" />
+              Choose Files…
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onVoiceNote}>
+              <AudioLines aria-hidden="true" />
+              Record Voice Note
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </>
@@ -89,19 +145,32 @@ export interface PasteActions {
 }
 
 /** Attachments waiting in the message box, each with a button to remove it. */
-export function AttachmentChips({ attachments, onRemove, pastes }: { attachments: Attachment[]; onRemove: (attachment: Attachment) => void; pastes?: PasteActions | null }) {
+export function AttachmentChips({
+  attachments,
+  onRemove,
+  pastes,
+  voiceNotes
+}: {
+  attachments: Attachment[]
+  onRemove: (attachment: Attachment) => void
+  pastes?: PasteActions | null
+  /** What the Bot's speech-to-text heard in a voice note waiting here. */
+  voiceNotes?: VoiceNoteRecorder | null
+}) {
   return (
     <ul className="thin-scroll flex gap-2 overflow-x-auto px-1 pt-1" aria-label="Files to send">
       {attachments.map((attachment) => (
         <li key={attachment.id} className="relative shrink-0">
           {pastes && isPasted(attachment.name) ? (
             <PastedTextChip attachment={attachment} save={(text) => pastes.save(attachment, text)} putBack={(text) => pastes.putBack(attachment, text)} />
+          ) : isVoiceNote(attachment.name) ? (
+            <VoiceNoteChip attachment={attachment} recorder={voiceNotes ?? null} />
           ) : (
             <AttachmentTile attachment={attachment} />
           )}
           <button
             type="button"
-            aria-label={`Remove ${shownFileName(attachment.name)}`}
+            aria-label={`Remove ${isVoiceNote(attachment.name) ? 'voice note' : shownFileName(attachment.name)}`}
             onClick={() => onRemove(attachment)}
             className="absolute -top-1 -right-1 grid size-[18px] cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
