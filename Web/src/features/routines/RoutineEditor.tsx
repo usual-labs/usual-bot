@@ -10,17 +10,8 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { describeError } from '@/gateway/errors'
-import {
-  deliveryOf,
-  deliveryPlaces,
-  draftFrom,
-  draftIsComplete,
-  emptyDraft,
-  pastRunsOnly,
-  type Routine,
-  type RoutineDelivery,
-  thisChat
-} from '@/model/routines/routine'
+import { draftFrom, draftIsComplete, emptyDraft } from '@/model/routines/draft'
+import { deliveryOf, deliveryPlaces, pastRunsOnly, type Routine, type RoutineDelivery, thisChat } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
 import {
   choiceExpression,

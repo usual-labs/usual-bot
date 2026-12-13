@@ -14,7 +14,9 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { ConnectorList } from '@/model/apps/ConnectorList'
 import { MCPServerList } from '@/model/apps/MCPServerList'
 import { profilePath } from '@/model/profile/http'
+import { parseGatewayStatus } from '@/model/gatewayStatus'
 import { GatewayRoutines } from '@/model/routines/backend'
+import { featuresOf, type RoutineFeatures } from '@/model/routines/features'
 import { RoutineList } from '@/model/routines/RoutineList'
 import { RunningRoutines } from '@/model/routines/RunningRoutines'
 import { SkillList } from '@/model/skills/SkillList'
@@ -43,6 +45,8 @@ export class ProfileFeatures {
   readonly running: RunningRoutines
   /** The demo's lists. */
   demo: DemoLists | null = null
+  /** The gateway's Hermes version, read once for what its cron routes take (`routineFeatures()`). */
+  private featureRead: Promise<RoutineFeatures | null> | null = null
 
   constructor(readonly model: GatewayModel) {
     const agents = () => model.contacts.filter((contact) => contact.kind === 'agent')
@@ -77,12 +81,33 @@ export class ProfileFeatures {
     let list = this.routineLists.get(contact.id)
     if (!list) {
       const profile = profileOf(contact)
-      list = this.demo?.routines(profile) ?? new RoutineList(profile, new GatewayRoutines(profile, () => (this.model.onlineLink ? this.model.http : null)))
+      list =
+        this.demo?.routines(profile) ??
+        new RoutineList(profile, new GatewayRoutines(profile, () => (this.model.onlineLink ? this.model.http : null), () => this.routineFeatures()))
       // A run started here shows its Bot working without waiting for the next read.
       if (!this.model.isDemo) list.onRunsChanged = () => this.running.read()
       this.routineLists.set(contact.id, list)
     }
     return list
+  }
+
+  /**
+   * What the gateway's cron routes take, from the Hermes version `/api/status` names. Read once per
+   * gateway; `null` when it couldn't be read, so the list asks again next time.
+   */
+  routineFeatures(): Promise<RoutineFeatures | null> {
+    const http = this.model.onlineLink ? this.model.http : null
+    if (!this.featureRead && http) {
+      const read = http<unknown>('/api/status').then(
+        (body) => featuresOf(parseGatewayStatus(body).version),
+        () => null
+      )
+      this.featureRead = read
+      void read.then((features) => {
+        if (!features && this.featureRead === read) this.featureRead = null
+      })
+    }
+    return this.featureRead ?? Promise.resolve(null)
   }
 
   /** The skills of `contact`'s profile. Call `refresh()` to load them. */

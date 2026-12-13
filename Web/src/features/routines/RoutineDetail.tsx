@@ -216,6 +216,7 @@ export function resultsWords(routine: Routine, profile: string, agentName: strin
   const delivery = deliveryOf(routine.deliver, profile)
   if (delivery.kind === 'thisChat') return `Posted in this chat, where ${agentName} reads it and replies.`
   if (delivery.kind === 'pastRunsOnly') return 'Kept in past runs only.'
+  if (delivery.kind === 'inbox') return 'Filed in the Inbox, under Routines.'
   return `Sent to ${deliveryPlaces(delivery.raw, profile)}.`
 }
 

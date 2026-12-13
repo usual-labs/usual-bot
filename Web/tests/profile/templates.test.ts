@@ -16,7 +16,9 @@ import {
   templateSchedule
 } from '@/model/routines/template'
 import { SkillList } from '@/model/skills/SkillList'
-import { DemoRoutines, demoTemplates } from '@/demo/profileRoutines'
+import { DemoRoutines } from '@/demo/profileRoutines'
+import { emptyDraft } from '@/model/routines/draft'
+import { demoTemplates } from '@/demo/routineTemplates'
 import { fakeHTTP } from '../model/fakes'
 
 const blueprints = {
@@ -189,7 +191,7 @@ describe('making a routine from a template', () => {
       expect(made.routine).toMatchObject({ name: 'Custom reminder', schedule: '0 15 * * 1-5', prompt: 'Remind the user: Stretch', deliver: 'bot-chat:ops' })
       const morning = list.templates.find((template) => template.key === 'morning-brief')!
       expect((await list.createFromTemplate(morning, { time: '08:00' }, { kind: 'thisChat' })).missingSkills).toEqual([{ name: 'google-workspace', isOff: false }])
-      await expect(list.create({ name: '', prompt: 'Hi', schedule: 'whenever', delivery: { kind: 'thisChat' } })).rejects.toThrow(/Invalid schedule/)
+      await expect(list.create({ ...emptyDraft(), prompt: 'Hi', schedule: 'whenever' })).rejects.toThrow(/Invalid schedule/)
       list.runNow(made.routine)
       await vi.advanceTimersByTimeAsync(20)
       expect(list.outcomes.get(made.routine.id)?.succeeded).toBe(true)
