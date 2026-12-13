@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoApp } from '@/demo'
 import { ConnectView } from '@/features/connect/ConnectView'
+import { PageStartHosts } from '@/features/connect/StartHosts'
 import { loadAppInfo } from '@/features/notifications/pwa'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { Shell } from '@/features/shell/Shell'
@@ -50,6 +51,7 @@ export function App() {
       {app ? (
         <AppProvider app={app}>
           <Screen app={app} />
+          <PageStartHosts />
         </AppProvider>
       ) : (
         <div className="grid h-full place-items-center text-secondary-ink">{problem ? <p className="max-w-sm text-center">{problem}</p> : null}</div>
