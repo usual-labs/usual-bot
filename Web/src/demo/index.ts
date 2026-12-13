@@ -19,6 +19,7 @@ import '@/demo/search'
 import '@/demo/vault'
 import '@/demo/composer'
 import '@/demo/notifications'
+import '@/demo/finding'
 
 export const demoGateways: GatewaySummary[] = [
   { id: 'demo-work', name: 'Work', address: workAddress, signedIn: true },

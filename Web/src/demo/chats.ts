@@ -13,7 +13,7 @@ import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { atlasChat, dated, diskTurn, forgeChat, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
 import { demoDocuments, demoMedia } from '@/demo/media'
 import { demoProviders } from '@/demo/profileUsage'
-import { type DemoContext, registerDemo } from '@/demo/registry'
+import { type DemoContext, registerDemo, transformDemoHistory } from '@/demo/registry'
 import { clearDemoDisk } from '@/demo/widgets'
 import { launchRoom, opsTask, tutorReply } from '@/demo/work'
 import { parseTarget, type ConnectionTarget } from '@/model/apps/connectionTarget'
@@ -83,7 +83,7 @@ function showChat(thread: ChatThread, history: HistoryMessage[], extras: (state:
   void longHistory(long.name, long.end).then(
     (earlier) => {
       if (thread.state.items !== shown || earlier.length === 0) return
-      const full = ThreadState.fromHistory([...earlier, ...history], false)
+      const full = ThreadState.fromHistory([...transformDemoHistory(long.name, earlier), ...history], false)
       extras(full)
       thread.state = full
       thread.transcriptLoad += 1
