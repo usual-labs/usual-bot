@@ -13,7 +13,7 @@ import { bool, field, rows, uuid } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
 import { plainMarkdown } from '@/model/chat/agentAlert'
 import type { CachedRoom } from '@/model/chat/cachedThread'
-import { type ApprovalChoice, approvalNotice, shortCommand } from '@/model/chat/prompts'
+import { type ApprovalChoice, shortCommand } from '@/model/chat/prompts'
 import { NewLineKeeper, type NewLine } from '@/model/chat/readState'
 import { readable } from '@/model/chat/summary'
 import type { Activity } from '@/model/contact'
@@ -38,6 +38,8 @@ export class RoomThread extends Observable {
   failure: string | null = null
   /** Members answering right now, when the gateway names them (Hermes 0.22.4 and later). */
   working = new Set<string>()
+  /** When each of `working` began (ms), where the gateway says. */
+  workingSince: Record<string, number> = {}
   /** Whether any Bot is answering; older gateways report only this, not who. */
   isBusy = false
   /** Commands the room's Bots wait on, with who asked. */
@@ -240,7 +242,7 @@ export class RoomThread extends Observable {
   private fingerprint(): string {
     const { phase, failure, isBusy, approvals, retries, unretryable, pending, settings, routingModes, maxContinues, driverRunning, unreadCount } = this
     const room = [this.state.cursor, this.state.items.length, this.state.members, this.state.pause?.id, this.state.choosingLead]
-    const status = [[...this.working], isBusy, approvals.map((approval) => approval.id), retries, [...unretryable], pending.length, driverRunning]
+    const status = [[...this.working], this.workingSince, isBusy, approvals.map((approval) => approval.id), retries, [...unretryable], pending.length, driverRunning]
     return JSON.stringify([phase, failure, room, status, settings, routingModes, maxContinues, unreadCount])
   }
 
@@ -280,6 +282,7 @@ export class RoomThread extends Observable {
     const earlier = new Set(this.retries)
     this.driverRunning = status?.running ?? false
     this.working = status?.working ?? new Set()
+    this.workingSince = status?.workingSince ?? {}
     this.isBusy = status?.isBusy ?? false
     this.approvals = status?.approvals ?? []
     this.retries = retries.map((action) => action.taskId)
@@ -346,9 +349,12 @@ export class RoomThread extends Observable {
   /** Answers a Bot's approval request. Rooms offer only `once` and `deny`. */
   answer(approval: RoomApproval, choice: ApprovalChoice) {
     const link = this.context.link()
-    if (!link) return
+    if (!link && !this.context.isDemo) return
     this.approvals = this.approvals.filter((item) => item.id !== approval.id)
-    this.addNotice(approvalNotice(choice, shortCommand(approval.prompt)))
+    this.state.addAnswered({ command: shortCommand(approval.prompt), choice, asker: this.state.name(approval.memberId), subject: approval.prompt.kind ?? 'command' })
+    this.update()
+    // The demo's answer stays here.
+    if (!link) return
     const params = {
       room_id: this.roomId,
       member_id: approval.memberId,

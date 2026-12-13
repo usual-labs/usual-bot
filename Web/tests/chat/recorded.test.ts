@@ -89,7 +89,7 @@ describe('the canonical gateway, as recorded', () => {
     for (const frame of events.slice(asking + 1)) gateway.deliver(frame)
     await until(() => !thread.state.isRunning)
     expect(thread.approvals).toEqual([])
-    expect(contents(thread.state.items)).toContainEqual({ kind: 'notice', text: 'You denied “rm -rf /tmp/usualbot-fixture-none”' })
+    expect(contents(thread.state.items)).toContainEqual({ kind: 'approvals', answers: [{ command: 'rm -rf /tmp/usualbot-fixture-none', choice: 'deny', subject: 'command' }] })
     // Streamed after the tool, so it starts on a new paragraph.
     const last = thread.state.items[thread.state.items.length - 1].content
     expect(last.kind === 'assistant' && last.text.trim()).toBe('APPROVED_DONE')

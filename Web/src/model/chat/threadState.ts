@@ -7,10 +7,14 @@
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { at, bool, field, int, nonBlank, num, str, unwrappingObjectString } from '@/gateway/json'
+import { type AnsweredApproval, withAnswered } from '@/model/chat/answeredApproval'
 import { parseBotAsk, readBotAskResult, botAskToolName } from '@/model/chat/botTalk'
 import { readCommand } from '@/model/chat/botCommand'
 import { gatewayTurnContent, hiddenKind } from '@/model/chat/gatewayTurn'
 import { isFallback, LiveActivity } from '@/model/chat/liveActivity'
+import { withLiveReaction } from '@/model/chat/liveReaction'
+import { pluginCardFromEvent } from '@/model/chat/pluginCard'
+import { finishedReplyTime, keptReplyTimes, type ReplyClock, type ReplyTime, timedEvent } from '@/model/chat/replyTime'
 import { isSilenceMarker, shownWhileStreaming, withoutClosingMarker } from '@/model/chat/silence'
 import { readSpeech } from '@/model/chat/spokenAudio'
 import { finishedSteps, progressText, startedStep, stepFailed, withStep } from '@/model/chat/toolSteps'
@@ -25,6 +29,7 @@ import {
   type ToolStep,
   type TranscriptItem
 } from '@/model/chat/transcriptItem'
+import { failureFromComplete, simpleFailure, type TurnFailure } from '@/model/chat/turnFailure'
 import { plainPreview } from '@/model/roster/profileRow'
 
 /** A background task's answer, kept apart from the transcript: the gateway's copy of the chat doesn't have it. */
@@ -43,6 +48,8 @@ export interface CachedState {
   isRunning: boolean
   nextId: number
   turnStart: number
+  /** Finished replies' times by item ID; absent in copies kept before there were any. */
+  replyTimes?: Record<number, ReplyTime>
 }
 
 export const questionTimedOut = 'Nobody answered the question in time, so the Bot went on without it.'
@@ -64,6 +71,14 @@ export class ThreadState {
   private turnStart = 0
   /** Notices Hermes can replace or take back, by its key. */
   private keyedNotices = new Map<string, number>()
+  /** Why the last turn ended without a whole reply, while nothing has followed it. Not cached: its actions mean something only on the live chat. */
+  failure: TurnFailure | null = null
+  /** The running turn's time so far. Not cached: a reload can't follow it. */
+  replyClock: ReplyClock | null = null
+  /** Events are being caught up on, not arriving live. Not cached. */
+  replayingEvents = false
+  /** Finished replies' times, by the reply's item ID (`replyTime.ts`). */
+  replyTimes: Record<number, ReplyTime> = {}
 
   /** The reply streaming in right now. It becomes an assistant item when the turn moves on or ends. */
   get draft(): string {
@@ -140,6 +155,8 @@ export class ThreadState {
     state.isRunning = false
     state.nextId = int(field(cached, 'nextId')) ?? items.reduce((most: number, item) => Math.max(most, (int(field(item, 'id')) ?? 0) + 1), 0)
     state.turnStart = state.items.length
+    const times = field(cached, 'replyTimes')
+    if (times !== null && typeof times === 'object') state.replyTimes = times as Record<number, ReplyTime>
     return state
   }
 
@@ -169,11 +186,12 @@ export class ThreadState {
   /** Keeps only the last `limit` items, for the offline cache. A running turn is cut off. */
   trimmed(limit: number): CachedState {
     const items = this.items.slice(-limit)
-    return { items, draft: '', isRunning: false, nextId: this.nextId, turnStart: items.length }
+    return { items, draft: '', isRunning: false, nextId: this.nextId, turnStart: items.length, replyTimes: keptReplyTimes(this.replyTimes, items) }
   }
 
   /** The gateway accepted a new turn without a local echo first (a steer that arrived too late). */
   beginTurn() {
+    this.failure = null
     this.isRunning = true
     this.turnStart = this.items.length
   }
@@ -186,6 +204,7 @@ export class ThreadState {
 
   /** Shows your message right away, before the gateway confirms the turn. */
   sendLocally(text: string) {
+    this.failure = null
     this.sealDraft()
     this.append({ kind: 'user', text })
     this.isRunning = true
@@ -224,9 +243,12 @@ export class ThreadState {
     const index = this.items.findIndex((item) => item.id === itemId)
     if (index < 0) return
     this.items = this.items.slice(0, index)
+    this.failure = null
     this.setStreamed('')
     this.isRunning = false
     this.live.endTurn()
+    this.replyClock = null
+    this.replyTimes = keptReplyTimes(this.replyTimes, this.items)
     this.turnStart = this.items.length
   }
 
@@ -246,18 +268,33 @@ export class ThreadState {
     this.append({ kind: 'notice', text })
   }
 
+  /** Adds an answer to this turn's approvals line (`AnsweredApproval`), or starts one. */
+  addAnswered(answer: AnsweredApproval) {
+    this.sealDraft()
+    const items = withAnswered(this.items, answer, this.isRunning ? this.turnStart : 0)
+    if (items) this.items = items
+    else this.append({ kind: 'approvals', answers: [answer] })
+  }
+
+  /** The failure card was dismissed or acted on. */
+  clearFailure() {
+    this.failure = null
+  }
+
   endTurnLocally() {
     this.sealDraft()
     this.keepProgress()
     this.finishSteps('failed')
     this.isRunning = false
     this.live.endTurn()
+    this.replyClock = null
   }
 
-  /** Applies one gateway event for this chat's session. Unknown events are ignored. */
-  apply(event: GatewayEvent) {
+  /** Applies one gateway event for this chat's session, arrived `now`. Unknown events are ignored. */
+  apply(event: GatewayEvent, now = Date.now()) {
     const payload: unknown = event.payload
     const type: string = event.type
+    this.replyClock = timedEvent(this.replyClock, event, now, this.isRunning, this.replayingEvents)
     switch (type) {
       case 'message.start': {
         // A turn Hermes started itself may say why, for a viewer that didn't submit it.
@@ -271,6 +308,7 @@ export class ThreadState {
         }
         if (!this.isRunning) this.turnStart = this.items.length
         this.isRunning = true
+        this.failure = null
         break
       }
       case 'message.delta': {
@@ -297,9 +335,12 @@ export class ThreadState {
       case 'tool.complete':
         this.completeStep(payload)
         break
-      case 'message.complete':
+      case 'message.complete': {
+        const began = this.turnStart
         this.complete(payload)
+        this.finishReplyTime(began, now)
         break
+      }
       case 'error': {
         const message = nonBlank(str(field(payload, 'message')))
         if (message !== undefined) this.addNotice(message)
@@ -311,6 +352,17 @@ export class ThreadState {
       case 'notification.clear':
         this.clearNotice(payload)
         break
+      case 'plugin.card': {
+        // Never a turn: Hermes writes it between them, so it changes nothing about the running one.
+        const card = pluginCardFromEvent(payload)
+        if (card) this.append(card)
+        break
+      }
+      case 'message.reaction': {
+        const items = withLiveReaction(this.items, payload)
+        if (items) this.items = items
+        break
+      }
       default: {
         const text = nonBlank(str(field(payload, 'text')))
         if (type === 'status.update' && isFallback(payload) && text !== undefined) this.append({ kind: 'notice', text })
@@ -366,9 +418,19 @@ export class ThreadState {
     const status = str(field(payload, 'status')) ?? 'complete'
     const text = nonBlank(str(field(payload, 'text')))
     const failed = status === 'error' || status === 'failed'
+    this.failure = null
     if (failed) {
-      this.setStreamed('')
-      this.append({ kind: 'notice', text: text ?? 'The reply failed.' })
+      // Hermes says when `text` is the reply so far (`partial`), kept so Carry On can go on from it;
+      // otherwise it's Hermes's account of the failure, and what streamed is a fragment.
+      const partial = bool(field(payload, 'partial')) === true
+      if (partial && this.streamed !== '') this.sealDraft()
+      else if (partial && text !== undefined && !this.turnHasReply) {
+        this.setStreamed('')
+        this.append({ kind: 'assistant', text })
+      } else this.setStreamed('')
+      const error = nonBlank(str(field(payload, 'error')))
+      this.append({ kind: 'notice', text: (partial ? error : (text ?? error)) ?? 'The reply failed.' })
+      this.failure = failureFromComplete(payload, this.nextId - 1)
     } else if (this.streamed !== '') {
       this.sealDraft()
     } else if (text !== undefined && !this.turnHasReply) {
@@ -376,12 +438,29 @@ export class ThreadState {
       this.append({ kind: 'assistant', text })
     }
     this.keepProgress()
-    if (status === 'interrupted') this.append({ kind: 'notice', text: stoppedNotice })
-    else if (status === 'partial') this.append({ kind: 'notice', text: 'The reply may be incomplete.' })
+    if (status === 'interrupted') {
+      // Carry On only once it said something, and not when whoever stopped it goes on with it themselves (`paused`).
+      const saidSomething = this.turnHasReply
+      this.append({ kind: 'notice', text: stoppedNotice })
+      if (saidSomething && bool(field(payload, 'paused')) !== true) this.failure = simpleFailure(this.nextId - 1, { kind: 'stopped' })
+    } else if (status === 'partial') {
+      this.append({ kind: 'notice', text: 'The reply may be incomplete.' })
+      this.failure = simpleFailure(this.nextId - 1, { kind: 'cutOff' })
+    }
     this.finishSteps(status === 'complete' ? 'done' : 'failed')
     this.isRunning = false
-    this.live.endTurn(status === 'complete')
+    // Stop ends the reply, not helpers working in the background: Hermes stops only the turn's own,
+    // and says so for each (`helpersAfterStop`).
+    this.live.endTurn(status === 'complete' || status === 'interrupted')
     this.turnStart = this.items.length
+  }
+
+  /** The turn that began at item `start` ended: its newest reply takes the turn's time. */
+  private finishReplyTime(start: number, now: number) {
+    const time = finishedReplyTime(this.replyClock, now)
+    this.replyClock = null
+    const reply = this.items.slice(Math.min(start, this.items.length)).findLast((item) => item.content.kind === 'assistant')
+    if (time && reply) this.replyTimes = { ...this.replyTimes, [reply.id]: time }
   }
 
   private get turnHasReply(): boolean {

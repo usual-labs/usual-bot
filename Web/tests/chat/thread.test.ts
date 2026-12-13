@@ -64,7 +64,8 @@ describe('a chat on the canonical gateway', () => {
     const params = await gateway.answer(1, 'approval.respond', { status: 'resolved' })
     expect(params).toEqual({ session_id: 'local-chat', execution_generation: 3, prompt_id: 'p1', choice: 'once', profile: 'scout' })
     expect(thread.approvals).toEqual([])
-    expect(thread.state.items[thread.state.items.length - 1].content).toEqual({ kind: 'notice', text: 'You allowed “git push -u origin main” once' })
+    // The answer folds into the turn's approvals line, not a notice of its own.
+    expect(thread.state.items[thread.state.items.length - 1].content).toEqual({ kind: 'approvals', answers: [{ command: 'git push -u origin main', choice: 'once', subject: 'command' }] })
     expect(thread.activity).toBe('working')
   })
 

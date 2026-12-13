@@ -155,6 +155,9 @@ export function startsTurn(item: TranscriptItem): boolean {
     case 'routine':
     case 'background':
       return true
+    case 'pluginCard':
+      // Not a turn, but Hermes writes it between turns, so it isn't part of the one before.
+      return true
     case 'notice':
       // A goal's own turn; other notices belong to the turn they're in.
       return item.content.text === 'Carried on with the goal'

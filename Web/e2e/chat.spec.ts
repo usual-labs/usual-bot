@@ -28,14 +28,18 @@ test('sends a message and shows the reply as it works', async ({ page }) => {
   await expect(chat(page, 'Tutor').getByRole('button', { name: 'Stop Tutor' })).toHaveCount(0)
 })
 
-test('allows a command once', async ({ page }) => {
+test('allows a command once, and the folder behind it with Return', async ({ page }) => {
   await page.goto('/g/demo-work/c/forge')
-  const card = chat(page, 'Forge').getByRole('region', { name: /^Forge wants to run psql/ })
+  const card = chat(page, 'Forge').getByRole('region', { name: /^Forge wants to run a command/ })
   await expect(card.getByRole('heading', { name: 'Forge wants to run a command' })).toBeVisible()
-  await expect(card.getByRole('button', { name: 'Deny' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Don’t allow' })).toBeVisible()
   await card.getByRole('button', { name: 'Allow once' }).click()
   await expect(card).toHaveCount(0)
-  await expect(chat(page, 'Forge').getByText(/^You allowed “psql/)).toBeVisible()
+  // The empty message box's Return allows the next card once.
+  const folder = chat(page, 'Forge').getByRole('region', { name: /^Forge wants to read and change a folder/ })
+  await expect(folder).toBeVisible()
+  await chat(page, 'Forge').getByRole('textbox', { name: 'Answer the card above' }).press('Enter')
+  await expect(folder).toHaveCount(0)
 })
 
 test('answers a question with one of its choices', async ({ page }) => {

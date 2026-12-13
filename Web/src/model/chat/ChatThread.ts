@@ -31,11 +31,14 @@ import { emptySummary, sameSummary, type SidebarSummary } from '@/model/chat/sid
 import type { SlashCommand } from '@/model/chat/slashCommand'
 import { summarizeState } from '@/model/chat/summary'
 import { ThreadCommands } from '@/model/chat/threadCommands'
+import { ThreadComputer } from '@/model/chat/threadComputer'
 import { ThreadConnections } from '@/model/chat/threadConnections'
 import { ThreadDemo } from '@/model/chat/threadDemo'
 import { ThreadEdit } from '@/model/chat/threadEdit'
 import { ThreadEvents } from '@/model/chat/threadEvents'
+import { ThreadFailures } from '@/model/chat/threadFailures'
 import { ThreadGoal } from '@/model/chat/threadGoal'
+import { ThreadHelpers } from '@/model/chat/threadHelpers'
 import { ThreadOpening } from '@/model/chat/threadOpening'
 import { ThreadPrompts } from '@/model/chat/threadPrompts'
 import { ThreadQueue } from '@/model/chat/threadQueue'
@@ -51,7 +54,20 @@ export { type DemoThreadState, StreamSignal, type ThreadContext, type ThreadPhas
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ChatThread
-  extends ThreadOpening, ThreadEvents, ThreadSending, ThreadQueue, ThreadEdit, ThreadGoal, ThreadSideWork, ThreadCommands, ThreadPrompts, ThreadConnections, ThreadDemo {}
+  extends ThreadOpening,
+    ThreadEvents,
+    ThreadSending,
+    ThreadQueue,
+    ThreadEdit,
+    ThreadGoal,
+    ThreadSideWork,
+    ThreadCommands,
+    ThreadPrompts,
+    ThreadConnections,
+    ThreadDemo,
+    ThreadFailures,
+    ThreadHelpers,
+    ThreadComputer {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ChatThread extends Observable {
@@ -86,6 +102,24 @@ export class ChatThread extends Observable {
   vaultPrompts: VaultPrompt[] = []
   /** Commands waiting for your decision, oldest first. */
   approvals: ApprovalPrompt[] = []
+  /**
+   * What you allowed with “Allow in this chat”, while this page is open. Hermes has no call to read or
+   * take such a grant back; it ends when the chat starts over or the gateway restarts, which the page
+   * can't see, so this is what you chose, not what's in force. Not cached.
+   */
+  allowedInChat: string[] = []
+  /** ✕ on the line above the message box hid it. The list stays in What You've Allowed. */
+  hidesAllowedLine = false
+  /** When the failed turn tries again by itself (ms), while it waits for a limit to lift (`threadFailures.ts`). */
+  retryAt: number | null = null
+  /** Hermes answers `subagent.list`, so helpers can be stopped and told things (`threadHelpers.ts`). */
+  helperControls = false
+  /** Helpers with a Stop or a message on its way, by ID. */
+  busyHelpers = new Set<string>()
+  /** The Bot's computer is on and can be opened, for its card (`computerAsk.ts`). Set by the screen's view. */
+  computerReady = false
+  /** The computer ask you skipped or answered, by its ID. */
+  skippedComputerAsk: string | null = null
   /** Questions the Bot asked through its clarify tool, waiting for your answers. */
   questions: ClarifyPrompt[] = []
   /** Secrets and sudo passwords the gateway is waiting for. Never cached. */
@@ -174,6 +208,8 @@ export class ChatThread extends Observable {
   /** @internal The demo: the history a chat holding only its last messages loads when search opens an older one. */ demoFullHistory: HistoryMessage[] | null = null
   /** @internal The demo's sidebar states, before or beside a transcript. */ demoFlags: DemoThreadState | null = null
   /** @internal */ demoTimers = new Set<ReturnType<typeof setTimeout>>()
+  /** @internal The stored session `allowedInChat` was chosen in. */ allowedSession: string | null = null
+  /** @internal */ retryTimer: ReturnType<typeof setTimeout> | null = null
 
   /** Where the NEW line goes. */
   protected newLines = new NewLineKeeper()
@@ -220,7 +256,7 @@ export class ChatThread extends Observable {
   /** Waiting on you: an approval, a question, a secret, a vault prompt or an app to connect. */
   get needsYou(): boolean {
     const waiting = this.approvals.length + this.questions.length + this.secrets.length + this.vaultPrompts.length > 0
-    return waiting || this.connection !== null || this.demoFlags?.needsYou === true
+    return waiting || this.connection !== null || this.computerAsk !== null || this.demoFlags?.needsYou === true
   }
 
   /** Anything the Bot is doing in this chat, in the foreground or not. From the summary, so the sidebar doesn't read every chat's state. */
@@ -346,6 +382,7 @@ export class ChatThread extends Observable {
     this.detach()
     for (const timer of this.demoTimers) clearTimeout(timer)
     this.demoTimers.clear()
+    if (this.retryTimer) clearTimeout(this.retryTimer)
   }
 
   /** After any change: works out what the sidebar shows again, tells it when that changed, and tells the views. */
@@ -474,5 +511,8 @@ applyMixins(ChatThread, [
   ThreadCommands,
   ThreadPrompts,
   ThreadConnections,
-  ThreadDemo
+  ThreadDemo,
+  ThreadFailures,
+  ThreadHelpers,
+  ThreadComputer
 ])

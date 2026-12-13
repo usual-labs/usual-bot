@@ -11,7 +11,9 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import { parseChatModel, parseChatUsage } from '@/model/chat/chatModel'
 import { connectionAlertText } from '@/model/chat/connectionRequest'
 import { parseApproval, parseClarify, parseSecret, parseVault, secretAsk, shortCommand, vaultMethods } from '@/model/chat/prompts'
+import { adoptTurnStart } from '@/model/chat/replyTime'
 import { type HistoryMessage, isReply, type TranscriptItem } from '@/model/chat/transcriptItem'
+import { failureAlertText } from '@/model/chat/turnFailure'
 
 export class ThreadEvents {
   /**
@@ -45,6 +47,7 @@ export class ThreadEvents {
         this.model = parseChatModel(payload) ?? this.model
         this.adoptGoalTurns(payload)
         this.showTurnElsewhere(payload)
+        adoptTurnStart(this.state, payload)
         this.adoptQueue(payload)
         this.notePromptCache(payload)
         return this.update()
@@ -87,17 +90,25 @@ export class ThreadEvents {
       if (this.isVisible) this.lastViewed = Date.now()
       return
     }
+    // A gateway that can't list helpers stops them all with the reply. Marked before the reply ends,
+    // so they're kept in the chat as stopped rather than left out.
+    if (type === 'message.complete' && field(payload, 'status') === 'interrupted' && !this.helperControls) this.state.live.stopRunningHelpers()
     this.state.apply(event)
     if (type === 'message.complete' && wasRunning && !this.isVisible && !forABot) {
       const reply = this.state.items
         .slice(Math.min(itemsBefore, this.state.items.length))
         .filter(isReply)
         .pop()
+      const failure = this.state.failure
       if (reply) {
         this.unreadCount += 1
         if (!this.widgetTurnRunning) this.announce(reply)
+      } else if (!this.widgetTurnRunning && failure && failure.reason.kind !== 'stopped') {
+        // No reply to show, but you'd otherwise wait for one.
+        this.context.alert({ id: uuid(), kind: 'message', preview: failureAlertText(failure) })
       }
     }
+    if (type === 'message.complete') this.cancelRetryIfStale()
     // A queued message taken back sends one too, with no status: no turn ended.
     if (type === 'message.complete' && (field(payload, 'status') !== undefined || field(payload, 'outcome') !== 'cancelled')) {
       this.widgetTurnRunning = false
@@ -109,6 +120,7 @@ export class ThreadEvents {
       this.goalReplyEnded(payload)
       // The turn may have left a process running, or one it watched may have ended.
       this.checkProcesses()
+      if (field(payload, 'status') === 'interrupted') this.helpersAfterStop()
     }
     if (this.isVisible) {
       this.lastViewed = Date.now()

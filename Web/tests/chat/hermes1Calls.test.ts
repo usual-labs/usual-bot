@@ -25,12 +25,16 @@ async function attach() {
 describe('Hermes 1.0 session calls', () => {
   it('name the Bot’s profile next to the chat', async () => {
     const { gateway, call } = await attach()
-    const methods = ['prompt.resume_queue', 'process.kill', 'process.stop', 'session.export', 'subagent.list', 'subagent.tail', 'subagent.steer', 'subagent.interrupt', 'session.worktrees']
+    const methods = ['prompt.resume_queue', 'process.kill', 'process.stop', 'session.export', 'subagent.tail', 'subagent.steer', 'subagent.interrupt', 'session.worktrees']
     for (const [index, method] of methods.entries()) {
       const answered = call(method, { session_id: 'local-1' })
       expect((await gateway.answer(index + 1, method)).profile, method).toBe('scout')
       await answered
     }
+    // The fake answers `subagent.list` itself, as the chat asks it on every attach.
+    gateway.helpers = []
+    await call('subagent.list', { session_id: 'local-1' })
+    expect(gateway.helperReads.at(-1)?.profile).toBe('scout')
   })
 
   it('say why an export was refused', async () => {

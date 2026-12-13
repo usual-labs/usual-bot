@@ -24,7 +24,7 @@ describe('the demo’s chats', () => {
 
   it('has a reply running, an approval, a question and secrets waiting', () => {
     const model = work()
-    expect(model.thread('forge').approvals.map((item) => item.id)).toEqual(['demo-approval'])
+    expect(model.thread('forge').approvals.map((item) => item.id)).toEqual(['demo-approval', 'demo-folder'])
     expect(model.thread('scribe').questions.map((item) => item.id)).toEqual(['demo-question'])
     expect(model.thread('ledger').secrets.length).toBeGreaterThanOrEqual(2)
     expect(model.thread('ops').state.isRunning).toBe(true)
@@ -99,7 +99,7 @@ describe('the demo’s chats', () => {
   it('answers an approval and a question locally', () => {
     const model = work()
     const forge = model.thread('forge')
-    forge.answerApproval(forge.approvals[0], 'once')
+    for (const approval of [...forge.approvals]) forge.answerApproval(approval, 'once')
     expect(forge.approvals).toEqual([])
     const scribe = model.thread('scribe')
     const question = scribe.questions[0]

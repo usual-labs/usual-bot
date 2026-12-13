@@ -150,7 +150,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
         const picking = memberId === room.leadId && memberId === room.state.choosingLead
         return (
           <ChatContactContext.Provider key={memberId} value={who.contact}>
-            <WorkingRow words={{ text: picking ? `${who.name} is picking who answers…` : `${who.name} is replying…` }} />
+            <WorkingRow words={{ text: picking ? `${who.name} is picking who answers…` : `${who.name} is replying…`, since: room.workingSince[memberId] }} />
           </ChatContactContext.Provider>
         )
       })}
@@ -166,15 +166,14 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
 
   const cards = (
     <>
-      {room.approvals.map((approval) => {
+      {room.approvals.map((approval, index) => {
         const name = author(approval.memberId)?.name ?? approval.memberId
         return (
           <ApprovalCard
             key={approval.id}
-            command={approval.prompt.command}
-            description={approval.prompt.description}
             // A room's command is allowed once or not at all: its members' chats keep their own lists.
-            choices={['once', 'deny']}
+            approval={{ ...approval.prompt, choices: ['once', 'deny'] }}
+            showsKeys={index === 0}
             agentName={name}
             disabled={!isOnline && !gateway.isDemo}
             onAnswer={(choice) => room.answer(approval, choice)}

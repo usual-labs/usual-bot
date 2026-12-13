@@ -3,7 +3,9 @@
  * sequence order. `items` is replaced, never changed in place, as in a chat's `ThreadState`.
  */
 import { bool, field, nonBlank, rows, str } from '@/gateway/json'
+import { type AnsweredApproval, withAnswered } from '@/model/chat/answeredApproval'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
+import { roomFailureReason } from '@/model/chat/turnFailure'
 import { friendlyName } from '@/model/roster/profileRow'
 import { parseRoomMember, type RoomEvent, type RoomMember } from '@/model/rooms/room'
 import { type PausedDiscussion, pausedDiscussion, parseRoomSettings, type RoomSettings, roomSettings } from '@/model/rooms/roomSettings'
@@ -105,7 +107,7 @@ export class RoomState {
       }
       case 'turn.failed': {
         if (aboutNewest()) this.choosingLead = null
-        const error = nonBlank(text('error'))
+        const error = roomFailureReason(text('reason_code')) ?? nonBlank(text('error'))
         return this.notice(error === undefined ? `${who()} couldn’t answer` : `${who()} couldn’t answer: ${error}`)
       }
       case 'turn.cancelled': {
@@ -251,6 +253,13 @@ export class RoomState {
 
   addNotice(text: string) {
     this.notice(text)
+  }
+
+  /** Adds an answer to the newest message's approvals line (`AnsweredApproval`), or starts one. */
+  addAnswered(answer: AnsweredApproval) {
+    const items = withAnswered(this.items, answer)
+    if (items) this.items = items
+    else this.append({ kind: 'approvals', answers: [answer] })
   }
 
   replaceMembers(members: RoomMember[]) {

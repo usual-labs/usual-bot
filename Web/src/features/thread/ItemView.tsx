@@ -15,6 +15,7 @@ import { fromRoutine } from '@/model/chat/gatewayTurn'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
 import { cn } from '@/lib/utils'
+import { AnsweredApprovalsLine, PluginCardLine } from '@/features/thread/ChatCardLines'
 import { ActivityLine, Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLines, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
 import { MediaView } from '@/features/thread/Media'
 import { fileName, MediaContext, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
@@ -112,6 +113,10 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
       return <BotAskRow item={item} />
     case 'botAnswer':
       return <BotAnswerLine answers={content.answers} />
+    case 'approvals':
+      return <AnsweredApprovalsLine answers={content.answers} />
+    case 'pluginCard':
+      return <PluginCardLine plugin={content.plugin} text={content.text} />
     case 'output':
       return (
         <MessageRow item={item} text={content.text} author={agentName} isMine={false} readingKey={readingKey}>

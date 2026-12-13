@@ -30,7 +30,8 @@ export function chatContext(model: GatewayModel, id: string): ThreadContext {
     chatOpened: (session) => {
       if (!model.isDemo && model.http) void noteChat(model.http, session)
     },
-    isUnencrypted: () => promptsUnencrypted(typeof window === 'undefined' ? null : { isSecureContext: window.isSecureContext, origin: window.location.origin }, model.summary.address)
+    isUnencrypted: () => promptsUnencrypted(typeof window === 'undefined' ? null : { isSecureContext: window.isSecureContext, origin: window.location.origin }, model.summary.address),
+    gatewayAddress: () => model.summary.address
   }
 }
 

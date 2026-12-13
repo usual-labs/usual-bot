@@ -143,7 +143,7 @@ export function ModelButton({ asRow = false, ...props }: ModelButtonProps) {
   )
 }
 
-function ModelList({ thread, agentName, agentDefault, picking, dismiss, phone }: Omit<ModelButtonProps, 'model' | 'asRow'> & { dismiss: () => void; phone: boolean }) {
+export function ModelList({ thread, agentName, agentDefault, picking, dismiss, phone }: Omit<ModelButtonProps, 'model' | 'asRow'> & { dismiss: () => void; phone: boolean }) {
   const [query, setQuery] = useState('')
   const [opened, setOpened] = useState<Set<string>>(new Set())
   const model = thread.model

@@ -11,6 +11,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import { parseChatModel } from '@/model/chat/chatModel'
 import { news } from '@/model/chat/gatewayTurn'
 import { parseApproval, parseClarify, parseSecret } from '@/model/chat/prompts'
+import { beginReplay, carriedReplyTimes, endReplay } from '@/model/chat/replyTime'
 import { keepLiveDetails } from '@/model/chat/threadKept'
 import { ThreadState } from '@/model/chat/threadState'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
@@ -131,9 +132,12 @@ export class ThreadOpening {
     this.failure = null
     this.loadingSince = null
     this.openFailures = 0
+    // Replayed all at once, missed events would time the running reply wrong.
+    beginReplay(this.state, missed.length > 0)
     for (const event of [...missed, ...this.context.earlyEvents(opened.sessionId)]) {
       if ((event.seq ?? 0) > this.lastSeq) this.apply(event)
     }
+    endReplay(this.state)
     if (this.isVisible) this.markViewed()
     // The replay should have ended a reply that ended while away. If the chat still thinks it runs,
     // its copy is wrong somewhere: loading it in full is right.
@@ -146,6 +150,7 @@ export class ThreadOpening {
     this.forcesFullOpen = false
     this.recoverMissed(true, true)
     this.checkProcesses()
+    this.checkHelpers()
     this.update()
     return true
   }
@@ -184,8 +189,15 @@ export class ThreadOpening {
     if (opened.storedId) this.context.chatOpened(opened.storedId)
     this.seqEpoch = epoch
     this.model = parseChatModel(opened.info) ?? this.model
+    // Another stored session (a fresh chat) starts with no grants. Not the live ID: each attach gets a new one.
+    if (opened.storedId) {
+      if (opened.storedId !== this.allowedSession) this.allowedInChat = []
+      this.allowedSession = opened.storedId
+    }
+    const earlier = this.state
     const loaded = ThreadState.fromHistory(opened.history, opened.running, opened.inflight, this.backgroundResults, opened.todoState)
-    keepLiveDetails(loaded, this.state)
+    keepLiveDetails(loaded, earlier)
+    loaded.replyTimes = carriedReplyTimes(earlier, loaded.items, loaded.replyTimes)
     this.state = loaded
     this.transcriptLoad += 1
     this.banner = opened.historyOmitted ? 'Earlier messages are too long to load here.' : null
@@ -217,17 +229,22 @@ export class ThreadOpening {
     // What came while the chat attached, after its snapshot: a reply can end then.
     const early = this.context.earlyEvents(opened.sessionId)
     if (opened.lastSequence !== null) {
+      beginReplay(this.state, false)
       for (const event of early) if ((event.seq ?? 0) > opened.lastSequence) this.apply(event)
+      endReplay(this.state)
     }
     this.recoverMissed(rejoined)
     this.checkProcesses()
+    this.checkHelpers()
     this.update()
   }
 
   /** Shows the gateway's copy of the transcript in place of the one on screen. */
   replaceTranscript(this: ChatThread, history: HistoryMessage[]) {
+    const earlier = this.state
     const loaded = ThreadState.fromHistory(history, false, null, this.backgroundResults)
-    keepLiveDetails(loaded, this.state)
+    keepLiveDetails(loaded, earlier)
+    loaded.replyTimes = carriedReplyTimes(earlier, loaded.items, loaded.replyTimes)
     this.state = loaded
     this.transcriptLoad += 1
     this.update()

@@ -4,6 +4,7 @@
  */
 import { bool, field, int, rows, str } from '@/gateway/json'
 import { shortCommand } from '@/model/chat/prompts'
+import { gatewayDate } from '@/model/chat/replyTime'
 import { parseRoomMember, type RoomMember } from '@/model/rooms/room'
 import { parseRetryAction, parseRoomApproval, type RoomApproval, type RoomRetryAction } from '@/model/rooms/roomApproval'
 import { parseRoomSettings, type RoomRouting, roomRoutings, type RoomSettings } from '@/model/rooms/roomSettings'
@@ -13,6 +14,8 @@ export interface RoomStatus {
   running: boolean
   /** Members whose turn is running: queued turns wait behind another. */
   working: Set<string>
+  /** When each running member's turn began (ms), where the gateway says (`started_at`). */
+  workingSince: Record<string, number>
   /** Members with a turn running or queued. */
   live: Set<string>
   isBusy: boolean
@@ -32,11 +35,27 @@ export function parseRoomStatus(result: unknown): RoomStatus | null {
   return {
     running: bool(field(status, 'running')) ?? true,
     working,
+    workingSince: startTimes(rows(activity)),
     live: ids(rows(activity)),
     isBusy: working.size > 0 || bool(field(status, 'working')) === true,
     approvals: actions.map(parseRoomApproval).filter((approval): approval is RoomApproval => approval !== null),
     retries: actions.map(parseRetryAction).filter((action): action is RoomRetryAction => action !== null)
   }
+}
+
+/**
+ * Port of RoomThread+Started.swift's `startTimes`: when each running member's turn began, from
+ * `member_activity`. A `started_at` that's missing, or nowhere near now, is left out rather than
+ * shown as a wrong time.
+ */
+export function startTimes(activity: unknown[], now = Date.now()): Record<string, number> {
+  const times: Record<string, number> = {}
+  for (const row of activity) {
+    const member = memberOf(row)
+    const date = gatewayDate(field(row, 'started_at'), now)
+    if (str(field(row, 'status')) !== 'queued' && member !== undefined && date !== null) times[member] = date
+  }
+  return times
 }
 
 /** The members `groups.state` seats, or none when it doesn't list them. */
