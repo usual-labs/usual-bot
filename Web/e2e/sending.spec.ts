@@ -1,14 +1,14 @@
 /**
  * More ways to send, in demo mode: a long paste goes as a file, and ⌘Z puts it back; a voice note
  * goes with what the Bot's speech-to-text heard. The paste is dispatched as an event, so the test
- * never touches the system clipboard, and the microphone is Chromium's fake one.
+ * never touches the system clipboard, and the microphone and screen are Chromium's fake ones.
  */
 import { expect, type Page, test } from '@playwright/test'
 
 test.use({
   viewport: { width: 1280, height: 800 },
   // Chromium's own fake microphone and an allowed prompt: nothing real is recorded.
-  launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+  launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--auto-select-desktop-capture-source=Entire screen'] },
   permissions: ['microphone']
 })
 
@@ -121,4 +121,13 @@ test('marks up a picture with a numbered note, sent with it as text', async ({ p
   await main.getByRole('textbox', { name: 'Ask Tutor' }).fill('The search page is off on a phone.')
   await page.keyboard.press('Enter')
   await expect(main.getByRole('article', { name: /^You, / }).last()).toContainText('Notes on search.png: 1: the Filter button is cut off')
+})
+
+test('adds a picture of what you share on screen', async ({ page }) => {
+  await page.goto('/g/demo-work/c/tutor')
+  const main = chat(page, 'Tutor')
+  await main.getByRole('button', { name: 'Attach' }).click()
+  await page.getByRole('menuitem', { name: 'Add What’s on Screen…' }).click()
+  await expect(main.getByRole('button', { name: /^Remove (Screen|Window|Browser tab)\.png$/ })).toBeVisible()
+  await expect(main.getByRole('textbox', { name: 'Ask Tutor' })).toBeFocused()
 })

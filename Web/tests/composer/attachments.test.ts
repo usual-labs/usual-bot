@@ -68,3 +68,13 @@ describe('naming', () => {
     expect(tooLargeNote(attachments[0])).toBeNull()
   })
 })
+
+describe('a picture of the screen', () => {
+  it('is named for what you shared, numbered when the name is taken', async () => {
+    const { snapshotName } = await import('@/features/composer/screenSnapshot')
+    expect(snapshotName('window', [])).toBe('Window.png')
+    expect(snapshotName('monitor', ['Screen.png'])).toBe('Screen 2.png')
+    expect(snapshotName('browser', ['Browser tab.png', 'Browser tab 2.png'])).toBe('Browser tab 3.png')
+    expect(snapshotName(undefined, [])).toBe('Screen.png')
+  })
+})

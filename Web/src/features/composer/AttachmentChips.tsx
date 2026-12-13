@@ -2,14 +2,15 @@
  * Port of `AttachButton` and `AttachmentChips` in UsualUI/Thread/Attachments.swift.
  *
  * The + at the start of the message box: on a wide page it opens the file picker, or in a chat
- * offers Choose Files and Record Voice Note, as the Mac does; on a phone it offers Photo Library,
+ * offers Choose Files and Record Voice Note, as the Mac does, and Add What's on Screen where the
+ * browser can share it (`screenSnapshot.ts`); on a phone it offers Photo Library,
  * Take Photo, Scan Document and Choose File, and in a chat Record Voice Note, as the iPhone app
  * does. Scan Document is the browser's camera, one photo (`scannedName`). Files
  * waiting in the box show as tiles above the text, each with a button to remove it; an image as its
  * thumbnail, a long paste as its first line (`PastedTextChip`), and a voice note with what was
  * heard in it (`VoiceNoteChip`). A picture's pencil marks it up before it goes (`MarkupDialog`).
  */
-import { AudioLines, Camera, Pencil, ScanLine, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
+import { AudioLines, Camera, MonitorUp, Pencil, ScanLine, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -34,7 +35,8 @@ export function AttachButton({
   size,
   onAdd,
   disabled,
-  onVoiceNote
+  onVoiceNote,
+  onScreen
 }: {
   phone: boolean
   size: number
@@ -42,6 +44,8 @@ export function AttachButton({
   disabled?: boolean
   /** Record Voice Note, where a note can go: in a chat, with no call, dictation, edit or note already in the box. */
   onVoiceNote?: (() => void) | null
+  /** Add What's on Screen, on a wide page where the browser shares the screen. */
+  onScreen?: (() => void) | null
 }) {
   const any = useRef<HTMLInputElement>(null)
   const photos = useRef<HTMLInputElement>(null)
@@ -103,7 +107,8 @@ export function AttachButton({
       </>
     )
   }
-  if (onVoiceNote) {
+  if (onVoiceNote || onScreen) {
+    const tip = onVoiceNote && onScreen ? 'Attach files, a voice note, or what’s on screen' : onVoiceNote ? 'Attach files or record a voice note' : 'Attach files or what’s on screen'
     return (
       <>
         {inputs}
@@ -116,17 +121,25 @@ export function AttachButton({
                 </button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
-            <TooltipContent side="top">Attach files or record a voice note</TooltipContent>
+            <TooltipContent side="top">{tip}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent side="top" align="start">
             <DropdownMenuItem onSelect={() => any.current?.click()}>
               <FolderOpen aria-hidden="true" />
               Choose Files…
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onVoiceNote}>
-              <AudioLines aria-hidden="true" />
-              Record Voice Note
-            </DropdownMenuItem>
+            {onVoiceNote && (
+              <DropdownMenuItem onSelect={onVoiceNote}>
+                <AudioLines aria-hidden="true" />
+                Record Voice Note
+              </DropdownMenuItem>
+            )}
+            {onScreen && (
+              <DropdownMenuItem onSelect={onScreen}>
+                <MonitorUp aria-hidden="true" />
+                Add What’s on Screen…
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </>

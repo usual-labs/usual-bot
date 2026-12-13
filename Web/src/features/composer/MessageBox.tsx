@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { AttachButton, AttachmentChips } from '@/features/composer/AttachmentChips'
 import { attachmentsFrom, pastedFiles } from '@/features/composer/attachments'
 import { pastesGoAsText, puttingBack, useLongPaste, withPastes } from '@/features/composer/longPaste'
+import { addScreenSnapshot, canSnapshotScreen } from '@/features/composer/screenSnapshot'
 import { SendButtons, sendButtonKind } from '@/features/composer/ComposerButtons'
 import { boxKeyDecision, usesTouch } from '@/features/composer/keys'
 import { QuoteChips, ReplyChip } from '@/features/composer/QuoteChips'
@@ -424,6 +425,7 @@ export function MessageBox(props: MessageBoxProps) {
                       ? () => voiceNotes.start((files) => latest.current.attaching?.add(files))
                       : null
                   }
+                  onScreen={!phone && !editing && canSnapshotScreen() ? () => addScreenSnapshot(attaching.attachments, (files) => latest.current.attaching?.add(files), focus) : null}
                 />
               )}
             </div>
