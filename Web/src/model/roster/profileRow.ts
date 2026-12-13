@@ -8,6 +8,7 @@ import { type Contact, makeContact } from '@/model/contact'
 import { gatewayTurnPreview } from '@/model/chat/gatewayTurn'
 import { isSilenceMarker } from '@/model/chat/silence'
 import { widgetSentWords } from '@/model/chat/widgetDirective'
+import { type PauseCopy, parsePauseCopy } from '@/model/bots/pauseCopy'
 
 /** The desktop's per-Bot presentation settings, stored in `profile.yaml` under `ui_meta['hermes-bots']`. */
 export interface BotMeta {
@@ -47,6 +48,8 @@ export interface ProfileRow {
   canonicalSession?: SessionSummary
   /** The names this profile had before `hermes profile rename` (or the dashboard) renamed it. */
   previousNames: string[]
+  /** Usual Bot's copy of the Bot's pause, in `ui_meta['usual-bot']` (`pauseCopy.ts`). */
+  pause?: PauseCopy
 }
 
 type JSONObject = Record<string, unknown>
@@ -85,7 +88,8 @@ export function parseProfileRow(value: unknown): ProfileRow | null {
     uiMetaRevisions: revisions,
     hasAvatar: bool(value.has_avatar),
     canonicalSession: parseSession(value.canonical_session),
-    previousNames: Array.isArray(value.previous_names) ? value.previous_names.filter((item): item is string => typeof item === 'string') : []
+    previousNames: Array.isArray(value.previous_names) ? value.previous_names.filter((item): item is string => typeof item === 'string') : [],
+    pause: parsePauseCopy(value.ui_meta)
   }
 }
 

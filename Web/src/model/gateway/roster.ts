@@ -103,6 +103,7 @@ export async function refreshRosterKeepingLink(model: GatewayModel, rpc: RPC & {
 }
 
 export async function refreshRoster(model: GatewayModel, rpc: RPC) {
+  const sentAt = Date.now()
   const result = await rpc.request<unknown>('profiles.list', { include_sessions: true }, rosterTimeoutMs)
   const rows = parseProfileList(result)
   if (!rows) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
@@ -115,6 +116,7 @@ export async function refreshRoster(model: GatewayModel, rpc: RPC) {
   const agents = all.filter((contact) => !hidden.has(contact.id))
   const rooms = (await refreshRooms(model, rpc)) ?? model.contacts.filter((contact) => contact.kind !== 'agent')
   model.adoptRoster(agents, all.filter((contact) => hidden.has(contact.id)), rooms)
+  model.events.emit('profileRows', { rows, sentAt })
 }
 
 /**

@@ -21,7 +21,7 @@ export interface AlertSituation {
   wanted: boolean
   /** The gateway notifies this browser (Settings › Connection). */
   notifies: boolean
-  /** The chat is muted in this browser. */
+  /** The chat's level or mute leaves this out (`ChatAlertRules.allows`). */
   muted: boolean
   /** The gateway pushes to this browser (`PushDevice.isActive`). */
   pushActive: boolean
@@ -84,13 +84,15 @@ export function chatTag(gatewayId: string | null | undefined, chat: string): str
 }
 
 /**
- * The number on the app's icon and in the tab's title: the unread replies the sidebar shows, less
- * muted chats', which don't notify either. Only the gateway in use is counted; the other one's
- * aren't loaded. Reads only the counts, not `sidebarContacts`, so a reply arriving doesn't redo it.
+ * The unread half of the number on the app's icon and in the tab's title: the unread replies the
+ * sidebar shows, less those of chats whose messages don't notify (`counts`, from each chat's level
+ * and mute). Only the gateway in use is counted; the other one's aren't loaded. Reads only the
+ * counts, not `sidebarContacts`, so a reply arriving doesn't redo it. What waits on you is added
+ * to it (`waitingCount`).
  */
-export function badgeCount(model: Pick<GatewayModel, 'contacts' | 'threads' | 'rooms'>, muted: Set<string>): number {
+export function badgeCount(model: Pick<GatewayModel, 'contacts' | 'threads' | 'rooms'>, counts: (id: string) => boolean = () => true): number {
   return model.contacts.reduce((total, contact) => {
-    if (muted.has(contact.id)) return total
+    if (!counts(contact.id)) return total
     return total + (model.threads.get(contact.id)?.unreadCount ?? model.rooms.get(contact.id)?.unreadCount ?? contact.unreadCount)
   }, 0)
 }

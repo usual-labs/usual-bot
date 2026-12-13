@@ -26,7 +26,9 @@ import { type PresenceInputs, type PresenceSender, PresenceReporter, presenceOf 
 import { browserPush, type PushPlatform } from '@/model/notifications/platform'
 import { forgetBrowser, PushDevice } from '@/model/notifications/PushDevice'
 import { aboutChat, browserShelf, gatewaysShown, type NotificationShelf } from '@/model/notifications/shelf'
+import { alertsOf } from '@/model/notifications/alertRules'
 import { Observable } from '@/model/observable'
+import { waitingCount, waitingLead } from '@/model/sidebar/waiting'
 
 export interface NotificationCenterEvents {
   /** Say it in the tab: a toast with a way to the chat. */
@@ -133,16 +135,21 @@ export class NotificationCenter extends Observable {
         plugin: model.plugin,
         http: () => (model.onlineLink ? model.http : null),
         choices: this.choices,
-        platform: this.platform
+        platform: this.platform,
+        silenced: () => alertsOf(model).silenced()
       })
       this.device = device
+      const rules = alertsOf(model)
       this.following.push(
         // Each read of the plugin (every time the link comes up) signs this browser up again.
         model.plugin.subscribe(() => void device.refresh()),
         device.subscribe(() => this.changed()),
         model.subscribe(() => this.schedule()),
-        model.events.on('agentMoved', ({ from, to }) => this.choices.moveMuted(model.id, from, to)),
-        model.events.on('agentForgotten', (id) => this.choices.setMuted(model.id, id, false))
+        // A plugin that doesn't keep each chat's rules hears the chats silenced here as this browser's mute list.
+        rules.subscribe(() => {
+          if (!device.isDemo) void device.saveChoices().catch(() => undefined)
+          this.schedule()
+        })
       )
       if (model.isDemo) {
         device.showDemo()
@@ -185,19 +192,19 @@ export class NotificationCenter extends Observable {
 
   // MARK: - Badge (`followBadge`)
 
-  /** `null` while the count isn't known yet: before the offline copy or a roster read. */
+  /** `null` while the count isn't known yet: before the offline copy or a roster read. Unread replies and what waits on you, of chats that notify of them. */
   badge(model: GatewayModel): number | null {
     if (model.rosterReads === 0 && model.contacts.length === 0) return null
-    return badgeCount(model, this.choices.muted(model.id))
+    const rules = alertsOf(model)
+    return badgeCount(model, (id) => rules.allows(id, false)) + waitingCount(model, (id) => rules.allows(id, true))
   }
 
   private followBadge(model: GatewayModel) {
     const count = this.badge(model)
     if (count === null) return
-    const muted = this.choices.muted(model.id)
-    // A Bot waiting on you leads the title, unless it's the chat on screen.
-    const waiting = model.sidebarContacts.find((contact) => contact.activity === 'needsYou' && !muted.has(contact.id) && !model.isShown(contact.id))
-    setTitleBadge(count, waiting?.name ?? null)
+    const rules = alertsOf(model)
+    // What waits on you leads the title, unless it's all in the chat on screen.
+    setTitleBadge(count, waitingLead(model, (id) => rules.allows(id, true)))
     if (count !== this.lastBadge) {
       this.lastBadge = count
       const nav = typeof navigator === 'undefined' ? null : (navigator as Navigator & { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> })
@@ -219,7 +226,7 @@ export class NotificationCenter extends Observable {
       kind: alert.kind,
       wanted: this.choices.isWanted(alert.kind),
       notifies: this.choices.notifies(gatewayId),
-      muted: this.choices.muted(gatewayId).has(contact.id),
+      muted: this.model?.id === gatewayId && !alertsOf(this.model).allows(contact.id, alert.kind === 'needsYou'),
       pushActive:
         this.device?.gatewayId === gatewayId &&
         !this.device.isDemo &&

@@ -75,13 +75,14 @@ describe('the count', () => {
       { forge: 3 },
       { 'room:abc': 4 }
     )
-    expect(badgeCount(counted, new Set(['quiet']))).toBe(3 + 2 + 4)
+    expect(badgeCount(counted, (id) => id !== 'quiet')).toBe(3 + 2 + 4)
   })
 
-  it('leads the title with the count and a Bot that needs you', () => {
+  it('leads the title with the count and what waits on you', () => {
     expect(badgedTitle('Usual Bot', 0)).toBe('Usual Bot')
     expect(badgedTitle('Usual Bot', 120)).toBe('(99+) Usual Bot')
-    expect(composeTitle('Forge – Usual Bot', 2, 'Scribe')).toBe('(2) Scribe needs you · Forge – Usual Bot')
+    expect(composeTitle('Forge – Usual Bot', 2, 'Scribe needs you')).toBe('(2) Scribe needs you · Forge – Usual Bot')
+    expect(composeTitle('Forge – Usual Bot', 4, '3 waiting on you')).toBe('(4) 3 waiting on you · Forge – Usual Bot')
     expect(composeTitle('Forge – Usual Bot', 0, null)).toBe('Forge – Usual Bot')
   })
 })

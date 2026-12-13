@@ -60,14 +60,15 @@ async function setUp(version = '0.21.0', answers: Record<string, (body: unknown)
   await plugin.refresh(server.http)
   const choices = new NotificationChoices(memoryStore())
   const platform = fakePlatform()
-  const device = new PushDevice({ gatewayId: 'gw', plugin, http: () => server.http, choices, platform })
-  return { server, plugin, choices, platform, device }
+  const silenced: string[] = []
+  const device = new PushDevice({ gatewayId: 'gw', plugin, http: () => server.http, choices, platform, silenced: () => silenced })
+  return { server, plugin, choices, platform, device, silenced }
 }
 
 describe('NotificationChoices', () => {
   it('starts with every alert on and Always off, as the plugin does', () => {
     const choices = new NotificationChoices(memoryStore())
-    expect(choices.device('gw')).toEqual({ message: true, needs_you: true, previews: true, sound: true, always: false, muted: [] })
+    expect(choices.device()).toEqual({ message: true, needs_you: true, previews: true, sound: true, always: false, muted: [] })
     expect(choices.anyEnabled).toBe(true)
   })
 
@@ -91,21 +92,16 @@ describe('NotificationChoices', () => {
     expect(choices.anyEnabled).toBe(false)
   })
 
-  it('keeps muted chats per gateway, follows a renamed Bot and forgets on sign-out', () => {
-    const choices = new NotificationChoices(memoryStore())
-    choices.setMuted('gw', 'forge', true)
-    choices.setMuted('gw', 'room:abc', true)
-    choices.setMuted('other', 'scribe', true)
-    expect(choices.device('gw').muted).toEqual(['forge', 'room:abc'])
-    choices.moveMuted('gw', 'forge', 'anvil')
-    expect([...choices.muted('gw')].sort()).toEqual(['anvil', 'room:abc'])
+  it('forgets a gateway on sign-out, the old mute list too', () => {
+    const store = memoryStore()
+    const choices = new NotificationChoices(store)
+    store.set('muted.gw', '["forge"]')
     choices.deviceId('gw')
     choices.setNotifies('gw', false)
     choices.wipeGateway('gw')
-    expect(choices.muted('gw').size).toBe(0)
+    expect(store.get('muted.gw')).toBeNull()
     expect(choices.knownDeviceId('gw')).toBeNull()
     expect(choices.notifies('gw')).toBe(true)
-    expect([...choices.muted('other')]).toEqual(['scribe'])
   })
 })
 
@@ -124,8 +120,8 @@ describe('PushDevice', () => {
   })
 
   it('signs this browser up with its subscription, name, gateway and choices', async () => {
-    const { server, choices, platform, device } = await setUp()
-    choices.setMuted('gw', 'forge', true)
+    const { server, platform, device, silenced } = await setUp()
+    silenced.push('forge')
     await device.refresh()
     expect(device.status).toBe('connected')
     expect(device.isActive).toBe(true)
@@ -312,12 +308,10 @@ describe('forgetBrowser', () => {
     const choices = new NotificationChoices(memoryStore())
     const platform = fakePlatform()
     const id = choices.deviceId('gw')
-    choices.setMuted('gw', 'forge', true)
     await forgetBrowser('gw', server.http, choices, platform)
     expect(server.sent.map((call) => call.key)).toEqual([`DELETE ${base}/devices/${id}`])
     expect(platform.calls).toEqual(['unsubscribe gw'])
     expect(choices.knownDeviceId('gw')).toBeNull()
-    expect(choices.muted('gw').size).toBe(0)
   })
 
   it('doesn’t wait long for a gateway that doesn’t answer', async () => {

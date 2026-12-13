@@ -45,10 +45,14 @@ function block(section: ContactSection | null, contacts: Contact[], isPinned = f
 /**
  * The sidebar's groups for `contacts`: the pinned ones if any, each of `sections`, then what's left,
  * including anything filed under a section this device doesn't have. With no sections what isn't
- * pinned is one block, and the sidebar shows no headings.
+ * pinned is one block, and the sidebar shows no headings. Snoozed chats are in none: the sidebar
+ * lists them apart.
  */
 export function sidebarBlocks(contacts: Contact[], sections: ContactSection[], pinOrder: string[] = []): SidebarBlock[] {
-  const ordered = orderedContacts(contacts, pinOrder)
+  const ordered = orderedContacts(
+    contacts.filter((contact) => contact.snoozedUntil === undefined),
+    pinOrder
+  )
   const pinned = ordered.filter((contact) => contact.isPinned)
   const unpinned = ordered.filter((contact) => !contact.isPinned)
   const known = new Set(sections.map((section) => section.id))

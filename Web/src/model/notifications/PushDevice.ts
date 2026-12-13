@@ -52,6 +52,8 @@ export interface PushDeviceOptions {
   http: () => GatewayHTTP | null
   choices?: NotificationChoices
   platform?: PushPlatform
+  /** The chats silenced in this browser, for a plugin that doesn't keep each chat's rules (`ChatAlertRules.silenced`). */
+  silenced?: () => string[]
 }
 
 /** What the plugin answers about a device (`GET /settings`, `PUT /devices/<id>`). */
@@ -79,6 +81,7 @@ export class PushDevice extends Observable {
   private readonly http: () => GatewayHTTP | null
   readonly choices: NotificationChoices
   private readonly platform: PushPlatform
+  private readonly silenced: () => string[]
   private connecting: Promise<void> | null = null
   private saving: { json: string; promise: Promise<void> } | null = null
   private signedUpAt = 0
@@ -98,6 +101,7 @@ export class PushDevice extends Observable {
     this.http = options.http
     this.choices = options.choices ?? notificationChoices
     this.platform = options.platform ?? browserPush
+    this.silenced = options.silenced ?? (() => [])
     this.support = this.platform.support()
     this.permission = this.platform.permission()
   }
@@ -211,7 +215,7 @@ export class PushDevice extends Observable {
     } catch (error) {
       return this.set('notAdded', subscribeProblem(error))
     }
-    const choices = this.choices.device(this.gatewayId)
+    const choices = this.choices.device(this.silenced())
     try {
       const saved = await http<SavedDevice>(`${this.path}/devices/${encodeURIComponent(this.deviceId)}`, {
         method: 'PUT',
@@ -228,9 +232,9 @@ export class PushDevice extends Observable {
     }
   }
 
-  /** Sends this browser's choices when they changed: Settings › Notifications, a Bot muted here. */
+  /** Sends this browser's choices when they changed: Settings › Notifications, or a chat silenced here for a plugin that doesn't keep rules. */
   saveChoices(): Promise<void> {
-    const choices = this.choices.device(this.gatewayId)
+    const choices = this.choices.device(this.silenced())
     const json = JSON.stringify(choices)
     // The same change already on its way (Settings sends it, and the center hears the choice): wait for that one.
     if (this.saving?.json === json) return this.saving.promise
@@ -249,12 +253,6 @@ export class PushDevice extends Observable {
     })
     this.saving = { json, promise }
     return promise
-  }
-
-  /** Whether this browser hears about a chat or room (`PushSettings.setMuted`); kept here, sent there. */
-  async setMuted(chat: string, muted: boolean): Promise<void> {
-    this.choices.setMuted(this.gatewayId, chat, muted)
-    await this.saveChoices()
   }
 
   /** Asks the gateway to push a test to this browser, the whole way: gateway, push service, browser. */
