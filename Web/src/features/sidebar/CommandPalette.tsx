@@ -122,7 +122,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
     ...(open?.kind === 'agent' && thread?.phase === 'ready' && shell.calling !== open.id
       ? [{ id: 'call', title: `Voice Call with ${open.name}`, icon: AudioLines, run: () => shell.startCall(open.id) }]
       : []),
-    ...paletteChatActions(shell, gateway, open, thread, finder, { wide: !shell.isPhone, findKeys: keys('findInChat') })
+    ...paletteChatActions(shell, gateway, open, thread, finder, { wide: !shell.isPhone, findKeys: keys('findInChat'), exportKeys: keys('exportChat') })
   ]
 
   const chats = paletteChats(contacts, query)

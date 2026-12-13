@@ -1,15 +1,17 @@
 /**
  * Port of the chat-handling items in ThreadPane.swift's `moreMenu` and RoomPane.swift's iPhone More
- * menu, for the phone's ⋯: Copy Link and New Chat… (Bot Chats only), then Find in Chat (or Room)
+ * menu, for the phone's ⋯: Copy Link, Export Chat… and New Chat… (Bot Chats only), then Find in Chat (or Room)
  * once the conversation has loaded. Go To… (the chat outline) isn't on the web.
  */
-import { AppWindow, Link, type LucideIcon, Search, SquarePen } from 'lucide-react'
+import { AppWindow, Link, type LucideIcon, Search, Share, SquarePen } from 'lucide-react'
 import { type MenuEntry, separator } from '@/components/menu'
 import { chatLinkEntries, copyChatLink, openChatWindow } from '@/features/shell/chatLinks'
 import type { ShellUI } from '@/features/shell/ShellContext'
 import { type ChatFinder, useLoadedFinder } from '@/features/thread/chatFinder'
+import { askExportChat } from '@/features/thread/ExportChatSheet'
 import { askNewChat } from '@/features/thread/NewChat'
 import type { ChatThread } from '@/model/chat/ChatThread'
+import { offersExport } from '@/model/chat/chatExport'
 import { newChatUnavailable, offersNewChat } from '@/model/chat/freshChat'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -18,6 +20,9 @@ export function useChatMoreEntries(shell: ShellUI, gateway: GatewayModel, contac
   const finder = useLoadedFinder(contact.id)
   return () => {
     const entries: MenuEntry[] = [...chatLinkEntries(gateway.id, contact.id)]
+    if (contact.kind === 'agent' && offersExport(gateway, thread)) {
+      entries.push({ kind: 'item', label: 'Export Chat…', icon: Share, onSelect: () => askExportChat(shell, gateway, contact, thread) })
+    }
     if (thread && offersNewChat(contact, thread)) {
       // There, but dimmed with its reason while it can't start.
       const reason = newChatUnavailable(gateway, thread, contact.name)
@@ -63,10 +68,13 @@ export function paletteChatActions(
   contact: Contact | null,
   thread: ChatThread | null,
   finder: ChatFinder | null,
-  options: { wide: boolean; findKeys?: string }
+  options: { wide: boolean; findKeys?: string; exportKeys?: string }
 ): PaletteChatAction[] {
   if (!contact) return []
   const actions: PaletteChatAction[] = []
+  if (contact.kind === 'agent' && offersExport(gateway, thread)) {
+    actions.push({ id: 'export-chat', title: 'Export Chat…', icon: Share, keys: options.exportKeys, run: () => askExportChat(shell, gateway, contact, thread) })
+  }
   if (thread && offersNewChat(contact, thread) && newChatUnavailable(gateway, thread, contact.name) === null) {
     actions.push({ id: 'new-chat', title: `New Chat with ${contact.name}…`, icon: SquarePen, run: () => askNewChat(shell, gateway, contact, thread) })
   }

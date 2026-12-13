@@ -41,6 +41,7 @@ import { useShell } from '@/features/shell/ShellContext'
 // The profile's Earlier Chats section, which starts a new chat with this one's Bot.
 import '@/features/profile/EarlierChatsSection'
 import { NewChatLine } from '@/features/thread/NewChat'
+import { useExportShortcut } from '@/features/thread/ExportChatSheet'
 import { cardsIndex, isToolActivity, joins, type Row, shownItem, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
 
 /** Who a message is from and its words, for Reply's quote; `null` for lines that aren't messages. */
@@ -57,6 +58,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const navigation = useShellNavigation()
   const shell = useShell()
   const preferences = useChatPreferences()
+  useExportShortcut(shell, gateway, contact, thread)
   const composer = useComposerState(gateway.id, contact.id)
   const showsTools = preferences.advancedView
   const agentName = contact.name
