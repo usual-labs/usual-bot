@@ -106,6 +106,8 @@ export class ChatThread extends Observable {
   returnedAttachments: Attachment[] = []
   /** The model this chat runs on; `null` until the gateway says. */
   model: ChatModel | null = null
+  /** Where this Bot's commands run (`session.info`'s `terminal_backend`, `terminalBackendOf`); null until the gateway says. */
+  terminalBackend: string | null = null
   /** The models this chat can switch to; loaded by `loadModels()`. */
   modelProviders: ChatModelProvider[] = []
   modelsLoadedAt: number | null = null

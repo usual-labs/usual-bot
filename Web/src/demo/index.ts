@@ -2,7 +2,8 @@
  * Port of HermesKit/Stores/Demo.swift's `AppModel.demo()`: the app as the server's demo mode
  * (`USUALBOT_DEMO=1`) shows it, with two made-up gateways, Work and Home, so the switcher shows.
  * Nothing connects and nothing is saved: the demo's models have no link, and drafts last only as
- * long as the page. Query switches: `?demo-link-down`, `?demo-no-network`, `?demo-plugin-update`.
+ * long as the page. Query switches: `?demo-link-down`, `?demo-no-network`, `?demo-plugin-update`,
+ * `?demo-sandbox`.
  */
 import type { AppInfo, GatewaySummary } from '@shared/api'
 import { errorWords } from '@/gateway/errors'
@@ -19,6 +20,7 @@ import '@/demo/search'
 import '@/demo/vault'
 import '@/demo/composer'
 import '@/demo/notifications'
+import '@/demo/setup'
 
 export const demoGateways: GatewaySummary[] = [
   { id: 'demo-work', name: 'Work', address: workAddress, signedIn: true },

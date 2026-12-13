@@ -8,6 +8,7 @@ import { describeError, errorWords, isTimeout } from '@/gateway/errors'
 import { catchUpBotChat, type Opened, openBotChat, type RejoinPoint } from '@/model/chat/botChat'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { parseChatModel } from '@/model/chat/chatModel'
+import { terminalBackendOf } from '@/model/chat/terminalBackend'
 import { news } from '@/model/chat/gatewayTurn'
 import { parseApproval, parseClarify, parseSecret } from '@/model/chat/prompts'
 import { ThreadState } from '@/model/chat/threadState'
@@ -117,6 +118,7 @@ export class ThreadOpening {
     this.sessionId = opened.sessionId
     if (opened.storedId) this.context.chatOpened(opened.storedId)
     this.model = parseChatModel(opened.info) ?? this.model
+    this.terminalBackend = terminalBackendOf(opened.info) ?? this.terminalBackend
     this.adoptOpenState(opened)
     this.phase = 'ready'
     this.failure = null
@@ -175,6 +177,7 @@ export class ThreadOpening {
     if (opened.storedId) this.context.chatOpened(opened.storedId)
     this.seqEpoch = epoch
     this.model = parseChatModel(opened.info) ?? this.model
+    this.terminalBackend = terminalBackendOf(opened.info) ?? this.terminalBackend
     this.state = ThreadState.fromHistory(opened.history, opened.running, opened.inflight, this.backgroundResults, opened.todoState)
     this.transcriptLoad += 1
     this.banner = opened.historyOmitted ? 'Earlier messages are too long to load here.' : null

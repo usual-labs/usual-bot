@@ -9,6 +9,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router'
 import { toast } from 'sonner'
+import { AskHermesHost } from '@/features/askHermes/AskHermesSheet'
 import { ChatArea, NoChat, panelSpecOf } from '@/features/shell/ChatArea'
 import { isAppleKeyboard } from '@/features/shell/keyboard'
 import { useIsPhone, useShellNavigation, useShellRoute } from '@/features/shell/navigation'
@@ -161,6 +162,8 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       <NewRoomDialog open={shellState.newRoomOpen} onOpenChange={shellState.setNewRoomOpen} onCreated={(id) => navigation.openContact(id)} />
       {/* Rename and delete dialogs from the sidebar's room menu and the room's panel. */}
       <RoomEditorHost />
+      {/* Setup with no screen of its own, as a message to the main Bot (`askHermes`). */}
+      <AskHermesHost />
       {shellState.dialogs.map((dialog) => (
         <Fragment key={dialog.id}>{dialog.render(() => shellState.closeDialog(dialog.id))}</Fragment>
       ))}
