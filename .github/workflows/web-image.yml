@@ -1,0 +1,132 @@
+name: Web image
+
+# Builds Usual Bot for the web (Web/Dockerfile) and publishes it as ghcr.io/usual-labs/usual-bot-web
+# for amd64 and arm64, each built on its own kind of runner, with a provenance attestation.
+#
+# - A `testflight/<build>` tag, which the testflight-upload skill pushes with each TestFlight
+#   upload, publishes `:<build>` and `:latest`, so web and TestFlight builds stay in step.
+# - A `v<version>` release tag publishes `:<version>`, with the build of the TestFlight tag on the
+#   same commit.
+#
+# Images built here check bot.usual.dev for updates (USUALBOT_UPDATES=1); images people build
+# themselves don't. Only GitHub's own actions are allowed in this repository, so this uses the
+# Docker command line that the runners have.
+
+on:
+  push:
+    tags: ['testflight/*', 'v*']
+
+permissions: {}
+
+concurrency:
+  group: web-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/usual-labs/usual-bot-web
+
+jobs:
+  platform:
+    name: Build ${{ matrix.arch }}
+    if: github.repository == 'usual-labs/usual-bot'
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read # check out the source
+      packages: write # push the platform's image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the tags, to find a release's build
+
+      - name: Version and build
+        id: version
+        env:
+          REF: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's/^MARKETING_VERSION *= *//p' Config/Shared.xcconfig)
+          case "$REF" in
+            testflight/*) build=${REF#testflight/} ;;
+            *) build=$(git tag --points-at HEAD 'testflight/*' | sed 's|^testflight/||' | sort -n | tail -1) ;;
+          esac
+          case "${build:-x}" in
+            *[!0-9]*) echo "::error::No TestFlight build for $REF; push its testflight/<build> tag first." >&2; exit 1 ;;
+          esac
+          echo "Usual Bot for the web $version ($build)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push by digest
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker buildx create --use --name usual-bot
+          docker buildx build . -f Web/Dockerfile --platform "linux/$ARCH" \
+            --build-arg VERSION="$VERSION" --build-arg BUILD="$BUILD" \
+            --build-arg COMMIT="$GITHUB_SHA" --build-arg UPDATES=1 \
+            --provenance=mode=max \
+            --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" \
+            --metadata-file metadata.json
+          mkdir digests
+          jq -r '."containerimage.digest"' metadata.json > "digests/$ARCH"
+          cat "digests/$ARCH"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests/${{ matrix.arch }}
+          retention-days: 1
+
+  publish:
+    name: Publish
+    needs: platform
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write # tag the image and push its attestation
+      id-token: write # sign the provenance attestation
+      attestations: write # store the attestation
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: digests
+
+      - name: Tag both platforms as one image
+        id: tag
+        env:
+          REF: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ github.token }}
+        run: |
+          case "$REF" in
+            testflight/*) tags="-t $IMAGE:${REF#testflight/} -t $IMAGE:latest" ;;
+            *) tags="-t $IMAGE:${REF#v}" ;;
+          esac
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          # shellcheck disable=SC2046,SC2086
+          docker buildx imagetools create $tags $(for file in digests/*; do echo "$IMAGE@$(cat "$file")"; done)
+          tag=${tags##* }
+          digest=$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "Published $tags as $digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.tag.outputs.digest }}
+          push-to-registry: true

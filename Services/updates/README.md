@@ -2,9 +2,11 @@
 
 A Cloudflare Worker at `bot.usual.dev` that tells TestFlight builds of Usual Bot which build is the
 latest, so the app can offer it. An app can't ask TestFlight that, so the Worker asks App Store
-Connect.
+Connect. It also tells official web images (`ghcr.io/usual-labs/usual-bot-web`) which image is the
+newest, from the container registry.
 
-Only TestFlight builds ask (`USUAL_UPDATES = YES`, which `scripts/testflight.sh` sets). The request
+Only TestFlight builds (`USUAL_UPDATES = YES`, which `scripts/testflight.sh` sets) and official web
+images (`USUALBOT_UPDATES=1`, which the image workflow sets) ask. The request
 is a plain `GET` with nothing about the device or the person; the Worker stores nothing and logs
 only its own failures.
 
@@ -16,7 +18,8 @@ only its own failures.
 {
   "app": "1234567890",
   "macos": { "version": "0.5.0", "build": "202611090217" },
-  "ios": { "version": "0.5.0", "build": "202611090217" }
+  "ios": { "version": "0.5.0", "build": "202611090217" },
+  "web": { "version": "0.5.0", "build": "202611090217" }
 }
 ```
 
@@ -24,6 +27,10 @@ only its own failures.
 (`itms-beta://beta.itunes.apple.com/v1/app/<app>`). A platform with no build is `null`. Apple's
 answer is cached for an hour; when App Store Connect can't be reached it answers 502, cached for five
 minutes, and the app keeps what it knew.
+
+`web` is the newest image tagged with a build number, and its version is the image's
+`org.opencontainers.image.version` label. It's `null` before the first image, or when the registry
+can't be reached; the apps' answer doesn't wait on it failing.
 
 ## Which builds
 

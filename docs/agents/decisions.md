@@ -2485,6 +2485,13 @@ read at Hermes `2bd378ed1b`.
   `UB-REPLY-…` for a failed reply, with an HTTP status where there is one. They're listed in
   `docs/guides/error-codes.md`, and a shipped code keeps its meaning.
 
+## The web client
+
+Usual Bot for the web (`Web/`) has the apps' features in a browser, self-hosted. Its decisions (why
+a server sits between the browser and the gateway, one account per deployment, Web Push from the
+plugin, updates and releases) are in [web.md](web.md). Behaviour shared with the apps follows the
+sections above; where the web can't, web.md › Not on the web says so.
+
 ## Not verified
 
 - Hermes Cloud machines were written from the 1.0 source without building or running anything (the

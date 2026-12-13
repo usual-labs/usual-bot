@@ -1,0 +1,352 @@
+/**
+ * Port of UsualUI/Thread/TranscriptView.swift's body and `WhenShown`, and the `MessageActions`
+ * ThreadPane.swift hands a chat's messages: the scrolling conversation with a Bot. Bubbles for you
+ * and the Bot, tool calls folded into one line each, exchanges with other Bots folded into one
+ * line, the cards waiting on you where they came in, and what the running turn is doing after the
+ * newest message.
+ */
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { announce } from '@/components/announce'
+import { composerState, useComposerState } from '@/features/composer/composerState'
+import { quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
+import type { ViewedFile } from '@/features/files/fileSource'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
+import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
+import { allExchanges } from '@/model/chat/botTalk'
+import type { ChatThread } from '@/model/chat/ChatThread'
+import { fromRoutine } from '@/model/chat/gatewayTurn'
+import { newLineItem } from '@/model/chat/readState'
+import type { TranscriptItem } from '@/model/chat/transcriptItem'
+import { type Contact, profileOf } from '@/model/contact'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { cn } from '@/lib/utils'
+import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
+import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
+import { TurnFailureCard } from '@/features/thread/cards/TurnFailureCard'
+import { ReplyTimeLine } from '@/features/thread/ChatCardLines'
+import { ConnectCard } from '@/features/thread/cards/ConnectCard'
+import { QuestionCard } from '@/features/thread/cards/QuestionCard'
+import { SecretCard, VaultCard } from '@/features/thread/cards/SecretCards'
+import { ChatContactContext, NoticeLine, ProgressLines, WorkingRow } from '@/features/thread/FoldedLines'
+import { EmptyChatStart } from '@/features/thread/EmptyChatStart'
+import { WidgetContext, type WidgetChat } from '@/features/thread/InlineWidget'
+import { BotExchangeLine, ItemView } from '@/features/thread/ItemView'
+import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
+import { usePictureViewer } from '@/features/pictures/PictureViewer'
+import { type MessageActions, MessageActionsContext } from '@/features/thread/messageActions'
+import { BotDirectoryContext, type BotDirectory } from '@/features/thread/ReportLines'
+import { OutboxBubbles } from '@/features/thread/OutboxBubbles'
+import { DateLabel, Transcript } from '@/features/thread/Transcript'
+import { WaitingAsksContext } from '@/features/thread/transcriptContext'
+import { useFinderJump, useFinding } from '@/features/thread/chatFinder'
+import { messagePins } from '@/features/thread/messagePins'
+import { receivedCount } from '@/features/thread/NewMessagesPill'
+import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
+import { useShell } from '@/features/shell/ShellContext'
+// The profile's Earlier Chats section, which starts a new chat with this one's Bot.
+import '@/features/profile/EarlierChatsSection'
+import { NewChatLine } from '@/features/thread/NewChat'
+import { useExportShortcut } from '@/features/thread/ExportChatSheet'
+import { cardsIndex, isToolActivity, joins, type Row, shownItem, sourcesOf, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
+
+/** Who a message is from and its words, for Reply's quote; `null` for lines that aren't messages. */
+function quoted(item: TranscriptItem, agentName: string): { author: string; text: string } | null {
+  const content = item.content
+  if (content.kind === 'user') return { author: 'You', text: content.text }
+  if (content.kind === 'assistant') return { author: agentName, text: content.text }
+  if (content.kind === 'routine') return { author: fromRoutine(content.name), text: content.output }
+  return null
+}
+
+export function Conversation({ gateway, contact, thread, openFile }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; openFile: (file: ViewedFile) => void }) {
+  const route = useShellRoute()
+  const navigation = useShellNavigation()
+  const shell = useShell()
+  const preferences = useChatPreferences()
+  useExportShortcut(shell, gateway, contact, thread)
+  const composer = useComposerState(gateway.id, contact.id)
+  const showsTools = preferences.advancedView
+  const agentName = contact.name
+  const items = thread.state.items
+  const running = thread.state.isRunning
+
+  // MARK: Jumps: a search hit in the address, or the message the chat was marked unread from.
+
+  const [returnJump, setReturnJump] = useState<number | null>(null)
+  const routeJump = route.messageId === null || Number.isNaN(Number(route.messageId)) ? null : Number(route.messageId)
+  // Find, your messages, a quote or a pin (`ChatFinder`).
+  const finder = useFinding(contact.id, items, () => thread.hasFullHistory)
+  const finderJump = useFinderJump(finder)
+  const linkJump = useLinkedMessage(gateway.id, contact.id, items, { complete: thread.phase === 'ready' && thread.hasFullHistory, missing: (text) => finder?.say(text) })
+  const target = routeJump ?? linkJump.target ?? finderJump ?? returnJump
+  const [jumpedTo, setJumpedTo] = useState<number | null>(null)
+  useEffect(() => {
+    if (target !== null) setJumpedTo(target)
+  }, [target])
+
+  // Opening the chat reads it, unless a search is taking you somewhere already. Once per visit:
+  // a second call would take the NEW line away.
+  const openedOnce = useRef(false)
+  useEffect(() => {
+    if (openedOnce.current) return
+    openedOnce.current = true
+    const id = thread.opened()
+    if (id !== null && routeJump === null) setReturnJump(Number(id))
+    // Once per mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thread])
+
+  // MARK: The cards waiting on you, kept after the items there were when they appeared.
+
+  const waiting: WaitingCards = { approvals: thread.approvals.length, questions: thread.questions.length, secrets: thread.secrets.length, vault: thread.vaultPrompts.length, connections: thread.connection ? 1 : 0 }
+  const hasCards = waiting.approvals + waiting.questions + waiting.secrets + waiting.vault + waiting.connections > 0
+  const lastId = items.length === 0 ? -1 : items[items.length - 1].id
+  const [cardsAfter, setCardsAfter] = useState<number | null>(() => (hasCards ? lastId : null))
+  const load = thread.transcriptLoad
+  useEffect(() => {
+    setCardsAfter(hasCards ? lastId : null)
+    // A message you send while one waits, and the answer, come after it like any other message.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasCards, load])
+  const cardsAt = cardsIndex(items, hasCards ? cardsAfter : null)
+
+  // A card may be out of sight, or the screen reader elsewhere in the chat.
+  const waitingKey = Object.values(waiting).join(',')
+  const waitingBefore = useRef(waiting)
+  useEffect(() => {
+    const text = appearedAnnouncement(waitingBefore.current, waiting, agentName)
+    if (text) announce(text)
+    waitingBefore.current = waiting
+    // Keyed by the counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitingKey, agentName])
+
+  // MARK: What the running turn is doing.
+
+  /** The turn running now is one for another Bot: what it does shows inside its folded line. */
+  const runsForABot = running && thread.turnIsForABot
+  // A card with nothing after it is what the Bot waits for, so it isn't thinking. Once you write
+  // after the card, the Bot is working on that.
+  const working = running && (!hasCards || cardsAt < items.length) ? workingWords(thread.state) : null
+  const lastIsActivity = items[items.length - 1]?.content.kind === 'activity'
+
+  // MARK: What the rows share.
+
+  const exchanges = useMemo(() => allExchanges(items), [items])
+  const datedItems = useMemo(() => (showsTools ? items : items.filter((item) => !isToolActivity(item))), [items, showsTools])
+  const readable = thread.readableItems()
+  const newLineValue = thread.newLine ? newLineItem(thread.newLine, readable) : null
+  const newLine = newLineValue === null ? null : Number(newLineValue)
+
+  const actions = useChatActions(gateway, contact, thread)
+  const pictures = usePictureViewer(items, agentName, contact.id)
+  const media = useMediaContext(gateway, contact, thread, openFile, pictures.open)
+  const turnsEnded = thread.turnsEnded
+  const widgets = useMemo<WidgetChat>(() => ({ send: (prompt) => thread.sendFromWidget(prompt), turnsEnded, succession: widgetSuccession(items) }), [thread, turnsEnded, items])
+  const directory = useMemo<BotDirectory>(() => ({ contacts: gateway.contacts.filter((bot) => bot.kind === 'agent'), open: (id) => navigation.openContact(id) }), [gateway.contacts, navigation])
+  const asks = thread.waitingAsks
+  const asksKey = [...asks].join('\n')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const waitingAsks = useMemo(() => asks, [asksKey])
+
+  const live = runsForABot ? null : (
+    <>
+      {showsTools && <ProgressLines todos={thread.state.live.countedTodos} helpers={thread.state.live.helpers} thread={thread} />}
+      {/* With tools hidden, the activity line that would say what's happening isn't shown. */}
+      {working && (!lastIsActivity || !showsTools) && <WorkingRow words={working} />}
+    </>
+  )
+
+  const cards = (
+    <>
+      {thread.vaultPrompts.map((prompt) => (
+        <VaultCard
+          key={prompt.id}
+          prompt={prompt}
+          agentName={agentName}
+          isUnencrypted={thread.isLinkUnencrypted}
+          onAnswer={(secret, identifier, allows) => thread.answerVault(prompt, secret, identifier, allows)}
+          onSkip={() => thread.skipVault(prompt)}
+        />
+      ))}
+      {thread.connection && <ConnectCard thread={thread} card={thread.connection} agentName={agentName} />}
+      {thread.approvals.map((approval, index) => (
+        <ApprovalCard
+          key={approval.id}
+          approval={approval}
+          agentName={agentName}
+          // The oldest takes the message box's keys, while you aren't rewriting a message.
+          showsKeys={index === 0 && composer.editing === null}
+          disabled={!thread.answersGo}
+          onAnswer={(choice) => thread.answerApproval(approval, choice)}
+        />
+      ))}
+      {thread.questions.map((prompt) => (
+        <QuestionCard
+          key={prompt.id}
+          prompt={prompt}
+          agentName={agentName}
+          answersFromBox={thread.questionTheBoxAnswers?.id === prompt.id}
+          onAnswer={(answers) => thread.answerQuestion(prompt, answers)}
+          onSkip={() => thread.skipQuestion(prompt)}
+        />
+      ))}
+      {thread.secrets.map((prompt) => (
+        <SecretCard key={prompt.id} prompt={prompt} agentName={agentName} isUnencrypted={thread.isLinkUnencrypted} onAnswer={(value) => thread.answerSecret(prompt, value)} onSkip={() => thread.skipSecret(prompt)} />
+      ))}
+    </>
+  )
+
+  /** What you wrote offline, at the end of the chat (`OutboxBubbles`). */
+  const outbox = thread.outbox
+  /** What follows the message you're rewriting shows faded: Send replaces it. */
+  const editing = composer.editing
+  const renderRow = (row: Row, dates: ReadonlyMap<number, string>): ReactNode => {
+    switch (row.kind) {
+      case 'live':
+        return live
+      case 'cards':
+        return cards
+      case 'outbox':
+        return <OutboxBubbles thread={thread} messages={outbox} />
+      case 'exchange': {
+        const exchange = row.exchange
+        const first = items[exchange.start]
+        const date = first ? dates.get(first.id) : undefined
+        const inside = (id: number | null) => id !== null && items.slice(exchange.start, exchange.end).some((item) => item.id === id)
+        return (
+          <>
+            {date && <DateLabel text={date} />}
+            <BotExchangeLine exchange={exchange} items={items} agentName={agentName} scope={contact.id} running={runsForABot && exchange.end === items.length} reveals={inside(jumpedTo)} />
+          </>
+        )
+      }
+      case 'item': {
+        const item = items[row.index]
+        const date = dates.get(item.id)
+        const shown = shownItem(items, row.index)
+        const joined = joins(items, row.index, dates, showsTools)
+        const isLast = row.index === items.length - 1
+        const failure = thread.state.failure
+        // How long the reply took and in how many steps: what the Bot did on the way, so it goes with tool activity when Simple hides that.
+        const time = showsTools ? thread.state.replyTimes[item.id] : undefined
+        return (
+          <>
+            {date && <DateLabel text={date} />}
+            {failure?.noticeId === item.id ? (
+              // The last turn's failure, with what to do about it, where its notice would be.
+              <TurnFailureCard gateway={gateway} thread={thread} failure={failure} contact={contact} />
+            ) : (
+              <div className={cn('transition-opacity duration-150', editing !== null && item.id > editing && 'opacity-40')}>
+                <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} sources={sourcesOf(items, row.index)} writing={running && isLast} working={isLast ? working : null} />
+                {time && <ReplyTimeLine time={time} />}
+              </div>
+            )}
+          </>
+        )
+      }
+    }
+  }
+
+  const arrival = [items.length, running ? 1 : 0, waitingKey, thread.state.live.todos.length > 0 ? 1 : 0, thread.state.live.helpers.length > 0 ? 1 : 0, outbox.length].join('|')
+  const sent = useMemo(() => items.filter((item) => item.content.kind === 'user').length, [items])
+  const received = useMemo(() => receivedCount(items), [items])
+
+  const header = (
+    <>
+      <NewChatLine shell={shell} gateway={gateway} contact={contact} />
+      {thread.banner && <NoticeLine text={thread.banner} />}
+      {items.length === 0 && !running && <EmptyChatStart contact={contact} send={(text) => thread.send(text)} />}
+    </>
+  )
+
+  return (
+    <MessageActionsContext.Provider value={actions}>
+      <MediaContext.Provider value={media}>
+        <WidgetContext.Provider value={widgets}>
+          <ChatContactContext.Provider value={contact}>
+            <BotDirectoryContext.Provider value={directory}>
+              <WaitingAsksContext.Provider value={waitingAsks}>
+                <Transcript
+                  items={items}
+                  load={load}
+                  rows={(start) => [...transcriptRows(items, cardsAt, start, exchanges, showsTools), ...(outbox.length > 0 ? [{ kind: 'outbox', id: -3 } as const] : [])]}
+                  renderRow={renderRow}
+                  datedItems={datedItems}
+                  newLine={newLine}
+                  target={target}
+                  onJumped={() => {
+                    if (routeJump !== null) navigation.clearMessageJump()
+                    else if (linkJump.target !== null) linkJump.taken()
+                    else if (finderJump !== null) finder?.jumpTaken()
+                    else setReturnJump(null)
+                  }}
+                  arrival={arrival}
+                  sent={sent}
+                  received={received}
+                  header={header}
+                  label={`Conversation with ${agentName}`}
+                />
+                {pictures.viewer}
+              </WaitingAsksContext.Provider>
+            </BotDirectoryContext.Provider>
+          </ChatContactContext.Provider>
+        </WidgetContext.Provider>
+      </MediaContext.Provider>
+    </MessageActionsContext.Provider>
+  )
+}
+
+/**
+ * What you can do to a chat's messages. Reply and selected words go into the box as quotes; Edit,
+ * Try Again and Undo go through the box's state, which asks first when they remove more than the
+ * last exchange. Made again only when what they decide on changes, so the rows aren't all built
+ * again with each word of a reply; the menu itself is worked out as it opens.
+ */
+function useChatActions(gateway: GatewayModel, contact: Contact, thread: ChatThread): MessageActions {
+  const name = contact.name
+  const decides = [thread.lastSent?.id, thread.retryReply?.id, thread.rewindUnavailable, thread.tryAgainUnavailable, thread.isAttached, thread.phase].join('|')
+  return useMemo<MessageActions>(() => {
+    const composer = () => composerState(gateway.id, contact.id)
+    return {
+      agentName: name,
+      canReact: (item) => thread.canReact(item),
+      react: (emoji, item) => thread.react(emoji, item),
+      reply: (item) => {
+        const quote = quoted(item, name)
+        if (quote) composer().reply(gateway.drafts, quoteOfMessage(quote.author, quote.text))
+      },
+      quote: (item, words) => {
+        const author = quoted(item, name)?.author ?? name
+        composer().reply(gateway.drafts, quoteOfSelection(author, words))
+      },
+      canEdit: (item) => item.content.kind === 'user',
+      canRetry: (item) => item.id === thread.retryReply?.id,
+      canRewind: (item) => item.id === thread.lastSent?.id,
+      rewindUnavailable: (item) => (item.id === thread.retryReply?.id ? thread.tryAgainUnavailable : thread.rewindUnavailable),
+      edit: (item) => composer().startEditing(gateway.drafts, item),
+      retry: () => composer().tryAgain(thread),
+      undo: () => composer().undo(thread),
+      markUnread: (item) => gateway.markUnread(contact, thread.readableItems().find((readable) => readable.id === item.id) ?? null),
+      pins: messagePins(gateway, contact.id, (item) => (item.content.kind === 'user' ? 'You' : name)),
+      copyLink: (item) => copyChatLink(gateway.id, contact.id, item)
+    }
+    // `decides` stands for what the menu's choices read from the chat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gateway, contact, thread, name, decides])
+}
+
+/** Where a chat's media comes from: the Bot's files on the gateway, or images you sent from this browser. */
+function useMediaContext(gateway: GatewayModel, contact: Contact, thread: ChatThread, openFile: (file: ViewedFile) => void, openPicture: MediaSource['openPicture']): MediaSource {
+  const opener = useRef(openFile)
+  useEffect(() => {
+    opener.current = openFile
+  }, [openFile])
+  const profile = profileOf(contact)
+  const sessionId = thread.sessionId ?? contact.chatId ?? null
+  const isOnline = gateway.linkState.isOnline
+  return useMemo<MediaSource>(
+    () => ({ gatewayId: gateway.id, profile, sessionId, isDemo: gateway.isDemo, sentImages: thread.sentImages, openFile: (file) => opener.current(file), openPicture, isOnline }),
+    [gateway.id, gateway.isDemo, profile, sessionId, thread.sentImages, openPicture, isOnline]
+  )
+}

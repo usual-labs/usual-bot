@@ -153,3 +153,6 @@ Child-local ideas stay in their package KBs.
   history would give every device the line, and a reply joined halfway its time. A room reply's
   line would need the room log to pair it with its task's start. The iPhone's reply Live Activity
   could show the running time with `Text(timerInterval:)`.
+- **One way back from the web's phone Gateway pages.** Models and keys and Messaging apps show
+  "‹ Settings" in the header and "‹ Gateway" above the page; the header's could go back to the
+  Gateway page and the second go.

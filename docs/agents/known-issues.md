@@ -69,6 +69,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - `GatewaySearchTests.anAnswerToAnOlderQueryIsDropped` failed while the shared wait was 1 s (last
   seen 14 November 2026). Since the wait became 5 s it hasn't, and 200 repeated runs passed on
   23 November. If it comes back, the race is still unknown.
+- The web's browser test "answers a question with one of its choices" failed once on CI (13 December
+  2026): Scribe's question card wasn't found within 10 s. About 60 local runs didn't repeat it, with
+  a cold Vite cache, two workers, a 6× slower CPU, UTC at the run's time, and the long demo chat
+  arriving late. Any modal over the page also hides `main` from role queries, and gives the same
+  "not found". CI now keeps a failed browser test's trace (`browser-test-traces`): read it before
+  changing the test.
 
 ## Mac
 
@@ -354,6 +360,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   lets only the latest write or end; after Stop the final words go only into a box still as
   dictation left it, and after Send or ✕ not at all (`DictationRecordingTests`).
 
+- **A voice note from the web shows on the Mac and iPhone as a plain audio file.** The apps
+  recognize a voice note by `Voice note*.m4a`, and a browser records Opus in `.weba` or `.ogg`. It
+  still plays, and the transcript line is in the message.
+
 ## Failed turns
 
 - **Continue When the Limit Resets waits in the app.** Quit it, or let iOS end it, and the retry
@@ -515,6 +525,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   `GET /api/sessions/{id}` says archived and untitled), starts over there too and lists the earlier
   chat. Until that read, seconds after connecting, the old chat shows; a message sent in that window
   goes into the archived chat. The share sheet opens by title, so it never does.
+
+- **On the web, New Chat keeps a reply quote from the earlier chat** above the message box: drafts
+  are kept per Bot, which the new chat shares, so its first message can quote words the new chat
+  doesn't show.
 
 - **A Cloud machine's renewal makes its own sign-in to the home gateway.** While the machine is in
   use the home isn't, so nothing else renews the home's tokens then; but a switch while the home's
