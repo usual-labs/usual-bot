@@ -6,6 +6,7 @@
  * The sidebar reads every chat: reading their states redrew it, and worked out each chat's preview
  * again, whenever anything in any chat changed.
  */
+import type { ComputerAsk } from '@/model/screen/computerAsk'
 
 export interface SidebarLine {
   text: string
@@ -26,6 +27,8 @@ export interface SidebarSummary {
   helperRunning: boolean
   /** Hidden prompts as the roster would preview them (`ThreadState.isHiddenPreview`). */
   hiddenPreviews: string[]
+  /** The newest reply asks you to do a step on the Bot's computer (`computerAsk.ts`). Absent in copies kept before it was. */
+  computerAsk?: ComputerAsk | null
 }
 
 export const emptySummary: SidebarSummary = Object.freeze({
@@ -43,6 +46,7 @@ export function sameSummary(a: SidebarSummary, b: SidebarSummary): boolean {
     a.helperRunning === b.helperRunning &&
     a.line?.text === b.line?.text &&
     a.line?.date === b.line?.date &&
+    (a.computerAsk?.id ?? null) === (b.computerAsk?.id ?? null) &&
     a.hiddenPreviews.length === b.hiddenPreviews.length &&
     a.hiddenPreviews.every((preview, index) => preview === b.hiddenPreviews[index])
   )

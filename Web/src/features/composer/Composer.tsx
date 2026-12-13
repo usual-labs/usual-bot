@@ -11,6 +11,7 @@
 import { useEffect, useRef } from 'react'
 import { botAccent } from '@/features/composer/accent'
 import { composerAccessories } from '@/features/composer/accessories'
+import { approvalPlaceholder } from '@/features/composer/approvalKeys'
 import { ChatDropZone } from '@/features/composer/ChatDropZone'
 import { composerShown, type ComposerState, useComposerState } from '@/features/composer/composerState'
 import { ConnectionNotice } from '@/features/composer/ConnectionNotice'
@@ -124,9 +125,12 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
     void thread.editMessage(edited, text)
   }
 
+  const approval = thread.approvals[0]
   const placeholder = !thread.isAttached
     ? 'Reconnecting…'
-    : thread.questionTheBoxAnswers
+    : approval
+      ? approvalPlaceholder
+      : thread.questionTheBoxAnswers
       ? `Answer ${agentName}`
       : running
         ? `Steer ${agentName} while it works`
@@ -181,6 +185,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
         stop={() => thread.stop()}
         focusRequests={composer.focusRequests}
         phone={shell.isPhone}
+        approvalKeys={approval && !editing ? { choices: approval.choices, answer: (choice) => thread.answerApproval(approval, choice) } : null}
       />
       <RewindConfirmation composer={composer} thread={thread} agentName={agentName} />
     </>

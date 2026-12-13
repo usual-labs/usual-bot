@@ -7,6 +7,7 @@
  * request ID (`ChatThread.answer…`). None is cached: the gateway sends them again on every attach.
  */
 import { field, nonBlank, rows, str, trimmed } from '@/gateway/json'
+import type { ApprovalKind } from '@/model/chat/approvalWords'
 
 /** A request as the link hands it over, or as an attach's snapshot lists it (`open_requests`). */
 export interface RequestLike {
@@ -32,16 +33,24 @@ export type ApprovalChoice =
 
 const approvalChoices: ApprovalChoice[] = ['once', 'session', 'always', 'deny']
 
-/** The gateway asking whether the Bot may run a dangerous command. */
+/**
+ * The gateway asking whether the Bot may run a dangerous command or, in a sandbox, open a folder or
+ * reach a site (`kind` in Hermes's `ApprovalRequestParams`: `access` and `network`).
+ */
 export interface ApprovalPrompt {
   /** The request ID the answer goes back to. */
   id: string
   sessionId: string
-  /** Redacted by the gateway before it is sent. */
+  /** Redacted by the gateway before it is sent. For a folder or site, its path or host. */
   command: string
+  /** For a folder or site, its one line of risk. */
   description: string
   /** What the gateway offers, in its order. `deny` is always possible. */
   choices: ApprovalChoice[]
+  /** A command unless the gateway says otherwise. */
+  kind?: ApprovalKind
+  /** A folder the Bot would change files in too, not only read. */
+  readWrite?: boolean
 }
 
 export function parseApproval(request: RequestLike): ApprovalPrompt | null {
@@ -52,12 +61,17 @@ export function parseApproval(request: RequestLike): ApprovalPrompt | null {
     .filter((choice): choice is ApprovalChoice => choice !== undefined && approvalChoices.includes(choice as ApprovalChoice))
   if (choices.length === 0) choices = ['once']
   if (!choices.includes('deny')) choices = [...choices, 'deny']
-  return {
-    id: request.id,
-    sessionId,
-    command: str(field(request.params, 'command')) ?? '',
-    description: str(field(request.params, 'description')) ?? '',
-    choices
+  const params = request.params
+  const text = (key: string) => str(field(params, key))
+  // A folder or site card's one line of risk stands where a command's description does.
+  const description = nonBlank(text('description')) ?? text('risk') ?? ''
+  switch (text('kind')) {
+    case 'access':
+      return { id: request.id, sessionId, command: text('path') ?? text('command') ?? '', description, choices, kind: 'folder', readWrite: text('access') === 'read_write' }
+    case 'network':
+      return { id: request.id, sessionId, command: text('label') ?? text('host') ?? text('command') ?? '', description, choices, kind: 'site' }
+    default:
+      return { id: request.id, sessionId, command: text('command') ?? '', description, choices, kind: 'command' }
   }
 }
 
@@ -68,19 +82,6 @@ export function shortCommand(approval: Pick<ApprovalPrompt, 'command'>): string 
   return scalars.length > 60 ? scalars.slice(0, 59).join('') + '…' : line
 }
 
-/** What the chat says once you've answered. */
-export function approvalNotice(choice: ApprovalChoice, command: string): string {
-  switch (choice) {
-    case 'once':
-      return `You allowed “${command}” once`
-    case 'session':
-      return `You allowed “${command}” and commands like it in this chat`
-    case 'always':
-      return `You allowed “${command}” and commands like it from now on`
-    case 'deny':
-      return `You denied “${command}”`
-  }
-}
 
 // MARK: - Clarify
 

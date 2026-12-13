@@ -22,6 +22,7 @@ import { clampedWidth, type PanelSpec, storedPanelWidth } from '@/features/shell
 import { local } from '@/lib/storage'
 import { useGateway, useThread } from '@/model/react'
 import { Conversation } from '@/features/thread/Conversation'
+import '@/features/thread/ChatCardBars'
 import '@/features/thread/SideCards'
 import '@/features/thread/thread.css'
 

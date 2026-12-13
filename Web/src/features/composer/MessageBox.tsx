@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { AttachButton, AttachmentChips } from '@/features/composer/AttachmentChips'
 import { attachmentsFrom, pastedFiles } from '@/features/composer/attachments'
 import { SendButtons, sendButtonKind } from '@/features/composer/ComposerButtons'
+import { type ApprovalKeys, approvalKeyChoice } from '@/features/composer/approvalKeys'
 import { boxKeyDecision, usesTouch } from '@/features/composer/keys'
 import { QuoteChips, ReplyChip } from '@/features/composer/QuoteChips'
 import { hasReplies, quotedMessage } from '@/features/composer/quotes'
@@ -78,6 +79,8 @@ export interface MessageBoxProps {
   /** Goes up when something wants the box focused: a quote added, Edit. */
   focusRequests: number
   phone: boolean
+  /** The oldest approval waiting above, which Return, 1 and 2 answer while the box is empty (`approvalKeys.ts`). */
+  approvalKeys?: ApprovalKeys | null
 }
 
 /** Up to eight lines, then a scroll bar. */
@@ -255,6 +258,13 @@ export function MessageBox(props: MessageBoxProps) {
   }
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const boxEmpty = text === '' && quotes.length === 0 && !hasAttachments && !editing && menu.length === 0 && !dictating
+    const approval = props.approvalKeys && !usesTouch() ? approvalKeyChoice(event.nativeEvent, boxEmpty, props.approvalKeys.choices) : null
+    if (approval) {
+      event.preventDefault()
+      props.approvalKeys?.answer(approval)
+      return
+    }
     const decision = boxKeyDecision(
       event.nativeEvent,
       {

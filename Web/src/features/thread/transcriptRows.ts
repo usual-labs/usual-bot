@@ -30,7 +30,8 @@ function rangeOf(row: Row): [number, number] | null {
 /** A line about the Bot's tools, which Settings can hide: tool calls, a turn's progress, and reports of background commands and helpers. */
 export function isToolActivity(item: TranscriptItem): boolean {
   const content = item.content
-  if (content.kind === 'activity' || content.kind === 'progress') return true
+  // Answered approvals go with the tools: what the Bot did on the way (Simple hides them).
+  if (content.kind === 'activity' || content.kind === 'progress' || content.kind === 'approvals') return true
   if (content.kind === 'result') return parseProcessReport(content.detail) !== null || parseHelperReport(content.detail) !== null
   return false
 }
@@ -104,6 +105,8 @@ const noTranscripts: Record<string, string> = Object.freeze({}) as Record<string
 export interface WorkingWords {
   text: string
   spoken?: string
+  /** When the reply began (ms), for how long it has gone (`useReplyElapsed`); absent when unknown. */
+  since?: number | null
 }
 
 export const typingWords = 'Typing…'
@@ -113,7 +116,13 @@ export const typingWords = 'Typing…'
  * reasoning first, then the kind of tool running, then the face and verb Hermes picked for this
  * model call.
  */
-export function workingWords(state: Pick<ThreadState, 'draft' | 'live' | 'items'>): WorkingWords {
+export function workingWords(state: Pick<ThreadState, 'draft' | 'live' | 'items'> & { replyClock?: ThreadState['replyClock'] }): WorkingWords {
+  const words = workingActivity(state)
+  const since = state.replyClock?.began
+  return since === undefined ? words : { ...words, since }
+}
+
+function workingActivity(state: Pick<ThreadState, 'draft' | 'live' | 'items'>): WorkingWords {
   if (state.draft !== '') return { text: typingWords }
   const said = state.live.status ?? state.live.thought
   if (said) return { text: said }

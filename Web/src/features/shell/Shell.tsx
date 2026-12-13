@@ -27,6 +27,8 @@ import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
 import { RoomEditorHost } from '@/features/rooms/RoomEditing'
 // The Bot profile's Vault page registers itself when this loads.
 import '@/features/vault/VaultPage'
+// And the Allowed page.
+import '@/features/profile/AllowedPage'
 import { chatNumber } from '@/features/shell/keyboard'
 import { numberedChats, sidebarOrder, stepChat } from '@/features/sidebar/chatOrder'
 import { CommandPalette } from '@/features/sidebar/CommandPalette'

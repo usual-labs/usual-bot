@@ -22,6 +22,8 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
 import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
 import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
+import { TurnFailureCard } from '@/features/thread/cards/TurnFailureCard'
+import { ReplyTimeLine } from '@/features/thread/ChatCardLines'
 import { ConnectCard } from '@/features/thread/cards/ConnectCard'
 import { QuestionCard } from '@/features/thread/cards/QuestionCard'
 import { SecretCard, VaultCard } from '@/features/thread/cards/SecretCards'
@@ -130,7 +132,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
 
   const live = runsForABot ? null : (
     <>
-      {showsTools && <ProgressLines todos={thread.state.live.countedTodos} helpers={thread.state.live.helpers} />}
+      {showsTools && <ProgressLines todos={thread.state.live.countedTodos} helpers={thread.state.live.helpers} thread={thread} />}
       {/* With tools hidden, the activity line that would say what's happening isn't shown. */}
       {working && (!lastIsActivity || !showsTools) && <WorkingRow words={working} />}
     </>
@@ -149,13 +151,13 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         />
       ))}
       {thread.connection && <ConnectCard thread={thread} card={thread.connection} agentName={agentName} />}
-      {thread.approvals.map((approval) => (
+      {thread.approvals.map((approval, index) => (
         <ApprovalCard
           key={approval.id}
-          command={approval.command}
-          description={approval.description}
-          choices={approval.choices}
+          approval={approval}
           agentName={agentName}
+          // The oldest takes the message box's keys, while you aren't rewriting a message.
+          showsKeys={index === 0 && composer.editing === null}
           disabled={!thread.answersGo}
           onAnswer={(choice) => thread.answerApproval(approval, choice)}
         />
@@ -202,12 +204,21 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         const shown = shownItem(items, row.index)
         const joined = joins(items, row.index, dates, showsTools)
         const isLast = row.index === items.length - 1
+        const failure = thread.state.failure
+        // How long the reply took and in how many steps: what the Bot did on the way, so it goes with tool activity when Simple hides that.
+        const time = showsTools ? thread.state.replyTimes[item.id] : undefined
         return (
           <>
             {date && <DateLabel text={date} />}
-            <div className={cn('transition-opacity duration-150', editing !== null && item.id > editing && 'opacity-40')}>
-              <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} working={isLast ? working : null} />
-            </div>
+            {failure?.noticeId === item.id ? (
+              // The last turn's failure, with what to do about it, where its notice would be.
+              <TurnFailureCard thread={thread} failure={failure} contact={contact} />
+            ) : (
+              <div className={cn('transition-opacity duration-150', editing !== null && item.id > editing && 'opacity-40')}>
+                <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} working={isLast ? working : null} />
+                {time && <ReplyTimeLine time={time} />}
+              </div>
+            )}
           </>
         )
       }

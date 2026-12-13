@@ -110,6 +110,8 @@ export class ScriptedGateway {
   /** The background processes a chat reads (`process.list`); `null` refuses the call. Stays out of `sent`. */
   processes: unknown = null
   processReads = 0
+  /** The helpers a chat reads (`subagent.list`); `null` refuses the call, as a gateway without helper controls does. Stays out of `sent`. */
+  helpers: unknown[] | null = null
   readonly link = new GatewayLink('gw', () => ({ name: 'Test', address: 'https://hermes.example.com' }), {
     socketFactory: () => this.socket as unknown as WebSocket,
     url: 'ws://gateway.test/ws'
@@ -138,6 +140,9 @@ export class ScriptedGateway {
     if (method === 'process.list') {
       this.processReads += 1
       return this.processes === null ? this.fail(frame.id, -32601, `unknown method: ${method}`) : this.reply(frame.id, { processes: this.processes })
+    }
+    if (method === 'subagent.list') {
+      return this.helpers === null ? this.fail(frame.id, -32601, `unknown method: ${method}`) : this.reply(frame.id, { subagents: this.helpers })
     }
     this.sent.push(frame)
   }

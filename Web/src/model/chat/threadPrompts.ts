@@ -8,7 +8,6 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import {
   type ApprovalChoice,
   type ApprovalPrompt,
-  approvalNotice,
   type ClarifyPrompt,
   clarifySummary,
   encodeClarifyAnswer,
@@ -63,9 +62,26 @@ export class ThreadPrompts {
   answerApproval(this: ChatThread, approval: ApprovalPrompt, choice: ApprovalChoice) {
     if (!this.approvals.some((item) => item.id === approval.id) || !this.answersGo) return
     this.approvals = this.approvals.filter((item) => item.id !== approval.id)
-    this.state.addNotice(approvalNotice(choice, shortCommand(approval)))
+    const command = shortCommand(approval)
+    this.state.addAnswered({ command, choice, subject: approval.kind ?? 'command' })
+    if (choice === 'session' && !this.allowedInChat.includes(command)) {
+      this.allowedInChat = [...this.allowedInChat, command]
+      this.hidesAllowedLine = false
+    }
     this.respondTo(approval.id, { choice })
     this.announceRequests()
+    this.update()
+  }
+
+  /** Hides the “Allowed in this chat” line. What Hermes allowed stays allowed, and listed. */
+  hideAllowedInChat(this: ChatThread) {
+    this.hidesAllowedLine = true
+    this.update()
+  }
+
+  /** Brings the line back after ✕. */
+  showAllowedLine(this: ChatThread) {
+    this.hidesAllowedLine = false
     this.update()
   }
 

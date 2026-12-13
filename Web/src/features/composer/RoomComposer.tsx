@@ -4,6 +4,7 @@
  * and Stop asking everyone to stop. Rooms take text only: no files, queue or call.
  */
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { approvalPlaceholder } from '@/features/composer/approvalKeys'
 import { useComposerState } from '@/features/composer/composerState'
 import { ConnectionNotice } from '@/features/composer/ConnectionNotice'
 import { MessageBox } from '@/features/composer/MessageBox'
@@ -80,7 +81,8 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
     composer.reply(gateway.drafts, quote)
   })
 
-  const placeholder = (room.settings?.routing ?? 'everyone') === 'everyone' ? 'Ask everyone, or @ one Bot' : 'Ask the room, or @ one Bot'
+  const approval = room.approvals[0]
+  const placeholder = approval ? approvalPlaceholder : (room.settings?.routing ?? 'everyone') === 'everyone' ? 'Ask everyone, or @ one Bot' : 'Ask the room, or @ one Bot'
   const online = gateway.linkState.kind === 'online'
   const cantSend = room.canSend
     ? null
@@ -124,6 +126,8 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
         stop={() => room.stop()}
         focusRequests={composer.focusRequests}
         phone={shell.isPhone}
+        // A room's command is allowed once or not at all.
+        approvalKeys={approval ? { choices: ['once', 'deny'], answer: (choice) => room.answer(approval, choice) } : null}
       />
     </>
   )

@@ -5,6 +5,7 @@
  * Plain data only, so the offline copy can keep them as they are. Dates are ms since 1970.
  */
 import { field, int, num, rows, str } from '@/gateway/json'
+import type { AnsweredApproval } from '@/model/chat/answeredApproval'
 import type { BotAnswer, BotAsk } from '@/model/chat/botTalk'
 import { stripInjectedContext } from '@/model/chat/injectedContext'
 import type { Helper, Todo } from '@/model/chat/liveActivity'
@@ -35,6 +36,10 @@ export type Content =
   | { kind: 'botAnswer'; answers: BotAnswer[] }
   /** A finished turn's to-do list and the helpers it used, kept where they were shown while it ran. */
   | { kind: 'progress'; todos: Todo[]; helpers: Helper[] }
+  /** A card a plugin posted (`pluginCard.ts`): nobody's message, and no turn of the Bot's. `plugin` is its id, empty when Hermes didn't say. */
+  | { kind: 'pluginCard'; plugin: string; text: string }
+  /** Approvals you answered in a turn, folded into one line (`answeredApproval.ts`). */
+  | { kind: 'approvals'; answers: AnsweredApproval[] }
 
 export type ContentKind = Content['kind']
 
@@ -73,6 +78,8 @@ export function itemText(content: Content): string | undefined {
     case 'result':
       return content.detail
     case 'botMessage':
+      return content.text
+    case 'pluginCard':
       return content.text
     default:
       return undefined

@@ -1,17 +1,20 @@
 /**
  * Port of UsualUI/Thread/LiveCards.swift (`FoldedRow`, `ProgressLines`, `TodoLine`, `HelperLine`),
- * TranscriptView.swift's `ActivityLine`, `StepRow`, `NoticeLine` and `CommandOutput`, Bubbles.swift's
- * `WorkingRow` and ResultLine.swift's `ReportPeek`: the quiet lines between messages.
+ * (the helpers' line is HelperRows.tsx's), TranscriptView.swift's `ActivityLine`, `StepRow`, `NoticeLine` and `CommandOutput`, Bubbles.swift's
+ * `WorkingRow`, ReplyTimeLine.swift's `ReplyElapsed` and ResultLine.swift's `ReportPeek`: the quiet lines between messages.
  */
-import { ChevronRight, Circle, CircleCheck, CircleDashed, CircleX, GitBranch, ListChecks, LoaderCircle, type LucideIcon } from 'lucide-react'
-import { createContext, type ReactNode, useContext, useState } from 'react'
+import { ChevronRight, Circle, CircleCheck, CircleDashed, ListChecks, LoaderCircle, type LucideIcon } from 'lucide-react'
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import type { Contact } from '@/model/contact'
+import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Helper, Todo } from '@/model/chat/liveActivity'
+import { shownSeconds, spokenSeconds } from '@/model/chat/replyTime'
 import type { ToolStep } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
-import { current, doing, duration, activityLine, symbol as stepsSymbol, verb } from '@/features/thread/activitySummary'
+import { current, duration, activityLine, symbol as stepsSymbol, verb } from '@/features/thread/activitySummary'
 import type { WorkingWords } from '@/features/thread/transcriptRows'
+import { HelperLine } from '@/features/thread/HelperRows'
 import { MessageMarkdown } from '@/features/thread/MessageText'
 
 /** The Bot this conversation is with, for its working avatar; `null` in a room. */
@@ -129,17 +132,43 @@ export function ReportPeek({ text, style }: { text: string; style: 'code' | 'mar
   )
 }
 
-/** What a Bot is doing, in grey, beside its avatar with the working dot. */
+/** What a Bot is doing, in grey, beside its avatar with the working dot, and how long the reply has gone. */
 export function WorkingRow({ words }: { words: WorkingWords }) {
   const contact = useContext(ChatContactContext)
+  const elapsed = useReplyElapsed(words.since ?? null)
   return (
     <span role="status" className="flex min-h-7 min-w-0 items-center gap-2 pl-2">
       {contact && <AgentAvatar contact={{ ...contact, activity: 'working' }} size={24} />}
       <span aria-label={words.spoken ?? words.text} className="truncate text-[13px] text-secondary-ink">
         {words.text}
       </span>
+      {elapsed && (
+        <span aria-label={elapsed.spoken} className="shrink-0 text-[13px] text-secondary-ink tabular-nums">
+          {elapsed.text}
+        </span>
+      )}
     </span>
   )
+}
+
+/** Seconds between updates of the running reply's time. */
+const pace = 5000
+
+/**
+ * How long the running reply has gone, after the working words: "· 25s". It moves on every few
+ * seconds, not every second. The first few go unsaid: a time starting at 0 reads as a stalled clock.
+ */
+export function useReplyElapsed(since: number | null): { text: string; spoken: string } | null {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (since === null) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), pace)
+    return () => clearInterval(timer)
+  }, [since])
+  if (since === null) return null
+  const seconds = (now - since) / 1000
+  return seconds >= pace / 1000 ? { text: `· ${shownSeconds(seconds)}`, spoken: spokenSeconds(seconds) } : null
 }
 
 /** While it runs, only the newest steps, so the line grows by a few rows at most. */
@@ -181,12 +210,12 @@ function StepRow({ step }: { step: ToolStep }) {
   )
 }
 
-/** A to-do list and helpers: the running turn's, or those a finished turn kept in its place. */
-export function ProgressLines({ todos, helpers }: { todos: readonly Todo[]; helpers: readonly Helper[] }) {
+/** A to-do list and helpers: the running turn's, or those a finished turn kept in its place. `thread`: the chat whose live ones these are, for the helpers' controls. */
+export function ProgressLines({ todos, helpers, thread = null }: { todos: readonly Todo[]; helpers: readonly Helper[]; thread?: ChatThread | null }) {
   return (
     <div className="flex flex-col gap-3">
       {todos.length > 0 && <TodoLine todos={todos} />}
-      {helpers.length > 0 && <HelperLine helpers={helpers} />}
+      {helpers.length > 0 && <HelperLine helpers={helpers} thread={thread} />}
     </div>
   )
 }
@@ -206,32 +235,7 @@ function TodoLine({ todos }: { todos: readonly Todo[] }) {
   )
 }
 
-const helperState: Record<Helper['status'], string> = { running: 'Working', done: 'Finished', failed: 'Failed' }
-
-function HelperLine({ helpers }: { helpers: readonly Helper[] }) {
-  const running = helpers.filter((helper) => helper.status === 'running')
-  const failed = helpers.filter((helper) => helper.status === 'failed').length
-  let summary = running.length === 0 ? (helpers.length === 1 ? '1 helper finished' : `${helpers.length} helpers finished`) : running.length === 1 ? '1 helper working' : `${running.length} helpers working`
-  if (failed > 0) summary += ` · ${failed} failed`
-  const tool = running[running.length - 1]?.tool
-  if (tool) summary += ` · ${doing(tool)}`
-  return (
-    <FoldedRow icon={failed > 0 ? CircleX : GitBranch} danger={failed > 0} label={summary}>
-      {helpers.map((helper) => (
-        <LiveRow
-          key={helper.id}
-          icon={helper.status === 'running' ? CircleDashed : helper.status === 'done' ? CircleCheck : CircleX}
-          danger={helper.status === 'failed'}
-          text={helper.goal}
-          detail={helper.tool ? [doing(helper.tool), helper.detail].filter(Boolean).join(' · ') : undefined}
-          spoken={`${helperState[helper.status]}: ${helper.goal}`}
-        />
-      ))}
-    </FoldedRow>
-  )
-}
-
-function LiveRow({ icon: Icon, muted = false, danger = false, text, detail, spoken }: { icon: LucideIcon; muted?: boolean; danger?: boolean; text: string; detail?: string; spoken: string }) {
+export function LiveRow({ icon: Icon, muted = false, danger = false, text, detail, spoken }: { icon: LucideIcon; muted?: boolean; danger?: boolean; text: string; detail?: string; spoken: string }) {
   return (
     <div role="listitem" aria-label={spoken} className="flex items-baseline gap-2 text-[13px]">
       <Icon aria-hidden="true" className={cn('size-3.5 shrink-0 translate-y-0.5', danger ? 'text-danger' : muted ? 'text-secondary-ink' : 'text-ink')} />

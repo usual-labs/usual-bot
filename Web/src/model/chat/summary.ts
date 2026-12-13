@@ -7,6 +7,7 @@ import { exchangeSummary, lastExchange } from '@/model/chat/botTalk'
 import type { SidebarSummary } from '@/model/chat/sidebarSummary'
 import type { ThreadState } from '@/model/chat/threadState'
 import { parseWidgetDirective, widgetSentWords } from '@/model/chat/widgetDirective'
+import { computerAskIn } from '@/model/screen/computerAsk'
 
 /** A message as one line for a preview: its words, or what it sent when it has none. */
 export function readable(text: string): string {
@@ -24,7 +25,8 @@ export function summarizeState(state: ThreadState, forABot: boolean): SidebarSum
     isExchange: false,
     isRunning: state.isRunning,
     helperRunning: state.live.helpers.some((helper) => helper.status === 'running'),
-    hiddenPreviews: state.hiddenPreviews
+    hiddenPreviews: state.hiddenPreviews,
+    computerAsk: computerAskIn(items, state.isRunning)
   }
   const exchange = forABot ? lastExchange(items) : null
   if (exchange) {

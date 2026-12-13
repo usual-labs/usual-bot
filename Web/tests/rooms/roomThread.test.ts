@@ -150,7 +150,8 @@ describe('a room on the gateway', () => {
     room.answer(room.approvals[0], 'once')
     const params = await gateway.answer(2, 'groups.approve', { approved: true })
     expect(params).toEqual({ room_id: 'r1', member_id: 'm-writer', task_id: 'k1', execution_generation: 2, choice: 'once', request_id: 'req-1' })
-    expect(lastNotice(room)).toBe('You allowed “git push” once')
+    const last = room.state.items[room.state.items.length - 1].content
+    expect(last.kind === 'approvals' ? last.answers : null).toEqual([{ command: 'git push', choice: 'once', asker: expect.any(String), subject: 'command' }])
   })
 
   it('offers a stopped turn again, and needs you', async () => {

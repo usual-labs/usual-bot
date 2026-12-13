@@ -10,6 +10,7 @@ import { parseBotAnswers } from '@/model/chat/botTalk'
 import { parseProcessReport } from '@/model/chat/resultReports'
 import { isSilenceMarker } from '@/model/chat/silence'
 import type { Content, HistoryMessage } from '@/model/chat/transcriptItem'
+import { pluginCardKind, pluginCardPreview, pluginInLine, storedPluginCard } from '@/model/chat/pluginCard'
 
 export const processPrefix = '[IMPORTANT: Background process '
 export const delegationPrefix = '[ASYNC DELEGATION'
@@ -53,6 +54,8 @@ export function gatewayTurnPreview(text: string): string | null {
   if (bot) return `Message from ${bot.name}`
   if (text.startsWith(goalPrefix)) return goalStep
   if (text.startsWith(steerPrefix)) return steerPreview
+  const plugin = pluginInLine(text)
+  if (plugin !== null) return pluginCardPreview(plugin)
   return null
 }
 
@@ -93,6 +96,7 @@ export function isGoalAdmission(inputId: string | null | undefined): boolean {
  */
 export function gatewayTurnContent(text: string, kind: string | null | undefined, title: string | null | undefined): Content | null {
   if (kind === hiddenKind) return null
+  if (kind === pluginCardKind) return storedPluginCard(text, title)
   const body = withoutFooter(text)
   if (kind === 'process_complete' || body.startsWith(processPrefix)) {
     // The report keeps its first line: how the process ended and its exit code (`ProcessReport`).

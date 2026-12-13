@@ -36,6 +36,8 @@ export interface ThreadContext {
   isUnencrypted?(): boolean
   /** The gateway's HTTP API, for a background task's stored answer. Absent: the relay for `gatewayId`. */
   http?(): GatewayHTTP | null
+  /** The gateway's address, for a page of Hermes's own Webapp (`threadFailures.ts`). */
+  gatewayAddress?(): string
 }
 
 export type ThreadPhase = 'loading' | 'ready' | 'failed'
