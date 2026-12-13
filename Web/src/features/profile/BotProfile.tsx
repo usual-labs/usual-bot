@@ -91,7 +91,7 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
     ) : page === 'apps' ? (
       <AppsPage list={apps} connectors={connectors} agentName={contact.name} online={online} />
     ) : page === 'machine' ? (
-      <MachinePage gateway={gateway} contact={contact} />
+      <MachinePage gateway={gateway} contact={contact} skills={skills} />
     ) : extension ? (
       extension.render(pageProps)
     ) : null
@@ -257,7 +257,8 @@ function StatusLine({ gateway, contact }: { gateway: GatewayModel; contact: Cont
             : 'Online'
   return (
     <p className="flex items-center gap-1.5 text-[13px] text-secondary-ink">
-      <span className={cn('size-[7px] rounded-full', kind === 'online' ? 'bg-online' : 'bg-secondary-ink')} aria-hidden="true" />
+      {/* The sidebar badge's colour for a Bot that needs you; otherwise the connection's. */}
+      <span className={cn('size-[7px] rounded-full', kind !== 'online' ? 'bg-secondary-ink' : contact.activity === 'needsYou' ? 'bg-needs-you-ink' : 'bg-online')} aria-hidden="true" />
       {status}
     </p>
   )

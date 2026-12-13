@@ -22,6 +22,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { registerProfilePage, type ProfilePageProps } from '@/features/profile/extensions'
+import { countWords } from '@/features/profile/ProfileRows'
 import { ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileSection, RowSwitch } from '@/features/profile/ProfileParts'
 import { VaultAddSheet, VaultUnlockSheet } from '@/features/vault/VaultAddSheet'
 import { useModel } from '@/model/observable'
@@ -229,7 +230,7 @@ function SourceRow({ source, list, unlock, disabled }: { source: VaultSource; li
 /** The Vault row's count: nothing until the list has loaded, so a count is never a guess. */
 function useVaultCount({ gateway, contact }: ProfilePageProps): string | null {
   const list = useModel(gatewayVaults(gateway).vault(contact))
-  return list.phase === 'ready' ? list.items.length.toLocaleString() : null
+  return list.phase === 'ready' ? countWords(list.items.length) : null
 }
 
 registerProfilePage({
