@@ -14,6 +14,18 @@ export function parseReasoning(value: unknown): ReasoningLevel | undefined {
   return typeof value === 'string' && (reasoningLevels as readonly string[]).includes(value) ? (value as ReasoningLevel) : undefined
 }
 
+/**
+ * What Hermes sends for `level` on a model that takes only `allowed`, so the page shows and sends the
+ * same: the level itself when allowed, else the nearest weaker one, else the weakest. Off never
+ * stands in for a level (`agent/reasoning_effort.py`, `clamp_effort`).
+ */
+export function nearestLevel(level: ReasoningLevel, allowed: readonly ReasoningLevel[]): ReasoningLevel {
+  if (allowed.length === 0 || allowed.includes(level)) return level
+  const rank = (item: ReasoningLevel) => reasoningLevels.indexOf(item)
+  const levels = allowed.filter((item) => item !== 'none').sort((lhs, rhs) => rank(lhs) - rank(rhs))
+  return levels.filter((item) => rank(item) < rank(level)).pop() ?? levels[0] ?? level
+}
+
 /** The model a chat runs on and how hard it thinks, as the gateway reports it (`session.info`). */
 export interface ChatModel {
   name: string
@@ -32,14 +44,47 @@ export function parseChatModel(info: unknown): ChatModel | null {
 /** A provider in the gateway's catalog, with the models whose entry says they can't take a reasoning level. */
 export interface ChatModelProvider extends ModelProvider {
   withoutReasoning: string[]
+  /** The levels a model declares it takes (Hermes 1.0's `reasoning_efforts`); absent means all. */
+  declaredLevels?: Record<string, ReasoningLevel[]>
+  /** Models that always think, so Off isn't offered (`can_disable_reasoning: false`). */
+  withoutOff?: string[]
 }
 
 export function parseChatModelProvider(row: unknown): ChatModelProvider | null {
   const provider = parseModelProvider(row)
   if (!provider) return null
   const capabilities = field(row, 'capabilities')
-  const without = isObject(capabilities) ? Object.entries(capabilities).flatMap(([model, entry]) => (field(entry, 'reasoning') === false ? [model] : [])) : []
-  return { ...provider, withoutReasoning: without }
+  const without: string[] = []
+  const declared: Record<string, ReasoningLevel[]> = {}
+  const withoutOff: string[] = []
+  if (isObject(capabilities)) {
+    for (const [model, entry] of Object.entries(capabilities)) {
+      if (field(entry, 'reasoning') === false) without.push(model)
+      if (field(entry, 'can_disable_reasoning') === false) withoutOff.push(model)
+      // Off is governed by `can_disable_reasoning`; a list naming no known level means all.
+      const listed = field(entry, 'reasoning_efforts')
+      const levels = Array.isArray(listed) ? listed.flatMap((value) => parseReasoning(typeof value === 'string' ? value.toLowerCase() : value) ?? []).filter((level) => level !== 'none') : []
+      if (levels.length > 0) declared[model] = levels
+    }
+  }
+  return { ...provider, withoutReasoning: without, declaredLevels: declared, withoutOff }
+}
+
+/** The thinking levels `model` takes, lowest first: every level unless its catalog entry narrows them, as Hermes's own menu and `/reasoning` do. */
+export function levelsFor(provider: ChatModelProvider, model: string): ReasoningLevel[] {
+  const declared = provider.declaredLevels?.[model]
+  return reasoningLevels.filter((level) => (level === 'none' ? !(provider.withoutOff ?? []).includes(model) : (declared?.includes(level) ?? true)))
+}
+
+/** The thinking levels the chat's model takes, from the catalog; every level until it has loaded. */
+export function modelLevels(providers: readonly ChatModelProvider[], model: ChatModel): ReasoningLevel[] {
+  const provider = providers.find((item) => item.slug === model.provider)
+  return provider ? levelsFor(provider, model.name) : [...reasoningLevels]
+}
+
+/** The chat's thinking level as the model takes it: a saved level it doesn't take reads as the one Hermes sends instead. */
+export function shownReasoning(providers: readonly ChatModelProvider[], model: ChatModel): ReasoningLevel | undefined {
+  return model.reasoning === undefined ? undefined : nearestLevel(model.reasoning, modelLevels(providers, model))
 }
 
 /** Whether `model` takes a reasoning level. Hermes assumes so when its catalog is silent. */

@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { ProfileForm, ProfileRow, ProfileSection } from '@/features/profile/ProfileParts'
+import { modelName } from '@/model/chat/modelName'
 
 export function MachinePage({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const details = contact.details
@@ -22,7 +23,7 @@ export function MachinePage({ gateway, contact }: { gateway: GatewayModel; conta
     <ProfileForm>
       <ProfileSection title="Bot">
         <Row label="Profile" value={details?.profile} />
-        <Row label="Model" value={details?.model} />
+        <Row label="Model" value={details?.model === undefined ? undefined : modelName(details.model)} />
         <Row label="Provider" value={details?.provider} />
         <Row label="Skills" value={details?.skillCount === undefined ? undefined : String(details.skillCount)} />
       </ProfileSection>

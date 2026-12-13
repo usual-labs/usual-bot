@@ -22,6 +22,7 @@ import { roomEditingUnavailable, saveRoomSettings } from '@/model/rooms/roomEdit
 import type { RoomThread } from '@/model/rooms/RoomThread'
 import { type LeadChoice, routingExplanation, whoAnswers } from '@/model/rooms/whoAnswers'
 import { cn } from '@/lib/utils'
+import { modelName } from '@/model/chat/modelName'
 
 export function RoomInfoPanel({ gatewayId, roomId }: { gatewayId: string; roomId: string }) {
   const gateway = useGateway(gatewayId)
@@ -149,7 +150,6 @@ function Action({ title, onClick, disabled, destructive = false }: { title: stri
 function modelOf(member: Contact): string {
   const model = member.details?.model
   if (!model) return 'Model not reported'
-  // As ModelControls.short: the last part of `provider/model`.
-  const short = model.split('/').filter(Boolean).pop() ?? model
-  return [short, member.details?.provider].filter(Boolean).join(' · ')
+  // As ModelControls.short: the model as people say it.
+  return [modelName(model), member.details?.provider].filter(Boolean).join(' · ')
 }

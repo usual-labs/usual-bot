@@ -9,7 +9,7 @@ import { at, field, int, nonBlank, str, uuid } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
 import { parseBotDeliveries, waitingAsks } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import { type ModelSwitch, parseChatModelProvider, parseChatUsage, parseReasoning, type ReasoningLevel, reportedPromptCache, tokens } from '@/model/chat/chatModel'
+import { modelLevels, type ModelSwitch, nearestLevel, parseChatModelProvider, parseChatUsage, parseReasoning, type ReasoningLevel, reportedPromptCache, shownReasoning, tokens } from '@/model/chat/chatModel'
 import { goalCommands, controlsGoal, goalWhileReplying, sameGoal } from '@/model/chat/goal'
 import { hiddenKind } from '@/model/chat/gatewayTurn'
 import { queuedMessage, widgetPrefix, wordsAfter } from '@/model/chat/queuedMessage'
@@ -181,10 +181,19 @@ export class ThreadCommands {
   }
 
   /** Sets how hard this chat's Bot thinks. Shows at once; a refusal puts the old level back. */
-  setReasoning(this: ChatThread, level: ReasoningLevel) {
+  setReasoning(this: ChatThread, asked: ReasoningLevel) {
+    // A level the model doesn't take goes as the one Hermes would send.
+    const level = this.model ? nearestLevel(asked, modelLevels(this.modelProviders, this.model)) : asked
     const sessionId = this.sessionId
     const link = this.context.link()
-    if (sessionId === null || !link) return
+    if (sessionId === null || !link) {
+      // The demo has no gateway: the pick just shows.
+      if (this.isDemo && this.model) {
+        this.model = { ...this.model, reasoning: level }
+        this.update()
+      }
+      return
+    }
     const before = this.model
     if (this.model) this.model = { ...this.model, reasoning: level }
     this.update()
@@ -206,8 +215,11 @@ export class ThreadCommands {
     this.state.showCommand(text)
     const words = (wordsAfter(['/reasoning'], text) ?? '').split(' ').filter(Boolean)
     const global = words.some((word) => ['--global', '-g', 'global'].includes(word.toLowerCase()))
-    const value = words.filter((word) => !['--global', '-g', 'global', '--session', '-s', 'session'].includes(word.toLowerCase())).join(' ')
-    if (value === '') return this.notice(`Thinking in this chat: ${this.model?.reasoning ?? 'the model’s default'}`)
+    const typed = words.filter((word) => !['--global', '-g', 'global', '--session', '-s', 'session'].includes(word.toLowerCase())).join(' ')
+    if (typed === '') return this.notice(`Thinking in this chat: ${(this.model ? shownReasoning(this.modelProviders, this.model) : undefined) ?? 'the model’s default'}`)
+    // A level the model doesn't take goes as the one Hermes would send; other words go as typed.
+    const asked = parseReasoning(typed.toLowerCase())
+    const value = asked && this.model ? nearestLevel(asked, modelLevels(this.modelProviders, this.model)) : typed
     this.update()
     const params: Record<string, unknown> = { session_id: sessionId, key: 'reasoning', value }
     if (global) {
@@ -248,7 +260,7 @@ export class ThreadCommands {
 
   /** Makes this chat's thinking level the Bot's default (`agent.reasoning_effort` in its config). */
   async makeReasoningDefault(this: ChatThread) {
-    const level = this.model?.reasoning
+    const level = this.model ? shownReasoning(this.modelProviders, this.model) : undefined
     const sessionId = this.sessionId
     const link = this.context.link()
     if (!level || sessionId === null || !link) return
