@@ -154,7 +154,7 @@ export class CloudMachines extends Observable {
       if (this.app.isDemo) throw new Error('The demo doesn’t connect to Hermes.')
       if (!running.address) throw new Error(`${machine.name} is still starting. Try again in a minute.`)
       this.setAdding({ id: machine.id, step: 'connecting' })
-      await api.addCloudMachine(home, { machine: running.id, account: running.account, name: running.name, address: running.address })
+      await api.addCloudMachine(home, { machine: running.id, account: running.account, name: running.name })
       this.setAdding(null)
       // Reading the server's gateways puts the one signed in just now in use.
       await this.app.reload()

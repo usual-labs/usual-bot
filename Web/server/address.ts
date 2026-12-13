@@ -45,3 +45,19 @@ export function isPrivateHost(hostname: string): boolean {
   // A bare machine name (MagicDNS or a home router's) has no dot.
   return !host.includes('.')
 }
+
+/**
+ * Whether the deployer's `USUALBOT_ALLOWED_GATEWAYS` lets this server connect to `address` (already
+ * normalized). An empty list allows any. An entry is an address as the page takes one, or a host.
+ */
+export function isAllowedGateway(allowed: readonly string[], address: string): boolean {
+  return !allowed.length || allowed.some((entry) => sameGateway(entry, address))
+}
+
+function sameGateway(allowed: string, address: string) {
+  try {
+    return normalizeAddress(allowed) === address
+  } catch {
+    return allowed.toLowerCase() === new URL(address).host.toLowerCase()
+  }
+}

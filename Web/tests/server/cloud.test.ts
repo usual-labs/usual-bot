@@ -49,7 +49,13 @@ function gateway(answer: (url: URL, init?: RequestInit) => Response) {
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-const machine = { machine: 'studio', account: 'acct', name: 'Studio', address: 'https://studio.hermes.example.com' }
+const machine = { machine: 'studio', account: 'acct', name: 'Studio' }
+/** The home's `/api/cloud/machines`, listing Studio under the account `acct`. */
+const listing = (dashboardUrl = 'https://studio.hermes.example.com') =>
+  json({ accounts: [{ account: { id: 'acct' }, machines: [{ id: 'studio', name: 'Studio', status: 'RUNNING', dashboardUrl }] }] })
+/** The home answering its list and passes. */
+const home = (pass: () => Response, list = () => listing()) =>
+  gateway((url) => (url.pathname === '/api/cloud/machines' ? list() : url.pathname === '/api/cloud/agents/studio/token' ? pass() : json({}, 404)))
 
 describe('a new gateway’s name', () => {
   it('is Hermes, then Hermes 2, then the next free number', () => {
@@ -62,27 +68,49 @@ describe('a new gateway’s name', () => {
 
 describe('adding a Hermes Cloud machine', () => {
   it('asks the home for a pass and keeps it, with the machine’s link to the home', async () => {
-    gateway((url) => (url.pathname === '/api/cloud/agents/studio/token' ? json({ accessToken: 'pass-1', expiresIn: 300 }) : json({}, 404)))
+    home(() => json({ accessToken: 'pass-1', expiresIn: 300 }))
     const added = await addCloudMachine(store, session('home'), machine)
-    expect(requests[0].url.searchParams.get('account')).toBe('acct')
-    expect(requests[0].init?.headers).toBeInstanceOf(Headers)
-    expect((requests[0].init?.headers as Headers).get('authorization')).toBe('Bearer home-access')
+    const pass = requests.find((request) => request.url.pathname === '/api/cloud/agents/studio/token')!
+    expect(pass.url.searchParams.get('account')).toBe('acct')
+    expect(pass.init?.headers).toBeInstanceOf(Headers)
+    expect((pass.init?.headers as Headers).get('authorization')).toBe('Bearer home-access')
     expect(added).toMatchObject({ name: 'Studio', address: 'https://studio.hermes.example.com', cloud: { home: 'home', machine: 'studio', account: 'acct' } })
     expect(added.tokens).toMatchObject({ accessToken: 'pass-1', provider: passProvider, refreshToken: '' })
+  })
+
+  it('takes the machine’s address from the home’s list, never from the page', async () => {
+    home(() => json({ accessToken: 'pass-1', expiresIn: 300 }))
+    const added = await addCloudMachine(store, session('home'), { ...machine, address: 'https://elsewhere.example.com' } as typeof machine)
+    expect(added.address).toBe('https://studio.hermes.example.com')
+  })
+
+  it('asks for no pass for a machine the home doesn’t list, or lists without a Webapp', async () => {
+    home(() => json({ accessToken: 'pass-1', expiresIn: 300 }))
+    await expect(addCloudMachine(store, session('home'), { ...machine, machine: 'night-shift' })).rejects.toMatchObject({ code: 'unknown_machine' })
+    home(() => json({ accessToken: 'pass-1', expiresIn: 300 }), () => listing(''))
+    await expect(addCloudMachine(store, session('home'), machine)).rejects.toMatchObject({ code: 'unknown_machine' })
+    expect(requests.some((request) => request.url.pathname.endsWith('/token'))).toBe(false)
+  })
+
+  it('keeps to the deployer’s USUALBOT_ALLOWED_GATEWAYS, before asking for a pass', async () => {
+    home(() => json({ accessToken: 'pass-1', expiresIn: 300 }))
+    await expect(addCloudMachine(store, session('home'), machine, ['100.101.102.103:9119'])).rejects.toMatchObject({ code: 'not_allowed' })
+    expect(requests.some((request) => request.url.pathname.endsWith('/token'))).toBe(false)
+    expect(await addCloudMachine(store, session('home'), machine, ['studio.hermes.example.com'])).toMatchObject({ address: 'https://studio.hermes.example.com' })
   })
 
   it('counts against the two-gateway limit', async () => {
     await store.update((state) => {
       state.gateways.push({ id: 'other', name: 'Hermes 2', address: 'http://100.101.102.104:9119' })
     })
-    gateway(() => json({ accessToken: 'pass-1', expiresIn: 300 }))
+    home(() => json({ accessToken: 'pass-1', expiresIn: 300 }))
     await expect(addCloudMachine(store, session('home'), machine)).rejects.toMatchObject({ code: 'too_many' })
   })
 })
 
 describe('renewing a machine’s pass', () => {
   async function addExpired() {
-    gateway(() => json({ accessToken: 'pass-1', expiresIn: 1 }))
+    home(() => json({ accessToken: 'pass-1', expiresIn: 1 }))
     const added = await addCloudMachine(store, session('home'), machine)
     requests = []
     return added.id

@@ -48,13 +48,11 @@ export interface SignInProvider {
   label?: string
 }
 
-/** A Hermes Cloud machine to add, as the home gateway's `/api/cloud/machines` lists it. */
+/** A Hermes Cloud machine to add, as the home gateway's `/api/cloud/machines` lists it. Our server reads its address from that list itself. */
 export interface AddCloudMachineRequest {
   machine: string
   account: string
   name: string
-  /** Its Webapp (`dashboardUrl`). */
-  address: string
 }
 
 export interface AddGatewayRequest {

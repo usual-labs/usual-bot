@@ -11,7 +11,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { MAX_GATEWAYS } from '../shared/api.js'
-import { normalizeAddress } from './address.js'
+import { isAllowedGateway, normalizeAddress } from './address.js'
 import { GatewayError, type GatewaySession, signInRequired } from './gateway.js'
 import type { SavedGateway, StateStore, Tokens } from './state.js'
 
@@ -73,20 +73,36 @@ export interface AddCloudMachine {
   machine: string
   account: string
   name: string
-  /** The machine's Webapp, `dashboardUrl` in the home's list. */
-  address: string
+}
+
+/**
+ * The machine's Webapp, `dashboardUrl` in the home's own list. Read here rather than taken from the
+ * page, so the pass only ever goes where the home says the machine is.
+ */
+async function machineAddress(home: GatewaySession, request: AddCloudMachine): Promise<string> {
+  const response = await home.fetch('/api/cloud/machines')
+  const body = (response.ok ? await response.json().catch(() => null) : null) as { accounts?: unknown } | null
+  const accounts = Array.isArray(body?.accounts) ? (body.accounts as Array<{ account?: { id?: unknown }; machines?: unknown }>) : []
+  const machines = accounts.find((entry) => entry?.account?.id === request.account)?.machines
+  const row = Array.isArray(machines) ? (machines as Array<{ id?: unknown; dashboardUrl?: unknown }>).find((item) => item?.id === request.machine) : undefined
+  const listed = typeof row?.dashboardUrl === 'string' && /^https?:\/\//i.test(row.dashboardUrl) ? row.dashboardUrl : null
+  if (!listed) throw new GatewayError(404, 'unknown_machine', `${request.name.trim() || 'That machine'} isn’t ready in this Hermes’s list. Reload the list and try again.`)
+  try {
+    return normalizeAddress(listed)
+  } catch (error) {
+    throw new GatewayError(400, 'bad_address', (error as Error).message)
+  }
 }
 
 /**
  * Adds a running machine as a gateway, signed in with a pass from `home`. A machine already on
  * this server is answered as it is. Starting one that's asleep is the page's, after it asked.
+ * `allowed` is the deployer's `USUALBOT_ALLOWED_GATEWAYS`, which a machine keeps to like any gateway.
  */
-export async function addCloudMachine(store: StateStore, home: GatewaySession, request: AddCloudMachine): Promise<SavedGateway> {
-  let address: string
-  try {
-    address = normalizeAddress(request.address)
-  } catch (error) {
-    throw new GatewayError(400, 'bad_address', (error as Error).message)
+export async function addCloudMachine(store: StateStore, home: GatewaySession, request: AddCloudMachine, allowed: readonly string[] = []): Promise<SavedGateway> {
+  const address = await machineAddress(home, request)
+  if (!isAllowedGateway(allowed, address)) {
+    throw new GatewayError(403, 'not_allowed', 'This server only connects to the gateways its deployer allowed (USUALBOT_ALLOWED_GATEWAYS).')
   }
   const existing = (await store.read()).gateways.find((gateway) => gateway.address === address)
   if (existing?.tokens) return existing

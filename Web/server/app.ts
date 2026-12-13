@@ -12,7 +12,7 @@ import {
   type SharedSettings
 } from '../shared/api.js'
 import { widgetFrameHTML, widgetFramePath, widgetFramePolicy } from '../shared/widgetFrame.js'
-import { normalizeAddress } from './address.js'
+import { isAllowedGateway, normalizeAddress } from './address.js'
 import { type AddCloudMachine, addCloudMachine, newGatewayName } from './cloud.js'
 import { config } from './config.js'
 import { GatewayError, GatewaySession } from './gateway.js'
@@ -112,7 +112,7 @@ export function createApp(store: StateStore) {
     } catch (error) {
       return c.json({ error: 'bad_address', message: (error as Error).message }, 400)
     }
-    if (config.allowedGateways.length && !config.allowedGateways.some((allowed) => sameGateway(allowed, address))) {
+    if (!isAllowedGateway(config.allowedGateways, address)) {
       return c.json({ error: 'not_allowed', message: 'This server only connects to the gateways its deployer allowed (USUALBOT_ALLOWED_GATEWAYS).' }, 403)
     }
     const result = await store.update((state) => {
@@ -150,12 +150,12 @@ export function createApp(store: StateStore) {
   // A Hermes Cloud machine the gateway `:id` lists, added signed in with a pass from it (server/cloud.ts).
   app.post('/api/gateways/:id/cloud-machines', async (c) => {
     const body = await c.req.json<Partial<AddCloudMachine>>().catch(() => null)
-    if (!body || typeof body.machine !== 'string' || typeof body.account !== 'string' || typeof body.address !== 'string') {
+    if (!body || typeof body.machine !== 'string' || typeof body.account !== 'string') {
       return c.json({ error: 'bad_machine', message: 'That machine can’t be added. Reload the list and try again.' }, 400)
     }
     const home = session(c.req.param('id'))
     await home.saved()
-    const added = await addCloudMachine(store, home, { machine: body.machine, account: body.account, address: body.address, name: typeof body.name === 'string' ? body.name : '' })
+    const added = await addCloudMachine(store, home, { machine: body.machine, account: body.account, name: typeof body.name === 'string' ? body.name : '' }, config.allowedGateways)
     return c.json(summary(added))
   })
 
@@ -240,10 +240,3 @@ async function proxy(c: Context, gateway: GatewaySession) {
   return new Response(response.body, { status: response.status, headers: out })
 }
 
-function sameGateway(allowed: string, address: string) {
-  try {
-    return normalizeAddress(allowed) === address
-  } catch {
-    return allowed.toLowerCase() === new URL(address).host.toLowerCase()
-  }
-}
