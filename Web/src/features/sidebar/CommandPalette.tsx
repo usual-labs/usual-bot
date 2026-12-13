@@ -3,11 +3,13 @@
  * the keyboard (⌘K, or the sidebar's Search). Chats by their newest message, then the few actions,
  * then the messages that match (`SearchResults`), so a long list of messages doesn't push the
  * actions out of sight. The web's own actions: Keyboard Shortcuts, the other gateway, Add Gateway,
- * the sidebar, and a voice call with the open chat's Bot.
+ * the sidebar, a voice call with the open chat's Bot, and Routines (the Mac's ⇧⌘R, which a browser
+ * keeps for reloading).
  */
 import { Command as CommandPrimitive } from 'cmdk'
 import {
   AudioLines,
+  Clock,
   Contrast,
   Keyboard,
   Moon,
@@ -101,6 +103,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
     { id: 'new-bot', title: 'New Bot', icon: UserPlus, keys: keys('newBot'), run: shell.newBot },
     ...(bots >= 2 ? [{ id: 'new-room', title: 'New Room', icon: Plus, keys: keys('newRoom'), run: shell.newRoom }] : []),
     { id: 'settings', title: 'Settings', icon: Settings, keys: keys('settings'), run: () => navigation.openSettings() },
+    { id: 'routines', title: 'Routines', icon: Clock, run: () => navigation.openRoutines() },
     { id: 'shortcuts', title: 'Keyboard Shortcuts', icon: Keyboard, keys: keys('keyboardShortcuts'), run: () => shell.setShortcutsSheet(true) },
     theme('system', 'Theme: System', Contrast),
     theme('light', 'Theme: Light', Sun),
