@@ -33,7 +33,7 @@ import { type MessageActions, MessageActionsContext } from '@/features/thread/me
 import { BotDirectoryContext, type BotDirectory } from '@/features/thread/ReportLines'
 import { DateLabel, Transcript } from '@/features/thread/Transcript'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
-import { cardsIndex, isToolActivity, joins, type Row, shownItem, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isToolActivity, joins, type Row, shownItem, sourcesOf, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
 
 /** Who a message is from and its words, for Reply's quote; `null` for lines that aren't messages. */
 function quoted(item: TranscriptItem, agentName: string): { author: string; text: string } | null {
@@ -206,7 +206,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
           <>
             {date && <DateLabel text={date} />}
             <div className={cn('transition-opacity duration-150', editing !== null && item.id > editing && 'opacity-40')}>
-              <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} working={isLast ? working : null} />
+              <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} sources={sourcesOf(items, row.index)} working={isLast ? working : null} />
             </div>
           </>
         )

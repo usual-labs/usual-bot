@@ -11,6 +11,7 @@
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { atlasChat, dated, diskTurn, forgeChat, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
+import { addDemoSources, richRepliesTurn, tappableTextTurn } from '@/demo/richReplies'
 import { demoDocuments, demoMedia } from '@/demo/media'
 import { demoProviders } from '@/demo/profileUsage'
 import { type DemoContext, registerDemo } from '@/demo/registry'
@@ -100,7 +101,13 @@ function showWork(model: GatewayModel, context: DemoContext) {
   const thread = (id: string) => model.thread(id)
 
   // Atlas's question was yesterday and its answer today, so both date labels show.
-  showChat(thread('atlas'), [...dated(atlasChat.slice(0, 5), ago(1440 + 20), ago(1440 + 14)), ...dated(atlasChat.slice(5), ago(16), ago(14))])
+  // Before it, a reply with a diagram, maths, JSON and links, and the pages its searches found (richReplies.ts).
+  showChat(
+    thread('atlas'),
+    [...dated(richRepliesTurn, ago(1440 + 60), ago(1440 + 52)), ...dated(atlasChat.slice(0, 5), ago(1440 + 20), ago(1440 + 14)), ...dated(atlasChat.slice(5), ago(16), ago(14))],
+    // History keeps what a search was for, not what it found.
+    addDemoSources
+  )
   thread('atlas').sideQuestions = [
     {
       id: 'demo-btw',
@@ -122,7 +129,12 @@ function showWork(model: GatewayModel, context: DemoContext) {
   ]
 
   const ops = thread('ops')
-  const opsHistory = [...dated(opsChat, ago(6 * 60 + 4), ago(6 * 60)), ...dated(diskTurn, ago(3 * 60 + 2), ago(3 * 60)), ...dated(voiceMemoTurn, ago(5), ago(4))]
+  const opsHistory = [
+    ...dated(opsChat, ago(6 * 60 + 4), ago(6 * 60)),
+    ...dated(tappableTextTurn, ago(4 * 60 + 2), ago(4 * 60)),
+    ...dated(diskTurn, ago(3 * 60 + 2), ago(3 * 60)),
+    ...dated(voiceMemoTurn, ago(5), ago(4))
+  ]
   const opsNow = (state: ThreadState) => {
     state.addBackgroundResult('Check last night’s backups on all three servers', 'All three backups finished between 02:10 and 02:40 and **restore-tested** clean.')
     state.sendLocally(opsTask)

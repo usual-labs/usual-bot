@@ -13,6 +13,7 @@ import { gatewayTurnContent, hiddenKind } from '@/model/chat/gatewayTurn'
 import { isFallback, LiveActivity } from '@/model/chat/liveActivity'
 import { isSilenceMarker, shownWhileStreaming, withoutClosingMarker } from '@/model/chat/silence'
 import { readSpeech } from '@/model/chat/spokenAudio'
+import { readSources } from '@/model/chat/webSources'
 import { finishedSteps, progressText, startedStep, stepFailed, withStep } from '@/model/chat/toolSteps'
 import {
   type Content,
@@ -105,6 +106,7 @@ export class ThreadState {
           const step: ToolStep = { id: message.toolCallId ?? `history-${state.nextId}`, name: message.name ?? 'tool', context: message.context ?? '', state: 'done' }
           readSpeech(step, message.args)
           readCommand(step, message.args)
+          readSources(step, message.args)
           // History keeps no tool's result, so a message's receipt isn't known.
           state.addStep(step, message.args, 'done', historyDate(message))
           break
@@ -474,6 +476,8 @@ export class ThreadState {
       if (seconds !== undefined) step.duration = seconds
       if (!failed) readSpeech(step, field(payload, 'args'), result)
       readCommand(step, field(payload, 'args'), result ?? null)
+      if (failed) delete step.sources
+      else readSources(step, field(payload, 'args'), result)
     })
     if (timedOut) this.addQuestionTimedOut()
   }

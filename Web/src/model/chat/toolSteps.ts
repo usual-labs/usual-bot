@@ -5,6 +5,7 @@
 import { bool, field, int, nonBlank, num, str } from '@/gateway/json'
 import { readCommand } from '@/model/chat/botCommand'
 import { readSpeech } from '@/model/chat/spokenAudio'
+import { readSources } from '@/model/chat/webSources'
 import type { StepState, ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
 
 /**
@@ -57,6 +58,7 @@ export function startedStep(payload: unknown, fallbackId: string): ToolStep {
   }
   readSpeech(step, field(payload, 'args'))
   readCommand(step, field(payload, 'args'))
+  readSources(step, field(payload, 'args'))
   return step
 }
 

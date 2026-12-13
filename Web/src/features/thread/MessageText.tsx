@@ -12,12 +12,16 @@ import { ExternalLink } from 'lucide-react'
 import { type ComponentProps, Fragment, memo, type ReactNode } from 'react'
 import { Streamdown } from 'streamdown'
 import { CodeBlock } from '@/features/thread/CodeBlock'
+import { DiagramBlock } from '@/features/thread/DiagramBlock'
 import { InlineWidget } from '@/features/thread/InlineWidget'
 import { MediaView } from '@/features/thread/Media'
 import { messageBlocks, namedFiles } from '@/features/thread/markdownBlocks'
+import { withMath } from '@/features/thread/mathText'
+import { ReplyTable } from '@/features/thread/ReplyTable'
 import { cn } from '@/lib/utils'
 
-// Single dollars stay money: "$5 to $10" is a price far more often than maths in a chat.
+// Single dollars stay money: "$5 to $10" is a price far more often than maths in a chat. The
+// Mac's own rules for `$…$`, `\(…\)` and `\[…\]` rewrite those into `$$` first (`withMath`).
 const math = createMathPlugin({ singleDollarTextMath: false })
 
 /** Only these open, in a new tab; anything else stays words. */
@@ -73,15 +77,9 @@ function Code(props: ComponentProps<'code'> & { 'data-block'?: unknown; node?: u
   const { className, children } = props
   if (!('data-block' in props)) return <code>{children}</code>
   const language = /language-([\w+#.-]+)/.exec(className ?? '')?.[1] ?? null
-  return <CodeBlock code={String(children ?? '').replace(/\n+$/, '')} language={language} />
-}
-
-function Table({ children }: ComponentProps<'table'>) {
-  return (
-    <div className="thin-scroll max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
-      <table>{children}</table>
-    </div>
-  )
+  const code = String(children ?? '').replace(/\n+$/, '')
+  if (language?.toLowerCase() === 'mermaid') return <DiagramBlock source={code} />
+  return <CodeBlock code={code} language={language} />
 }
 
 const components = {
@@ -89,14 +87,14 @@ const components = {
   img: Picture,
   code: Code,
   inlineCode: ({ children }: ComponentProps<'code'>) => <code>{children}</code>,
-  table: Table
+  table: ReplyTable
 }
 
 /** Markdown alone, as a side answer or a reply's text shows it. */
 export const MessageMarkdown = memo(function MessageMarkdown({ text, className }: { text: string; className?: string }) {
   return (
     <Streamdown mode="static" controls={false} plugins={{ math }} components={components} className={cn('message-markdown message-text text-ink', className)} parseIncompleteMarkdown={false}>
-      {text}
+      {withMath(text)}
     </Streamdown>
   )
 })

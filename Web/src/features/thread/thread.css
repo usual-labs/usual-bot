@@ -171,3 +171,9 @@
   box-shadow: inset 0 0 0 2px var(--found-border);
   border-radius: 14px;
 }
+
+/* A table at full size (ReplyTable.tsx): every column at its own width, scrolling both ways. */
+.full-table th,
+.full-table td {
+  white-space: nowrap;
+}

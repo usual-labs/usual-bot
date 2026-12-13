@@ -14,15 +14,20 @@ import { type BotExchange, exchangeSteps, exchangeSummary } from '@/model/chat/b
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
+import type { WebSource } from '@/model/chat/webSources'
 import { cn } from '@/lib/utils'
 import { ActivityLine, Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLines, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
 import { MediaView } from '@/features/thread/Media'
 import { fileName, MediaContext, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
 import { MessageBody, PlainText } from '@/features/thread/MessageText'
 import { MessageRow } from '@/features/thread/MessageRow'
+import { LinkPreviewRow } from '@/features/thread/LinkPreviewRow'
+import { SourcesRow } from '@/features/thread/SourcesRow'
 import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
 import { isToolActivity, type WorkingWords } from '@/features/thread/transcriptRows'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
+
+const noSources: readonly WebSource[] = []
 
 /** Rooms only: who wrote a member's reply. */
 export interface MemberAuthor {
@@ -41,6 +46,8 @@ export interface ItemViewProps {
   joinsBelow?: boolean
   /** Transcripts for a reply's voice memos, by path. */
   spokenTexts?: Record<string, string>
+  /** The pages the reply's turn searched or read, shown under it (chats only). */
+  sources?: readonly WebSource[]
   /** What the Bot is doing now, for the newest tool line to say. */
   working?: WorkingWords | null
   author?: MemberAuthor | null
@@ -58,7 +65,7 @@ export function AgentBubble({ joinsAbove = false, joinsBelow = false, children }
   )
 }
 
-export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, working = null, author = null }: ItemViewProps) {
+export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, sources = noSources, working = null, author = null }: ItemViewProps) {
   const content = item.content
   const readingKey = `${scope}:${item.id}`
   switch (content.kind) {
@@ -72,9 +79,13 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
       return (
         <div className={cn(joinsAbove && '-mt-2')}>
           <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
-            <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow}>
-              <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} />
-            </AgentBubble>
+            <div className="flex min-w-0 flex-col gap-2">
+              <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow}>
+                <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} />
+              </AgentBubble>
+              <LinkPreviewRow text={content.text} excluding={sources} />
+              {sources.length > 0 && <SourcesRow sources={sources} />}
+            </div>
           </MessageRow>
         </div>
       )
@@ -86,11 +97,13 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
             {author?.contact && <AgentAvatar contact={author.contact} size={28} showsStatus={false} />}
             <div className="flex min-w-0 flex-col gap-1">
               <span className="text-[12.5px] font-semibold text-secondary-ink">{name}</span>
-              <AgentBubble>
-                <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
+              <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
+                <AgentBubble>
                   <MessageBody text={content.text} place={{ item: item.id, author: content.id }} />
-                </MemberMedia>
-              </AgentBubble>
+                </AgentBubble>
+                {/* A pull request's state is asked of the Bot that wrote it. No Sources: a room keeps members' replies, not their steps. */}
+                <LinkPreviewRow text={content.text} />
+              </MemberMedia>
             </div>
           </div>
         </MessageRow>

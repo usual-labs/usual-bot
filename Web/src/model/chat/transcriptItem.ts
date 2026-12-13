@@ -4,6 +4,7 @@
  *
  * Plain data only, so the offline copy can keep them as they are. Dates are ms since 1970.
  */
+import type { WebSource } from '@/model/chat/webSources'
 import { field, int, num, rows, str } from '@/gateway/json'
 import type { BotAnswer, BotAsk } from '@/model/chat/botTalk'
 import { stripInjectedContext } from '@/model/chat/injectedContext'
@@ -131,6 +132,8 @@ export interface ToolStep {
   command?: string
   output?: string
   exitCode?: number
+  /** The web pages a search or read found, for the reply's Sources (`webSources.ts`). */
+  sources?: WebSource[]
 }
 
 // MARK: - History

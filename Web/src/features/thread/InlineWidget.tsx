@@ -34,7 +34,7 @@ export interface WidgetChat {
 
 export const WidgetContext = createContext<WidgetChat | null>(null)
 
-function themeCSS(): string {
+export function themeCSS(): string {
   const style = getComputedStyle(document.documentElement)
   const value = (name: string) => style.getPropertyValue(name).trim()
   return widgetThemeCSS({
