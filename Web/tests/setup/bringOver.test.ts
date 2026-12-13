@@ -127,4 +127,15 @@ describe('the demo’s Bring Over', () => {
     await showBot(home, main)
     expect(mainBotState(home).kind).toBe('ready')
   })
+
+  it('waits for a paused main Bot to resume, while Ask Hermes still reaches it', async () => {
+    const home = makeDemoGateway(demoGateways[1], Date.now(), new URLSearchParams())
+    const main = home.contacts.find((contact) => contact.id === 'default')!
+    main.pausedSince = Date.now()
+    expect(mainBotState(home)).toEqual({ kind: 'paused', bot: main })
+    await expect(sendToMainBot(home, 'Hello')).rejects.toThrow('Hermes, your main Bot, is paused. Resume it to bring Bots over.')
+    expect((await sendToMainBot(home, 'Hello', [], { evenPaused: true })).id).toBe('default')
+    main.pausedSince = undefined
+    expect(mainBotState(home).kind).toBe('ready')
+  })
 })

@@ -24,6 +24,7 @@ import { showBot } from '@/model/bots/editing'
 import { isLocalTerminal, terminalBackendName } from '@/model/chat/terminalBackend'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { mainBotState, mainBotTerminal, prepareMainBot, sendToMainBot } from '@/model/mainBot'
+import { resumeBot } from '@/model/bots/pausing'
 import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
 
@@ -59,7 +60,7 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
   const [problem, setProblem] = useState<string | null>(null)
 
   const state = mainBotState(gateway)
-  const thread = state.kind === 'ready' ? gateway.existingThread(state.bot.id) : null
+  const thread = state.kind === 'ready' || state.kind === 'paused' ? gateway.existingThread(state.bot.id) : null
   useModel(thread)
   const online = gateway.linkState.kind === 'online'
   useEffect(() => prepareMainBot(gateway), [gateway, state.kind])
@@ -67,13 +68,14 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
   const terminal = mainBotTerminal(gateway)
   const sandbox = terminal && !isLocalTerminal(terminal) ? terminalBackendName(terminal) : null
   const machine = gatewayName(app.activeGateway ?? gateway.summary) || 'your Hermes'
-  const canSend = online && message.trim() !== '' && state.kind === 'ready'
+  // Messages still reach a paused main Bot.
+  const canSend = online && message.trim() !== '' && (state.kind === 'ready' || state.kind === 'paused')
 
   const send = () => {
     if (!canSend || isSending) return
     setSending(true)
     setProblem(null)
-    sendToMainBot(gateway, message).then(
+    sendToMainBot(gateway, message, [], { evenPaused: true }).then(
       (bot) => {
         close()
         navigation.openContact(bot.id)
@@ -160,10 +162,10 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
   )
 }
 
-/** The main Bot hidden or missing, Hermes offline, or a reply running: what's wrong and one thing to do. */
+/** The main Bot paused, hidden or missing, Hermes offline, or a reply running: what's wrong and one thing to do. */
 function MainBotStatus({ gateway, online, onProblem }: { gateway: GatewayModel; online: boolean; onProblem: (problem: string) => void }) {
   const state = mainBotState(gateway)
-  const thread = state.kind === 'ready' ? gateway.existingThread(state.bot.id) : null
+  const thread = state.kind === 'ready' || state.kind === 'paused' ? gateway.existingThread(state.bot.id) : null
   useModel(thread)
   const [showing, setShowing] = useState(false)
   let text: string | null
@@ -173,6 +175,19 @@ function MainBotStatus({ gateway, online, onProblem }: { gateway: GatewayModel; 
       // A reply running: the message waits in the chat's queue.
       text = !online ? 'Hermes is offline. Send once it’s back.' : thread?.canQueue ? `${state.bot.name} is replying. Your message goes next.` : null
       break
+    case 'paused': {
+      const bot = state.bot
+      text = `${bot.name} is paused. Messages still reach it.`
+      action = {
+        title: 'Resume',
+        label: `Resume ${bot.name}`,
+        perform: () => {
+          setShowing(true)
+          resumeBot(gateway, bot).finally(() => setShowing(false))
+        }
+      }
+      break
+    }
     case 'hidden': {
       const bot = state.bot
       text = `${bot.name}, your main Bot, is hidden.`

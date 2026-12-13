@@ -3,9 +3,7 @@
  * `prepareAskHermes`, and AppModel+BringOver.swift's `mainBot`, `sendToMainBot` and
  * `bringOverProblem`: the main Bot (the `default` profile), which does the setup the app has no
  * screen for in its chat.
- *
- * Not on the web yet: pausing a Bot, so the Mac's `paused` state (messages still reach it, Resume)
- * has nothing to read here. Once Contact says a Bot is paused, add it to `MainBotState`.
+
  */
 import { type Attachment } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -14,13 +12,15 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 
 export type MainBotState =
   | { kind: 'ready'; bot: Contact }
+  /** Paused (`pausing.ts`): messages still reach it, but Bring Over waits for Resume. */
+  | { kind: 'paused'; bot: Contact }
   /** Out of the sidebar, so its chat can't open: Show puts it back. */
   | { kind: 'hidden'; bot: Contact }
   | { kind: 'missing' }
 
 export function mainBotState(gateway: GatewayModel): MainBotState {
   const listed = gateway.contacts.find(isMainBot)
-  if (listed) return { kind: 'ready', bot: listed }
+  if (listed) return listed.pausedSince === undefined ? { kind: 'ready', bot: listed } : { kind: 'paused', bot: listed }
   const hidden = gateway.hiddenBots.find(isMainBot)
   return hidden ? { kind: 'hidden', bot: hidden } : { kind: 'missing' }
 }
@@ -35,6 +35,8 @@ export function bringOverProblem(state: MainBotState): string | null {
   switch (state.kind) {
     case 'ready':
       return null
+    case 'paused':
+      return `${state.bot.name}, your main Bot, is paused. Resume it to bring Bots over.`
     case 'hidden':
       return `${state.bot.name}, your main Bot, is hidden. Show it to bring Bots over.`
     case 'missing':
@@ -65,11 +67,12 @@ export const demoMainBotSends: Array<(gateway: GatewayModel, thread: ChatThread,
 /**
  * Sends `text`, and any files, to the main Bot's chat as its message box would: queued behind a
  * running reply, after waiting up to 20 s for the chat to open. Resolves to the Bot, whose chat the
- * caller opens. Throws an Error whose message is words to show.
+ * caller opens. Throws an Error whose message is words to show. Ask Hermes sends to a paused main
+ * Bot too (`evenPaused`), as messages still reach it; Bring Over waits for Resume.
  */
-export async function sendToMainBot(gateway: GatewayModel, text: string, files: Attachment[] = []): Promise<Contact> {
+export async function sendToMainBot(gateway: GatewayModel, text: string, files: Attachment[] = [], { evenPaused = false } = {}): Promise<Contact> {
   const state = mainBotState(gateway)
-  if (state.kind !== 'ready') throw new Error(bringOverProblem(state) ?? '')
+  if (state.kind !== 'ready' && !(evenPaused && state.kind === 'paused')) throw new Error(bringOverProblem(state) ?? '')
   const bot = state.bot
   if (!gateway.isDemo && gateway.linkState.kind !== 'online') throw new Error('You’re offline. Try again once Hermes is back.')
   const thread = gateway.thread(bot)
