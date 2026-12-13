@@ -17,6 +17,8 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
 import { dateLabels } from '@/features/thread/dateLabels'
 import { foundAnnouncement } from '@/features/thread/announcements'
+import { FindMarkBar } from '@/features/thread/ChatFindBars'
+import { NewMessagesPill, useNewBelow } from '@/features/thread/NewMessagesPill'
 import { type Row, newestPage, showingEarlier, windowStart } from '@/features/thread/transcriptRows'
 
 export interface TranscriptProps {
@@ -38,12 +40,14 @@ export interface TranscriptProps {
   arrival: string
   /** How many messages you've sent: one more brings the end back into view. */
   sent: number
+  /** How many messages others sent (Bots, room members, routines): counted in the pill while you read further up. */
+  received?: number
   /** Before the first message: the banner, or the hello for an empty chat. */
   header?: ReactNode
   label: string
 }
 
-export function Transcript({ items, load, rows, renderRow, datedItems, newLine, target, onJumped, arrival, sent, header, label }: TranscriptProps) {
+export function Transcript({ items, load, rows, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, header, label }: TranscriptProps) {
   const reduced = useReducedMotion()
   const stick = useStickToBottom({ initial: 'instant', resize: 'instant' })
   const [firstId, setFirstId] = useState<number | null>(() => newestPage(items))
@@ -100,6 +104,9 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
   useEffect(() => {
     if (stick.isAtBottom) setHasNew(false)
   }, [stick.isAtBottom])
+
+  // Messages from others that came in since you left the end, for the pill that counts them.
+  const newBelow = useNewBelow(received, load, stick.isAtBottom)
 
   // Earlier messages are added above as you near the top; your place stays where it was.
   useEffect(() => {
@@ -165,7 +172,8 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
             // An exchange folded into one line gets the NEW line when it holds that message.
             const lineAbove = newLine !== null && (row.kind === 'exchange' ? items.slice(row.exchange.start, row.exchange.end).some((item) => item.id === newLine) : id === newLine)
             return (
-              <div key={row.id} data-row-id={id ?? undefined} className={cn('flex flex-col gap-2', id !== null && highlighted === id && 'found-row')}>
+              <div key={row.id} data-row-id={id ?? undefined} className={cn('relative flex flex-col gap-2', id !== null && highlighted === id && 'found-row')}>
+                {row.kind === 'item' && <FindMarkBar item={row.id} />}
                 {lineAbove && <NewMessagesLine />}
                 <RowBoundary>{renderRow(row, dates)}</RowBoundary>
               </div>
@@ -174,7 +182,19 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
         </div>
       </div>
       <div aria-hidden="true" className="edge-scrim-top pointer-events-none absolute inset-x-0 top-0 h-4" />
-      {!stick.isAtBottom && (
+      {!stick.isAtBottom && newBelow.count > 0 && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+          <NewMessagesPill
+            count={newBelow.count}
+            onJump={() => void stick.scrollToBottom(reduced ? 'instant' : 'smooth')}
+            onDismiss={() => {
+              newBelow.dismiss()
+              setHasNew(false)
+            }}
+          />
+        </div>
+      )}
+      {!stick.isAtBottom && newBelow.count === 0 && (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
           <button
             type="button"

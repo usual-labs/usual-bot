@@ -26,6 +26,8 @@
   --needs-you-fill: #fff1d6;
   --needs-you-ink: #8a5300;
   --new-line: #1f5fd6;
+  /* The pill counting new messages below (Theme.newPill): deep enough in dark mode for white text at 4.5:1. */
+  --new-pill: #1f5fd6;
   --danger: #b42318;
   --online: #1fa971;
   --found-fill: #fff3bf;
@@ -93,6 +95,7 @@
   --needs-you-fill: #3a2a0a;
   --needs-you-ink: #f5c36b;
   --new-line: #5b95f5;
+  --new-pill: #2f6fe4;
   --danger: #f97066;
   --found-fill: #3d3410;
   --found-border: #8a7320;
@@ -153,6 +156,7 @@
   --color-needs-you-fill: var(--needs-you-fill);
   --color-needs-you-ink: var(--needs-you-ink);
   --color-new-line: var(--new-line);
+  --color-new-pill: var(--new-pill);
   --color-danger: var(--danger);
   --color-online: var(--online);
   --color-found-fill: var(--found-fill);
