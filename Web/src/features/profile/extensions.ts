@@ -25,13 +25,15 @@ export interface ProfilePageExtension {
   useValue?: (props: ProfilePageProps) => string | null
   /** Loads what its row counts, when the profile opens. */
   load?: (props: ProfilePageProps) => void
+  /** No row of its own: something else on the profile opens it, as the phone's Context row does. */
+  hidden?: boolean
   render: (props: ProfilePageProps) => ReactNode
 }
 
 export interface ProfileSectionExtension {
   id: string
-  /** Under the Bot's name and description, above the page rows. */
-  render: (props: ProfilePageProps & { layout: 'panel' | 'page' }) => ReactNode
+  /** Under the Bot's name and description, above the page rows. `open` opens a page of the profile. */
+  render: (props: ProfilePageProps & { layout: 'panel' | 'page'; open?: (page: string) => void }) => ReactNode
 }
 
 const pages: ProfilePageExtension[] = []

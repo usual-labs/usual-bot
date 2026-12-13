@@ -57,6 +57,7 @@ export function AppsPage({ list: shared, connectors, agentName, online }: { list
       {adding && (
         <AppAdd
           list={list}
+          connectorNames={new Map((connectors?.connectors ?? []).map((connector) => [connector.slug, connector.name]))}
           close={(signInNext) => {
             setAdding(false)
             // A server just added that wants signing in opens once the add sheet has gone.

@@ -1,12 +1,14 @@
 /**
  * Port of UsualUI/Settings/UsageParts.swift: the totals, the chart of tokens per day and where
- * the tokens went, for every Bot or one.
+ * the tokens went, for every Bot or one. The Simple view leads with the cost, and its chart has one
+ * bar a day, for which days were busy, without kinds or a scale of tokens.
  *
  * The chart is drawn here in SVG (the Mac uses Swift Charts). Its three colours are the Mac's,
  * checked for colour blindness in light and dark; the light green is under 3:1 against the page,
  * so every number is also in Where the tokens went below it and in a table for screen readers.
  */
 import { useLayoutEffect, useRef, useState } from 'react'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { tokens as tokenWords } from '@/model/chat/chatModel'
 import type { UsagePeriod } from '@/model/usage/UsageOverview'
 import { dailyUsage, reportTotal, type Tokens, tokenTotal, type UsageReport } from '@/model/usage/usageReport'
@@ -56,13 +58,24 @@ export function percent(fraction: number): string {
   return fraction.toLocaleString(undefined, { style: 'percent', maximumFractionDigits: 0 })
 }
 
-/** Tokens, cost when Hermes knows it, and model calls, side by side. */
+/**
+ * A Bot's share in the By Bot list: the cost alone in the Simple view, the tokens and cost in the
+ * Advanced one, and the tokens wherever Hermes doesn't know the cost.
+ */
+export function usageAmount(report: UsageReport, advanced: boolean): string {
+  const tokens = formatTokens(reportTotal(report))
+  if (!report.cost) return tokens
+  return advanced ? `${tokens} · ${formatCost(report.cost.amount)}` : formatCost(report.cost.amount)
+}
+
+/** Tokens, cost when Hermes knows it, and model calls, side by side. The Simple view: the cost, or the tokens when Hermes doesn't know it. */
 export function UsageTotals({ report }: { report: UsageReport }) {
+  const advanced = useChatPreferences().advancedView
   return (
     <div className="flex items-start gap-4 py-1">
-      <Stat label="Tokens" value={formatTokens(reportTotal(report))} />
+      {(advanced || !report.cost) && <Stat label="Tokens" value={formatTokens(reportTotal(report))} />}
       {report.cost && <Stat label="Cost" value={formatCost(report.cost.amount)} note={report.cost.isEstimate ? 'Hermes’s estimate' : 'From the provider'} />}
-      <Stat label="Model calls" value={report.calls.toLocaleString()} />
+      {advanced && <Stat label="Model calls" value={report.calls.toLocaleString()} />}
     </div>
   )
 }
@@ -86,8 +99,15 @@ function niceStep(max: number): number {
   return [1, 2, 5, 10].map((factor) => factor * power).find((step) => step >= rough) ?? power * 10
 }
 
-/** Tokens per day, stacked by kind. Background work has no days, so it isn't here. */
+/** The single bar of a day in the Simple view, which has no kinds. */
+const plainBar = { id: 'total', color: 'var(--ink)' } as const
+
+/**
+ * Tokens per day, stacked by kind. Background work has no days, so it isn't here. The Simple view:
+ * one bar a day, without the kinds, the scale or a tooltip of tokens.
+ */
 export function UsageChart({ report, period, today }: { report: UsageReport; period: UsagePeriod; today: number }) {
+  const advanced = useChatPreferences().advancedView
   const days = dailyUsage(report, period, today)
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(360)
@@ -100,7 +120,7 @@ export function UsageChart({ report, period, today }: { report: UsageReport; per
     return () => observer.disconnect()
   }, [])
   const height = 180
-  const axis = { left: 40, bottom: 20, top: 6 }
+  const axis = { left: advanced ? 40 : 0, bottom: 20, top: 6 }
   const plotWidth = width - axis.left
   const plotHeight = height - axis.bottom - axis.top
   const most = Math.max(0, ...days.map((day) => tokenTotal(day.tokens)))
@@ -120,37 +140,46 @@ export function UsageChart({ report, period, today }: { report: UsageReport; per
   const shown = hovered === null ? null : days[hovered]
   return (
     <div className="flex flex-col gap-2 py-1.5">
-      <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-secondary-ink" aria-hidden="true">
-        {usageKinds.map((kind) => (
-          <li key={kind.id} className="flex items-center gap-1.5">
-            <span className="h-0.5 w-3 rounded-full" style={{ background: kind.color }} />
-            {kind.title}
-          </li>
-        ))}
-      </ul>
+      {advanced && (
+        <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-secondary-ink" aria-hidden="true">
+          {usageKinds.map((kind) => (
+            <li key={kind.id} className="flex items-center gap-1.5">
+              <span className="h-0.5 w-3 rounded-full" style={{ background: kind.color }} />
+              {kind.title}
+            </li>
+          ))}
+        </ul>
+      )}
       <div ref={box} className="relative" onPointerLeave={() => setHovered(null)}>
         <svg width={width} height={height} role="img" aria-label="Tokens per day" className="block overflow-visible">
-          {ticks.map((tick) => (
-            <g key={tick}>
-              <line x1={axis.left} x2={width} y1={y(tick)} y2={y(tick)} stroke="var(--border)" strokeWidth={1} />
-              <text x={axis.left - 6} y={y(tick)} dy="0.32em" textAnchor="end" fontSize={10.5} fill="var(--secondary-ink)">
-                {formatTokens(tick)}
-              </text>
-            </g>
-          ))}
+          {advanced
+            ? ticks.map((tick) => (
+                <g key={tick}>
+                  <line x1={axis.left} x2={width} y1={y(tick)} y2={y(tick)} stroke="var(--border)" strokeWidth={1} />
+                  <text x={axis.left - 6} y={y(tick)} dy="0.32em" textAnchor="end" fontSize={10.5} fill="var(--secondary-ink)">
+                    {formatTokens(tick)}
+                  </text>
+                </g>
+              ))
+            : // The baseline alone: the Simple view has no scale of tokens.
+              <line x1={0} x2={width} y1={y(0)} y2={y(0)} stroke="var(--border)" strokeWidth={1} />}
           {days.map((day, index) => {
             const x = axis.left + index * slot + (slot - barWidth) / 2
             let base = 0
-            const segments = usageKinds.flatMap((kind) => {
-              const value = day.tokens[kind.id]
-              if (value <= 0) return []
-              const from = base
-              base += value
-              return [{ kind, from, to: base }]
-            })
+            const segments = advanced
+              ? usageKinds.flatMap((kind) => {
+                  const value = day.tokens[kind.id]
+                  if (value <= 0) return []
+                  const from = base
+                  base += value
+                  return [{ kind: kind as { id: string; color: string }, from, to: base }]
+                })
+              : tokenTotal(day.tokens) > 0
+                ? [{ kind: plainBar as { id: string; color: string }, from: 0, to: tokenTotal(day.tokens) }]
+                : []
             const text = label(day.date, index)
             return (
-              <g key={day.date} opacity={hovered === null || hovered === index ? 1 : 0.55}>
+              <g key={day.date} opacity={!advanced ? 0.7 : hovered === null || hovered === index ? 1 : 0.55}>
                 {segments.map(({ kind, from, to }, place) => {
                   const isTop = place === segments.length - 1
                   // A 2 px gap in the page's colour between segments; the top one gets a rounded end.
@@ -171,7 +200,7 @@ export function UsageChart({ report, period, today }: { report: UsageReport; per
             )
           })}
         </svg>
-        {shown && (
+        {shown && advanced && (
           <div
             className="pointer-events-none absolute top-0 z-10 min-w-40 rounded-lg border border-border bg-floating px-2.5 py-2 text-[12px] shadow-float"
             style={{ left: Math.min(Math.max(0, axis.left + (hovered ?? 0) * slot - 60), width - 170) }}
@@ -214,7 +243,7 @@ export function UsageChart({ report, period, today }: { report: UsageReport; per
       </table>
       {busiest && tokenTotal(busiest.tokens) > 0 && (
         <p className="text-[12px] text-secondary-ink">
-          Busiest day: {dayWords(busiest.date)}, {formatTokens(tokenTotal(busiest.tokens))} tokens.
+          {advanced ? `Busiest day: ${dayWords(busiest.date)}, ${formatTokens(tokenTotal(busiest.tokens))} tokens.` : `Busiest day: ${dayWords(busiest.date)}.`}
         </p>
       )}
     </div>

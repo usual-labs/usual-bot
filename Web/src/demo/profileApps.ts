@@ -9,7 +9,10 @@ import { MCPServerList } from '@/model/apps/MCPServerList'
 
 type Row = Record<string, unknown>
 
-function server(name: string, fields: { url?: string; command?: string; args?: string[]; env?: Record<string, string>; auth?: string; enabled?: boolean; plugin?: string } = {}): Row {
+function server(
+  name: string,
+  fields: { url?: string; command?: string; args?: string[]; env?: Record<string, string>; auth?: string; enabled?: boolean; plugin?: string; tools?: Row } = {}
+): Row {
   return {
     name,
     transport: fields.url ? 'http' : 'stdio',
@@ -19,36 +22,44 @@ function server(name: string, fields: { url?: string; command?: string; args?: s
     env: fields.env ?? {},
     auth: fields.auth ?? null,
     enabled: fields.enabled ?? true,
-    tools: null,
+    tools: fields.tools ?? null,
     source: fields.plugin ? 'plugin' : 'config',
     plugin: fields.plugin ?? null
   }
 }
 
+/**
+ * Tools with Hermes 1.0's annotations where the server gives them: `true` reads only, `false` can
+ * change things, `null` says nothing.
+ */
 function tools(name: string): Row[] {
-  const list: Array<[string, string]> =
+  const list: Array<[string, string, boolean | null]> =
     name === 'github'
       ? [
-          ['search_issues', 'Search issues and pull requests'],
-          ['get_pull_request', 'Read a pull request'],
-          ['create_issue', 'Open a new issue'],
-          ['list_commits', 'List recent commits']
+          ['search_issues', 'Search issues and pull requests', true],
+          ['get_pull_request', 'Read a pull request', true],
+          ['create_issue', 'Open a new issue', false],
+          ['list_commits', 'List recent commits', true]
         ]
       : name === 'linear'
         ? [
-            ['list_issues', 'List issues in a team'],
-            ['create_issue', 'Create an issue']
+            ['list_issues', 'List issues in a team', null],
+            ['create_issue', 'Create an issue', null]
           ]
         : name === 'browser'
           ? [
-              ['open_page', 'Open a web page'],
-              ['read_page', 'Read the page’s text']
+              ['open_page', 'Open a web page', null],
+              ['read_page', 'Read the page’s text', null]
             ]
           : [
-              ['search', 'Search'],
-              ['fetch', 'Fetch a result']
+              ['search', 'Search', null],
+              ['fetch', 'Fetch a result', null]
             ]
-  return list.map(([toolName, description]) => ({ name: toolName, description }))
+  return list.map(([toolName, description, readOnly]) => ({
+    name: toolName,
+    description,
+    ...(readOnly === null ? {} : { annotations: { readOnlyHint: readOnly, destructiveHint: !readOnly } })
+  }))
 }
 
 const catalog: Row[] = [
@@ -98,7 +109,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 /** Answers the MCP routes from memory. Each Bot gets its own. */
 export function demoAppsHTTP(): GatewayHTTP {
   const servers = new Map<string, Row>([
-    ['github', server('github', { command: 'npx', args: ['-y', '@modelcontextprotocol/server-github'], env: { GITHUB_PERSONAL_ACCESS_TOKEN: '***' } })],
+    ['github', server('github', { command: 'npx', args: ['-y', '@modelcontextprotocol/server-github'], env: { GITHUB_PERSONAL_ACCESS_TOKEN: '***' }, tools: { exclude: ['create_issue'] } })],
     ['linear', server('linear', { url: 'https://mcp.linear.example.com/mcp', auth: 'oauth', enabled: false })],
     ['browser', server('browser', { command: 'browser-mcp', plugin: 'web-browser' })]
   ])
@@ -132,6 +143,16 @@ export function demoAppsHTTP(): GatewayHTTP {
       }
       if (method === 'DELETE' && name && !action) return change(name, () => servers.delete(name))
       if (method === 'PUT' && name && action === 'enabled') return change(name, () => servers.set(name, { ...servers.get(name), enabled: body.enabled !== false }))
+      // Hermes 1.0's per-tool switches, which a plugin's server takes too.
+      if (method === 'PUT' && name && action === 'tools') {
+        const found = servers.get(name)
+        if (!found) throw fail(404, `Server '${name}' not found`)
+        const include = Array.isArray(body.include) ? body.include : null
+        const exclude = Array.isArray(body.exclude) && body.exclude.length > 0 && !include ? body.exclude : null
+        const filter = include ? { include } : exclude ? { exclude } : null
+        servers.set(name, { ...found, tools: filter })
+        return { ok: true, name, tools: filter }
+      }
       if (method === 'POST' && name && action === 'test') {
         // A short pause so the demo shows the test running.
         await sleep(700)

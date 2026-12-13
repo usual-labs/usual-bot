@@ -4,7 +4,7 @@
  *
  * Registered as the profile's Vault page, after Apps, as the Mac lists it.
  */
-import { CreditCard, KeyRound, MapPin, Plus, Trash2, type LucideIcon } from 'lucide-react'
+import { CreditCard, KeyRound, MapPin, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { IconButton } from '@/components/IconButton'
 import {
@@ -22,11 +22,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { registerProfilePage, type ProfilePageProps } from '@/features/profile/extensions'
+import { countWords } from '@/features/profile/ProfileRows'
 import { ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileSection, RowSwitch } from '@/features/profile/ProfileParts'
 import { VaultAddSheet, VaultUnlockSheet } from '@/features/vault/VaultAddSheet'
 import { useModel } from '@/model/observable'
 import { addedAt, isRemovable, type VaultItem, type VaultKind, type VaultSource } from '@/model/vault/vaultItem'
-import type { VaultList } from '@/model/vault/VaultList'
+import { isEditable } from '@/model/vault/vaultEdit'
+import { editingNeedsUpdate, type VaultList } from '@/model/vault/VaultList'
 import { gatewayVaults } from '@/model/vault/vaults'
 
 /** Which of the saved items show. */
@@ -66,11 +68,12 @@ export function VaultPage({ gateway, contact }: ProfilePageProps) {
   const [adding, setAdding] = useState<VaultKind | null>(null)
   const [unlocking, setUnlocking] = useState<VaultSource | null>(null)
   const [removing, setRemoving] = useState<VaultItem | null>(null)
+  const [editing, setEditing] = useState<VaultItem | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const agentName = contact.name
 
   useEffect(() => {
-    void list.refresh()
+    void list.refresh().then(() => list.checkEditing())
   }, [list, online])
 
   const shown = list.items.filter((item) => includes(filter, item))
@@ -103,10 +106,21 @@ export function VaultPage({ gateway, contact }: ProfilePageProps) {
             </div>
             {shown.length === 0 && <ProfileNote>{filters.find((option) => option.id === filter)?.empty}</ProfileNote>}
             {shown.map((item) => (
-              <ItemRow key={`${item.backend}:${item.id}`} item={item} sources={list.sources} remove={offline ? null : () => setRemoving(item)} />
+              <ItemRow
+                key={`${item.backend}:${item.id}`}
+                item={item}
+                sources={list.sources}
+                // Only once Hermes has shown it has `vault.update`, and not while offline.
+                edit={isEditable(item) && list.editing === 'available' && !offline ? () => setEditing(item) : null}
+                remove={offline ? null : () => setRemoving(item)}
+              />
             ))}
             {offline && <ProfileNote>{offline}</ProfileNote>}
-            {list.problem && !adding && !unlocking && <ProfileNote tone="danger">{list.problem}</ProfileNote>}
+            {list.problem && !adding && !unlocking && !editing ? (
+              <ProfileNote tone="danger">{list.problem}</ProfileNote>
+            ) : (
+              list.editing === 'needsUpdate' && list.items.some(isEditable) && <ProfileNote>{editingNeedsUpdate}</ProfileNote>
+            )}
           </>
         )}
       </ProfileSection>
@@ -118,6 +132,7 @@ export function VaultPage({ gateway, contact }: ProfilePageProps) {
         </ProfileSection>
       )}
       {adding && <VaultAddSheet list={list} kind={adding} close={() => setAdding(null)} />}
+      {editing && <VaultAddSheet key={editing.id} list={list} kind={editing.kind as VaultKind} editing={editing} close={() => setEditing(null)} />}
       {unlocking && <VaultUnlockSheet list={list} source={unlocking} close={() => setUnlocking(null)} />}
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogContent className="bg-floating">
@@ -179,7 +194,7 @@ function NewItemMenu({ disabled, add }: { disabled: boolean; add: (kind: VaultKi
   )
 }
 
-function ItemRow({ item, sources, remove }: { item: VaultItem; sources: VaultSource[]; remove: (() => void) | null }) {
+function ItemRow({ item, sources, edit, remove }: { item: VaultItem; sources: VaultSource[]; edit: (() => void) | null; remove: (() => void) | null }) {
   const Icon = iconOf(item)
   const details = itemDetails(item)
   // The manager's name when the gateway reports it.
@@ -191,6 +206,7 @@ function ItemRow({ item, sources, remove }: { item: VaultItem; sources: VaultSou
         <span className="truncate text-[14px] text-ink">{item.label}</span>
         {details && <span className="line-clamp-2 text-[12.5px] break-words text-secondary-ink">{details}</span>}
       </span>
+      {edit && <IconButton label={`Edit ${item.label}`} icon={Pencil} look="plain" size={28} className="text-secondary-ink" onClick={edit} />}
       {isRemovable(item) ? (
         <IconButton label={`Remove ${item.label}`} icon={Trash2} look="plain" size={28} className="text-secondary-ink" disabled={!remove} onClick={() => remove?.()} />
       ) : (
@@ -229,7 +245,7 @@ function SourceRow({ source, list, unlock, disabled }: { source: VaultSource; li
 /** The Vault row's count: nothing until the list has loaded, so a count is never a guess. */
 function useVaultCount({ gateway, contact }: ProfilePageProps): string | null {
   const list = useModel(gatewayVaults(gateway).vault(contact))
-  return list.phase === 'ready' ? list.items.length.toLocaleString() : null
+  return list.phase === 'ready' ? countWords(list.items.length) : null
 }
 
 registerProfilePage({

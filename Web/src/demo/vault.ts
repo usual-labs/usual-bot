@@ -1,8 +1,8 @@
 /**
  * Port of Demo.swift's `vaultItems` and `vaultSources`: made-up logins, a card and an address for
  * each Work Bot, with Bitwarden on and 1Password not installed. There is no secret behind any of
- * them. Unlike the Mac's sample lists, the demo's take changes in memory, so adding, removing,
- * locking and switching a manager all show; nothing reaches a gateway.
+ * them. Unlike the Mac's sample lists, the demo's take changes in memory, so adding, editing,
+ * removing, locking and switching a manager all show; nothing reaches a gateway.
  */
 import { registerDemo } from '@/demo/registry'
 import type { RPC } from '@/gateway/rpc'
@@ -88,6 +88,20 @@ export function demoVault(profile: string, added: string, filled = true): VaultL
               }
             ]
             return { ok: true }
+          }
+          case 'vault.update': {
+            // As Hermes 1.0: no id is refused before the vault opens, which is how Edit is found.
+            const item = items.find((entry) => entry.id === params.id)
+            if (!params.id || !item) throw Object.assign(new Error(params.id ? 'No such item.' : 'id is required'), { code: 5095 })
+            const secret = (params.secret ?? {}) as Record<string, string>
+            Object.assign(item, {
+              label: typeof params.label === 'string' ? params.label : item.label,
+              origin: typeof params.origin === 'string' ? params.origin : item.origin,
+              identifier: secret.identifier ?? item.identifier,
+              identifier_type: secret.identifier_type ?? item.identifier_type,
+              has_otp: secret.otp_secret ? true : item.has_otp
+            })
+            return { id: item.id }
           }
           case 'vault.remove': {
             const before = items.length

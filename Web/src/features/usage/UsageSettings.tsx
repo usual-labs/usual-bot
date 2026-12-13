@@ -17,7 +17,8 @@ import { type BotUsage, type UsageOverview, type UsagePeriod, usagePeriods } fro
 import { reportTotal, type UsageReport } from '@/model/usage/usageReport'
 import { ProfileForm, ProfileNote, ProfileSection } from '@/features/profile/ProfileParts'
 import { PlanLimitSections } from '@/features/usage/PlanLimits'
-import { formatCost, formatTokens, percent, periodTitle, share, ShareBar, UsageBreakdown, UsageChart, UsageTotals } from '@/features/usage/UsageParts'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
+import { percent, periodTitle, share, ShareBar, usageAmount, UsageBreakdown, UsageChart, UsageTotals } from '@/features/usage/UsageParts'
 
 export function UsageSettings() {
   const gateway = useActiveGateway()
@@ -168,11 +169,12 @@ function RefreshMark({ shown }: { shown: boolean }) {
   return <LoaderCircle className="absolute top-3 right-3 size-4 animate-spin text-secondary-ink" role="status" aria-label="Refreshing" />
 }
 
-/** Totals, the chart and where the tokens went, for every Bot or one. */
+/** Totals, the chart and where the tokens went, for every Bot or one. Where the tokens went is the Advanced view's. */
 function ReportSections({ report, usage }: { report: UsageReport; usage: UsageOverview }) {
+  const advanced = useChatPreferences().advancedView
   return (
     <>
-      <ProfileSection footer="Hermes files a conversation’s tokens under the day it began, and leaves out one that began before this period.">
+      <ProfileSection footer={advanced && 'Hermes files a conversation’s tokens under the day it began, and leaves out one that began before this period.'}>
         <div className="relative px-3.5 py-2.5 pr-10">
           <UsageTotals report={report} />
           <RefreshMark shown={usage.isRefreshing} />
@@ -181,15 +183,17 @@ function ReportSections({ report, usage }: { report: UsageReport; usage: UsageOv
           <UsageChart report={report} period={usage.period} today={usage.today} />
         </div>
       </ProfileSection>
-      <ProfileSection
-        title="Where the tokens went"
-        footer={
-          report.jobs.length > 0 &&
-          'The rest is background work Hermes does beside your chats with a side model. It isn’t split by day, so the chart leaves it out.'
-        }
-      >
-        <UsageBreakdown report={report} />
-      </ProfileSection>
+      {advanced && (
+        <ProfileSection
+          title="Where the tokens went"
+          footer={
+            report.jobs.length > 0 &&
+            'The rest is background work Hermes does beside your chats with a side model. It isn’t split by day, so the chart leaves it out.'
+          }
+        >
+          <UsageBreakdown report={report} />
+        </ProfileSection>
+      )}
     </>
   )
 }
@@ -214,6 +218,7 @@ function ByBot({ usage, gateway, open }: { usage: UsageOverview; gateway: Gatewa
 }
 
 function BotRow({ bot, total, open }: { bot: BotUsage; total: number; open: () => void }) {
+  const advanced = useChatPreferences().advancedView
   const tokens = reportTotal(bot.report)
   const fraction = share(tokens, total)
   return (
@@ -227,10 +232,7 @@ function BotRow({ bot, total, open }: { bot: BotUsage; total: number; open: () =
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{bot.contact.name}</span>
-          <span className="text-[13px] text-secondary-ink tabular-nums">
-            {formatTokens(tokens)}
-            {bot.report.cost && ` · ${formatCost(bot.report.cost.amount)}`}
-          </span>
+          <span className="text-[13px] text-secondary-ink tabular-nums">{usageAmount(bot.report, advanced)}</span>
         </span>
         <ShareBar fraction={fraction} color={agentTint(bot.contact.id, bot.contact.tint)} />
       </span>

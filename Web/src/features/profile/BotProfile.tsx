@@ -21,6 +21,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { useGateway } from '@/model/react'
 import { AppsPage } from '@/features/apps/AppsPage'
+import { BackUpSection } from '@/features/profile/BackUpSection'
 import { applyBotPicture, askBotEdit, BotEditorHost, botMenuEntries, hide, usePictureDrop } from '@/features/profile/BotEditing'
 import { type ProfilePageProps, profilePageExtensions, profileSectionExtensions } from '@/features/profile/extensions'
 import { MachinePage } from '@/features/profile/MachinePage'
@@ -91,7 +92,7 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
     ) : page === 'apps' ? (
       <AppsPage list={apps} connectors={connectors} agentName={contact.name} online={online} />
     ) : page === 'machine' ? (
-      <MachinePage gateway={gateway} contact={contact} />
+      <MachinePage gateway={gateway} contact={contact} skills={skills} />
     ) : extension ? (
       extension.render(pageProps)
     ) : null
@@ -213,10 +214,11 @@ function Overview({
         </div>
       )}
       {profileSectionExtensions().map((section) => (
-        <div key={section.id}>{section.render({ ...pageProps, layout })}</div>
+        <div key={section.id}>{section.render({ ...pageProps, layout, open })}</div>
       ))}
       <ProfileRows {...lists} extensions={profilePageExtensions()} props={pageProps} open={open} />
       <NextRoutines list={lists.routines} open={() => open('routines')} />
+      <BackUpSection gateway={gateway} contact={contact} />
       {phone && (
         <ProfileSection
           footer={gateway.botEditingUnavailable ?? 'A hidden Bot keeps working and comes back from Settings › General.'}
@@ -257,7 +259,8 @@ function StatusLine({ gateway, contact }: { gateway: GatewayModel; contact: Cont
             : 'Online'
   return (
     <p className="flex items-center gap-1.5 text-[13px] text-secondary-ink">
-      <span className={cn('size-[7px] rounded-full', kind === 'online' ? 'bg-online' : 'bg-secondary-ink')} aria-hidden="true" />
+      {/* The sidebar badge's colour for a Bot that needs you; otherwise the connection's. */}
+      <span className={cn('size-[7px] rounded-full', kind !== 'online' ? 'bg-secondary-ink' : contact.activity === 'needsYou' ? 'bg-needs-you-ink' : 'bg-online')} aria-hidden="true" />
       {status}
     </p>
   )

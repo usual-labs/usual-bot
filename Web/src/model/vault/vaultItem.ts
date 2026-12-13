@@ -155,7 +155,7 @@ export class VaultDraft {
   }
 
   /** The vault binds a login to a site, so the site has to be a real web address. */
-  private get hasOrigin(): boolean {
+  get hasOrigin(): boolean {
     if (!this.origin) return false
     try {
       const url = new URL(this.origin)

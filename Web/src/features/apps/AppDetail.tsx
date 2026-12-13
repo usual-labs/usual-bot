@@ -1,6 +1,7 @@
 /**
  * Port of UsualUI/Profile/AppDetailSheet.swift: one app, where it runs, its switch, its tools from
- * a connection test, sign-in when it uses the provider's page, and removing it.
+ * a connection test (each with a switch where Hermes takes them), sign-in when it uses the
+ * provider's page, and removing it.
  */
 import { LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
@@ -17,8 +18,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useModel } from '@/model/observable'
-import { isFromPlugin, type MCPServer, usesSignIn } from '@/model/apps/mcpServer'
+import { isFromPlugin, type MCPServer, type MCPTool, usesSignIn } from '@/model/apps/mcpServer'
 import type { MCPServerList } from '@/model/apps/MCPServerList'
+import { checkToolSwitches, setTool, switchesTools, toolAllowed, toolEffectWords } from '@/model/apps/mcpTools'
 import { cancelSignIn, signIn } from '@/model/apps/mcpSignIn'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
 import { appIcon } from '@/features/apps/AppsPage'
@@ -33,10 +35,12 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
   const check = list.checks.get(server.name)
   // Show its tools straight away, unless it's off or already tested.
   useEffect(() => {
+    void checkToolSwitches(shared)
     if (opened.enabled && !shared.checks.has(opened.name)) void shared.test(opened)
   }, [shared, opened])
   const Icon = appIcon(server)
   const plugin = isFromPlugin(server)
+  const switches = switchesTools(list, server)
   return (
     <SheetForm
       title={server.name}
@@ -55,7 +59,12 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
         </span>
         <div className="flex min-w-0 flex-col gap-1 text-[12.5px] text-secondary-ink">
           <p className="break-all select-text">{server.url ?? [server.command ?? '', ...server.args].join(' ')}</p>
-          {server.plugin && <p>Comes with the {server.plugin} plugin, so it can’t be changed or removed here.</p>}
+          {server.plugin &&
+            (switches ? (
+              <p>Comes with the {server.plugin} plugin. Only its tools can be switched here.</p>
+            ) : (
+              <p>Comes with the {server.plugin} plugin, so it can’t be changed or removed here.</p>
+            ))}
         </div>
       </div>
       {!plugin && (
@@ -82,12 +91,13 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
           )}
           {check?.kind === 'passed' && check.tools.length === 0 && <p className="text-secondary-ink">It connected, but offers no tools.</p>}
           {check?.kind === 'passed' &&
-            check.tools.map((tool) => (
-              <div key={tool.name} className="flex flex-col gap-0.5">
-                <span className="font-mono text-[13px] text-ink">{tool.name}</span>
-                {tool.description && <span className="line-clamp-3 text-[12.5px] text-secondary-ink">{tool.description}</span>}
-              </div>
-            ))}
+            check.tools.map((tool) =>
+              switches ? (
+                <ToolSwitch key={tool.name} tool={tool} on={toolAllowed(server.toolFilter, tool.name)} change={(on) => void setTool(list, tool.name, on, server)} />
+              ) : (
+                <ToolLabel key={tool.name} tool={tool} lines={3} />
+              )
+            )}
           {check?.kind === 'failed' && <p className="text-danger select-text">{check.message}</p>}
           {!check && <p className="text-secondary-ink">{server.enabled ? 'Test the connection to see its tools.' : 'It’s off. Test the connection to see its tools.'}</p>}
         </div>
@@ -120,6 +130,30 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
         </AlertDialogContent>
       </AlertDialog>
     </SheetForm>
+  )
+}
+
+/** A tool's name, what its server says it does to things, and its description. */
+function ToolLabel({ tool, lines, id }: { tool: MCPTool; lines: 1 | 3; id?: string }) {
+  const effect = toolEffectWords(tool.effect)
+  return (
+    <span id={id} className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex items-baseline gap-1.5">
+        <span className="font-mono text-[13px] break-all text-ink">{tool.name}</span>
+        {effect && <span className="shrink-0 text-[11.5px] text-secondary-ink">{effect}</span>}
+      </span>
+      {tool.description && <span className={`${lines === 1 ? 'line-clamp-1' : 'line-clamp-3'} text-[12.5px] text-secondary-ink`}>{tool.description}</span>}
+    </span>
+  )
+}
+
+function ToolSwitch({ tool, on, change }: { tool: MCPTool; on: boolean; change: (on: boolean) => void }) {
+  const id = useId()
+  return (
+    <label className="flex items-center justify-between gap-3">
+      <ToolLabel tool={tool} lines={1} id={id} />
+      <Switch aria-labelledby={id} checked={on} onCheckedChange={change} />
+    </label>
   )
 }
 

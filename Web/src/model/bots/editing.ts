@@ -68,12 +68,17 @@ export async function createBot(model: GatewayModel, name: BotName, about: strin
     contact = { ...contact, picture: { revision: -1, isPhoto: true } }
     model.pictures.show(picture, contact.id)
   }
+  listNewBot(model, contact)
+  return { id: contact.id, canReply, pictureFailed }
+}
+
+/** Shows a Bot just made here at once, before the gateway's next roster says so. */
+export function listNewBot(model: GatewayModel, contact: Contact) {
   model.rosterHolds.add(contact)
   // Hermes lets a new profile take a renamed one's old ID; that ID is this Bot's now.
   model.renamedAgents.delete(contact.id)
   model.contacts = [...model.contacts.filter((item) => item.id !== contact.id), contact]
   listed(model)
-  return { id: contact.id, canReply, pictureFailed }
 }
 
 /**
@@ -81,7 +86,7 @@ export async function createBot(model: GatewayModel, name: BotName, about: strin
  * `install-usual-bot.sh` gives it to every profile. With an older one there, Settings › Plugins
  * offers Update, which covers this Bot too.
  */
-async function installPluginInto(model: GatewayModel, profile: string, rpc: Link) {
+export async function installPluginInto(model: GatewayModel, profile: string, rpc: Link) {
   if (model.plugin.phase !== 'ready' || model.plugin.needsUpdate) return
   await installPlugin(rpc, [profile]).catch(() => undefined)
 }

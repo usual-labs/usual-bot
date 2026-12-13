@@ -14,6 +14,7 @@ export { UnencryptedConsent } from '@/features/profile/ProfileParts'
 
 export function VaultSecureField({
   title,
+  prompt,
   value,
   onChange,
   isCode = false,
@@ -21,6 +22,8 @@ export function VaultSecureField({
   className
 }: {
   title: string
+  /** What the empty field says, when it isn't the title: "Password (leave empty to keep it)". */
+  prompt?: string
   value: string
   onChange: (value: string) => void
   /** A one-time code: the phone's keyboard offers the code it just got. */
@@ -38,7 +41,7 @@ export function VaultSecureField({
         id={id}
         type="password"
         value={value}
-        placeholder={title}
+        placeholder={prompt ?? title}
         autoFocus={autoFocus}
         // `new-password` keeps the browser from filling in a saved password of this page's own.
         autoComplete={isCode ? 'one-time-code' : 'new-password'}

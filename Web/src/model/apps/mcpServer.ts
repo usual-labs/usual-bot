@@ -1,4 +1,6 @@
 /** Port of HermesKit/Apps/MCPServer.swift. */
+import { targetTitle } from '@/model/apps/connectionTarget'
+import { type MCPToolFilter, parseToolEffect, parseToolFilter, type ToolEffect } from '@/model/apps/mcpTools'
 import { isObject, str } from '@/model/routines/routine'
 
 /**
@@ -17,8 +19,10 @@ export interface MCPServer {
   /** `oauth`, `header`, or absent for none. */
   auth?: string
   enabled: boolean
-  /** The plugin that provides it. Such a server can't be changed or removed here. */
+  /** The plugin that provides it. Such a server can't be switched or removed here, only its tools. */
   plugin?: string
+  /** Which of its tools the Bot gets, when that's narrowed (mcpTools.ts). */
+  toolFilter?: MCPToolFilter
 }
 
 export function makeServer(fields: Partial<MCPServer> & Pick<MCPServer, 'name'>): MCPServer {
@@ -62,7 +66,8 @@ export function parseServer(value: unknown): MCPServer | null {
       .sort(),
     auth: str(value.auth),
     enabled: typeof value.enabled === 'boolean' ? value.enabled : true,
-    plugin: source === 'plugin' ? (str(value.plugin) ?? '') : undefined
+    plugin: source === 'plugin' ? (str(value.plugin) ?? '') : undefined,
+    toolFilter: parseToolFilter(value.tools)
   }
 }
 
@@ -70,11 +75,13 @@ export function parseServer(value: unknown): MCPServer | null {
 export interface MCPTool {
   name: string
   description?: string
+  /** What the server says it does to things; absent when the server or the gateway doesn't say. */
+  effect?: ToolEffect
 }
 
 export function parseTools(value: unknown): MCPTool[] {
   if (!Array.isArray(value)) return []
-  return value.flatMap((tool) => (isObject(tool) && typeof tool.name === 'string' ? [{ name: tool.name, description: str(tool.description) }] : []))
+  return value.flatMap((tool) => (isObject(tool) && typeof tool.name === 'string' ? [{ name: tool.name, description: str(tool.description), effect: parseToolEffect(tool.annotations) }] : []))
 }
 
 /** A value a catalog server needs before it can run, like an API key. */
@@ -96,6 +103,16 @@ export interface MCPCatalogEntry {
   /** The gateway fetches and builds it first, which takes a while. */
   needsInstall: boolean
   installed: boolean
+  /** The connected account it goes with, when it has one: that has the app's proper name. */
+  connectorSlug?: string
+}
+
+/**
+ * What to call a catalog entry: the catalog has only a lowercase ID (`google-workspace`), so the
+ * connected account's name where there is one, the ID's words capitalized otherwise.
+ */
+export function catalogTitle(entry: MCPCatalogEntry, connectorNames: ReadonlyMap<string, string>): string {
+  return connectorNames.get(entry.connectorSlug ?? entry.name) ?? connectorNames.get(entry.name) ?? targetTitle(entry.name)
 }
 
 export const entryUsesSignIn = (entry: MCPCatalogEntry) => entry.authType === 'oauth'
@@ -113,7 +130,8 @@ export function parseCatalogEntry(value: unknown): MCPCatalogEntry | null {
     url: str(value.url),
     command: str(value.command),
     needsInstall: value.needs_install === true,
-    installed: value.installed === true
+    installed: value.installed === true,
+    connectorSlug: str(value.connector_slug)?.toLowerCase()
   }
 }
 
