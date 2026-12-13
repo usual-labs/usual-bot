@@ -91,6 +91,35 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
   `testflight/<build>` tag (`:<build>`, `:latest`) and `v*` tag (`:<version>`), so web and
   TestFlight builds stay in step.
 
+## Where the page differs from the apps
+
+Features follow [decisions.md](decisions.md) as the apps do, including Hermes 1.0's (shown when
+their route or method answers, as there). These differ because a browser or our server is in the
+way:
+
+- **Hermes Cloud machines** are our server's to sign in to, like any gateway. It keeps each
+  machine's pass (`provider: hermes-cloud-pass`, no refresh token) and renews it through the home
+  gateway, naming the refused pass as `rejectedToken`; 401, 403, 404 or 409 there signs the machine
+  out. It reads the machine's address from the home's own `/api/cloud/machines`, never the page, and
+  keeps to `USUALBOT_ALLOWED_GATEWAYS`. The web doesn't offer the Nous sign-in Cloud needs: the home
+  Hermes must have one already.
+- **Answering from a notification** goes through a tab: the service worker hands the answer to an
+  open one (on the same gateway first), or keeps it and opens one, and the tab answers only a
+  request still waiting, saying why when it can't. Buttons are capped by `Notification.maxActions`
+  (two on Chromium; Safari and Firefox show none), so a question with more choices opens the chat.
+  No typed replies, and no answers for rooms or another gateway's requests.
+- **Sharing into Usual Bot** is the installed app's Web Share Target, mainly Chromium on Android:
+  `POST /share` reaches the service worker, which keeps it for the page's Send to sheet, and nothing
+  is sent until you send it. Without the service worker, our server answers `/share` with
+  `/?share=1`, which says nothing came through.
+- **Scanning a setup code** needs `BarcodeDetector` and a secure page; elsewhere it reads the code
+  from a picture.
+- **Report a Problem** keeps its trace in memory only (400 lines), so a reload loses it. Save
+  downloads the report, with no screenshot; a GitHub issue link holds at most 7000 characters,
+  dropping the trace's events first, else the report is copied.
+- **Back Up** downloads the archive (no save panel), and **Restore** uploads through
+  `/api/files/upload-stream`, up to 100 MB, deleting the upload even when Hermes refuses it.
+
 ## Traps
 
 - **A page on plain HTTP isn't a secure context**, which is how most self-hosted deployments are
@@ -104,12 +133,28 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
   the permission granted. Launch with `channel: 'chromium'` (the new headless mode) to see the
   notification settings as a browser does.
 
+- **Waiting on you has to watch each listed chat and room**, not only the gateway: an approval
+  changes a thread without changing the sidebar `GatewayModel` memoizes, so a Bot asking twice
+  would keep its first ask on screen (`useWaitingRows`).
+
+- **Settings' sub-pages** (`?page=models`, `?page=messaging`) replace the address, as its tabs do:
+  closing Settings goes back one entry. A tab switch drops the query.
+
+- **`SheetForm` wraps a `<form>`**: a sheet opened inside one can't hold another.
+
 ## Not on the web
 
-The ⌥Space panel, the menu bar item, sharing from other apps, Built-in Tailscale and launch at login
-have no web form. Dictation is the gateway's only (no on-device speech); Read Aloud uses the
-browser's voices. Shortcuts the browser keeps for itself (⌘N, ⌘W, ⌘T, ⌘L…) get other keys; the
-shortcut sheet lists the web's.
+The ⌥Space panel, the menu bar item, Built-in Tailscale, launch at login, and the connect screen's
+This Mac card and tailnet picker (our server dials, not the browser) have no web form, nor sharing
+from other apps where the browser has no Web Share Target. Dictation is the gateway's only (no
+on-device speech); Read Aloud uses the browser's voices. Shortcuts the browser keeps for itself (⌘N,
+⌘W, ⌘T, ⌘L, ⌘F, ⇧⌘R…) get other keys; the shortcut sheet lists the web's. `usualbot://` links can't
+open the page.
+
+Left out for now: a chat's outline rail and Go To…, following a quote in a room reply, messaging
+pairing requests in Waiting on you, the Inbox's notification, a room's "working since" and failure
+reasons, chat alerts in the room panel, stopping a routine run under way, and the profile's Pause
+and Notifications sections.
 
 ## Not verified
 
@@ -139,4 +184,10 @@ shortcut sheet lists the web's.
   service is the strictest about the VAPID `sub`, which is the repository's https URL so it names
   no one.
 - The installable app and its offline start in a real browser's install flow, and the icon badge
-  (`setAppBadge`), which only an installed app shows.
+  (`setAppBadge`), which only an installed app shows. Nor its shortcuts and Share Target.
+- What the December 2026 port brought from the apps ran in tests and demo mode only, not yet
+  against a gateway: Hermes 1.0's methods and routes, Back Up and Restore (and an archive over
+  1 MB through the relay), the checkup's actions, Hermes Cloud passes, scanning a setup code, the
+  Grok Bot export prompt against Hermes's importer, answering from a real notification, the phone's
+  swipes on a touch screen, and Sign In Again's links into Hermes's settings. Screen readers only
+  through the browser tests' roles and names.

@@ -516,6 +516,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   chat. Until that read, seconds after connecting, the old chat shows; a message sent in that window
   goes into the archived chat. The share sheet opens by title, so it never does.
 
+- **On the web, New Chat keeps a reply quote from the earlier chat** above the message box: drafts
+  are kept per Bot, which the new chat shares, so its first message can quote words the new chat
+  doesn't show.
+
 - **A Cloud machine's renewal makes its own sign-in to the home gateway.** While the machine is in
   use the home isn't, so nothing else renews the home's tokens then; but a switch while the home's
   old session is mid-renewal could spend its refresh token twice on the Mac, which has no

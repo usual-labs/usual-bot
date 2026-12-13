@@ -21,7 +21,7 @@ surface. Why it's built this way is in [docs/agents/web.md](../docs/agents/web.m
 |---|---|
 | `src/gateway/` | The link (`GatewayLink`), the canonical protocol's routing and fences, anything about the wire |
 | `src/model/` | Domain classes ported from HermesKit (AppModel, ChatThread, RoomThread, Roster…), extending `Observable` |
-| `src/features/<area>/` | Screens and components for one area, ported from UsualUI (`shell`, `sidebar`, `thread`, `composer`, `rooms`, `profile`, `routines`, `apps`, `settings`, `voice`, `terminal`, `screen`, `search`, `vault`, `notifications`, `connect`) |
+| `src/features/<area>/` | Screens and components for one area, ported from UsualUI (`shell`, `sidebar`, `thread`, `composer`, `rooms`, `profile`, `routines`, `apps`, `settings`, `setup`, `askHermes`, `bringOver`, `voice`, `terminal`, `screen`, `search`, `library`, `files`, `vault`, `pause`, `notifications`, `installed`, `report`, `usage`, `connect`) |
 | `src/components/ui/` | shadcn/ui components, restyled with our tokens where needed |
 | `src/demo/` | Demo mode's made-up gateways and Bots (the port of `AppModel.demo()`) |
 | `src/styles.css` | Theme tokens from UsualUI's `Theme.swift`, light and dark |
@@ -56,10 +56,15 @@ surface. Why it's built this way is in [docs/agents/web.md](../docs/agents/web.m
 - On the server (`/api/gateways/:id/shared`, `SharedSidebar`), shared by every browser: the list
   and order of sidebar sections, the order of pinned chats, a room's section and pin. A Bot's own
   section and pin are saved on the Bot (`BotMetaWrite`). Gateways and sign-ins are the server's own.
+- On the gateway where Hermes has a place: a Bot's pause (`ui_meta['usual-bot']`, with its
+  revision) and, from plugin 0.17.0, each chat's notification level and mute (the plugin's
+  `settings["alerts"]`; older plugins keep them per browser).
 - Per browser (`src/lib/storage.ts`; IndexedDB for the offline copy, `src/model/offline/`): the
-  gateway in use, the last chat on each, folded sections, appearance, sidebar width, dictation
-  choice, drafts, offline copy, notification and mute choices. `GatewayStore.wipe` deletes a
-  gateway's when it's signed out, here or in another browser; add a new per-gateway key there.
+  gateway in use, the last chat on each, folded sections, appearance, Simple or Advanced, sidebar
+  width, dictation choice, drafts, offline copy, notification choices, pinned messages and earlier
+  chats, snoozes, the Unread filter, people denied on a messaging app, a Bring Over under way.
+  `GatewayStore.wipe` deletes a gateway's when it's signed out, here or in another browser: a new
+  per-gateway key registers with `GatewayStore.onWipe`.
 
 ## The model
 

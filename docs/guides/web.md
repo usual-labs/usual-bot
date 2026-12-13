@@ -25,10 +25,13 @@ it (a proxy with single sign-on, for example).
 
 ## What's not on the web
 
-The ⌥Space Quick Message panel, the menu bar, sharing from other apps, Built-in Tailscale and
-starting at login are Mac or iPhone only. Dictation uses your gateway's speech-to-text, since a
-browser has no private on-device dictation. A few keyboard shortcuts the browser keeps for itself
-have other keys on the web; press ? (or ⌃⌘/, Ctrl+Alt+/ on Windows and Linux) to see them.
+The ⌥Space Quick Message panel, the menu bar, Built-in Tailscale and starting at login are Mac or
+iPhone only. Sharing from other apps works only into the installed app, where the browser offers it
+(Chrome on Android, mainly). Dictation uses your gateway's speech-to-text, since a browser has no
+private on-device dictation. A few keyboard shortcuts the browser keeps for itself have other keys
+on the web, such as ⌥⌘F for Find in Chat (⌘F stays the browser's); press ? (or ⌃⌘/, Ctrl+Alt+/ on
+Windows and Linux) to see them. Report a Problem can't add a screenshot, and forgets what it
+recorded when you reload the page.
 
 ## What you need
 
@@ -97,8 +100,14 @@ open is notified only when you have no Mac or iPhone signed up, so you don't hea
 To be notified in a browser anyway, turn on **Always notify this browser** in Settings ›
 Notifications.
 
-While a Usual Bot tab is in front, what a Bot says in another chat shows inside the page. To quiet a
-Bot or a room in one browser only, turn it off under **Bots and rooms in this browser**.
+While a Usual Bot tab is in front, what a Bot says in another chat shows inside the page. To choose
+what a Bot or a room alerts you about, pick **All**, **Only When It Needs Me** or **Nothing** under
+**Bots and rooms** in Settings › Notifications, or mute it for a while. With plugin 0.17.0 or later
+the choice is the same on all your devices; with an older one it's this browser's.
+
+In Chrome and Edge, a notification that asks for your OK has **Allow once** and **Don't allow**, and
+a question with one or two choices shows them as buttons. Usual Bot opens a tab to give your answer
+if none is open. Other browsers show no buttons: click the notification to answer in the chat.
 
 Browsers need `https` (or `localhost`) for notifications and the microphone, which the tailnet
 setup gives you. On plain `http`, alerts show only while the tab is open.
@@ -138,7 +147,7 @@ The server answers only at IP addresses, `localhost`, `*.ts.net` names and the n
 | `PORT` | The port the server listens on. Default `8080`. |
 | `HOST` | The address it listens on. The image listens on all of them; the tailnet setup uses `127.0.0.1`, inside the container's own network. |
 | `USUALBOT_HOSTS` | Extra host names the page may be opened at, comma-separated. |
-| `USUALBOT_ALLOWED_GATEWAYS` | Only these gateway addresses can be added, comma-separated. Empty allows any. |
+| `USUALBOT_ALLOWED_GATEWAYS` | Only these gateway addresses can be added, Hermes Cloud machines included, comma-separated. Empty allows any. |
 | `USUALBOT_UPDATES` | `1` in official images: check for a newer image every six hours. `0` turns it off. |
 | `USUALBOT_DATA` | Where the server keeps its file. `/data` in the image. |
 
@@ -150,8 +159,10 @@ user, but not encrypted: treat the volume like a password store. Removing a gate
 deletes its sign-in. Passwords you add to a Bot's Vault pass through the server on their way to the
 gateway; it doesn't keep them.
 
-Each browser keeps its own appearance, drafts, notification choices and an offline copy of your
-chats, so you can read them while the gateway is away. Signing out of a gateway removes that copy.
+Each browser keeps its own appearance, drafts, notification choices, pinned messages, snoozed chats
+and an offline copy of your chats, so you can read them while the gateway is away. Signing out of a
+gateway removes them. A Bot's pause and each chat's notifications are kept on your gateway, so every
+device sees them.
 
 ## Build it yourself
 
