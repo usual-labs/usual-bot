@@ -190,7 +190,7 @@ export function NewBotSheet({ open, onOpenChange, onCreated }: { open: boolean; 
     >
       <DialogContent className="rounded-card bg-floating shadow-float sm:max-w-[420px]" onInteractOutside={(event) => event.preventDefault()}>
         <DialogTitle className="text-[17px]">{restoring ? 'Restore Bot' : 'New Bot'}</DialogTitle>
-        <DialogDescription className="sr-only">A name and a look, and what it’s for if you like.</DialogDescription>
+        <DialogDescription className="sr-only">{restoring ? 'A backup becomes a new Bot.' : 'A name and a look, and what it’s for if you like.'}</DialogDescription>
         {open && (
           <NewBotForm
             showsTitle={false}
