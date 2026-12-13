@@ -206,7 +206,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
           <>
             {date && <DateLabel text={date} />}
             <div className={cn('transition-opacity duration-150', editing !== null && item.id > editing && 'opacity-40')}>
-              <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} sources={sourcesOf(items, row.index)} working={isLast ? working : null} />
+              <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} sources={sourcesOf(items, row.index)} writing={running && isLast} working={isLast ? working : null} />
             </div>
           </>
         )

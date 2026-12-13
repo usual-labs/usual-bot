@@ -215,7 +215,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     return (
       <>
         {date && <DateLabel text={date} />}
-        <ItemView item={item} scope={contact.id} agentName={contact.name} author={item.content.kind === 'member' ? author(item.content.id) : null} />
+        <ItemView item={item} scope={contact.id} agentName={contact.name} author={item.content.kind === 'member' ? author(item.content.id) : null} writing={room.isBusy && row.index === items.length - 1} />
       </>
     )
   }

@@ -4,6 +4,7 @@
  * previews, and the pages its searches found as Sources), and Ops's reply with a date, an address,
  * a phone number and a file path to act on. All made up.
  */
+import { registerDemoFile } from '@/features/files/fileSource'
 import type { ThreadState } from '@/model/chat/threadState'
 import type { HistoryMessage, ToolStep } from '@/model/chat/transcriptItem'
 import type { WebSource } from '@/model/chat/webSources'
@@ -107,13 +108,19 @@ export function addDemoSources(state: ThreadState) {
 }
 
 /** Ops books a visit to swap db-1's disk. A made-up address, and a number from the range kept for fiction. */
+/** The checklist Ops's reply names, for its path's Open. */
+const checklistPath = '/Users/Shared/Ops/db-1-disk-swap.txt'
+registerDemoFile(checklistPath, async () =>
+  new Blob(['db-1 disk swap\n\n- Fail over reads to db-2 the evening before\n- Badge in at the front desk with ID\n- Swap the replica disk in bay 3 only\n- Check the RAID rebuild before leaving\n'], { type: 'text/plain' })
+)
+
 export const tappableTextTurn: HistoryMessage[] = [
   { role: 'user', text: 'Can someone swap the failing disk in db-1 this week?', reactions: [] },
   {
     role: 'assistant',
     text: `Booked. The data centre can swap it **next Thursday at 10:00 AM**, at 1200 Harbor Road, Oakland, CA 94607. If you're running late, their front desk is on (415) 555-0142.
 
-I left the visit checklist in /Users/Shared/Ops/db-1-disk-swap.txt, and \`/var/lib/postgresql\` stays untouched: the swap is on the replica's disk.`,
+I left the visit checklist in ${checklistPath}, and \`/var/lib/postgresql\` stays untouched: the swap is on the replica's disk.`,
     reactions: []
   }
 ]

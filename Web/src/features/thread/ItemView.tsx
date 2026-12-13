@@ -15,6 +15,7 @@ import { fromRoutine } from '@/model/chat/gatewayTurn'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
 import type { WebSource } from '@/model/chat/webSources'
+import { detected } from '@/model/chat/detectedText'
 import { cn } from '@/lib/utils'
 import { ActivityLine, Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLines, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
 import { MediaView } from '@/features/thread/Media'
@@ -48,6 +49,8 @@ export interface ItemViewProps {
   spokenTexts?: Record<string, string>
   /** The pages the reply's turn searched or read, shown under it (chats only). */
   sources?: readonly WebSource[]
+  /** The message still being written: its dates, addresses and the like aren't looked for until it's done. */
+  writing?: boolean
   /** What the Bot is doing now, for the newest tool line to say. */
   working?: WorkingWords | null
   author?: MemberAuthor | null
@@ -65,14 +68,14 @@ export function AgentBubble({ joinsAbove = false, joinsBelow = false, children }
   )
 }
 
-export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, sources = noSources, working = null, author = null }: ItemViewProps) {
+export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, sources = noSources, writing = false, working = null, author = null }: ItemViewProps) {
   const content = item.content
   const readingKey = `${scope}:${item.id}`
   switch (content.kind) {
     case 'user':
       return (
         <MessageRow item={item} text={messageParts(splitAttachments(content.text).text).flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n\n')} author="You" isMine readingKey={readingKey}>
-          <UserBubbleContent text={content.text} />
+          <UserBubbleContent text={content.text} detects={!writing} said={item.date} />
         </MessageRow>
       )
     case 'assistant':
@@ -82,7 +85,7 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
             {/* Each at its own width, as the Mac's leading VStack, and never wider than the row. */}
             <div className="flex max-w-full min-w-0 flex-col items-start gap-2">
               <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow}>
-                <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} />
+                <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} detects={!writing} said={item.date} />
               </AgentBubble>
               <LinkPreviewRow text={content.text} excluding={sources} />
               {sources.length > 0 && <SourcesRow sources={sources} />}
@@ -100,7 +103,7 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
               <span className="text-[12.5px] font-semibold text-secondary-ink">{name}</span>
               <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
                 <AgentBubble>
-                  <MessageBody text={content.text} place={{ item: item.id, author: content.id }} />
+                  <MessageBody text={content.text} place={{ item: item.id, author: content.id }} detects={!writing} said={item.date} />
                 </AgentBubble>
                 {/* A pull request's state is asked of the Bot that wrote it. No Sources: a room keeps members' replies, not their steps. */}
                 <LinkPreviewRow text={content.text} />
@@ -156,7 +159,7 @@ function BotAskRow({ item }: { item: TranscriptItem }) {
 }
 
 /** Your message as wide as its text: attachments above the bubble, and inside it what it quotes, each quote with what you said to it. */
-export function UserBubbleContent({ text }: { text: string }) {
+export function UserBubbleContent({ text, detects = false, said = null }: { text: string; detects?: boolean; said?: number | null }) {
   const { text: withQuote, attachments } = splitAttachments(text)
   const parts = messageParts(withQuote)
   // Audio and video you sent get a player; the rest show as tiles.
@@ -186,7 +189,7 @@ export function UserBubbleContent({ text }: { text: string }) {
                 {part.text}
               </p>
             ) : (
-              <PlainText key={index} text={part.text} />
+              <PlainText key={index} text={part.text} items={detects ? detected(part.text, said) : undefined} />
             )
           )}
         </div>
@@ -284,8 +287,8 @@ export function BotExchangeLine({ exchange, items, agentName, scope, running, re
               <ReportPeek text={first.content.text} style="markdown" />
             </>
           )}
-          {rest.map((item) => (
-            <ItemView key={item.id} item={item} scope={scope} agentName={agentName} />
+          {rest.map((item, index) => (
+            <ItemView key={item.id} item={item} scope={scope} agentName={agentName} writing={running && index === rest.length - 1} />
           ))}
         </div>
       )}
