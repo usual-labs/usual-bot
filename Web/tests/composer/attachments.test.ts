@@ -1,6 +1,6 @@
 /** Port of UsualUITests/PastedAttachmentsTests.swift for a browser's paste and drop (src/features/composer/attachments.ts). */
 import { describe, expect, it } from 'vitest'
-import { attachmentName, attachmentsFrom, carriesFiles, droppedFiles, pastedFiles, tooLargeNote, type Transfer } from '@/features/composer/attachments'
+import { attachmentName, attachmentsFrom, carriesFiles, droppedFiles, pastedFiles, scannedName, tooLargeNote, type Transfer } from '@/features/composer/attachments'
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
@@ -53,6 +53,12 @@ describe('naming', () => {
     expect(attachmentName(new File([png], '', { type: 'image/jpeg' }), true)).toBe('Image.jpg')
     expect(attachmentName(new File([png], 'IMG_0042.jpeg', { type: 'image/jpeg' }), true)).toBe('IMG_0042.jpeg')
     expect(attachmentName(new File([png], 'image.png', { type: 'image/png' }))).toBe('image.png')
+  })
+
+  it('names a scanned page as a scan, keeping its picture type', () => {
+    expect(scannedName('IMG_0042.JPG')).toBe('Scan.jpg')
+    expect(scannedName('image.png')).toBe('Scan.png')
+    expect(scannedName('photo')).toBe('Scan.jpg')
   })
 
   it('makes attachments ready to send, each with its own ID', async () => {

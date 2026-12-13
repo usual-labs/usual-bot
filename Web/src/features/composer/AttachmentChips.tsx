@@ -3,17 +3,18 @@
  *
  * The + at the start of the message box: on a wide page it opens the file picker, or in a chat
  * offers Choose Files and Record Voice Note, as the Mac does; on a phone it offers Photo Library,
- * Take Photo and Choose File, and in a chat Record Voice Note, as the iPhone app does. Files
+ * Take Photo, Scan Document and Choose File, and in a chat Record Voice Note, as the iPhone app
+ * does. Scan Document is the browser's camera, one photo (`scannedName`). Files
  * waiting in the box show as tiles above the text, each with a button to remove it; an image as its
  * thumbnail, a long paste as its first line (`PastedTextChip`), and a voice note with what was
  * heard in it (`VoiceNoteChip`).
  */
-import { AudioLines, Camera, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
+import { AudioLines, Camera, ScanLine, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { attachmentsFrom, tooLargeNote } from '@/features/composer/attachments'
+import { attachmentsFrom, scannedName, tooLargeNote } from '@/features/composer/attachments'
 import { PastedTextChip } from '@/features/composer/PastedTextChip'
 import { VoiceNoteChip } from '@/features/composer/VoiceNoteChip'
 import { fileKind } from '@/features/files/fileKind'
@@ -43,17 +44,19 @@ export function AttachButton({
   const any = useRef<HTMLInputElement>(null)
   const photos = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
-  const take = async (input: HTMLInputElement | null) => {
+  const scan = useRef<HTMLInputElement>(null)
+  const take = async (input: HTMLInputElement | null, scanned = false) => {
     if (!input?.files?.length) return
     const picked = await attachmentsFrom(Array.from(input.files))
     input.value = ''
-    onAdd(picked)
+    onAdd(scanned ? picked.map((file) => ({ ...file, name: scannedName(file.name) })) : picked)
   }
   const inputs = (
     <>
       <input ref={any} type="file" multiple hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget)} />
       <input ref={photos} type="file" accept="image/*" multiple hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget)} />
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget)} />
+      <input ref={scan} type="file" accept="image/*" capture="environment" hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget, true)} />
     </>
   )
   const look = cn(roundButton, phone ? 'bg-ink/8 text-ink' : 'text-secondary-ink hover:bg-ink/8 hover:text-ink')
@@ -75,6 +78,10 @@ export function AttachButton({
             <DropdownMenuItem onSelect={() => camera.current?.click()}>
               <Camera aria-hidden="true" />
               Take Photo
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => scan.current?.click()}>
+              <ScanLine aria-hidden="true" />
+              Scan Document
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => any.current?.click()}>
               <FolderOpen aria-hidden="true" />
