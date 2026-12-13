@@ -27,6 +27,7 @@ import { openLibrary } from '@/features/library/LibraryView'
 import { NewBotDialog } from '@/features/profile/NewBotDialog'
 import { NotificationHost } from '@/features/notifications/NotificationHost'
 import { AppEntries } from '@/features/installed/AppEntries'
+import { PushToTalkHost } from '@/features/voice/PushToTalkPill'
 import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
 import { RoomEditorHost } from '@/features/rooms/RoomEditing'
 import { ShellStartHosts } from '@/features/connect/StartHosts'
@@ -180,6 +181,8 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       <NotificationHost />
       {/* The installed app's shortcuts and shares, and a tap as a reply lands on a phone. */}
       <AppEntries gateway={gateway} />
+      {/* The key Settings › General chose for push to talk, and its pill. */}
+      <PushToTalkHost />
       <NewRoomDialog open={shellState.newRoomOpen} onOpenChange={shellState.setNewRoomOpen} onCreated={(id) => navigation.openContact(id)} />
       {/* Rename and delete dialogs from the sidebar's room menu and the room's panel. */}
       <RoomEditorHost />

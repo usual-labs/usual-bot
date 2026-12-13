@@ -65,6 +65,16 @@ export function attachmentName(file: File, pasted = false): string {
   return ext ? `Image.${ext}` : 'File'
 }
 
+/**
+ * A page photographed with Scan Document: `Scan.jpg`, as the iPhone names its scan `Scan.pdf`
+ * (UsualUI/Thread/DocumentScan.swift). The browser's camera takes one photo, with no page
+ * detection or text read on the device, so it goes as a picture the Bot reads itself.
+ */
+export function scannedName(name: string): string {
+  const dot = name.lastIndexOf('.')
+  return `Scan.${dot > 0 ? name.slice(dot + 1).toLowerCase() : 'jpg'}`
+}
+
 /** Types a Bot can't look at as images, which become JPEG when this browser can read them (the Mac turns HEIC and TIFF into JPEG). */
 const converted = new Set(['image/heic', 'image/heif', 'image/tiff'])
 

@@ -19,6 +19,7 @@
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ServerRequest } from '@vendor/hermes/json-rpc-channel'
 import type { Attachment } from '@/model/chat/attachment'
+import type { BackgroundProcess } from '@/model/chat/backgroundProcess'
 import type { BotDelivery } from '@/model/chat/botTalk'
 import { type CachedThread, cachedItemLimit } from '@/model/chat/cachedThread'
 import type { ChatModel, ChatModelProvider, ChatUsage, PromptCache } from '@/model/chat/chatModel'
@@ -30,6 +31,7 @@ import { findReturnPoint, type NewLine, NewLineKeeper, type ReadableItem, type R
 import { emptySummary, sameSummary, type SidebarSummary } from '@/model/chat/sidebarSummary'
 import type { SlashCommand } from '@/model/chat/slashCommand'
 import { summarizeState } from '@/model/chat/summary'
+import { type ChatBranch, ThreadBranches } from '@/model/chat/threadBranches'
 import { ThreadCommands } from '@/model/chat/threadCommands'
 import { ThreadComputer } from '@/model/chat/threadComputer'
 import { ThreadConnections } from '@/model/chat/threadConnections'
@@ -38,8 +40,10 @@ import { ThreadEdit } from '@/model/chat/threadEdit'
 import { ThreadEvents } from '@/model/chat/threadEvents'
 import { ThreadFailures } from '@/model/chat/threadFailures'
 import { ThreadGoal } from '@/model/chat/threadGoal'
+import { ThreadHeldQueue } from '@/model/chat/threadHeldQueue'
 import { ThreadHelpers } from '@/model/chat/threadHelpers'
 import { ThreadOpening } from '@/model/chat/threadOpening'
+import { ThreadOutbox } from '@/model/chat/threadOutbox'
 import { ThreadPrompts } from '@/model/chat/threadPrompts'
 import { ThreadQueue } from '@/model/chat/threadQueue'
 import { ThreadSending } from '@/model/chat/threadSending'
@@ -58,9 +62,12 @@ export interface ChatThread
     ThreadEvents,
     ThreadSending,
     ThreadQueue,
+    ThreadHeldQueue,
+    ThreadOutbox,
     ThreadEdit,
     ThreadGoal,
     ThreadSideWork,
+    ThreadBranches,
     ThreadCommands,
     ThreadPrompts,
     ThreadConnections,
@@ -163,6 +170,14 @@ export class ChatThread extends Observable {
   botDeliveriesChecked = new Set<string>()
   /** Messages waiting for the running reply to end, in the order they'll go, then any held in this browser. */
   queue: QueuedMessage[] = []
+  /** The gateway holds its own queue on Stop (`hold_queue`; Hermes 1.0): its lists of what waits carry `queue_held` (`threadHeldQueue.ts`). */
+  ownerHoldsQueue = false
+  /** The gateway holds what's queued for your Stop, until you resume or send another message. */
+  gatewayHoldsQueue = false
+  /** Why Stop didn't reach Hermes, while the reply it was for runs on (`StopFailedBar`). */
+  stopFailure: string | null = null
+  /** A reply was stopped while messages waited in the outbox: they don't go until you send something (`threadOutbox.ts`). */
+  outboxPaused = false
   /** The goal the Bot is working toward by itself, as the gateway last reported it. `null` with none. */
   goal: Goal | null = null
   /** Stop, Continue or Clear is on its way to the gateway. */
@@ -170,7 +185,11 @@ export class ChatThread extends Observable {
   /** `compress()` is running. */
   isCompressing = false
   /** Background processes the Bot started from this chat that are still running, as `process.list` last said. */
-  runningProcesses: string[] = []
+  runningProcesses: BackgroundProcess[] = []
+  /** Background processes Stop was asked for and `process.kill` hasn't answered yet, by ID. */
+  stoppingProcesses = new Set<string>()
+  /** The git checkouts this chat and its helpers work in (Hermes 1.0's `session.worktrees`). */
+  branches: ChatBranch[] = []
   /** Goes up each time a turn ends, when an inline widget reads its page again: its Bot may have rewritten it. */
   turnsEnded = 0
   /** When this chat started loading with nothing to show, while it still is (ms). */
@@ -185,6 +204,12 @@ export class ChatThread extends Observable {
   // What the mixins keep. Not for views.
   /** @internal */ processTimer: ReturnType<typeof setTimeout> | null = null
   /** @internal */ processGeneration = 0
+  /** @internal The outbox is on its way out, one message after another. */ isSendingOutbox = false
+  /** @internal The demo: this chat is reconnecting, and comes back a few seconds after you look at it or write to it. */ demoComesBack = false
+  /** @internal The outbox as `context.outboxChanged` last heard it. */ toldOutbox = '[]'
+  /** @internal */ branchTimer: ReturnType<typeof setTimeout> | null = null
+  /** @internal */ branchGeneration = 0
+  /** @internal The gateway refused `session.worktrees` since this chat last attached. */ branchesUnsupported = false
   /** @internal */ announcedRequests = new Set<string>()
   /** @internal Background tasks' answers, kept apart: the gateway's copy of the chat lacks them. Newest last. */ backgroundResults: BackgroundResult[] = []
   /** @internal The newest event seen from the live session, and the numbering it belongs to. */ lastSeq = 0
@@ -315,6 +340,7 @@ export class ChatThread extends Observable {
     if (!visible) return
     if (!was) this.newLines.cameOnScreen(this.unreadCount, this.lastViewed)
     this.markViewed()
+    this.comeBackInDemo()
   }
 
   /** Attached and loaded, so messages can be sent. */
@@ -391,6 +417,13 @@ export class ChatThread extends Observable {
 
   /** After any change: works out what the sidebar shows again, tells it when that changed, and tells the views. */
   update() {
+    // What waits to send is kept with the drafts, so a reload doesn't lose it.
+    const outbox = this.outbox
+    const waiting = outbox.length === 0 ? '[]' : JSON.stringify(outbox.map(cachedQueued))
+    if (waiting !== this.toldOutbox) {
+      this.toldOutbox = waiting
+      this.context.outboxChanged?.(outbox.map(cachedQueued))
+    }
     const summary = summarizeState(this.state, this.turnIsForABot)
     if (!sameSummary(summary, this.sidebar)) this.sidebar = summary
     const told = `${this.activity}|${this.unreadCount}|${this.markedUnreadAt}|${JSON.stringify(this.sidebar)}`
@@ -509,9 +542,12 @@ applyMixins(ChatThread, [
   ThreadEvents,
   ThreadSending,
   ThreadQueue,
+  ThreadHeldQueue,
+  ThreadOutbox,
   ThreadEdit,
   ThreadGoal,
   ThreadSideWork,
+  ThreadBranches,
   ThreadCommands,
   ThreadPrompts,
   ThreadConnections,

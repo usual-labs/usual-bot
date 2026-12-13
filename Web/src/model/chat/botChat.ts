@@ -39,7 +39,7 @@ export interface Opened {
   replayEpoch: string | null
   /** The newest event the snapshot holds, in the session's numbering. */
   lastSequence: number | null
-  /** The snapshot's `pending` and `running`: what's queued behind the running turn. */
+  /** The snapshot's `pending`, `running` and `queue_held`: what's queued behind the running turn. */
   queue: unknown
 }
 
@@ -161,7 +161,8 @@ export function openedFrom(result: unknown, omitted = false): Opened {
     pendingConnection: field(result, 'pending_connection') ?? null,
     replayEpoch: str(field(result, 'replay_epoch')) ?? null,
     lastSequence: int(field(result, 'last_sequence')) ?? null,
-    queue: pending === undefined ? null : { pending, running: field(result, 'running') ?? false }
+    // `queue_held` only from a gateway that can hold its queue on Stop (Hermes 1.0).
+    queue: pending === undefined ? null : { pending, running: field(result, 'running') ?? false, ...(field(result, 'queue_held') === undefined ? {} : { queue_held: field(result, 'queue_held') }) }
   }
 }
 

@@ -8,7 +8,7 @@
  * gateway's events would arrive.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
-import { field } from '@/gateway/json'
+import { field, uuid } from '@/gateway/json'
 import { type Attachment, attachmentKind, type AttachmentRef } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { ConnectionTarget } from '@/model/apps/connectionTarget'
@@ -16,6 +16,7 @@ import { isResolved } from '@/model/chat/connectionRequest'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import { goalWhileReplying, makeGoal } from '@/model/chat/goal'
 import { queuedShown, shownWithFiles } from '@/model/chat/queuedMessage'
+import { isVoiceNote } from '@/model/chat/voiceNote'
 import type { ThreadState } from '@/model/chat/threadState'
 
 type Step = [pause: number, type: string, payload: Record<string, unknown>]
@@ -132,7 +133,7 @@ export class ThreadDemo {
   /** The demo has no gateway to send the next queued message when a reply ends. */
   startNextDemoQueued(this: ChatThread) {
     if (!this.isDemo || this.state.isRunning) return
-    const item = this.queue.find((queued) => !queued.isHeld)
+    const item = this.queue.find((queued) => !queued.isHeld && queued.outbox === undefined)
     if (!item) return
     this.queue = this.queue.filter((queued) => queued !== item)
     if (item.isFromWidget) return this.playDemoWidgetTurn(item.text)
@@ -143,11 +144,24 @@ export class ThreadDemo {
 
   /** The demo: a message with files shows as sent, as there's no gateway to upload them to. */
   sendDemo(this: ChatThread, text: string, attachments: Attachment[]) {
-    const refs = attachments.map((attachment): AttachmentRef => ({ kind: attachmentKind(attachment), path: '/home/hermes/shared/' + attachment.name }))
-    refs.forEach((ref, index) => ref.kind === 'image' && this.sentImages.set(ref.path, attachments[index].data))
+    const refs = this.demoRefs(attachments)
     this.state.sendLocally(shownWithFiles(text, refs))
     this.update()
     this.playDemoReply()
+  }
+
+  /**
+   * Where the demo says files went, kept so the page can show them back. A voice note gets a folder
+   * of its own, as each one sent is a new file the player mustn't mix up with the last, and plays
+   * from this browser's copy.
+   */
+  demoRefs(this: ChatThread, attachments: Attachment[]): AttachmentRef[] {
+    return attachments.map((attachment) => {
+      const folder = isVoiceNote(attachment.name) ? `demo-${uuid().slice(0, 8)}/` : ''
+      const ref: AttachmentRef = { kind: attachmentKind(attachment), path: '/home/hermes/shared/' + folder + attachment.name }
+      if (ref.kind === 'image' || folder) this.sentImages.set(ref.path, attachment.data)
+      return ref
+    })
   }
 
   /** `/goal <words>` and its `pause`, `resume` and `clear` in the demo. `false` for anything else. */

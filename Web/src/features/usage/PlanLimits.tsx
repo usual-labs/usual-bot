@@ -95,8 +95,8 @@ function dismiss(key: string) {
   for (const listener of listeners) listener()
 }
 
-/** The strip itself, for a chat (`chatWarningText`) or a room (`roomWarningText`). */
-export function PlanLimitNotice({ warning, text }: { warning: PlanLimitWarning; text: string }) {
+/** Whether `warning`'s strip shows: there is one, and ✕ hasn't hidden it. */
+export function usePlanLimitShown(warning: PlanLimitWarning | null): boolean {
   const keys = useSyncExternalStore(
     (listener) => {
       listeners.add(listener)
@@ -104,8 +104,15 @@ export function PlanLimitNotice({ warning, text }: { warning: PlanLimitWarning; 
     },
     () => local.get(dismissedKey) ?? ''
   )
+  if (!warning) return false
+  return isUsedUp(warning.limit) || !String(keys).split('\n').includes(warning.dismissKey)
+}
+
+/** The strip itself, for a chat (`chatWarningText`) or a room (`roomWarningText`). */
+export function PlanLimitNotice({ warning, text }: { warning: PlanLimitWarning; text: string }) {
+  const shown = usePlanLimitShown(warning)
   const usedUp = isUsedUp(warning.limit)
-  if (!usedUp && String(keys).split('\n').includes(warning.dismissKey)) return null
+  if (!shown) return null
   const Icon = usedUp ? OctagonX : TriangleAlert
   return (
     <div className="flex items-start gap-2 rounded-[18px] border border-border bg-floating py-2 pr-2 pl-3.5 shadow-float" role="status">

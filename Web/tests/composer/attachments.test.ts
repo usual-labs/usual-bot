@@ -1,6 +1,6 @@
 /** Port of UsualUITests/PastedAttachmentsTests.swift for a browser's paste and drop (src/features/composer/attachments.ts). */
 import { describe, expect, it } from 'vitest'
-import { attachmentName, attachmentsFrom, carriesFiles, droppedFiles, pastedFiles, tooLargeNote, type Transfer } from '@/features/composer/attachments'
+import { attachmentName, attachmentsFrom, carriesFiles, droppedFiles, pastedFiles, scannedName, tooLargeNote, type Transfer } from '@/features/composer/attachments'
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
@@ -55,10 +55,26 @@ describe('naming', () => {
     expect(attachmentName(new File([png], 'image.png', { type: 'image/png' }))).toBe('image.png')
   })
 
+  it('names a scanned page as a scan, keeping its picture type', () => {
+    expect(scannedName('IMG_0042.JPG')).toBe('Scan.jpg')
+    expect(scannedName('image.png')).toBe('Scan.png')
+    expect(scannedName('photo')).toBe('Scan.jpg')
+  })
+
   it('makes attachments ready to send, each with its own ID', async () => {
     const attachments = await attachmentsFrom([new File([png], 'image.png', { type: 'image/png' }), new File(['a,b'], 'data.csv', { type: 'text/csv' })], true)
     expect(attachments.map((attachment) => attachment.name)).toEqual(['Image.png', 'data.csv'])
     expect(new Set(attachments.map((attachment) => attachment.id)).size).toBe(2)
     expect(tooLargeNote(attachments[0])).toBeNull()
+  })
+})
+
+describe('a picture of the screen', () => {
+  it('is named for what you shared, numbered when the name is taken', async () => {
+    const { snapshotName } = await import('@/features/composer/screenSnapshot')
+    expect(snapshotName('window', [])).toBe('Window.png')
+    expect(snapshotName('monitor', ['Screen.png'])).toBe('Screen 2.png')
+    expect(snapshotName('browser', ['Browser tab.png', 'Browser tab 2.png'])).toBe('Browser tab 3.png')
+    expect(snapshotName(undefined, [])).toBe('Screen.png')
   })
 })

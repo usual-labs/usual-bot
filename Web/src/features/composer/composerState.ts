@@ -47,6 +47,13 @@ export class ComposerState extends Observable {
     this.changed()
   }
 
+  /** A file changed in the box: a long paste you edited. */
+  replaceAttachment(attachment: Attachment) {
+    if (!this.attachments.some((file) => file.id === attachment.id)) return
+    this.attachments = this.attachments.map((file) => (file.id === attachment.id ? attachment : file))
+    this.changed()
+  }
+
   removeAttachment(id: string) {
     this.attachments = this.attachments.filter((attachment) => attachment.id !== id)
     this.changed()

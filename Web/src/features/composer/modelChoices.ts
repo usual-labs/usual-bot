@@ -51,7 +51,7 @@ export function modelGroups(providers: readonly ChatModelProvider[], current: Ch
     // The chat's model may sit outside an aggregator's shortlist.
     const names = provider.slug === current.provider && !provider.models.includes(current.name) ? [current.name, ...provider.models] : provider.models
     const matching = names.filter((name) => {
-      const haystack = `${name} ${provider.name}`.toLowerCase()
+      const haystack = `${name} ${modelName(name)} ${provider.name}`.toLowerCase()
       return words.every((word) => haystack.includes(word))
     })
     return matching.length === 0 ? [] : [{ provider, models: matching }]

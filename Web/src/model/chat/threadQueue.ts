@@ -55,7 +55,7 @@ export class ThreadQueue {
 
   /** Whether Send Now can take `item` at the moment: files can't join a running reply, which takes only text. */
   canSendNow(this: ChatThread, item: QueuedMessage): boolean {
-    return this.canSend && !item.isFromWidget && (queuedFiles(item).length === 0 || !this.state.isRunning)
+    return this.canSend && !item.isFromWidget && (queuedFiles(item).length === 0 || !this.state.isRunning) && !this.isHeldByStop(item)
   }
 
   /** Sends a queued message at once: into the running reply as a steer, or as the next message when nothing runs. */
@@ -89,13 +89,14 @@ export class ThreadQueue {
     void this.takeBack(item)
   }
 
-  /** Queues the held messages again, in order. With nothing running the first starts at once. */
+  /** Sends the held messages, in order: the gateway's with `prompt.resume_queue`, and the ones held here queued again behind them. With nothing running the first starts at once. */
   resumeQueue(this: ChatThread) {
     if (!this.canSend) return
+    if (this.queueHeldByStop) this.releaseGatewayHold()
     const held = this.queue.filter((item) => item.isHeld)
     this.queue = this.queue.map((item) => (item.isHeld ? { ...item, isHeld: false } : item))
     if (this.isDemo) {
-      this.queue = this.queue.map((item) => ({ ...item, admissionId: 'demo' }))
+      this.queue = this.queue.map((item) => (item.outbox === undefined ? { ...item, admissionId: 'demo' } : item))
       this.update()
       if (!this.state.isRunning) this.startNextDemoQueued()
       return
@@ -130,7 +131,8 @@ export class ThreadQueue {
       else if (status === 'terminal') this.queue = this.queue.filter((queued) => queued.id !== item.id)
       else {
         const admission = str(field(receipt, 'admission_id'))
-        this.queue = this.queue.map((queued) => (queued.id === item.id ? { ...queued, admissionId: admission } : queued))
+        // Written offline, it's in the gateway's queue now, behind the reply.
+        this.queue = this.queue.map((queued) => (queued.id === item.id ? { ...queued, admissionId: admission, outbox: undefined, failure: undefined } : queued))
       }
       this.update()
       return null
@@ -142,6 +144,10 @@ export class ThreadQueue {
         return error
       }
       if (!found) return error
+      if (item.outbox !== undefined) {
+        this.notSent(item.id, error)
+        return error
+      }
       this.queue = this.queue.map((queued) => (queued.id === item.id ? { ...queued, isHeld: true, admissionId: undefined } : queued))
       this.notice(`Couldn’t queue your message, so it’s held here: ${describeError(error)}`)
       return error
@@ -207,6 +213,7 @@ export class ThreadQueue {
   adoptQueue(this: ChatThread, info: unknown, attaching = false) {
     const pending = field(info, 'pending')
     if (!Array.isArray(pending)) return
+    this.adoptQueueHold(info)
     const runningField = field(info, 'running')
     const running = typeof runningField === 'boolean' ? runningField : this.state.isRunning
     const waiting: QueuedMessage[] = []
@@ -223,7 +230,7 @@ export class ThreadQueue {
         // queued for a moment before it starts.
         if (!mine && !(running && rows(field(row, 'controls')).length > 0)) continue
         // Yours keeps what only this browser knows: the text without file lines, the files.
-        waiting.push({ ...(mine ?? queuedMessage(id, text)), isHeld: false, admissionId: str(field(row, 'admission_id')) })
+        waiting.push({ ...(mine ?? queuedMessage(id, text)), isHeld: false, outbox: undefined, failure: undefined, admissionId: str(field(row, 'admission_id')) })
       } else if (status === 'started' && mine) {
         if (attaching) this.queue = this.queue.filter((item) => item.id !== id)
         else this.began(id)

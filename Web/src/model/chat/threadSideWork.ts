@@ -9,6 +9,7 @@ import { field, int, nonBlank, rows, str, uuid } from '@/gateway/json'
 import { gatewayHTTP } from '@/gateway/http'
 import { plainMarkdown } from '@/model/chat/agentAlert'
 import { splitAttachments } from '@/model/chat/attachment'
+import { parseProcesses, processTitle, sameProcesses } from '@/model/chat/backgroundProcess'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { hiddenKind, news } from '@/model/chat/gatewayTurn'
 import { widgetPrefix } from '@/model/chat/queuedMessage'
@@ -151,15 +152,36 @@ export class ThreadSideWork {
   }
 
   adoptProcesses(this: ChatThread, processes: unknown) {
-    const running = Array.isArray(processes)
-      ? processes
-          .filter((row) => str(field(row, 'status')) === 'running')
-          .map((row) => str(field(row, 'session_id')))
-          .filter((id): id is string => id !== undefined)
-      : []
-    if (running.join('\n') === this.runningProcesses.join('\n')) return
+    const running = parseProcesses(processes, this.runningProcesses)
+    if (sameProcesses(running, this.runningProcesses)) return
     this.runningProcesses = running
     this.update()
+  }
+
+  /**
+   * Stops one of this chat's background processes. Hermes then tells the Bot it was terminated, as
+   * it does for any process that ends, so the Bot knows and the chat gets the line saying it stopped.
+   */
+  stopProcess(this: ChatThread, id: string) {
+    const process = this.runningProcesses.find((item) => item.id === id)
+    if (this.stoppingProcesses.has(id) || !process) return
+    if (this.isDemo) {
+      this.runningProcesses = this.runningProcesses.filter((item) => item.id !== id)
+      return this.notice(`You stopped ${processTitle(process)}`)
+    }
+    const sessionId = this.sessionId
+    const link = this.context.link()
+    if (sessionId === null || !link) return
+    this.stoppingProcesses = new Set([...this.stoppingProcesses, id])
+    this.update()
+    void link
+      .request('process.kill', { session_id: sessionId, process_id: id })
+      .catch((error: unknown) => this.notice(`Couldn’t stop ${processTitle(process)}: ${describeError(error)}`))
+      .finally(() => {
+        this.stoppingProcesses = new Set([...this.stoppingProcesses].filter((item) => item !== id))
+        this.update()
+        this.checkProcesses()
+      })
   }
 
   // MARK: - Recovery

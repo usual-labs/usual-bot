@@ -154,7 +154,10 @@ export class ThreadOpening {
     this.recoverMissed(true, true)
     this.checkProcesses()
     this.checkHelpers()
+    this.checkBranchesOnAttach()
     this.update()
+    // Once the attach is done and the chat ready: what was written meanwhile goes.
+    queueMicrotask(() => this.flushOutbox())
     return true
   }
 
@@ -241,7 +244,10 @@ export class ThreadOpening {
     this.recoverMissed(rejoined)
     this.checkProcesses()
     this.checkHelpers()
+    this.checkBranchesOnAttach()
     this.update()
+    // Once the attach is done and the chat ready: what was written meanwhile goes.
+    queueMicrotask(() => this.flushOutbox())
   }
 
   /** Shows the gateway's copy of the transcript in place of the one on screen. */
@@ -282,6 +288,9 @@ export class ThreadOpening {
     this.processGeneration++
     if (this.processTimer) clearTimeout(this.processTimer)
     this.processTimer = null
+    this.branchGeneration++
+    if (this.branchTimer) clearTimeout(this.branchTimer)
+    this.branchTimer = null
     this.sessionId = null
     this.vaultPrompts = []
     this.approvals = []

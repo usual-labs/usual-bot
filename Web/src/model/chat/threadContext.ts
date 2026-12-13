@@ -6,6 +6,7 @@ import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { GatewayHTTP } from '@/gateway/http'
 import type { Link } from '@/gateway/link'
 import type { AgentAlert } from '@/model/chat/cachedThread'
+import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import type { SidebarSummary } from '@/model/chat/sidebarSummary'
 import { Observable } from '@/model/observable'
 
@@ -38,6 +39,8 @@ export interface ThreadContext {
   http?(): GatewayHTTP | null
   /** The gateway's address, for a page of Hermes's own Webapp (`threadFailures.ts`). */
   gatewayAddress?(): string
+  /** What waits to send changed, for this browser to keep beside the drafts (`threadOutbox.ts`). */
+  outboxChanged?(outbox: QueuedMessage[]): void
 }
 
 export type ThreadPhase = 'loading' | 'ready' | 'failed'

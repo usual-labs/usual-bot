@@ -1,7 +1,7 @@
 /**
  * A chat in demo mode: sending and the scripted reply, an approval, a question, queueing a message
  * behind a running reply and stopping it, replying to words picked in a room, and a room's quotes,
- * files and members. The demo's chats answer without a gateway.
+ * files and members, and the bars above a phone's message box. The demo's chats answer without a gateway.
  */
 import { expect, type Page, test } from '@playwright/test'
 
@@ -20,7 +20,7 @@ test('sends a message and shows the reply as it works', async ({ page }) => {
   await expect(chat(page, 'Tutor').getByRole('textbox')).toHaveValue('')
   await expect(chat(page, 'Tutor').getByRole('article', { name: /^You, / }).last()).toContainText('What’s on for tomorrow?')
   // While it works the box steers, Send is Stop, and the working row says what it does.
-  await expect(chat(page, 'Tutor').getByRole('textbox', { name: 'Steer Tutor while it works' })).toBeVisible()
+  await expect(chat(page, 'Tutor').getByRole('textbox', { name: 'Tell Tutor more' })).toBeVisible()
   await expect(chat(page, 'Tutor').getByRole('button', { name: 'Stop Tutor' })).toBeVisible()
 
   await expect(chat(page, 'Tutor').getByText('I read the notes and ran the checks.')).toBeVisible({ timeout: 20_000 })
@@ -59,7 +59,7 @@ test('queues a message behind a reply, and Stop holds it until Resume', async ({
   const main = chat(page, 'Tutor')
   await main.getByRole('textbox', { name: 'Ask Tutor' }).fill('Plan the next lesson')
   await page.keyboard.press('Enter')
-  const steer = main.getByRole('textbox', { name: 'Steer Tutor while it works' })
+  const steer = main.getByRole('textbox', { name: 'Tell Tutor more' })
   await expect(steer).toBeVisible()
 
   // ⌥Return queues instead of steering.
@@ -111,4 +111,18 @@ test('quotes a late reply in a room, shows its files, and changes its members', 
   await sheet.getByRole('button', { name: 'Save' }).click()
   await expect(sheet).toBeHidden()
   await expect(room.getByText('Ops joined the room')).toBeVisible()
+})
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('leads the strip above the box with a bar that shows, and opens the rest', async ({ page }) => {
+    await page.goto('/g/demo-work/c/forge')
+    const main = chat(page, 'Forge')
+    // A bar with nothing to show (the computer card, the allowed line) takes no place in the strip.
+    await expect(main.getByText('Working in the background')).toBeVisible()
+    const more = main.getByRole('button', { name: /^\d+ more$/ })
+    await more.click()
+    await expect(main.getByRole('button', { name: 'Show fewer' })).toBeVisible()
+  })
 })

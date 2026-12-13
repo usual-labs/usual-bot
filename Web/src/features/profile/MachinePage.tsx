@@ -9,6 +9,7 @@ import { useModel } from '@/model/observable'
 import type { SkillList } from '@/model/skills/SkillList'
 import { ProfileForm, ProfileRow, ProfileSection } from '@/features/profile/ProfileParts'
 import { ComputerSection } from '@/features/screen/ComputerStill'
+import { modelName } from '@/model/chat/modelName'
 
 /**
  * The skills the Bot can use, as the profile's Skills row counts them, once they've loaded. The
@@ -38,7 +39,7 @@ export function MachinePage({ gateway, contact, skills }: { gateway: GatewayMode
       <ComputerSection gateway={gateway} contact={contact} />
       <ProfileSection title="Bot">
         <Row label="Profile" value={details?.profile} />
-        <Row label="Model" value={details?.model} />
+        <Row label="Model" value={details?.model === undefined ? undefined : modelName(details.model)} />
         <Row label="Provider" value={details?.provider} />
         <Row label="Skills" value={usable === null ? undefined : String(usable)} />
       </ProfileSection>

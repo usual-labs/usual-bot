@@ -59,16 +59,16 @@ function roleOf(item: TranscriptItem): 'user' | 'assistant' | null {
 }
 
 export class ThreadSending {
-  /** Attachments go out only between turns, one message at a time. */
+  /** Attachments go out only between turns, one message at a time, and after what waits in the outbox. */
   get canSendAttachments(): boolean {
     const thread = this as unknown as ChatThread
-    return thread.canSend && !thread.state.isRunning && !thread.isUploading
+    return thread.canSend && !thread.state.isRunning && !thread.isUploading && thread.outbox.length === 0
   }
 
   /** The message box can take files now: between turns, or into the queue behind a reply. */
   get takesAttachments(): boolean {
     const thread = this as unknown as ChatThread
-    return thread.canSendAttachments || (thread.canQueue && !thread.isUploading)
+    return thread.canSendAttachments || (thread.canQueue && !thread.isUploading && thread.outbox.length === 0)
   }
 
   /**
@@ -81,6 +81,11 @@ export class ThreadSending {
     if (this.canSend) {
       const notice = leftOutNotice(text)
       if (notice !== null) return this.notice(notice)
+    }
+    if (this.holdForLater(text)) return
+    // Your Stop holds the queue: this lets it go, and goes after it. Commands run as usual.
+    if (this.canSend && this.queueHeldByStop && !this.state.isRunning && text !== '' && !text.startsWith('/') && !this.questionTheBoxAnswers) {
+      return this.sendBehindHeld(text)
     }
     if (this.isDemo && this.canSend) {
       if (this.runDemoGoalCommand(text)) return
@@ -124,7 +129,7 @@ export class ThreadSending {
   async sendWithAttachments(this: ChatThread, raw: string, attachments: Attachment[]): Promise<boolean> {
     const text = raw.trim()
     if (attachments.length === 0) {
-      if (!this.canSend || text === '') return false
+      if (!(this.canSend || this.canHold) || text === '') return false
       this.send(text)
       return true
     }
@@ -136,9 +141,7 @@ export class ThreadSending {
         this.sendDemo(text, attachments)
         return true
       }
-      const refs = attachments.map((attachment): AttachmentRef => ({ kind: attachmentKind(attachment), path: '/home/hermes/shared/' + attachment.name }))
-      refs.forEach((ref, index) => ref.kind === 'image' && this.sentImages.set(ref.path, attachments[index].data))
-      this.enqueueFiles(text, refs, attachments)
+      this.enqueueFiles(text, this.demoRefs(attachments), attachments)
       return true
     }
     const sessionId = this.sessionId
@@ -161,8 +164,14 @@ export class ThreadSending {
         }
       }
       sent.forEach((ref, index) => ref.kind === 'image' && this.sentImages.set(ref.path, attachments[index].data))
-      // Still running once the files are up: they wait with the message. Ended meanwhile: they go now.
+      // Still running once the files are up: they wait with the message. Ended meanwhile: they
+      // go now, as between turns, unless your Stop holds the queue: then they go after it.
       if (queueing && this.canQueue) {
+        this.enqueueFiles(text, sent, attachments)
+        return true
+      }
+      if (this.queueHeldByStop) {
+        this.gatewayHoldsQueue = false
         this.enqueueFiles(text, sent, attachments)
         return true
       }
@@ -215,27 +224,44 @@ export class ThreadSending {
 
   /**
    * Asks the Bot to stop the running turn. The gateway confirms with an "interrupted" reply. Queued
-   * messages are held first, so stopping doesn't start the next one. A goal isn't stopped by this:
-   * Hermes judges what the reply got to and sends the Bot on (`stopGoal()`).
+   * messages are held, so stopping doesn't start the next one: by the gateway where it can
+   * (`threadHeldQueue.ts`), otherwise taken back and held here. Helpers in the background and
+   * commands the Bot left running carry on. A goal isn't stopped by this: Hermes judges what the
+   * reply got to and sends the Bot on (`stopGoal()`).
    */
   stop(this: ChatThread) {
     if (this.isDemo && this.state.isRunning) {
       // The demo's running reply has no gateway to interrupt it.
       this.cancelDemoTimers()
-      this.queue = this.queue.filter((item) => !item.isFromWidget).map((item) => ({ ...item, isHeld: true }))
+      this.queue = this.queue.filter((item) => !item.isFromWidget)
+      if (this.ownerHoldsQueue) this.gatewayHoldsQueue = this.queuedOnGateway.length > 0
+      else this.queue = this.queue.map((item) => (item.outbox === undefined ? { ...item, isHeld: true } : item))
       this.apply(this.demoEvent('message.complete', { status: 'interrupted' }))
       return
     }
     const sessionId = this.sessionId
     const link = this.context.link()
     if (!this.state.isRunning || sessionId === null || !link) return
+    this.stopFailure = null
+    this.update()
     void (async () => {
-      await this.holdQueue()
+      const params: Record<string, unknown> = { session_id: sessionId }
+      if (this.ownerHoldsQueue) {
+        // The gateway keeps what's queued there, held, in the same step it stops the reply.
+        await this.dropQueuedWidgetPrompts()
+        params.hold_queue = true
+      } else {
+        await this.holdQueue()
+      }
       try {
-        await link.request('session.interrupt', { session_id: sessionId })
+        await link.request('session.interrupt', params)
         if (this.goal?.status === 'active') this.notice('The goal carries on after this reply. Stop Goal ends it.')
       } catch (error) {
-        this.notice(describeError(error))
+        // Still running: the bar over the message box says so, with Retry.
+        if (this.state.isRunning) {
+          this.stopFailure = describeError(error)
+          this.update()
+        }
       }
     })()
   }

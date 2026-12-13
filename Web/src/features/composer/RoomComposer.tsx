@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { approvalPlaceholder } from '@/features/composer/approvalKeys'
 import { ChatDropZone } from '@/features/composer/ChatDropZone'
 import { useComposerState } from '@/features/composer/composerState'
+import { BarSlot } from '@/features/composer/ComposerBars'
 import { ConnectionNotice } from '@/features/composer/ConnectionNotice'
 import { MessageBox } from '@/features/composer/MessageBox'
 import { pageSelection, selectionQuote } from '@/features/composer/selectionReply'
@@ -101,8 +102,13 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
   return (
     <>
       {attaches && <ChatDropZone enabled onDrop={(files) => composer.addAttachments(files)} />}
-      <ConnectionNotice state={gateway.linkState} subject={contact.name} asOf={null} onRetry={() => gateway.reconnect()} />
-      <RoomPlanLimitNotice gateway={gateway} members={members} />
+      {/* Stacked on a phone too, as RoomPane.swift keeps them: a room has only these two. */}
+      <BarSlot>
+        <ConnectionNotice state={gateway.linkState} subject={contact.name} asOf={null} onRetry={() => gateway.reconnect()} />
+      </BarSlot>
+      <BarSlot>
+        <RoomPlanLimitNotice gateway={gateway} members={members} />
+      </BarSlot>
       <MessageBox
         conversation={contact.id}
         gatewayId={gateway.id}
@@ -120,6 +126,7 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
                 attachments: composer.attachments,
                 add: (files) => composer.addAttachments(files),
                 remove: (attachment) => composer.removeAttachment(attachment.id),
+                update: (attachment) => composer.replaceAttachment(attachment),
                 canSend: room.canSend,
                 isUploading: room.pending.some((message) => (message.files?.length ?? 0) > 0),
                 send: (text, files) => sendWithFiles(room, text, files),

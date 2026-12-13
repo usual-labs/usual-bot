@@ -19,7 +19,8 @@ export function connectionNoticeText(state: Pick<LinkState, 'hasNetwork' | 'prob
   return `${problem} This is ${subject} as of ${time}.`
 }
 
-export function ConnectionNotice({ state, subject, asOf, onRetry }: { state: LinkState; subject: string; asOf: number | null; onRetry: () => void }) {
+/** Whether the strip shows: the gateway has been out of reach for 10 seconds. */
+export function useConnectionNoticed(state: LinkState): boolean {
   const [shown, setShown] = useState(false)
   const since = state.offlineSince
   useEffect(() => {
@@ -30,7 +31,11 @@ export function ConnectionNotice({ state, subject, asOf, onRetry }: { state: Lin
     const timer = setTimeout(() => setShown(true), linkStripDelayMs - waited)
     return () => clearTimeout(timer)
   }, [since])
-  if (!shown || !state.applies || state.isOnline) return null
+  return shown && state.applies && !state.isOnline
+}
+
+export function ConnectionNotice({ state, subject, asOf, onRetry }: { state: LinkState; subject: string; asOf: number | null; onRetry: () => void }) {
+  if (!useConnectionNoticed(state)) return null
   const Icon = state.hasNetwork ? Wifi : WifiOff
   return (
     <div role="status" className="flex items-baseline gap-2 rounded-[18px] border border-border bg-floating py-2 pr-3 pl-3.5 shadow-float">

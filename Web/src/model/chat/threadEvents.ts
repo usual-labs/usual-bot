@@ -98,6 +98,7 @@ export class ThreadEvents {
     // so they're kept in the chat as stopped rather than left out.
     if (type === 'message.complete' && field(payload, 'status') === 'interrupted' && !this.helperControls) this.state.live.stopRunningHelpers()
     this.state.apply(event)
+    this.noteBranchEvent(type)
     if (type === 'message.complete' && wasRunning && !this.isVisible && !forABot) {
       const reply = this.state.items
         .slice(Math.min(itemsBefore, this.state.items.length))
@@ -117,6 +118,7 @@ export class ThreadEvents {
     if (type === 'message.complete' && (field(payload, 'status') !== undefined || field(payload, 'outcome') !== 'cancelled')) {
       this.widgetTurnRunning = false
       this.turnsEnded += 1
+      this.stopFailure = null
     }
     if (type === 'message.start') this.isCheckingGoal = false
     if (type === 'message.complete') {
@@ -125,6 +127,7 @@ export class ThreadEvents {
       // The turn may have left a process running, or one it watched may have ended.
       this.checkProcesses()
       if (field(payload, 'status') === 'interrupted') this.helpersAfterStop()
+      this.outboxAfterReply(payload)
     }
     if (this.isVisible) {
       this.lastViewed = Date.now()

@@ -101,9 +101,9 @@ test.describe('wide page', () => {
     await expect(page).toHaveURL(/\/c\/ops$/)
     await page.keyboard.press('Alt+Digit1')
     await expect(page).toHaveURL(/\/c\/atlas$/)
-    // From the first, up goes round to the last: the room, as snoozed Tutor isn't in the order.
+    // From the first, up goes round to the last: Scout, at the end of Other, as snoozed Tutor isn't in the order.
     await page.keyboard.press('Alt+ArrowUp')
-    await expect(page).toHaveURL(/\/r\/launch$/)
+    await expect(page).toHaveURL(/\/c\/scout$/)
     await page.keyboard.press(`${appKey}+s`)
     await expect(sidebar(page)).toHaveCSS('width', '280px')
   })

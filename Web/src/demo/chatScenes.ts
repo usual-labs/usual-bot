@@ -221,3 +221,17 @@ You'd only need to buy coriander and a lemon.`,
     ]
   }
 }
+
+/**
+ * Scout's chat (Demo+HeldQueue.swift): a reply you stopped on Hermes 1.0, which holds the two
+ * messages queued behind it until you resume them or send another.
+ */
+export const heldQueueChat: HistoryMessage[] = [
+  user('Find leads for next week: design studios in Lisbon that might need a CRM.'),
+  reply(`Three new leads for next week so far:
+
+1. **Atelier Norte**, 24 people, still tracking clients in spreadsheets.
+2. **Casa Mar Studio**, 61 people, hiring an operations lead.`)
+]
+
+export const heldQueueMessages = ['Only studios with fewer than 50 people.', 'Then draft a short intro email for the top three.']

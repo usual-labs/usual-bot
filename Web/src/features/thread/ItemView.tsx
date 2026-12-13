@@ -13,6 +13,8 @@ import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { refName, splitAttachments, type AttachmentRef } from '@/model/chat/attachment'
 import { type BotExchange, exchangeSteps, exchangeSummary } from '@/model/chat/botTalk'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
+import { shownFileName } from '@/model/chat/pastedText'
+import { isVoiceNote, splitVoiceNote } from '@/model/chat/voiceNote'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
 import type { WebSource } from '@/model/chat/webSources'
@@ -176,7 +178,9 @@ function BotAskRow({ item }: { item: TranscriptItem }) {
 export function UserBubbleContent({ text, itemId = null, detects = false, said = null }: { text: string; itemId?: number | null; detects?: boolean; said?: number | null }) {
   const finder = useChatFinder()
   const { text: withQuote, attachments } = splitAttachments(text)
-  const parts = messageParts(withQuote)
+  // A voice note's transcript rides at the end of the text; it shows under the note instead.
+  const spoken = attachments.some((ref) => isVoiceNote(ref.path)) ? splitVoiceNote(withQuote) : { text: withQuote, transcript: null }
+  const parts = messageParts(spoken.text)
   // Audio and video you sent get a player; the rest show as tiles.
   const isPlayable = (ref: AttachmentRef) => ref.kind === 'file' && ['audio', 'video'].includes(fileKind(ref.path))
   const playable = attachments.filter(isPlayable)
@@ -185,7 +189,7 @@ export function UserBubbleContent({ text, itemId = null, detects = false, said =
     <div data-found-bubble={itemId !== null || undefined} className="flex max-w-(--bubble-max) min-w-0 flex-col items-end gap-1.5 rounded-[18px]">
       {playable.map((ref) => (
         <div key={ref.path} className="w-full max-w-[440px] rounded-[18px] bg-selection p-2.5">
-          <MediaView path={ref.path} />
+          <MediaView path={ref.path} transcript={isVoiceNote(ref.path) ? (spoken.transcript ?? undefined) : undefined} voice={isVoiceNote(ref.path)} />
         </div>
       ))}
       {tiles.length > 0 && (
@@ -235,10 +239,12 @@ function AttachmentTile({ attachment }: { attachment: AttachmentRef }) {
   const isImage = attachment.kind === 'image' || fileKind(attachment.path) === 'image'
   const { phase } = useGatewayFile(isImage ? attachment.path : null)
   const name = refName(attachment) || fileName(attachment.path)
+  // A long paste (`pastedText.ts`) by what it is rather than its generated name.
+  const shown = shownFileName(name)
   return (
     <button
       type="button"
-      title={`Open ${name}`}
+      title={`Open ${shown}`}
       onClick={() => openMedia(source, { name, path: attachment.path })}
       className="flex cursor-pointer items-center gap-2 overflow-hidden rounded-[14px] border border-border bg-pane text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
@@ -246,8 +252,8 @@ function AttachmentTile({ attachment }: { attachment: AttachmentRef }) {
         <img src={phase.url} alt={name} className="block max-h-40 max-w-[220px] object-cover" />
       ) : (
         <span className="flex max-w-[220px] flex-col px-3 py-2">
-          <span className="truncate text-[13px] font-medium text-ink">{name}</span>
-          <span className="text-[12px] text-secondary-ink">{isImage ? (phase.kind === 'failed' ? 'Image' : 'Getting the image…') : 'File'}</span>
+          <span className="truncate text-[13px] font-medium text-ink">{shown}</span>
+          <span className="text-[12px] text-secondary-ink">{isImage ? (phase.kind === 'failed' ? 'Image' : 'Getting the image…') : shown === name ? 'File' : 'Text'}</span>
         </span>
       )}
     </button>

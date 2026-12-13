@@ -48,13 +48,13 @@ export type Inbound = { event: GatewayEvent } | { request: PlainRequest }
 export const profileRouted = new Set([
   'session.resume', 'session.info', 'session.history', 'session.events.since', 'session.interrupt',
   'session.steer', 'session.mutate', 'session.detach', 'prompt.submit', 'prompt.cancel', 'prompt.btw',
-  'prompt.background',
+  'prompt.background', 'prompt.resume_queue',
   'approval.respond', 'clarify.respond', 'message.react', 'file.attach', 'image.attach_bytes',
   'commands.catalog', 'command.dispatch', 'slash.exec', 'model.options', 'config.set', 'reload.mcp',
   'connection.respond', 'session.control', 'session.control.read', 'process.list',
   // Hermes 1.0's, as HermesKit has them, for the ports that call them.
-  'prompt.resume_queue', 'process.kill', 'process.stop', 'session.export', 'subagent.list', 'subagent.tail',
-  'subagent.steer', 'subagent.interrupt', 'session.worktrees'
+  'process.kill', 'process.stop', 'session.export', 'subagent.list', 'subagent.tail', 'subagent.steer',
+  'subagent.interrupt', 'session.worktrees'
 ])
 
 export class CanonicalProtocol {

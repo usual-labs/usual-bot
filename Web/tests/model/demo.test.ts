@@ -22,12 +22,12 @@ describe('the demo', () => {
     expect(work.isDemo).toBe(true)
     expect(work.link).toBeNull()
     expect(app.gateways.map((gateway) => gateway.name)).toEqual(['Work', 'Home'])
-    expect(work.contacts.map((contact) => contact.id)).toEqual(['forge', 'atlas', 'scribe', 'ops', 'tutor', 'ledger', 'room:launch'])
+    expect(work.contacts.map((contact) => contact.id)).toEqual(['forge', 'atlas', 'scribe', 'ops', 'tutor', 'scout', 'ledger', 'room:launch'])
     expect(work.hiddenBots.map((contact) => contact.name)).toEqual(['Courier'])
     const blocks = work.blocks
     expect(blocks.map((block) => block.id)).toEqual([pinnedBlockId, 'demo-product', 'demo-back-office', unassignedBlockId])
     // Tutor is snoozed, in the Snoozed list.
-    expect(blocks.map((block) => block.contacts.map((contact) => contact.id))).toEqual([['atlas', 'scribe'], ['forge'], ['ops', 'ledger'], ['room:launch']])
+    expect(blocks.map((block) => block.contacts.map((contact) => contact.id))).toEqual([['atlas', 'scribe'], ['forge'], ['ops', 'ledger'], ['room:launch', 'scout']])
     const tutor = work.sidebarContacts.find((contact) => contact.id === 'tutor')!
     expect(tutor.snoozedUntil).toBeGreaterThan(Date.now())
     expect(tutor.pausedSince).toBeLessThan(Date.now())
@@ -59,7 +59,7 @@ describe('the demo', () => {
     // Garden's routine runs in a session of its own.
     expect(row('garden').activity).toBe('working')
     app.switchTo('demo-work')
-    expect(app.active?.contacts).toHaveLength(7)
+    expect(app.active?.contacts).toHaveLength(8)
   })
 
   it('never ends: signing out of both brings them back', async () => {

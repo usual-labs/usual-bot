@@ -2,21 +2,25 @@
  * Port of UsualUI/Thread/QueuedMessages.swift.
  *
  * The messages waiting above the message box, in the order they'll go: held ones first (Stop took
- * them back, and they wait for Resume), then the ones the gateway sends when the reply ends. Each can
- * be edited (back into the box, files too), sent now or removed. Files can't steer a reply, so a
- * message with files is sent now only when nothing runs.
+ * them back, or the gateway holds them for it, and they wait for Resume), then the ones the gateway
+ * sends when the reply ends. Each can be edited (back into the box, files too), sent now or removed.
+ * Files can't steer a reply, so a message with files is sent now only when nothing runs.
  */
 import { ArrowUp, Paperclip, Pencil, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { refName } from '@/model/chat/attachment'
+import { shownFileName } from '@/model/chat/pastedText'
 import { canEditQueued, isSendingQueued, queuedFiles, type QueuedMessage } from '@/model/chat/queuedMessage'
 
 const andList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
 
 /** What each row's buttons can do now, and what they say about it. Kept apart so it can be tested. */
-export function queuedRowState(thread: { canSend: boolean; state: { isRunning: boolean }; canSendNow(message: QueuedMessage): boolean }, message: QueuedMessage) {
+export function queuedRowState(
+  thread: { canSend: boolean; state: { isRunning: boolean }; canSendNow(message: QueuedMessage): boolean; isHeldByStop(message: QueuedMessage): boolean },
+  message: QueuedMessage
+) {
   // A held message stays yours offline; one on the gateway needs the gateway.
   const ready = !isSendingQueued(message) && (message.isHeld || thread.canSend)
   const files = queuedFiles(message)
@@ -26,36 +30,59 @@ export function queuedRowState(thread: { canSend: boolean; state: { isRunning: b
     canSendNow: ready && thread.canSendNow(message),
     canRemove: ready,
     editHint: canEditQueued(message) ? 'Takes it out of the queue and puts it in the message box' : 'Unavailable: its files were picked before this page last opened',
-    sendNowHint: !thread.state.isRunning ? 'Sends it as your next message' : files.length === 0 ? 'Steers the reply that’s running' : 'Unavailable: a running reply can’t take files'
+    sendNowHint: thread.isHeldByStop(message)
+      ? 'Unavailable while held: Resume sends them in order'
+      : !thread.state.isRunning
+        ? 'Sends it as your next message'
+        : files.length === 0
+          ? 'Steers the reply that’s running'
+          : 'Unavailable: a running reply can’t take files'
   }
 }
 
 /** The queued message as a screen reader says it. */
-export function queuedLabel(message: QueuedMessage): string {
-  const files = andList.format(queuedFiles(message).map(refName))
+export function queuedLabel(message: QueuedMessage, heldByStop = false): string {
+  const files = andList.format(queuedFiles(message).map((ref) => shownFileName(refName(ref))))
   const text = message.text === '' ? files : files === '' ? message.text : `${message.text}, with ${files}`
-  return message.isHeld ? `Held message: ${text}` : `Queued message: ${text}`
+  return message.isHeld || heldByStop ? `Held message: ${text}` : `Queued message: ${text}`
 }
 
 export function QueuedMessages({ thread }: { thread: ChatThread }) {
-  const held = thread.queue.filter((item) => item.isHeld)
-  const waiting = thread.queue.filter((item) => !item.isHeld)
+  // What you wrote offline shows in the chat instead (`OutboxBubbles`).
+  const queued = thread.queuedOnGateway
+  const held = queued.filter((item) => item.isHeld)
+  // Hermes 1.0 holds its own queue on Stop; your next message lets it go, behind them.
+  const heldByStop = queued.filter((item) => thread.isHeldByStop(item))
+  const waiting = queued.filter((item) => !item.isHeld && !thread.isHeldByStop(item))
+  const resume = (
+    <button
+      type="button"
+      disabled={!thread.canSend}
+      onClick={() => thread.resumeQueue()}
+      aria-label="Resume the held messages"
+      aria-description="Sends them one after another, in this order"
+      className="mr-2 cursor-pointer rounded-md px-1 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 disabled:no-underline"
+    >
+      Resume
+    </button>
+  )
   return (
     <section aria-label="Queued messages" className="flex flex-col gap-1.5 rounded-[18px] border border-border bg-floating py-2 pr-1.5 pl-3.5 shadow-float">
+      {heldByStop.length > 0 && (
+        <>
+          <div className="flex items-center gap-2">
+            <Heading>Held after Stop. Your next message sends these first.</Heading>
+            {resume}
+          </div>
+          <Rows thread={thread} messages={heldByStop} />
+        </>
+      )}
       {held.length > 0 && (
         <>
           <div className="flex items-center gap-2">
             <Heading>Held. These aren’t sent until you resume.</Heading>
-            <button
-              type="button"
-              disabled={!thread.canSend}
-              onClick={() => thread.resumeQueue()}
-              aria-label="Resume the held messages"
-              aria-description="Sends them one after another, in this order"
-              className="mr-2 cursor-pointer rounded-md px-1 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 disabled:no-underline"
-            >
-              Resume
-            </button>
+            {/* One Resume sends both lists. */}
+            {heldByStop.length === 0 && resume}
           </div>
           <Rows thread={thread} messages={held} />
         </>
@@ -91,7 +118,7 @@ function Rows({ thread, messages }: { thread: ChatThread; messages: QueuedMessag
 
 function Row({ thread, message }: { thread: ChatThread; message: QueuedMessage }) {
   const state = queuedRowState(thread, message)
-  const files = andList.format(queuedFiles(message).map(refName))
+  const files = andList.format(queuedFiles(message).map((ref) => shownFileName(refName(ref))))
   const sending = isSendingQueued(message)
   return (
     <li className="flex items-center gap-0.5">
@@ -102,7 +129,7 @@ function Row({ thread, message }: { thread: ChatThread; message: QueuedMessage }
         </span>
       ) : (
         <>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5" aria-label={queuedLabel(message)}>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5" aria-label={queuedLabel(message, thread.isHeldByStop(message))}>
             {message.text !== '' && <span className={`line-clamp-2 text-[13px] ${sending ? 'text-secondary-ink' : 'text-ink'}`}>{message.text}</span>}
             {files !== '' && (
               <span className="flex min-w-0 items-center gap-1 text-[12px] text-secondary-ink">

@@ -64,6 +64,9 @@ export class Dictation extends Observable {
   /** More bars than the widest message box shows. */
   static readonly barCount = 240
 
+  /** Every dictation listening or transcribing, so push to talk doesn't hear you twice (`pushToTalk.ts`). */
+  static readonly active = new Set<Dictation>()
+
   state: DictationState = { kind: 'idle' }
   /** The microphone's recent loudness, 0…1, oldest first: the loudest of each `barInterval` while listening. It stays as it was once you stop. */
   levels: number[] = []
@@ -256,6 +259,8 @@ export class Dictation extends Observable {
 
   private set(state: DictationState) {
     this.state = state
+    if (this.isActive) Dictation.active.add(this)
+    else Dictation.active.delete(this)
     this.changed()
   }
 }

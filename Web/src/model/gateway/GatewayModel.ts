@@ -320,6 +320,8 @@ export class GatewayModel extends Observable {
   makeChat(id: string, cached?: CachedThread): ChatThread {
     const thread = this.makeThread(chatContext(this, id), id, cached)
     thread.isVisible = this.isShown(id)
+    // What it held to send before the page last closed (`threadOutbox.ts`).
+    thread.restoreOutbox(this.drafts.outbox(id))
     return thread
   }
 

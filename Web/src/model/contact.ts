@@ -54,6 +54,12 @@ export interface Contact {
    * own characters. `BotPictures` holds the image itself.
    */
   picture?: ContactPicture
+  /**
+   * Between replies, the commands a Bot left running in its chat, as the Advanced view names them
+   * (`processesSummary`); the Simple view says only that it's working in the background. Absent
+   * when nothing runs, a reply is running, or the row has something unread to show.
+   */
+  backgroundWork?: string
   /** The sidebar section this contact is filed under. A Bot's comes from the gateway; a room's from our server (`SidebarSections`). */
   sectionId?: string
   /** The section's name as last saved on the Bot, for rebuilding it on another device. */

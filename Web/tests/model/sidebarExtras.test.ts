@@ -77,7 +77,7 @@ describe('snoozing', () => {
     const now = local(2026, 12, 13, 10)
     const contacts = [makeContact({ id: 'forge', name: 'Forge', kind: 'agent', snoozedUntil: local(2026, 12, 14, 9) }), makeContact({ id: 'scribe', name: 'Scribe', kind: 'agent' })]
     expect(sidebarBlocks(contacts, []).flatMap((block) => block.contacts.map((contact) => contact.id))).toEqual(['scribe'])
-    expect(previewText(contacts[0], now)).toBe(snoozedLine(local(2026, 12, 14, 9), now))
+    expect(previewText(contacts[0], false, now)).toBe(snoozedLine(local(2026, 12, 14, 9), now))
     expect(snoozedLine(local(2026, 12, 14, 9), now)).toMatch(/^Snoozed until tomorrow, /)
   })
 

@@ -5,6 +5,7 @@
  * A chat's newest message stands in for the roster's preview and time when it's newer, so the row
  * moves as soon as you send and when the reply comes, not at the next roster read.
  */
+import { processesSummary } from '@/model/chat/backgroundProcess'
 import { steerPreview } from '@/model/chat/gatewayTurn'
 import { isHiddenPreview } from '@/model/chat/sidebarSummary'
 import { type Contact, profileOf } from '@/model/contact'
@@ -37,6 +38,11 @@ export function sidebarContacts(model: GatewayModel): Contact[] {
       ) {
         contact.preview = line.text
         contact.lastActive = line.date
+      }
+      // The row names the commands left running between replies (`AppModel.workingLine`), not
+      // when that would hide a reply you haven't read.
+      if (contact.activity === 'working' && contact.unreadCount === 0 && !contact.isMarkedUnread && !summary.isRunning) {
+        contact.backgroundWork = processesSummary(thread.runningProcesses) ?? undefined
       }
     } else if (room) {
       contact.activity = room.activity

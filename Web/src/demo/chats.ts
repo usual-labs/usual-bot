@@ -10,13 +10,14 @@
  * the first paint and go in front of what the chat already shows.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
-import { atlasChat, dated, diskTurn, forgeChat, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
+import { atlasChat, dated, diskTurn, forgeChat, heldQueueChat, heldQueueMessages, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
 import { addDemoSources, richRepliesTurn, tappableTextTurn } from '@/demo/richReplies'
 import { demoDocuments, demoMedia } from '@/demo/media'
 import { picturesTurn } from '@/demo/pictures'
 import { demoProviders } from '@/demo/profileUsage'
 import { demoRoomFiles, keepDemoRoomFiles } from '@/demo/roomFiles'
 import { type DemoContext, registerDemo, transformDemoHistory } from '@/demo/registry'
+import { markupTurn, pasteTurn, voiceNoteTurn } from '@/demo/sending'
 import { clearDemoDisk } from '@/demo/widgets'
 import { launchRoom, opsTask, tutorReply } from '@/demo/work'
 import { parseTarget, type ConnectionTarget } from '@/model/apps/connectionTarget'
@@ -125,10 +126,26 @@ function showWork(model: GatewayModel, context: DemoContext) {
       answer: { kind: 'answered', text: 'About **40,000 pages**, re-indexed nightly. Turbopuffer stores them for ~$6 a month.' }
     }
   ]
+  // The outbox: Atlas has a message the gateway turned down, with Retry, Edit and Delete.
+  thread('atlas').queue = [
+    {
+      id: 'demo-not-sent',
+      text: 'Can you add the search numbers to Monday’s update?',
+      isHeld: false,
+      outbox: 'failed',
+      failure: 'Too many messages are waiting. Let the Bot catch up first.'
+    }
+  ]
 
   const forge = thread('forge')
-  // Yesterday's screenshots, for the picture viewer (pictures.ts).
-  showChat(forge, [...dated(picturesTurn, ago(1440 + 40), ago(1440 + 30)), ...dated(forgeChat, ago(6), ago(2))], undefined, { name: 'forge', end: ago(2 * 1440) })
+  // Yesterday: screenshots for the picture viewer (pictures.ts), a log you pasted that went as a file
+  // (`pastedText.ts`), and a screenshot you marked up (`markup.ts`).
+  showChat(
+    forge,
+    [...dated(picturesTurn, ago(1440 + 180), ago(1440 + 170)), ...dated(pasteTurn, ago(1440 + 120), ago(1440 + 118)), ...dated(markupTurn, ago(1440 + 40), ago(1440 + 30)), ...dated(forgeChat, ago(6), ago(2))],
+    undefined,
+    { name: 'forge', end: ago(2 * 1440) }
+  )
   forge.approvals = [
     {
       id: 'demo-approval',
@@ -136,6 +153,38 @@ function showWork(model: GatewayModel, context: DemoContext) {
       command: 'psql "$STAGING_DATABASE_URL" -f migrations/0042_search_index.sql',
       description: 'Runs a database migration on staging',
       choices: ['once', 'session', 'always', 'deny']
+    }
+  ]
+  // Forge watches the pull request's checks, so the bar above the message box shows a background
+  // command and its output.
+  forge.runningProcesses = [
+    {
+      id: 'demo-checks',
+      command: 'gh pr checks 214 --watch --interval 30',
+      startedAt: ago(4),
+      output: [
+        'Some checks are still pending',
+        '0 failing, 3 successful, 0 skipped, and 2 pending checks',
+        '',
+        '✓  lint            41s',
+        '✓  unit-tests      2m10s',
+        '✓  typecheck       58s',
+        '*  e2e (chromium)  pending',
+        '*  e2e (webkit)    pending'
+      ].join('\n')
+    }
+  ]
+
+  // Forge builds the docs-search index on one branch while a helper writes the fallback's test in a
+  // worktree of its own, so the Advanced view shows "2 branches" above the message box.
+  const docsRepo = '/home/hermes/code/docs-site'
+  forge.branches = [
+    { path: docsRepo, branch: 'feat/search-index', repo: docsRepo, workers: [{}] },
+    {
+      path: docsRepo + '/.worktrees/search-fallback',
+      branch: 'test/search-fallback',
+      repo: docsRepo,
+      workers: [{ subagentId: 'demo-fallback', goal: 'Write a test for the search fallback' }]
     }
   ]
 
@@ -181,6 +230,14 @@ function showWork(model: GatewayModel, context: DemoContext) {
     if (prompt.startsWith('Clear')) clearDemoDisk()
   }
 
+  // Scout's last reply was stopped on Hermes 1.0, and two messages wait, held, behind it: Resume
+  // sends them, and so does your next message, which goes after them.
+  const scout = thread('scout')
+  showChat(scout, dated(heldQueueChat, ago(3 * 1440 + 1), ago(3 * 1440)), (state) => state.addNotice('Stopped'))
+  scout.queue = heldQueueMessages.map((text, index) => ({ id: `demo-held-${index + 1}`, text, isHeld: false, admissionId: 'demo' }))
+  scout.ownerHoldsQueue = true
+  scout.gatewayHoldsQueue = true
+
   // Scribe's and Tutor's chats are long real ones, anonymized.
   const scribe = thread('scribe')
   showChat(scribe, dated([{ role: 'assistant', text: 'Two headline options for the launch post', reactions: [] }], ago(95), ago(95)), undefined, { name: 'scribe', end: ago(100) })
@@ -207,7 +264,8 @@ function showWork(model: GatewayModel, context: DemoContext) {
     suggested: null,
     ending: null
   })
-  showChat(thread('tutor'), dated([{ role: 'assistant', text: tutorReply, reactions: [] }], ago(18 * 60), ago(18 * 60)), undefined, {
+  // Tutor heard a voice note you sent, and its transcript shows under it.
+  showChat(thread('tutor'), [...dated(voiceNoteTurn, ago(18 * 60 + 4), ago(18 * 60 + 2)), ...dated([{ role: 'assistant', text: tutorReply, reactions: [] }], ago(18 * 60), ago(18 * 60))], undefined, {
     name: 'tutor',
     end: ago(18 * 60 + 5)
   })
@@ -325,9 +383,22 @@ function showHome(model: GatewayModel, context: DemoContext) {
   const hermes = model.thread('default')
   showChat(hermes, chats.default)
   hermes.unreadCount = 1
-  hermes.runningProcesses = ['demo-boiler-watch']
+  hermes.runningProcesses = [
+    {
+      id: 'demo-boiler-watch',
+      command: './watch-boiler.sh --until-temp 21',
+      startedAt: context.ago(12),
+      output: '00:41 living room 19.2°\n00:46 living room 19.8°\n00:51 living room 20.3°'
+    }
+  ]
   hermes.update()
-  showChat(model.thread('pantry'), chats.pantry)
+  // Pantry's chat is reconnecting with a message waiting to send: it comes back a few seconds after
+  // you open it or write to it, and what waits goes, in order. (The Mac's demo has this in Tutor's
+  // chat, which the web's end-to-end tests send in.)
+  const pantry = model.thread('pantry')
+  showChat(pantry, chats.pantry)
+  pantry.queue = [{ id: 'demo-waiting', text: 'Can you make a shopping list for those three dinners?', isHeld: false, outbox: 'waiting' }]
+  pantry.showDemoReconnecting()
 }
 
 registerDemo((model, context) => (context.scene === 'home' ? showHome(model, context) : showWork(model, context)))

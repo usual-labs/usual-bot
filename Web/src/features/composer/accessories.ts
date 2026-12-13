@@ -1,8 +1,9 @@
 /**
- * What floats above a chat's message box besides the box's own parts, in UsualUI/Thread/Composer.swift's
- * order: the connection strip (0), the plan-limit strip (10), the goal bar (20), background tasks
- * (30), side questions (40), then the queue (50). The box owns the strips and the queue; a feature
- * that owns another (goals, side work) registers it here once, when its module loads.
+ * What floats above a chat's message box besides the box's own parts. The box owns the strips and
+ * the queue; a feature that owns another (goals, side work) registers it here once, when its module
+ * loads. Where each goes is `ComposerBars`'s table, by `kind`: stacked in a wide window, one strip
+ * with "+N" on a phone. Give `shows`, so the strip counts only the bars that are there: one that
+ * renders nothing still takes the strip's first place on a phone, with the rest behind "+N".
  */
 import type { ReactNode } from 'react'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -16,11 +17,21 @@ export interface ComposerAccessoryProps {
 }
 
 export interface ComposerAccessory {
+  /** Its kind in `ComposerBars`'s table (`goal`, `processes`, `allowed`…), unless `kind` says otherwise. */
   id: string
-  /** Its place among the others: 20 the goal bar, 30 background tasks, 40 side questions. */
+  /** Its place among bars `ComposerBars` doesn't know, which go after the rest. */
   order: number
+  /** Whether it shows now. Without it the bar counts as shown, and an empty strip slot shows on a phone. */
+  shows?: (props: ComposerAccessoryProps) => boolean
+  /** Its kind now, when that moves it: a side question waiting to be read ranks higher on a phone. */
+  kind?: (props: ComposerAccessoryProps) => string
   /** Return `null` when there's nothing to show. Rendered as a component, so it may use hooks. */
   render: (props: ComposerAccessoryProps) => ReactNode
+  /**
+   * Rendered whether the bar shows or not, outside the bars: for what `shows` depends on that only a
+   * view learns, such as whether the Bot's computer has a still to show.
+   */
+  watch?: (props: ComposerAccessoryProps) => ReactNode
 }
 
 const accessories: ComposerAccessory[] = []

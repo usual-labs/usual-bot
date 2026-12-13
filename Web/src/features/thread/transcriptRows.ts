@@ -4,7 +4,7 @@
  * WidgetSuccession.swift: what a conversation shows, in order, without the views.
  */
 import type { BotExchange } from '@/model/chat/botTalk'
-import { parseHelperReport, parseProcessReport } from '@/model/chat/resultReports'
+import { parseHelperReport } from '@/model/chat/resultReports'
 import { deliveredSpeech, speechTranscripts } from '@/model/chat/spokenAudio'
 import { replySources, type WebSource } from '@/model/chat/webSources'
 import type { ThreadState } from '@/model/chat/threadState'
@@ -20,6 +20,8 @@ export type Row =
   | { kind: 'exchange'; exchange: BotExchange; id: number }
   | { kind: 'live'; id: -1 }
   | { kind: 'cards'; id: -2 }
+  /** What you wrote while the chat couldn't reach the gateway (`OutboxBubbles`): last, as it goes last. */
+  | { kind: 'outbox'; id: -3 }
 
 /** The items a row covers, `[start, end)`; `null` for live and cards. */
 function rangeOf(row: Row): [number, number] | null {
@@ -28,12 +30,16 @@ function rangeOf(row: Row): [number, number] | null {
   return null
 }
 
-/** A line about the Bot's tools, which Settings can hide: tool calls, a turn's progress, and reports of background commands and helpers. */
+/**
+ * A line about the Bot's tools, which Settings can hide: tool calls, a turn's progress, and helpers'
+ * reports. A background command ending stays (ToolActivity.swift): it can end hours after the reply
+ * that started it, and the bar above the message box said it was running.
+ */
 export function isToolActivity(item: TranscriptItem): boolean {
   const content = item.content
   // Answered approvals go with the tools: what the Bot did on the way (Simple hides them).
   if (content.kind === 'activity' || content.kind === 'progress' || content.kind === 'approvals') return true
-  if (content.kind === 'result') return parseProcessReport(content.detail) !== null || parseHelperReport(content.detail) !== null
+  if (content.kind === 'result') return parseHelperReport(content.detail) !== null
   return false
 }
 

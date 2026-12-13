@@ -18,7 +18,7 @@ import { ProfileRow, ProfileSection } from '@/features/profile/ProfileParts'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import { type ChatModel, type ChatUsage, isWarm, type PromptCache, reasoningLevels, tokens } from '@/model/chat/chatModel'
+import { type ChatModel, type ChatUsage, isWarm, modelLevels, nearestLevel, type PromptCache, type ReasoningLevel, shownReasoning, tokens } from '@/model/chat/chatModel'
 import type { Contact } from '@/model/contact'
 import { useThread } from '@/model/react'
 
@@ -66,26 +66,31 @@ function Section({ thread, model, contact, phone, open }: { thread: ChatThread; 
 }
 
 /**
- * How hard the Bot thinks in this chat, as a stepped slider over the levels, with the level's name
- * beside it and Make Default once it's set. Nothing set reads Default, with the knob faded at Medium
- * until you move it: the provider's own default isn't reported.
+ * How hard the Bot thinks in this chat, as a stepped slider over the levels the model takes, with the
+ * level's name beside it and Make Default once it's set. Nothing set reads Default, with the knob
+ * faded at Medium (or the level the model takes instead) until you move it: the provider's own
+ * default isn't reported. A saved level the model doesn't take reads as the one Hermes sends instead.
  */
 export function ThinkingControl({ thread, model, agentName }: { thread: ChatThread; model: ChatModel; agentName: string }) {
   // Where the knob is while it's dragged: the level changes once, when you let go, not at every step it passes.
   const [draft, setDraft] = useState<number | null>(null)
-  const index = draft ?? reasoningLevels.indexOf(model.reasoning ?? 'medium')
+  const levels = modelLevels(thread.modelProviders, model)
+  const current = shownReasoning(thread.modelProviders, model)
+  const index = draft ?? Math.max(levels.indexOf(current ?? nearestLevel('medium', levels)), 0)
   const commit = (value: number) => {
     setDraft(null)
-    const level = reasoningLevels[Math.min(Math.max(Math.round(value), 0), reasoningLevels.length - 1)]
-    if (level !== model.reasoning) thread.setReasoning(level)
+    const level: ReasoningLevel | undefined = levels[Math.min(Math.max(Math.round(value), 0), levels.length - 1)]
+    if (level && level !== current) thread.setReasoning(level)
   }
-  const shown = thinkingName(model.reasoning)
+  const shown = thinkingName(current)
+  const lowest = levels[0]
+  const highest = levels[levels.length - 1]
   return (
     <div className="flex w-full flex-col gap-1">
       <div className="flex items-baseline gap-2">
         <span className="flex-1">Thinking</span>
-        <span className={model.reasoning ? 'text-ink' : 'text-secondary-ink'}>{shown}</span>
-        {model.reasoning && (
+        <span className={current ? 'text-ink' : 'text-secondary-ink'}>{shown}</span>
+        {current && (
           <Button
             type="button"
             variant="ghost"
@@ -99,30 +104,34 @@ export function ThinkingControl({ thread, model, agentName }: { thread: ChatThre
           </Button>
         )}
       </div>
-      <div className="flex items-center gap-2 text-[12px] text-secondary-ink">
-        <span aria-hidden="true">Off</span>
-        <Slider
-          min={0}
-          max={reasoningLevels.length - 1}
-          step={1}
-          value={[index]}
-          onValueChange={([value]) => setDraft(value)}
-          // The keyboard steps without a drag; both end here.
-          onValueCommit={([value]) => commit(value)}
-          aria-label="Thinking"
-          aria-valuetext={draft === null ? shown : levelName(reasoningLevels[draft])}
-          title="How hard the Bot thinks in this chat"
-          className={cn('flex-1', !model.reasoning && draft === null && 'opacity-60')}
-        />
-        <span aria-hidden="true">Ultra</span>
-      </div>
+      {/* A model that takes one level has nothing to slide between. */}
+      {lowest && highest && levels.length > 1 && (
+        <div className="flex items-center gap-2 text-[12px] text-secondary-ink">
+          <span aria-hidden="true">{levelName(lowest)}</span>
+          <Slider
+            min={0}
+            max={levels.length - 1}
+            step={1}
+            value={[index]}
+            onValueChange={([value]) => setDraft(value)}
+            // The keyboard steps without a drag; both end here.
+            onValueCommit={([value]) => commit(value)}
+            aria-label="Thinking"
+            aria-valuetext={draft === null ? shown : levelName(levels[draft] ?? lowest)}
+            title="How hard the Bot thinks in this chat"
+            className={cn('flex-1', !current && draft === null && 'opacity-60')}
+          />
+          <span aria-hidden="true">{levelName(highest)}</span>
+        </div>
+      )}
     </div>
   )
 }
 
 /** The phone's Thinking row: a menu of the levels, with Make Default once one is set. */
 function ThinkingMenu({ thread, model, agentName }: { thread: ChatThread; model: ChatModel; agentName: string }) {
-  const shown = thinkingName(model.reasoning)
+  const current = shownReasoning(thread.modelProviders, model)
+  const shown = thinkingName(current)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -138,14 +147,14 @@ function ThinkingMenu({ thread, model, agentName }: { thread: ChatThread; model:
         </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="bg-floating shadow-float">
-        <DropdownMenuRadioGroup value={model.reasoning ?? ''} onValueChange={(value) => value !== model.reasoning && thread.setReasoning(value as (typeof reasoningLevels)[number])}>
-          {reasoningLevels.map((level) => (
+        <DropdownMenuRadioGroup value={current ?? ''} onValueChange={(value) => value !== current && thread.setReasoning(value as ReasoningLevel)}>
+          {modelLevels(thread.modelProviders, model).map((level) => (
             <DropdownMenuRadioItem key={level} value={level}>
               {levelName(level)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        {model.reasoning && (
+        {current && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void thread.makeReasoningDefault()}>

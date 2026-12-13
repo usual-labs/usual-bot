@@ -114,6 +114,7 @@ function PausedBar({ gateway, contact }: { gateway: GatewayModel; contact: Conta
 registerAboveComposer({
   id: 'paused',
   order: 5,
+  shows: ({ gateway, contact }) => pausesOf(gateway).isPaused(contact.id),
   render: ({ gateway, contact }) => <PausedBar gateway={gateway} contact={contact} />
 })
 

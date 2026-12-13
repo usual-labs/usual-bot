@@ -7,7 +7,7 @@ import { Monitor, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { type ComposerAccessoryProps, registerAboveComposer } from '@/features/composer/accessories'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
+import { chatPreferences, useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShell } from '@/features/shell/ShellContext'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useModel } from '@/model/observable'
@@ -23,15 +23,21 @@ import { CardButton } from '@/features/thread/cards/Card'
  * (`computerAsk.ts`), and nothing on the gateway waits for the card. Like the Mac's, it shows a
  * still of the screen, so a gateway without `display.thumbnail` shows no card.
  */
-function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
+/** The Bot's screen and its still, shared with the header's button and the screen panel. */
+function useComputer({ gateway, contact }: Pick<ComposerAccessoryProps, 'gateway' | 'contact'>) {
   const app = useApp()
-  const navigation = useShellNavigation()
-  const { isPhone } = useShell()
   const screen = useModel(useMemo(() => (contact.kind === 'agent' ? mediaHub(app).screen(gateway, contact) : null), [app, gateway, contact]))
   const still = useModel(useMemo(() => (screen ? screenStill(screen, () => gateway.onlineLink) : null), [screen, gateway]))
-  const [isFinishing, setIsFinishing] = useState(false)
-  // The chat can ask you to the Bot's computer while its screen is on and the gateway has a still of
-  // it. The header's button reads the status; whether there are stills is asked once here.
+  return { screen, still }
+}
+
+/**
+ * Whether the card can show: the chat can ask you to the Bot's computer while its screen is on and
+ * the gateway has a still of it. The header's button reads the status; whether there are stills is
+ * asked once here. Mounted whether the card shows or not, since the card's showing waits on it.
+ */
+function ComputerReadiness({ gateway, contact, thread }: ComposerAccessoryProps) {
+  const { screen, still } = useComputer({ gateway, contact })
   const ready = gateway.isDemo || still?.offersHandoff === true
   const online = gateway.linkState.isOnline || gateway.isDemo
   const asksStill = online && still !== null && still.offersStill === null && screen?.hasScreen === true && screen.status?.running === true
@@ -39,6 +45,15 @@ function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
     if (asksStill) void still?.refreshStill()
   }, [asksStill, still])
   useEffect(() => thread.setComputerReady(ready), [thread, ready])
+  return null
+}
+
+function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
+  const navigation = useShellNavigation()
+  const { isPhone } = useShell()
+  const { screen, still } = useComputer({ gateway, contact })
+  const [isFinishing, setIsFinishing] = useState(false)
+  const online = gateway.linkState.isOnline || gateway.isDemo
   const ask = thread.computerAsk
   if (!ask) return null
   const agentName = contact.name
@@ -132,13 +147,23 @@ export function AllowedInChat({ commands, hide, open }: { commands: readonly str
   )
 }
 
-function AllowedInChatBar({ thread }: ComposerAccessoryProps) {
-  const { advancedView } = useChatPreferences()
+/** Simple shows no commands, so neither does this. */
+const showsAllowedLine = ({ thread }: ComposerAccessoryProps) => chatPreferences.advancedView && thread.allowedInChat.length > 0 && !thread.hidesAllowedLine
+
+function AllowedInChatBar(props: ComposerAccessoryProps) {
+  // Follows a change of view at once.
+  useChatPreferences()
   const navigation = useShellNavigation()
-  // Simple shows no commands, so neither does this.
-  if (!advancedView || thread.allowedInChat.length === 0 || thread.hidesAllowedLine) return null
+  const { thread } = props
+  if (!showsAllowedLine(props)) return null
   return <AllowedInChat commands={thread.allowedInChat} hide={() => thread.hideAllowedInChat()} open={() => navigation.openProfile('allowed')} />
 }
 
-registerAboveComposer({ id: 'computerAsk', order: -10, render: (props) => <ComputerAskCard {...props} /> })
-registerAboveComposer({ id: 'allowedInChat', order: 60, render: (props) => <AllowedInChatBar {...props} /> })
+registerAboveComposer({
+  id: 'computerAsk',
+  order: -10,
+  shows: ({ thread }) => thread.computerAsk !== null,
+  watch: (props) => <ComputerReadiness {...props} />,
+  render: (props) => <ComputerAskCard {...props} />
+})
+registerAboveComposer({ id: 'allowed', order: 60, shows: showsAllowedLine, render: (props) => <AllowedInChatBar {...props} /> })

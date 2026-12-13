@@ -13,20 +13,24 @@ import { botAccent } from '@/features/composer/accent'
 import { composerAccessories } from '@/features/composer/accessories'
 import { approvalPlaceholder } from '@/features/composer/approvalKeys'
 import { ChatDropZone } from '@/features/composer/ChatDropZone'
+import { type ComposerBar, ComposerBars, ComposerFloor, composerFrameRoom } from '@/features/composer/ComposerBars'
 import { composerShown, type ComposerState, useComposerState } from '@/features/composer/composerState'
-import { ConnectionNotice } from '@/features/composer/ConnectionNotice'
+import { ConnectionNotice, useConnectionNoticed } from '@/features/composer/ConnectionNotice'
 import { MessageBox } from '@/features/composer/MessageBox'
 import { QueuedMessages } from '@/features/composer/QueuedMessages'
 import { RewindConfirmation } from '@/features/composer/RewindConfirmation'
 import { editingLabel } from '@/features/composer/rewind'
 import { RoomComposer } from '@/features/composer/RoomComposer'
+import { StopFailedBar } from '@/features/composer/StopFailedBar'
 import { pageSelection, selectionQuote } from '@/features/composer/selectionReply'
 import '@/features/composer/ChatModelSection'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShell } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
-import { PlanLimitNotice } from '@/features/usage/PlanLimits'
+import { PlanLimitNotice, usePlanLimitShown } from '@/features/usage/PlanLimits'
 import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
+import { isPasted } from '@/model/chat/pastedText'
 import { needsConfirmation } from '@/model/chat/threadEdit'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { Contact } from '@/model/contact'
@@ -46,11 +50,15 @@ export function Composer({ gatewayId, contactId }: { gatewayId: string; contactI
   )
 }
 
-/** The column the box sits in: as wide as the conversation's, with the box's own margins. */
+/**
+ * The column the box sits in: as wide as the conversation's, with the box's own margins. In a wide
+ * window 16 px from the bottom edge (PR #178), and the room above as `composerFrameRoom` says.
+ */
 export function ComposerFrame({ children }: { children: React.ReactNode }) {
   const { isPhone } = useShell()
   return (
-    <div className={cn('w-full shrink-0', isPhone ? 'px-3 pb-[max(8px,env(safe-area-inset-bottom))]' : 'px-5 pb-5')}>
+    <div className={cn('relative w-full shrink-0', isPhone ? 'px-3 pb-[max(8px,env(safe-area-inset-bottom))]' : 'px-5 pb-4', composerFrameRoom(isPhone))}>
+      <ComposerFloor />
       <div className="mx-auto flex w-full max-w-[var(--column-max)] flex-col gap-1.5">{children}</div>
     </div>
   )
@@ -72,8 +80,20 @@ function editLabel(thread: ChatThread, item: TranscriptItem): string {
   return (isLast ? null : thread.rewindUnavailable) ?? editingLabel(thread.rewindCost(item))
 }
 
+/** What the empty box says: what a message would do now. Short, as a Bot's name can be long and a phone's box narrow. */
+export function composerPlaceholder(thread: ChatThread, agentName: string): string {
+  // The word the gateway's capsule, the chat's header and the profile use meanwhile.
+  if (!thread.isAttached) return thread.canHold ? 'Connecting… Messages wait to send' : 'Connecting…'
+  if (thread.approvals.length > 0) return approvalPlaceholder
+  if (thread.questionTheBoxAnswers) return `Answer ${agentName}`
+  if (thread.state.isRunning) return `Tell ${agentName} more`
+  return `Ask ${agentName}`
+}
+
 function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; thread: ChatThread; draft: DraftEntry; contact: Contact }) {
   const shell = useShell()
+  // Which bars show can follow the view (branches are the Advanced view's).
+  useChatPreferences()
   const composer = useComposerState(gateway.id, contact.id)
   const agentName = contact.name
   const edited = composer.editing === null ? null : (thread.state.items.find((item) => item.id === composer.editing) ?? null)
@@ -126,30 +146,47 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   }
 
   const approval = thread.approvals[0]
-  const placeholder = !thread.isAttached
-    ? 'Reconnecting…'
-    : approval
-      ? approvalPlaceholder
-      : thread.questionTheBoxAnswers
-      ? `Answer ${agentName}`
-      : running
-        ? `Steer ${agentName} while it works`
-        : `Ask ${agentName}`
+  const placeholder = composerPlaceholder(thread, agentName)
   // With a goal at work, the box's Stop ends only the reply: the goal bar's Stop Goal ends the goal.
   const stopLabel = thread.goalPhase === 'working' ? 'Stop this reply. The goal carries on.' : `Stop ${agentName}`
-  const cantSend = thread.canSend ? null : `${agentName}’s chat is reconnecting. What you wrote stays here; send it once it’s back.`
+  // Offline or reconnecting, a message waits in the chat and goes once it's back (`threadOutbox.ts`).
+  const cantSend = thread.canSend || thread.canHold ? null : `${agentName}’s chat is reconnecting. What you wrote stays here; send it once it’s back.`
   const warning = thread.planLimitWarning
   const editing = composer.editing !== null
+
+  // The goal, the queue, background work, branches and notices float above the box (`ComposerBar`).
+  const bars: ComposerBar[] = []
+  const connectionNoticed = useConnectionNoticed(gateway.linkState)
+  const planLimitShown = usePlanLimitShown(warning)
+  if (connectionNoticed) {
+    bars.push({
+      key: 'connection',
+      kind: 'connection',
+      node: <ConnectionNotice state={gateway.linkState} subject={`${agentName}’s chat`} asOf={thread.detachedAt} onRetry={() => gateway.reconnect()} />
+    })
+  }
+  if (planLimitShown && warning) bars.push({ key: 'planLimit', kind: 'planLimit', node: <PlanLimitNotice warning={warning} text={chatWarningText(warning, agentName)} /> })
+  const accessoryProps = { gateway, contact, thread }
+  for (const accessory of composerAccessories()) {
+    if (accessory.shows && !accessory.shows(accessoryProps)) continue
+    bars.push({ key: accessory.id, kind: accessory.kind?.(accessoryProps) ?? accessory.id, node: <accessory.render {...accessoryProps} /> })
+  }
+  // What you wrote offline shows in the chat instead (`OutboxBubbles`).
+  if (thread.queuedOnGateway.length > 0) bars.push({ key: 'queue', kind: 'queue', node: <QueuedMessages thread={thread} /> })
+  if (thread.stopFailure !== null) bars.push({ key: 'stopFailed', kind: 'stopFailed', node: <StopFailedBar thread={thread} /> })
 
   return (
     <>
       <ChatDropZone enabled onDrop={(files) => composer.addAttachments(files)} />
-      <ConnectionNotice state={gateway.linkState} subject={`${agentName}’s chat`} asOf={thread.detachedAt} onRetry={() => gateway.reconnect()} />
-      {warning && <PlanLimitNotice warning={warning} text={chatWarningText(warning, agentName)} />}
-      {composerAccessories().map((accessory) => (
-        <accessory.render key={accessory.id} gateway={gateway} contact={contact} thread={thread} />
-      ))}
-      {thread.queue.length > 0 && <QueuedMessages thread={thread} />}
+      {composerAccessories().map((accessory) => accessory.watch && <accessory.watch key={`${accessory.id}-watch`} {...accessoryProps} />)}
+      <ComposerBars bars={bars} phone={shell.isPhone} chatId={contact.id} />
+      {(thread.canHold || thread.outbox.length > 0) && composer.attachments.some((file) => !isPasted(file.name)) && (
+        // Long pastes alone go as their text, which can wait (`pastesGoAsText`).
+        // Files go up to the gateway before their message, so they can't wait with it, nor go ahead of what does.
+        <p className="px-3.5 text-[12px] text-secondary-ink">
+          {thread.canHold ? 'Files can’t wait to send. They stay here until you’re connected.' : 'Files go once the messages waiting in the chat have sent.'}
+        </p>
+      )}
       <MessageBox
         conversation={contact.id}
         gatewayId={gateway.id}
@@ -157,7 +194,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
         onText={(text) => (editing ? composer.setEditText(text) : draft.setText(text))}
         placeholder={placeholder}
         isRunning={running}
-        canSend={thread.canSend}
+        canSend={thread.canSend || thread.canHold}
         cantSend={cantSend}
         stopLabel={stopLabel}
         accent={botAccent(contact.id, contact.tint)}
@@ -165,8 +202,10 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
           attachments: composer.attachments,
           add: (files) => composer.addAttachments(files),
           remove: (attachment) => composer.removeAttachment(attachment.id),
+          update: (attachment) => composer.replaceAttachment(attachment),
           canSend: thread.takesAttachments,
           isUploading: thread.isUploading,
+          takesVoiceNotes: true,
           send: (text, files) => thread.sendWithAttachments(text, files),
           sent: (files) => composer.sent(files)
         }}
