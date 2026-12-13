@@ -349,10 +349,12 @@ export class RoomThread extends Observable {
   /** Answers a Bot's approval request. Rooms offer only `once` and `deny`. */
   answer(approval: RoomApproval, choice: ApprovalChoice) {
     const link = this.context.link()
-    if (!link) return
+    if (!link && !this.context.isDemo) return
     this.approvals = this.approvals.filter((item) => item.id !== approval.id)
     this.state.addAnswered({ command: shortCommand(approval.prompt), choice, asker: this.state.name(approval.memberId), subject: approval.prompt.kind ?? 'command' })
     this.update()
+    // The demo's answer stays here.
+    if (!link) return
     const params = {
       room_id: this.roomId,
       member_id: approval.memberId,

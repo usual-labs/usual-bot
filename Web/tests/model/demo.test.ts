@@ -52,7 +52,7 @@ describe('the demo', () => {
     const home = app.active!
     expect([...app.gatewaysWithNews]).toEqual([])
     const row = (id: string) => home.sidebarContacts.find((contact) => contact.id === id)!
-    expect(home.sidebarContacts.map((contact) => contact.name)).toEqual(['Hermes', 'Pantry', 'Garden'])
+    expect(home.sidebarContacts.map((contact) => contact.name)).toEqual(['Hermes', 'Pantry', 'Garden', 'Travel', 'Post', 'Errands', 'Music'])
     expect(row('default')).toMatchObject({ unreadCount: 1, activity: 'working' })
     // Garden's routine runs in a session of its own.
     expect(row('garden').activity).toBe('working')

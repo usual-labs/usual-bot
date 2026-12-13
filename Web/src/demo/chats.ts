@@ -70,11 +70,18 @@ async function longHistory(name: LongChat, end: number): Promise<HistoryMessage[
   }))
 }
 
+/** What other demo files add to a chat's transcript, by Bot ID (`chatCards.ts`): added with `extras`, so it stays once the long history loads. */
+export const demoTranscriptAdditions = new Map<string, (state: ThreadState) => void>()
+
 /**
  * Shows `history` in `thread`, then, once the long chat before it has loaded, the two together, if
  * nothing happened in the chat meanwhile. `extras` adds what the transcript shows beyond its history.
  */
-function showChat(thread: ChatThread, history: HistoryMessage[], extras: (state: ThreadState) => void = () => {}, long?: { name: LongChat; end: number }) {
+function showChat(thread: ChatThread, history: HistoryMessage[], moreState: (state: ThreadState) => void = () => {}, long?: { name: LongChat; end: number }) {
+  const extras = (state: ThreadState) => {
+    moreState(state)
+    demoTranscriptAdditions.get(thread.contactId)?.(state)
+  }
   const state = ThreadState.fromHistory(history, false)
   extras(state)
   thread.showDemoChat(state)
