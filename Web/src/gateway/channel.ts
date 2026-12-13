@@ -87,7 +87,7 @@ export function describeRefusal(reason: string, detail?: string): string {
     case 'session_busy':
       return 'The Bot is busy with this chat. Try again when it’s done.'
     case 'queue_full':
-      return 'Too many messages are waiting. Let the Bot catch up first.'
+      return 'Too many messages are waiting. Try again in a moment.'
     case 'stale_generation':
       return 'That reply has already ended.'
     case 'storage_unavailable':
@@ -100,6 +100,8 @@ export function describeRefusal(reason: string, detail?: string): string {
       return 'The gateway can’t run rooms right now. Restart Hermes and try again.'
     case 'unsupported_command':
       return detail ?? 'Hermes doesn’t run that command here.'
+    case 'export_too_large':
+      return 'This chat is too long for Hermes to export.'
     case 'invalid_params':
       return detail !== undefined ? `Hermes didn’t accept the request: ${detail}` : 'Hermes didn’t accept the request. Updating Usual Bot or Hermes may fix it.'
     default:

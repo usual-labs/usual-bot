@@ -6,7 +6,7 @@
  * by identity.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
-import { at, bool, field, int, nonBlank, num, str } from '@/gateway/json'
+import { at, bool, field, int, nonBlank, num, str, unwrappingObjectString } from '@/gateway/json'
 import { parseBotAsk, readBotAskResult, botAskToolName } from '@/model/chat/botTalk'
 import { readCommand } from '@/model/chat/botCommand'
 import { gatewayTurnContent, hiddenKind } from '@/model/chat/gatewayTurn'
@@ -46,6 +46,8 @@ export interface CachedState {
 }
 
 export const questionTimedOut = 'Nobody answered the question in time, so the Bot went on without it.'
+/** The line under a turn you stopped. */
+export const stoppedNotice = 'Stopped'
 
 export class ThreadState {
   items: readonly TranscriptItem[] = []
@@ -99,6 +101,7 @@ export class ThreadState {
         case 'assistant': {
           const text = nonBlank(message.text)
           if (text !== undefined) state.append({ kind: 'assistant', text }, message.rowId ?? null, message.reactions, historyDate(message))
+          if (message.interrupted) state.append({ kind: 'notice', text: stoppedNotice }, null, [], historyDate(message))
           break
         }
         case 'tool': {
@@ -373,7 +376,7 @@ export class ThreadState {
       this.append({ kind: 'assistant', text })
     }
     this.keepProgress()
-    if (status === 'interrupted') this.append({ kind: 'notice', text: 'Stopped' })
+    if (status === 'interrupted') this.append({ kind: 'notice', text: stoppedNotice })
     else if (status === 'partial') this.append({ kind: 'notice', text: 'The reply may be incomplete.' })
     this.finishSteps(status === 'complete' ? 'done' : 'failed')
     this.isRunning = false
@@ -462,7 +465,7 @@ export class ThreadState {
       }
     }
     let timedOut = false
-    const result = field(payload, 'result')
+    const result = unwrappingObjectString(field(payload, 'result'))
     this.withStep(payload, (step) => {
       // The Webapp's `clarify.settled` doesn't say why, but the question's own result does.
       timedOut = step.name === 'clarify' && str(at(payload, 'result', 'outcome')) === 'timed_out'
@@ -476,6 +479,25 @@ export class ThreadState {
       readCommand(step, field(payload, 'args'), result ?? null)
     })
     if (timedOut) this.addQuestionTimedOut()
+  }
+
+  /** Changes every tool step shown, for `keepLiveDetails`. An activity none of whose steps changed stays the same item. */
+  changeSteps(change: (step: ToolStep) => ToolStep) {
+    this.items = this.items.map((item) => {
+      if (item.content.kind !== 'activity') return item
+      const before = item.content.steps
+      const steps = before.map(change)
+      return steps.every((step, at) => step === before[at]) ? item : { ...item, content: { kind: 'activity', steps } }
+    })
+  }
+
+  /** Puts a notice right after `itemId`, for `keepLiveDetails`. */
+  insertNotice(text: string, itemId: number) {
+    const index = this.items.findIndex((item) => item.id === itemId)
+    if (index < 0) return
+    const notice: TranscriptItem = { id: this.nextId++, content: { kind: 'notice', text }, rowId: null, reactions: [], date: this.items[index].date }
+    this.items = [...this.items.slice(0, index + 1), notice, ...this.items.slice(index + 1)]
+    if (index < this.turnStart) this.turnStart += 1
   }
 
   /** Once, whether the withdrawn card or the question's result said it first. */

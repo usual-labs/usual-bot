@@ -270,7 +270,9 @@ export class ThreadCommands {
     const result = await link.request('session.usage', { session_id: sessionId }).catch(() => undefined)
     const usage = parseChatUsage(result)
     if (!usage) return
-    this.usage = usage
+    // Hermes knows the context only once it has built the chat's agent again, after a restart or a
+    // while away, which waits for the next message: until then, the figure known stays.
+    if (usage.context || !this.usage?.context) this.usage = usage
     this.notePromptCache({ usage: result })
     this.update()
   }

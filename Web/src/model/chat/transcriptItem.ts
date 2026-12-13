@@ -154,6 +154,8 @@ export interface HistoryMessage {
   displayText?: string
   /** Tool rows: the call's arguments. */
   args?: unknown
+  /** The words a stopped reply got to: Hermes marks the turn's closing row so. */
+  interrupted?: boolean
 }
 
 /** The message's date in ms, when the gateway gave one. */
@@ -185,6 +187,7 @@ export function parseHistoryMessage(row: unknown): HistoryMessage | null {
   if (displayText !== undefined) message.displayText = displayText
   const args = field(row, 'args')
   if (args !== undefined && args !== null) message.args = args
+  if (field(metadata, 'interrupted') === true) message.interrupted = true
   return message
 }
 

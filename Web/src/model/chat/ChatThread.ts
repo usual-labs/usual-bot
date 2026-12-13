@@ -201,6 +201,7 @@ export class ChatThread extends Observable {
     if (Array.isArray(cached.backgroundResults)) this.backgroundResults = cached.backgroundResults as BackgroundResult[]
     if (Array.isArray(cached.heldMessages)) this.queue = (cached.heldMessages as QueuedMessage[]).map((item) => ({ ...item, isHeld: true }))
     this.goal = (cached.goal as Goal | null | undefined) ?? null
+    this.usage = (cached.usage as ChatUsage | null | undefined) ?? null
     this.phase = 'ready'
     if (cached.state !== undefined) this.sidebar = summarizeState(this.state, false)
   }
@@ -335,7 +336,8 @@ export class ChatThread extends Observable {
       backgroundTasks: this.backgroundTasks,
       backgroundResults: this.backgroundResults.slice(-20),
       heldMessages: this.queue.filter((item) => item.isHeld).map(cachedQueued),
-      goal: this.goal
+      goal: this.goal,
+      usage: this.usage
     }
   }
 

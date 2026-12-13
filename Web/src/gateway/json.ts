@@ -41,6 +41,21 @@ export function obj(value: unknown): JSONObject | undefined {
   return isObject(value) ? value : undefined
 }
 
+/**
+ * A string that holds a JSON object, as that object; anything else as it is
+ * (`JSONValue.unwrappingObjectString`). Some tool results arrive that way, as an interrupted
+ * `terminal` call's `{"output", "exit_code", "error"}` did.
+ */
+export function unwrappingObjectString(value: unknown): unknown {
+  if (typeof value !== 'string' || !value.startsWith('{')) return value
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return isObject(parsed) ? parsed : value
+  } catch {
+    return value
+  }
+}
+
 /** An array's elements, or none. */
 export function rows(value: unknown): unknown[] {
   return Array.isArray(value) ? value : []

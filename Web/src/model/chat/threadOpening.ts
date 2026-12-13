@@ -5,11 +5,13 @@
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { reconnectBackoffDelayMs } from '@vendor/hermes/reconnect-backoff'
 import { describeError, errorWords, isTimeout } from '@/gateway/errors'
+import type { ReplayCursor } from '@/gateway/hello'
 import { catchUpBotChat, type Opened, openBotChat, type RejoinPoint } from '@/model/chat/botChat'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { parseChatModel } from '@/model/chat/chatModel'
 import { news } from '@/model/chat/gatewayTurn'
 import { parseApproval, parseClarify, parseSecret } from '@/model/chat/prompts'
+import { keepLiveDetails } from '@/model/chat/threadKept'
 import { ThreadState } from '@/model/chat/threadState'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
 
@@ -29,6 +31,13 @@ export class ThreadOpening {
     const thread = this as unknown as ChatThread
     if (thread.lastSessionId === null || thread.seqEpoch === null || !thread.seqKnown || thread.forcesFullOpen) return null
     return { sessionId: thread.lastSessionId, epoch: thread.seqEpoch, sequence: thread.lastSeq }
+  }
+
+  /** Where this chat will catch up from when it opens on the next link, for `client.hello`. */
+  get replayCursor(): ReplayCursor | null {
+    const thread = this as unknown as ChatThread
+    const point = thread.phase === 'ready' ? this.rejoinPoint : null
+    return point ? { profile: thread.context.profile(), point } : null
   }
 
   /**
@@ -175,7 +184,9 @@ export class ThreadOpening {
     if (opened.storedId) this.context.chatOpened(opened.storedId)
     this.seqEpoch = epoch
     this.model = parseChatModel(opened.info) ?? this.model
-    this.state = ThreadState.fromHistory(opened.history, opened.running, opened.inflight, this.backgroundResults, opened.todoState)
+    const loaded = ThreadState.fromHistory(opened.history, opened.running, opened.inflight, this.backgroundResults, opened.todoState)
+    keepLiveDetails(loaded, this.state)
+    this.state = loaded
     this.transcriptLoad += 1
     this.banner = opened.historyOmitted ? 'Earlier messages are too long to load here.' : null
     this.historyOmitted = opened.historyOmitted
@@ -215,7 +226,9 @@ export class ThreadOpening {
 
   /** Shows the gateway's copy of the transcript in place of the one on screen. */
   replaceTranscript(this: ChatThread, history: HistoryMessage[]) {
-    this.state = ThreadState.fromHistory(history, false, null, this.backgroundResults)
+    const loaded = ThreadState.fromHistory(history, false, null, this.backgroundResults)
+    keepLiveDetails(loaded, this.state)
+    this.state = loaded
     this.transcriptLoad += 1
     this.update()
   }
