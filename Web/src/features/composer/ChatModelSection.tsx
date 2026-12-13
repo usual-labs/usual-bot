@@ -9,12 +9,13 @@ import { Brain, ChevronRight, ChevronsUpDown, Gauge, LoaderCircle, Pin, Snowflak
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Slider } from '@/components/ui/slider'
 import { fillingPercent, levelName, promptCacheWords, takesReasoning, thinkingName } from '@/features/composer/modelChoices'
 import { ModelButton, useModelPicking } from '@/features/composer/ModelPicker'
+import { contextRowValue, contextTitle, PlainContextGauge } from '@/features/profile/ContextPage'
 import { registerProfileSection } from '@/features/profile/extensions'
 import { ProfileRow, ProfileSection } from '@/features/profile/ProfileParts'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { type ChatModel, type ChatUsage, isWarm, type PromptCache, reasoningLevels, tokens } from '@/model/chat/chatModel'
@@ -23,13 +24,13 @@ import { useThread } from '@/model/react'
 
 type Context = NonNullable<ChatUsage['context']>
 
-function ChatModelSection({ contact, layout }: { contact: Contact; layout: 'panel' | 'page' }) {
+function ChatModelSection({ contact, layout, open }: { contact: Contact; layout: 'panel' | 'page'; open?: (page: string) => void }) {
   const thread = useThread(contact.id)
   if (!thread?.model) return null
-  return <Section thread={thread} model={thread.model} contact={contact} phone={layout === 'page'} />
+  return <Section thread={thread} model={thread.model} contact={contact} phone={layout === 'page'} open={open} />
 }
 
-function Section({ thread, model, contact, phone }: { thread: ChatThread; model: ChatModel; contact: Contact; phone: boolean }) {
+function Section({ thread, model, contact, phone, open }: { thread: ChatThread; model: ChatModel; contact: Contact; phone: boolean; open?: (page: string) => void }) {
   const picking = useModelPicking(thread)
   const context = thread.usage?.context ?? null
   const buttonProps = { thread, model, agentName: contact.name, agentDefault: contact.details, picking }
@@ -39,7 +40,7 @@ function Section({ thread, model, contact, phone }: { thread: ChatThread; model:
         <>
           <ModelButton {...buttonProps} asRow />
           {takesReasoning(thread.modelProviders, model) && <ThinkingMenu thread={thread} model={model} agentName={contact.name} />}
-          {thread.usage && context && <ContextRow thread={thread} usage={thread.usage} context={context} />}
+          {thread.usage && context && <ContextRow context={context} open={() => open?.('context')} />}
         </>
       ) : (
         <>
@@ -162,8 +163,12 @@ function ThinkingMenu({ thread, model, agentName }: { thread: ChatThread; model:
 const approx = (context: Context) => (context.estimated ? '~' : '')
 const isFilling = (context: Context) => context.percent >= fillingPercent
 
-/** How full the chat's context is, always in view in the profile: a bar, the numbers, and Compress, which turns prominent once the context is filling up. */
+/**
+ * How full the chat's context is, always in view in the profile: a bar, the numbers, and Compress,
+ * which turns prominent once the context is filling up. The Simple view's is Chat memory (ContextPage.tsx).
+ */
 export function ContextGauge({ thread, usage, context }: { thread: ChatThread; usage: ChatUsage; context: Context }) {
+  if (!useChatPreferences().advancedView) return <PlainContextGauge thread={thread} context={context} />
   const filling = isFilling(context)
   const totals = `${tokens(usage.input)} in, ${tokens(usage.output)} out, ${usage.calls === 1 ? '1 call' : `${usage.calls} calls`}`
   const details = usage.compressions > 0 ? `${totals} · compressed ${usage.compressions === 1 ? 'once' : `${usage.compressions} times`}` : totals
@@ -229,39 +234,26 @@ export function PromptCacheLine({ cache }: { cache: PromptCache }) {
   )
 }
 
-/** The phone's Context row: how full, with a ring, opening the gauge on a sheet. */
-function ContextRow({ thread, usage, context }: { thread: ChatThread; usage: ChatUsage; context: Context }) {
-  const [open, setOpen] = useState(false)
+/** The phone's Context row (Chat memory in Simple): how full, with a ring, opening its page in the profile. */
+function ContextRow({ context, open }: { context: Context; open: () => void }) {
+  const advanced = useChatPreferences().advancedView
   const filling = isFilling(context)
+  const title = contextTitle(advanced)
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Context"
-        aria-valuetext={`${context.percent} percent full`}
+        onClick={open}
+        aria-label={title}
+        aria-description={`${context.percent} percent full`}
         className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover:bg-ink/8 focus-visible:bg-ink/8"
       >
         <Gauge className="size-[17px] shrink-0 text-secondary-ink" strokeWidth={1.75} aria-hidden="true" />
-        <span className="flex-1">Context</span>
-        <span className={filling ? 'text-needs-you-ink' : 'text-secondary-ink'}>
-          {approx(context)}
-          {context.percent}% used
-        </span>
+        <span className="flex-1">{title}</span>
+        <span className={filling ? 'text-needs-you-ink' : 'text-secondary-ink'}>{contextRowValue(context, advanced)}</span>
         <ContextRing percent={context.percent} filling={filling} />
         <ChevronRight className="size-3.5 shrink-0 text-secondary-ink" aria-hidden="true" />
       </button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="gap-0 rounded-t-[18px] bg-floating pb-[max(16px,env(safe-area-inset-bottom))]">
-          <SheetHeader>
-            <SheetTitle>Context</SheetTitle>
-            <SheetDescription className="sr-only">How full this chat’s context is.</SheetDescription>
-          </SheetHeader>
-          <div className="px-4 text-[14px] text-ink">
-            <ContextGauge thread={thread} usage={usage} context={context} />
-          </div>
-        </SheetContent>
-      </Sheet>
     </>
   )
 }
@@ -278,4 +270,4 @@ function ContextRing({ percent, filling }: { percent: number; filling: boolean }
   )
 }
 
-registerProfileSection({ id: 'this-chat', render: ({ contact, layout }) => <ChatModelSection contact={contact} layout={layout} /> })
+registerProfileSection({ id: 'this-chat', render: ({ contact, layout, open }) => <ChatModelSection contact={contact} layout={layout} open={open} /> })

@@ -74,6 +74,7 @@ export function ProfileRows({
     { id: 'apps', title: 'Apps', icon: LayoutGrid, value: apps.phase === 'ready' ? switchedOn(apps.servers.filter((item) => item.enabled).length, apps.servers.length) : null }
   ]
   for (const extension of extensions) {
+    if (extension.hidden) continue
     const at = extension.after ? rows.findIndex((row) => row.id === extension.after) : -1
     const row = { id: extension.id, title: extension.title, icon: extension.icon, value: <ExtensionValue extension={extension} props={props} /> }
     rows.splice(at >= 0 ? at + 1 : rows.length, 0, row)

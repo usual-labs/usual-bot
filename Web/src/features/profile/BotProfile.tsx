@@ -213,7 +213,7 @@ function Overview({
         </div>
       )}
       {profileSectionExtensions().map((section) => (
-        <div key={section.id}>{section.render({ ...pageProps, layout })}</div>
+        <div key={section.id}>{section.render({ ...pageProps, layout, open })}</div>
       ))}
       <ProfileRows {...lists} extensions={profilePageExtensions()} props={pageProps} open={open} />
       <NextRoutines list={lists.routines} open={() => open('routines')} />
