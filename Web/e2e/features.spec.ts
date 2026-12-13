@@ -33,7 +33,7 @@ test.describe('wide page', () => {
     await backups.click()
     const detail = page.getByRole('dialog', { name: 'Verify last night’s backups' })
     await expect(detail.getByRole('button', { name: 'Run Now' })).toBeVisible()
-    await expect(detail.getByRole('heading', { name: 'Past Runs' })).toBeVisible()
+    await expect(detail.getByRole('heading', { name: 'Runs' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(detail).toBeHidden()
     // Focus is back on the routine; Esc again goes back a page in the profile, as ⌘[ does on the Mac.

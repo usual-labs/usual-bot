@@ -3,14 +3,15 @@
  * last result, and New Routine. Opening one shows its detail in a sheet.
  */
 import { Plus } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useModel } from '@/model/observable'
 import { type Routine, routineTitle } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
-import { plainWords } from '@/model/routines/schedule'
-import { ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileSection, RowSwitch, SectionAction, relativeTime } from '@/features/profile/ProfileParts'
+import { ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileSection, RowSwitch, SectionAction } from '@/features/profile/ProfileParts'
 import { RoutineDetail } from '@/features/routines/RoutineDetail'
 import { NewRoutine } from '@/features/routines/NewRoutine'
+import { routineStatus, scheduleWords } from '@/features/routines/routineWords'
+import { useRoutineRefresh } from '@/features/routines/useRoutineRefresh'
 
 /** What the routine sheet shows. */
 type RoutineSheet = { kind: 'new' } | { kind: 'routine'; id: string }
@@ -18,22 +19,7 @@ type RoutineSheet = { kind: 'new' } | { kind: 'routine'; id: string }
 export function RoutinesPage({ list: shared, agentName, online }: { list: RoutineList; agentName: string; online: boolean }) {
   const list = useModel(shared)
   const [sheet, setSheet] = useState<RoutineSheet | null>(null)
-  // Next-run times move on, and jobs can change from chat: keep the list fresh while it shows.
-  useEffect(() => {
-    if (!online) return
-    let stopped = false
-    const load = async () => {
-      await list.refresh()
-      // Ready before New Routine opens, so a gateway without templates goes straight to the blank form.
-      if (!stopped && list.phase === 'ready') await list.loadTemplates()
-    }
-    void load()
-    const timer = setInterval(() => void load(), 30_000)
-    return () => {
-      stopped = true
-      clearInterval(timer)
-    }
-  }, [list, online])
+  useRoutineRefresh([shared], online)
   return (
     <ProfileForm>
       <ProfileSection
@@ -73,16 +59,16 @@ function RoutineRow({ routine, list, open }: { routine: Routine; list: RoutineLi
         className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <span className="line-clamp-2 text-[14px] text-ink">{title}</span>
-        <span className="line-clamp-3 text-[12.5px]">{statusLine(routine, list.running.has(routine.id))}</span>
+        <span className="line-clamp-3 text-[12.5px]">{statusLine(routine, list.isRunning(routine))}</span>
       </button>
       <RowSwitch label={title} checked={routine.isOn} disabled={routine.isFinished} onChange={(on) => list.setOn(on, routine)} />
     </div>
   )
 }
 
-/** "Weekdays at 8:00 AM · next tomorrow", with a failed last run in red and its reason after. */
+/** "Weekdays at 8:00 AM · next tomorrow", with a last run that failed or didn't start in red and its reason after. */
 export function statusLine(routine: Routine, isRunning: boolean, now = Date.now()): ReactNode {
-  const schedule = <span className="text-secondary-ink">{plainWords(routine.schedule)}</span>
+  const schedule = <span className="text-secondary-ink">{scheduleWords(routine)}</span>
   const dot = <span className="text-secondary-ink"> · </span>
   if (isRunning)
     return (
@@ -94,7 +80,7 @@ export function statusLine(routine: Routine, isRunning: boolean, now = Date.now(
     )
   const status = routineStatus(routine, true, now)
   if (!status) return schedule
-  const styled = <span className={routine.lastRunFailed ? 'text-danger' : 'text-secondary-ink'}>{status}</span>
+  const styled = <span className={routine.lastRunFailed || routine.lastRunBlocked ? 'text-danger' : 'text-secondary-ink'}>{status}</span>
   if (!routine.schedule) return styled
   return (
     <>
@@ -103,17 +89,4 @@ export function statusLine(routine: Routine, isRunning: boolean, now = Date.now(
       {styled}
     </>
   )
-}
-
-/** `failure`: whether a failed last run is part of it, as in the list. The detail says it apart. */
-export function routineStatus(routine: Routine, failure = true, now = Date.now()): string {
-  if (routine.isFinished) return 'Finished'
-  if (!routine.isOn) return 'Paused'
-  const next = routine.nextRun === undefined ? null : `next ${relativeTime(routine.nextRun, now, false)}`
-  if (failure && routine.lastRunFailed) {
-    const failed = routine.lastError ? `Last run failed: ${routine.lastError}` : 'Last run failed'
-    return [failed, next].filter(Boolean).join(' · ')
-  }
-  if (failure && routine.deliveryError) return ['Last result wasn’t posted', next].filter(Boolean).join(' · ')
-  return next ?? ''
 }

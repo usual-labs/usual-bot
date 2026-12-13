@@ -9,11 +9,10 @@ import { CalendarDays, ChevronRight, LoaderCircle, Mail, type LucideIcon, Sparkl
 import { useEffect, useId, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { describeError } from '@/gateway/errors'
 import { useModel } from '@/model/observable'
-import { pastRunsOnly, type RoutineDelivery, thisChat } from '@/model/routines/routine'
+import { type RoutineDelivery, thisChat } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
 import { plainWords } from '@/model/routines/schedule'
 import {
@@ -29,6 +28,7 @@ import {
   templateSchedule
 } from '@/model/routines/template'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
+import { DeliveryChoices } from '@/features/routines/RoutineChoices'
 import { RoutineDetail } from '@/features/routines/RoutineDetail'
 import { RoutineEditor } from '@/features/routines/RoutineEditor'
 
@@ -150,6 +150,9 @@ function TemplateForm({
 }) {
   const [values, setValues] = useState<Record<string, string>>(() => templateDefaults(template))
   const [delivery, setDelivery] = useState<RoutineDelivery>(thisChat)
+  useEffect(() => {
+    if (templateHasDelivery(template)) void list.loadDeliveryTargets()
+  }, [list, template])
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   /** Fields changed here: a blank one says it's needed only once someone has been at it. */
@@ -206,11 +209,8 @@ function TemplateForm({
         </SheetSection>
       )}
       {templateHasDelivery(template) && (
-        <SheetSection title={<span id={resultsId}>Results</span>}>
-          <RadioGroup aria-labelledby={resultsId} value={delivery.kind} onValueChange={(kind) => setDelivery(kind === 'pastRunsOnly' ? pastRunsOnly : thisChat)}>
-            <Radio value="thisChat" label="Post in this chat" />
-            <Radio value="pastRunsOnly" label="Keep in past runs only" />
-          </RadioGroup>
+        <SheetSection title={<span id={resultsId}>Send results to</span>}>
+          <DeliveryChoices list={list} original={null} value={delivery} onChange={setDelivery} labelledBy={resultsId} />
         </SheetSection>
       )}
       <SheetSection footer={`${agentName} gets instructions written from your answers. You can read and change them once it’s created.`}>
@@ -221,18 +221,6 @@ function TemplateForm({
         )}
       </SheetSection>
     </SheetForm>
-  )
-}
-
-function Radio({ value, label }: { value: string; label: string }) {
-  const id = useId()
-  return (
-    <div className="flex items-center gap-2">
-      <RadioGroupItem id={id} value={value} />
-      <Label htmlFor={id} className="font-normal">
-        {label}
-      </Label>
-    </div>
   )
 }
 

@@ -1,11 +1,10 @@
 /**
- * Port of UsualUI/Profile/RoutineDetail.swift and RoutineRunView.swift: one routine, what it
- * does, when, where results go, Run Now, Edit, Delete and its past runs. Editing and an opened run
- * replace this page in the same sheet, with a way back.
+ * Port of UsualUI/Profile/RoutineDetail.swift: one routine, what it does, when, where results go,
+ * Run Now or Stop, Edit, Delete and its runs. Editing and an opened run replace this page in the
+ * same sheet, with a way back.
  */
-import { Check, ChevronRight, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { Check, Clock, LoaderCircle, Square, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Streamdown } from 'streamdown'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,15 +18,16 @@ import {
 import { Button } from '@/components/ui/button'
 import { describeError } from '@/gateway/errors'
 import { useModel } from '@/model/observable'
-import { deliveryOf, deliveryPlaces, type Routine } from '@/model/routines/routine'
+import type { Routine } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
-import { type RoutineRun, type RunMessage, runStatusWords } from '@/model/routines/run'
-import { plainWords } from '@/model/routines/schedule'
+import type { RoutineRun } from '@/model/routines/run'
 import type { MissingSkill, TemplateRoutine } from '@/model/routines/template'
-import { Fact, dateAndTime } from '@/features/profile/ProfileParts'
+import { Fact } from '@/features/profile/ProfileParts'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
 import { RoutineEditor } from '@/features/routines/RoutineEditor'
-import { routineStatus } from '@/features/routines/RoutinesPage'
+import { nextRunWords, optionsWords, resultsWords, routineStatus, scheduleWords } from '@/features/routines/routineWords'
+import { RunPage } from '@/features/routines/RunPage'
+import { RunRow } from '@/features/routines/RunRow'
 
 type Page = { kind: 'overview' } | { kind: 'editing' } | { kind: 'run'; run: RoutineRun }
 
@@ -90,14 +90,16 @@ function Overview({
       setRunsProblem(describeError(error))
     }
   }, [list, routine])
-  // Again after each run, so a finished one shows.
+  const isRunning = list.isRunning(routine)
+  // Again after each run, and as one starts or ends, so it shows in Runs.
   useEffect(() => {
     void loadRuns()
-  }, [loadRuns, routine.lastRun])
-  const isRunning = list.running.has(routine.id)
+  }, [loadRuns, routine.lastRun, isRunning])
   const outcome = list.outcomes.get(routine.id)
   const status = routineStatus(routine, false)
   const prompt = routine.prompt.trim()
+  const options = optionsWords(routine)
+  const next = nextRunWords(routine)
   const remove = async () => {
     setDeleteProblem(null)
     try {
@@ -112,10 +114,21 @@ function Overview({
       {created && <CreatedFromTemplate made={created} agentName={agentName} />}
       <SheetSection>
         <div className="flex flex-col gap-3">
-          <Fact label="When">{plainWords(routine.schedule) + (status ? ` · ${status}` : '')}</Fact>
+          <Fact label="When">{scheduleWords(routine) + (status ? ` · ${status}` : '')}</Fact>
           {prompt ? <Fact label="What to do">{routine.prompt}</Fact> : routine.worksWithoutPrompt && <Fact label="What to do">Runs a script or skills set up in Hermes.</Fact>}
           <Fact label="Results">{resultsWords(routine, list.profile, agentName)}</Fact>
-          {routine.lastRunFailed ? (
+          {options && <Fact label="Also">{options}</Fact>}
+          {routine.lastRunBlocked ? (
+            <Fact label="Last run didn’t start" tone="danger">
+              {routine.lastError && (
+                <>
+                  {routine.lastError}
+                  <br />
+                </>
+              )}
+              <span className="text-[12.5px]">Nothing ran, so nothing was charged. Fix it in Hermes and it tries again at the next run.</span>
+            </Fact>
+          ) : routine.lastRunFailed ? (
             <Fact label="Last run failed" tone="danger">
               {routine.lastError ?? ''}
             </Fact>
@@ -130,9 +143,22 @@ function Overview({
       </SheetSection>
       <SheetSection>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" disabled={isRunning} onClick={() => list.runNow(routine)} aria-description="Runs it once now, as if it were time">
-            {isRunning ? 'Running…' : 'Run Now'}
-          </Button>
+          {isRunning && list.features.stop ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={list.stopping.has(routine.id)}
+              onClick={() => list.stop(routine)}
+              aria-description="Stops this run. The routine still runs at its next time."
+            >
+              <Square className="fill-current" aria-hidden="true" />
+              Stop
+            </Button>
+          ) : (
+            <Button type="button" size="sm" disabled={isRunning} onClick={() => list.runNow(routine)} aria-description="Runs it once now, as if it were time">
+              {isRunning ? 'Running…' : 'Run Now'}
+            </Button>
+          )}
           <Button type="button" size="sm" variant="outline" onClick={edit}>
             Edit
           </Button>
@@ -141,10 +167,17 @@ function Overview({
           </Button>
         </div>
         <div aria-live="polite" className="text-[12.5px]">
-          {isRunning ? (
+          {list.stopping.has(routine.id) ? (
             <p className="flex items-center gap-2 text-secondary-ink">
               <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
-              Running now. This can take a few minutes; you can close this and keep going.
+              Stopping…
+            </p>
+          ) : isRunning ? (
+            <p className="flex items-center gap-2 text-secondary-ink">
+              <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
+              {list.features.stop
+                ? 'Running now. You can close this and keep going, or Stop this run; its schedule stays.'
+                : 'Running now. This can take a few minutes; you can close this and keep going.'}
             </p>
           ) : outcome ? (
             <p className={outcome.succeeded ? 'text-secondary-ink' : 'text-danger'}>{outcome.message}</p>
@@ -158,7 +191,13 @@ function Overview({
           )}
         </div>
       </SheetSection>
-      <SheetSection title="Past Runs">
+      <SheetSection title="Runs">
+        {next && (
+          <p className="flex items-center gap-2 text-[13.5px] text-secondary-ink">
+            <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+            {next}
+          </p>
+        )}
         {runs === null && !runsProblem && (
           <div className="flex justify-center py-2" role="status" aria-label="Loading past runs">
             <LoaderCircle className="size-4 animate-spin text-secondary-ink" aria-hidden="true" />
@@ -176,19 +215,7 @@ function Overview({
         {runs && runs.length > 0 && (
           <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
             {runs.map((run) => (
-              <button
-                key={run.id}
-                type="button"
-                onClick={() => openRun(run)}
-                className="flex w-full cursor-pointer items-baseline gap-2.5 px-3 py-2 text-left outline-none hover:bg-selection focus-visible:bg-selection"
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-[14px] text-ink">{dateAndTime(run.started)}</span>
-                  {run.preview && <span className="line-clamp-2 text-[12.5px] text-secondary-ink">{inlineText(run.preview)}</span>}
-                </span>
-                <span className={`text-[12.5px] font-medium ${run.status === 'failed' ? 'text-danger' : 'text-secondary-ink'}`}>{runStatusWords(run.status)}</span>
-                <ChevronRight className="size-3 self-center text-secondary-ink" aria-hidden="true" />
-              </button>
+              <RunRow key={run.id} run={run} open={() => openRun(run)} />
             ))}
           </div>
         )}
@@ -209,20 +236,6 @@ function Overview({
       </AlertDialog>
     </SheetForm>
   )
-}
-
-/** Where a routine's results go, in words. Shared with the editor. */
-export function resultsWords(routine: Routine, profile: string, agentName: string): string {
-  const delivery = deliveryOf(routine.deliver, profile)
-  if (delivery.kind === 'thisChat') return `Posted in this chat, where ${agentName} reads it and replies.`
-  if (delivery.kind === 'pastRunsOnly') return 'Kept in past runs only.'
-  if (delivery.kind === 'inbox') return 'Filed in the Inbox, under Routines.'
-  return `Sent to ${deliveryPlaces(delivery.raw, profile)}.`
-}
-
-/** A preview's inline markdown (bold, code) without its marks. */
-export function inlineText(markdown: string): string {
-  return markdown.replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/`([^`]+)`/g, '$1')
 }
 
 /** Above a routine just made from a template: that it's made, to look it over, and any skill it uses that the Bot can't load. */
@@ -248,80 +261,4 @@ export function skillAdvice(skill: MissingSkill, agentName: string): string {
   return skill.isOff
     ? `It uses the “${skill.name}” skill, which is turned off for ${agentName}. Turn it on under Skills, or it runs without it.`
     : `It uses the “${skill.name}” skill, which ${agentName} doesn’t have. Add it in Hermes, or it runs without it.`
-}
-
-/** One past run, read-only: the conversation of a Bot's run, or what a script-only run printed, which the gateway sends only the start of. */
-function RunPage({ list, routine, run, agentName, back }: { list: RoutineList; routine: Routine; run: RoutineRun; agentName: string; back: () => void }) {
-  const [messages, setMessages] = useState<RunMessage[] | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const load = useCallback(async () => {
-    if (run.isScriptOnly) return
-    try {
-      setMessages(await list.transcript(run))
-      setProblem(null)
-    } catch (error) {
-      setProblem(`Couldn’t open this run: ${describeError(error)}`)
-    }
-  }, [list, run])
-  useEffect(() => {
-    void load()
-  }, [load])
-  return (
-    // A transcript, not a form: only Back, as on the Mac.
-    <SheetForm title={routine.name} back={{ label: `Back to ${routine.name}`, perform: back }}>
-      <p className={`text-[12.5px] ${run.status === 'failed' ? 'text-danger' : 'text-secondary-ink'}`}>
-        {dateAndTime(run.started)} · {runStatusWords(run.status)}
-      </p>
-      {run.isScriptOnly ? (
-        <>
-          {run.preview && <Bubble role="assistant" text={run.preview} />}
-          <p className="text-[12.5px] text-secondary-ink">A script ran for this one. The gateway sends only the start of what it printed.</p>
-        </>
-      ) : messages ? (
-        <div className="flex flex-col gap-2.5">
-          {messages.length === 0 && (
-            <p className="text-[13.5px] text-secondary-ink">{run.status === 'running' ? 'It’s still running. Nothing has been said yet.' : 'Nothing was said in this run.'}</p>
-          )}
-          {messages.map((message, index) => (
-            <Bubble key={index} role={message.role} text={message.text ?? ''} toolName={message.toolName} agentName={agentName} />
-          ))}
-        </div>
-      ) : problem ? (
-        <div className="flex flex-col items-start gap-2 text-[13px] text-secondary-ink">
-          <p>{problem}</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
-            Try Again
-          </Button>
-        </div>
-      ) : (
-        <div className="flex justify-center py-5" role="status" aria-label="Loading the run">
-          <LoaderCircle className="size-4 animate-spin text-secondary-ink" aria-hidden="true" />
-        </div>
-      )}
-    </SheetForm>
-  )
-}
-
-/** Markdown in a bubble, styled as the file viewer's. */
-const markdown =
-  '[&_a]:text-new-line [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-secondary-ink [&_code]:rounded [&_code]:bg-code-fill [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em] [&_h1]:my-2 [&_h1]:text-[1.25em] [&_h1]:font-semibold [&_h2]:my-2 [&_h2]:text-[1.15em] [&_h2]:font-semibold [&_h3]:my-1.5 [&_h3]:font-semibold [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-5'
-
-/**
- * A message of a run, in the chat's bubbles: the routine's prompt on the right, the Bot's words on
- * the left in Markdown (the Mac's `MarkdownView`), a tool as a line.
- */
-function Bubble({ role, text, toolName, agentName }: { role: string; text: string; toolName?: string; agentName?: string }) {
-  if (role === 'tool') return <p className="px-1 text-[12px] text-secondary-ink">Used {toolName ?? 'a tool'}</p>
-  if (!text.trim()) return null
-  const mine = role === 'user'
-  return (
-    <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-      <div
-        className={`message-text max-w-[85%] min-w-0 rounded-bubble px-3.5 py-2 break-words select-text ${mine ? 'bg-user-bubble whitespace-pre-wrap text-user-bubble-ink' : `bg-bubble text-ink ${markdown}`}`}
-      >
-        <span className="sr-only">{mine ? 'The routine’s instructions: ' : `${agentName ?? 'The Bot'}: `}</span>
-        {mine ? text : <Streamdown mode="static">{text}</Streamdown>}
-      </div>
-    </div>
-  )
 }
