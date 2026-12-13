@@ -25,6 +25,7 @@ import { useCommandReturn } from '@/features/composer/sendKey'
 import { complete, menuFor, menuText, type Mention, returnPicks, slashWord, type Suggestion } from '@/features/composer/slash'
 import { SuggestionMenu, suggestionOptionId } from '@/features/composer/SuggestionMenu'
 import { useVoiceNoteRecorder, VoiceNoteCancelButton, VoiceNoteLevels, VoiceNoteProblem, VoiceNoteStopButton } from '@/features/composer/VoiceNoteParts'
+import { pictureNotesMessage } from '@/model/chat/markup'
 import { VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
 import type { Attachment } from '@/model/chat/attachment'
 import type { SlashCommand } from '@/model/chat/slashCommand'
@@ -267,9 +268,10 @@ export function MessageBox(props: MessageBoxProps) {
       const files = attaching.attachments
       const quoted = quotes
       putKeyboardAway()
-      // A voice note's words go after yours, once the Bot's speech-to-text has them.
+      // Notes on marked-up pictures go as text: the Bot reads them with the numbered pins. A voice
+      // note's words go after them, once the Bot's speech-to-text has them.
       void voiceNotes.recorder
-        .message(quotedMessage(quoted, draft), files)
+        .message(pictureNotesMessage(quotedMessage(quoted, draft), files), files)
         .then((message) => attaching.send(message, files))
         .then((ok) => {
           if (!ok) return
@@ -374,6 +376,7 @@ export function MessageBox(props: MessageBoxProps) {
               attachments={attaching.attachments}
               onRemove={attaching.remove}
               voiceNotes={voiceNotes.recorder}
+              onReplace={editing ? null : attaching.update}
               pastes={{
                 save: (file, words) => {
                   longPaste.forgetUndo()
@@ -400,7 +403,10 @@ export function MessageBox(props: MessageBoxProps) {
           className="grid items-end gap-x-2 gap-y-1"
           style={
             expanded
-              ? { gridTemplateColumns: 'auto 1fr auto', gridTemplateAreas: dictating ? '"text text text" "trail trail trail"' : recordingNote ? '"text text text" "lead note trail"' : '"text text text" "lead . trail"' }
+              ? {
+                  gridTemplateColumns: 'auto 1fr auto',
+                  gridTemplateAreas: dictating ? '"text text text" "trail trail trail"' : recordingNote ? '"text text text" "lead note trail"' : '"text text text" "lead . trail"'
+                }
               : { gridTemplateColumns: attaching && !dictating ? 'auto 1fr auto' : '1fr auto', gridTemplateAreas: attaching && !dictating ? '"lead text trail"' : '"text trail"' }
           }
         >

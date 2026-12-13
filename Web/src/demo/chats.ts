@@ -14,7 +14,7 @@ import { atlasChat, dated, diskTurn, forgeChat, heldQueueChat, heldQueueMessages
 import { demoDocuments, demoMedia } from '@/demo/media'
 import { demoProviders } from '@/demo/profileUsage'
 import { type DemoContext, registerDemo } from '@/demo/registry'
-import { pasteTurn, voiceNoteTurn } from '@/demo/sending'
+import { markupTurn, pasteTurn, voiceNoteTurn } from '@/demo/sending'
 import { clearDemoDisk } from '@/demo/widgets'
 import { launchRoom, opsTask, tutorReply } from '@/demo/work'
 import { parseTarget, type ConnectionTarget } from '@/model/apps/connectionTarget'
@@ -121,8 +121,11 @@ function showWork(model: GatewayModel, context: DemoContext) {
   ]
 
   const forge = thread('forge')
-  // A log you pasted yesterday went as a file (`pastedText.ts`).
-  showChat(forge, [...dated(pasteTurn, ago(1440 + 120), ago(1440 + 118)), ...dated(forgeChat, ago(6), ago(2))], undefined, { name: 'forge', end: ago(2 * 1440) })
+  // A log you pasted yesterday went as a file (`pastedText.ts`), and later a screenshot you marked up (`markup.ts`).
+  showChat(forge, [...dated(pasteTurn, ago(1440 + 120), ago(1440 + 118)), ...dated(markupTurn, ago(1440 + 40), ago(1440 + 30)), ...dated(forgeChat, ago(6), ago(2))], undefined, {
+    name: 'forge',
+    end: ago(2 * 1440)
+  })
   forge.approvals = [
     {
       id: 'demo-approval',

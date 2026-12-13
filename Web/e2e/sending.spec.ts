@@ -91,3 +91,34 @@ test.describe('voice notes', () => {
     await expect(note).toContainText('Ik wil graag een koffie met melk, alstublieft.')
   })
 })
+
+test('marks up a picture with a numbered note, sent with it as text', async ({ page }) => {
+  await page.goto('/g/demo-work/c/tutor')
+  const main = chat(page, 'Tutor')
+  // A picture drawn in the page, as a file picked from disk.
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 320
+    canvas.height = 200
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#dde'
+    context.fillRect(0, 0, 320, 200)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  await main.locator('input[type=file]').first().setInputFiles({ name: 'search.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await main.getByRole('button', { name: 'Mark Up search.png' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Mark Up' })
+  const picture = dialog.getByRole('img', { name: 'Picture, not marked yet' })
+  await expect(picture).toBeVisible()
+  await dialog.getByRole('radio', { name: 'Pin' }).click()
+  await picture.click()
+  await dialog.getByRole('textbox', { name: 'Pin 1' }).fill('the Filter button is cut off')
+  await expect(dialog.getByRole('img', { name: 'Picture with 1 pin: 1, the Filter button is cut off' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await main.getByRole('textbox', { name: 'Ask Tutor' }).fill('The search page is off on a phone.')
+  await page.keyboard.press('Enter')
+  await expect(main.getByRole('article', { name: /^You, / }).last()).toContainText('Notes on search.png: 1: the Filter button is cut off')
+})

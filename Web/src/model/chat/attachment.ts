@@ -15,6 +15,8 @@ export interface Attachment {
   name: string
   /** The file's bytes, read once; `size` without reading them. */
   data: Blob
+  /** A marked-up picture's pin notes, in pin order, sent with it as text (`pictureNotesMessage`). */
+  notes?: string[]
 }
 
 /** Image types the gateway accepts as images. Others, HEIC included, go as files. */

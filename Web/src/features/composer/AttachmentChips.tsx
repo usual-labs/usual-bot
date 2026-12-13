@@ -7,18 +7,20 @@
  * does. Scan Document is the browser's camera, one photo (`scannedName`). Files
  * waiting in the box show as tiles above the text, each with a button to remove it; an image as its
  * thumbnail, a long paste as its first line (`PastedTextChip`), and a voice note with what was
- * heard in it (`VoiceNoteChip`).
+ * heard in it (`VoiceNoteChip`). A picture's pencil marks it up before it goes (`MarkupDialog`).
  */
-import { AudioLines, Camera, ScanLine, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
+import { AudioLines, Camera, Pencil, ScanLine, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { attachmentsFrom, scannedName, tooLargeNote } from '@/features/composer/attachments'
+import { MarkupDialog } from '@/features/composer/MarkupDialog'
 import { PastedTextChip } from '@/features/composer/PastedTextChip'
 import { VoiceNoteChip } from '@/features/composer/VoiceNoteChip'
 import { fileKind } from '@/features/files/fileKind'
 import { type Attachment, attachmentKind } from '@/model/chat/attachment'
+import { Markup } from '@/model/chat/markup'
 import { isPasted, shownFileName } from '@/model/chat/pastedText'
 import { isVoiceNote } from '@/model/chat/voiceNote'
 import type { VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
@@ -156,36 +158,75 @@ export function AttachmentChips({
   attachments,
   onRemove,
   pastes,
-  voiceNotes
+  voiceNotes,
+  onReplace
 }: {
   attachments: Attachment[]
   onRemove: (attachment: Attachment) => void
   pastes?: PasteActions | null
   /** What the Bot's speech-to-text heard in a voice note waiting here. */
   voiceNotes?: VoiceNoteRecorder | null
+  /** Puts a marked-up picture in its original's place; pictures can be marked up with it. */
+  onReplace?: ((attachment: Attachment) => void) | null
 }) {
+  /** The picture being marked up. */
+  const [marking, setMarking] = useState<Attachment | null>(null)
+  /** Marked-up pictures' originals and marks, by ID, to carry on from. */
+  const [marked, setMarked] = useState<Record<string, { original: Attachment; markup: Markup }>>({})
+  const before = marking ? marked[marking.id] : undefined
   return (
-    <ul className="thin-scroll flex gap-2 overflow-x-auto px-1 pt-1" aria-label="Files to send">
-      {attachments.map((attachment) => (
-        <li key={attachment.id} className="relative shrink-0">
-          {pastes && isPasted(attachment.name) ? (
-            <PastedTextChip attachment={attachment} save={(text) => pastes.save(attachment, text)} putBack={(text) => pastes.putBack(attachment, text)} />
-          ) : isVoiceNote(attachment.name) ? (
-            <VoiceNoteChip attachment={attachment} recorder={voiceNotes ?? null} />
-          ) : (
-            <AttachmentTile attachment={attachment} />
-          )}
-          <button
-            type="button"
-            aria-label={`Remove ${isVoiceNote(attachment.name) ? 'voice note' : shownFileName(attachment.name)}`}
-            onClick={() => onRemove(attachment)}
-            className="absolute -top-1 -right-1 grid size-[18px] cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            <X className="size-2.5" strokeWidth={3} aria-hidden="true" />
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      {marking && onReplace && (
+        <MarkupDialog
+          original={before?.original ?? marking}
+          markup={before?.markup ?? new Markup()}
+          onClose={() => setMarking(null)}
+          done={(copy, markup) => {
+            const original = before?.original ?? marking
+            // The marked-up copy in the picture's place, or the original back when the marks were all taken away.
+            onReplace(copy ?? original)
+            setMarked(({ [marking.id]: _, ...rest }) => (copy ? { ...rest, [copy.id]: { original, markup } } : rest))
+          }}
+        />
+      )}
+      <ul className="thin-scroll flex gap-2 overflow-x-auto px-1 pt-1" aria-label="Files to send">
+        {attachments.map((attachment) => (
+          <li key={attachment.id} className="relative shrink-0">
+            {pastes && isPasted(attachment.name) ? (
+              <PastedTextChip attachment={attachment} save={(text) => pastes.save(attachment, text)} putBack={(text) => pastes.putBack(attachment, text)} />
+            ) : isVoiceNote(attachment.name) ? (
+              <VoiceNoteChip attachment={attachment} recorder={voiceNotes ?? null} />
+            ) : (
+              <AttachmentTile attachment={attachment} />
+            )}
+            {onReplace && attachmentKind(attachment) === 'image' && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Mark Up ${attachment.name}`}
+                    aria-description="Draw on it and add numbered notes before it goes"
+                    onClick={() => setMarking(attachment)}
+                    className="absolute -right-1 -bottom-1 grid size-[18px] cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    <Pencil className="size-2.5" strokeWidth={3} aria-hidden="true" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="top">Mark up {attachment.name}</TooltipContent>
+              </Tooltip>
+            )}
+            <button
+              type="button"
+              aria-label={`Remove ${isVoiceNote(attachment.name) ? 'voice note' : shownFileName(attachment.name)}`}
+              onClick={() => onRemove(attachment)}
+              className="absolute -top-1 -right-1 grid size-[18px] cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <X className="size-2.5" strokeWidth={3} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
