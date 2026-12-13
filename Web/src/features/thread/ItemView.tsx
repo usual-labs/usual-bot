@@ -57,7 +57,7 @@ export interface ItemViewProps {
 export function AgentBubble({ joinsAbove = false, joinsBelow = false, children }: { joinsAbove?: boolean; joinsBelow?: boolean; children: ReactNode }) {
   return (
     <div
-      className="bot-side max-w-(--bubble-max) min-w-0 bg-bubble px-3 py-[9px] text-ink max-[699.98px]:px-3.5"
+      className="bot-side max-w-[min(var(--bubble-max),100%)] min-w-0 bg-bubble px-3 py-[9px] text-ink max-[699.98px]:px-3.5"
       style={{ borderRadius: `${joinsAbove ? 6 : 18}px 18px 18px ${joinsBelow ? 6 : 18}px` }}
     >
       {children}
@@ -79,7 +79,8 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
       return (
         <div className={cn(joinsAbove && '-mt-2')}>
           <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
-            <div className="flex min-w-0 flex-col gap-2">
+            {/* Each at its own width, as the Mac's leading VStack, and never wider than the row. */}
+            <div className="flex max-w-full min-w-0 flex-col items-start gap-2">
               <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow}>
                 <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} />
               </AgentBubble>
@@ -95,7 +96,7 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
         <MessageRow item={item} text={content.text} author={name} mention={author?.handle ?? null} isMine={false} readsAloud readingKey={readingKey} bubbleInset={author?.contact ? 38 : 0}>
           <div className="flex min-w-0 items-start gap-2.5">
             {author?.contact && <AgentAvatar contact={author.contact} size={28} showsStatus={false} />}
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-col items-start gap-1">
               <span className="text-[12.5px] font-semibold text-secondary-ink">{name}</span>
               <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
                 <AgentBubble>

@@ -86,6 +86,15 @@ export function foundLinks(markdown: string, excluding: ReadonlySet<string> = ne
 }
 
 /** The site, as people say it: "swift.org" for "https://www.swift.org/blog". */
+/** An address as people read it: `…` rather than `%E2%80%A6`. */
+export function readableURL(url: string): string {
+  try {
+    return decodeURI(url)
+  } catch {
+    return url
+  }
+}
+
 export function siteOf(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '') || url

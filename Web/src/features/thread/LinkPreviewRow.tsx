@@ -12,7 +12,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, Con
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useInSight } from '@/features/thread/inSight'
-import { demoPreview, foundLinks, keptPreview, loadPreview, siteOf } from '@/features/thread/linkPreviews'
+import { demoPreview, foundLinks, keptPreview, loadPreview, readableURL, siteOf } from '@/features/thread/linkPreviews'
 import { useMediaSource } from '@/features/thread/mediaSource'
 import { cn } from '@/lib/utils'
 import { GatewayStore } from '@/model/gateway/store'
@@ -74,14 +74,14 @@ function LinkPreviewCard({ url }: { url: string }) {
       rel="noopener noreferrer"
       aria-label={`${title ?? site}, ${site}`}
       aria-description="Opens the page"
-      className="flex w-full max-w-[380px] min-w-0 items-center gap-2.5 rounded-[12px] border border-border bg-code-fill p-2 outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex w-[380px] max-w-full min-w-0 items-center gap-2.5 rounded-[12px] border border-border bg-code-fill p-2 outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-border/50">
         {preview?.icon ? <img src={preview.icon} alt="" className="size-full object-cover" /> : <Link2 className="size-4 text-secondary-ink" />}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-[13px] font-medium text-ink">{title ?? site}</span>
-        <span className="truncate text-[11.5px] text-secondary-ink">{title === null ? url : site}</span>
+        <span className="truncate text-[11.5px] text-secondary-ink">{title === null ? readableURL(url) : site}</span>
       </span>
     </a>
   )
@@ -156,7 +156,7 @@ function TrackedLinkChip({ url, link, fallsBackToCard }: { url: string; link: Tr
             </TooltipTrigger>
           </ContextMenuTrigger>
           <TooltipContent side="bottom" className="max-w-[320px]">
-            {title ?? url}
+            {title ?? readableURL(url)}
           </TooltipContent>
         </Tooltip>
         <ContextMenuContent className="max-w-[300px] min-w-52 bg-floating shadow-float">

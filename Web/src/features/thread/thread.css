@@ -8,6 +8,8 @@
   .bot-side {
     margin-right: 44px;
     width: auto;
+    /* A long code line or a wide table scrolls inside the message instead of pushing it off the screen. */
+    max-width: calc(100% - 44px);
   }
 }
 
@@ -134,6 +136,8 @@
   padding: 6px 12px 6px 0;
   text-align: left;
   vertical-align: top;
+  /* Whole words: `anywhere` above lets a narrow table split "pgvector" into "pgvecto r"; the table scrolls instead. */
+  overflow-wrap: break-word;
 }
 .message-markdown th {
   font-weight: 600;
