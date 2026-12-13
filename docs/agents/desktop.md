@@ -29,6 +29,18 @@ users, and nothing in `App/` or `Packages/` depends on it.
   `{"sealed": …}`; a plain file is read and sealed on the next save. A sealed file read without the
   codec throws instead of starting empty, which would save over the sign-ins. Demo runs and the
   smoke test don't seal, so they never meet a Keychain prompt.
+- **Only `safeStorage`'s async calls.** The blocking ones hold the main process while macOS shows
+  its "wants to use your confidential information" prompt: a blank window, no resizing, no Quit.
+  The async ones read the Keychain on a Chromium worker thread and never fall back to the blocking
+  path (`KeychainKeyProvider`, `os_crypt_async`). They use the same item and key, so sign-ins sealed
+  by either open with the other (checked with a throwaway app name). Chromium asks once per launch
+  and keeps a Deny, so asking again is relaunching (Ask Again). Chromium's shutdown waits for a
+  Keychain read still out, so Quit while the prompt is up kills the app after the server.
+- **A sign-in that won't open is never overwritten.** `StateStore` locks: no more opens or writes
+  until the person chooses. Without a key (Deny), signing in again lasts until Quit and writes
+  nothing, so a later Allow still opens the old file. A damaged value is renamed
+  `state.unreadable-….json` before the fresh one is saved. "No key" is told from "damaged" by
+  whether encrypting anything works.
 - **Where things are kept:** `~/Library/Application Support/Usual Bot Desktop/` holds the page's
   storage (Chromium's), `Server/state.json` and `desktop.json` (the window's place and the zoom).
   `USUALBOT_DEMO=1` uses `Usual Bot Desktop Demo/` instead, and `USUALBOT_DESKTOP_DATA` any folder:
@@ -83,7 +95,9 @@ users, and nothing in `App/` or `Packages/` depends on it.
 - **Modules the unit tests load never import `electron`** (`policy`, `zoom`, `bounds`, `env`,
   `commands`, `notificationData`, `titleBar`): `node --test` can't load Electron's API.
 - **The ad hoc signature changes with every build**, so the Keychain asks again for the sealed
-  sign-ins, and macOS may ask again for the microphone.
+  sign-ins, and macOS may ask again for the microphone. The Keychain trusts an app by its
+  designated requirement: an ad hoc one is the build's `cdhash`, a certificate's is the bundle ID
+  plus the certificate. Only a stable certificate stops the prompts.
 - **In the hidden smoke test, `readyState` can be `complete` before the page's module has run**: wait
   for something React drew.
 - **`@electron/packager` returns the folder it made, not the `.app`** inside it: sign and verify the
@@ -97,5 +111,6 @@ page without it, and the hidden app stays under 1% of a core, and under 3% behin
 the window, lights, menus, ⌘K, ⇧⌘R, ⌘1, ⌘W, zoom and quit working. Not seen yet: the lights moved
 for each zoom step, a covered or minimised window going quiet (Chromium's occlusion), notifications
 and their clicks, the Dock badge, the microphone and screen pictures with macOS's permissions, light
-mode, dragging, a second window, VoiceOver, the Keychain seal with a real sign-in, a real gateway
+mode, dragging, a second window, VoiceOver, macOS's Keychain prompt with the app waiting on it
+(Always Allow, Deny, Quit while it's up), a real gateway
 at all, or holding ⌘D to dictate (macOS may send no key-up while ⌘ is held).

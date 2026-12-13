@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { desktopCookie, type DesktopServerMessage } from '../shared/desktop.js'
-import type { StateCodec } from './state.js'
+import { CodecError, type StateCodec } from './state.js'
 
 /**
  * Usual Bot Desktop (`Desktop/`) runs this server in an Electron utility process. Then the port
@@ -32,7 +32,7 @@ if (isDesktop) {
     if (data.type === 'sealed' || data.type === 'opened') {
       const pending = waiting.get(data.id)
       waiting.delete(data.id)
-      if (data.error !== undefined || data.text === undefined) pending?.reject(new Error(data.error ?? 'The app couldn’t read the Keychain.'))
+      if (data.error !== undefined || data.text === undefined) pending?.reject(new CodecError(data.reason ?? 'unreadable', data.error ?? 'The app couldn’t read the Keychain.'))
       else pending?.resolve(data.text)
     }
   })

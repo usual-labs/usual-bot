@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, nativeTheme, Notification } from 'electron'
 import type { ShownDesktopNotification } from '../../Web/shared/desktop.js'
+import type { Keychain } from './keychain.js'
 import { notificationFrom } from './notificationData.js'
 import { isOwn } from './policy.js'
 
@@ -11,6 +12,8 @@ export interface BridgeOptions {
   origin: string
   /** The smoke test: nothing shows. */
   hidden: boolean
+  /** Null in the demo and the smoke test, which keep no sign-ins. */
+  keychain: Keychain | null
   /** Brings a window to the front: the one that showed a notification, or the main one. */
   reveal: (window: BrowserWindow | null) => BrowserWindow | null
 }
@@ -60,6 +63,15 @@ export function startBridge(options: BridgeOptions) {
   ipcMain.handle('desktop:shown-notifications', (event): ShownDesktopNotification[] => {
     if (!fromPage(event)) return []
     return [...shown].map(([tag, entry]) => ({ tag, data: entry.data }))
+  })
+
+  ipcMain.handle('desktop:keychain-waiting', (event) => fromPage(event) && (options.keychain?.waiting ?? false))
+
+  // The Keychain is asked once per launch (keychain.ts): asking again is opening the app again.
+  ipcMain.on('desktop:relaunch', (event) => {
+    if (!fromPage(event)) return
+    app.relaunch()
+    app.quit()
   })
 
   ipcMain.on('desktop:close-notification', (event, tag: unknown) => {

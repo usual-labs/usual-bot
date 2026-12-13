@@ -44,6 +44,8 @@ const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) })
 
 export const api = {
   app: () => call<AppInfo>('/api/app'),
+  /** Usual Bot Desktop, when the saved sign-ins couldn't be opened (`AppInfo.locked`). */
+  startOverSavedSignIns: () => call<{ ok: true }>('/api/saved-sign-ins/start-over', { method: 'POST' }),
   addGateway: (request: AddGatewayRequest) => call<GatewaySummary>('/api/gateways', { method: 'POST', ...json(request) }),
   renameGateway: (id: string, name: string) => call<GatewaySummary>(`/api/gateways/${id}`, { method: 'PATCH', ...json({ name }) }),
   removeGateway: (id: string) => call<void>(`/api/gateways/${id}`, { method: 'DELETE' }),

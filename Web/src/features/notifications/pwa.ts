@@ -38,7 +38,8 @@ export async function loadAppInfo(read: () => Promise<AppInfo> = api.app): Promi
 
 /** Keeps the gateways (names and addresses, no sign-ins: the server keeps those) for starting offline. */
 export function rememberAppInfo(info: AppInfo) {
-  if (info.demo) return
+  // Locked sign-ins list no gateways; the ones remembered stay for when they open again.
+  if (info.demo || info.locked) return
   local.setJSON(appInfoKey, { ...info, update: undefined })
 }
 

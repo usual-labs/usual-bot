@@ -100,6 +100,9 @@ try {
   await until(page, "document.readyState === 'complete' && !!document.getElementById('root')?.firstElementChild")
 
   check('the bridge is there, and only as the page’s', await page.evaluate("typeof window.usualBotDesktop === 'object' && typeof window.require === 'undefined' && typeof process === 'undefined'"))
+  // The demo keeps no sign-ins: nothing waits on the Keychain, and the page shows no notice for it.
+  const keychain = await page.evaluate("window.usualBotDesktop.keychainWaiting().then((waiting) => String(waiting) + ' ' + !!document.querySelector('#keychain-wait-title'))")
+  check('the demo never waits on the Keychain', keychain === 'false false', keychain)
   const marked = await page.evaluate("document.documentElement.className")
   check('the page knows it’s in the desktop app', marked.split(' ').includes('desktop-app'), `<html class="${marked}">`)
 

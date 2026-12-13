@@ -39,7 +39,12 @@ export interface AppInfo {
   update?: UpdateInfo
   /** The addresses a deployer allows (`USUALBOT_ALLOWED_GATEWAYS`); empty means any. */
   allowedGateways: string[]
+  /** Usual Bot Desktop only: the saved sign-ins are there but couldn't be opened (`gateways` is then empty). */
+  locked?: SavedSignInLock
 }
+
+/** `denied`: the Keychain gave no key (Deny, or it couldn't ask). `unreadable`: the key works, the saved value doesn't. */
+export type SavedSignInLock = 'denied' | 'unreadable'
 
 export interface SignInProvider {
   name: string

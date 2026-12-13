@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { safeStorage, utilityProcess, type UtilityProcess } from 'electron'
+import { utilityProcess, type UtilityProcess } from 'electron'
+import { type Keychain, KeychainError } from './keychain.js'
 import type { DesktopServerMessage } from '../../Web/shared/desktop.js'
 
 /**
@@ -20,8 +21,8 @@ export interface ServerOptions {
   webDir: string
   dataDir: string
   demo: boolean
-  /** Seal the saved sign-ins with the Keychain (`safeStorage`). */
-  seal: boolean
+  /** Seals the saved sign-ins (`keychain.ts`); none in the demo and the smoke test. */
+  keychain: Keychain | null
   onExit: (code: number) => void
 }
 
@@ -45,7 +46,7 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
     USUALBOT_DESKTOP: '1'
   }
   if (options.demo) env.USUALBOT_DEMO = '1'
-  if (options.seal) env.USUALBOT_DESKTOP_SEAL = '1'
+  if (options.keychain) env.USUALBOT_DESKTOP_SEAL = '1'
 
   const child = utilityProcess.fork(join(options.webDir, 'dist-server', 'server', 'node.js'), [], {
     cwd: options.webDir,
@@ -57,18 +58,32 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
   return new Promise((resolve, reject) => {
     let listening = false
     const send = (message: DesktopServerMessage) => child.postMessage(message)
+    // An answer can come after the server stopped (Quit while macOS was asking).
+    const reply = (message: DesktopServerMessage) => {
+      try {
+        send(message)
+      } catch {
+        // Nobody left to tell.
+      }
+    }
     child.on('message', (message: DesktopServerMessage) => {
       if (message.type === 'listening' && !listening) {
         listening = true
         resolve({ origin: `http://127.0.0.1:${message.port}`, secret, process: child })
-      } else if (message.type === 'seal' || message.type === 'open') {
-        try {
-          const text =
-            message.type === 'seal' ? safeStorage.encryptString(message.text).toString('base64') : safeStorage.decryptString(Buffer.from(message.text, 'base64'))
-          send({ type: message.type === 'seal' ? 'sealed' : 'opened', id: message.id, text })
-        } catch (error) {
-          send({ type: message.type === 'seal' ? 'sealed' : 'opened', id: message.id, error: error instanceof Error ? error.message : String(error) })
-        }
+      } else if ((message.type === 'seal' || message.type === 'open') && options.keychain) {
+        const answer = message.type === 'seal' ? 'sealed' : 'opened'
+        const keychain = options.keychain
+        // Never awaited here: the main process stays free while macOS asks (keychain.ts).
+        void (message.type === 'seal' ? keychain.seal(message.text) : keychain.open(message.text)).then(
+          (text) => reply({ type: answer, id: message.id, text }),
+          (error: unknown) =>
+            reply({
+              type: answer,
+              id: message.id,
+              error: error instanceof Error ? error.message : String(error),
+              reason: error instanceof KeychainError ? error.reason : 'unreadable'
+            })
+        )
       }
     })
     child.on('exit', (code) => {

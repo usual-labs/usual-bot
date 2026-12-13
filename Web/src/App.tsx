@@ -10,6 +10,7 @@ import { FirstRunFlow } from '@/features/connect/Welcome'
 import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
 import { loadAppInfo } from '@/features/notifications/pwa'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
+import { KeychainWait, SavedSignInsLocked } from '@/features/shell/SavedSignIns'
 import { Shell } from '@/features/shell/Shell'
 import { AppModel } from '@/model/AppModel'
 import { firstRun } from '@/model/firstRun'
@@ -17,6 +18,7 @@ import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
 import { AppProvider } from '@/model/react'
 import { isDesktop, serverGone } from '@/lib/desktop'
+import type { SavedSignInLock } from '@shared/api'
 
 /**
  * Loads what the server knows (gateways, build, update) into the app model, then shows sign-in
@@ -25,6 +27,7 @@ import { isDesktop, serverGone } from '@/lib/desktop'
 export function App() {
   const [app, setApp] = useState<AppModel | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [locked, setLocked] = useState<SavedSignInLock | null>(null)
 
   useEffect(() => {
     let made: AppModel | null = null
@@ -33,6 +36,8 @@ export function App() {
     loadAppInfo().then(
       (info) => {
         if (cancelled) return
+        // Usual Bot Desktop's sign-ins that the Keychain couldn't open: no app until the person chooses.
+        if (info.locked) return setLocked(info.locked)
         made = info.demo ? createDemoApp(info) : new AppModel(info)
         made.start()
         // The demo's switches for You're In and the first Bot (`?demo-youre-in`, `?demo-first-bot`).
@@ -58,7 +63,9 @@ export function App() {
     <TooltipProvider delayDuration={500}>
       {/* Usual Bot Desktop's title bar: first, so what's clickable below it stays clickable (styles.css). */}
       {isDesktop && <div className="desktop-titlebar" aria-hidden="true" />}
-      {app ? (
+      {locked ? (
+        <SavedSignInsLocked reason={locked} onStartedOver={() => window.location.reload()} />
+      ) : app ? (
         <AppProvider app={app}>
           <Screen app={app} />
           <PageStartHosts />
@@ -66,6 +73,7 @@ export function App() {
       ) : (
         <div className="grid h-full place-items-center text-secondary-ink">{problem ? <p className="max-w-sm text-center">{problem}</p> : null}</div>
       )}
+      {isDesktop && <KeychainWait />}
       <Toaster />
     </TooltipProvider>
   )
