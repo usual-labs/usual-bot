@@ -69,6 +69,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - `GatewaySearchTests.anAnswerToAnOlderQueryIsDropped` failed while the shared wait was 1 s (last
   seen 14 November 2026). Since the wait became 5 s it hasn't, and 200 repeated runs passed on
   23 November. If it comes back, the race is still unknown.
+- The web's browser test "answers a question with one of its choices" failed once on CI (13 December
+  2026): Scribe's question card wasn't found within 10 s. About 60 local runs didn't repeat it, with
+  a cold Vite cache, two workers, a 6× slower CPU, UTC at the run's time, and the long demo chat
+  arriving late. Any modal over the page also hides `main` from role queries, and gives the same
+  "not found". CI now keeps a failed browser test's trace (`browser-test-traces`): read it before
+  changing the test.
 
 ## Mac
 

@@ -113,6 +113,17 @@ jobs:
       - name: Types, lint, tests, build and browser tests
         run: scripts/check.sh web
 
+      # A failed browser test keeps its trace (Web/playwright.config.ts): download it and open it
+      # with `pnpm exec playwright show-trace`. The tests run in demo mode, so it holds no real chats.
+      - name: Keep failed browser tests' traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-traces
+          path: Web/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Docker image
         run: scripts/check.sh image
 
