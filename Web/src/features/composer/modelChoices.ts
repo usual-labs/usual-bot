@@ -5,11 +5,11 @@
  */
 import type { ChatModel, ChatModelProvider, ReasoningLevel } from '@/model/chat/chatModel'
 import { reasons } from '@/model/chat/chatModel'
+import { modelName } from '@/model/chat/modelName'
 
-/** A model ID without its vendor folder: `x-ai/grok-5` reads `grok-5`. */
+/** A model ID as people say it (`modelName`): `x-ai/grok-5` reads "Grok 5", and one without a rule loses only its vendor folder. */
 export function shortModel(name: string): string {
-  const parts = name.split('/')
-  return parts[parts.length - 1] || name
+  return modelName(name)
 }
 
 const levelNames: Record<ReasoningLevel, string> = {

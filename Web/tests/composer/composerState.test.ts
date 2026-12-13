@@ -143,7 +143,8 @@ describe('the model list', () => {
   })
 
   it('reads names, defaults, thinking and the prompt cache', () => {
-    expect(shortModel('x-ai/grok-5')).toBe('grok-5')
+    expect(shortModel('x-ai/grok-5')).toBe('Grok 5')
+    expect(shortModel('nousresearch/Hermes-4-405B')).toBe('Hermes-4-405B')
     expect(isBotDefault({ model: 'claude-opus', provider: 'anthropic' }, 'claude-opus', 'anthropic')).toBe(true)
     expect(isBotDefault({ model: 'claude-opus' }, 'claude-opus', 'openrouter')).toBe(true)
     expect(isBotDefault(undefined, 'claude-opus', 'anthropic')).toBe(false)
