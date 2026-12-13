@@ -7,6 +7,8 @@
  */
 import { describeError } from '@/gateway/errors'
 import { type MCPCatalogEntry, type MCPServer, type MCPServerDraft, type MCPTool, draftBody, draftHasSecret, draftIsComplete, isFromPlugin, parseCatalogEntry, parseServer, parseTools, scrubSecrets } from '@/model/apps/mcpServer'
+import { isReachableByName, type MCPToolFilter } from '@/model/apps/mcpTools'
+import { isStatus } from '@/model/profile/http'
 import { Observable } from '@/model/observable'
 import { escapePart, type HTTPSource, profilePath, type RPCSource } from '@/model/profile/http'
 import { isObject } from '@/model/routines/routine'
@@ -37,6 +39,10 @@ export class MCPServerList extends Observable {
   catalog: MCPCatalogEntry[] = []
   catalogPhase: AppsPhase = 'loading'
   catalogFailure: string | null = null
+  /** Hermes 1.0 dropped its catalog: the list comes back empty and installing answers 410. */
+  catalogRemoved = false
+  /** Whether Hermes takes per-tool switches (`PUT …/tools`, mcpTools.ts); `null` until asked. */
+  canSwitchTools: boolean | null = null
   checks = new Map<string, ServerCheck>()
   signIns = new Map<string, ServerSignIn>()
   /** Something changed that running chats don't have yet. */
@@ -166,6 +172,7 @@ export class MCPServerList extends Observable {
   /** Connects to a server on the gateway, lists its tools and disconnects. */
   async test(server: MCPServer) {
     const http = this.options.http()
+    if (!isReachableByName(server)) return this.setCheck(server.name, { kind: 'failed', message: 'Hermes can’t test an app with “/” in its name from here.' })
     if (!http) return
     this.setCheck(server.name, { kind: 'running' })
     try {
@@ -189,6 +196,8 @@ export class MCPServerList extends Observable {
       const listing = await http<unknown>(this.path('/api/mcp/catalog'))
       if (!isObject(listing) || !Array.isArray(listing.entries)) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
       this.catalog = listing.entries.map(parseCatalogEntry).filter((entry): entry is MCPCatalogEntry => entry !== null)
+      // 1.0 keeps the route for old clients and always answers an empty list.
+      this.catalogRemoved = this.catalog.length === 0
       this.catalogPhase = 'ready'
     } catch (error) {
       if (this.catalogPhase !== 'ready') {
@@ -225,7 +234,12 @@ export class MCPServerList extends Observable {
       await this.loadCatalog()
       return true
     } catch (error) {
-      this.problem = `Couldn’t add “${entry.name}”: ${scrubSecrets(describeError(error), Object.values(env))}`
+      if (isStatus(error, 410)) {
+        this.catalogRemoved = true
+        this.problem = `Hermes no longer has a catalog. Add “${entry.name}” under Custom.`
+      } else {
+        this.problem = `Couldn’t add “${entry.name}”: ${scrubSecrets(describeError(error), Object.values(env))}`
+      }
       this.changed()
       return false
     }
@@ -303,6 +317,18 @@ export class MCPServerList extends Observable {
   setSignIn(name: string, signIn: ServerSignIn | null) {
     if (signIn) this.signIns.set(name, signIn)
     else this.signIns.delete(name)
+    this.changed()
+  }
+
+  /** @internal For mcpTools.ts. */
+  setCanSwitchTools(can: boolean) {
+    this.canSwitchTools = can
+    this.changed()
+  }
+
+  /** @internal For mcpTools.ts. */
+  setToolFilter(name: string, toolFilter: MCPToolFilter | undefined) {
+    this.servers = this.servers.map((item) => (item.name === name ? { ...item, toolFilter } : item))
     this.changed()
   }
 

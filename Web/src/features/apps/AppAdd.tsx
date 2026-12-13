@@ -1,7 +1,7 @@
 /**
  * Port of UsualUI/Profile/AppAddSheet.swift: adds an app, one from Hermes's catalog with the keys
- * it asks for, or one you describe. Keys and tokens live only in this sheet and go to the gateway
- * when you add; closing clears them.
+ * it asks for, or one you describe. Hermes 1.0 has no catalog, so there it's Custom alone. Keys and
+ * tokens live only in this sheet and go to the gateway when you add; closing clears them.
  */
 import { ChevronRight, LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useModel } from '@/model/observable'
 import {
+  catalogTitle,
   draftHasSecret,
   draftIsComplete,
   emptyServerDraft,
@@ -23,10 +24,23 @@ import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
 
 type Source = 'catalog' | 'custom'
 
-/** `close` gets a new app's name when it wants signing in next. */
-export function AppAdd({ list: shared, close }: { list: MCPServerList; close: (signInNext?: string) => void }) {
+/**
+ * `close` gets a new app's name when it wants signing in next. `connectorNames` are connected
+ * accounts' names by slug, which name catalog entries better than their IDs.
+ */
+export function AppAdd({
+  list: shared,
+  connectorNames,
+  close
+}: {
+  list: MCPServerList
+  connectorNames: ReadonlyMap<string, string>
+  close: (signInNext?: string) => void
+}) {
   const list = useModel(shared)
-  const [source, setSource] = useState<Source>('catalog')
+  const [picked, setSource] = useState<Source>('catalog')
+  // Custom once Hermes says it has no catalog.
+  const source: Source = list.catalogRemoved ? 'custom' : picked
   const [search, setSearch] = useState('')
   const [entry, setEntry] = useState<MCPCatalogEntry | null>(null)
   const [values, setValues] = useState<Record<string, string>>({})
@@ -67,7 +81,8 @@ export function AppAdd({ list: shared, close }: { list: MCPServerList; close: (s
   }
   const ids = { search: useId(), name: useId(), url: useId(), command: useId(), args: useId(), token: useId() }
   const query = search.trim().toLowerCase()
-  const shown = list.catalog.filter((item) => !query || item.name.toLowerCase().includes(query) || item.description.toLowerCase().includes(query))
+  const title = (item: MCPCatalogEntry) => catalogTitle(item, connectorNames)
+  const shown = list.catalog.filter((item) => !query || [item.name, title(item), item.description].some((text) => text.toLowerCase().includes(query)))
   return (
     <SheetForm
       title="New App"
@@ -76,22 +91,25 @@ export function AppAdd({ list: shared, close }: { list: MCPServerList; close: (s
       action={source === 'custom' || entry ? { title: 'Add', enabled: canAdd, perform: () => void add() } : null}
       busy={adding ? 'Adding…' : null}
     >
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        size="sm"
-        value={source}
-        onValueChange={(value) => value && setSource(value as Source)}
-        aria-label="Add from"
-        className="w-full"
-      >
-        <ToggleGroupItem value="catalog" className="flex-1">
-          Catalog
-        </ToggleGroupItem>
-        <ToggleGroupItem value="custom" className="flex-1">
-          Custom
-        </ToggleGroupItem>
-      </ToggleGroup>
+      {/* Shown once Hermes says it has a catalog, so 1.0 never flashes a tab it lacks. */}
+      {list.catalogPhase !== 'loading' && !list.catalogRemoved && (
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          value={source}
+          onValueChange={(value) => value && setSource(value as Source)}
+          aria-label="Add from"
+          className="w-full"
+        >
+          <ToggleGroupItem value="catalog" className="flex-1">
+            Catalog
+          </ToggleGroupItem>
+          <ToggleGroupItem value="custom" className="flex-1">
+            Custom
+          </ToggleGroupItem>
+        </ToggleGroup>
+      )}
       {source === 'catalog' && !entry && (
         <>
           <label htmlFor={ids.search} className="sr-only">
@@ -106,9 +124,9 @@ export function AppAdd({ list: shared, close }: { list: MCPServerList; close: (s
             )}
             {list.catalogPhase === 'failed' && <p className="text-[13px] text-danger">Couldn’t load the catalog: {list.catalogFailure}</p>}
             {list.catalogPhase === 'ready' && shown.length === 0 && (
-              <p className="text-[13px] text-secondary-ink">{search ? 'Nothing matches. Try Custom.' : 'The catalog is empty. Use Custom instead.'}</p>
+              <p className="text-[13px] text-secondary-ink">Nothing matches. Try Custom.</p>
             )}
-            {list.catalogPhase === 'ready' && shown.map((item) => <CatalogRow key={item.name} entry={item} pick={() => pick(item)} />)}
+            {list.catalogPhase === 'ready' && shown.map((item) => <CatalogRow key={item.name} entry={item} title={title(item)} pick={() => pick(item)} />)}
           </div>
         </>
       )}
@@ -123,7 +141,7 @@ export function AppAdd({ list: shared, close }: { list: MCPServerList; close: (s
               </div>
             }
           >
-            <p className="text-[15px] font-semibold text-ink">{entry.name}</p>
+            <p className="text-[15px] font-semibold text-ink">{title(entry)}</p>
             <p className="text-[13px] text-secondary-ink">{entry.description}</p>
             {(entry.url ?? entry.command) && (
               <p className="text-[12.5px] break-all text-secondary-ink select-text">
@@ -229,7 +247,7 @@ function KeyField({ label, name, value, set }: { label: string; name: string; va
   )
 }
 
-function CatalogRow({ entry, pick }: { entry: MCPCatalogEntry; pick: () => void }) {
+function CatalogRow({ entry, title, pick }: { entry: MCPCatalogEntry; title: string; pick: () => void }) {
   /** What it asks of you before it works. */
   const needs = entry.requiredEnv.length > 0 ? 'Needs a key' : entryUsesSignIn(entry) ? 'Needs sign-in' : null
   return (
@@ -239,7 +257,7 @@ function CatalogRow({ entry, pick }: { entry: MCPCatalogEntry; pick: () => void 
       className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-1.5 py-2 text-left outline-none hover:bg-selection focus-visible:bg-selection"
     >
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[14px] text-ink">{entry.name}</span>
+        <span className="text-[14px] text-ink">{title}</span>
         <span className="line-clamp-2 text-[12.5px] text-secondary-ink">{entry.description}</span>
         {needs && <span className="text-[12px] text-secondary-ink">{needs}</span>}
       </span>
