@@ -37,6 +37,17 @@ describe('waiting on you', () => {
     expect(forge.action.kind === 'approve' && forge.action.choices).toEqual(['once', 'session', 'always', 'deny'])
   })
 
+  it('lists a Bot that needs you at its computer, with its own words', () => {
+    const model = work()
+    const atlas = model.thread('atlas')
+    atlas.setComputerReady(true)
+    // As its newest reply would read (`computerAskIn`), set after the update that reads it.
+    atlas.sidebar = { ...atlas.sidebar, computerAsk: { id: 'sign-in', why: 'Please sign in to the bank, then tell me.' } }
+    model.sidebarChanged()
+    const row = sidebarWaitingRows(model, false).find((item) => item.id === 'sign-in')
+    expect(row).toMatchObject({ title: 'Atlas needs you at its computer', detail: 'Please sign in to the bank, then tell me.', action: { kind: 'open' } })
+  })
+
   it('shows the command only in the Advanced view', () => {
     const forge = (advanced: boolean) => sidebarWaitingRows(work(), advanced).find((row) => row.contact.id === 'forge')!
     expect(forge(true).detail).toContain('psql')

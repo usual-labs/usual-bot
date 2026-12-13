@@ -74,6 +74,9 @@ function chatRows(thread: ChatThread, contact: Contact, advanced: boolean): Wait
   // Signing in to an app takes its card's steps, so it opens the chat.
   const card = thread.connection
   if (card) rows.push({ id: card.request.id, contact, title: connectTitle(card.request, name), action: { kind: 'open' } })
+  // The step is done on the Bot's computer, which the card in its chat opens.
+  const computer = thread.computerAsk
+  if (computer) rows.push({ id: computer.id, contact, title: `${name} needs you at its computer`, detail: computer.why, action: { kind: 'open' } })
   return rows
 }
 
