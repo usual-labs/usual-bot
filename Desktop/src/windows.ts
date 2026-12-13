@@ -18,6 +18,8 @@ export interface WindowsOptions {
   settings: SettingsFile
   /** The smoke test: never shown, never in front. */
   hidden: boolean
+  /** The smoke test's other run: never shown, but drawing as a window behind others does. */
+  painting: boolean
 }
 
 /**
@@ -37,7 +39,7 @@ export class Windows {
       minHeight: minimumSize.height,
       show: false,
       // The smoke test's window is never shown: then the page must also know it's hidden, as after ⌘W.
-      paintWhenInitiallyHidden: !this.options.hidden,
+      paintWhenInitiallyHidden: !this.options.hidden || this.options.painting,
       // The page makes room for the traffic lights in its sidebar (`.desktop-app` in Web/src/styles.css).
       titleBarStyle: 'hiddenInset',
       trafficLightPosition: lightsPosition(this.zoom),
@@ -50,7 +52,7 @@ export class Windows {
         spellcheck: true,
         // Throttled while hidden, minimised or covered: the page reads as hidden and stops drawing.
         // Replies and alerts arrive on the socket, which throttling doesn't hold up.
-        backgroundThrottling: true
+        backgroundThrottling: !this.options.painting
       }
     })
     const contents = window.webContents

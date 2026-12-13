@@ -1,20 +1,14 @@
 // `pnpm smoke`: starts the app in demo mode with its window hidden (it never shows, takes focus
 // or notifies), in a data folder of its own, and drives the page over the DevTools protocol: the
 // demo's Bots are listed, a chat opens, the page reaches its server and sockets, and the server
-// refuses anything without this launch's secret. Then it quits the app it started, and only that.
-// Not in CI: it needs macOS's window server.
-import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+// refuses anything without this launch's secret, and the hidden app costs next to nothing. A
+// second launch, never shown but drawing, measures a window behind others while a Bot works. It
+// quits only the apps it started. Not in CI: it needs macOS's window server.
 import { request } from 'node:http'
-import { createRequire } from 'node:module'
-import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { buildAll, desktopDir } from './build.mjs'
+import { buildAll } from './build.mjs'
 import { cpuOver } from './cpu.mjs'
+import { connect, launch, runningAnimations, sleep, until } from './launch.mjs'
 
-const deadline = (ms) => Date.now() + ms
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const results = []
 function check(name, ok, detail = '') {
   results.push({ name, ok })
@@ -23,103 +17,8 @@ function check(name, ok, detail = '') {
 
 if (!process.argv.includes('--no-build')) buildAll()
 
-const freePort = () =>
-  new Promise((resolve, reject) => {
-    const server = createServer()
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address()
-      server.close(() => resolve(port))
-    })
-  })
-
-const dataDir = mkdtempSync(join(tmpdir(), 'usual-bot-desktop-smoke-'))
-const debugPort = await freePort()
-const electron = createRequire(import.meta.url)('electron')
-const app = spawn(electron, ['.', `--remote-debugging-port=${debugPort}`, '--remote-allow-origins=*'], {
-  cwd: desktopDir,
-  env: { ...process.env, USUALBOT_DEMO: '1', USUALBOT_DESKTOP_HIDDEN: '1', USUALBOT_DESKTOP_DATA: dataDir },
-  stdio: ['ignore', 'inherit', 'inherit']
-})
-const pid = app.pid
-let exited = false
-app.on('exit', () => (exited = true))
-console.log(`Started Usual Bot Desktop (pid ${pid}) in demo mode, hidden, with data in ${dataDir}`)
-
-async function quit() {
-  // Only the process this script started.
-  if (!exited) app.kill('SIGTERM')
-  const until = deadline(10_000)
-  while (!exited && Date.now() < until) await sleep(100)
-  if (!exited) {
-    console.log(`pid ${pid} didn’t quit in 10 s; stopping it.`)
-    app.kill('SIGKILL')
-  }
-  rmSync(dataDir, { recursive: true, force: true })
-}
-
-/** The page's DevTools target, once the app has loaded it from its server. */
-async function pageTarget() {
-  const until = deadline(60_000)
-  while (Date.now() < until && !exited) {
-    try {
-      const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json()
-      const page = targets.find((target) => target.type === 'page' && /^http:\/\/127\.0\.0\.1:\d+\//.test(target.url))
-      if (page) return page
-    } catch {
-      // Not up yet.
-    }
-    await sleep(250)
-  }
-  throw new Error('The app’s window never loaded the page.')
-}
-
-function connect(url) {
-  const socket = new WebSocket(url)
-  let id = 0
-  const waiting = new Map()
-  socket.addEventListener('message', (event) => {
-    const message = JSON.parse(event.data)
-    const pending = waiting.get(message.id)
-    if (!pending) return
-    waiting.delete(message.id)
-    if (message.error) pending.reject(new Error(message.error.message))
-    else pending.resolve(message.result)
-  })
-  const opened = new Promise((resolve, reject) => {
-    socket.addEventListener('open', resolve, { once: true })
-    socket.addEventListener('error', () => reject(new Error('Couldn’t reach the page over DevTools.')), { once: true })
-  })
-  const send = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      const messageId = ++id
-      waiting.set(messageId, { resolve, reject })
-      socket.send(JSON.stringify({ id: messageId, method, params }))
-    })
-  /** Runs `expression` in the page and gives back its value. */
-  const evaluate = async (expression) => {
-    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text)
-    return result.result.value
-  }
-  return { opened, evaluate, close: () => socket.close() }
-}
-
-/** Waits until `expression` is true in the page. */
-async function until(page, expression, ms = 30_000) {
-  const end = deadline(ms)
-  let last
-  while (Date.now() < end) {
-    try {
-      last = await page.evaluate(expression)
-      if (last) return last
-    } catch (error) {
-      last = error.message
-    }
-    await sleep(250)
-  }
-  throw new Error(`Timed out waiting for: ${expression} (last: ${JSON.stringify(last)})`)
-}
+const app = await launch('hidden')
+const { pid } = app
 
 /** A socket upgrade without the secret, as another program on the Mac would try. */
 function upgradeWithoutSecret(origin) {
@@ -138,10 +37,60 @@ function upgradeWithoutSecret(origin) {
   })
 }
 
+/** Opens the demo's Ops, who is always at work: a ring in the sidebar and the chat, and spinners. */
+async function openOps(page) {
+  await until(page, `[...(document.querySelector('nav[aria-label="Chat list"]')?.querySelectorAll('button') ?? [])].some((b) => (b.getAttribute('aria-label') || '').startsWith('Ops'))`)
+  await page.evaluate(`(() => {
+    const list = document.querySelector('nav[aria-label="Chat list"]')
+    const row = [...list.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || b.textContent || '').trim().startsWith('Ops'))
+    row.click()
+    return true
+  })()`)
+  return until(page, `(() => {
+    const chat = document.querySelector('main[aria-label="Ops"]')
+    const box = chat && chat.querySelector('[role="textbox"], textarea')
+    return chat && box ? location.pathname : null
+  })()`)
+}
+
+/**
+ * What a window you can see costs while a Bot works, measured in a second launch that is never
+ * shown but draws as a window behind others does. Behind others, the loops hold still; in front
+ * (focus emulated) they move, and that costs what Chromium's 60 frames a second cost.
+ */
+async function shownBehind() {
+  const shown = await launch('painting')
+  try {
+    const page = connect((await shown.target()).webSocketDebuggerUrl)
+    await page.opened
+    await until(page, "document.readyState === 'complete' && !!document.getElementById('root')?.firstElementChild")
+    await openOps(page)
+    const seen = JSON.parse(await page.evaluate("JSON.stringify({ visibility: document.visibilityState, focused: document.hasFocus() })"))
+    check('a window behind others counts as seen, not in use', seen.visibility === 'visible' && !seen.focused, `${seen.visibility}, ${seen.focused ? 'focused' : 'not focused'}`)
+    const still = await page.evaluate(runningAnimations)
+    check('…and holds its working ring and spinners still', still === '[]', `running: ${still}`)
+    await sleep(3000)
+    const behind = await cpuOver(shown.pid, 15000)
+    const parts = behind.each.filter((row) => row.percent >= 0.05).map((row) => `${row.name} ${row.percent.toFixed(1)}%`).join(', ')
+    check('behind other windows, with Ops working, it costs little', behind.total < 3, `${behind.total.toFixed(1)}% of a core over 15 s: ${parts}`)
+
+    await page.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    await page.evaluate("window.dispatchEvent(new Event('focus')), true")
+    const moving = JSON.parse(await page.evaluate(runningAnimations))
+    check('in front, they move again', moving.length > 0, `${moving.length} running`)
+    await sleep(2000)
+    const front = await cpuOver(shown.pid, 15000)
+    console.log(`     in front, with Ops working: ${front.total.toFixed(1)}% of a core (Chromium drawing 60 frames a second; not a check)`)
+    page.close()
+  } finally {
+    await shown.quit()
+  }
+}
+
 let failed = false
 let debugPage = null
 try {
-  const target = await pageTarget()
+  const target = await app.target()
   const origin = new URL(target.url).origin
   check('the window loads the page from the app’s own server', true, origin)
   const page = connect(target.webSocketDebuggerUrl)
@@ -168,17 +117,7 @@ try {
   const { top, sidebar } = JSON.parse(lights)
   check('the app tells the page where the traffic lights are', top === '38px' && sidebar >= 238, `top ${top}, sidebar ${sidebar} px`)
 
-  await page.evaluate(`(() => {
-    const list = document.querySelector('nav[aria-label="Chat list"]')
-    const row = [...list.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || b.textContent || '').trim().startsWith('Ops'))
-    row.click()
-    return true
-  })()`)
-  const opened = await until(page, `(() => {
-    const chat = document.querySelector('main[aria-label="Ops"]')
-    const box = chat && chat.querySelector('[role="textbox"], textarea')
-    return chat && box ? location.pathname : null
-  })()`)
+  const opened = await openOps(page)
   check('a chat opens', true, opened)
 
   check('the page reaches its server', (await page.evaluate("fetch('/api/app').then((r) => r.status)")) === 200)
@@ -202,11 +141,7 @@ try {
   // What it costs while nobody looks: the window is hidden, as after ⌘W or behind other windows.
   const visibility = await page.evaluate('document.visibilityState')
   check('the hidden window counts as hidden', visibility === 'hidden', visibility)
-  const animating = await page.evaluate(`JSON.stringify(document.getAnimations().filter((a) => a.playState === 'running').map((a) => {
-    const target = a.effect?.target
-    const named = target?.closest?.('[aria-label],[title]')
-    return (a.animationName ?? a.constructor.name) + ' on ' + (named?.getAttribute('aria-label') ?? named?.getAttribute('title') ?? String(target?.getAttribute?.('class') ?? '?'))
-  }))`)
+  const animating = await page.evaluate(runningAnimations)
   console.log(`     running animations: ${animating}`)
   await sleep(3000)
   const idle = await cpuOver(pid, 15000)
@@ -223,9 +158,17 @@ try {
     if (seen) console.error(`The page: ${seen}`)
   }
 } finally {
-  await quit()
+  await app.quit()
+}
+if (!failed) {
+  try {
+    await shownBehind()
+  } catch (error) {
+    failed = true
+    console.error(`FAIL ${error instanceof Error ? error.message : error}`)
+  }
 }
 const passed = results.filter((result) => result.ok).length
 failed ||= passed !== results.length
-console.log(`${passed} of ${results.length} checks passed; the app (pid ${pid}) ${exited ? 'has quit' : 'is still running'}.`)
+console.log(`${passed} of ${results.length} checks passed; the app (pid ${pid}) ${app.exited ? 'has quit' : 'is still running'}, as has any second launch.`)
 process.exit(failed ? 1 : 0)

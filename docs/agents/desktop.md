@@ -52,11 +52,16 @@ users, and nothing in `App/` or `Packages/` depends on it.
   (`src/titleBar.ts`, `onTitleBar`). The sidebar's list then stays wide enough for its buttons to
   clear them, and the phone's layout starts below them. Their width is measured from screenshots,
   not read from macOS.
-- **Nothing draws while nobody looks.** `backgroundThrottling` is on, and a window shown never
-  (`paintWhenInitiallyHidden: false`, the smoke test) or hidden reads as hidden to the page.
-  Chromium still runs CSS animations in a hidden Electron window, which a browser tab doesn't, so
-  `html.page-hidden` pauses every animation. Only a working Bot animates at all; `pnpm smoke`
-  measures the hidden app's CPU and fails above 1% of a core.
+- **Nothing moves while nobody uses it.** Any running animation costs what Chromium's 60 frames a
+  second cost on a Mac, however small: one working ring is about 7% of a core, and Ops's open chat
+  about 10%. Stepping it (`steps(10)`) or moving it from script a few times a second still costs 3–5%,
+  so held still is the only cheap state. A window you aren't using (`html.window-inactive`, in a
+  browser too) holds its loops still, the working ring as a steady halo; a hidden one
+  (`html.page-hidden`) pauses every animation, since Chromium runs them in a hidden Electron window,
+  which a browser tab doesn't. `backgroundThrottling` is on, and a never-shown window doesn't paint.
+  `pnpm smoke` measures hidden (under 1%) and, in a second launch that draws without being shown
+  (`USUALBOT_DESKTOP_HIDDEN=painting`), behind other windows with Ops working (under 3%) and in
+  front (reported only).
 - **Navigation:** windows show only the server's origin (`src/policy.ts`). Other `http`, `https`
   and `mailto` links go to the default browser; anything else is refused, `about:blank` included
   (the page opens a blank tab only to be allowed one, and copes without it).
@@ -82,7 +87,7 @@ users, and nothing in `App/` or `Packages/` depends on it.
 
 `pnpm smoke` runs the app in demo mode with its window hidden: it lists the demo's Bots, opens a
 chat, reaches its server and sockets with the secret, its server refuses requests, sockets and the
-page without it, and the hidden app stays under 1% of a core. One packaged demo run by hand showed
+page without it, and the hidden app stays under 1% of a core, and under 3% behind other windows with a Bot working. One packaged demo run by hand showed
 the window, lights, menus, ⌘K, ⇧⌘R, ⌘1, ⌘W, zoom and quit working. Not seen yet: the lights moved
 for each zoom step, a covered or minimised window going quiet (Chromium's occlusion), notifications
 and their clicks, the Dock badge, the microphone and screen pictures with macOS's permissions, light

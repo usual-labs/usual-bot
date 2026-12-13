@@ -67,7 +67,7 @@ async function run() {
   grantPagePermissions(ownSession, server.origin)
 
   const settings = new SettingsFile(join(app.getPath('userData'), 'desktop.json'))
-  const all = new Windows({ origin: server.origin, preload: join(import.meta.dirname, 'preload.cjs'), settings, hidden: launch.hidden })
+  const all = new Windows({ origin: server.origin, preload: join(import.meta.dirname, 'preload.cjs'), settings, hidden: launch.hidden, painting: launch.painting })
   windows.current = all
   startBridge({ origin: server.origin, hidden: launch.hidden, reveal: (window) => all.reveal(window) })
   buildMenu(all)

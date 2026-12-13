@@ -285,9 +285,21 @@
   }
 }
 
-/* Nothing loops while nobody can see it: the working pulses and spinners wait, and pick up on return. */
+/*
+ * A Bot at work costs what Chromium's 60 frames a second cost, however small the ring or spinner:
+ * 8–12% of a core on a Mac. Any motion costs most of that, even stepped or a few frames a second,
+ * so in a window you aren't using (behind others, another app in front) the loops hold still: the
+ * working ring as a steady halo, spinners where they are. A new message or toast still comes in.
+ * In a hidden one everything waits, and picks up on return. In front, they move again.
+ */
 .page-hidden *,
 .page-hidden *::before,
-.page-hidden *::after {
+.page-hidden *::after,
+.window-inactive :is(.working-pulse, [class*='animate-spin'], [class*='animate-pulse']) {
   animation-play-state: paused !important;
+}
+:is(.page-hidden, .window-inactive) .working-pulse {
+  animation: none !important;
+  transform: scale(1.7);
+  opacity: 0.3;
 }
