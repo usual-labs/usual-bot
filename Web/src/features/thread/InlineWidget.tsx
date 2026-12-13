@@ -11,7 +11,7 @@
  */
 import { AppWindow, LoaderCircle } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { type WidgetFrameMessage, type WidgetInit, type WidgetPageMessage, widgetFramePath, widgetSandbox, widgetThemeCSS } from '@shared/widgetFrame'
+import { type WidgetFrameMessage, type WidgetInit, type WidgetPageMessage, widgetFramePath, widgetPingTimeoutMs, widgetSandbox, widgetThemeCSS } from '@shared/widgetFrame'
 import { widgetMaxLength, type WidgetAck } from '@/model/chat/widgetIntent'
 import type { WidgetDirective } from '@/model/chat/widgetDirective'
 import { describeError } from '@/gateway/errors'
@@ -144,11 +144,18 @@ function WidgetFrame({ html, attribute, name, send }: { html: string; attribute?
     const element = frame.current
     if (!element) return
     let loads = 0
+    let pings = 0
+    let unanswered: ReturnType<typeof setTimeout> | undefined
     const onLoad = () => {
       loads += 1
-      // Anything after the first load is the page navigating its frame away: the page stays, so it's made again.
+      // The frame loads again when the widget is written in, and when its page leaves for another.
+      // Only a frame still running the widget answers on its port; one that doesn't is made again,
+      // and the page it left for never gets the port.
       if (loads > 1) {
-        setGeneration((value) => value + 1)
+        pings += 1
+        clearTimeout(unanswered)
+        unanswered = setTimeout(() => setGeneration((value) => value + 1), widgetPingTimeoutMs)
+        port.current?.postMessage({ type: 'ping', id: pings } satisfies WidgetPageMessage)
         return
       }
       const channel = new MessageChannel()
@@ -156,6 +163,10 @@ function WidgetFrame({ html, attribute, name, send }: { html: string; attribute?
       port.current = channel.port1
       session.current?.reset()
       channel.port1.onmessage = (event: MessageEvent<WidgetFrameMessage>) => {
+        if (event.data?.type === 'pong') {
+          if (event.data.id === pings) clearTimeout(unanswered)
+          return
+        }
         session.current?.receive(event.data, (id, ack) => channel.port1.postMessage({ type: 'ack', id, ack } satisfies WidgetPageMessage))
       }
       const init: WidgetInit = { type: 'usualbot:init', html, css: themeCSS(), canSend: send !== null, maxLength: widgetMaxLength }
@@ -165,6 +176,7 @@ function WidgetFrame({ html, attribute, name, send }: { html: string; attribute?
     element.addEventListener('load', onLoad)
     return () => {
       element.removeEventListener('load', onLoad)
+      clearTimeout(unanswered)
       port.current?.close()
       port.current = null
     }

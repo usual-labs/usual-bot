@@ -59,9 +59,18 @@ export type WidgetFrameMessage =
   | { type: 'tap' }
   | { type: 'send'; id: number; body: unknown }
   | { type: 'open'; url: string }
+  /** The answer to `ping`: this frame still runs the widget it was handed. */
+  | { type: 'pong'; id: number }
 
 /** What the page says through the port. */
-export type WidgetPageMessage = { type: 'ack'; id: number; ack: unknown } | { type: 'theme'; css: string }
+export type WidgetPageMessage =
+  | { type: 'ack'; id: number; ack: unknown }
+  | { type: 'theme'; css: string }
+  /** Asked when the frame loads again, to tell the widget writing itself in from its page leaving. */
+  | { type: 'ping'; id: number }
+
+/** How long a frame that loaded again has to answer `ping` before it's made again. */
+export const widgetPingTimeoutMs = 2_000
 
 /**
  * The bootstrap, as one script. Every global it uses is taken before the widget's HTML is written,
@@ -84,7 +93,8 @@ function run(port,init){
 var next=1,waiting={},lastTap=0,lastH=0,lastW=0;
 port.onmessage=function(e){var m=apply(dataOf,e,[]);if(!m)return;
 if(m.type==="ack"&&waiting[m.id]){var w=waiting[m.id];delete waiting[m.id];w(m.ack)}
-else if(m.type==="theme"){var s=apply(getId,document,["usual-widget-theme"]);if(s)s.textContent=String(m.css)}};
+else if(m.type==="theme"){var s=apply(getId,document,["usual-widget-theme"]);if(s)s.textContent=String(m.css)}
+else if(m.type==="ping")say(port,{type:"pong",id:m.id})};
 function send(p){
 if(typeof p!=="string"||!p.trim())return P.resolve({ok:false,error:"invalid"});
 return new P(function(res){var id=next++,done=false,k;

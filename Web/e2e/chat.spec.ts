@@ -1,7 +1,8 @@
 /**
  * A chat in demo mode: sending and the scripted reply, an approval, a question, queueing a message
- * behind a running reply and stopping it, replying to words picked in a room, and a room's quotes,
- * files and members, and the bars above a phone's message box. The demo's chats answer without a gateway.
+ * behind a running reply and stopping it, replying to words picked in a room, a room's quotes,
+ * files and members, a widget's frame, and the bars above a phone's message box. The demo's chats
+ * answer without a gateway.
  */
 import { expect, type Page, test } from '@playwright/test'
 
@@ -111,6 +112,29 @@ test('quotes a late reply in a room, shows its files, and changes its members', 
   await sheet.getByRole('button', { name: 'Save' }).click()
   await expect(sheet).toBeHidden()
   await expect(room.getByText('Ops joined the room')).toBeVisible()
+})
+
+test('runs a widget in one frame, and makes it again when its page leaves', async ({ page }) => {
+  let frames = 0
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/widget-frame') frames += 1
+  })
+  await page.goto('/g/demo-work/c/ops')
+  const widget = page.frameLocator('iframe[title="Widget disk.html"]')
+  await expect(widget.getByText('web-1')).toBeVisible()
+  // Writing the widget into its frame loads the frame again; that isn't the page leaving.
+  const settled = frames
+  await page.waitForTimeout(3000)
+  expect(frames).toBe(settled)
+
+  // A page that leaves for another can't have the widget's port: the frame is made again.
+  const frame = page.frames().find((each) => each.url().endsWith('/api/widget-frame'))
+  if (!frame) throw new Error('No widget frame')
+  await frame.evaluate(() => {
+    location.href = 'about:blank'
+  })
+  await expect.poll(() => frames).toBeGreaterThan(settled)
+  await expect(widget.getByText('web-1')).toBeVisible()
 })
 
 test.describe('phone', () => {
