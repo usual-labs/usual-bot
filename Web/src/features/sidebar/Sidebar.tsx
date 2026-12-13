@@ -21,6 +21,7 @@ import type { UpdateWatch } from '@/features/shell/updates'
 import { ContactList } from '@/features/sidebar/ContactList'
 import { GatewayStatusButton } from '@/features/sidebar/GatewayStatusButton'
 import { dragged, settledWidth } from '@/features/sidebar/sidebarWidth'
+import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
@@ -56,6 +57,7 @@ export function Sidebar({
   const shell = useShell()
   const navigation = useShellNavigation()
   const { isRail } = size
+  const worthDoing = useWorthDoingCount(gateway)
   const contacts = gateway.sidebarContacts
 
   return (
@@ -97,7 +99,14 @@ export function Sidebar({
         <div className="flex items-center gap-2">
           {!isRail && <GatewayStatusButton app={app} gateway={gateway} />}
           {!isRail && <PluginsButton gateway={gateway} onClick={() => navigation.openSettings('plugins')} />}
-          <IconButton label="Settings" tip={withShortcut('Settings', 'settings')} icon={Settings} onClick={() => navigation.openSettings()} />
+          <IconButton
+            label="Settings"
+            tip={withShortcut('Settings', 'settings')}
+            icon={Settings}
+            onClick={() => navigation.openSettings()}
+            badge={<WorthDoingMark count={worthDoing} className="absolute top-1 right-1" />}
+            aria-description={worthDoing > 0 ? `${worthDoing} ${worthDoing === 1 ? 'thing' : 'things'} worth doing in Settings › Gateway` : undefined}
+          />
         </div>
       </footer>
 

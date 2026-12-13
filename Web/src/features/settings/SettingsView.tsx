@@ -21,22 +21,25 @@ import { GeneralSettings } from '@/features/settings/GeneralSettings'
 import { PluginsSettings } from '@/features/settings/PluginsSettings'
 import { UsageSettings } from '@/features/usage/UsageSettings'
 import { VoiceSettings } from '@/features/voice/VoiceSettings'
+import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
 import { cn } from '@/lib/utils'
 import { useActiveGateway, useApp } from '@/model/react'
 
-export type SettingsPage = 'general' | 'notifications' | 'voice' | 'connection' | 'usage' | 'plugins'
+export type SettingsPage = 'general' | 'notifications' | 'voice' | 'gateway' | 'usage' | 'plugins'
 
 export const settingsPages: Array<{ id: SettingsPage; title: string; icon: LucideIcon }> = [
   { id: 'general', title: 'General', icon: Settings },
   { id: 'notifications', title: 'Notifications', icon: Bell },
   { id: 'voice', title: 'Voice', icon: AudioLines },
-  { id: 'connection', title: 'Connection', icon: Network },
+  { id: 'gateway', title: 'Gateway', icon: Network },
   { id: 'usage', title: 'Usage', icon: ChartColumn },
   { id: 'plugins', title: 'Plugins', icon: Puzzle }
 ]
 
 /** The page an address names; anything else is General (or, on a phone, the list). */
 export function settingsPageOf(tab: string | null): SettingsPage | null {
+  // Connection became Gateway: links and bookmarks to the old page land on it.
+  if (tab === 'connection') return 'gateway'
   return settingsPages.some((page) => page.id === tab) ? (tab as SettingsPage) : null
 }
 
@@ -56,7 +59,7 @@ function content(page: SettingsPage, isPhone: boolean): ReactNode {
       return <NotificationSettings />
     case 'voice':
       return <VoiceSettings />
-    case 'connection':
+    case 'gateway':
       return <ConnectionSettings showsGateways={!isPhone} />
     case 'usage':
       // Its own form: a Bot's numbers open inside it.
@@ -69,6 +72,7 @@ function content(page: SettingsPage, isPhone: boolean): ReactNode {
 /** The Mac's window: the system's Settings tabs across the top. */
 function SettingsWindow({ page }: { page: SettingsPage }) {
   const navigation = useShellNavigation()
+  const worthDoing = useWorthDoingCount(useActiveGateway())
   return (
     <TabsPrimitive.Root value={page} onValueChange={(next) => navigation.openSettings(next)} className="flex min-h-full flex-col">
       {/* Clear of the close button at the top right. */}
@@ -80,7 +84,10 @@ function SettingsWindow({ page }: { page: SettingsPage }) {
               value={id}
               className="flex min-w-[68px] cursor-pointer flex-col items-center gap-0.5 rounded-lg px-2 py-1.5 text-[11.5px] text-secondary-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=active]:bg-selection data-[state=active]:text-ink"
             >
-              <Icon aria-hidden="true" className="size-[19px]" strokeWidth={1.75} />
+              <span className="relative">
+                <Icon aria-hidden="true" className="size-[19px]" strokeWidth={1.75} />
+                {id === 'gateway' && <WorthDoingMark count={worthDoing} className="absolute -top-0.5 -right-1" />}
+              </span>
               {title}
             </TabsPrimitive.Trigger>
           ))}
@@ -101,6 +108,7 @@ function PhoneList() {
   const gateway = useActiveGateway()
   const navigation = useShellNavigation()
   const changeGateway = useGatewayChange()
+  const worthDoing = useWorthDoingCount(gateway)
   return (
     <div className="flex min-h-full flex-col bg-window">
       <PhoneHeader title="Settings" />
@@ -112,7 +120,7 @@ function PhoneList() {
             return (
               <PhoneRow
                 key={saved.id}
-                onClick={() => (inUse ? navigation.openSettings('connection') : changeGateway(() => (saved.signedIn ? app.switchTo(saved.id) : app.addGateway())))}
+                onClick={() => (inUse ? navigation.openSettings('gateway') : changeGateway(() => (saved.signedIn ? app.switchTo(saved.id) : app.addGateway())))}
                 hint={inUse ? undefined : 'Switches to this gateway'}
                 leading={
                   <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-selection text-ink">
@@ -120,7 +128,7 @@ function PhoneList() {
                     <span aria-hidden="true" className={cn('absolute right-0 bottom-0 size-[11px] rounded-full border-2 border-window', inUse && gateway ? linkDotClass(gateway.linkState) : 'bg-secondary-ink')} />
                   </span>
                 }
-                trailing={inUse ? (app.gateways.length > 1 ? <Check aria-label="In use" className="size-4 text-ink" /> : <ChevronRight aria-hidden="true" className="size-4 text-secondary-ink" />) : hasNews ? <NewsDot /> : null}
+                trailing={inUse && worthDoing > 0 ? <WorthDoingMark count={worthDoing} /> : inUse ? (app.gateways.length > 1 ? <Check aria-label="In use" className="size-4 text-ink" /> : <ChevronRight aria-hidden="true" className="size-4 text-secondary-ink" />) : hasNews ? <NewsDot /> : null}
               >
                 <span className="truncate text-[17px] font-medium text-ink">{gatewayName(saved)}</span>
                 <span className="line-clamp-2 text-[14px] text-secondary-ink">

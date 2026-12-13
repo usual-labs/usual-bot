@@ -146,7 +146,7 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
         <>
           <SettingsNote>Notifications from this gateway are off in this browser. Turn them on in its Connection settings.</SettingsNote>
           <SettingsActions>
-            <Button type="button" variant="outline" size="sm" onClick={() => navigation.openSettings('connection')}>
+            <Button type="button" variant="outline" size="sm" onClick={() => navigation.openSettings('gateway')}>
               Connection Settings
             </Button>
           </SettingsActions>

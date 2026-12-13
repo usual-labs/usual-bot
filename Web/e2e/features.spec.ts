@@ -100,9 +100,9 @@ test.describe('wide page', () => {
     await expect(page.locator('html')).not.toHaveClass(/dark/)
 
     // Each tab has its own address.
-    await settings.getByRole('tab', { name: 'Connection' }).click()
-    await expect(page).toHaveURL(/\/settings\/connection$/)
-    await expect(settings.getByRole('tab', { name: 'Connection', selected: true })).toBeVisible()
+    await settings.getByRole('tab', { name: 'Gateway' }).click()
+    await expect(page).toHaveURL(/\/settings\/gateway$/)
+    await expect(settings.getByRole('tab', { name: 'Gateway', selected: true })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page).toHaveURL(/\/c\/forge$/)
   })
