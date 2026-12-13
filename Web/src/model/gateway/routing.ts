@@ -6,6 +6,7 @@ import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ServerRequest } from '@vendor/hermes/json-rpc-channel'
 import { idleSeconds } from '@/lib/idle'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { sessionsChanged } from '@/model/gateway/sessionsChanged'
 
 const earlyEventLimit = 256
 /** Secrets and vault prompts with no chat to show them get no answer at all (see `handle`). */
@@ -37,9 +38,8 @@ export class EarlyEvents {
 export function route(model: GatewayModel, event: GatewayEvent) {
   const type: string = event.type
   if (type === 'sessions.changed') {
-    // Says only that some conversation changed, perhaps a read elsewhere.
-    model.readSync.somethingChanged()
-    model.readRosterSoon()
+    // Some conversation changed, perhaps a read elsewhere; from Hermes 1.0 it says which.
+    sessionsChanged(model, event.payload)
   } else if (type !== 'cron.changed' && !type.startsWith('display.') && event.session_id) {
     const session = event.session_id
     const threads = [...model.threads.values()]

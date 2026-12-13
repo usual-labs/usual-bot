@@ -29,6 +29,7 @@ import { attachChats, chatContext, roomContext } from '@/model/gateway/chats'
 import { LinkFollower } from '@/model/gateway/connection'
 import { forgetAgent, moveAgent, RosterClock } from '@/model/gateway/roster'
 import { ActivityReport, EarlyEvents, handle, route, watchPage } from '@/model/gateway/routing'
+import { replayCursors } from '@/model/gateway/sessionsChanged'
 import { sidebarContacts } from '@/model/gateway/sidebar'
 import { GatewayStore } from '@/model/gateway/store'
 import type { GatewayModelEvents, GatewayModelOptions, RoomFactory, ThreadFactory } from '@/model/gateway/types'
@@ -152,6 +153,7 @@ export class GatewayModel extends Observable {
     await this.store.restore()
     if (!this.started) return
     const link = this.link
+    link.replayCursors = () => replayCursors(this)
     this.cleanups.push(
       link.subscribe(() => this.follower.linkChanged()),
       link.onEvent((event) => route(this, event)),

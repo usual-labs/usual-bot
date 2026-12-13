@@ -105,11 +105,17 @@ export async function newestMessages(profile: string, sessionId: string, link: L
  * (`session.events.since`, then `session.resume` with `omit_messages`): the replay marks the
  * connection's place, and the resume sends what came after it ahead of its reply. `null` when the
  * gateway no longer has everything since `point`, after a restart, or a chat left far behind, and
- * the chat has to load in full.
+ * the chat has to load in full. On Hermes 1.0 the link's `client.hello` may have read the replay
+ * already (`GatewayLink.takeHelloWindow`), and set the same place.
  */
 export async function catchUpBotChat(profile: string, point: RejoinPoint, link: Link): Promise<{ opened: Opened; missed: GatewayEvent[] } | null> {
   if (!link.replayed) return null
-  const replay = await link.request('session.events.since', { profile, session_id: point.sessionId, replay_epoch: point.epoch, last_sequence: point.sequence })
+  const held = link.takeHelloWindow?.(point) ?? null
+  if (held?.kind === 'gone') return null
+  const replay =
+    held?.kind === 'events'
+      ? held.window
+      : await link.request('session.events.since', { profile, session_id: point.sessionId, replay_epoch: point.epoch, last_sequence: point.sequence })
   if (bool(field(replay, 'snapshot_required')) === true || bool(field(replay, 'truncated')) === true) return null
   if (str(field(replay, 'replay_epoch') ?? field(replay, 'epoch')) !== point.epoch) return null
   // Taken in before the resume, whose frames come after these and would make them look seen.

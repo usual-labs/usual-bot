@@ -5,6 +5,7 @@
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { reconnectBackoffDelayMs } from '@vendor/hermes/reconnect-backoff'
 import { describeError, errorWords, isTimeout } from '@/gateway/errors'
+import type { ReplayCursor } from '@/gateway/hello'
 import { catchUpBotChat, type Opened, openBotChat, type RejoinPoint } from '@/model/chat/botChat'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { parseChatModel } from '@/model/chat/chatModel'
@@ -29,6 +30,13 @@ export class ThreadOpening {
     const thread = this as unknown as ChatThread
     if (thread.lastSessionId === null || thread.seqEpoch === null || !thread.seqKnown || thread.forcesFullOpen) return null
     return { sessionId: thread.lastSessionId, epoch: thread.seqEpoch, sequence: thread.lastSeq }
+  }
+
+  /** Where this chat will catch up from when it opens on the next link, for `client.hello`. */
+  get replayCursor(): ReplayCursor | null {
+    const thread = this as unknown as ChatThread
+    const point = thread.phase === 'ready' ? this.rejoinPoint : null
+    return point ? { profile: thread.context.profile(), point } : null
   }
 
   /**

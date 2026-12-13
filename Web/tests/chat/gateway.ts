@@ -102,7 +102,8 @@ class FakeSocket {
 }
 
 export class ScriptedGateway {
-  readonly socket = new FakeSocket(this)
+  /** The socket the link has now; `drop` gives it a new one. */
+  socket = new FakeSocket(this)
   /** What the app sent, but the calls answered here by themselves. */
   readonly sent: Frame[] = []
   /** The goal a chat reads when it attaches (`session.control.read`); `null` refuses the call, as a gateway without goals does. Stays out of `sent`. */
@@ -126,6 +127,13 @@ export class ScriptedGateway {
 
   stop() {
     this.link.stop()
+  }
+
+  /** Loses the socket, as a dropped network does. The link's next attempt gets a new one. */
+  drop() {
+    const lost = this.socket
+    this.socket = new FakeSocket(this)
+    lost.close(1006, '')
   }
 
   /** @internal A frame the app sent. */

@@ -11,7 +11,10 @@ import { socketURL } from '@/api'
 import type { PlainRequest } from '@/gateway/canonical'
 import { CanonicalChannel } from '@/gateway/channel'
 import { describeClose, errorWords, type NamedGateway } from '@/gateway/errors'
+import { type HelloReplay, HelloWindows, helloRequest, type ReplayCursor } from '@/gateway/hello'
+import { field } from '@/gateway/json'
 import type { RPC } from '@/gateway/rpc'
+import type { RejoinPoint } from '@/model/chat/botChat'
 import { Observable } from '@/model/observable'
 
 /**
@@ -59,6 +62,10 @@ export interface Link extends RPC {
   respond?(id: string, result: Record<string, unknown>): boolean
   /** A replay's frames (`session.events.since`) as the events chats see, marked seen like live ones (`BotChat.catchUp`). */
   replayed?(frames: unknown): GatewayEvent[]
+  /** Where each open chat left off, for a connection's `client.hello` (Hermes 1.0). The gateway's model sets it. */
+  replayCursors?: (() => ReplayCursor[]) | null
+  /** This connection's `client.hello` window for the chat catching up from `point`, once. Absent on fakes. */
+  takeHelloWindow?(point: RejoinPoint): HelloReplay | null
 }
 
 /** For tests: a socket of their own, at an address of their own. */
@@ -76,6 +83,8 @@ const heartbeatIntervalMs = 5_000
 const heartbeatDeadlineMs = 15_000
 /** A probe after the network moved keeps 4 s: the old route's socket is the likely dead one. */
 const probeTimeoutMs = 4_000
+/** How long a connection waits for its ready frame, then for its `client.hello`, as Hermes's own client does (`REPLAY_REQUEST_TIMEOUT_MS`). */
+const helloWaitMs = 10_000
 
 const hasWindow = typeof window !== 'undefined'
 
@@ -104,6 +113,14 @@ export class GatewayLink extends Observable implements Link {
   private timer: ReturnType<typeof setTimeout> | null = null
   private stopped = true
   private lastClose: { code: number; reason: string } | null = null
+  /** Where each open chat left off, for `client.hello`; the gateway's model sets it. */
+  replayCursors: (() => ReplayCursor[]) | null = null
+  /** The last ready frame on this link offered `client.hello` (`resumed_handshake`). */
+  private offersHello = false
+  /** This socket's ready frame and hello, which the link waits for before it says it's online (`waitsForHello`). */
+  private handshake: { token: number; timer: ReturnType<typeof setTimeout> | null } | null = null
+  private handshakes = 0
+  private readonly helloWindows = new HelloWindows()
 
   /** `gateway` names the gateway in the words a failure shows. */
   constructor(
@@ -209,10 +226,19 @@ export class GatewayLink extends Observable implements Link {
     return this.channel.replayed(frames)
   }
 
+  takeHelloWindow(point: RejoinPoint): HelloReplay | null {
+    const replay = this.helloWindows.take(point)
+    // As a `session.events.since` answer's fences are (`CanonicalChannel.send`).
+    if (replay?.kind === 'events') this.channel.canonical.absorbFences(replay.window, point.sessionId)
+    return replay
+  }
+
   /** One event frame from the gateway, as chats see it: translated, deduplicated, approvals and questions as requests. */
   private inbound(event: GatewayEvent) {
     if (event.type === 'gateway.ready') {
+      this.offersHello = field(event.payload, 'resumed_handshake') === true
       this.emit(event)
+      if (this.handshake) void this.sayHello(this.handshake.token)
       return
     }
     for (const item of this.channel.canonical.inbound(event)) {
@@ -288,11 +314,14 @@ export class GatewayLink extends Observable implements Link {
       // A socket the gateway knew this app's sessions on is gone: their fences and prompts with it.
       this.channel.reset()
       this.heldRequests.clear()
+      this.helloWindows.clear()
+      this.endHandshake()
     }
     if (this.stopped) return
     if (state === 'open') {
       this.openedAt = Date.now()
       this.attempt = 0
+      if (this.waitsForHello()) return
       this.set('online', null)
       return
     }
@@ -319,6 +348,50 @@ export class GatewayLink extends Observable implements Link {
     }
   }
 
+  /**
+   * The gateway answers a socket's calls one at a time, so `client.hello` goes first, as on the Mac:
+   * when the last ready frame offered it and chats have a place to catch up from, the link says it's
+   * online only once this socket's ready frame and hello are answered. Otherwise it's online at once,
+   * as before Hermes 1.0. The offer comes only in the ready frame, after the socket opens, so it's
+   * remembered from the last one, as Hermes's own client does (`helloBackendUrl`).
+   */
+  private waitsForHello(): boolean {
+    if (!this.offersHello || !this.replayCursors?.().length) return false
+    const token = ++this.handshakes
+    this.handshake = { token, timer: setTimeout(() => this.handshakeDone(token), helloWaitMs) }
+    return true
+  }
+
+  /** Sends `client.hello` with each chat's place and keeps the windows. Anything wrong, the chats ask for themselves on this socket, as before. */
+  private async sayHello(token: number) {
+    const handshake = this.handshake
+    if (handshake?.token !== token) return
+    if (handshake.timer) clearTimeout(handshake.timer)
+    handshake.timer = null
+    const cursors = this.offersHello ? (this.replayCursors?.() ?? []) : []
+    if (cursors.length > 0) {
+      const { params, asked } = helloRequest(cursors)
+      try {
+        const result = await this.client.request('client.hello', params, helloWaitMs)
+        if (this.handshake?.token === token) this.helloWindows.keep(result, asked)
+      } catch {
+        // Refused (`-32601` from a gateway without it) or slow: nothing kept.
+      }
+    }
+    this.handshakeDone(token)
+  }
+
+  private handshakeDone(token: number) {
+    if (this.handshake?.token !== token) return
+    this.endHandshake()
+    if (!this.stopped && this.client.connectionState === 'open') this.set('online', null)
+  }
+
+  private endHandshake() {
+    if (this.handshake?.timer) clearTimeout(this.handshake.timer)
+    this.handshake = null
+  }
+
   /** Called by the socket factory's close listener with the relay's code and reason. */
   noteClose(code: number, reason: string) {
     this.lastClose = { code, reason }
@@ -341,13 +414,14 @@ export class GatewayLink extends Observable implements Link {
     const had = this.hasNetwork
     this.hasNetwork = navigator.onLine
     if (had !== this.hasNetwork) this.changed()
-    if (!this.hasNetwork || this.stopped || this.status === 'signedOut') return
+    // A socket still opening (`waitsForHello`) is left to finish: its wait is bounded.
+    if (!this.hasNetwork || this.stopped || this.status === 'signedOut' || this.handshake) return
     if (this.isOnline) void this.probe()
     else this.reconnect()
   }
 
   private onVisibility = () => {
-    if (document.visibilityState !== 'visible' || this.stopped || this.status === 'signedOut') return
+    if (document.visibilityState !== 'visible' || this.stopped || this.status === 'signedOut' || this.handshake) return
     // Back in the tab: a link that's down tries now, one that's up is checked.
     if (this.isOnline) void this.probe()
     else this.reconnect()
