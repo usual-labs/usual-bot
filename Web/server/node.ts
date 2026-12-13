@@ -6,13 +6,14 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { WebSocketServer } from 'ws'
 import { createApp } from './app.js'
 import { config } from './config.js'
+import { carriesSecret, desktopCodec, isDesktop, reportListening } from './desktop.js'
 import { GatewayError } from './gateway.js'
 import { relay } from './relay.js'
 import { closeReason, gatewayPathAllowed, refusal } from './security.js'
 import { StateStore } from './state.js'
 
 /** The Node entry point: the Docker image runs this. Static files, the API and the socket relay. */
-const store = new StateStore(config.dataDir)
+const store = new StateStore(config.dataDir, desktopCodec)
 const { app, session } = createApp(store)
 
 // Hashed assets never change; index.html must always be asked for again after an update, however
@@ -42,6 +43,7 @@ app.get('*', async (c) => {
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
   console.log(`[usual-bot-web] ${config.build.version} (${config.build.build}) on http://${info.address}:${info.port}${config.demo ? ' (demo)' : ''}`)
+  reportListening(info.port)
 })
 
 const sockets = new WebSocketServer({ noServer: true, perMessageDeflate: true, maxPayload: 64 * 1024 * 1024 })
@@ -53,10 +55,9 @@ const sockets = new WebSocketServer({ noServer: true, perMessageDeflate: true, m
  */
 server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
   void (async () => {
-    const reason = refusal(
-      { host: request.headers.host, origin: request.headers.origin, secFetchSite: request.headers['sec-fetch-site'] as string | undefined },
-      config.hosts
-    )
+    const reason =
+      refusal({ host: request.headers.host, origin: request.headers.origin, secFetchSite: request.headers['sec-fetch-site'] as string | undefined }, config.hosts) ??
+      (isDesktop && !carriesSecret(request.headers.cookie) ? 'Usual Bot Desktop answers only its own window.' : null)
     const url = new URL(request.url ?? '/', 'http://local')
     const match = /^\/api\/gateways\/([^/]+)\/(ws|socket)$/.exec(url.pathname)
     if (reason || !match) {

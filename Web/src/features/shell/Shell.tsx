@@ -12,7 +12,10 @@ import { toast } from 'sonner'
 import { AskHermesHost } from '@/features/askHermes/AskHermesSheet'
 import { BringOverHost } from '@/features/bringOver/BringOverHost'
 import { ChatArea, NoChat, panelSpecOf } from '@/features/shell/ChatArea'
-import { isAppleKeyboard } from '@/features/shell/keyboard'
+import { numberKeyLabel } from '@/features/shell/keyboard'
+import { openChatWindow } from '@/features/shell/chatLinks'
+import { askNewChat } from '@/features/thread/NewChat'
+import { newChatUnavailable, offersNewChat } from '@/model/chat/freshChat'
 import { useIsPhone, useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { ShellOverlays } from '@/features/shell/Overlays'
 import { useRouteSync } from '@/features/shell/routeSync'
@@ -21,7 +24,7 @@ import { ShellProvider, useShellState } from '@/features/shell/ShellContext'
 import { ShortcutsSheet } from '@/features/shell/ShortcutsSheet'
 import { usePanelWidths } from '@/features/shell/SidePanel'
 import { UpdateWatch } from '@/features/shell/updates'
-import { useOptionHeld, useShortcut, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
+import { useDesktopCommands, useOptionHeld, useShortcut, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
 import { BotEditorHost } from '@/features/profile/BotEditing'
 import { openLibrary } from '@/features/library/LibraryView'
 import { NewBotDialog } from '@/features/profile/NewBotDialog'
@@ -100,11 +103,12 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const optionHeld = useOptionHeld()
   const chatNumbers = useMemo(() => numberedChats(order), [order])
   const numbers = optionHeld && !isPhone ? chatNumbers : noNumbers
-  const numberKey = isAppleKeyboard() ? '⌥' : 'Alt+'
+  const numberKey = numberKeyLabel()
   const bots = gateway.contacts.filter((contact) => contact.kind === 'agent').length + gateway.hiddenBots.length
   const openIsBot = openChat !== null && gateway.contact(openChat)?.kind === 'agent'
 
   useShortcutListener()
+  useDesktopCommands()
   useTypingFocus()
   useShortcut('search', () => shell.setPalette(!shell.palette))
   useShortcut('newBot', () => shell.newBot())
@@ -115,6 +119,15 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   useShortcut('details', () => (openChat ? navigation.toggleDetails() : false))
   useShortcut('terminal', () => (openIsBot && !isPhone ? shell.setTerminalShown(!shell.terminalShown) : false))
   useShortcut('toggleSidebar', () => (isPhone ? false : shell.toggleSidebar()))
+  useShortcut('routines', () => navigation.openRoutines())
+  // File ▸ New Chat and Open in New Window: keys in Usual Bot Desktop only (keyboard.ts).
+  useShortcut('newChat', () => {
+    const contact = openChat ? gateway.contact(openChat) : undefined
+    const thread = contact?.kind === 'agent' ? gateway.existingThread(contact.id) : null
+    if (!contact || !thread || !offersNewChat(contact, thread) || newChatUnavailable(gateway, thread, contact.name) !== null) return false
+    askNewChat(shell, gateway, contact, thread)
+  })
+  useShortcut('openInNewWindow', () => (openChat && !isPhone ? openChatWindow(gateway.id, openChat) : false))
   useShortcut('previousChat', () => step(-1))
   useShortcut('nextChat', () => step(1))
   useShortcut('goToChat', (event) => {
@@ -171,7 +184,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
         </div>
       )}
       <ShellOverlays route={route} gatewayId={gateway.id} />
-      {/* The Go menu's numbers: the palette always shows which ⌥ number opens a chat. */}
+      {/* The Go menu's numbers: the palette always shows which ⌥ (⌘ in Usual Bot Desktop) number opens a chat. */}
       <CommandPalette app={app} gateway={gateway} numbers={chatNumbers} />
       <ShortcutsSheet />
       <NewBotDialog open={shellState.newBotOpen} onOpenChange={shellState.setNewBotOpen} onCreated={(id) => navigation.openContact(id)} />

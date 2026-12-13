@@ -7,10 +7,13 @@ import '@/model/profile/ProfileFeatures'
 import { apply as applyAppearance } from '@/theme/appearance'
 // The installable app and Web Push: the service worker, and the browser's install prompt, which comes early.
 import { registerServiceWorker } from '@/features/notifications/pwa'
+import { isDesktop } from '@/lib/desktop'
 import './styles.css'
 
 applyAppearance()
-registerServiceWorker()
+// Usual Bot Desktop gets no Web Push and its server is always there, so it needs no service worker.
+if (isDesktop) document.documentElement.classList.add('desktop-app')
+else registerServiceWorker()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

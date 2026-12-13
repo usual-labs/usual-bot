@@ -43,7 +43,7 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
   if (shell.isPhone) {
     return (
       // The name between Back and the buttons, centred in the room they leave.
-      <header className="flex h-[60px] shrink-0 items-center gap-2 bg-pane px-3">
+      <header className="desktop-drag flex h-[60px] shrink-0 items-center gap-2 bg-pane px-3">
         <IconButton label="Chats" tip="Back to Chats" icon={ChevronLeft} size={44} onClick={() => navigation.closeChat()} />
         <div className="flex min-w-0 flex-1 justify-center">
           <NamePill contact={contact} members={members} note={note} phone onClick={() => navigation.toggleDetails()} hint={isBot ? 'Shows routines and details' : 'Shows who’s in the room'} />
@@ -57,7 +57,7 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
   }
 
   return (
-    <header className="relative flex h-[54px] shrink-0 items-center justify-center bg-pane px-[9px]">
+    <header className="desktop-drag relative flex h-[54px] shrink-0 items-center justify-center bg-pane px-[9px]">
       {/* Right-click the name: Open in New Window and Copy Link, as on its sidebar row. */}
       <ContextMenu>
         <Tooltip>

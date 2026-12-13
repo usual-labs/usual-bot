@@ -1,0 +1,78 @@
+# Usual Bot Desktop (an experiment)
+
+`Desktop/` is the web client ([web.md](web.md)) in an Electron window on the Mac: the same page
+and the same server, both from `Web/` as built, with the Mac's menus, keys, Dock and notifications
+around them. It's an experiment for using the web client as a Mac app, because Chromium brings a
+lot the SwiftUI Mac app does by hand. The SwiftUI apps stay the product; nothing here ships to
+users, and nothing in `App/` or `Packages/` depends on it.
+
+## Shape
+
+- **The server runs inside the app**, unchanged, in an Electron utility process (`src/server.ts`),
+  on `127.0.0.1` with `PORT=0`. It tells the app its port over `parentPort`.
+- **The page is the web's**, loaded from that server. What differs is behind `isDesktop`
+  (`Web/src/lib/desktop.ts`), true only when the preload script's bridge is there.
+- **One bridge** (`src/preload.cts` ↔ `Web/shared/desktop.ts`): menu commands in; the Dock count,
+  appearance and notifications out. Context isolation and the sandbox are on, Node is off.
+
+## Decisions
+
+- **Only the app's own window reaches the server.** Each launch makes a 32-byte secret, sends it to
+  the server over `parentPort` (not the environment: `ps -E` shows another process's environment to
+  the same user) and sets it as an `httpOnly` session cookie for the server's origin. The server
+  (`Web/server/desktop.ts`) refuses every request and socket upgrade without it, the page's own
+  files included, and reports its port only once it holds the secret, so the first load can't race
+  it. All of it is off unless `USUALBOT_DESKTOP=1` and an Electron parent exist: the Docker image is
+  unchanged.
+- **Sign-ins are sealed with the Keychain.** `safeStorage` exists only in Electron's main process,
+  so `StateStore` takes an async codec and the server asks the app over `parentPort`. The file holds
+  `{"sealed": …}`; a plain file is read and sealed on the next save. A sealed file read without the
+  codec throws instead of starting empty, which would save over the sign-ins. Demo runs and the
+  smoke test don't seal, so they never meet a Keychain prompt.
+- **Where things are kept:** `~/Library/Application Support/Usual Bot Desktop/` holds the page's
+  storage (Chromium's), `Server/state.json` and `desktop.json` (the window's place and the zoom).
+  `USUALBOT_DEMO=1` uses `Usual Bot Desktop Demo/` instead, and `USUALBOT_DESKTOP_DATA` any folder:
+  each also has its own single-instance lock, so a demo can run beside the real one. The bundle ID
+  is `labs.usual.UsualBot.desktop`, apart from the Mac app's and its Debug build's.
+- **Keys:** the page hears every key; the menu bar shows the same keys with
+  `registerAccelerator: false` and sends the shortcut's ID when an item is clicked, so one press is
+  one action. The keys are the Mac app's (`desktopShortcuts` in `keyboard.ts`), including ⌥⌘N,
+  ⇧⌘R, ⌥⌘O and ⌘1–9 (hold ⌘ for the numbers). `Web/tests/shell/desktopMenu.test.ts` fails when the
+  menu (`src/commands.ts`) and the page disagree. Zoom, Back and Forward, and the Edit menu's roles
+  are the app's own, registered with the menu.
+- **No Web Push.** Electron has no push service, so the page alerts by itself, as a browser without
+  push does, and the app shows its alerts as Mac notifications (`model/notifications/desktop.ts`).
+  The page counts as "in front" only while its window has focus, as the Mac app does. No service
+  worker. Settings › Notifications says what the app does instead of offering Web Push.
+- **The window:** hidden inset title bar. The traffic lights sit in the sidebar's empty top left;
+  `.desktop-app` in `Web/src/styles.css` makes the top rows drag the window. Closing the main window
+  hides it, and the Dock icon brings it back; a chat opened in its own window closes for good.
+- **Navigation:** windows show only the server's origin (`src/policy.ts`). Other `http`, `https`
+  and `mailto` links go to the default browser; anything else is refused, `about:blank` included
+  (the page opens a blank tab only to be allowed one, and copes without it).
+- **Packages:** Electron and `@electron/packager`, plus the web server's `hono`,
+  `@hono/node-server` and `ws` at `Web/`'s exact versions, and the same lint and type tools as
+  `Web/`. The packaged app has no asar: the server runs from real files and finds those packages in
+  the app's `node_modules`.
+
+## Traps
+
+- **Keep `Desktop/`'s `hono`, `@hono/node-server` and `ws` at `Web/`'s versions.** The packaged
+  server resolves them from `Desktop/`'s dependencies, not `Web/`'s.
+- **Modules the unit tests load never import `electron`** (`policy`, `zoom`, `bounds`, `env`,
+  `commands`, `notificationData`): `node --test` can't load Electron's API.
+- **The ad hoc signature changes with every build**, so the Keychain asks again for the sealed
+  sign-ins, and macOS may ask again for the microphone.
+- **In the hidden smoke test, `readyState` can be `complete` before the page's module has run**: wait
+  for something React drew.
+
+## Not verified
+
+The smoke test (`pnpm smoke`) is the only run so far: the app in demo mode with its window hidden
+lists the demo's Bots, opens a chat, reaches its server and sockets with the secret, and its server
+refuses requests, sockets and the page without it. Nothing visible has been seen: the traffic
+lights and drag regions, the menus and their keys (that a key isn't handled twice), notifications
+and their clicks, the Dock badge, zoom and the window's place across launches, the microphone and
+screen pictures with macOS's permissions, light and dark, VoiceOver. Nor `pnpm package` and the
+packaged app, the Keychain seal with a real sign-in, a real gateway at all, or holding ⌘D to
+dictate (macOS may send no key-up while ⌘ is held).

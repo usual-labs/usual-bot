@@ -9,13 +9,15 @@ import { Kbd } from '@/components/ui/kbd'
 import { isAppleKeyboard, shortcutLabels, shortcuts, shortcutSections, type ShortcutSpec } from '@/features/shell/keyboard'
 import { useShell } from '@/features/shell/ShellContext'
 import { sendShortcut, useCommandReturn } from '@/features/composer/sendKey'
+import { isDesktop } from '@/lib/desktop'
 import { useModel } from '@/model/observable'
 import { holdKeyChoices, pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 
 export function ShortcutsSheet() {
   const shell = useShell()
   const apple = isAppleKeyboard()
-  const specs: ShortcutSpec[] = Object.values(shortcuts)
+  // A row with no key here (New Chat's on the web) isn't listed.
+  const specs: ShortcutSpec[] = Object.values(shortcuts).filter((spec) => spec === shortcuts.send || shortcutLabels(spec, apple).length > 0)
   // Send follows Settings › General's "Send messages with".
   const send = sendShortcut(useCommandReturn(), apple)
   // Push to talk's key, once Settings › General chose one.
@@ -26,7 +28,7 @@ export function ShortcutsSheet() {
       <DialogContent showCloseButton={false} className="flex max-h-[min(640px,calc(100%-2rem))] flex-col gap-0 rounded-[20px] border-0 bg-floating p-0 shadow-float sm:max-w-[480px]">
         <DialogHeader className="px-6 pt-5 pb-3 text-left">
           <DialogTitle className="text-[15px]">Keyboard Shortcuts</DialogTitle>
-          <DialogDescription className="text-[12.5px]">{apple ? 'On a Mac keyboard.' : 'Ctrl stands for ⌘ on this keyboard.'}</DialogDescription>
+          <DialogDescription className="text-[12.5px]">{isDesktop ? 'In Usual Bot Desktop, as in the Mac app.' : apple ? 'On a Mac keyboard.' : 'Ctrl stands for ⌘ on this keyboard.'}</DialogDescription>
         </DialogHeader>
         <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-6 pb-2">
           {shortcutSections.map((section) => (

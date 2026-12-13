@@ -1,0 +1,70 @@
+import { app, BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, nativeTheme, Notification } from 'electron'
+import type { ShownDesktopNotification } from '../../Web/shared/desktop.js'
+import { notificationFrom } from './notificationData.js'
+import { isOwn } from './policy.js'
+
+/**
+ * The app's half of the page's bridge (preload.cts): the Dock's count, appearance, and the page's
+ * own alerts as Mac notifications. Only the app's own page is heard.
+ */
+export interface BridgeOptions {
+  origin: string
+  /** The smoke test: nothing shows. */
+  hidden: boolean
+  /** Brings a window to the front: the one that showed a notification, or the main one. */
+  reveal: (window: BrowserWindow | null) => BrowserWindow | null
+}
+
+interface Shown {
+  notification: Notification
+  data: Record<string, unknown>
+  window: BrowserWindow | null
+}
+
+export function startBridge(options: BridgeOptions) {
+  const shown = new Map<string, Shown>()
+  const fromPage = (event: IpcMainEvent | IpcMainInvokeEvent) => isOwn(event.senderFrame?.url ?? '', options.origin)
+
+  ipcMain.on('desktop:badge', (event, count: unknown) => {
+    if (!fromPage(event) || typeof count !== 'number' || !Number.isFinite(count)) return
+    app.dock?.setBadge(count > 0 ? String(Math.round(count)) : '')
+  })
+
+  ipcMain.on('desktop:appearance', (event, choice: unknown) => {
+    if (!fromPage(event) || (choice !== 'system' && choice !== 'light' && choice !== 'dark')) return
+    nativeTheme.themeSource = choice
+  })
+
+  ipcMain.on('desktop:notify', (event, raw: unknown) => {
+    if (!fromPage(event)) return
+    const note = notificationFrom(raw)
+    if (!note) return
+    shown.get(note.tag)?.notification.close()
+    shown.delete(note.tag)
+    if (options.hidden || !Notification.isSupported()) return
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const notification = new Notification({ title: note.title, body: note.body, silent: note.silent })
+    const entry: Shown = { notification, data: note.data, window }
+    notification.on('click', () => {
+      shown.delete(note.tag)
+      const target = options.reveal(entry.window && !entry.window.isDestroyed() ? entry.window : null)
+      target?.webContents.send('desktop:notification-click', entry.data)
+    })
+    notification.on('close', () => {
+      if (shown.get(note.tag) === entry) shown.delete(note.tag)
+    })
+    shown.set(note.tag, entry)
+    notification.show()
+  })
+
+  ipcMain.handle('desktop:shown-notifications', (event): ShownDesktopNotification[] => {
+    if (!fromPage(event)) return []
+    return [...shown].map(([tag, entry]) => ({ tag, data: entry.data }))
+  })
+
+  ipcMain.on('desktop:close-notification', (event, tag: unknown) => {
+    if (!fromPage(event) || typeof tag !== 'string') return
+    shown.get(tag)?.notification.close()
+    shown.delete(tag)
+  })
+}

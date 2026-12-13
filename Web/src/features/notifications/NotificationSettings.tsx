@@ -14,6 +14,7 @@ import { describeError } from '@/gateway/errors'
 import { ChatAlertsSettings } from '@/features/notifications/ChatAlertsControls'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { SettingsActions, SettingsNote, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
+import { isDesktop } from '@/lib/desktop'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notificationCenter } from '@/model/notifications/center'
 import type { NotificationChoices } from '@/model/notifications/choices'
@@ -40,12 +41,18 @@ export function NotificationSettings() {
         </SettingsSection>
       )}
       <AlertsSection choices={choices} />
-      {gateway && device && <PushSection gateway={gateway} device={device} choices={choices} />}
+      {isDesktop ? <DesktopSection /> : gateway && device && <PushSection gateway={gateway} device={device} choices={choices} />}
       {gateway && <ChatAlertsSettings gateway={gateway} />}
-      <SettingsSection title="Browser permission">
-        <SettingsValue label="Notifications">{permissionLabel(device)}</SettingsValue>
-      </SettingsSection>
-      <p className="px-1 text-[12px] leading-snug text-secondary-ink">Your browser’s and your system’s notification settings, and Focus, can also silence alerts.</p>
+      {!isDesktop && (
+        <SettingsSection title="Browser permission">
+          <SettingsValue label="Notifications">{permissionLabel(device)}</SettingsValue>
+        </SettingsSection>
+      )}
+      <p className="px-1 text-[12px] leading-snug text-secondary-ink">
+        {isDesktop
+          ? 'Your Mac’s notification settings for Usual Bot Desktop, and Focus, can also silence alerts.'
+          : 'Your browser’s and your system’s notification settings, and Focus, can also silence alerts.'}
+      </p>
     </div>
   )
 }
@@ -225,6 +232,17 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
           {problem}
         </SettingsNote>
       )}
+    </SettingsSection>
+  )
+}
+
+/** Usual Bot Desktop has no Web Push (Electron has no push service): what it does instead. */
+function DesktopSection() {
+  return (
+    <SettingsSection title="Usual Bot Desktop">
+      <SettingsNote tone="ink">
+        Usual Bot Desktop shows these alerts as Mac notifications while it’s running, also with its window closed. Once you quit it, nothing reaches this Mac through it. To be notified then, use the Mac or iPhone app, or Usual Bot in a browser with notifications on.
+      </SettingsNote>
     </SettingsSection>
   )
 }

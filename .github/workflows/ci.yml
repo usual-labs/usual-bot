@@ -3,9 +3,9 @@ name: CI
 # Lints, tests and builds the app for macOS and the iOS Simulator in one macOS job, and the web
 # client and its Docker image in one Linux job. GitHub runs at most five macOS jobs at once for this
 # repository, so one job a run lets pull requests run side by side instead of queueing behind each
-# other and main. A change to documentation alone skips both; a change to documentation and Web/
-# alone skips the macOS job. The `build` job at the end is the required status check on main: it
-# passes when every job passed, or was skipped for what changed. Add a job to its `needs` rather
+# other and main. A change to documentation alone skips both; a change to documentation, Web/ and
+# Desktop/ alone skips the macOS job. The `build` job at the end is the required status check on
+# main: it passes when every job passed, or was skipped for what changed. Add a job to its `needs` rather
 # than to the ruleset.
 #
 # The macOS job builds with the Xcode in .xcode-version, which scripts/check.sh selects. Change the
@@ -47,8 +47,8 @@ jobs:
           HEAD: ${{ github.sha }}
         run: |
           # The web job runs unless every changed file is documentation, and the macOS job unless
-          # every changed file is documentation or the web client's. When the diff can't be worked
-          # out (a new branch, a rewritten base), both run.
+          # every changed file is documentation, the web client's or Usual Bot Desktop's. When the
+          # diff can't be worked out (a new branch, a rewritten base), both run.
           app=true
           web=true
           if files=$(git diff --name-only "$BASE...$HEAD" 2>/dev/null) && [ -n "$files" ]; then
@@ -57,7 +57,7 @@ jobs:
               | grep -Ev '^docs/|\.md$|^\.github/(ISSUE_TEMPLATE|triage)/|^\.github/CODEOWNERS$|^LICENSE' \
               || true)
             [ -n "$code" ] || web=false
-            apple=$(printf '%s\n' "$code" | grep -Ev '^Web/|^\.dockerignore$' || true)
+            apple=$(printf '%s\n' "$code" | grep -Ev '^Web/|^Desktop/|^\.dockerignore$' || true)
             [ -n "$apple" ] || app=false
           fi
           echo "Run the macOS job: $app. Run the web job: $web."

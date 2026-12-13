@@ -35,6 +35,12 @@ export interface State {
   gateways: SavedGateway[]
 }
 
+/** Encrypts the file's text and back: Usual Bot Desktop's Keychain (`server/desktop.ts`). The image keeps it plain. */
+export interface StateCodec {
+  seal(text: string): Promise<string>
+  open(text: string): Promise<string>
+}
+
 /**
  * Everything the server remembers, in one JSON file on the data volume: gateway
  * sign-ins and the settings every browser shares. One account and a few kilobytes don't need a
@@ -47,15 +53,24 @@ export class StateStore {
   private queue: Promise<unknown> = Promise.resolve()
   readonly path: string
 
-  constructor(private readonly dir: string) {
+  constructor(
+    private readonly dir: string,
+    private readonly codec?: StateCodec
+  ) {
     this.path = join(dir, 'state.json')
   }
 
   async read(): Promise<State> {
     if (this.state) return this.state
     try {
-      const parsed = JSON.parse(await readFile(this.path, 'utf8')) as State
-      this.state = parsed.version === 1 && Array.isArray(parsed.gateways) ? parsed : empty()
+      let parsed = JSON.parse(await readFile(this.path, 'utf8')) as State | { sealed?: unknown }
+      // A plain file from before the codec is read as it is, and sealed when next saved.
+      if ('sealed' in parsed && typeof parsed.sealed === 'string') {
+        // Never taken for an empty file: the next save would lose the sign-ins in it.
+        if (!this.codec) throw new Error('The saved sign-ins are encrypted, and this server can’t decrypt them.')
+        parsed = JSON.parse(await this.codec.open(parsed.sealed)) as State
+      }
+      this.state = 'version' in parsed && parsed.version === 1 && Array.isArray(parsed.gateways) ? parsed : empty()
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       this.state = empty()
@@ -78,7 +93,8 @@ export class StateStore {
   private async save(state: State) {
     await mkdir(this.dir, { recursive: true, mode: 0o700 })
     const temporary = `${this.path}.${process.pid}.tmp`
-    await writeFile(temporary, JSON.stringify(state, null, 2), { mode: 0o600 })
+    const text = JSON.stringify(state, null, 2)
+    await writeFile(temporary, this.codec ? JSON.stringify({ sealed: await this.codec.seal(text) }) : text, { mode: 0o600 })
     await chmod(temporary, 0o600)
     await rename(temporary, this.path)
   }
