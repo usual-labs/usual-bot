@@ -14,6 +14,7 @@ import { useShellNavigation } from '@/features/shell/navigation'
 import { UpdateNotices } from '@/features/shell/UpdateBanner'
 import type { UpdateWatch } from '@/features/shell/updates'
 import { SearchResults } from '@/features/search/SearchResults'
+import { LibraryButton } from '@/features/library/LibraryView'
 import { ContactList } from '@/features/sidebar/ContactList'
 import { linkDotClass } from '@/features/sidebar/GatewayStatusButton'
 import { EmptyList, NewButton } from '@/features/sidebar/Sidebar'
@@ -46,7 +47,8 @@ export function PhoneList({ gateway, watch, selected }: { gateway: GatewayModel;
           </button>
         </div>
         <div>{note && <LinkPill note={note} onClick={() => navigation.openSettings('connection')} />}</div>
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          <LibraryButton gateway={gateway} size={44} />
           <NewButton gateway={gateway} look="round" size={44} />
         </div>
       </header>

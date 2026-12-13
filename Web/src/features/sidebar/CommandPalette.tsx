@@ -10,6 +10,7 @@ import {
   AudioLines,
   Contrast,
   Keyboard,
+  LibraryBig,
   Moon,
   Search,
   PanelLeft,
@@ -25,6 +26,7 @@ import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { formatCombo, isAppleKeyboard, type ShortcutId, shortcutLabels, shortcuts } from '@/features/shell/keyboard'
+import { openLibrary } from '@/features/library/LibraryView'
 import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { routeContactId } from '@/features/shell/routes'
 import { useShell } from '@/features/shell/ShellContext'
@@ -103,6 +105,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
   const actions: Action[] = [
     { id: 'new-bot', title: 'New Bot', icon: UserPlus, keys: keys('newBot'), run: shell.newBot },
     ...(bots >= 2 ? [{ id: 'new-room', title: 'New Room', icon: Plus, keys: keys('newRoom'), run: shell.newRoom }] : []),
+    { id: 'library', title: 'Library', detail: 'Files, images and links', icon: LibraryBig, keys: keys('library'), run: () => openLibrary(shell, gateway) },
     { id: 'settings', title: 'Settings', icon: Settings, keys: keys('settings'), run: () => navigation.openSettings() },
     { id: 'shortcuts', title: 'Keyboard Shortcuts', icon: Keyboard, keys: keys('keyboardShortcuts'), run: () => shell.setShortcutsSheet(true) },
     theme('system', 'Theme: System', Contrast),

@@ -21,6 +21,7 @@ import { usePanelWidths } from '@/features/shell/SidePanel'
 import { UpdateWatch } from '@/features/shell/updates'
 import { useOptionHeld, useShortcut, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
 import { BotEditorHost } from '@/features/profile/BotEditing'
+import { openLibrary } from '@/features/library/LibraryView'
 import { NewBotDialog } from '@/features/profile/NewBotDialog'
 import { NotificationHost } from '@/features/notifications/NotificationHost'
 import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
@@ -94,6 +95,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   useShortcut('newBot', () => shell.newBot())
   useShortcut('newRoom', () => (bots >= 2 ? shell.newRoom() : false))
   useShortcut('settings', () => navigation.openSettings())
+  useShortcut('library', () => openLibrary(shell, gateway))
   useShortcut('keyboardShortcuts', () => shell.setShortcutsSheet(true))
   useShortcut('details', () => (openChat ? navigation.toggleDetails() : false))
   useShortcut('terminal', () => (openIsBot && !isPhone ? shell.setTerminalShown(!shell.terminalShown) : false))
