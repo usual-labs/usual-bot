@@ -9,6 +9,8 @@ import { Kbd } from '@/components/ui/kbd'
 import { isAppleKeyboard, shortcutLabels, shortcuts, shortcutSections, type ShortcutSpec } from '@/features/shell/keyboard'
 import { useShell } from '@/features/shell/ShellContext'
 import { sendShortcut, useCommandReturn } from '@/features/composer/sendKey'
+import { useModel } from '@/model/observable'
+import { holdKeyChoices, pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 
 export function ShortcutsSheet() {
   const shell = useShell()
@@ -16,6 +18,9 @@ export function ShortcutsSheet() {
   const specs: ShortcutSpec[] = Object.values(shortcuts)
   // Send follows Settings › General's "Send messages with".
   const send = sendShortcut(useCommandReturn(), apple)
+  // Push to talk's key, once Settings › General chose one.
+  const pushToTalkKey = useModel(pushToTalkChoices).key
+  const holdKey = holdKeyChoices(apple).find((choice) => choice.code === pushToTalkKey)
   return (
     <Dialog open={shell.shortcutsSheet} onOpenChange={shell.setShortcutsSheet}>
       <DialogContent showCloseButton={false} className="flex max-h-[min(640px,calc(100%-2rem))] flex-col gap-0 rounded-[20px] border-0 bg-floating p-0 shadow-float sm:max-w-[480px]">
@@ -46,6 +51,17 @@ export function ShortcutsSheet() {
                       </dd>
                     </div>
                   ))}
+                {section === 'Chat' && holdKey && (
+                  <div className="flex min-h-10 items-center justify-between gap-3 py-1.5 text-[13px]">
+                    <dt className="min-w-0">
+                      <span className="text-ink">Push to talk</span>
+                      <span className="ml-1.5 text-secondary-ink">Hold, let go to send</span>
+                    </dt>
+                    <dd className="flex shrink-0 items-center gap-1">
+                      <Kbd className="h-6 min-w-6 bg-floating px-1.5 text-[12px] text-ink shadow-float">{holdKey.shortLabel}</Kbd>
+                    </dd>
+                  </div>
+                )}
               </dl>
             </section>
           ))}

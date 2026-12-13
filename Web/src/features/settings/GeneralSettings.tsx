@@ -1,6 +1,6 @@
 /**
  * Port of UsualUI/Settings/SettingsView.swift's `GeneralSettings` and its General page: the view,
- * appearance, how chats show and send, the Bots you've hidden, a Bot's browser, and the web's own: installing
+ * appearance, how chats show and send, push to talk, the Bots you've hidden, a Bot's browser, and the web's own: installing
  * Usual Bot as an app. Kept per browser.
  *
  * Not on the web: Zoom (the browser's own zoom does it, ⌘+ and ⌘−), iPhone's chat text size (the
@@ -15,6 +15,7 @@ import { isAppleKeyboard } from '@/features/shell/keyboard'
 import { useIsPhone } from '@/features/shell/navigation'
 import { installPrompt } from '@/features/notifications/pwa'
 import { AboutSection } from '@/features/settings/About'
+import { PushToTalkSettings } from '@/features/settings/PushToTalkSettings'
 import { ViewChoice } from '@/features/settings/ViewChoice'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { SettingsActions, SettingsNote, SettingsPicker, SettingsSection, SettingsToggle } from '@/features/settings/parts'
@@ -32,6 +33,7 @@ export function GeneralSettings() {
       </SettingsSection>
       <AppearanceSection />
       <ChatSection showsSendKey={!isPhone} />
+      {!isPhone && <PushToTalkSettings />}
       {gateway && <HiddenBotsSettings />}
       <BrowserSettings />
       <InstallSection />

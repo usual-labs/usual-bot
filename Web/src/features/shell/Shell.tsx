@@ -23,6 +23,7 @@ import { useOptionHeld, useShortcut, useShortcutListener, useTypingFocus } from 
 import { BotEditorHost } from '@/features/profile/BotEditing'
 import { NewBotDialog } from '@/features/profile/NewBotDialog'
 import { NotificationHost } from '@/features/notifications/NotificationHost'
+import { PushToTalkHost } from '@/features/voice/PushToTalkPill'
 import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
 import { RoomEditorHost } from '@/features/rooms/RoomEditing'
 // The Bot profile's Vault page registers itself when this loads.
@@ -158,6 +159,8 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       <BotEditorHost />
       {/* In-tab alerts, and the chat a clicked notification opens. */}
       <NotificationHost />
+      {/* The key Settings › General chose for push to talk, and its pill. */}
+      <PushToTalkHost />
       <NewRoomDialog open={shellState.newRoomOpen} onOpenChange={shellState.setNewRoomOpen} onCreated={(id) => navigation.openContact(id)} />
       {/* Rename and delete dialogs from the sidebar's room menu and the room's panel. */}
       <RoomEditorHost />

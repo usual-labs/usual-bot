@@ -105,7 +105,10 @@ test('marks up a picture with a numbered note, sent with it as text', async ({ p
     context.fillRect(0, 0, 320, 200)
     return canvas.toDataURL('image/png').split(',')[1]
   })
-  await main.locator('input[type=file]').first().setInputFiles({ name: 'search.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await main
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ name: 'search.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
   await main.getByRole('button', { name: 'Mark Up search.png' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Mark Up' })
@@ -130,4 +133,33 @@ test('adds a picture of what you share on screen', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Add What’s on Screen…' }).click()
   await expect(main.getByRole('button', { name: /^Remove (Screen|Window|Browser tab)\.png$/ })).toBeVisible()
   await expect(main.getByRole('textbox', { name: 'Ask Tutor' })).toBeFocused()
+})
+
+test('holding the push-to-talk key sends what was heard to the chat on screen', async ({ page }) => {
+  // Settings › General › Push to Talk › Hold to talk: Right Control.
+  await page.addInitScript(() => window.localStorage.setItem('usualbot.pushToTalkKey', 'ControlRight'))
+  await page.goto('/g/demo-work/c/tutor')
+  const main = chat(page, 'Tutor')
+  await expect(main.getByRole('textbox', { name: 'Ask Tutor' })).toBeVisible()
+
+  await page.keyboard.down('ControlRight')
+  await expect(page.getByRole('status').filter({ hasText: /^Listening for Tutor$/ })).toHaveCount(1)
+  await expect(page.getByText(/^Let go of Right (⌃|Ctrl) to send · Esc cancels$/)).toBeVisible()
+  // Chromium's fake microphone, long enough to be heard.
+  await page.waitForTimeout(1_500)
+  await page.keyboard.up('ControlRight')
+  await expect(page.getByRole('status').filter({ hasText: /^Sent to Tutor$/ })).toHaveCount(1)
+  await expect(main.getByText('Can you check whether last night’s backup finished?').last()).toBeVisible()
+})
+
+test('Esc while holding the key sends nothing', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('usualbot.pushToTalkKey', 'ControlRight'))
+  await page.goto('/g/demo-work/c/tutor')
+  await expect(chat(page, 'Tutor').getByRole('textbox', { name: 'Ask Tutor' })).toBeVisible()
+  await page.keyboard.down('ControlRight')
+  await expect(page.getByRole('status').filter({ hasText: /^Listening for Tutor$/ })).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await page.keyboard.up('ControlRight')
+  await expect(page.getByRole('status').filter({ hasText: /^Listening for Tutor$/ })).toHaveCount(0)
+  await expect(page.getByText(/^Sending to Tutor$/)).toHaveCount(0)
 })
