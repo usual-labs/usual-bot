@@ -93,7 +93,7 @@ export function AllowedInChat({ commands, hide, open }: { commands: readonly str
         <TooltipTrigger asChild>
           <button type="button" onClick={open} className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 rounded-md py-0.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <ShieldCheck className="size-3.5 shrink-0 translate-y-0.5 text-secondary-ink" aria-hidden="true" />
-            <span className="line-clamp-2 min-w-0 text-[12.5px] break-all text-ink">Allowed in this chat: {listed} and commands like it</span>
+            <span className="line-clamp-2 min-w-0 text-[12.5px] [overflow-wrap:anywhere] text-ink">Allowed in this chat: {listed} and commands like it</span>
           </button>
         </TooltipTrigger>
         <TooltipContent>Shows what you’ve allowed. Hermes keeps this until the chat starts over.</TooltipContent>

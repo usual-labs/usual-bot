@@ -144,6 +144,8 @@ function showWork(model: GatewayModel, context: DemoContext) {
   gatewayAllowLists(model).demoRules = new Map([['forge', forgeRules]])
   const forge = model.thread('forge')
   forge.approvals = [...forge.approvals, forgeFolder]
+  // Its build, allowed for the rest of the chat above (`demoTranscriptAdditions`).
+  forge.allowedInChat = ['pnpm --filter web build']
   forge.announcedRequests.add(forgeFolder.id)
   forge.update()
   // You allowed Ops's disk checks for the rest of its chat, so the line over its box shows.

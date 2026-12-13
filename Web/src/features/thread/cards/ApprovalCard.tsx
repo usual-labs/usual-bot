@@ -131,7 +131,8 @@ export function ApprovalCard({
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {order.filter(isWider).map((choice) => button(choice))}
           <span className="min-w-4 flex-1" />
-          {order.filter((choice) => !isWider(choice)).map((choice) => button(choice))}
+          {/* Together, so a narrow card wraps the pair to the trailing end rather than leave the default alone. */}
+          <div className="ml-auto flex gap-2">{order.filter((choice) => !isWider(choice)).map((choice) => button(choice))}</div>
         </div>
       )}
       {/* What each wider allow covers, on every layout. Each button's description says the same. */}
@@ -180,7 +181,8 @@ export function ApprovalCard({
       {isPhone ? (
         // The two answers side by side, full width, and More under them.
         <div className="flex flex-col gap-2 pt-1">
-          <div className="flex gap-2">{answers.map((choice) => button(choice, true))}</div>
+          {/* A grid, so the two share the width: a full-width button doesn't shrink in a row. */}
+          <div className="grid grid-cols-2 gap-2">{answers.map((choice) => button(choice, true))}</div>
           {more}
         </div>
       ) : (

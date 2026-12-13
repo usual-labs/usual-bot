@@ -57,10 +57,10 @@ export class ThreadFailures {
     }
   }
 
-  /** The page in Hermes's own Webapp where a sign-in or key is fixed. Not in the demo, which has no gateway. */
+  /** The page in Hermes's own Webapp where a sign-in or key is fixed. The demo's opens its made-up address, as the Mac's demo does. */
   hermesPage(this: ChatThread, failure: TurnFailure): string | null {
     const address = this.context.gatewayAddress?.()
-    return address && !this.context.isDemo ? hermesPage(failure, address) : null
+    return address ? hermesPage(failure, address) : null
   }
 
   /** Sends your message again, for the reply the failed turn didn't give. A message Hermes stored is taken back first, the way Edit does, so it isn't in the chat twice. */
