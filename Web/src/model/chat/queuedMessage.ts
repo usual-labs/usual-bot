@@ -5,6 +5,15 @@
  */
 import { type Attachment, type AttachmentRef, refLine, submittedImage } from '@/model/chat/attachment'
 
+/** Where a message written while the chat couldn't reach the gateway stands (`threadOutbox.ts`). */
+export type OutboxState =
+  /** Waits for the chat to be back, behind any written before it. */
+  | 'waiting'
+  /** On its way to the gateway. */
+  | 'sending'
+  /** The gateway didn't take it: "Not sent", with Retry, Edit and Delete. */
+  | 'failed'
+
 /** A message waiting for the running reply to end, when it goes to the Bot as a turn of its own. */
 export interface QueuedMessage {
   /** The ID it was submitted under, which the gateway lists it by (`input_id`). */
@@ -21,6 +30,10 @@ export interface QueuedMessage {
   files?: AttachmentRef[]
   /** The files as you picked them, so Edit can put them back in the box. In memory only: they can be large, and the gateway already has them. */
   originals?: Attachment[]
+  /** Written while the chat couldn't reach the gateway: it shows at the end of the chat, not in the queue, until the gateway has it. */
+  outbox?: OutboxState
+  /** Why the gateway didn't take it, when `outbox` is `failed`. */
+  failure?: string
 }
 
 /**
@@ -40,7 +53,10 @@ export function canEditQueued(item: QueuedMessage): boolean {
   return !item.isFromWidget && (queuedFiles(item).length === 0 || (item.originals?.length ?? 0) > 0)
 }
 
-/** On its way to the gateway: there's nothing to take back yet. */
+/** Written offline and not on the gateway yet (`threadOutbox.ts`). */
+export const isOutbox = (item: QueuedMessage): boolean => item.outbox !== undefined
+
+/** On its way to the gateway: there's nothing to take back yet. A message in the outbox counts, so the gateway's lists don't drop it. */
 export function isSendingQueued(item: QueuedMessage): boolean {
   return !item.isHeld && item.admissionId === undefined
 }

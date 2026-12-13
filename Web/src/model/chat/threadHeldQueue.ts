@@ -17,12 +17,12 @@ export class ThreadHeldQueue {
   /** Your Stop holds what waits on the gateway (Hermes 1.0). Resume sends it, and so does your next message, which goes after it. */
   get queueHeldByStop(): boolean {
     const thread = this as unknown as ChatThread
-    return thread.gatewayHoldsQueue && thread.queue.some((item) => !item.isHeld)
+    return thread.gatewayHoldsQueue && thread.queue.some((item) => !item.isHeld && item.outbox === undefined)
   }
 
   /** Whether `item` is one the gateway holds for your Stop. */
   isHeldByStop(this: ChatThread, item: QueuedMessage): boolean {
-    return !item.isHeld && this.queueHeldByStop
+    return !item.isHeld && item.outbox === undefined && this.queueHeldByStop
   }
 
   /** Reads whether the gateway holds its queue, from a list of what waits. Only a gateway that can hold it says. */

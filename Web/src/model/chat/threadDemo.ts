@@ -132,7 +132,7 @@ export class ThreadDemo {
   /** The demo has no gateway to send the next queued message when a reply ends. */
   startNextDemoQueued(this: ChatThread) {
     if (!this.isDemo || this.state.isRunning) return
-    const item = this.queue.find((queued) => !queued.isHeld)
+    const item = this.queue.find((queued) => !queued.isHeld && queued.outbox === undefined)
     if (!item) return
     this.queue = this.queue.filter((queued) => queued !== item)
     if (item.isFromWidget) return this.playDemoWidgetTurn(item.text)

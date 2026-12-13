@@ -6,6 +6,7 @@ import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { GatewayHTTP } from '@/gateway/http'
 import type { Link } from '@/gateway/link'
 import type { AgentAlert } from '@/model/chat/cachedThread'
+import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import type { SidebarSummary } from '@/model/chat/sidebarSummary'
 import { Observable } from '@/model/observable'
 
@@ -36,6 +37,8 @@ export interface ThreadContext {
   isUnencrypted?(): boolean
   /** The gateway's HTTP API, for a background task's stored answer. Absent: the relay for `gatewayId`. */
   http?(): GatewayHTTP | null
+  /** What waits to send changed, for this browser to keep beside the drafts (`threadOutbox.ts`). */
+  outboxChanged?(outbox: QueuedMessage[]): void
 }
 
 export type ThreadPhase = 'loading' | 'ready' | 'failed'

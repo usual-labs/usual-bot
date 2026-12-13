@@ -1,11 +1,13 @@
 /**
  * Port of HermesKit/Stores/Drafts.swift.
  *
- * What you've typed and not sent, and the quotes you're replying to, for each chat and room. It
- * never goes to the gateway or our server, so other browsers don't have it: it's this browser's,
- * in localStorage, one entry per gateway, and deleted when the gateway signs out.
+ * What you've typed and not sent, and the quotes you're replying to, for each chat and room, and
+ * the messages each chat holds to send once it's back (`threadOutbox.ts`). It never goes to the
+ * gateway or our server, so other browsers don't have it: it's this browser's, in localStorage, one
+ * entry per gateway, and deleted when the gateway signs out.
  */
 import { local } from '@/lib/storage'
+import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import { Observable } from '@/model/observable'
 
 /**
@@ -62,6 +64,15 @@ export class DraftEntry extends Observable {
 interface Stored {
   texts: Record<string, string>
   quotes: Record<string, DraftQuote[]>
+  /** Absent in entries from before the outbox. */
+  outbox?: Record<string, QueuedMessage[]>
+}
+
+/** A message kept to send, as it was saved: anything else in the entry is left out. */
+function keptMessage(value: unknown): value is QueuedMessage {
+  if (typeof value !== 'object' || value === null) return false
+  const item = value as Partial<QueuedMessage>
+  return typeof item.id === 'string' && typeof item.text === 'string' && (item.outbox === 'waiting' || item.outbox === 'sending' || item.outbox === 'failed')
 }
 
 /** Typing writes at most twice a second, so a tab closed mid-word loses half a second at most. */
@@ -74,6 +85,7 @@ export function draftsKey(gatewayId: string) {
 export class Drafts {
   /** Made on first read, so a message box watches its entry before anything is typed in it. */
   private entries = new Map<string, DraftEntry>()
+  private outboxes = new Map<string, QueuedMessage[]>()
   private pendingSave: ReturnType<typeof setTimeout> | null = null
 
   /** `gatewayId` `null` keeps drafts only while the page is open, as the demo does. */
@@ -82,6 +94,25 @@ export class Drafts {
     const stored = local.getJSON<Partial<Stored> | null>(draftsKey(gatewayId), null)
     for (const [id, text] of Object.entries(stored?.texts ?? {})) if (typeof text === 'string') this.entry(id).replace(text, [])
     for (const [id, quotes] of Object.entries(stored?.quotes ?? {})) if (Array.isArray(quotes)) this.entry(id).replace(this.entry(id).text, quotes)
+    for (const [id, waiting] of Object.entries(stored?.outbox ?? {})) {
+      const kept = Array.isArray(waiting) ? waiting.filter(keptMessage).map((item) => ({ ...item, isHeld: false })) : []
+      if (kept.length > 0) this.outboxes.set(id, kept)
+    }
+  }
+
+  /** What a chat holds to send once it's back, in order. */
+  outbox(id: string): QueuedMessage[] {
+    return this.outboxes.get(id) ?? []
+  }
+
+  /** Written as soon as it changes, as a message waiting to send is worth more than a word typed. */
+  setOutbox(id: string, outbox: QueuedMessage[]) {
+    if (JSON.stringify(outbox) === JSON.stringify(this.outbox(id))) return
+    if (outbox.length === 0) this.outboxes.delete(id)
+    else this.outboxes.set(id, outbox)
+    if (this.pendingSave !== null) clearTimeout(this.pendingSave)
+    this.pendingSave = null
+    this.write()
   }
 
   /** The draft of a chat or room, by contact ID. */
@@ -124,7 +155,8 @@ export class Drafts {
       if (entry.text.trim() !== '') kept.texts[id] = entry.text
       if (entry.quotes.length) kept.quotes[id] = entry.quotes
     }
-    const empty = !Object.keys(kept.texts).length && !Object.keys(kept.quotes).length
+    if (this.outboxes.size > 0) kept.outbox = Object.fromEntries(this.outboxes)
+    const empty = !Object.keys(kept.texts).length && !Object.keys(kept.quotes).length && kept.outbox === undefined
     local.setJSON(draftsKey(this.gatewayId), empty ? undefined : kept)
   }
 
@@ -134,10 +166,17 @@ export class Drafts {
     this.pendingSave = null
     if (this.gatewayId) local.set(draftsKey(this.gatewayId), null)
     for (const entry of this.entries.values()) entry.replace('', [])
+    this.outboxes.clear()
   }
 
-  /** A Bot renamed on the gateway keeps its draft. */
+  /** A Bot renamed on the gateway keeps its draft, and what it held to send. */
   move(old: string, next: string) {
+    const waiting = this.outboxes.get(old)
+    if (waiting) {
+      this.outboxes.delete(old)
+      this.outboxes.set(next, [...this.outbox(next), ...waiting])
+      this.saveSoon()
+    }
     const from = this.entries.get(old)
     if (!from || from.isEmpty) return
     const to = this.entry(next)
@@ -146,8 +185,9 @@ export class Drafts {
     this.saveSoon()
   }
 
-  /** Drops the draft of a Bot or room that's gone. */
+  /** Drops the draft of a Bot or room that's gone, and what it held to send. */
   forget(id: string) {
+    if (this.outboxes.delete(id)) this.saveSoon()
     const entry = this.entries.get(id)
     if (!entry || entry.isEmpty) return
     entry.replace('', [])

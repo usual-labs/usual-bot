@@ -31,6 +31,7 @@ import { BotExchangeLine, ItemView } from '@/features/thread/ItemView'
 import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
 import { type MessageActions, MessageActionsContext } from '@/features/thread/messageActions'
 import { BotDirectoryContext, type BotDirectory } from '@/features/thread/ReportLines'
+import { OutboxBubbles } from '@/features/thread/OutboxBubbles'
 import { DateLabel, Transcript } from '@/features/thread/Transcript'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
 import { cardsIndex, isToolActivity, joins, type Row, shownItem, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
@@ -176,6 +177,8 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
     </>
   )
 
+  /** What you wrote offline, at the end of the chat (`OutboxBubbles`). */
+  const outbox = thread.outbox
   /** What follows the message you're rewriting shows faded: Send replaces it. */
   const editing = composer.editing
   const renderRow = (row: Row, dates: ReadonlyMap<number, string>): ReactNode => {
@@ -184,6 +187,8 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         return live
       case 'cards':
         return cards
+      case 'outbox':
+        return <OutboxBubbles thread={thread} messages={outbox} />
       case 'exchange': {
         const exchange = row.exchange
         const first = items[exchange.start]
@@ -214,7 +219,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
     }
   }
 
-  const arrival = [items.length, running ? 1 : 0, waitingKey, thread.state.live.todos.length > 0 ? 1 : 0, thread.state.live.helpers.length > 0 ? 1 : 0].join('|')
+  const arrival = [items.length, running ? 1 : 0, waitingKey, thread.state.live.todos.length > 0 ? 1 : 0, thread.state.live.helpers.length > 0 ? 1 : 0, outbox.length].join('|')
   const sent = useMemo(() => items.filter((item) => item.content.kind === 'user').length, [items])
 
   const header = (
@@ -238,7 +243,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                 <Transcript
                   items={items}
                   load={load}
-                  rows={(start) => transcriptRows(items, cardsAt, start, exchanges, showsTools)}
+                  rows={(start) => [...transcriptRows(items, cardsAt, start, exchanges, showsTools), ...(outbox.length > 0 ? [{ kind: 'outbox', id: -3 } as const] : [])]}
                   renderRow={renderRow}
                   datedItems={datedItems}
                   newLine={newLine}

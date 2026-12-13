@@ -81,7 +81,7 @@ function editLabel(thread: ChatThread, item: TranscriptItem): string {
 /** What the empty box says: what a message would do now. Short, as a Bot's name can be long and a phone's box narrow. */
 export function composerPlaceholder(thread: ChatThread, agentName: string): string {
   // The word the gateway's capsule, the chat's header and the profile use meanwhile.
-  if (!thread.isAttached) return 'Connecting…'
+  if (!thread.isAttached) return thread.canHold ? 'Connecting… Messages wait to send' : 'Connecting…'
   if (thread.approvals.length > 0) return 'Answer the card above'
   if (thread.questionTheBoxAnswers) return `Answer ${agentName}`
   if (thread.state.isRunning) return `Tell ${agentName} more`
@@ -146,7 +146,8 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   const placeholder = composerPlaceholder(thread, agentName)
   // With a goal at work, the box's Stop ends only the reply: the goal bar's Stop Goal ends the goal.
   const stopLabel = thread.goalPhase === 'working' ? 'Stop this reply. The goal carries on.' : `Stop ${agentName}`
-  const cantSend = thread.canSend ? null : `${agentName}’s chat is reconnecting. What you wrote stays here; send it once it’s back.`
+  // Offline or reconnecting, a message waits in the chat and goes once it's back (`threadOutbox.ts`).
+  const cantSend = thread.canSend || thread.canHold ? null : `${agentName}’s chat is reconnecting. What you wrote stays here; send it once it’s back.`
   const warning = thread.planLimitWarning
   const editing = composer.editing !== null
 
@@ -167,13 +168,20 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
     if (accessory.shows && !accessory.shows(accessoryProps)) continue
     bars.push({ key: accessory.id, kind: accessory.kind?.(accessoryProps) ?? accessory.id, node: <accessory.render {...accessoryProps} /> })
   }
-  if (thread.queue.length > 0) bars.push({ key: 'queue', kind: 'queue', node: <QueuedMessages thread={thread} /> })
+  // What you wrote offline shows in the chat instead (`OutboxBubbles`).
+  if (thread.queuedOnGateway.length > 0) bars.push({ key: 'queue', kind: 'queue', node: <QueuedMessages thread={thread} /> })
   if (thread.stopFailure !== null) bars.push({ key: 'stopFailed', kind: 'stopFailed', node: <StopFailedBar thread={thread} /> })
 
   return (
     <>
       <ChatDropZone enabled onDrop={(files) => composer.addAttachments(files)} />
       <ComposerBars bars={bars} phone={shell.isPhone} chatId={contact.id} />
+      {(thread.canHold || thread.outbox.length > 0) && composer.attachments.length > 0 && (
+        // Files go up to the gateway before their message, so they can't wait with it, nor go ahead of what does.
+        <p className="px-3.5 text-[12px] text-secondary-ink">
+          {thread.canHold ? 'Files can’t wait to send. They stay here until you’re connected.' : 'Files go once the messages waiting in the chat have sent.'}
+        </p>
+      )}
       <MessageBox
         conversation={contact.id}
         gatewayId={gateway.id}
@@ -181,7 +189,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
         onText={(text) => (editing ? composer.setEditText(text) : draft.setText(text))}
         placeholder={placeholder}
         isRunning={running}
-        canSend={thread.canSend}
+        canSend={thread.canSend || thread.canHold}
         cantSend={cantSend}
         stopLabel={stopLabel}
         accent={botAccent(contact.id, contact.tint)}

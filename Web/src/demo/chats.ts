@@ -108,6 +108,16 @@ function showWork(model: GatewayModel, context: DemoContext) {
       answer: { kind: 'answered', text: 'About **40,000 pages**, re-indexed nightly. Turbopuffer stores them for ~$6 a month.' }
     }
   ]
+  // The outbox: Atlas has a message the gateway turned down, with Retry, Edit and Delete.
+  thread('atlas').queue = [
+    {
+      id: 'demo-not-sent',
+      text: 'Can you add the search numbers to Monday’s update?',
+      isHeld: false,
+      outbox: 'failed',
+      failure: 'Too many messages are waiting. Let the Bot catch up first.'
+    }
+  ]
 
   const forge = thread('forge')
   showChat(forge, dated(forgeChat, ago(6), ago(2)), undefined, { name: 'forge', end: ago(2 * 1440) })
@@ -327,7 +337,13 @@ function showHome(model: GatewayModel, context: DemoContext) {
     }
   ]
   hermes.update()
-  showChat(model.thread('pantry'), chats.pantry)
+  // Pantry's chat is reconnecting with a message waiting to send: it comes back a few seconds after
+  // you open it or write to it, and what waits goes, in order. (The Mac's demo has this in Tutor's
+  // chat, which the web's end-to-end tests send in.)
+  const pantry = model.thread('pantry')
+  showChat(pantry, chats.pantry)
+  pantry.queue = [{ id: 'demo-waiting', text: 'Can you make a shopping list for those three dinners?', isHeld: false, outbox: 'waiting' }]
+  pantry.showDemoReconnecting()
 }
 
 registerDemo((model, context) => (context.scene === 'home' ? showHome(model, context) : showWork(model, context)))

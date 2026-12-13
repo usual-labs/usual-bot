@@ -139,6 +139,8 @@ export class ThreadOpening {
     this.checkProcesses()
     this.checkBranchesOnAttach()
     this.update()
+    // Once the attach is done and the chat ready: what was written meanwhile goes.
+    queueMicrotask(() => this.flushOutbox())
     return true
   }
 
@@ -213,6 +215,8 @@ export class ThreadOpening {
     this.checkProcesses()
     this.checkBranchesOnAttach()
     this.update()
+    // Once the attach is done and the chat ready: what was written meanwhile goes.
+    queueMicrotask(() => this.flushOutbox())
   }
 
   /** Shows the gateway's copy of the transcript in place of the one on screen. */

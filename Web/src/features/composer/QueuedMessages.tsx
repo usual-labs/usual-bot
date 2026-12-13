@@ -47,10 +47,12 @@ export function queuedLabel(message: QueuedMessage, heldByStop = false): string 
 }
 
 export function QueuedMessages({ thread }: { thread: ChatThread }) {
-  const held = thread.queue.filter((item) => item.isHeld)
+  // What you wrote offline shows in the chat instead (`OutboxBubbles`).
+  const queued = thread.queuedOnGateway
+  const held = queued.filter((item) => item.isHeld)
   // Hermes 1.0 holds its own queue on Stop; your next message lets it go, behind them.
-  const heldByStop = thread.queue.filter((item) => thread.isHeldByStop(item))
-  const waiting = thread.queue.filter((item) => !item.isHeld && !thread.isHeldByStop(item))
+  const heldByStop = queued.filter((item) => thread.isHeldByStop(item))
+  const waiting = queued.filter((item) => !item.isHeld && !thread.isHeldByStop(item))
   const resume = (
     <button
       type="button"

@@ -72,3 +72,19 @@ describe('drafts', () => {
     expect(window.localStorage.length).toBe(0)
   })
 })
+
+describe('messages kept to send', () => {
+  it('keeps what a chat holds to send beside the drafts, and forgets it on sign-out', () => {
+    const drafts = new Drafts('gw')
+    drafts.setOutbox('scout', [{ id: 'a', text: 'Hello', isHeld: false, outbox: 'waiting' }])
+    // Written at once, not half a second later.
+    expect(JSON.parse(window.localStorage.getItem(`usualbot.${draftsKey('gw')}`) ?? '{}').outbox).toEqual({ scout: [{ id: 'a', text: 'Hello', isHeld: false, outbox: 'waiting' }] })
+    expect(new Drafts('gw').outbox('scout').map((item) => item.text)).toEqual(['Hello'])
+    // A Bot renamed keeps it.
+    drafts.move('scout', 'finder')
+    drafts.save()
+    expect(new Drafts('gw').outbox('finder').map((item) => item.text)).toEqual(['Hello'])
+    drafts.clear()
+    expect(new Drafts('gw').outbox('finder')).toEqual([])
+  })
+})

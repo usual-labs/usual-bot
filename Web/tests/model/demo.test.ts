@@ -21,7 +21,7 @@ describe('the demo', () => {
     expect(work.isDemo).toBe(true)
     expect(work.link).toBeNull()
     expect(app.gateways.map((gateway) => gateway.name)).toEqual(['Work', 'Home'])
-    expect(work.contacts.map((contact) => contact.id)).toEqual(['forge', 'atlas', 'scribe', 'ops', 'tutor', 'ledger', 'room:launch'])
+    expect(work.contacts.map((contact) => contact.id)).toEqual(['forge', 'atlas', 'scribe', 'ops', 'tutor', 'scout', 'ledger', 'room:launch'])
     expect(work.hiddenBots.map((contact) => contact.name)).toEqual(['Courier'])
     const blocks = work.blocks
     expect(blocks.map((block) => block.id)).toEqual([pinnedBlockId, 'demo-product', 'demo-back-office', unassignedBlockId])
@@ -29,7 +29,7 @@ describe('the demo', () => {
       ['atlas', 'scribe'],
       ['forge'],
       ['ops', 'ledger'],
-      ['room:launch', 'tutor']
+      ['room:launch', 'tutor', 'scout']
     ])
     expect(work.room('room:launch')?.members.map((member) => member.profile)).toEqual(['forge', 'atlas', 'scribe'])
   })
@@ -57,7 +57,7 @@ describe('the demo', () => {
     // Garden's routine runs in a session of its own.
     expect(row('garden').activity).toBe('working')
     app.switchTo('demo-work')
-    expect(app.active?.contacts).toHaveLength(7)
+    expect(app.active?.contacts).toHaveLength(8)
   })
 
   it('never ends: signing out of both brings them back', async () => {

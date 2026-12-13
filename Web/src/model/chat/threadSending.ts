@@ -59,16 +59,16 @@ function roleOf(item: TranscriptItem): 'user' | 'assistant' | null {
 }
 
 export class ThreadSending {
-  /** Attachments go out only between turns, one message at a time. */
+  /** Attachments go out only between turns, one message at a time, and after what waits in the outbox. */
   get canSendAttachments(): boolean {
     const thread = this as unknown as ChatThread
-    return thread.canSend && !thread.state.isRunning && !thread.isUploading
+    return thread.canSend && !thread.state.isRunning && !thread.isUploading && thread.outbox.length === 0
   }
 
   /** The message box can take files now: between turns, or into the queue behind a reply. */
   get takesAttachments(): boolean {
     const thread = this as unknown as ChatThread
-    return thread.canSendAttachments || (thread.canQueue && !thread.isUploading)
+    return thread.canSendAttachments || (thread.canQueue && !thread.isUploading && thread.outbox.length === 0)
   }
 
   /**
@@ -82,6 +82,7 @@ export class ThreadSending {
       const notice = leftOutNotice(text)
       if (notice !== null) return this.notice(notice)
     }
+    if (this.holdForLater(text)) return
     // Your Stop holds the queue: this lets it go, and goes after it. Commands run as usual.
     if (this.canSend && this.queueHeldByStop && !this.state.isRunning && text !== '' && !text.startsWith('/') && !this.questionTheBoxAnswers) {
       return this.sendBehindHeld(text)
@@ -128,7 +129,7 @@ export class ThreadSending {
   async sendWithAttachments(this: ChatThread, raw: string, attachments: Attachment[]): Promise<boolean> {
     const text = raw.trim()
     if (attachments.length === 0) {
-      if (!this.canSend || text === '') return false
+      if (!(this.canSend || this.canHold) || text === '') return false
       this.send(text)
       return true
     }
@@ -235,8 +236,8 @@ export class ThreadSending {
       // The demo's running reply has no gateway to interrupt it.
       this.cancelDemoTimers()
       this.queue = this.queue.filter((item) => !item.isFromWidget)
-      if (this.ownerHoldsQueue) this.gatewayHoldsQueue = this.queue.length > 0
-      else this.queue = this.queue.map((item) => ({ ...item, isHeld: true }))
+      if (this.ownerHoldsQueue) this.gatewayHoldsQueue = this.queuedOnGateway.length > 0
+      else this.queue = this.queue.map((item) => (item.outbox === undefined ? { ...item, isHeld: true } : item))
       this.apply(this.demoEvent('message.complete', { status: 'interrupted' }))
       return
     }

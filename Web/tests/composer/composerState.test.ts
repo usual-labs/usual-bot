@@ -53,6 +53,8 @@ describe('ComposerState', () => {
   it('asks before an edit that reaches back, and replaces the message once you say yes', async () => {
     const model = demo()
     const thread = model.thread('atlas')
+    // Atlas's demo message that wasn't sent would hold the new one behind it (`threadOutbox.ts`).
+    thread.queue = []
     const composer = composerState(model.id, 'atlas')
     const earlier = userItems(thread.state.items)[0]
     const cost = thread.rewindCost(earlier)!

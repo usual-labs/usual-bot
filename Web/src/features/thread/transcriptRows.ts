@@ -19,6 +19,8 @@ export type Row =
   | { kind: 'exchange'; exchange: BotExchange; id: number }
   | { kind: 'live'; id: -1 }
   | { kind: 'cards'; id: -2 }
+  /** What you wrote while the chat couldn't reach the gateway (`OutboxBubbles`): last, as it goes last. */
+  | { kind: 'outbox'; id: -3 }
 
 /** The items a row covers, `[start, end)`; `null` for live and cards. */
 function rangeOf(row: Row): [number, number] | null {

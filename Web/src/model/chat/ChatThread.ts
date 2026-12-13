@@ -40,6 +40,7 @@ import { ThreadEvents } from '@/model/chat/threadEvents'
 import { ThreadGoal } from '@/model/chat/threadGoal'
 import { ThreadHeldQueue } from '@/model/chat/threadHeldQueue'
 import { ThreadOpening } from '@/model/chat/threadOpening'
+import { ThreadOutbox } from '@/model/chat/threadOutbox'
 import { ThreadPrompts } from '@/model/chat/threadPrompts'
 import { ThreadQueue } from '@/model/chat/threadQueue'
 import { ThreadSending } from '@/model/chat/threadSending'
@@ -59,6 +60,7 @@ export interface ChatThread
     ThreadSending,
     ThreadQueue,
     ThreadHeldQueue,
+    ThreadOutbox,
     ThreadEdit,
     ThreadGoal,
     ThreadSideWork,
@@ -146,6 +148,8 @@ export class ChatThread extends Observable {
   gatewayHoldsQueue = false
   /** Why Stop didn't reach Hermes, while the reply it was for runs on (`StopFailedBar`). */
   stopFailure: string | null = null
+  /** A reply was stopped while messages waited in the outbox: they don't go until you send something (`threadOutbox.ts`). */
+  outboxPaused = false
   /** The goal the Bot is working toward by itself, as the gateway last reported it. `null` with none. */
   goal: Goal | null = null
   /** Stop, Continue or Clear is on its way to the gateway. */
@@ -172,6 +176,9 @@ export class ChatThread extends Observable {
   // What the mixins keep. Not for views.
   /** @internal */ processTimer: ReturnType<typeof setTimeout> | null = null
   /** @internal */ processGeneration = 0
+  /** @internal The outbox is on its way out, one message after another. */ isSendingOutbox = false
+  /** @internal The demo: this chat is reconnecting, and comes back a few seconds after you look at it or write to it. */ demoComesBack = false
+  /** @internal The outbox as `context.outboxChanged` last heard it. */ toldOutbox = '[]'
   /** @internal */ branchTimer: ReturnType<typeof setTimeout> | null = null
   /** @internal */ branchGeneration = 0
   /** @internal The gateway refused `session.worktrees` since this chat last attached. */ branchesUnsupported = false
@@ -302,6 +309,7 @@ export class ChatThread extends Observable {
     if (!visible) return
     if (!was) this.newLines.cameOnScreen(this.unreadCount, this.lastViewed)
     this.markViewed()
+    this.comeBackInDemo()
   }
 
   /** Attached and loaded, so messages can be sent. */
@@ -376,6 +384,13 @@ export class ChatThread extends Observable {
 
   /** After any change: works out what the sidebar shows again, tells it when that changed, and tells the views. */
   update() {
+    // What waits to send is kept with the drafts, so a reload doesn't lose it.
+    const outbox = this.outbox
+    const waiting = outbox.length === 0 ? '[]' : JSON.stringify(outbox.map(cachedQueued))
+    if (waiting !== this.toldOutbox) {
+      this.toldOutbox = waiting
+      this.context.outboxChanged?.(outbox.map(cachedQueued))
+    }
     const summary = summarizeState(this.state, this.turnIsForABot)
     if (!sameSummary(summary, this.sidebar)) this.sidebar = summary
     const told = `${this.activity}|${this.unreadCount}|${this.markedUnreadAt}|${JSON.stringify(this.sidebar)}`
@@ -495,6 +510,7 @@ applyMixins(ChatThread, [
   ThreadSending,
   ThreadQueue,
   ThreadHeldQueue,
+  ThreadOutbox,
   ThreadEdit,
   ThreadGoal,
   ThreadSideWork,

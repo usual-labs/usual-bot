@@ -111,6 +111,7 @@ export class ThreadEvents {
       this.goalReplyEnded(payload)
       // The turn may have left a process running, or one it watched may have ended.
       this.checkProcesses()
+      this.outboxAfterReply(payload)
     }
     if (this.isVisible) {
       this.lastViewed = Date.now()
