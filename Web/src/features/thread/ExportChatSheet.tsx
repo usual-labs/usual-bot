@@ -72,7 +72,7 @@ function ExportChatSheet({ gateway, contact, thread, close }: { gateway: Gateway
   }
 
   return (
-    <SheetForm title="Export Chat" cancel={close} action={{ title: 'Export', enabled: unavailable === null, perform: start }} busy={exporting ? 'Exporting…' : null}>
+    <SheetForm title="Export Chat" description={`Saves your chat with ${contact.name} as a file.`} cancel={close} action={{ title: 'Export', enabled: unavailable === null, perform: start }} busy={exporting ? 'Exporting…' : null}>
       <SheetSection title={<span id={formatId}>Format</span>} footer={formatNotes[format]}>
         <RadioGroup
           aria-labelledby={formatId}
