@@ -42,7 +42,7 @@ export class ThreadFailures {
       case 'updateKey':
         if (thread.hermesPage(failure) !== null) return null
         return thread.failedMessage === null ? noMessage : thread.tryAgainUnavailable
-      // The web has no Model page: the card offers Try Again instead.
+      // Where Hermes has no Model page, the card offers Try Again instead; where it has one, the card doesn't ask.
       case 'setUpModel':
       case 'tryAgain':
         return thread.failedMessage === null ? noMessage : thread.tryAgainUnavailable

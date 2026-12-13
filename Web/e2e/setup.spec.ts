@@ -1,6 +1,7 @@
 /**
  * Hermes setup in demo mode: Settings › Gateway's Models and keys, Messaging apps, Ask Hermes
- * and Bring Over, on the Home gateway, whose main Bot does what the app has no screen for.
+ * and Bring Over, on the Home gateway, whose main Bot does what the app has no screen for. A reply
+ * that failed for a provider's sign-in opens Models and keys too.
  */
 import { expect, type Page, test } from '@playwright/test'
 
@@ -78,6 +79,15 @@ test.describe('wide page', () => {
     await expect(arrival.getByText('Routines are on')).toBeVisible()
     await arrival.getByRole('button', { name: 'Open Scout' }).click()
     await expect(page).toHaveURL(/\/c\/scout$/)
+  })
+  test('opens Models and keys from a reply that failed for a provider’s sign-in', async ({ page }) => {
+    await page.goto('/g/demo-home/c/pantry')
+    await page.getByRole('button', { name: 'Sign In Again' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Model' })
+    await expect(sheet.getByText('Nous Portal · Hermes-4-405B')).toBeVisible()
+    await expect(sheet.getByText('You’re offline', { exact: false })).toHaveCount(0)
+    await sheet.getByRole('button', { name: 'Done' }).click()
+    await expect(sheet).toHaveCount(0)
   })
 })
 

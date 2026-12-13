@@ -4,16 +4,20 @@
  * error code to copy. It stands where the turn's notice is, until something follows it; ✕ leaves the
  * notice. A reply you stopped keeps its "Stopped" line, with Carry On.
  *
- * The web has no Model page, so Set Up Model stands as Try Again, and Sign In Again and Update Key
- * open Hermes's own settings on the gateway in a new tab.
+ * Set Up Model and Sign In Again open the Model page over the chat where Hermes has its routes, as
+ * Update Key does for the main Bot; otherwise Sign In Again and Update Key open Hermes's own settings
+ * on the gateway in a new tab, and Set Up Model stands as Try Again.
  */
 import { Clock, CreditCard, Cpu, TextQuote, TriangleAlert, UserX, X, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ModelList, useModelPicking } from '@/features/composer/ModelPicker'
+import { ModelSetupSheet } from '@/features/setup/ModelSettings'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Contact } from '@/model/contact'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { modelSetup, type ModelSetup } from '@/model/setup/modelSetup'
 import { useModel } from '@/model/observable'
 import { type FailureAction, failureAction, failureErrorCode, failureHint, failureTitle, limitTime, type TurnFailure } from '@/model/chat/turnFailure'
 import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
@@ -31,8 +35,10 @@ const symbols: Record<TurnFailure['reason']['kind'], LucideIcon> = {
   other: TriangleAlert
 }
 
-export function TurnFailureCard({ thread, failure, contact }: { thread: ChatThread; failure: TurnFailure; contact: Contact }) {
+export function TurnFailureCard({ gateway, thread, failure, contact }: { gateway: GatewayModel; thread: ChatThread; failure: TurnFailure; contact: Contact }) {
   useModel(thread)
+  const setup = modelSetup(gateway)
+  useModel(setup)
   const agentName = contact.name
   const carryOn = (prominent: boolean) => (
     <CardButton prominent={prominent} disabled={!thread.canSend || thread.state.isRunning} onClick={() => thread.carryOn()} aria-description={`Asks ${agentName} to go on from where the reply stopped`}>
@@ -50,7 +56,9 @@ export function TurnFailureCard({ thread, failure, contact }: { thread: ChatThre
   const title = failureTitle(failure) ?? `${agentName} couldn’t reply.`
   const detail = failure.detail !== null && failure.detail !== title ? failure.detail : null
   const page = thread.hermesPage(failure)
-  const hint = failureHint(failure, page !== null)
+  const action = failureAction(failure)
+  const models = action ? modelPage(setup, action, contact) : null
+  const hint = failureHint(failure, page !== null || models !== null)
   const code = failureErrorCode(failure)
   const Icon = symbols[failure.reason.kind]
   return (
@@ -71,13 +79,40 @@ export function TurnFailureCard({ thread, failure, contact }: { thread: ChatThre
       </div>
       {detail && <p className="line-clamp-[8] text-[12.5px] text-secondary-ink select-text">{detail}</p>}
       {hint && <p className="text-[13px] text-ink">{hint}</p>}
-      <ActionRow thread={thread} failure={failure} contact={contact} page={page} carryOn={carryOn} />
+      <ActionRow thread={thread} action={action} contact={contact} page={page} models={models} online={gateway.linkState.kind === 'online'} carryOn={carryOn} />
       {code && <ErrorCodeLine code={code} />}
     </CardSurface>
   )
 }
 
-function ActionRow({ thread, failure, contact, page, carryOn }: { thread: ChatThread; failure: TurnFailure; contact: Contact; page: string | null; carryOn: (prominent: boolean) => React.ReactNode }) {
+/**
+ * The Model page, where Hermes has its routes. It signs in and keeps keys for the main Bot: a sign-in
+ * is shared with Bots made here, but another Bot's key is its own copy.
+ */
+function modelPage(setup: ModelSetup, action: FailureAction, contact: Contact): ModelSetup | null {
+  if (setup.phase.kind === 'unsupported') return null
+  switch (action.kind) {
+    case 'signInAgain':
+    case 'setUpModel':
+      return setup
+    case 'updateKey':
+      return contact.id === 'default' ? setup : null
+    default:
+      return null
+  }
+}
+
+interface ActionProps {
+  thread: ChatThread
+  contact: Contact
+  page: string | null
+  models: ModelSetup | null
+  online: boolean
+  carryOn: (prominent: boolean) => React.ReactNode
+}
+
+function ActionRow({ action, ...props }: ActionProps & { action: FailureAction | null }) {
+  const { thread } = props
   if (thread.retryAt !== null) {
     return (
       <div className="flex items-center gap-2">
@@ -91,10 +126,10 @@ function ActionRow({ thread, failure, contact, page, carryOn }: { thread: ChatTh
       </div>
     )
   }
-  const action = failureAction(failure)
   if (!action) return null
-  const unavailable = thread.failureActionUnavailable
-  const button = <ActionButton thread={thread} action={action} contact={contact} page={page} carryOn={carryOn} disabled={unavailable !== null} />
+  // The Model page opens whatever the chat's state.
+  const unavailable = props.models === null ? thread.failureActionUnavailable : null
+  const button = <ActionButton {...props} action={action} disabled={unavailable !== null} />
   if (unavailable === null) return <div className="flex">{button}</div>
   return (
     <div className="flex">
@@ -108,12 +143,23 @@ function ActionRow({ thread, failure, contact, page, carryOn }: { thread: ChatTh
   )
 }
 
-function ActionButton({ thread, action, contact, page, carryOn, disabled }: { thread: ChatThread; action: FailureAction; contact: Contact; page: string | null; carryOn: (prominent: boolean) => React.ReactNode; disabled: boolean }) {
+function ActionButton({ thread, action, contact, page, models, online, carryOn, disabled }: ActionProps & { action: FailureAction; disabled: boolean }) {
+  const [settingUp, setSettingUp] = useState(false)
   const tryAgain = (
     <CardButton prominent disabled={disabled} onClick={() => void thread.tryAgainAfterFailure()}>
       Try Again
     </CardButton>
   )
+  if (models !== null && (action.kind === 'signInAgain' || action.kind === 'updateKey' || action.kind === 'setUpModel')) {
+    return (
+      <>
+        <CardButton prominent onClick={() => setSettingUp(true)} aria-description="Opens what powers Hermes">
+          {action.kind === 'signInAgain' ? 'Sign In Again' : action.kind === 'updateKey' ? 'Update Key' : 'Set Up Model'}
+        </CardButton>
+        {settingUp && <ModelSetupSheet setup={models} online={online} close={() => setSettingUp(false)} />}
+      </>
+    )
+  }
   switch (action.kind) {
     case 'signInAgain':
     case 'updateKey':
