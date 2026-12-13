@@ -21,6 +21,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { useGateway } from '@/model/react'
 import { AppsPage } from '@/features/apps/AppsPage'
+import { BackUpSection } from '@/features/profile/BackUpSection'
 import { applyBotPicture, askBotEdit, BotEditorHost, botMenuEntries, hide, usePictureDrop } from '@/features/profile/BotEditing'
 import { type ProfilePageProps, profilePageExtensions, profileSectionExtensions } from '@/features/profile/extensions'
 import { MachinePage } from '@/features/profile/MachinePage'
@@ -217,6 +218,7 @@ function Overview({
       ))}
       <ProfileRows {...lists} extensions={profilePageExtensions()} props={pageProps} open={open} />
       <NextRoutines list={lists.routines} open={() => open('routines')} />
+      <BackUpSection gateway={gateway} contact={contact} />
       {phone && (
         <ProfileSection
           footer={gateway.botEditingUnavailable ?? 'A hidden Bot keeps working and comes back from Settings › General.'}

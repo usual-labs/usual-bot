@@ -18,6 +18,7 @@ import { createBot, longestBotName, type NewBot } from '@/model/bots/editing'
 import { useActiveGateway } from '@/model/react'
 import { botName, botNameProblem } from '@/model/roster/botName'
 import { usePictureDrop } from '@/features/profile/BotEditing'
+import { RestoreBotForm, RestoreEntry } from '@/features/profile/RestoreBot'
 
 /** What to say before the new Bot opens, if anything. */
 export function newBotNote(bot: NewBot, name: string): string | null {
@@ -27,8 +28,19 @@ export function newBotNote(bot: NewBot, name: string): string | null {
   return notes.length ? notes.join('\n\n') : null
 }
 
-/** `onDone` gets the new Bot's contact ID to open it, or nothing when cancelled. */
-export function NewBotForm({ onDone, showsTitle = true }: { onDone: (contactId?: string) => void; showsTitle?: boolean }) {
+/**
+ * `onDone` gets the new Bot's contact ID to open it, or nothing when cancelled. `onRestoring` is
+ * told when a backup picked to restore shows Restore in place of New Bot.
+ */
+export function NewBotForm({
+  onDone,
+  showsTitle = true,
+  onRestoring
+}: {
+  onDone: (contactId?: string) => void
+  showsTitle?: boolean
+  onRestoring?: (restoring: boolean) => void
+}) {
   const gateway = useActiveGateway()
   const [name, setName] = useState('')
   const [about, setAbout] = useState('')
@@ -38,6 +50,7 @@ export function NewBotForm({ onDone, showsTitle = true }: { onDone: (contactId?:
   const [problem, setProblem] = useState<string | null>(null)
   /** Made, with something to say before it opens. */
   const [made, setMade] = useState<{ bot: NewBot; note: string } | null>(null)
+  const [backup, setBackup] = useState<File | null>(null)
   const ids = { title: useId(), name: useId(), about: useId(), nameNote: useId() }
   const typed = botName(name)
   const unavailable = gateway ? gateway.botEditingUnavailable : 'You’re not connected to a gateway.'
@@ -50,6 +63,11 @@ export function NewBotForm({ onDone, showsTitle = true }: { onDone: (contactId?:
     setPicture(square)
   }
   const drop = usePictureDrop(!creating && !made, (file) => void use(file))
+  const restoring = (file: File | null) => {
+    setBackup(file)
+    onRestoring?.(file !== null)
+  }
+  if (backup && gateway) return <RestoreBotForm gateway={gateway} backup={backup} showsTitle={showsTitle} back={() => restoring(null)} onDone={onDone} />
   const choose = () => {
     const input = document.createElement('input')
     input.type = 'file'
@@ -132,6 +150,7 @@ export function NewBotForm({ onDone, showsTitle = true }: { onDone: (contactId?:
           <p>It starts with Hermes’s own model, skills and tools. Change them in the Hermes app.</p>
         </div>
       </fieldset>
+      {gateway && !made && <RestoreEntry gateway={gateway} pick={restoring} problem={setProblem} />}
       {made && <p className="text-[13.5px] whitespace-pre-wrap text-ink">{made.note}</p>}
       {problem && (
         <p className="text-[13px] text-danger" role="alert">
@@ -160,15 +179,24 @@ export function NewBotForm({ onDone, showsTitle = true }: { onDone: (contactId?:
 
 /** New Bot as a whole dialog: drop it into the shell's `NewBotDialog`. */
 export function NewBotSheet({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated?: (contactId: string) => void }) {
+  const [restoring, setRestoring] = useState(false)
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setRestoring(false)
+        onOpenChange(next)
+      }}
+    >
       <DialogContent className="rounded-card bg-floating shadow-float sm:max-w-[420px]" onInteractOutside={(event) => event.preventDefault()}>
-        <DialogTitle className="text-[17px]">New Bot</DialogTitle>
+        <DialogTitle className="text-[17px]">{restoring ? 'Restore Bot' : 'New Bot'}</DialogTitle>
         <DialogDescription className="sr-only">A name and a look, and what it’s for if you like.</DialogDescription>
         {open && (
           <NewBotForm
             showsTitle={false}
+            onRestoring={setRestoring}
             onDone={(contactId) => {
+              setRestoring(false)
               onOpenChange(false)
               if (contactId) onCreated?.(contactId)
             }}
