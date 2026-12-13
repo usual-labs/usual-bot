@@ -21,7 +21,7 @@ import { carriesSecret, isDesktop } from './desktop.js'
 import { GatewayError, GatewaySession } from './gateway.js'
 import { PreviewRefused, sharedLinkPreview } from './linkPreview.js'
 import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
-import type { SavedGateway, StateStore } from './state.js'
+import { CodecError, type SavedGateway, StateLocked, type StateStore } from './state.js'
 import { update } from './updates.js'
 
 /** Headers that never pass between the page and a gateway in either direction. */
@@ -79,6 +79,10 @@ export function createApp(store: StateStore) {
 
   app.onError((error, c) => {
     if (error instanceof GatewayError) return c.json({ error: error.code, message: error.message }, error.status as ContentfulStatusCode)
+    // Usual Bot Desktop's Keychain (server/state.ts): the page shows what to do (SavedSignInLocked).
+    if (error instanceof StateLocked) return c.json({ error: 'locked', message: error.message }, 423)
+    if (error instanceof CodecError)
+      return c.json({ error: 'keychain', message: error.reason === 'denied' ? 'macOS didn’t let Usual Bot use its key in your Keychain, so this can’t be saved. Quit Usual Bot and open it again to be asked again.' : error.message }, 503)
     console.error('[usual-bot-web]', error instanceof Error ? error.message : error)
     return c.json({ error: 'internal', message: isDesktop ? 'Something went wrong in Usual Bot. Try again; if it keeps happening, quit it and open it again.' : 'Something went wrong on the server. Try again; if it keeps happening, check its log.' }, 500)
   })
@@ -119,15 +123,23 @@ export function createApp(store: StateStore) {
   })
 
   app.get('/api/app', async (c) => {
-    const state = await store.read()
+    const locked = await store.locked()
     const info: AppInfo = {
       build: config.build,
       demo: config.demo,
-      gateways: state.gateways.map(summary),
+      gateways: locked ? [] : (await store.read()).gateways.map(summary),
       update: update(),
       allowedGateways: config.allowedGateways
     }
+    if (locked) info.locked = locked
     return c.json(info)
+  })
+
+  // Usual Bot Desktop, after saved sign-ins that couldn't be opened: sign in again, keeping the old file.
+  app.post('/api/saved-sign-ins/start-over', async (c) => {
+    if (!(await store.locked())) return c.json({ error: 'not_locked', message: 'The saved sign-ins are open already.' }, 409)
+    await store.startOver()
+    return c.json({ ok: true })
   })
 
   app.post('/api/gateways', async (c) => {

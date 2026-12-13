@@ -4,10 +4,11 @@
  * docs/agents/desktop.md has the why and the traps.
  */
 import { join } from 'node:path'
-import { app, dialog, session } from 'electron'
+import { app, BrowserWindow, dialog, safeStorage, session } from 'electron'
 import { desktopCookie } from './cookie.js'
 import { startBridge } from './bridge.js'
 import { launchFrom } from './env.js'
+import { Keychain } from './keychain.js'
 import { buildMenu } from './menu.js'
 import { grantPagePermissions } from './permissions.js'
 import { type RunningServer, startServer, webBuilt } from './server.js'
@@ -44,14 +45,20 @@ async function run() {
   if (!webBuilt(webDir)) return fail(`The web client isn’t built in ${webDir}. Run \`pnpm dev\` in Desktop/, which builds it.`)
 
   const windows: { current: Windows | null } = { current: null }
+  // The demo keeps no sign-ins, and the smoke test must never meet a Keychain prompt.
+  const keychain =
+    launch.demo || launch.hidden
+      ? null
+      : new Keychain(safeStorage, (waiting) => {
+          for (const window of BrowserWindow.getAllWindows()) window.webContents.send('desktop:keychain-waiting', waiting)
+        })
   let server: RunningServer
   try {
     server = await startServer({
       webDir,
       dataDir: join(app.getPath('userData'), 'Server'),
       demo: launch.demo,
-      // The demo keeps no sign-ins, and the smoke test must never meet a Keychain prompt.
-      seal: !launch.demo && !launch.hidden,
+      keychain,
       onExit: (code) => {
         if (windows.current?.quitting) return
         fail(`Usual Bot Desktop’s server stopped (exit code ${code}). Open the app again.`)
@@ -69,7 +76,7 @@ async function run() {
   const settings = new SettingsFile(join(app.getPath('userData'), 'desktop.json'))
   const all = new Windows({ origin: server.origin, preload: join(import.meta.dirname, 'preload.cjs'), settings, hidden: launch.hidden, painting: launch.painting })
   windows.current = all
-  startBridge({ origin: server.origin, hidden: launch.hidden, reveal: (window) => all.reveal(window) })
+  startBridge({ origin: server.origin, hidden: launch.hidden, keychain, reveal: (window) => all.reveal(window) })
   buildMenu(all)
   all.createMain()
 
@@ -81,7 +88,12 @@ async function run() {
     // This launch's secret is worthless after it; the cookie goes anyway.
     void ownSession.cookies.remove(server.origin, desktopCookie)
   })
-  app.on('will-quit', () => server.process.kill())
+  app.on('will-quit', () => {
+    server.process.kill()
+    // Chromium's shutdown waits for a Keychain read still out, and so for the person to answer
+    // macOS's prompt: Quit must not. Settings are written (before-quit); nothing else is left.
+    if (keychain?.busy) process.kill(process.pid, 'SIGKILL')
+  })
   // Windows close; the app stays, as Mac apps do.
   app.on('window-all-closed', () => undefined)
 }

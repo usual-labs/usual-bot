@@ -15,8 +15,8 @@ export type DesktopServerMessage =
   | { type: 'seal' | 'open'; id: number; text: string }
   /** App to server: the launch's secret, before any request can arrive. */
   | { type: 'secret'; secret: string }
-  /** App to server: the answer to `seal` or `open`. */
-  | { type: 'sealed' | 'opened'; id: number; text?: string; error?: string }
+  /** App to server: the answer to `seal` or `open`; a failure says whether the Keychain gave no key. */
+  | { type: 'sealed' | 'opened'; id: number; text?: string; error?: string; reason?: 'denied' | 'unreadable' }
 
 /** What the page shows as a notification of its own (`NotificationShelf.show`). */
 export interface DesktopNotification {
@@ -60,4 +60,9 @@ export interface DesktopBridge {
   onNotificationClick(handler: (data: Record<string, unknown>) => void): () => void
   /** The traffic lights' room, after each load and zoom change. */
   onTitleBar(handler: (room: DesktopTitleBar) => void): () => void
+  /** Whether the app is waiting on the Keychain (macOS may be asking for the Mac's password). */
+  keychainWaiting(): Promise<boolean>
+  onKeychainWaiting(handler: (waiting: boolean) => void): () => void
+  /** Quits and opens the app again: the Keychain is asked again only in a new launch. */
+  relaunch(): void
 }
