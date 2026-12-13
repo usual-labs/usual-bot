@@ -24,6 +24,10 @@ const ANSWER_URL = '/__usualbot/answer'
 // (src/model/notifications/answers.ts, NotificationActions.swift).
 const MAX_CHOICES = 4
 const MAX_CHOICE_LENGTH = 40
+// What another app shared to the installed app (the manifest's `share_target`), for the page to take
+// (src/model/share/shared.ts).
+const SHARE_CACHE = 'usualbot-share'
+const SHARE_URL = '/__usualbot/shared'
 
 /** `{gateway, device}` from a push registration's scope; empty for the app's own. */
 function scopeParts(scope) {
@@ -279,10 +283,37 @@ async function cacheFirst(request) {
   return response
 }
 
+/**
+ * Keeps what was shared, the files as they came, and opens the page to pick a chat for it. Nothing
+ * is sent from here. Something that can't be read leaves nothing, and the page says so.
+ */
+async function takeShare(request) {
+  try {
+    const form = await request.formData()
+    const cache = await caches.open(SHARE_CACHE)
+    for (const key of await cache.keys()) await cache.delete(key)
+    const field = (name) => {
+      const value = form.get(name)
+      return typeof value === 'string' ? value : ''
+    }
+    const files = form.getAll('files').filter((file) => file && typeof file === 'object' && typeof file.size === 'number')
+    for (const [index, file] of files.entries()) {
+      await cache.put(SHARE_URL + '/' + index, new Response(file, { headers: { 'content-type': file.type || 'application/octet-stream' } }))
+    }
+    const kept = { title: field('title'), text: field('text'), url: field('url'), files: files.map((file) => ({ name: file.name || '', type: file.type || '' })), at: Date.now() }
+    await cache.put(SHARE_URL, new Response(JSON.stringify(kept), { headers: { 'content-type': 'application/json' } }))
+  } catch {
+    // The page finds nothing, and says so.
+  }
+  return Response.redirect(new URL('/?share=1', self.location.origin).href, 303)
+}
+
 function onFetch(event) {
   const request = event.request
-  if (request.method !== 'GET' || scopeParts(self.registration.scope).gateway) return
+  if (scopeParts(self.registration.scope).gateway) return
   const url = new URL(request.url)
+  if (request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/share') return event.respondWith(takeShare(request))
+  if (request.method !== 'GET') return
   // The API and its sockets always go to the server; the offline copy of chats is the page's own (IndexedDB).
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
   // Every address is the same page (the app routes itself), kept as `/`.
@@ -301,4 +332,4 @@ if (typeof self.addEventListener === 'function') {
 }
 
 // For tests (tests/notifications/sw.test.ts), which run this file with a stand-in `self`.
-self.usualBotWorker = { scopeParts, chatPath, chatOf, gatewayOf, notificationFor, actionsFor, choiceTitle, responseFor, onPush, openChat, handAnswer, onNotificationClick, resubscribe, onFetch }
+self.usualBotWorker = { scopeParts, chatPath, chatOf, gatewayOf, notificationFor, actionsFor, choiceTitle, responseFor, onPush, openChat, handAnswer, onNotificationClick, resubscribe, takeShare, onFetch }

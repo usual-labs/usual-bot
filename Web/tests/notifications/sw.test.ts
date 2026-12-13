@@ -43,6 +43,7 @@ interface WorkerAPI {
   choiceTitle(choice: string): string
   responseFor(action: string, data: unknown): unknown
   onNotificationClick(event: { action: string; notification: { data: unknown; close(): void } }): Promise<void>
+  takeShare(request: Request): Promise<Response>
   onPush(event: { data: { json(): unknown; text(): string } | null }): Promise<void>
   openChat(data: unknown): Promise<void>
   resubscribe(event: Record<string, unknown>): Promise<void>
@@ -63,7 +64,8 @@ function worker({ scope = 'https://bot.example.com/push/gw/device-1/', windows =
       return {
         match: async (key: string) => store.get(key)?.clone(),
         put: async (key: string, response: Response) => void store.set(key, response),
-        delete: async (key: string) => store.delete(key)
+        delete: async (key: string) => store.delete(key),
+        keys: async () => [...store.keys()]
       }
     }
   }
@@ -104,7 +106,8 @@ function worker({ scope = 'https://bot.example.com/push/gw/device-1/', windows =
     const response = await (await caches.open('usualbot-state')).match(key)
     return response ? ((await response.json()) as Record<string, unknown>) : null
   }
-  return { api, shown, opened, badges, fetched, subscribedWith, badge, kept }
+  const stored = (name: string) => stores.get(name) ?? new Map<string, Response>()
+  return { api, shown, opened, badges, fetched, subscribedWith, badge, kept, stored }
 }
 
 const push = (payload: Record<string, unknown>) => ({ data: { json: () => payload, text: () => JSON.stringify(payload) } })
@@ -330,5 +333,34 @@ describe('answering from a notification', () => {
     await api.onNotificationClick({ action: '', notification: { data, close: () => undefined } })
     expect(opened).toEqual(['/g/gw/c/forge'])
     expect(await kept('/__usualbot/answer')).toBeNull()
+  })
+})
+
+describe('sharing to the installed app', () => {
+  const share = (form: FormData) => new Request('https://bot.example.com/share', { method: 'POST', body: form })
+
+  it('keeps what was shared, files as they came, and opens the page to pick a chat', async () => {
+    const { api, stored } = worker({ scope: 'https://bot.example.com/' })
+    const form = new FormData()
+    form.set('title', 'Docs search')
+    form.set('text', 'Worth a look')
+    form.set('url', 'https://hermes.example.com/docs')
+    form.append('files', new File(['# Notes'], 'notes.md', { type: 'text/markdown' }))
+    const response = await api.takeShare(share(form))
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe('https://bot.example.com/?share=1')
+    const cache = stored('usualbot-share')
+    const meta = (await cache.get('/__usualbot/shared')!.clone().json()) as Record<string, unknown>
+    expect(meta).toMatchObject({ title: 'Docs search', text: 'Worth a look', url: 'https://hermes.example.com/docs', files: [{ name: 'notes.md', type: 'text/markdown' }] })
+    expect(await cache.get('/__usualbot/shared/0')!.clone().text()).toBe('# Notes')
+  })
+
+  it('takes the share only in the app’s registration', () => {
+    const responded: unknown[] = []
+    const post = { request: { method: 'POST', url: 'https://bot.example.com/share', mode: 'navigate' }, respondWith: (response: unknown) => void responded.push(response) }
+    worker({ scope: 'https://bot.example.com/push/gw/device-1/' }).api.onFetch(post)
+    expect(responded).toHaveLength(0)
+    worker({ scope: 'https://bot.example.com/' }).api.onFetch(post)
+    expect(responded).toHaveLength(1)
   })
 })
