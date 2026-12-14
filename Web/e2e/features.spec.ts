@@ -5,10 +5,20 @@
  */
 import { expect, type Page, test } from '@playwright/test'
 
+const chat = (page: Page, name: string) => page.getByRole('main', { name })
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Chats' })
 // Chromium on Linux and Windows takes Ctrl where a Mac takes ⌘.
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
 const appKey = mod === 'Meta' ? 'Control+Meta' : 'Control+Alt'
+
+/** Whether one of the list's rows crosses its bottom edge, with a good part of it showing: a sliver under the fade reads as nothing. */
+const crossesBottom = (box: Element) => {
+  const bottom = box.getBoundingClientRect().bottom
+  return [...box.querySelectorAll('[cmdk-item], [role="option"]')].some((row) => {
+    const rect = row.getBoundingClientRect()
+    return rect.top < bottom - rect.height / 3 && rect.bottom > bottom + 4
+  })
+}
 
 test.describe('wide page', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
@@ -125,12 +135,26 @@ test.describe('wide page', () => {
     const frame = list.locator('xpath=..')
     await expect(list.getByRole('option').first()).toBeVisible()
     expect(await list.evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true)
+    // It ends partway through a row, so the fade has a row to fade.
+    await expect.poll(() => list.evaluate(crossesBottom)).toBe(true)
     await expect(frame).toHaveAttribute('data-more-after')
     await expect(frame).not.toHaveAttribute('data-more-before')
 
-    await list.evaluate((box) => (box.scrollTop = box.scrollHeight))
-    await expect(frame).toHaveAttribute('data-more-before')
-    await expect(frame).not.toHaveAttribute('data-more-after')
+    // Again if the messages that match arrive after it got to the end.
+    await expect(async () => {
+      await list.evaluate((box) => (box.scrollTop = box.scrollHeight))
+      await expect(frame).toHaveAttribute('data-more-before', '', { timeout: 500 })
+      await expect(frame).not.toHaveAttribute('data-more-after', { timeout: 500 })
+    }).toPass()
+  })
+
+  test('ends the / menu partway through a row while it holds more', async ({ page }) => {
+    await page.goto('/g/demo-work/c/tutor')
+    await chat(page, 'Tutor').getByRole('textbox', { name: 'Ask Tutor' }).fill('/')
+    const list = page.getByRole('listbox', { name: 'Skills and commands' })
+    await expect(list.getByRole('option').first()).toBeVisible()
+    expect(await list.evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true)
+    await expect.poll(() => list.evaluate(crossesBottom)).toBe(true)
   })
 
   test('switches the appearance in Settings', async ({ page }) => {

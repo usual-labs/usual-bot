@@ -7,11 +7,12 @@
 import { Command, Sparkles } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useScrollCue } from '@/lib/scrollCue'
+import { useEndOnPartRow } from '@/lib/partRow'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { cn } from '@/lib/utils'
 import { type Suggestion, suggestionId } from '@/features/composer/slash'
 
-/** Rows shown before the list scrolls. */
+/** Rows shown whole before the list scrolls; with more, half of the next shows under the fade. */
 const visibleRows = 7
 const rowHeight = 36
 
@@ -38,6 +39,7 @@ export function SuggestionMenu({
     list.current?.querySelector(`#${CSS.escape(suggestionOptionId(id, highlighted))}`)?.scrollIntoView({ block: 'nearest' })
   }, [id, highlighted])
   useScrollCue(list)
+  useEndOnPartRow(list, '[role="option"]', (visibleRows + 0.5) * rowHeight + 4)
   const label = items[0]?.kind === 'mention' ? 'Room members' : 'Skills and commands'
   return (
     <div className="scroll-cue-y overflow-hidden rounded-[14px] border border-border bg-floating shadow-float [--cue-bg:var(--floating)]">
@@ -47,7 +49,6 @@ export function SuggestionMenu({
         role="listbox"
         aria-label={label}
         className="thin-scroll overflow-y-auto p-1"
-        style={{ maxHeight: visibleRows * rowHeight + 8 }}
         // Clicking a row mustn't take focus from the box.
         onMouseDown={(event) => event.preventDefault()}
       >

@@ -43,6 +43,7 @@ import type { AppModel } from '@/model/AppModel'
 import { type Contact, hasUnread } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useScrollCue } from '@/lib/scrollCue'
+import { useEndOnPartRow } from '@/lib/partRow'
 import { useThread } from '@/model/react'
 import { markAllRead, unreadOnly } from '@/model/sidebar/unread'
 import { appearance, type Appearance, setAppearance } from '@/theme/appearance'
@@ -91,6 +92,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
   const [query, setQuery] = useState('')
   const list = useRef<HTMLDivElement>(null)
   useScrollCue(list)
+  useEndOnPartRow(list, '[cmdk-item]', 400)
   const apple = isAppleKeyboard()
   const openId = routeContactId(route)
   const open = openId ? gateway.contact(openId) : null

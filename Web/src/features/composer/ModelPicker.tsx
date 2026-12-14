@@ -35,6 +35,9 @@ interface Pick {
 }
 
 /** Switching a chat's model or saving it as the Bot's default can need a yes first (an expensive model) or fail. */
+/** The list's rows, headings too, and its tallest on a wide page; a phone's sheet sets its height. */
+const modelRows = { rows: 'button', limit: 360 }
+
 export function useModelPicking(thread: ChatThread) {
   const [confirming, setConfirming] = useState<Pick | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -219,7 +222,7 @@ export function ModelList({ thread, agentName, agentDefault, picking, dismiss, p
         />
       </label>
       <div className="border-t border-border" />
-      <ScrollCueBox role="group" aria-label="Models" cueColor="var(--floating)" frameClassName={phone ? 'flex min-h-0 flex-1 flex-col' : undefined} className={cn('thin-scroll overflow-y-auto p-1.5', phone ? 'min-h-0 flex-1' : 'max-h-[360px]')}>
+      <ScrollCueBox role="group" aria-label="Models" cueColor="var(--floating)" partRows={phone ? null : modelRows} frameClassName={phone ? 'flex min-h-0 flex-1 flex-col' : undefined} className={cn('thin-scroll overflow-y-auto p-1.5', phone ? 'min-h-0 flex-1' : 'max-h-[360px]')}>
         {thread.modelProviders.length === 0 ? (
           // The catalogue hasn't arrived (or can't): the current model, at least.
           row(model.name, model.provider)
