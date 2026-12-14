@@ -218,8 +218,7 @@ struct RoomPane: View {
                             isWriting: room.isBusy && item.id == room.state.items.last?.id
                         )
                         .equatable()
-                        // Whole from the first frame, as in a chat (`TranscriptItem.arrival`).
-                        .transition(.identity)
+                        .transition(Self.arrival(of: item))
                         .accessibilityElement(children: .contain)
                     }
                 }
@@ -243,7 +242,7 @@ struct RoomPane: View {
                 .opacity(0.6)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text("Sending: \(message.text)"))
-                .transition(.identity)
+                .transition(Self.pendingArrival)
             }
             ForEach(room.working.sorted(), id: \.self) { memberID in
                 if let author = author(memberID) {
@@ -313,6 +312,28 @@ struct RoomPane: View {
 
     /// How far a member's words sit in from its avatar's edge (`ItemView`).
     private static let memberInset: CGFloat = 38
+
+    /// iPhone: messages are there whole from their first frame, as in a chat
+    /// (`TranscriptItem.arrival`); notices, tool lines and the rest settle in. The Mac's all settle.
+    private static func arrival(of item: TranscriptItem) -> AnyTransition {
+        #if os(iOS)
+            switch item.content {
+            case .user, .assistant: .identity
+            default: .settle
+            }
+        #else
+            .settle
+        #endif
+    }
+
+    /// Your message on its way: there at once on iPhone, rising out of the box on the Mac.
+    private static var pendingArrival: AnyTransition {
+        #if os(iOS)
+            .identity
+        #else
+            .rise
+        #endif
+    }
 
     /// Over a reply, what it answers; clicking it shows that message, with the way back to the reply.
     private func replyQuote(_ quote: RoomReplyTo, in reply: Int) -> some View {

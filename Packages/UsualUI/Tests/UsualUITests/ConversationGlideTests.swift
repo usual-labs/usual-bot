@@ -122,17 +122,94 @@ struct ConversationGlideTests {
         #expect(state.takeMotion() == .jump)
         #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_420)) == 2_667)
     }
+
+    /// Search shows a message further up while the conversation glides: what comes next isn't
+    /// taken for that glide's own frames.
+    @Test func findingAMessageEndsAGlide() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_300))
+        #expect(state.update(.init(contentHeight: 3_000, height: 400, offset: 2_300)) == 2_600)
+        _ = state.takeMotion()
+        state.leaveEnd(atReload: 0)
+        #expect(state.update(.init(contentHeight: 3_000, height: 400, offset: 2_500)) == nil)
+        // The bars over the box grow by 100: the line at the bottom stays there, at 2,600.
+        #expect(state.update(.init(contentHeight: 3_000, height: 300, offset: 2_500)) == 2_600)
+        #expect(state.takeMotion() == .resize)
+    }
+
+    /// Earlier messages come in above while the conversation glides to its end: it goes to the new
+    /// end at once, as it would without the glide, rather than gliding through what came in.
+    @Test func earlierMessagesAddedMidGlideJump() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_300))
+        _ = state.update(.init(contentHeight: 3_000, height: 400, offset: 2_300))
+        #expect(state.takeMotion() == .resize)
+        state.addingAbove()
+        #expect(state.update(.init(contentHeight: 5_000, height: 400, offset: 2_400)) == 4_600)
+        #expect(state.takeMotion() == .jump)
+    }
+
+    /// Something arrives while you read further up: nothing moves, and the way back gets its dot.
+    @Test func anArrivalWhileAwayDoesntMove() {
+        var state = phone()
+        state.arrived(atReload: 1)
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 1_000))
+        _ = state.scrollingByHand(false)
+        state.arrived(atReload: 1)
+        #expect(state.update(.init(contentHeight: 3_400, height: 700, offset: 1_000)) == nil)
+        #expect(state.takeMotion() == .jump)
+        #expect(state.chrome.hasNewBelow)
+    }
+
+    /// Only the keyboard's glide stays under Reduce Motion; corrections never glide.
+    @Test func motionsUnderReduceMotion() {
+        #expect(ConversationScrollState.Motion.jump.animation(reduceMotion: false) == nil)
+        #expect(ConversationScrollState.Motion.resize.animation(reduceMotion: true) != nil)
+        #expect(ConversationScrollState.Motion.arrival.animation(reduceMotion: false) != nil)
+        #expect(ConversationScrollState.Motion.arrival.animation(reduceMotion: true) == nil)
+    }
 }
 
 /// Send empties the box before the message goes, so the emptied box is drawn first.
 @MainActor struct SendHandOffTests {
-    @Test func theBoxEmptiesBeforeTheMessageGoes() {
-        var drawn: [@MainActor () -> Void] = []
+    /// The message goes when the first wait is over, and only then, and only once.
+    @Test func theMessageGoesOnceWhicheverWaitEndsFirst() {
+        for fallbackFirst in [true, false] {
+            var frame: (@MainActor () -> Void)?
+            var fallback: (@MainActor () -> Void)?
+            var sent = 0
+            SendHandOff.whicheverFirst([{ frame = $0 }, { fallback = $0 }]) { sent += 1 }
+            #expect(sent == 0)
+            if fallbackFirst {
+                fallback?()
+                frame?()
+            } else {
+                frame?()
+                fallback?()
+            }
+            #expect(sent == 1)
+        }
+    }
+
+    /// The box is emptied in the same update as Send; the message waits for the next drawing.
+    @Test func theBoxEmptiesFirst() {
+        var drawn: (@MainActor () -> Void)?
         var events: [String] = []
-        let handOff = SendHandOff(afterDrawing: { drawn.append($0) })
-        handOff.send("Hello", clear: { events.append("cleared") }, to: { events.append("sent \($0)") })
+        SendHandOff(afterDrawing: { drawn = $0 })
+            .send("Hello", clear: { events.append("cleared") }, to: { events.append("sent \($0)") })
         #expect(events == ["cleared"])
-        for work in drawn { work() }
+        drawn?()
         #expect(events == ["cleared", "sent Hello"])
     }
+
+    #if os(macOS)
+        /// The Mac has no keyboard to put away: the message goes in the same update.
+        @Test func theMacSendsAtOnce() {
+            var events: [String] = []
+            SendHandOff().send("Hello", clear: { events.append("cleared") }, to: { events.append("sent \($0)") })
+            #expect(events == ["cleared", "sent Hello"])
+        }
+    #endif
 }

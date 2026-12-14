@@ -123,18 +123,21 @@ struct ConversationScrollState {
         if keepsBottomOnResize, let previous, let offset = keepingBottom(from: previous, to: viewport) {
             return glide(to: offset, .resize)
         }
+        var cameAbove = false
         if let before = heightBeforeAbove, viewport.contentHeight != before {
             heightBeforeAbove = nil
+            cameAbove = true
+            // A glide under way was going to an end these moved: what follows jumps.
+            gliding = nil
             // Even mid-gesture: what grew is above the reader, so this keeps them where they were.
             if !followsEnd, !aboveKeepsPlace {
                 let offset = viewport.offset + viewport.contentHeight - before
                 movingAbove = (viewport.offset, offset)
-                gliding = nil
                 return offset
             }
         }
         guard let offset = correction else { return nil }
-        if followsEnd, let previous {
+        if followsEnd, let previous, !cameAbove {
             if viewport.height != previous.height { return glide(to: offset, .resize) }
             if arrival { return glide(to: offset, .arrival) }
             // A glide under way goes on to the new end, as when the message you sent lands while
@@ -266,6 +269,7 @@ struct ConversationScrollState {
     /// found in history the gateway just sent arrives with that load (`atReload`), in either order.
     mutating func leaveEnd(atReload load: Int) {
         followsEnd = false
+        gliding = nil
         jumpedLoad = load
     }
 

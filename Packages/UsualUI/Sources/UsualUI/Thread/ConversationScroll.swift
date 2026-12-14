@@ -145,7 +145,19 @@ struct ConversationScroll<Content: View>: View {
                 } action: { _, viewport in
                     viewportChanged(viewport) { scrollTo($0, with: proxy) }
                 }
+                #if DEBUG
+                    // TEMPORARY (FeelProbe): every position the scroll view reports, whoever moved it.
+                    .onScrollGeometryChange(for: ScrollGeometry.self) {
+                        $0
+                    } action: { [probeID] _, g in
+                        FeelProbe.note(
+                            "chat \(probeID) geometry offset=\(g.contentOffset.y) insetTop=\(g.contentInsets.top) "
+                                + "insetBottom=\(g.contentInsets.bottom) container=\(g.containerSize.height) "
+                                + "content=\(g.contentSize.height)")
+                    }
+                #endif
                 .onScrollPhaseChange { _, phase in
+                    FeelProbe.note("chat \(probeID) phase \(String(describing: phase))")
                     let byHand = phase == .tracking || phase == .interacting || phase == .decelerating
                     // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
                     let touching = phase == .tracking || phase == .interacting
@@ -199,6 +211,7 @@ struct ConversationScroll<Content: View>: View {
             }
             .onChange(of: jump, initial: true) { _, jump in
                 guard let jump else { return }
+                FeelProbe.note("chat \(probeID) jump item=\(jump.itemID) laidOut=\(reload == settledReload)")
                 jumped()
                 apply {
                     $0.leaveEnd(atReload: reload)
@@ -220,12 +233,16 @@ struct ConversationScroll<Content: View>: View {
                 if phase == .active { apply { $0.resume() } }
             }
             .onChange(of: arrival, initial: true) {
+                FeelProbe.note("chat \(probeID) arrival count=\(arrival.count)")
                 apply {
                     $0.arrived(atReload: reload)
                     return nil
                 }
             }
-            .onChange(of: sent, initial: true) { apply { $0.sent(sent) } }
+            .onChange(of: sent, initial: true) {
+                FeelProbe.note("chat \(probeID) sent count=\(sent.count)")
+                apply { $0.sent(sent) }
+            }
             .onChange(of: received, initial: true) {
                 apply {
                     $0.received(received)
@@ -262,6 +279,9 @@ struct ConversationScroll<Content: View>: View {
 
     private var scroll: ConversationScrollState { tracker.state }
 
+    /// TEMPORARY (FeelProbe): tells the kept conversations apart in the log.
+    private var probeID: Int { ObjectIdentifier(tracker).hashValue % 10_000 }
+
     /// The scroll view moved or changed size.
     private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
         apply { $0.update(viewport) }
@@ -278,9 +298,13 @@ struct ConversationScroll<Content: View>: View {
 
     /// Changes the scroll state, redraws only when what's drawn changed, and makes the correction
     /// the change asks for.
-    private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
+    private func apply(_ change: (inout ConversationScrollState) -> CGFloat?, line: Int = #line) {
         let offset = change(&tracker.state)
         let motion = tracker.state.takeMotion()
+        if let offset {
+            FeelProbe.note(
+                "chat \(probeID) move to=\(offset) \(motion) from line \(line) follows=\(tracker.state.followsEnd)")
+        }
         drawChrome()
         move(to: offset, motion)
     }
@@ -371,6 +395,7 @@ struct ConversationScroll<Content: View>: View {
     private func show(_ itemID: Int, _ reach: (Int) -> Bool, again: Bool = true) {
         tracker.isShowing = true
         defer { tracker.isShowing = false }
+        FeelProbe.note("chat \(probeID) show item=\(itemID) again=\(again)")
         guard reach(itemID) else {
             tracker.pendingJump = itemID
             return
@@ -407,11 +432,12 @@ struct ConversationScroll<Content: View>: View {
         #if os(macOS)
             tracker.link.scroll(to: offset)
         #else
-            if let glide = Self.glide(motion, reduceMotion: reduceMotion) {
+            if let glide = motion.animation(reduceMotion: reduceMotion) {
                 // Over the frames the keyboard or the new message takes, not in the first one.
                 withAnimation(glide) {
                     position.scrollTo(y: offset)
-                } completion: { [tracker] in
+                } completion: { [tracker, probeID] in
+                    FeelProbe.note("chat \(probeID) glide over at=\(offset)")
                     tracker.state.glideEnded(at: offset)
                 }
                 return
@@ -423,20 +449,20 @@ struct ConversationScroll<Content: View>: View {
             withTransaction(transaction) { position.scrollTo(y: offset) }
         #endif
     }
+}
 
-    #if os(iOS)
-        /// The keyboard comes up in about 300 ms, 90% of the way in the first 150 (measured on an
-        /// iPhone 16 Pro): a critically damped spring of 0.25 s follows it to within a point or two.
-        /// What arrives glides as long. Reduce Motion keeps the keyboard's glide, as the keys move
-        /// anyway, and lets an arrival land at once.
-        static func glide(_ motion: ConversationScrollState.Motion, reduceMotion: Bool) -> Animation? {
-            switch motion {
-            case .jump: nil
-            case .resize: .smooth(duration: 0.25)
-            case .arrival: reduceMotion ? nil : .smooth(duration: 0.3)
-            }
+extension ConversationScrollState.Motion {
+    /// How the iPhone makes the move; `nil` lands it in one frame. The keyboard took about 300 ms
+    /// to come up on an iPhone 16 Pro (December 2026), and 0.25 s is meant to keep with it, which
+    /// is unverified: in the iOS 27 Simulator the conversation still moved in one frame. Reduce
+    /// Motion keeps the keyboard's glide, as the keys move anyway, and lets an arrival land at once.
+    func animation(reduceMotion: Bool) -> Animation? {
+        switch self {
+        case .jump: nil
+        case .resize: .smooth(duration: 0.25)
+        case .arrival: reduceMotion ? nil : .smooth(duration: 0.3)
         }
-    #endif
+    }
 }
 
 /// A conversation never gets shorter at its end: what leaves it, such as a card you answered,

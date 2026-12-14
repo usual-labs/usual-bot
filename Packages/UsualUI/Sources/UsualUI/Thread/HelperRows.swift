@@ -102,7 +102,7 @@ private struct RunningHelperLabel: View {
 
 /// How long a running helper has run. It moves each second, as the clock it is, and stands still
 /// where nobody can see it, as the reply's own does (`ReplyElapsed`): in a chat kept out of sight
-/// it ticked on, and each tick drew the screen again.
+/// it ticked on, each tick an update for nothing on screen (read from the code, not measured).
 private struct HelperClock: View {
     let startedAt: Date
     @Environment(\.motionPaused) private var motionPaused

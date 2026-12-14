@@ -5,10 +5,12 @@ import SwiftUI
 #endif
 
 /// Sending, in the order it's seen: the box empties and the keyboard starts down first, and the
-/// message reaches the chat once that has been drawn. Together in one update they waited for the
-/// conversation to take the message, and on an iPhone the typed text stayed in the box for about
-/// 230 ms after Send was pressed. The Mac's box has no keyboard to put away and hands the message
-/// on at once.
+/// message reaches the chat once that has been drawn. On an iPhone 16 Pro the typed text stayed in
+/// the box for about 230 ms after Send was pressed while all of it happened in one update; that
+/// the chat taking the message was the wait is a reading of the code, not measured. In the iOS 27
+/// Simulator this emptied the box after 117–137 ms instead of 265–282. iPad, which has the
+/// iPhone's message box and keyboard, waits the same way. The Mac's box has no keyboard to put
+/// away and hands the message on at once.
 @MainActor struct SendHandOff {
     /// Runs its work once what changed so far is on screen.
     var afterDrawing: @MainActor (@escaping @MainActor () -> Void) -> Void = Self.onceDrawn
@@ -21,12 +23,44 @@ import SwiftUI
 
     static func onceDrawn(_ work: @escaping @MainActor () -> Void) {
         #if os(iOS)
-            // Two refreshes: the first can come before this pass's drawing has been sent, when the
-            // touch that sent was handled late in the frame.
-            FrameWait(frames: 2, work: work).start()
+            whicheverFirst(
+                [
+                    // Two refreshes: the first can come before this pass's drawing has been sent,
+                    // when the touch that sent was handled late in the frame.
+                    { FrameWait(frames: 2, work: $0).start() },
+                    // The display stops refreshing in the background, and the box is already
+                    // empty: the message mustn't wait for a frame that doesn't come.
+                    { done in
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(100))
+                            done()
+                        }
+                    },
+                ], work)
         #else
             work()
         #endif
+    }
+
+    /// Runs `work` once, when the first of `waits` is over.
+    static func whicheverFirst(
+        _ waits: [@MainActor (@escaping @MainActor () -> Void) -> Void], _ work: @escaping @MainActor () -> Void
+    ) {
+        let once = Once(work)
+        for wait in waits { wait { once.run() } }
+    }
+}
+
+/// Work that runs the first time it's asked to, and never again.
+@MainActor private final class Once {
+    private var work: (@MainActor () -> Void)?
+
+    init(_ work: @escaping @MainActor () -> Void) { self.work = work }
+
+    func run() {
+        let work = self.work
+        self.work = nil
+        work?()
     }
 }
 

@@ -106,6 +106,14 @@ private struct HoverHighlight<Highlight: Shape>: ViewModifier {
 }
 
 extension AnyTransition {
+    /// Your message rising out of the message box (Mac; on iPhone it's there at once).
+    static var rise: AnyTransition {
+        asymmetric(
+            insertion: .opacity.combined(with: .offset(y: 12))
+                .combined(with: .scale(scale: 0.94, anchor: .bottomTrailing)),
+            removal: .identity)
+    }
+
     /// A reply or card settling in under the last message.
     static var settle: AnyTransition {
         asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity)
