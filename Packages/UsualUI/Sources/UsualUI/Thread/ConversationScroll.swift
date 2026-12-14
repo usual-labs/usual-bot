@@ -280,8 +280,9 @@ struct ConversationScroll<Content: View>: View {
     /// the change asks for.
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         let offset = change(&tracker.state)
+        let motion = tracker.state.takeMotion()
         drawChrome()
-        move(to: offset)
+        move(to: offset, motion)
     }
 
     private func drawChrome() {
@@ -401,17 +402,41 @@ struct ConversationScroll<Content: View>: View {
         }
     #endif
 
-    private func move(to offset: CGFloat?) {
+    private func move(to offset: CGFloat?, _ motion: ConversationScrollState.Motion = .jump) {
         guard let offset else { return }
         #if os(macOS)
             tracker.link.scroll(to: offset)
         #else
+            if let glide = Self.glide(motion, reduceMotion: reduceMotion) {
+                // Over the frames the keyboard or the new message takes, not in the first one.
+                withAnimation(glide) {
+                    position.scrollTo(y: offset)
+                } completion: { [tracker] in
+                    tracker.state.glideEnded(at: offset)
+                }
+                return
+            }
+            tracker.state.glideEnded(at: offset)
             // Correcting layout must not become another scroll animation or inherit a row transition.
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) { position.scrollTo(y: offset) }
         #endif
     }
+
+    #if os(iOS)
+        /// The keyboard comes up in about 300 ms, 90% of the way in the first 150 (measured on an
+        /// iPhone 16 Pro): a critically damped spring of 0.25 s follows it to within a point or two.
+        /// What arrives glides as long. Reduce Motion keeps the keyboard's glide, as the keys move
+        /// anyway, and lets an arrival land at once.
+        static func glide(_ motion: ConversationScrollState.Motion, reduceMotion: Bool) -> Animation? {
+            switch motion {
+            case .jump: nil
+            case .resize: .smooth(duration: 0.25)
+            case .arrival: reduceMotion ? nil : .smooth(duration: 0.3)
+            }
+        }
+    #endif
 }
 
 /// A conversation never gets shorter at its end: what leaves it, such as a card you answered,

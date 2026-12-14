@@ -236,7 +236,8 @@ struct TranscriptView: View, @MainActor Equatable {
             if showsTools { LiveCards(live: thread.state.live, thread: thread) }
             // With tools hidden, the activity line that would say what's happening isn't shown.
             if let working, !lastItemIsActivity || !showsTools {
-                WorkingRow(working).transition(.settle)
+                // Gone at once when it ends: the reply that takes its place would show through it.
+                WorkingRow(working).transition(.asymmetric(insertion: .settle, removal: .identity))
             }
         }
     }
@@ -374,11 +375,12 @@ extension TranscriptItem {
         }
     }
 
-    /// How the item comes in.
+    /// How the item comes in. Messages are there whole from their first frame: your own as Send's
+    /// answer, and a reply in place of the working row, while the conversation glides up to show
+    /// it. Faded in, a long reply left the screen blank for its first frames.
     fileprivate var arrival: AnyTransition {
         switch content {
-        case .user: .rise
-        case .assistant: .settle
+        case .user, .assistant: .identity
         // The running turn's lines, kept where they were.
         case .progress: .identity
         default: .settle

@@ -15,9 +15,13 @@ struct ConnectView<Options: View>: View {
     @ViewBuilder let options: () -> Options
 
     @FocusState private var addressFocused: Bool
+    #if os(iOS)
+        @State private var position = ScrollPosition()
+    #endif
 
     var body: some View {
-        // A form scrolls, so the keyboard can't hide the button or a problem under the field.
+        // A form scrolls, so the keyboard can't hide the button or a problem under the field: on
+        // iPhone it's taken to its end as the keyboard comes up for the address (`keepsSignInInSight`).
         Form {
             Section {
             } header: {
@@ -88,6 +92,9 @@ struct ConnectView<Options: View>: View {
             .readsSetupCodeDrops(model)
         #endif
         .scrollDismissesKeyboard(.interactively)
+        #if os(iOS)
+            .modifier(keepsSignInInSight)
+        #endif
         .zoomedFrame(maxWidth: 480)
         .frame(maxWidth: .infinity)
         // Looks again whenever looking becomes possible, such as built-in Tailscale coming on.
@@ -98,6 +105,17 @@ struct ConnectView<Options: View>: View {
             .onAppear { addressFocused = true }
         #endif
     }
+
+    #if os(iOS)
+        /// The field, its problem, Sign In and the line under it are the form's last rows. iOS
+        /// scrolls only the focused field into sight, and not all of it: Sign In stayed under the
+        /// keyboard. So the form goes to its end whenever it loses room to the keyboard while you're
+        /// at the address. Those rows take about 200 pt, and an iPhone SE has about 380 above the
+        /// keys, so they fit on every iPhone in portrait.
+        private var keepsSignInInSight: KeepsEndInSight {
+            KeepsEndInSight(position: $position, active: addressFocused)
+        }
+    #endif
 
     private var heading: some View {
         VStack(spacing: 6) {
@@ -206,3 +224,27 @@ struct SplashView: View {
             .ignoresSafeArea()
     }
 }
+
+#if os(iOS)
+    /// Scrolls a form to its end when it gets shorter while `active`, as when the keyboard comes up.
+    private struct KeepsEndInSight: ViewModifier {
+        @Binding var position: ScrollPosition
+        let active: Bool
+
+        func body(content: Content) -> some View {
+            content
+                .scrollPosition($position)
+                .onScrollGeometryChange(for: CGFloat.self) {
+                    $0.containerSize.height
+                } action: { old, new in
+                    guard active, new < old else { return }
+                    withAnimation(.smooth(duration: 0.25)) { position.scrollTo(edge: .bottom) }
+                }
+                // Focus can come to keys already up, which change no height.
+                .onChange(of: active) { _, active in
+                    guard active else { return }
+                    withAnimation(.smooth(duration: 0.25)) { position.scrollTo(edge: .bottom) }
+                }
+        }
+    }
+#endif

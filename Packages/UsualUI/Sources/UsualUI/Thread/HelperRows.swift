@@ -87,15 +87,7 @@ private struct RunningHelperLabel: View {
             .foregroundStyle(Theme.ink)
             .lineLimit(1)
             .layoutPriority(-1)
-        if let startedAt = helper.startedAt {
-            // Each second, as the clock it is; only running helpers have one.
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text(verbatim: ActivitySummary.duration(max(0, context.date.timeIntervalSince(startedAt))))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-        }
+        if let startedAt = helper.startedAt { HelperClock(startedAt: startedAt) }
         if let model = helper.model {
             // Whole or not at all: on an iPhone a long goal left it a letter or two. VoiceOver
             // reads it either way.
@@ -105,6 +97,30 @@ private struct RunningHelperLabel: View {
             }
             .layoutPriority(-2)
         }
+    }
+}
+
+/// How long a running helper has run. It moves each second, as the clock it is, and stands still
+/// where nobody can see it, as the reply's own does (`ReplyElapsed`): in a chat kept out of sight
+/// it ticked on, and each tick drew the screen again.
+private struct HelperClock: View {
+    let startedAt: Date
+    @Environment(\.motionPaused) private var motionPaused
+    @Environment(\.conversationSight) private var sight
+
+    var body: some View {
+        if motionPaused || !sight.isShown {
+            label(at: .now)
+        } else {
+            TimelineView(.periodic(from: .now, by: 1)) { context in label(at: context.date) }
+        }
+    }
+
+    private func label(at date: Date) -> some View {
+        Text(verbatim: ActivitySummary.duration(max(0, date.timeIntervalSince(startedAt))))
+            .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 

@@ -218,7 +218,8 @@ struct RoomPane: View {
                             isWriting: room.isBusy && item.id == room.state.items.last?.id
                         )
                         .equatable()
-                        .transition(.settle)
+                        // Whole from the first frame, as in a chat (`TranscriptItem.arrival`).
+                        .transition(.identity)
                         .accessibilityElement(children: .contain)
                     }
                 }
@@ -242,7 +243,7 @@ struct RoomPane: View {
                 .opacity(0.6)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text("Sending: \(message.text)"))
-                .transition(.rise)
+                .transition(.identity)
             }
             ForEach(room.working.sorted(), id: \.self) { memberID in
                 if let author = author(memberID) {
