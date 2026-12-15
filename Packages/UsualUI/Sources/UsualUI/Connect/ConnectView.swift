@@ -245,6 +245,9 @@ struct SplashView: View {
         let buttonsBottom: CGFloat?
         @State private var position = ScrollPosition()
         @State private var offset: CGFloat = 0
+        /// The form's offset when the field and buttons were last measured: rows in a form needn't
+        /// be measured again as it scrolls, and iOS scrolls the field into sight as the keys rise.
+        @State private var measuredAt: CGFloat = 0
         /// The top of what the form shows, under the status bar, on screen.
         @State private var visibleTop: CGFloat = 0
         @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -252,11 +255,17 @@ struct SplashView: View {
         func body(content: Content) -> some View {
             content
                 .scrollPosition($position)
-                .onScrollGeometryChange(for: CGFloat.self) {
-                    $0.contentOffset.y + $0.contentInsets.top
-                } action: { _, new in
-                    offset = new
+                .onScrollGeometryChange(for: ScrollGeometry.self) {
+                    $0
+                } action: { _, g in
+                    FeelProbe.note(
+                        "connect geometry offset=\(g.contentOffset.y) insetTop=\(g.contentInsets.top) "
+                            + "insetBottom=\(g.contentInsets.bottom) container=\(g.containerSize.height) "
+                            + "content=\(g.contentSize.height)")
+                    offset = g.contentOffset.y + g.contentInsets.top
                 }
+                .onChange(of: fieldTop) { measuredAt = offset }
+                .onChange(of: buttonsBottom) { measuredAt = offset }
                 .onGeometryChange(for: CGFloat.self) {
                     $0.frame(in: .global).minY + $0.safeAreaInsets.top
                 } action: {
@@ -264,7 +273,10 @@ struct SplashView: View {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) {
                     guard let frame = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-                    show(keyboardTop: frame.minY)
+                    // After what else the keyboard's arrival set off in this turn, such as iOS's own
+                    // scroll to the field: a request made inside it didn't move the form on first
+                    // focus, and one made with the keys already up did (iOS 27 Simulator).
+                    Task { @MainActor in show(keyboardTop: frame.minY) }
                 }
         }
 
@@ -276,13 +288,22 @@ struct SplashView: View {
                 FeelProbe.note("connect skip active=\(active) compact=\(verticalSizeClass == .compact)")
                 return
             }
-            let hidden = buttonsBottom + margin - keyboardTop
-            let fits = fieldTop - hidden >= visibleTop + margin
+            let moved = offset - measuredAt
+            let hidden = buttonsBottom - moved + margin - keyboardTop
+            let fits = fieldTop - moved - hidden >= visibleTop + margin
             FeelProbe.note(
                 "connect keyboardTop=\(keyboardTop) visibleTop=\(visibleTop) field=\(fieldTop) "
-                    + "buttons=\(buttonsBottom) offset=\(offset) hidden=\(hidden) fits=\(fits)")
+                    + "buttons=\(buttonsBottom) offset=\(offset) measuredAt=\(measuredAt) hidden=\(hidden) fits=\(fits)"
+            )
             guard hidden > 0, fits else { return }
-            withAnimation(.smooth(duration: 0.25)) { position.scrollTo(y: offset + hidden) }
+            let target = offset + hidden
+            withAnimation(.smooth(duration: 0.25)) { position.scrollTo(y: target) }
+            FeelProbe.note("connect scroll asked to=\(target) animated")
+            // TEMPORARY (FeelProbe): whether the request took.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(400))
+                FeelProbe.note("connect scroll after 400ms offset=\(offset) target=\(target)")
+            }
         }
     }
 #endif

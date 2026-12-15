@@ -120,8 +120,12 @@ struct ConversationScrollState {
             sentToShow = false
         }
         if let target = gliding, abs(viewport.offset - target) <= 1 { gliding = nil }
+        // In one frame, as on the Mac: a glide here, started as a chat that opened at its NEW line
+        // took its room, ended at the top of the content (iOS 27 Simulator, December 2026). The
+        // keyboard's jump was measured following the end.
         if keepsBottomOnResize, let previous, let offset = keepingBottom(from: previous, to: viewport) {
-            return glide(to: offset, .resize)
+            gliding = nil
+            return offset
         }
         var cameAbove = false
         if let before = heightBeforeAbove, viewport.contentHeight != before {
@@ -237,6 +241,10 @@ struct ConversationScrollState {
 
     mutating func scrollingByHand(_ scrolling: Bool, touching: Bool = false) -> CGFloat? {
         let wasScrolling = isScrollingByHand
+        // The glide itself puts the scroll view in `.animating`, and the last position reported is
+        // from before it, so the correction would be the glide's own target: asked for without
+        // animation, it drew the whole glide in one frame (iOS 27 Simulator, December 2026).
+        if !scrolling, !wasScrolling, gliding != nil { return nil }
         isScrollingByHand = scrolling
         // A finger takes the conversation from a glide under way.
         if scrolling { gliding = nil }

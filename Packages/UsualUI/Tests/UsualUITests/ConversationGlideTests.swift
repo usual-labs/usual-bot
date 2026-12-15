@@ -27,16 +27,37 @@ struct ConversationGlideTests {
         #expect(state.takeMotion() == .jump)
     }
 
-    /// Read a little way up, the line at the bottom of the screen goes up with the keyboard too.
-    @Test func theBottomLineGoesUpWithTheKeyboard() {
+    /// Read a little way up, the line at the bottom of the screen stays there as the keyboard
+    /// comes up, in one frame as before: only following the end glides.
+    @Test func theBottomLineJumpsWithTheKeyboard() {
         var state = phone()
         _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_300))
         _ = state.scrollingByHand(true)
         _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_000))
         _ = state.scrollingByHand(false)
         #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_000)) == 2_367)
+        #expect(state.takeMotion() == .jump)
+    }
+
+    /// The glide puts the scroll view in `.animating` and then `.idle`, which isn't a hand on it:
+    /// that mustn't ask for the glide's target again without animation.
+    @Test func theGlidesOwnPhasesDontJumpIt() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_300))
+        #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_300)) == 2_667)
         #expect(state.takeMotion() == .resize)
-        #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_200)) == nil)
+        #expect(state.scrollingByHand(false) == nil)
+        #expect(state.takeMotion() == .jump)
+        #expect(state.followsEnd)
+    }
+
+    /// A chat opened at its NEW line takes its room as it opens: it keeps its place in one frame.
+    @Test func aChatAwayFromItsEndKeepsItsPlaceAtOnce() {
+        var state = phone()
+        state.leaveEnd(atReload: 0)
+        _ = state.update(.init(contentHeight: 1_500, height: 820, offset: 0))
+        #expect(state.update(.init(contentHeight: 1_500, height: 670, offset: 0)) == 150)
+        #expect(state.takeMotion() == .jump)
     }
 
     /// A reply lands while you follow the end: the conversation glides up to it.
@@ -134,7 +155,7 @@ struct ConversationGlideTests {
         #expect(state.update(.init(contentHeight: 3_000, height: 400, offset: 2_500)) == nil)
         // The bars over the box grow by 100: the line at the bottom stays there, at 2,600.
         #expect(state.update(.init(contentHeight: 3_000, height: 300, offset: 2_500)) == 2_600)
-        #expect(state.takeMotion() == .resize)
+        #expect(state.takeMotion() == .jump)
     }
 
     /// Earlier messages come in above while the conversation glides to its end: it goes to the new
