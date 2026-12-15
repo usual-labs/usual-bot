@@ -145,20 +145,7 @@ struct ConversationScroll<Content: View>: View {
                 } action: { _, viewport in
                     viewportChanged(viewport) { scrollTo($0, with: proxy) }
                 }
-                #if DEBUG
-                    // TEMPORARY (FeelProbe): every position the scroll view reports, whoever moved it.
-                    .onScrollGeometryChange(for: ScrollGeometry.self) {
-                        $0
-                    } action: { [probeID, tracker] _, g in
-                        FeelProbe.note(
-                            "chat \(probeID) geometry animating=\(tracker.state.isAnimating) "
-                                + "offset=\(g.contentOffset.y) insetTop=\(g.contentInsets.top) "
-                                + "insetBottom=\(g.contentInsets.bottom) container=\(g.containerSize.height) "
-                                + "content=\(g.contentSize.height)")
-                    }
-                #endif
                 .onScrollPhaseChange { _, phase in
-                    FeelProbe.note("chat \(probeID) phase \(String(describing: phase))")
                     let byHand = phase == .tracking || phase == .interacting || phase == .decelerating
                     // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
                     let touching = phase == .tracking || phase == .interacting
@@ -212,7 +199,6 @@ struct ConversationScroll<Content: View>: View {
             }
             .onChange(of: jump, initial: true) { _, jump in
                 guard let jump else { return }
-                FeelProbe.note("chat \(probeID) jump item=\(jump.itemID) laidOut=\(reload == settledReload)")
                 jumped()
                 apply {
                     $0.leaveEnd(atReload: reload)
@@ -234,14 +220,12 @@ struct ConversationScroll<Content: View>: View {
                 if phase == .active { apply { $0.resume() } }
             }
             .onChange(of: arrival, initial: true) {
-                FeelProbe.note("chat \(probeID) arrival count=\(arrival.count)")
                 apply {
                     $0.arrived(atReload: reload)
                     return nil
                 }
             }
             .onChange(of: sent, initial: true) {
-                FeelProbe.note("chat \(probeID) sent count=\(sent.count)")
                 apply { $0.sent(sent) }
             }
             .onChange(of: received, initial: true) {
@@ -280,9 +264,6 @@ struct ConversationScroll<Content: View>: View {
 
     private var scroll: ConversationScrollState { tracker.state }
 
-    /// TEMPORARY (FeelProbe): tells the kept conversations apart in the log.
-    private var probeID: Int { ObjectIdentifier(tracker).hashValue % 10_000 }
-
     /// The scroll view moved or changed size.
     private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
         apply { $0.update(viewport) }
@@ -299,14 +280,9 @@ struct ConversationScroll<Content: View>: View {
 
     /// Changes the scroll state, redraws only when what's drawn changed, and makes the correction
     /// the change asks for.
-    private func apply(_ change: (inout ConversationScrollState) -> CGFloat?, line: Int = #line) {
+    private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         let offset = change(&tracker.state)
         let motion = tracker.state.takeMotion()
-        if let offset {
-            FeelProbe.note(
-                "chat \(probeID) move to=\(offset) \(motion) from line \(line) follows=\(tracker.state.followsEnd) "
-                    + "animating=\(tracker.state.isAnimating)")
-        }
         drawChrome()
         move(to: offset, motion)
     }
@@ -397,7 +373,6 @@ struct ConversationScroll<Content: View>: View {
     private func show(_ itemID: Int, _ reach: (Int) -> Bool, again: Bool = true) {
         tracker.isShowing = true
         defer { tracker.isShowing = false }
-        FeelProbe.note("chat \(probeID) show item=\(itemID) again=\(again)")
         guard reach(itemID) else {
             tracker.pendingJump = itemID
             return
@@ -443,17 +418,13 @@ struct ConversationScroll<Content: View>: View {
                 // completion comes as the scroll view starts, or says it didn't draw it.
                 withAnimation(glide) {
                     position.scrollTo(y: offset)
-                } completion: { [tracker, probeID] in
-                    FeelProbe.note(
-                        "chat \(probeID) glide over at=\(offset) animating=\(tracker.state.isAnimating)")
+                } completion: { [tracker] in
                     tracker.state.glideCompleted(at: offset)
                 }
                 // In case the scroll view never animates it.
-                Task { @MainActor [tracker, probeID] in
+                Task { @MainActor [tracker] in
                     try? await Task.sleep(for: Self.glideOverdue)
-                    if tracker.state.glideOverdue(at: offset) {
-                        FeelProbe.note("chat \(probeID) glide dropped at=\(offset)")
-                    }
+                    tracker.state.glideOverdue(at: offset)
                 }
                 return
             }

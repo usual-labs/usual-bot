@@ -673,7 +673,6 @@ struct MessageBox: View {
 
     /// `queueing`: the message waits for the running reply to end, where there's a queue.
     private func submit(queueing: Bool = false) {
-        FeelProbe.note("send press")
         // Return with a menu open picks its row. On iPhone the field submits for the same press
         // after the key handler picked, which must not send the command you just picked.
         if let pickedAt, Date.now.timeIntervalSince(pickedAt) < 0.3 {

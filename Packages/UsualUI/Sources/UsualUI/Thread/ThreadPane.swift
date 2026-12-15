@@ -702,21 +702,10 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                         .onGeometryChange(for: CGFloat.self) {
                             $0.safeAreaInsets.bottom
                         } action: {
-                            FeelProbe.note("pane bottomInset=\($0)")
                             bottomInset = $0
                             homeIndicator = Self.windowBottomInset
                         }
                 }
-                #if DEBUG
-                    // TEMPORARY (FeelProbe): when the keyboard says it moves, against the chat's moves.
-                    .onReceive(
-                        NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)
-                    ) {
-                        let frame = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
-                        let duration = $0.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double
-                        FeelProbe.note("keyboard will move top=\(frame?.minY ?? -1) duration=\(duration ?? -1)")
-                    }
-                #endif
                 .navigationBarTitleDisplayMode(.inline)
                 // The system groups the actions in one glass capsule; the name brings its own.
                 .toolbar {
