@@ -725,16 +725,12 @@ struct MessageBox: View {
     }
 
     /// Empties the box, puts the keyboard away and sends `message`, or queues it. On iPhone the
-    /// message goes once the emptied box is drawn (`SendHandOff`). An edit goes at once: sending
-    /// it ends it, and the box is then your draft's again, which emptying first would flash.
+    /// message and the keyboard go once the emptied box is drawn (`SendHandOff`). An edit goes at
+    /// once: sending it ends it, and the box is then your draft's again, which emptying first
+    /// would flash.
     private func hand(_ message: String, queueing: Bool) {
         let go: @MainActor (String) -> Void = { [queue, send] message in
             if queueing, let queue { queue(message) } else { send(message) }
-        }
-        let clear = {
-            text = ""
-            quotes?.wrappedValue = []
-            putKeyboardAway()
         }
         if editing?.wrappedValue == true {
             text = ""
@@ -742,7 +738,12 @@ struct MessageBox: View {
             quotes?.wrappedValue = []
             putKeyboardAway()
         } else {
-            SendHandOff().send(message, clear: clear, to: go)
+            SendHandOff().send(
+                message,
+                clear: {
+                    text = ""
+                    quotes?.wrappedValue = []
+                }, keyboardAway: putKeyboardAway, to: go)
         }
     }
 

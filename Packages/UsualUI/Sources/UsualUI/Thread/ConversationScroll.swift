@@ -447,10 +447,12 @@ struct ConversationScroll<Content: View>: View {
                     FeelProbe.note(
                         "chat \(probeID) glide over at=\(offset) animating=\(tracker.state.isAnimating)")
                 }
-                // In case the scroll view never animates it, or stops short without saying so.
-                Task { @MainActor in
+                // In case the scroll view never animates it.
+                Task { @MainActor [tracker, probeID] in
                     try? await Task.sleep(for: Self.glideOverdue)
-                    apply { $0.glideOverdue(at: offset) }
+                    if tracker.state.glideOverdue(at: offset) {
+                        FeelProbe.note("chat \(probeID) glide dropped at=\(offset)")
+                    }
                 }
                 return
             }

@@ -62,7 +62,8 @@ struct ConversationGlideTests {
         #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_300)) == 2_667)
         _ = state.takeMotion()
         #expect(state.scrollingByHand(false, animating: true) == nil)
-        #expect(state.glideOverdue(at: 2_667) == nil)
+        let dropped = state.glideOverdue(at: 2_667)
+        #expect(!dropped)
         #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_303)) == nil)
         #expect(state.scrollingByHand(false) == 2_667)
         #expect(state.takeMotion() == .jump)
@@ -72,18 +73,19 @@ struct ConversationGlideTests {
         #expect(state.takeMotion() == .jump)
     }
 
-    /// A glide the scroll view never animates, as the keyboard going down logged, lands once its
-    /// time is up; a glide gone elsewhere since isn't touched.
-    @Test func aGlideThatNeverStartsLandsWhenOverdue() {
+    /// A glide the scroll view never starts drawing, as one asked for while the keyboard came up
+    /// in a short chat, is dropped when its time is up, not landed then: landed, it moved the chat
+    /// half a second after the keys settled. Later reports are corrected as usual.
+    @Test func aGlideNeverDrawnIsDroppedWhenOverdue() {
         var state = phone()
-        _ = state.update(.init(contentHeight: 3_000, height: 333, offset: 2_667))
-        #expect(state.update(.init(contentHeight: 3_000, height: 700, offset: 2_667)) == 2_300)
-        _ = state.takeMotion()
-        #expect(state.update(.init(contentHeight: 3_000, height: 700, offset: 2_500)) == nil)
-        #expect(state.glideOverdue(at: 2_100) == nil)
-        #expect(state.glideOverdue(at: 2_300) == 2_300)
+        _ = state.update(.init(contentHeight: 369, height: 670, offset: 0))
+        #expect(state.update(.init(contentHeight: 369, height: 347, offset: 0)) == 22)
+        #expect(state.takeMotion() == .resize)
+        let dropped = state.glideOverdue(at: 22)
+        #expect(dropped)
         #expect(state.takeMotion() == .jump)
-        #expect(state.glideOverdue(at: 2_300) == nil)
+        #expect(state.update(.init(contentHeight: 369, height: 347, offset: 10)) == 22)
+        #expect(state.takeMotion() == .jump)
     }
 
     /// A chat opened at its NEW line takes its room as it opens: it keeps its place in one frame.
@@ -278,22 +280,29 @@ struct ConversationGlideTests {
     }
 
     /// The box is emptied in the same update as Send; the message waits for the next drawing.
-    @Test func theBoxEmptiesFirst() {
+    /// The box is emptied in the same update as Send. The message and the keyboard wait for the
+    /// next drawing and go together, so the chat makes room for both at once, as before: the
+    /// keyboard sent ahead let a room go down 285 pt and back up 52 pt.
+    @Test func theBoxEmptiesFirstAndTheKeyboardGoesWithTheMessage() {
         var drawn: (@MainActor () -> Void)?
         var events: [String] = []
         SendHandOff(afterDrawing: { drawn = $0 })
-            .send("Hello", clear: { events.append("cleared") }, to: { events.append("sent \($0)") })
+            .send(
+                "Hello", clear: { events.append("cleared") }, keyboardAway: { events.append("keyboard away") },
+                to: { events.append("sent \($0)") })
         #expect(events == ["cleared"])
         drawn?()
-        #expect(events == ["cleared", "sent Hello"])
+        #expect(events == ["cleared", "sent Hello", "keyboard away"])
     }
 
     #if os(macOS)
         /// The Mac has no keyboard to put away: the message goes in the same update.
         @Test func theMacSendsAtOnce() {
             var events: [String] = []
-            SendHandOff().send("Hello", clear: { events.append("cleared") }, to: { events.append("sent \($0)") })
-            #expect(events == ["cleared", "sent Hello"])
+            SendHandOff().send(
+                "Hello", clear: { events.append("cleared") }, keyboardAway: { events.append("keyboard away") },
+                to: { events.append("sent \($0)") })
+            #expect(events == ["cleared", "sent Hello", "keyboard away"])
         }
     #endif
 }

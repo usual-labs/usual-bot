@@ -4,21 +4,32 @@ import SwiftUI
     import QuartzCore
 #endif
 
-/// Sending, in the order it's seen: the box empties and the keyboard starts down first, and the
-/// message reaches the chat once that has been drawn. On an iPhone 16 Pro the typed text stayed in
-/// the box for about 230 ms after Send was pressed while all of it happened in one update; that
-/// the chat taking the message was the wait is a reading of the code, not measured. In the iOS 27
-/// Simulator this emptied the box after 117–137 ms instead of 265–282. iPad, which has the
-/// iPhone's message box and keyboard, waits the same way. The Mac's box has no keyboard to put
-/// away and hands the message on at once.
+/// Sending, in the order it's seen: the box empties first, and the message reaches the chat once
+/// that has been drawn, in the same update as the keyboard is put away, as before. On an iPhone 16
+/// Pro the typed text stayed in the box for about 230 ms after Send was pressed while all of it
+/// happened in one update; that the chat taking the message was the wait is a reading of the code,
+/// not measured. In the iOS 27 Simulator this emptied the box after 98–160 ms instead of 300–323.
+/// The keyboard went with the box at first, and the message then reached the chat while the
+/// keyboard's room was on its way back: in a room it went down 285 pt and back up 52 pt, the
+/// message's height, a moment later, and in some chats the box hung over a black band where the
+/// keys had been and your message slid (December 2026). Given the keyboard with it, the chat makes
+/// room for both at once. iPad, which has the iPhone's message box and keyboard, waits the same
+/// way. The Mac's box has no keyboard to put away and hands the message on at once.
 @MainActor struct SendHandOff {
     /// Runs its work once what changed so far is on screen.
     var afterDrawing: @MainActor (@escaping @MainActor () -> Void) -> Void = Self.onceDrawn
 
-    /// Empties the box with `clear`, then hands `message` to `send`.
-    func send(_ message: String, clear: () -> Void, to send: @escaping @MainActor (String) -> Void) {
+    /// Empties the box with `clear`, then hands `message` to `send` and puts the keyboard away
+    /// (`keyboardAway`) together.
+    func send(
+        _ message: String, clear: () -> Void, keyboardAway: @escaping @MainActor () -> Void,
+        to send: @escaping @MainActor (String) -> Void
+    ) {
         clear()
-        afterDrawing { send(message) }
+        afterDrawing {
+            send(message)
+            keyboardAway()
+        }
     }
 
     static func onceDrawn(_ work: @escaping @MainActor () -> Void) {

@@ -190,13 +190,16 @@ struct ConversationScrollState {
     }
 
     /// The glide to `target` has had its time and the scroll view isn't drawing it: it never
-    /// started, or stopped short. What's left lands at once. The animation's own completion can't
-    /// say this: it came 2–19 ms after the scroll view started, with the conversation still where
-    /// it began (iOS 27 Simulator, December 2026).
-    mutating func glideOverdue(at target: CGFloat) -> CGFloat? {
-        guard let gliding, abs(gliding - target) <= 1, !isAnimating else { return nil }
+    /// started (one it draws ends at `.idle`, in `scrollingByHand`). It's dropped, so it no longer
+    /// holds back corrections, and what the scroll view did with the request stands, as with a move
+    /// made in one frame. Landed here instead, one asked for as the keyboard came up in a short
+    /// chat, before the scroll view had the keyboard's inset, moved the chat 22 pt half a second
+    /// after the keys settled (iOS 27 Simulator, December 2026). The animation's own completion
+    /// can't say when a glide is over: it came 2–19 ms after the scroll view started.
+    @discardableResult mutating func glideOverdue(at target: CGFloat) -> Bool {
+        guard let gliding, abs(gliding - target) <= 1, !isAnimating else { return false }
         self.gliding = nil
-        return correction
+        return true
     }
 
     /// Where to scroll so what was at the bottom of the screen stays there, when only the space
