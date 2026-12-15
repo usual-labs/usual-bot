@@ -702,7 +702,11 @@ struct MessageBox: View {
             attaching.attachments = []
             longPaste.forgetUndo()
             longPaste.expect("")
-            hand(PastedText.inline(quoted.message(text), pastes), queueing: queueing)
+            let message = PastedText.inline(quoted.message(text), pastes)
+            text = ""
+            if queueing, let queue { queue(message) } else { send(message) }
+            quotes?.wrappedValue = []
+            putKeyboardAway()
             return
         }
         if let attaching, !attaching.attachments.isEmpty, editing?.wrappedValue != true {
@@ -722,30 +726,12 @@ struct MessageBox: View {
             }
             return
         }
-        hand(quoted.message(text), queueing: queueing)
-    }
-
-    /// Empties the box, puts the keyboard away and sends `message`, or queues it. On iPhone the
-    /// message and the keyboard go once the emptied box is drawn (`SendHandOff`). An edit goes at
-    /// once: sending it ends it, and the box is then your draft's again, which emptying first
-    /// would flash.
-    private func hand(_ message: String, queueing: Bool) {
-        let go: @MainActor (String) -> Void = { [queue, send] message in
-            if queueing, let queue { queue(message) } else { send(message) }
-        }
-        if editing?.wrappedValue == true {
-            text = ""
-            go(message)
-            quotes?.wrappedValue = []
-            putKeyboardAway()
-        } else {
-            SendHandOff().send(
-                message,
-                clear: {
-                    text = ""
-                    quotes?.wrappedValue = []
-                }, keyboardAway: putKeyboardAway, to: go)
-        }
+        // Emptied before it goes: sending an edit ends it, and the box is then your draft's again.
+        let message = quoted.message(text)
+        text = ""
+        if queueing, let queue { queue(message) } else { send(message) }
+        quotes?.wrappedValue = []
+        putKeyboardAway()
     }
 
     // MARK: Long pastes and voice notes
