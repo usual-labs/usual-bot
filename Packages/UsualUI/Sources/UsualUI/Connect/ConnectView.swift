@@ -17,27 +17,45 @@ struct ConnectView<Options: View>: View {
     @FocusState private var addressFocused: Bool
     /// How much of the window the keyboard covers above the home indicator (iPhone and iPad).
     @State private var keyboardHeight: CGFloat = 0
-    /// The form's side margin, measured on the address cell, so the bar's button lines up with
-    /// the cells on every width (16 pt on most iPhones, 20 on the largest).
-    @State private var cellMargin: CGFloat = 16
+    /// iPhone: the address cell's inset from the form's edge, once it's laid out.
+    @State private var measuredMargin: CGFloat?
+    @State private var formWidth: CGFloat = 0
+    /// iPhone: how far the form is scrolled from its top.
+    @State private var scrolled: CGFloat = 0
+    /// iPhone: where Back or Cancel sits in the heading with the form at its top. It's drawn
+    /// there, pinned, so it never scrolls away.
+    @State private var topActionRest: CGRect?
+    /// iPhone: the bottom of a problem under the field, and the top of the bar with its fade.
+    @State private var problemBottom: CGFloat?
+    @State private var barTop: CGFloat?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var layout: ConnectLayout {
         ConnectLayout(
             addressFocused: addressFocused, keyboardHeight: keyboardHeight, signingIn: isSigningIn,
-            largeText: dynamicTypeSize.isAccessibilitySize)
+            largeText: dynamicTypeSize.isAccessibilitySize, adding: Self.isPhone && isAdding)
+    }
+
+    private static var isPhone: Bool {
+        #if os(iOS)
+            true
+        #else
+            false
+        #endif
     }
 
     var body: some View {
         ScrollViewReader { scroller in
             form
                 #if os(iOS)
-                    // A problem after Go, or one the screen opened with, shows under the field: brought
-                    // into view when the form runs under the bar. Afterwards, so the rows that came
-                    // back with the keys are in place.
+                    // A problem after Go, or one the screen opened with, shows under the field. When
+                    // it runs under the bar, the form scrolls the least that clears it, and again when
+                    // the keys go down and the rows come back over it.
                     .onChange(of: model.problem, initial: true) { _, problem in
-                        guard problem != nil else { return }
-                        Task { @MainActor in scroller.scrollTo(Self.addressRow, anchor: .top) }
+                        if problem != nil { revealProblem(scroller) }
+                    }
+                    .onChange(of: layout.isTyping) { _, typing in
+                        if !typing, model.problem != nil { revealProblem(scroller) }
                     }
                 #endif
         }
@@ -52,7 +70,8 @@ struct ConnectView<Options: View>: View {
         #endif
     }
 
-    private static var addressRow: String { "address" }
+    private static var problemID: String { "problem" }
+    private static var space: String { "connect" }
 
     private var form: some View {
         let layout = self.layout
@@ -99,7 +118,6 @@ struct ConnectView<Options: View>: View {
                     #endif
                     .focused($addressFocused)
                     .onSubmit(signIn)
-                    .id(Self.addressRow)
                 } header: {
                     Text("Or type its address")
                 } footer: {
@@ -108,6 +126,16 @@ struct ConnectView<Options: View>: View {
                             Text(problem).foregroundStyle(Theme.danger)
                             if let code = model.problemCode { ErrorCodeLine(code: code) }
                         }
+                        .id(Self.problemID)
+                        #if os(iOS)
+                            .onGeometryChange(for: CGFloat.self) {
+                                $0.frame(in: .named(Self.space)).maxY
+                            } action: {
+                                problemBottom = $0
+                            }
+                            // A footer far off screen isn't laid out, so its last place is stale.
+                            .onDisappear { problemBottom = nil }
+                        #endif
                     }
                 }
                 #if os(macOS)
@@ -144,9 +172,30 @@ struct ConnectView<Options: View>: View {
             // scrolls under the bar, which hides it as the chat's message box does, and the form
             // leaves room for the bar under its last row.
             .safeAreaBar(edge: .bottom, spacing: 0) {
-                if !layout.barIsEmpty { bar(layout) }
+                if !layout.barIsEmpty {
+                    bar(layout).onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .named(Self.space)).minY
+                    } action: {
+                        barTop = $0
+                    }
+                    .onDisappear { barTop = nil }
+                }
             }
             .softScrollEdges()
+            .onScrollGeometryChange(for: CGFloat.self) {
+                $0.contentOffset.y + $0.contentInsets.top
+            } action: { _, offset in
+                scrolled = offset
+            }
+            .overlay(alignment: .topLeading) {
+                if let rest = topActionRest, hasTopAction { pinnedTopAction(at: rest) }
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                formWidth = $0
+            }
+            .coordinateSpace(.named(Self.space))
             .readsKeyboardHeight($keyboardHeight)
             // Once per visit, not each time the section comes back with the keys down.
             .task(id: isAdding ? model.cloudHomeGateway?.id ?? "" : nil) {
@@ -159,31 +208,36 @@ struct ConnectView<Options: View>: View {
     #if os(iOS)
         /// Sign In, 12 pt above the keys while typing; with the keys down, "Not made by Nous
         /// Research." under it. Signing in, only that line. On the form's colour, fading into it
-        /// above, and it takes every tap on it, so none reaches a row under it.
+        /// above. The fade is part of the bar's height, so the form's last row and a problem
+        /// under the field scroll clear of it too. The solid part takes every tap on it, so none
+        /// reaches a row under it; the fade lets them through.
         private func bar(_ layout: ConnectLayout) -> some View {
-            VStack(spacing: 8) {
-                if layout.showsButton { signInButton }
-                if layout.showsIndependentLine {
-                    IndependentLine()
-                        .font(.footnote)
-                        .foregroundStyle(Theme.secondaryInk)
+            VStack(spacing: 0) {
+                LinearGradient(
+                    colors: [Self.formColour.opacity(0), Self.formColour], startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: Self.fade)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                VStack(spacing: 8) {
+                    if layout.showsButton { signInButton }
+                    if layout.showsIndependentLine {
+                        IndependentLine()
+                            .font(.footnote)
+                            .foregroundStyle(Theme.secondaryInk)
+                    }
+                }
+                .padding(.horizontal, ConnectLayout.cellMargin(measured: measuredMargin, formWidth: formWidth))
+                .padding(.top, 8)
+                .padding(.bottom, layout.isTyping ? 12 : 8)
+                .background {
+                    Self.formColour.ignoresSafeArea(.container, edges: .bottom).accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, cellMargin)
-            .padding(.top, 8)
-            .padding(.bottom, layout.isTyping ? 12 : 8)
-            .background {
-                Color.clear
-                    .contentShape(.rect)
-                    .onTapGesture {}
-                    .accessibilityHidden(true)
-            }
-            .background {
-                ComposerFloor(colour: Self.formColour)
-                    .padding(.top, -ComposerFloor.fade)
-                    .ignoresSafeArea(.container, edges: .bottom)
-            }
         }
+
+        /// As far as the form fades into the bars.
+        private static var fade: CGFloat { 24 }
 
         /// A grouped form's own background.
         private static var formColour: Color { Color(uiColor: .systemGroupedBackground) }
@@ -193,26 +247,65 @@ struct ConnectView<Options: View>: View {
             Color(uiColor: .secondarySystemGroupedBackground)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.frame(in: .scrollView).minX
-                } action: { margin in
-                    // Anything odd keeps the usual 16 pt.
-                    cellMargin = (8...40).contains(margin) ? margin : 16
+                } action: {
+                    measuredMargin = $0
                 }
+        }
+
+        /// Back or Cancel where the heading has it at rest, staying there as the form scrolls,
+        /// as the Settings gear does. Rows scrolling under it go under the form's colour, which
+        /// comes in as they do, so at rest nothing differs from the heading's own.
+        private func pinnedTopAction(at rest: CGRect) -> some View {
+            ZStack(alignment: .topLeading) {
+                VStack(spacing: 0) {
+                    Self.formColour.ignoresSafeArea(.container, edges: .top)
+                        .frame(height: rest.maxY + 6)
+                    LinearGradient(
+                        colors: [Self.formColour, Self.formColour.opacity(0)], startPoint: .top, endPoint: .bottom
+                    )
+                    .frame(height: Self.fade)
+                }
+                .opacity(min(1, max(0, scrolled) / Self.fade))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                topAction
+                    .frame(width: rest.width, height: rest.height, alignment: .leading)
+                    .padding(.leading, rest.minX)
+                    .padding(.top, rest.minY)
+                    // First, as in the heading.
+                    .accessibilitySortPriority(1)
+            }
+        }
+
+        /// Scrolls a problem clear of the bar if it isn't, once the rows that came back are in
+        /// place.
+        private func revealProblem(_ scroller: ScrollViewProxy) {
+            Task { @MainActor in
+                guard ConnectLayout.problemNeedsScroll(problemBottom: problemBottom, barTop: barTop) else { return }
+                scroller.scrollTo(Self.problemID, anchor: .bottom)
+            }
         }
     #endif
 
     private func heading(_ layout: ConnectLayout) -> some View {
         VStack(spacing: 6) {
-            if let back {
-                // In the page, not over it: the Mac's window buttons sit in the top corner.
-                Button(action: back) {
-                    Label("Back", systemImage: "chevron.left")
-                }
-                .buttonStyle(.clickable(.borderless))
-                .foregroundStyle(Theme.secondaryInk)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else if showsTopCancel {
-                // Add Gateway has no Back: Cancel takes its place, in reach while you type.
-                cancelButton.frame(maxWidth: .infinity, alignment: .leading)
+            if hasTopAction {
+                #if os(iOS)
+                    // Keeps its place in the heading; once measured, the pinned copy is the one seen.
+                    topAction
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .named(Self.space))
+                        } action: { frame in
+                            // Measured only with the form at its top: that's where it's pinned.
+                            if abs(scrolled) < 0.5 { topActionRest = frame }
+                        }
+                        .opacity(topActionRest == nil ? 1 : 0)
+                        .allowsHitTesting(topActionRest == nil)
+                        .accessibilityHidden(topActionRest != nil)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                #else
+                    topAction.frame(maxWidth: .infinity, alignment: .leading)
+                #endif
             }
             if layout.showsMark {
                 HermesMark().zoomedFrame(width: 96, height: 96).padding(.bottom, 18)
@@ -247,17 +340,27 @@ struct ConnectView<Options: View>: View {
         return false
     }
 
-    /// iPhone: Add Gateway's Cancel at the top left, where Back would be. Signing in, the
-    /// waiting card's own Cancel is the one.
+    /// iPhone: Add Gateway's Cancel at the top left, where Back would be.
     private var showsTopCancel: Bool {
-        #if os(iOS)
-            back == nil && isAdding && !isSigningIn
-        #else
-            false
-        #endif
+        Self.isPhone
+            && ConnectLayout.showsTopCancel(hasBack: back != nil, adding: isAdding, signingIn: isSigningIn)
     }
 
     private var hasTopAction: Bool { back != nil || showsTopCancel }
+
+    /// Back to the Welcome screen's step before, or Add Gateway's Cancel. In the page, not over
+    /// it: the Mac's window buttons sit in the top corner.
+    @ViewBuilder private var topAction: some View {
+        if let back {
+            Button(action: back) {
+                Label("Back", systemImage: "chevron.left")
+            }
+            .buttonStyle(.clickable(.borderless))
+            .foregroundStyle(Theme.secondaryInk)
+        } else if showsTopCancel {
+            cancelButton
+        }
+    }
 
     /// Add Gateway brought you here from a gateway you can go back to.
     private var cancelButton: some View {

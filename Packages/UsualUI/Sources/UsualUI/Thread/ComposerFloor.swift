@@ -14,15 +14,12 @@ struct ComposerFloor: View {
     /// them, the last line ends where the fade starts.
     static let clearance: CGFloat = fade - 16
 
-    /// The pane's, or what's behind another bar, such as the iPhone sign-in screen's form.
-    var colour: Color = Theme.pane
-
     var body: some View {
         VStack(spacing: 0) {
             // The pane's own colour gone clear: plain `.clear` greys the middle in light mode.
-            LinearGradient(colors: [colour.opacity(0), colour], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Theme.pane.opacity(0), Theme.pane], startPoint: .top, endPoint: .bottom)
                 .frame(height: Self.fade)
-            colour
+            Theme.pane
         }
         // Scrolling over it still scrolls the conversation.
         .allowsHitTesting(false)

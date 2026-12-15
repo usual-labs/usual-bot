@@ -5,14 +5,15 @@ import Testing
 
 /// What the address screen shows while you type: the field and Sign In above the keys, on every iPhone.
 struct ConnectLayoutTests {
-    /// An iPhone's keys, from the top of the keyboard to the bottom of the screen.
-    private let keys: CGFloat = 336
+    /// An iPhone's keys, from the top of the keyboard to the home indicator.
+    private let keys: CGFloat = 302
 
     @Test func typingWithTheKeysUpLeavesOnlyTheFieldAndTheButton() {
         let layout = ConnectLayout(addressFocused: true, keyboardHeight: keys, signingIn: false)
         #expect(layout.isTyping)
         #expect(!layout.showsMark)
         #expect(!layout.showsFinder)
+        #expect(!layout.showsCloudMachines)
         #expect(!layout.showsScanCode)
         #expect(!layout.showsNoteLink)
         #expect(!layout.showsIndependentLine)
@@ -25,7 +26,6 @@ struct ConnectLayoutTests {
             let layout = ConnectLayout(addressFocused: true, keyboardHeight: height, signingIn: false)
             #expect(layout == ConnectLayout(addressFocused: false, keyboardHeight: 0, signingIn: false))
             #expect(!layout.isTyping)
-            #expect(layout.showsMark && layout.showsFinder && layout.showsScanCode && layout.showsIndependentLine)
         }
     }
 
@@ -59,11 +59,19 @@ struct ConnectLayoutTests {
         }
     }
 
-    @Test func addingAGatewaysCloudMachinesStepOutOnlyWhileTyping() {
-        // Add Gateway's own rows are drawn only when adding; the rule says when they may show.
-        #expect(!ConnectLayout(addressFocused: true, keyboardHeight: keys, signingIn: false).showsCloudMachines)
-        #expect(ConnectLayout(addressFocused: true, keyboardHeight: 0, signingIn: false).showsCloudMachines)
-        #expect(ConnectLayout(addressFocused: false, keyboardHeight: 0, signingIn: false).showsCloudMachines)
+    @Test func addGatewayNeverShowsTheMark() {
+        for (focused, height) in [(false, CGFloat(0)), (true, 0), (true, keys)] {
+            let adding = ConnectLayout(addressFocused: focused, keyboardHeight: height, signingIn: false, adding: true)
+            #expect(!adding.showsMark)
+        }
+        #expect(!ConnectLayout(addressFocused: false, keyboardHeight: 0, signingIn: true, adding: true).showsMark)
+        // Without the mark it isn't typing: its other rows stay until the keys are up.
+        let resting = ConnectLayout(addressFocused: false, keyboardHeight: 0, signingIn: false, adding: true)
+        #expect(!resting.isTyping)
+        #expect(resting.showsCloudMachines && resting.showsFinder && resting.showsIndependentLine)
+        let typing = ConnectLayout(addressFocused: true, keyboardHeight: keys, signingIn: false, adding: true)
+        #expect(typing.isTyping)
+        #expect(!typing.showsCloudMachines)
     }
 
     @Test func accessibilityTextMovesTheLineFromTheBarToTheForm() {
@@ -78,5 +86,40 @@ struct ConnectLayoutTests {
         let signingIn = ConnectLayout(addressFocused: false, keyboardHeight: 0, signingIn: true, largeText: true)
         #expect(signingIn.barIsEmpty)
         #expect(signingIn.showsIndependentLineInForm)
+    }
+
+    @Test func theKeyboardIsWhatTheSafeAreaHasBeyondTheHomeIndicator() {
+        #expect(ConnectLayout.keyboardHeight(safeAreaBottom: 336, windowBottom: 34) == 302)
+        #expect(ConnectLayout.keyboardHeight(safeAreaBottom: 34, windowBottom: 34) == 0)
+        #expect(ConnectLayout.keyboardHeight(safeAreaBottom: 260, windowBottom: 0) == 260)
+        // Mid-rotation the window can report more than the view: never below 0.
+        #expect(ConnectLayout.keyboardHeight(safeAreaBottom: 0, windowBottom: 21) == 0)
+    }
+
+    @Test func theBarsMarginIsTheMeasuredCellsOrUIKitsRule() {
+        #expect(ConnectLayout.cellMargin(measured: 20, formWidth: 402) == 20)
+        #expect(ConnectLayout.cellMargin(measured: nil, formWidth: 375) == 16)
+        #expect(ConnectLayout.cellMargin(measured: nil, formWidth: 402) == 16)
+        #expect(ConnectLayout.cellMargin(measured: nil, formWidth: 440) == 20)
+        #expect(ConnectLayout.cellMargin(measured: nil, formWidth: 414) == 20)
+        // An odd reading, such as a row mid-insert, falls back to the rule.
+        #expect(ConnectLayout.cellMargin(measured: 0, formWidth: 440) == 20)
+        #expect(ConnectLayout.cellMargin(measured: 120, formWidth: 375) == 16)
+    }
+
+    @Test func cancelTakesBacksPlaceOnlyOnAddGateway() {
+        #expect(ConnectLayout.showsTopCancel(hasBack: false, adding: true, signingIn: false))
+        #expect(!ConnectLayout.showsTopCancel(hasBack: true, adding: true, signingIn: false))
+        #expect(!ConnectLayout.showsTopCancel(hasBack: false, adding: false, signingIn: false))
+        // Signing in, the waiting card's Cancel is the way out.
+        #expect(!ConnectLayout.showsTopCancel(hasBack: false, adding: true, signingIn: true))
+    }
+
+    @Test func aProblemScrollsOnlyWhenItRunsIntoTheBar() {
+        #expect(!ConnectLayout.problemNeedsScroll(problemBottom: 650, barTop: 722))
+        #expect(!ConnectLayout.problemNeedsScroll(problemBottom: 722, barTop: 722))
+        #expect(ConnectLayout.problemNeedsScroll(problemBottom: 735, barTop: 722))
+        #expect(ConnectLayout.problemNeedsScroll(problemBottom: nil, barTop: 722))
+        #expect(ConnectLayout.problemNeedsScroll(problemBottom: 650, barTop: nil))
     }
 }
