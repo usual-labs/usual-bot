@@ -440,12 +440,13 @@ struct ConversationScroll<Content: View>: View {
             if let glide = motion.animation(reduceMotion: reduceMotion) {
                 // Over the frames the keyboard or the new message takes, not in the first one.
                 // The scroll view's return to `.idle` ends it (`scrollingByHand`); this transaction's
-                // completion comes as the scroll view starts, so only the probe reads it.
+                // completion comes as the scroll view starts, or says it didn't draw it.
                 withAnimation(glide) {
                     position.scrollTo(y: offset)
                 } completion: { [tracker, probeID] in
                     FeelProbe.note(
                         "chat \(probeID) glide over at=\(offset) animating=\(tracker.state.isAnimating)")
+                    tracker.state.glideCompleted(at: offset)
                 }
                 // In case the scroll view never animates it.
                 Task { @MainActor [tracker, probeID] in

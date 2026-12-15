@@ -78,6 +78,8 @@ struct ConversationScrollState {
     private var motion = Motion.jump
     /// Where a glide under way is going: the corrections asked for on the way there are its own.
     private var gliding: CGFloat?
+    /// That glide's animation is over and the scroll view didn't draw it (`glideCompleted`).
+    private var glideNotDrawn = false
     /// Something came at the end of this load (`arrived`), for the next growth to glide to.
     private var arrivalToGlide = false
     /// You sent a message: the growth it brings shows at once, as Send's own feedback.
@@ -128,6 +130,9 @@ struct ConversationScrollState {
             sentToShow = false
         }
         if let target = gliding, abs(viewport.offset - target) <= 1 { gliding = nil }
+        // A glide the scroll view didn't draw isn't coming: where it stopped is corrected as any
+        // other move is, as before.
+        if gliding != nil, glideNotDrawn, !isAnimating { gliding = nil }
         // Moved away from where the glide is going while the scroll view isn't drawing it: it
         // isn't going there. A chat reopened while it was gliding ended 330 pt short and was put
         // right only when the glide was overdue, in one frame (iOS 27 Simulator, December 2026).
@@ -173,6 +178,7 @@ struct ConversationScrollState {
         guard glides else { return offset }
         if let target = gliding, abs(target - offset) <= 1 { return nil }
         gliding = offset
+        glideNotDrawn = false
         motion = kind
         return offset
     }
@@ -182,6 +188,18 @@ struct ConversationScrollState {
     mutating func takeMotion() -> Motion {
         defer { motion = .jump }
         return motion
+    }
+
+    /// The glide to `target` has run its animation's course (its completion), and the scroll view
+    /// isn't drawing it: it took the move in one frame, or as far as it could go then. The next
+    /// position it reports corrects what's left, as a move made in one frame is. In a room, two
+    /// glides were asked for as the keyboard came up, before it moved; the scroll view went to the
+    /// first, 18 pt short of the end it had no room for yet, and with the second taken as under
+    /// way nothing asked again: the chat rested there (iOS 27 Simulator, December 2026). A glide
+    /// it draws is `.animating` by then: the completion came 2–19 ms after it started.
+    mutating func glideCompleted(at target: CGFloat) {
+        guard let gliding, abs(gliding - target) <= 1, !isAnimating else { return }
+        glideNotDrawn = true
     }
 
     /// The glide to `target` was never drawn (Reduce Motion).
@@ -273,6 +291,7 @@ struct ConversationScrollState {
         let wasScrolling = isScrollingByHand
         let wasAnimating = isAnimating
         isAnimating = animating
+        if animating { glideNotDrawn = false }
         // The glide puts the scroll view in `.animating` and reports no position until it's back
         // to `.idle`, so the last position is from before it and the correction would be the
         // glide's own target: asked for without animation, it drew the whole glide in one frame

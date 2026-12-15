@@ -88,6 +88,32 @@ struct ConversationGlideTests {
         #expect(state.takeMotion() == .jump)
     }
 
+    /// Two glides asked for as the keyboard comes up, before the scroll view has its room: it goes
+    /// as far as it can, in one frame, and the next position it reports is corrected to the end,
+    /// rather than waited on as the glide under way.
+    @Test func aGlideNotDrawnIsCorrectedByTheNextPosition() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 1_700, height: 700, offset: 1_000))
+        #expect(state.update(.init(contentHeight: 1_700, height: 345, offset: 1_000)) == 1_355)
+        #expect(state.takeMotion() == .resize)
+        #expect(state.update(.init(contentHeight: 1_700, height: 327, offset: 1_000)) == 1_373)
+        #expect(state.takeMotion() == .resize)
+        state.glideCompleted(at: 1_355)
+        state.glideCompleted(at: 1_373)
+        #expect(state.update(.init(contentHeight: 1_700, height: 327, offset: 1_355)) == 1_373)
+        #expect(state.takeMotion() == .jump)
+    }
+
+    /// A glide the scroll view draws is `.animating` when its completion comes: it's left alone.
+    @Test func aGlideBeingDrawnIsNotCorrected() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 1_700, height: 700, offset: 1_000))
+        #expect(state.update(.init(contentHeight: 1_700, height: 327, offset: 1_000)) == 1_373)
+        _ = state.scrollingByHand(false, animating: true)
+        state.glideCompleted(at: 1_373)
+        #expect(state.update(.init(contentHeight: 1_700, height: 327, offset: 1_200)) == nil)
+    }
+
     /// A chat opened at its NEW line takes its room as it opens: it keeps its place in one frame.
     @Test func aChatAwayFromItsEndKeepsItsPlaceAtOnce() {
         var state = phone()

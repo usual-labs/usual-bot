@@ -8,7 +8,9 @@ import SwiftUI
 /// that has been drawn, in the same update as the keyboard is put away, as before. On an iPhone 16
 /// Pro the typed text stayed in the box for about 230 ms after Send was pressed while all of it
 /// happened in one update; that the chat taking the message was the wait is a reading of the code,
-/// not measured. In the iOS 27 Simulator this emptied the box after 98–160 ms instead of 300–323.
+/// not measured. In the iOS 27 Simulator the box now empties 30–68 ms after the press against
+/// main's 280–313, and the bubble shows when main's does (387–472 ms against 385–482), so the text
+/// is on screen nowhere for about 0.4 s; the probe's `send` lines are there to say where that goes.
 /// The keyboard went with the box at first, and the message then reached the chat while the
 /// keyboard's room was on its way back: in a room it went down 285 pt and back up 52 pt, the
 /// message's height, a moment later, and in some chats the box hung over a black band where the
@@ -26,9 +28,13 @@ import SwiftUI
         to send: @escaping @MainActor (String) -> Void
     ) {
         clear()
+        FeelProbe.note("send cleared")
         afterDrawing {
+            FeelProbe.note("send handoff start")
             send(message)
+            FeelProbe.note("send handoff sent")
             keyboardAway()
+            FeelProbe.note("send handoff end")
         }
     }
 
@@ -38,12 +44,18 @@ import SwiftUI
                 [
                     // Two refreshes: the first can come before this pass's drawing has been sent,
                     // when the touch that sent was handled late in the frame.
-                    { FrameWait(frames: 2, work: $0).start() },
+                    { done in
+                        FrameWait(frames: 2) {
+                            FeelProbe.note("send wait over by=frames")
+                            done()
+                        }.start()
+                    },
                     // The display stops refreshing in the background, and the box is already
                     // empty: the message mustn't wait for a frame that doesn't come.
                     { done in
                         Task { @MainActor in
                             try? await Task.sleep(for: .milliseconds(100))
+                            FeelProbe.note("send wait over by=timer")
                             done()
                         }
                     },
