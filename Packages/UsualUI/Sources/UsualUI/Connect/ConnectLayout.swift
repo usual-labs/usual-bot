@@ -71,25 +71,4 @@ enum ConnectLayout {
                 .first?.safeAreaInsets.bottom ?? 0
         }
     }
-
-    /// Sign In on iPhone: `.inkProminent`'s colours and its large capsule's 52 pt, except that
-    /// disabled it stays readable. The shared style dims to #161617 on #262629 (1.2:1); this is
-    /// `Theme.secondaryInk` on `Theme.selection`, 5.4:1 dark and 5.6:1 light. `.disabled` still
-    /// tells VoiceOver it's dimmed.
-    struct SignInButtonStyle: ButtonStyle {
-        @Environment(\.isEnabled) private var isEnabled
-
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label
-                .font(.body.weight(.semibold))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(isEnabled ? Theme.primaryInk : Theme.secondaryInk)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(isEnabled ? Theme.primary : Theme.selection, in: .capsule)
-                .contentShape(.capsule)
-                .opacity(configuration.isPressed ? 0.7 : 1)
-        }
-    }
 #endif

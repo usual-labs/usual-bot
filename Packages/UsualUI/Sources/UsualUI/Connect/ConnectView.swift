@@ -106,8 +106,10 @@ struct ConnectView<Options: View>: View {
         #if os(macOS)
             .readsSetupCodeDrops(model)
         #else
-            // Typing, Sign In sits on the keys, so it's never under them.
-            .safeAreaBar(edge: .bottom, spacing: 0) {
+            // Typing, Sign In sits on the keys, so it's never under them. An inset, not a
+            // `safeAreaBar`: that one's empty host stays an accessibility element with the keys
+            // down.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if typing { bar }
             }
             .readsKeyboardHeight($keyboardHeight)
@@ -217,19 +219,33 @@ struct ConnectView<Options: View>: View {
     }
 
     private var signInButton: some View {
-        let button = Button(action: signIn) {
+        let empty = model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty
+        return Button(action: signIn) {
             Text("Sign in with browser")
                 .font(.body.weight(.semibold))
                 .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.inkProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .disabled(empty)
         #if os(iOS)
-            return button.buttonStyle(SignInButtonStyle())
-                .disabled(model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty)
-        #else
-            return button.buttonStyle(.inkProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .disabled(model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty)
+            .overlay {
+                // Greyed out, the shared style is #161617 on #262629 (1.2:1). This draws over
+                // it, at its size, `Theme.secondaryInk` on `Theme.selection`: 5.4:1 dark, 5.6:1
+                // light. VoiceOver still hears the button below, dimmed.
+                if empty {
+                    Text("Sign in with browser")
+                    .font(.body.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .padding(.horizontal, 20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.selection, in: .capsule)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
         #endif
     }
 
