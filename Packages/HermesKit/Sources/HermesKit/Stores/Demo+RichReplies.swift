@@ -13,6 +13,8 @@
         static let hybridURL = "https://search.example.org/hybrid-search"
         static let statsURL = "https://docs.example.com/search/stats"
         private static let rrfURL = "https://papers.example.org/reciprocal-rank-fusion"
+        /// A made-up post on X, which the demo's card fills in without asking X (`DemoXPosts`).
+        static let postURL = "https://x.com/junopark_demo/status/1868000000000000001"
 
         /// You ask how the trial's search would work; Atlas searches, reads two pages and answers.
         static var turn: [HistoryMessage] {
@@ -65,7 +67,7 @@
             ```
 
             There's more on fusion in [this write-up on hybrid search](\#(hybridURL)), and the trial's \#
-            numbers will show on \#(statsURL).
+            numbers will show on \#(statsURL). Another team posted how their move went: \#(postURL)
             """#
 
         /// What the searches found and the pages Atlas read, which history doesn't keep: a live

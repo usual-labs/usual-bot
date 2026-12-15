@@ -414,6 +414,14 @@ read at Hermes `2bd378ed1b`.
   thing (the device's address) for the same reason (the Bot put the address there), and a card
   with a title is what people expect from a link. Settings › General turns them off. The demo
   fetches nothing: its cards use made-up titles.
+- **A post on X gets a card with the post** (`XPostCard`, `XPostStore`): its author, words, first
+  picture, and reply and like counts. The device reads it from X's embed data
+  (`cdn.syndication.twimg.com/tweet-result`, which X's embedded posts and react-tweet read), with
+  no sign-in. The rules are a page card's: link previews on, three cards at most a reply, and X
+  sees the device's address. That data is undocumented, so anything else (a deleted or private
+  post, an answer that changed shape) shows the page card. X answers some posts only with a
+  `token`, whatever its value, so the app works it out as the embed script does. The data has no
+  repost or view counts. The demo's post is made up and asks X nothing.
 - **Pull requests and issues get a state chip from the Bot's own Hermes** (`TrackedLinkChip`,
   `TrackedLinkStore`). Hermes 1.0's `GET /api/git/github-pr` and `/api/linear/issue` answer with the
   profile's `GH_TOKEN`/`gh` login or `LINEAR_API_KEY`, so the app holds no tokens; `profile` is the
@@ -1980,6 +1988,15 @@ read at Hermes `2bd378ed1b`.
 - **The notification extension doesn't update the snapshot.** It has no App Group (see Gateways),
   and adding one means new provisioning profiles for every build; a push also says only that one
   chat has news, not who waits. The widget catches up when the app runs.
+- **Bots' avatars are drawn by the app for the widgets and the Live Activity** (`AvatarSnapshot`,
+  `GlanceStore.writePicture`). The extension doesn't link UsualUI's art, and a Live Activity's
+  attributes can't hold a picture (4 KB). So `GlanceWatcher` draws each Bot's avatar as the app
+  shows it (its picture, its character, or Hermes's mark) as a 132-pixel PNG, light and dark, in
+  `Glance/Pictures/`. It draws every Bot, not only the glance's: a Live Activity can be any Bot's,
+  and it stays after the Bot stops working. A Bot is drawn again only when its picture, colour or
+  main-Bot status changes, four a pass, so a launch with many Bots doesn't stall. Rooms keep their
+  colour with two people. Without a file (no App Group, as in an unsigned build, or a Bot not drawn
+  yet) the extension draws the colour and initial, as before.
 - **The demo writes the snapshot only when asked** (`USUALBOT_DEMO_WIDGETS=1` or `--demo-widgets`),
   as with sharing: a development build signed for the same team shares the App Group with the
   installed app, and its demo Bots would show in the real widgets until the real app wrote again.
@@ -2493,6 +2510,14 @@ plugin, updates and releases) are in [web.md](web.md). Behaviour shared with the
 sections above; where the web can't, web.md › Not on the web says so.
 
 ## Not verified
+
+- X post cards were seen in the iPhone Simulator with the demo's made-up post and with two public
+  posts (text, photo, the author's picture, counts), in light and dark. Not seen: the Mac, a video,
+  a reply, a quoted post, and X refusing or limiting the requests.
+
+- Bots' avatars from the app were seen in the Dynamic Island's compact view in the Simulator, with
+  a locally signed build of the demo (`--demo-widgets`). Not seen: the expanded and Lock Screen
+  views, the Home Screen and Mac widgets, an uploaded picture, and a real iPhone.
 
 - Hermes Cloud machines were written from the 1.0 source without building or running anything (the
   batch's rule); `CloudMachinesTests` were written but not run. Unchecked on a real gateway: the
