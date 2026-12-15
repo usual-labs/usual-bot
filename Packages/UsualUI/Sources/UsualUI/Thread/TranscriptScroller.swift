@@ -26,6 +26,8 @@
         /// answer (`link.scroll`) lands in the frame that needed it.
         let changed: (ConversationViewport) -> Void
         let scrollingByHand: (Bool) -> Void
+        /// The chat came on screen (`true`) or went out of sight.
+        var sighted: (Bool) -> Void = { _ in }
         /// The message a search jumped to was laid out, so `link.show(item:)` can reach it.
         let marked: () -> Void
         /// A click on the conversation.
@@ -54,6 +56,7 @@
         func updateNSView(_ view: TranscriptScrollView, context: Context) {
             view.changed = changed
             view.scrollingByHand = scrollingByHand
+            view.sighted = sighted
             view.marked = marked
             view.clicked = clicked
             context.coordinator.host?.rootView = root(for: view, context)

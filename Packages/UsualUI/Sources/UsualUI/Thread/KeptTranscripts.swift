@@ -98,14 +98,21 @@ struct KeptTranscript: View, @MainActor Equatable {
     /// The conversation's scroll view on the Mac, which hides itself (`TranscriptScrollView`).
     /// Told there and then: a view that reads `shown` hears an update later.
     @ObservationIgnored var heard: ((Bool) -> Void)?
+    /// `shown`, and the times the conversation went out of sight, for a layout to read
+    /// (`GrowsOnly`): a view that read `shown` would be updated on every switch.
+    @ObservationIgnored private(set) var isShownNow: Bool
+    @ObservationIgnored private(set) var hides = 0
 
     init(shown: Bool) {
         self.shown = shown
+        isShownNow = shown
     }
 
     func show(_ shown: Bool) {
         guard shown != self.shown else { return }
         self.shown = shown
+        isShownNow = shown
+        if !shown { hides += 1 }
         heard?(shown)
     }
 }

@@ -341,6 +341,10 @@ struct ConversationScrollState {
         jumpedLoad = load
     }
 
+    /// The chat went out of sight: the space kept at its end goes (`GrowsOnly`), so it's at its
+    /// newest message when you come back.
+    mutating func hidden() { releases += 1 }
+
     /// A gesture's final phase can be lost when the app stops being active.
     mutating func resume() -> CGFloat? { scrollingByHand(false) }
 

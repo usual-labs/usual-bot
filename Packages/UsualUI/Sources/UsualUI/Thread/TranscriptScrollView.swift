@@ -29,6 +29,7 @@
     final class TranscriptScrollView: NSScrollView {
         var changed: (ConversationViewport) -> Void = { _ in }
         var scrollingByHand: (Bool) -> Void = { _ in }
+        var sighted: (Bool) -> Void = { _ in }
         var marked: () -> Void = {}
         var clicked: () -> Void = {}
         /// `false` for a chat kept out of sight, which isn't drawn, takes no clicks and VoiceOver
@@ -46,6 +47,7 @@
                 }
                 // The window may have been resized while it was out of sight (`tile`).
                 if shown { settle() }
+                sighted(shown)
                 report(always: shown)
                 pointSoon()
             }
