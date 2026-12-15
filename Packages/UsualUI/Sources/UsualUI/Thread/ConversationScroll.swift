@@ -150,7 +150,7 @@ struct ConversationScroll<Content: View>: View {
                     // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
                     let touching = phase == .tracking || phase == .interacting
                     let lifted = scroll.isTouching && !touching
-                    apply { $0.scrollingByHand(byHand, touching: touching) }
+                    apply { $0.scrollingByHand(byHand, touching: touching, animating: phase == .animating) }
                     // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
                     // Only then: when coasting stops, the last geometry can be from before a move.
                     if lifted, scroll.nearsTop { addEarlier() }
@@ -225,7 +225,9 @@ struct ConversationScroll<Content: View>: View {
                     return nil
                 }
             }
-            .onChange(of: sent, initial: true) { apply { $0.sent(sent) } }
+            .onChange(of: sent, initial: true) {
+                apply { $0.sent(sent) }
+            }
             .onChange(of: received, initial: true) {
                 apply {
                     $0.received(received)
@@ -280,8 +282,9 @@ struct ConversationScroll<Content: View>: View {
     /// the change asks for.
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         let offset = change(&tracker.state)
+        let motion = tracker.state.takeMotion()
         drawChrome()
-        move(to: offset)
+        move(to: offset, motion)
     }
 
     private func drawChrome() {
@@ -401,16 +404,50 @@ struct ConversationScroll<Content: View>: View {
         }
     #endif
 
-    private func move(to offset: CGFloat?) {
+    /// Longer than the longest glide (`Motion.animation`), with a few frames to spare.
+    private static var glideOverdue: Duration { .milliseconds(450) }
+
+    private func move(to offset: CGFloat?, _ motion: ConversationScrollState.Motion = .jump) {
         guard let offset else { return }
         #if os(macOS)
             tracker.link.scroll(to: offset)
         #else
+            if let glide = motion.animation(reduceMotion: reduceMotion) {
+                // Over the frames the keyboard or the new message takes, not in the first one.
+                // The scroll view's return to `.idle` ends it (`scrollingByHand`); this transaction's
+                // completion comes as the scroll view starts, or says it didn't draw it.
+                withAnimation(glide) {
+                    position.scrollTo(y: offset)
+                } completion: { [tracker] in
+                    tracker.state.glideCompleted(at: offset)
+                }
+                // In case the scroll view never animates it.
+                Task { @MainActor [tracker] in
+                    try? await Task.sleep(for: Self.glideOverdue)
+                    tracker.state.glideOverdue(at: offset)
+                }
+                return
+            }
+            tracker.state.glideEnded(at: offset)
             // Correcting layout must not become another scroll animation or inherit a row transition.
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) { position.scrollTo(y: offset) }
         #endif
+    }
+}
+
+extension ConversationScrollState.Motion {
+    /// How the iPhone makes the move; `nil` lands it in one frame. The keyboard took about 300 ms
+    /// to come up on an iPhone 16 Pro (December 2026), and 0.25 s is meant to keep with it, which
+    /// is unverified: in the iOS 27 Simulator the conversation still moved in one frame. Reduce
+    /// Motion keeps the keyboard's glide, as the keys move anyway, and lets an arrival land at once.
+    func animation(reduceMotion: Bool) -> Animation? {
+        switch self {
+        case .jump: nil
+        case .resize: .smooth(duration: 0.25)
+        case .arrival: reduceMotion ? nil : .smooth(duration: 0.3)
+        }
     }
 }
 

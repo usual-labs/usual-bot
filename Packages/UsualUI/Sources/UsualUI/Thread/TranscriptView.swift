@@ -236,9 +236,19 @@ struct TranscriptView: View, @MainActor Equatable {
             if showsTools { LiveCards(live: thread.state.live, thread: thread) }
             // With tools hidden, the activity line that would say what's happening isn't shown.
             if let working, !lastItemIsActivity || !showsTools {
-                WorkingRow(working).transition(.settle)
+                WorkingRow(working).transition(Self.workingRowTransition)
             }
         }
+    }
+
+    /// iPhone: the working row is gone at once when it ends, as the reply that takes its place would
+    /// show through it. The Mac's fades as before.
+    private static var workingRowTransition: AnyTransition {
+        #if os(iOS)
+            .asymmetric(insertion: .settle, removal: .identity)
+        #else
+            .settle
+        #endif
     }
 
     /// What the agent is doing, shown in one row: the newest tool line, or a row of its own after
@@ -374,11 +384,18 @@ extension TranscriptItem {
         }
     }
 
-    /// How the item comes in.
-    fileprivate var arrival: AnyTransition {
+    /// How the item comes in. On iPhone messages are there whole from their first frame: your own
+    /// as Send's answer, and a reply in place of the working row, while the conversation glides up
+    /// to show it. Faded in, a long reply left the screen blank for its first frames. The Mac's
+    /// weren't measured and keep their rise and settle.
+    var arrival: AnyTransition {
         switch content {
-        case .user: .rise
-        case .assistant: .settle
+        #if os(iOS)
+            case .user, .assistant: .identity
+        #else
+            case .user: .rise
+            case .assistant: .settle
+        #endif
         // The running turn's lines, kept where they were.
         case .progress: .identity
         default: .settle
