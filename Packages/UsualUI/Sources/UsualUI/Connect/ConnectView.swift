@@ -15,16 +15,48 @@ struct ConnectView<Options: View>: View {
     @ViewBuilder let options: () -> Options
 
     @FocusState private var addressFocused: Bool
-    /// How much of the screen the keyboard covers (iPhone and iPad).
+    /// How much of the window the keyboard covers above the home indicator (iPhone and iPad).
     @State private var keyboardHeight: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The form's side margin, measured on the address cell, so the bar's button lines up with
+    /// the cells on every width (16 pt on most iPhones, 20 on the largest).
+    @State private var cellMargin: CGFloat = 16
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var layout: ConnectLayout {
-        ConnectLayout(addressFocused: addressFocused, keyboardHeight: keyboardHeight, signingIn: isSigningIn)
+        ConnectLayout(
+            addressFocused: addressFocused, keyboardHeight: keyboardHeight, signingIn: isSigningIn,
+            largeText: dynamicTypeSize.isAccessibilitySize)
     }
 
     var body: some View {
-        Form {
+        ScrollViewReader { scroller in
+            form
+                #if os(iOS)
+                    // A problem after Go, or one the screen opened with, shows under the field: brought
+                    // into view when the form runs under the bar. Afterwards, so the rows that came
+                    // back with the keys are in place.
+                    .onChange(of: model.problem, initial: true) { _, problem in
+                        guard problem != nil else { return }
+                        Task { @MainActor in scroller.scrollTo(Self.addressRow, anchor: .top) }
+                    }
+                #endif
+        }
+        .zoomedFrame(maxWidth: 480)
+        .frame(maxWidth: .infinity)
+        // Looks again whenever looking becomes possible, such as built-in Tailscale coming on.
+        .task(id: model.hermesFinder?.isAvailable) { model.hermesFinder?.look() }
+        .onDisappear { model.hermesFinder?.stop() }
+        #if os(macOS)
+            // On iPhone the field comes last, under the machines: the keyboard would cover them.
+            .onAppear { addressFocused = true }
+        #endif
+    }
+
+    private static var addressRow: String { "address" }
+
+    private var form: some View {
+        let layout = self.layout
+        return Form {
             Section {
             } header: {
                 heading(layout)
@@ -37,7 +69,11 @@ struct ConnectView<Options: View>: View {
                 }
                 if isAdding, layout.showsCloudMachines {
                     // The Hermes Cloud machines of the Hermes you came from, if it lists any.
-                    CloudMachinesSection(model: model, offersSignIn: false)
+                    #if os(iOS)
+                        CloudMachinesSection(model: model, offersSignIn: false, loads: false)
+                    #else
+                        CloudMachinesSection(model: model, offersSignIn: false)
+                    #endif
                 }
                 #if os(iOS)
                     if layout.showsScanCode {
@@ -59,9 +95,11 @@ struct ConnectView<Options: View>: View {
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
                         .submitLabel(.go)
+                        .listRowBackground(measuredCellBackground)
                     #endif
                     .focused($addressFocused)
                     .onSubmit(signIn)
+                    .id(Self.addressRow)
                 } header: {
                     Text("Or type its address")
                 } footer: {
@@ -81,19 +119,19 @@ struct ConnectView<Options: View>: View {
                             if isAdding { cancelButton }
                         }
                     }
-                #else
-                    if isAdding, layout.showsCancel {
-                        Section {
-                        } footer: {
-                            cancelButton.frame(maxWidth: .infinity)
-                        }
-                    }
                 #endif
             }
             #if os(macOS)
                 Section {
                 } footer: {
                     IndependentLine()
+                }
+            #else
+                if layout.showsIndependentLineInForm {
+                    Section {
+                    } footer: {
+                        IndependentLine().foregroundStyle(Theme.secondaryInk)
+                    }
                 }
             #endif
         }
@@ -102,39 +140,63 @@ struct ConnectView<Options: View>: View {
         #if os(macOS)
             .readsSetupCodeDrops(model)
         #else
-            // On iPhone Sign In sits at the foot of the screen, so the keyboard lifts it.
-            .safeAreaInset(edge: .bottom, spacing: 0) { bar(layout) }
+            // On iPhone Sign In sits at the foot of the screen, so the keyboard lifts it. The form
+            // scrolls under the bar, which hides it as the chat's message box does, and the form
+            // leaves room for the bar under its last row.
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                if !layout.barIsEmpty { bar(layout) }
+            }
+            .softScrollEdges()
             .readsKeyboardHeight($keyboardHeight)
-            // The rows that step out while typing go with the keyboard; Reduce Motion swaps them at once.
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: layout)
+            // Once per visit, not each time the section comes back with the keys down.
+            .task(id: isAdding ? model.cloudHomeGateway?.id ?? "" : nil) {
+                if isAdding { await model.cloudMachines.load() }
+            }
         #endif
         .scrollDismissesKeyboard(.interactively)
-        .zoomedFrame(maxWidth: 480)
-        .frame(maxWidth: .infinity)
-        // Looks again whenever looking becomes possible, such as built-in Tailscale coming on.
-        .task(id: model.hermesFinder?.isAvailable) { model.hermesFinder?.look() }
-        .onDisappear { model.hermesFinder?.stop() }
-        #if os(macOS)
-            // On iPhone the field comes last, under the machines: the keyboard would cover them.
-            .onAppear { addressFocused = true }
-        #endif
     }
 
     #if os(iOS)
-        /// Sign In over the screen's own background, 12 pt above the keys while typing; with the
-        /// keys down, "Not made by Nous Research." under it. Signing in, only that line.
+        /// Sign In, 12 pt above the keys while typing; with the keys down, "Not made by Nous
+        /// Research." under it. Signing in, only that line. On the form's colour, fading into it
+        /// above, and it takes every tap on it, so none reaches a row under it.
         private func bar(_ layout: ConnectLayout) -> some View {
             VStack(spacing: 8) {
                 if layout.showsButton { signInButton }
                 if layout.showsIndependentLine {
                     IndependentLine()
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.secondaryInk)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, cellMargin)
             .padding(.top, 8)
             .padding(.bottom, layout.isTyping ? 12 : 8)
+            .background {
+                Color.clear
+                    .contentShape(.rect)
+                    .onTapGesture {}
+                    .accessibilityHidden(true)
+            }
+            .background {
+                ComposerFloor(colour: Self.formColour)
+                    .padding(.top, -ComposerFloor.fade)
+                    .ignoresSafeArea(.container, edges: .bottom)
+            }
+        }
+
+        /// A grouped form's own background.
+        private static var formColour: Color { Color(uiColor: .systemGroupedBackground) }
+
+        /// The address cell's usual background, which also tells how far the form insets its cells.
+        private var measuredCellBackground: some View {
+            Color(uiColor: .secondarySystemGroupedBackground)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.frame(in: .scrollView).minX
+                } action: { margin in
+                    // Anything odd keeps the usual 16 pt.
+                    cellMargin = (8...40).contains(margin) ? margin : 16
+                }
         }
     #endif
 
@@ -148,6 +210,9 @@ struct ConnectView<Options: View>: View {
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(Theme.secondaryInk)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            } else if showsTopCancel {
+                // Add Gateway has no Back: Cancel takes its place, in reach while you type.
+                cancelButton.frame(maxWidth: .infinity, alignment: .leading)
             }
             if layout.showsMark {
                 HermesMark().zoomedFrame(width: 96, height: 96).padding(.bottom, 18)
@@ -157,7 +222,7 @@ struct ConnectView<Options: View>: View {
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
                 // Without the mark, Back keeps 20 pt from the title.
-                .padding(.top, layout.showsMark || back == nil ? 0 : 14)
+                .padding(.top, layout.showsMark || !hasTopAction ? 0 : 14)
             // The Welcome screen's reason for sending you here replaces the usual line.
             Text(note?.text ?? "Pick it, scan it or type it.")
                 .scaledFont(size: 14)
@@ -171,7 +236,7 @@ struct ConnectView<Options: View>: View {
         }
         .textCase(nil)
         .frame(maxWidth: .infinity)
-        .padding(.top, back == nil ? 32 : 12)
+        .padding(.top, hasTopAction ? 12 : 32)
         .padding(.bottom, 8)
     }
 
@@ -181,6 +246,18 @@ struct ConnectView<Options: View>: View {
         if case .signingIn = model.session { return true }
         return false
     }
+
+    /// iPhone: Add Gateway's Cancel at the top left, where Back would be. Signing in, the
+    /// waiting card's own Cancel is the one.
+    private var showsTopCancel: Bool {
+        #if os(iOS)
+            back == nil && isAdding && !isSigningIn
+        #else
+            false
+        #endif
+    }
+
+    private var hasTopAction: Bool { back != nil || showsTopCancel }
 
     /// Add Gateway brought you here from a gateway you can go back to.
     private var cancelButton: some View {

@@ -33,8 +33,18 @@ struct ConnectLayoutTests {
         let layout = ConnectLayout(addressFocused: false, keyboardHeight: 0, signingIn: false)
         #expect(!layout.isTyping)
         #expect(layout.showsMark && layout.showsFinder && layout.showsCloudMachines && layout.showsScanCode)
-        #expect(layout.showsNoteLink && layout.showsCancel)
-        #expect(layout.showsButton && layout.showsIndependentLine)
+        #expect(layout.showsNoteLink)
+        #expect(layout.showsButton && layout.showsIndependentLine && !layout.showsIndependentLineInForm)
+    }
+
+    @Test func keysUpForAnotherFieldHideNothing() {
+        let layout = ConnectLayout(addressFocused: false, keyboardHeight: keys, signingIn: false)
+        #expect(layout == ConnectLayout(addressFocused: false, keyboardHeight: 0, signingIn: false))
+    }
+
+    @Test func onlyAKeyboardOfAtLeast120PointsCountsAsKeysOnScreen() {
+        #expect(!ConnectLayout(addressFocused: true, keyboardHeight: 119, signingIn: false).isTyping)
+        #expect(ConnectLayout(addressFocused: true, keyboardHeight: 120, signingIn: false).isTyping)
     }
 
     @Test func signingInShowsTheCardAndOnlyTheLineUnderIt() {
@@ -45,15 +55,28 @@ struct ConnectLayoutTests {
             #expect(layout.showsMark)
             #expect(!layout.showsButton)
             #expect(layout.showsIndependentLine)
+            #expect(!layout.barIsEmpty)
         }
     }
 
-    @Test func addingAGatewayStepsCancelAndCloudMachinesOutOnlyWhileTyping() {
-        let typing = ConnectLayout(addressFocused: true, keyboardHeight: keys, signingIn: false)
-        #expect(!typing.showsCancel)
-        #expect(!typing.showsCloudMachines)
-        let resting = ConnectLayout(addressFocused: true, keyboardHeight: 0, signingIn: false)
-        #expect(resting.showsCancel)
-        #expect(resting.showsCloudMachines)
+    @Test func addingAGatewaysCloudMachinesStepOutOnlyWhileTyping() {
+        // Add Gateway's own rows are drawn only when adding; the rule says when they may show.
+        #expect(!ConnectLayout(addressFocused: true, keyboardHeight: keys, signingIn: false).showsCloudMachines)
+        #expect(ConnectLayout(addressFocused: true, keyboardHeight: 0, signingIn: false).showsCloudMachines)
+        #expect(ConnectLayout(addressFocused: false, keyboardHeight: 0, signingIn: false).showsCloudMachines)
+    }
+
+    @Test func accessibilityTextMovesTheLineFromTheBarToTheForm() {
+        let resting = ConnectLayout(addressFocused: false, keyboardHeight: 0, signingIn: false, largeText: true)
+        #expect(!resting.showsIndependentLine)
+        #expect(resting.showsIndependentLineInForm)
+        #expect(resting.showsButton)
+        let typing = ConnectLayout(addressFocused: true, keyboardHeight: keys, signingIn: false, largeText: true)
+        #expect(!typing.showsIndependentLine && !typing.showsIndependentLineInForm)
+        #expect(typing.showsButton)
+        // Signing in, the bar has nothing left to hold.
+        let signingIn = ConnectLayout(addressFocused: false, keyboardHeight: 0, signingIn: true, largeText: true)
+        #expect(signingIn.barIsEmpty)
+        #expect(signingIn.showsIndependentLineInForm)
     }
 }
