@@ -15,27 +15,37 @@ struct ConnectView<Options: View>: View {
     @ViewBuilder let options: () -> Options
 
     @FocusState private var addressFocused: Bool
+    /// How much of the screen the keyboard covers (iPhone and iPad).
+    @State private var keyboardHeight: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var layout: ConnectLayout {
+        ConnectLayout(addressFocused: addressFocused, keyboardHeight: keyboardHeight, signingIn: isSigningIn)
+    }
 
     var body: some View {
-        // A form scrolls, so the keyboard can't hide the button or a problem under the field.
         Form {
             Section {
             } header: {
-                heading
+                heading(layout)
             }
             if case .signingIn(let gateway) = model.session {
                 Section { waiting(for: gateway) }
             } else {
-                HermesList(finder: model.hermesFinder, connect: connect, options: options)
-                if model.returnGatewayID != nil {
+                if layout.showsFinder {
+                    HermesList(finder: model.hermesFinder, connect: connect, options: options)
+                }
+                if isAdding, layout.showsCloudMachines {
                     // The Hermes Cloud machines of the Hermes you came from, if it lists any.
                     CloudMachinesSection(model: model, offersSignIn: false)
                 }
                 #if os(iOS)
-                    Section {
-                    } footer: {
-                        // Or the address from another device's setup code, asked about before use.
-                        SetupScanButton(model: model, prominent: true)
+                    if layout.showsScanCode {
+                        Section {
+                        } footer: {
+                            // Or the address from another device's setup code, asked about before use.
+                            SetupScanButton(model: model, prominent: true)
+                        }
                     }
                 #endif
                 Section {
@@ -48,6 +58,7 @@ struct ConnectView<Options: View>: View {
                     #if os(iOS)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
+                        .submitLabel(.go)
                     #endif
                     .focused($addressFocused)
                     .onSubmit(signIn)
@@ -61,31 +72,41 @@ struct ConnectView<Options: View>: View {
                         }
                     }
                 }
-                Section {
-                } footer: {
-                    VStack(spacing: 12) {
-                        signInButton
-                        #if os(macOS)
+                #if os(macOS)
+                    Section {
+                    } footer: {
+                        VStack(spacing: 12) {
+                            signInButton
                             SetupPictureReader(model: model)
-                        #endif
-                        if model.returnGatewayID != nil {
-                            // Add Gateway brought you here from a gateway you can go back to.
-                            Button("Cancel", action: model.cancelAddingGateway)
-                                .buttonStyle(.clickable(.borderless))
-                                .foregroundStyle(Theme.secondaryInk)
+                            if isAdding { cancelButton }
                         }
                     }
+                #else
+                    if isAdding, layout.showsCancel {
+                        Section {
+                        } footer: {
+                            cancelButton.frame(maxWidth: .infinity)
+                        }
+                    }
+                #endif
+            }
+            #if os(macOS)
+                Section {
+                } footer: {
+                    IndependentLine()
                 }
-            }
-            Section {
-            } footer: {
-                IndependentLine()
-            }
+            #endif
         }
         .formStyle(.grouped)
         .thinScroller()
         #if os(macOS)
             .readsSetupCodeDrops(model)
+        #else
+            // On iPhone Sign In sits at the foot of the screen, so the keyboard lifts it.
+            .safeAreaInset(edge: .bottom, spacing: 0) { bar(layout) }
+            .readsKeyboardHeight($keyboardHeight)
+            // The rows that step out while typing go with the keyboard; Reduce Motion swaps them at once.
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: layout)
         #endif
         .scrollDismissesKeyboard(.interactively)
         .zoomedFrame(maxWidth: 480)
@@ -99,7 +120,25 @@ struct ConnectView<Options: View>: View {
         #endif
     }
 
-    private var heading: some View {
+    #if os(iOS)
+        /// Sign In over the screen's own background, 12 pt above the keys while typing; with the
+        /// keys down, "Not made by Nous Research." under it. Signing in, only that line.
+        private func bar(_ layout: ConnectLayout) -> some View {
+            VStack(spacing: 8) {
+                if layout.showsButton { signInButton }
+                if layout.showsIndependentLine {
+                    IndependentLine()
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, layout.isTyping ? 12 : 8)
+        }
+    #endif
+
+    private func heading(_ layout: ConnectLayout) -> some View {
         VStack(spacing: 6) {
             if let back {
                 // In the page, not over it: the Mac's window buttons sit in the top corner.
@@ -110,17 +149,21 @@ struct ConnectView<Options: View>: View {
                 .foregroundStyle(Theme.secondaryInk)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HermesMark().zoomedFrame(width: 96, height: 96).padding(.bottom, 18)
+            if layout.showsMark {
+                HermesMark().zoomedFrame(width: 96, height: 96).padding(.bottom, 18)
+            }
             Text(isAdding ? "Add a Gateway" : "Find your Hermes")
                 .scaledFont(size: 22, weight: .semibold)
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
+                // Without the mark, Back keeps 20 pt from the title.
+                .padding(.top, layout.showsMark || back == nil ? 0 : 14)
             // The Welcome screen's reason for sending you here replaces the usual line.
             Text(note?.text ?? "Pick it, scan it or type it.")
                 .scaledFont(size: 14)
                 .foregroundStyle(Theme.secondaryInk)
                 .multilineTextAlignment(.center)
-            if let link = note?.link {
+            if let link = note?.link, layout.showsNoteLink {
                 Link(destination: link.url) { Text(link.title) }
                     .scaledFont(size: 14, weight: .medium)
                     .foregroundStyle(Theme.ink)
@@ -134,16 +177,33 @@ struct ConnectView<Options: View>: View {
 
     private var isAdding: Bool { model.returnGatewayID != nil }
 
+    private var isSigningIn: Bool {
+        if case .signingIn = model.session { return true }
+        return false
+    }
+
+    /// Add Gateway brought you here from a gateway you can go back to.
+    private var cancelButton: some View {
+        Button("Cancel", action: model.cancelAddingGateway)
+            .buttonStyle(.clickable(.borderless))
+            .foregroundStyle(Theme.secondaryInk)
+    }
+
     private var signInButton: some View {
-        Button(action: signIn) {
+        let button = Button(action: signIn) {
             Text("Sign in with browser")
                 .font(.body.weight(.semibold))
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.inkProminent)
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
-        .disabled(model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty)
+        #if os(iOS)
+            return button.buttonStyle(SignInBarButtonStyle())
+                .disabled(model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty)
+        #else
+            return button.buttonStyle(.inkProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .disabled(model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty)
+        #endif
     }
 
     private func waiting(for gateway: GatewayAddress) -> some View {
