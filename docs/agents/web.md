@@ -176,7 +176,7 @@ or app, the iPhone's document scanner has no web form, and a picture of a window
 without the browser asking. Shortcuts the browser keeps for itself (⌘N, ⌘W, ⌘T, ⌘L, ⌘F, ⇧⌘R…) get
 other keys; the shortcut sheet lists the web's. `usualbot://` links can't open the page.
 
-Left out for now: a chat's outline rail and Go To…, following a quote in a room reply, messaging
+Left out for now: a post on X's card (it shows as a page card), a chat's outline rail and Go To…, following a quote in a room reply, messaging
 pairing requests in Waiting on you, the Inbox's notification, a room's "working since" and failure
 reasons, chat alerts in the room panel, stopping a routine run under way, and the profile's Pause
 and Notifications sections.

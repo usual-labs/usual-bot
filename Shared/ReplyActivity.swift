@@ -6,7 +6,8 @@
     import Foundation
 
     /// A reply you sent, on the Lock Screen and in the Dynamic Island. It names the Bot and how the
-    /// reply is going, never what it says. Only the app updates it, while it runs: no push updates,
+    /// reply is going, never what it says. The Bot's avatar is the one the app drew into the App
+    /// Group folder (`GlanceStore.picture`), as ActivityKit's attributes can't carry a picture. Only the app updates it, while it runs: no push updates,
     /// as ActivityKit's push payloads aren't sealed (decisions.md › Widgets and Live Activities).
     struct ReplyActivityAttributes: ActivityAttributes {
         struct ContentState: Codable, Hashable {

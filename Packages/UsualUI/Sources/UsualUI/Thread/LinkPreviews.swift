@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
 /// the device fetches itself with LinkPresentation. Settings › General can turn them off
 /// (`AppPreferences.linkPreviewsKey`); decisions.md › Rich replies says why they're on.
 /// A GitHub pull request or Linear issue gets a chip with its state instead (`TrackedLinkChip`),
-/// even with cards off, since the Bot's own Hermes looks it up.
+/// even with cards off, since the Bot's own Hermes looks it up. A post on X gets a card with the
+/// post (`XPostCard`), with cards on.
 struct LinkPreviewRow: View {
     let text: String
     /// Pages the reply's Sources already show.
@@ -30,7 +31,13 @@ struct LinkPreviewRow: View {
                         }
                     }
                 }
-                ForEach(pages, id: \.self) { LinkPreviewCard(url: $0) }
+                ForEach(pages, id: \.self) { url in
+                    if let post = XPost.id(in: url) {
+                        XPostCard(url: url, id: post)
+                    } else {
+                        LinkPreviewCard(url: url)
+                    }
+                }
             }
         }
     }

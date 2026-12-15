@@ -433,6 +433,8 @@ sending also puts the keyboard away; tap the message box to write again.
   found in a search. Rooms don't show sources.
 - **Link previews.** Links in a reply get a card with the page's title and icon, which your device
   fetches from the site itself (so the site sees your address, as it does for a reply's web images).
+  A post on X shows as the post: who wrote it, its words, its first picture, and how many replies
+  and likes it has, which your device reads from X. Tap it to open the post.
   Turn them off in Settings › General with **Show link previews**.
 - **Pull requests and issues.** A GitHub pull request or Linear issue a reply links to gets a chip
   with its state, such as **PR #128 Merged** or **ENG-42 In Progress**. Hold the pointer over it on
@@ -1319,7 +1321,7 @@ opening works.
 
 Add the **Waiting on you** widget to the Home Screen or Lock Screen on iPhone, or to the desktop
 or Notification Center on the Mac. It lists which Bots and rooms wait on you, then which are
-working; tap one to open its chat. The small and Lock Screen widgets open **Waiting on you**. It names the Bot and what it waits for, never a message or a
+working, each with its avatar; tap one to open its chat. The small and Lock Screen widgets open **Waiting on you**. It names the Bot and what it waits for, never a message or a
 command. On a locked iPhone, iOS can hide the names until you unlock it.
 
 The widget shows what Usual Bot last saw, and says when that was. It changes only while the app
@@ -1327,8 +1329,8 @@ runs: on iPhone, while it's open and for a short while after you leave it. Open 
 it up to date. Before you've signed in it says so.
 
 On iPhone, a message you send to a Bot shows as a Live Activity on the Lock Screen and in the
-Dynamic Island while the Bot replies: how long it's been at it, whether it's waiting on you,
-**Open** and **Stop**. It follows the reply only while Usual Bot runs, so if you leave the app
+Dynamic Island while the Bot replies: the Bot's avatar, how long it's been at it, whether it's
+waiting on you, **Open** and **Stop**. It follows the reply only while Usual Bot runs, so if you leave the app
 before the reply ends it says to open the app, and the reply's notification still comes. Turn
 Live Activities off for Usual Bot in the iPhone's Settings if you don't want them. Rooms and voice
 calls have none.

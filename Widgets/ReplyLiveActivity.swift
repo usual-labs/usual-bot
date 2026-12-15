@@ -15,7 +15,9 @@
                 let reply = ReplyStatus(context: context)
                 return DynamicIsland {
                     DynamicIslandExpandedRegion(.leading) {
-                        ChatDot(name: context.attributes.name, tint: context.attributes.tint, size: 36)
+                        ChatDot(
+                            id: context.attributes.contactID, name: context.attributes.name,
+                            tint: context.attributes.tint, size: 36)
                     }
                     DynamicIslandExpandedRegion(.center) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -36,11 +38,15 @@
                         ReplyButtons(context: context)
                     }
                 } compactLeading: {
-                    ChatDot(name: context.attributes.name, tint: context.attributes.tint, size: 22)
+                    ChatDot(
+                        id: context.attributes.contactID, name: context.attributes.name, tint: context.attributes.tint,
+                        size: 22)
                 } compactTrailing: {
                     reply.symbol
                 } minimal: {
-                    ChatDot(name: context.attributes.name, tint: context.attributes.tint, size: 22)
+                    ChatDot(
+                        id: context.attributes.contactID, name: context.attributes.name, tint: context.attributes.tint,
+                        size: 22)
                 }
                 .widgetURL(context.attributes.link)
                 .keylineTint(Color(hex: context.attributes.tint))
@@ -96,7 +102,9 @@
             let reply = ReplyStatus(context: context)
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
-                    ChatDot(name: context.attributes.name, tint: context.attributes.tint, size: 40)
+                    ChatDot(
+                        id: context.attributes.contactID, name: context.attributes.name, tint: context.attributes.tint,
+                        size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(context.attributes.name).font(.headline).lineLimit(1)
                         reply.line.font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
