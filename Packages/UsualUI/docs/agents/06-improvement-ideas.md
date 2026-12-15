@@ -17,6 +17,7 @@ Add only actionable observations with impact, rough effort, affected area and st
   small). In the demo, opening a chat whose newest messages don't fill the screen held the main
   thread for about 150 ms shortly after it was drawn (December 2026, one sampled run each of two
   chats; SwiftUI laying out the added rows). Not looked into further.
+- **A cheaper update for Send on iPhone** (open, medium). The update that builds your message and lowers the keyboard is about 150–250 ms of main thread in the Debug iOS 27 Simulator (December 2026), the same with the box emptied first; most of it is the Swift runtime and SwiftUI, and it doesn't grow with the chat's length. Not profiled in Release or on a device. Named costs on every Send: the + menu's body asks `UIImagePickerController.isSourceTypeAvailable(.camera)` and `ScannedDocument.isSupported` again (`AttachButton.picker`, 10–12 ms), and the bodies of the hidden chat list (`ContactsSplitView`, its section headers' "N chats") and `RootView` run again, for a reason not found yet.
 - **Rooms kept built like chats** (open, medium). Opening a room replaces `ThreadPane`, so every
   kept chat goes, and a room is built again each time it's opened.
 - **The window's drag regions while history loads** (open, small). AppKit's walk for them was
