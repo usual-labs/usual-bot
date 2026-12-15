@@ -6,7 +6,7 @@ import QuartzCore
     import UIKit
 #endif
 
-/// TEMPORARY, for pull request #185: says what moved the conversation and the connect form, for a
+/// TEMPORARY, for pull request #185: says what moved the conversation, for a
 /// Simulator run to read. Debug builds only; numbers and kinds, never what anyone wrote.
 /// `log stream --level debug --predicate 'subsystem == "UsualBot" AND category == "feel-probe"'`
 enum FeelProbe {

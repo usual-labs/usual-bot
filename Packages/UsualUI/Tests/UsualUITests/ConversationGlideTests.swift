@@ -120,19 +120,47 @@ struct ConversationGlideTests {
     }
 
     /// Send puts the keyboard away and the message lands while the conversation glides down with
-    /// it: the glide goes on to the new end instead of jumping there.
-    @Test func aMessageSentAsTheKeyboardGoesDownJoinsTheGlide() {
+    /// it: from then on, the moves land at once, as before, until something arrives. A glide asked
+    /// again on each of the keyboard's frames left the newest line behind the box.
+    @Test func afterSendingTheKeyboardsMovesLandAtOnce() {
         var state = phone()
         _ = state.sent(.init(load: 1, count: 3))
         state.arrived(atReload: 1)
         _ = state.update(.init(contentHeight: 3_000, height: 333, offset: 2_667))
-        #expect(state.update(.init(contentHeight: 3_000, height: 700, offset: 2_667)) == 2_300)
+        #expect(state.update(.init(contentHeight: 3_000, height: 500, offset: 2_667)) == 2_500)
         #expect(state.takeMotion() == .resize)
         state.arrived(atReload: 1)
-        #expect(state.sent(.init(load: 1, count: 4)) == nil)
-        #expect(state.update(.init(contentHeight: 3_060, height: 700, offset: 2_600)) == 2_360)
+        #expect(state.sent(.init(load: 1, count: 4)) == 2_500)
+        #expect(state.takeMotion() == .jump)
+        #expect(state.update(.init(contentHeight: 3_060, height: 500, offset: 2_600)) == 2_560)
+        #expect(state.takeMotion() == .jump)
+        #expect(state.update(.init(contentHeight: 3_060, height: 700, offset: 2_560)) == 2_360)
+        #expect(state.takeMotion() == .jump)
+        // The reply glides again.
+        state.arrived(atReload: 1)
+        #expect(state.update(.init(contentHeight: 3_400, height: 700, offset: 2_360)) == 2_700)
+        #expect(state.takeMotion() == .arrival)
+    }
+
+    /// A reopened chat's scroll view went 330 pt the other way while a glide it never drew was
+    /// under way: the correction lands at once instead of waiting for the glide to be overdue.
+    @Test func aGlideGoneTheOtherWayLandsAtOnce() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 1_989, height: 524, offset: 1_465))
+        #expect(state.update(.init(contentHeight: 1_989, height: 544, offset: 1_465)) == 1_445)
         #expect(state.takeMotion() == .resize)
-        #expect(state.update(.init(contentHeight: 3_060, height: 700, offset: 2_450)) == nil)
+        #expect(state.update(.init(contentHeight: 1_989, height: 544, offset: 1_081)) == 1_445)
+        #expect(state.takeMotion() == .jump)
+    }
+
+    /// While the scroll view draws a glide, a report from before it isn't taken for a move away.
+    @Test func aGlideBeingDrawnIsntTakenForAMoveAway() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_300))
+        _ = state.update(.init(contentHeight: 3_000, height: 333, offset: 2_300))
+        _ = state.takeMotion()
+        _ = state.scrollingByHand(false, animating: true)
+        #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_290)) == nil)
     }
 
     /// Opening a chat or loading it again lands at its end at once.

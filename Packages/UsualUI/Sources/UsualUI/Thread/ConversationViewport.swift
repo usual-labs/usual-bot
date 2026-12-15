@@ -82,6 +82,11 @@ struct ConversationScrollState {
     private var arrivalToGlide = false
     /// You sent a message: the growth it brings shows at once, as Send's own feedback.
     private var sentToShow = false
+    /// Since you sent, until something arrives: the moves the keyboard going down asks for land at
+    /// once, as before. Your message could land mid-way, and a glide asked again on each of the
+    /// keyboard's frames left the scroll view where it was, the newest line behind the box for a
+    /// second, or went back up (iOS 27 Simulator, December 2026).
+    private var afterSend = false
 
     /// How a move is made.
     enum Motion: Equatable {
@@ -117,11 +122,20 @@ struct ConversationScrollState {
         spaceHidden = hidden
         let grew = previous.map { viewport.contentHeight > $0.contentHeight } ?? false
         let arrival = arrivalToGlide && grew && !sentToShow
+        if arrival { afterSend = false }
         if let previous, viewport.contentHeight != previous.contentHeight {
             arrivalToGlide = false
             sentToShow = false
         }
         if let target = gliding, abs(viewport.offset - target) <= 1 { gliding = nil }
+        // Moved away from where the glide is going while the scroll view isn't drawing it: it
+        // isn't going there. A chat reopened while it was gliding ended 330 pt short and was put
+        // right only when the glide was overdue, in one frame (iOS 27 Simulator, December 2026).
+        if let target = gliding, !isAnimating, let previous,
+            abs(viewport.offset - target) > abs(previous.offset - target) + 1
+        {
+            gliding = nil
+        }
         // In one frame, as on the Mac: a glide here, started as a chat that opened at its NEW line
         // took its room, ended at the top of the content (iOS 27 Simulator, December 2026). The
         // keyboard's jump was measured following the end.
@@ -143,11 +157,11 @@ struct ConversationScrollState {
             }
         }
         guard let offset = correction else { return nil }
-        if followsEnd, let previous, !cameAbove {
+        if followsEnd, let previous, !cameAbove, !afterSend {
             if viewport.height != previous.height { return glide(to: offset, .resize) }
             if arrival { return glide(to: offset, .arrival) }
-            // A glide under way goes on to the new end, as when the message you sent lands while
-            // the keyboard goes down; on its way there, the frames it reports ask for nothing.
+            // A glide under way goes on to the new end, as when a reply lands while the keyboard
+            // moves; on its way there, the frames it reports ask for nothing.
             if glides, gliding != nil { return glide(to: offset, .resize) }
         }
         gliding = nil
@@ -267,7 +281,10 @@ struct ConversationScrollState {
         }
         isScrollingByHand = scrolling
         // A finger takes the conversation from a glide under way.
-        if scrolling { gliding = nil }
+        if scrolling {
+            gliding = nil
+            afterSend = false
+        }
         isTouching = scrolling && touching
         // A move that hasn't landed by a gesture's end isn't coming.
         if !scrolling { movingAbove = nil }
@@ -288,6 +305,7 @@ struct ConversationScrollState {
         movingAbove = nil
         gliding = nil
         arrivalToGlide = false
+        afterSend = false
         guard load != jumpedLoad else { return nil }
         followsEnd = true
         return correction
@@ -342,6 +360,9 @@ struct ConversationScrollState {
         if messages.count < lastSent.count { releases += 1 }
         guard messages.count > lastSent.count else { return nil }
         sentToShow = true
+        afterSend = glides
+        // A glide under way stops where it is: what follows lands at once.
+        gliding = nil
         return showEnd()
     }
 
@@ -353,7 +374,8 @@ struct ConversationScrollState {
         isScrollingByHand = false
         isTouching = false
         followsEnd = true
-        // Already gliding to the end, as the keyboard goes down after Send: it goes on there.
+        // Already gliding to the end, as the jump-to-latest button is pressed while the keyboard
+        // moves: it goes on there.
         if glides, wasFollowing, gliding != nil { return nil }
         gliding = nil
         return correction

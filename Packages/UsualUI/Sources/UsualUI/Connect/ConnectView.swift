@@ -15,15 +15,9 @@ struct ConnectView<Options: View>: View {
     @ViewBuilder let options: () -> Options
 
     @FocusState private var addressFocused: Bool
-    #if os(iOS)
-        /// Where the field starts and Sign In and what's under it end, on screen.
-        @State private var fieldTop: CGFloat?
-        @State private var buttonsBottom: CGFloat?
-    #endif
 
     var body: some View {
-        // A form scrolls, so the keyboard can't hide the button or a problem under the field: on
-        // iPhone it's scrolled to show them once the keyboard is up (`ShowsSignInOverKeyboard`).
+        // A form scrolls, so the keyboard can't hide the button or a problem under the field.
         Form {
             Section {
             } header: {
@@ -57,14 +51,6 @@ struct ConnectView<Options: View>: View {
                     #endif
                     .focused($addressFocused)
                     .onSubmit(signIn)
-                    #if os(iOS)
-                        .id(ShowsSignInOverKeyboard.field)
-                        .onGeometryChange(for: CGFloat.self) {
-                            $0.frame(in: .global).minY
-                        } action: {
-                            fieldTop = $0
-                        }
-                    #endif
                 } header: {
                     Text("Or type its address")
                 } footer: {
@@ -89,13 +75,6 @@ struct ConnectView<Options: View>: View {
                                 .foregroundStyle(Theme.secondaryInk)
                         }
                     }
-                    #if os(iOS)
-                        .onGeometryChange(for: CGFloat.self) {
-                            $0.frame(in: .global).maxY
-                        } action: {
-                            buttonsBottom = $0
-                        }
-                    #endif
                 }
             }
             Section {
@@ -109,10 +88,6 @@ struct ConnectView<Options: View>: View {
             .readsSetupCodeDrops(model)
         #endif
         .scrollDismissesKeyboard(.interactively)
-        #if os(iOS)
-            .modifier(
-                ShowsSignInOverKeyboard(active: addressFocused, fieldTop: fieldTop, buttonsBottom: buttonsBottom))
-        #endif
         .zoomedFrame(maxWidth: 480)
         .frame(maxWidth: .infinity)
         // Looks again whenever looking becomes possible, such as built-in Tailscale coming on.
@@ -231,87 +206,3 @@ struct SplashView: View {
             .ignoresSafeArea()
     }
 }
-
-#if os(iOS)
-    /// iPhone: iOS scrolls only the focused field into sight, and Sign In, in the section under it,
-    /// stayed under the keyboard (iPhone 16 Pro and SE, December 2026). Once the keyboard is up for
-    /// the address, the form scrolls just far enough to show Sign In and what's under it above the
-    /// keys, if the field still fits above them too; otherwise, as in landscape, at a large text
-    /// size or with a problem and Cancel showing, it's left to iOS, which keeps the field in sight.
-    /// The keyboard's room reaches a form as an inset, not a smaller container, so the keyboard's
-    /// notification says when. A form doesn't follow `ScrollPosition`: asked to, it stayed put
-    /// (iOS 27 Simulator), so it's scrolled by its row, the field, put at the top of what shows;
-    /// the form can't scroll past its end, which is under Sign In. Unverified: that it follows that.
-    private struct ShowsSignInOverKeyboard: ViewModifier {
-        static let field = "connect.address"
-        let active: Bool
-        let fieldTop: CGFloat?
-        let buttonsBottom: CGFloat?
-        @State private var offset: CGFloat = 0
-        /// The form's offset when the field and buttons were last measured: rows in a form needn't
-        /// be measured again as it scrolls, and iOS scrolls the field into sight as the keys rise.
-        @State private var measuredAt: CGFloat = 0
-        /// The top of what the form shows, under the status bar, on screen.
-        @State private var visibleTop: CGFloat = 0
-        @Environment(\.verticalSizeClass) private var verticalSizeClass
-
-        func body(content: Content) -> some View {
-            ScrollViewReader { proxy in
-                reading(content, proxy)
-            }
-        }
-
-        private func reading(_ content: Content, _ proxy: ScrollViewProxy) -> some View {
-            content
-                .onScrollGeometryChange(for: ScrollGeometry.self) {
-                    $0
-                } action: { _, g in
-                    FeelProbe.note(
-                        "connect geometry offset=\(g.contentOffset.y) insetTop=\(g.contentInsets.top) "
-                            + "insetBottom=\(g.contentInsets.bottom) container=\(g.containerSize.height) "
-                            + "content=\(g.contentSize.height)")
-                    offset = g.contentOffset.y + g.contentInsets.top
-                }
-                .onChange(of: fieldTop) { measuredAt = offset }
-                .onChange(of: buttonsBottom) { measuredAt = offset }
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.frame(in: .global).minY + $0.safeAreaInsets.top
-                } action: {
-                    visibleTop = $0
-                }
-                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) {
-                    guard let frame = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-                    // After what else the keyboard's arrival set off in this turn, such as iOS's own
-                    // scroll to the field: a request made inside it didn't move the form on first
-                    // focus, and one made with the keys already up did (iOS 27 Simulator).
-                    Task { @MainActor in show(keyboardTop: frame.minY, proxy) }
-                }
-        }
-
-        private func show(keyboardTop: CGFloat, _ proxy: ScrollViewProxy) {
-            let margin: CGFloat = 12
-            guard active, UIDevice.current.userInterfaceIdiom == .phone, verticalSizeClass != .compact,
-                let fieldTop, let buttonsBottom
-            else {
-                FeelProbe.note("connect skip active=\(active) compact=\(verticalSizeClass == .compact)")
-                return
-            }
-            let moved = offset - measuredAt
-            let hidden = buttonsBottom - moved + margin - keyboardTop
-            let fits = fieldTop - moved - hidden >= visibleTop + margin
-            FeelProbe.note(
-                "connect keyboardTop=\(keyboardTop) visibleTop=\(visibleTop) field=\(fieldTop) "
-                    + "buttons=\(buttonsBottom) offset=\(offset) measuredAt=\(measuredAt) hidden=\(hidden) fits=\(fits)"
-            )
-            guard hidden > 0, fits else { return }
-            let target = offset + hidden
-            withAnimation(.smooth(duration: 0.25)) { proxy.scrollTo(Self.field, anchor: .top) }
-            FeelProbe.note("connect scroll asked field to top, at least to=\(target) animated")
-            // TEMPORARY (FeelProbe): whether the request took.
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(400))
-                FeelProbe.note("connect scroll after 400ms offset=\(offset) target=\(target)")
-            }
-        }
-    }
-#endif
