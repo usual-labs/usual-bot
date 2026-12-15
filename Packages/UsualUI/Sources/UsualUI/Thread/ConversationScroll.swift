@@ -149,9 +149,10 @@ struct ConversationScroll<Content: View>: View {
                     // TEMPORARY (FeelProbe): every position the scroll view reports, whoever moved it.
                     .onScrollGeometryChange(for: ScrollGeometry.self) {
                         $0
-                    } action: { [probeID] _, g in
+                    } action: { [probeID, tracker] _, g in
                         FeelProbe.note(
-                            "chat \(probeID) geometry offset=\(g.contentOffset.y) insetTop=\(g.contentInsets.top) "
+                            "chat \(probeID) geometry animating=\(tracker.state.isAnimating) "
+                                + "offset=\(g.contentOffset.y) insetTop=\(g.contentInsets.top) "
                                 + "insetBottom=\(g.contentInsets.bottom) container=\(g.containerSize.height) "
                                 + "content=\(g.contentSize.height)")
                     }
@@ -162,7 +163,7 @@ struct ConversationScroll<Content: View>: View {
                     // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
                     let touching = phase == .tracking || phase == .interacting
                     let lifted = scroll.isTouching && !touching
-                    apply { $0.scrollingByHand(byHand, touching: touching) }
+                    apply { $0.scrollingByHand(byHand, touching: touching, animating: phase == .animating) }
                     // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
                     // Only then: when coasting stops, the last geometry can be from before a move.
                     if lifted, scroll.nearsTop { addEarlier() }
@@ -303,7 +304,8 @@ struct ConversationScroll<Content: View>: View {
         let motion = tracker.state.takeMotion()
         if let offset {
             FeelProbe.note(
-                "chat \(probeID) move to=\(offset) \(motion) from line \(line) follows=\(tracker.state.followsEnd)")
+                "chat \(probeID) move to=\(offset) \(motion) from line \(line) follows=\(tracker.state.followsEnd) "
+                    + "animating=\(tracker.state.isAnimating)")
         }
         drawChrome()
         move(to: offset, motion)
@@ -427,6 +429,9 @@ struct ConversationScroll<Content: View>: View {
         }
     #endif
 
+    /// Longer than the longest glide (`Motion.animation`), with a few frames to spare.
+    private static var glideOverdue: Duration { .milliseconds(450) }
+
     private func move(to offset: CGFloat?, _ motion: ConversationScrollState.Motion = .jump) {
         guard let offset else { return }
         #if os(macOS)
@@ -434,11 +439,18 @@ struct ConversationScroll<Content: View>: View {
         #else
             if let glide = motion.animation(reduceMotion: reduceMotion) {
                 // Over the frames the keyboard or the new message takes, not in the first one.
+                // The scroll view's return to `.idle` ends it (`scrollingByHand`); this transaction's
+                // completion comes as the scroll view starts, so only the probe reads it.
                 withAnimation(glide) {
                     position.scrollTo(y: offset)
                 } completion: { [tracker, probeID] in
-                    FeelProbe.note("chat \(probeID) glide over at=\(offset)")
-                    tracker.state.glideEnded(at: offset)
+                    FeelProbe.note(
+                        "chat \(probeID) glide over at=\(offset) animating=\(tracker.state.isAnimating)")
+                }
+                // In case the scroll view never animates it, or stops short without saying so.
+                Task { @MainActor in
+                    try? await Task.sleep(for: Self.glideOverdue)
+                    apply { $0.glideOverdue(at: offset) }
                 }
                 return
             }

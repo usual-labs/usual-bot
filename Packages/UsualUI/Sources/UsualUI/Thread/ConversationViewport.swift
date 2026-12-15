@@ -34,6 +34,8 @@ struct ConversationScrollState {
         didSet { if followsEnd { forgetNew() } }
     }
     private(set) var isScrollingByHand = false
+    /// The scroll view is drawing an animated scroll it was asked for (`.animating`).
+    private(set) var isAnimating = false
     /// A finger is on the screen. iPhone's drag puts back a move made under it, so earlier messages,
     /// which need one, wait for it to lift.
     private(set) var isTouching = false
@@ -168,9 +170,19 @@ struct ConversationScrollState {
         return motion
     }
 
-    /// The glide to `target` is over, or was never drawn (Reduce Motion).
+    /// The glide to `target` was never drawn (Reduce Motion).
     mutating func glideEnded(at target: CGFloat) {
         if let gliding, abs(gliding - target) <= 1 { self.gliding = nil }
+    }
+
+    /// The glide to `target` has had its time and the scroll view isn't drawing it: it never
+    /// started, or stopped short. What's left lands at once. The animation's own completion can't
+    /// say this: it came 2–19 ms after the scroll view started, with the conversation still where
+    /// it began (iOS 27 Simulator, December 2026).
+    mutating func glideOverdue(at target: CGFloat) -> CGFloat? {
+        guard let gliding, abs(gliding - target) <= 1, !isAnimating else { return nil }
+        self.gliding = nil
+        return correction
     }
 
     /// Where to scroll so what was at the bottom of the screen stays there, when only the space
@@ -239,12 +251,20 @@ struct ConversationScrollState {
         return heightBeforeAbove != nil
     }
 
-    mutating func scrollingByHand(_ scrolling: Bool, touching: Bool = false) -> CGFloat? {
+    /// The scroll view's phase changed: `scrolling` by hand, or `animating` a scroll it was asked for.
+    mutating func scrollingByHand(_ scrolling: Bool, touching: Bool = false, animating: Bool = false) -> CGFloat? {
         let wasScrolling = isScrollingByHand
-        // The glide itself puts the scroll view in `.animating`, and the last position reported is
-        // from before it, so the correction would be the glide's own target: asked for without
-        // animation, it drew the whole glide in one frame (iOS 27 Simulator, December 2026).
-        if !scrolling, !wasScrolling, gliding != nil { return nil }
+        let wasAnimating = isAnimating
+        isAnimating = animating
+        // The glide puts the scroll view in `.animating` and reports no position until it's back
+        // to `.idle`, so the last position is from before it and the correction would be the
+        // glide's own target: asked for without animation, it drew the whole glide in one frame
+        // (iOS 27 Simulator, December 2026). Its end is that return to `.idle`.
+        if !scrolling, !wasScrolling, gliding != nil {
+            guard wasAnimating, !animating else { return nil }
+            gliding = nil
+            return correction
+        }
         isScrollingByHand = scrolling
         // A finger takes the conversation from a glide under way.
         if scrolling { gliding = nil }

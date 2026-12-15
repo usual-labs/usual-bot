@@ -40,15 +40,50 @@ struct ConversationGlideTests {
     }
 
     /// The glide puts the scroll view in `.animating` and then `.idle`, which isn't a hand on it:
-    /// that mustn't ask for the glide's target again without animation.
+    /// that mustn't ask for the glide's target again without animation while it's drawn.
     @Test func theGlidesOwnPhasesDontJumpIt() {
         var state = phone()
         _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_300))
         #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_300)) == 2_667)
         #expect(state.takeMotion() == .resize)
+        // An `.idle` before the scroll view starts it, as the run logged.
         #expect(state.scrollingByHand(false) == nil)
+        #expect(state.scrollingByHand(false, animating: true) == nil)
         #expect(state.takeMotion() == .jump)
         #expect(state.followsEnd)
+    }
+
+    /// The glide's own completion came 2–19 ms after `.animating`, with the conversation a few
+    /// points from where it started. Neither that nor the position then ends the glide or jumps
+    /// it; the return to `.idle` does, and a jump then only goes where the glide went.
+    @Test func aGlideEndsWhenTheScrollViewStopsAnimating() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_300))
+        #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_300)) == 2_667)
+        _ = state.takeMotion()
+        #expect(state.scrollingByHand(false, animating: true) == nil)
+        #expect(state.glideOverdue(at: 2_667) == nil)
+        #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_303)) == nil)
+        #expect(state.scrollingByHand(false) == 2_667)
+        #expect(state.takeMotion() == .jump)
+        // Over: a later report short of the end is corrected at once.
+        #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_667)) == nil)
+        #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_600)) == 2_667)
+        #expect(state.takeMotion() == .jump)
+    }
+
+    /// A glide the scroll view never animates, as the keyboard going down logged, lands once its
+    /// time is up; a glide gone elsewhere since isn't touched.
+    @Test func aGlideThatNeverStartsLandsWhenOverdue() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 3_000, height: 333, offset: 2_667))
+        #expect(state.update(.init(contentHeight: 3_000, height: 700, offset: 2_667)) == 2_300)
+        _ = state.takeMotion()
+        #expect(state.update(.init(contentHeight: 3_000, height: 700, offset: 2_500)) == nil)
+        #expect(state.glideOverdue(at: 2_100) == nil)
+        #expect(state.glideOverdue(at: 2_300) == 2_300)
+        #expect(state.takeMotion() == .jump)
+        #expect(state.glideOverdue(at: 2_300) == nil)
     }
 
     /// A chat opened at its NEW line takes its room as it opens: it keeps its place in one frame.

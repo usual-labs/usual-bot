@@ -58,6 +58,7 @@ struct ConnectView<Options: View>: View {
                     .focused($addressFocused)
                     .onSubmit(signIn)
                     #if os(iOS)
+                        .id(ShowsSignInOverKeyboard.field)
                         .onGeometryChange(for: CGFloat.self) {
                             $0.frame(in: .global).minY
                         } action: {
@@ -238,12 +239,14 @@ struct SplashView: View {
     /// keys, if the field still fits above them too; otherwise, as in landscape, at a large text
     /// size or with a problem and Cancel showing, it's left to iOS, which keeps the field in sight.
     /// The keyboard's room reaches a form as an inset, not a smaller container, so the keyboard's
-    /// notification says when. Unverified: that a grouped form takes `ScrollPosition`.
+    /// notification says when. A form doesn't follow `ScrollPosition`: asked to, it stayed put
+    /// (iOS 27 Simulator), so it's scrolled by its row, the field, put at the top of what shows;
+    /// the form can't scroll past its end, which is under Sign In. Unverified: that it follows that.
     private struct ShowsSignInOverKeyboard: ViewModifier {
+        static let field = "connect.address"
         let active: Bool
         let fieldTop: CGFloat?
         let buttonsBottom: CGFloat?
-        @State private var position = ScrollPosition()
         @State private var offset: CGFloat = 0
         /// The form's offset when the field and buttons were last measured: rows in a form needn't
         /// be measured again as it scrolls, and iOS scrolls the field into sight as the keys rise.
@@ -253,8 +256,13 @@ struct SplashView: View {
         @Environment(\.verticalSizeClass) private var verticalSizeClass
 
         func body(content: Content) -> some View {
+            ScrollViewReader { proxy in
+                reading(content, proxy)
+            }
+        }
+
+        private func reading(_ content: Content, _ proxy: ScrollViewProxy) -> some View {
             content
-                .scrollPosition($position)
                 .onScrollGeometryChange(for: ScrollGeometry.self) {
                     $0
                 } action: { _, g in
@@ -276,11 +284,11 @@ struct SplashView: View {
                     // After what else the keyboard's arrival set off in this turn, such as iOS's own
                     // scroll to the field: a request made inside it didn't move the form on first
                     // focus, and one made with the keys already up did (iOS 27 Simulator).
-                    Task { @MainActor in show(keyboardTop: frame.minY) }
+                    Task { @MainActor in show(keyboardTop: frame.minY, proxy) }
                 }
         }
 
-        private func show(keyboardTop: CGFloat) {
+        private func show(keyboardTop: CGFloat, _ proxy: ScrollViewProxy) {
             let margin: CGFloat = 12
             guard active, UIDevice.current.userInterfaceIdiom == .phone, verticalSizeClass != .compact,
                 let fieldTop, let buttonsBottom
@@ -297,8 +305,8 @@ struct SplashView: View {
             )
             guard hidden > 0, fits else { return }
             let target = offset + hidden
-            withAnimation(.smooth(duration: 0.25)) { position.scrollTo(y: target) }
-            FeelProbe.note("connect scroll asked to=\(target) animated")
+            withAnimation(.smooth(duration: 0.25)) { proxy.scrollTo(Self.field, anchor: .top) }
+            FeelProbe.note("connect scroll asked field to top, at least to=\(target) animated")
             // TEMPORARY (FeelProbe): whether the request took.
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(400))
