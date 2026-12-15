@@ -112,8 +112,6 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .overlay(alignment: .topTrailing) {
                     if case .signedOut = model.session, !model.isRestoring {
                         settingsButton.padding(16)
-                        // Read after the screen, Sign In included, as it's drawn over its corner.
-                        .accessibilitySortPriority(-1)
                     }
                 }
             #endif
