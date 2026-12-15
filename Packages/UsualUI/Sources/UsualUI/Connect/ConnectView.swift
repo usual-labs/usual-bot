@@ -113,6 +113,10 @@ struct ConnectView<Options: View>: View {
                 if typing { bar }
             }
             .readsKeyboardHeight($keyboardHeight)
+            // A sign-in that failed after the waiting card: back to the address, to fix it.
+            .onChange(of: isSigningIn) { was, now in
+                if was, !now, model.problem != nil { refocusAddress() }
+            }
             // Once per visit, not each time the section comes back with the keys down.
             .task(id: isAdding ? model.cloudHomeGateway?.id ?? "" : nil) {
                 if isAdding { await model.cloudMachines.load() }
@@ -266,7 +270,20 @@ struct ConnectView<Options: View>: View {
     private func signIn() {
         guard !model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         model.signIn(presenter: presenter)
+        #if os(iOS)
+            // One that failed at once, such as an address that doesn't parse.
+            if !isSigningIn, model.problem != nil { refocusAddress() }
+        #endif
     }
+
+    #if os(iOS)
+        /// iPhone: puts the cursor back in the address after a failed sign-in, so the keys come
+        /// back with the problem under the field. A turn later: the field is only just back in
+        /// place of the waiting card, and Go's return lets go of it after `onSubmit`.
+        private func refocusAddress() {
+            Task { @MainActor in addressFocused = true }
+        }
+    #endif
 
     /// Signs in to a machine from the list as a setup code would: one already signed in is
     /// switched to, and the new entry takes the machine's name.
