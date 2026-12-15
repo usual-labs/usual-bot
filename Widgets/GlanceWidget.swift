@@ -155,7 +155,7 @@ struct GlanceView: View {
     private func row(_ chat: Glance.Chat, needsYou: Bool) -> some View {
         Link(destination: Glance.link(to: chat.id) ?? URL(string: "usualbot://")!) {
             HStack(spacing: 10) {
-                ChatDot(name: chat.name, tint: chat.tint, isRoom: chat.isRoom)
+                ChatDot(id: chat.id, name: chat.name, tint: chat.tint, isRoom: chat.isRoom)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(chat.status).font(.subheadline).lineLimit(1).privacySensitive()
                     if chat.count > 1 {
