@@ -52,6 +52,8 @@ struct ConversationScrollState {
     private var arrivalLoad: Int?
     /// Your messages as last counted, to tell one you sent from a reload.
     private var lastSent: MessageCount?
+    /// Your messages waiting to send, as last counted.
+    private var lastHeld: Int?
     /// The content's height when earlier messages were added above it, until they're measured.
     private var heightBeforeAbove: CGFloat?
     /// The scroll view leaves what's shown where it is as they come in (the Mac's), so there's
@@ -333,7 +335,7 @@ struct ConversationScrollState {
         arrivalToGlide = false
         afterSend = false
         guard load != jumpedLoad else { return nil }
-        // The opening's own load places the chat at its first report (`ConversationOpening`).
+        // The opening's own load places the chat itself (`ConversationOpening`).
         if opening.reloaded(load) { return nil }
         followsEnd = true
         return correction
@@ -398,6 +400,18 @@ struct ConversationScrollState {
         // An undo took your message back: what went with it was your doing.
         if messages.count < lastSent.count { releases += 1 }
         guard messages.count > lastSent.count else { return nil }
+        return showYours()
+    }
+
+    /// You sent a message the chat keeps to send later, as it isn't connected yet (its outbox):
+    /// shown as one sent is. One going leaves it, which isn't yours to see.
+    mutating func held(_ count: Int) -> CGFloat? {
+        defer { lastHeld = count }
+        guard let lastHeld, count > lastHeld else { return nil }
+        return showYours()
+    }
+
+    private mutating func showYours() -> CGFloat? {
         opening.touched()
         sentToShow = true
         afterSend = glides

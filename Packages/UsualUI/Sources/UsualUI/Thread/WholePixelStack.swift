@@ -25,6 +25,8 @@ struct WholePixelStack: Layout {
     /// includes it.
     var padding: CGFloat = 0
     var anchor: RowAnchor? = nil
+    /// The opening's own load: the row its first layout puts at the top (`RowAnchor.Hold`).
+    var hold: RowAnchor.Hold? = nil
 
     /// Where rows this tall go, and how tall they are together.
     nonisolated static func place(_ heights: [CGFloat], spacing: CGFloat, scale: CGFloat) -> (
@@ -44,7 +46,10 @@ struct WholePixelStack: Layout {
         let rows = subviews.filter { !$0[UsedSpace.self] }
         let sizes = rows.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
         let placed = Self.place(sizes.map(\.height), spacing: spacing, scale: scale)
-        let top = anchor?.top(of: rows.map { $0[RowIdentity.self] }, at: placed.tops, padding: padding) ?? padding
+        let top =
+            anchor?.top(
+                of: rows.map { $0[RowIdentity.self] }, at: placed.tops, height: placed.height, padding: padding,
+                hold: hold) ?? padding
         return CGSize(width: sizes.map(\.width).max() ?? 0, height: top + placed.height + padding)
     }
 
@@ -54,7 +59,8 @@ struct WholePixelStack: Layout {
         let sizes = rows.map { $0.sizeThatFits(offered) }
         let placed = Self.place(sizes.map(\.height), spacing: spacing, scale: scale)
         let identities = rows.map { $0[RowIdentity.self] }
-        let top = anchor?.place(identities, at: placed.tops, padding: padding) ?? padding
+        let top =
+            anchor?.place(identities, at: placed.tops, height: placed.height, padding: padding, hold: hold) ?? padding
         for (index, row) in rows.enumerated() {
             row.place(
                 at: CGPoint(x: bounds.minX, y: bounds.minY + top + placed.tops[index]), anchor: .topLeading,
@@ -90,13 +96,40 @@ final class RowAnchor: Sendable {
         var shift: CGFloat = 0
         /// The top of what's in sight, in the stack's space.
         var sight: CGFloat?
+        /// How tall what's in sight is.
+        var sightHeight: CGFloat = 0
         /// The stack has been asked its size since its rows were last placed.
         var isMeasured = false
         /// Where the conversation has moved to since (`see`).
         var seen: CGFloat?
+        /// Where an opening is moving the conversation to, its row held (`hold(_:margin:)`).
+        var openedAt: CGFloat?
+        /// The last load an opening's row was held in (`Hold`), and what its layout did, until
+        /// the conversation takes it.
+        var heldLoad: Int?
+        var landing: Landing?
     }
 
     private let placed = Mutex(Placed())
+    /// Told when a layout made a `Landing`.
+    private let told = Mutex<(@Sendable () -> Void)?>(nil)
+
+    /// The opening's own load (`ConversationOpening`): the row its first layout puts `margin`
+    /// below the top of what's in sight, without moving the scroll view.
+    struct Hold: Equatable, Sendable {
+        var load: Int
+        /// `nil` with nothing to open at by then: the load goes to the end, as any does.
+        var row: Int?
+        var margin: CGFloat
+    }
+
+    /// What the first layout of a `Hold`'s load did.
+    struct Landing: Equatable, Sendable {
+        var load: Int
+        /// The row is there. `false` when it isn't among the rows, or the rows end too soon below
+        /// it for it to be at the top.
+        var placed: Bool
+    }
 
     /// The scroll view says where the top of what's in sight is, in the stack's space. The row
     /// there is the one the next layout holds.
@@ -107,31 +140,67 @@ final class RowAnchor: Sendable {
     /// changed height, landed off the space SwiftUI had measured for them, which it doesn't
     /// measure again: the conversation's end sat under the message box until something else
     /// changed. So a move made since the stack was measured counts once its rows are placed.
-    func see(_ sight: CGFloat) {
+    func see(_ sight: CGFloat, height: CGFloat = 0) {
         placed.withLock {
+            $0.sightHeight = height
             if $0.isMeasured { $0.seen = sight } else { Self.look(at: sight, in: &$0) }
         }
     }
 
     private static func look(at sight: CGFloat, in placed: inout Placed) {
         guard placed.sight != sight else { return }
+        defer { placed.openedAt = nil }
         placed.sight = sight
+        // The opening's own move keeps the row it held.
+        if let opened = placed.openedAt, abs(opened - sight) <= 1 { return }
         placed.held = nil
     }
 
+    /// An opening put `row` `margin` below the top of what's in sight, and moves there: that row
+    /// is the one held, not the one above it at the top, so nothing above it moves it.
+    func hold(_ row: Int, margin: CGFloat) {
+        placed.withLock {
+            guard let top = $0.tops[row] else { return }
+            $0.held = (row, top)
+            $0.openedAt = top - margin
+            // A move seen before this one is over.
+            $0.seen = nil
+        }
+    }
+
+    /// What the first layout of the opening's own load did, once.
+    func takeLanding() -> Landing? {
+        placed.withLock {
+            defer { $0.landing = nil }
+            return $0.landing
+        }
+    }
+
+    /// `tell` hears of each `Landing` as it's made, maybe off the main thread.
+    func onLanding(_ tell: @escaping @Sendable () -> Void) { told.withLock { $0 = tell } }
+
     /// Where the first of these rows goes, given how far below it each one is. Rows are told
     /// apart by `rows`, `nil` for one that's never the row held.
-    func top(of rows: [Int?], at offsets: [CGFloat], padding: CGFloat) -> CGFloat {
+    /// `height`: theirs together. `hold`: the opening's own load (`Hold`).
+    func top(of rows: [Int?], at offsets: [CGFloat], height: CGFloat = 0, padding: CGFloat, hold: Hold? = nil)
+        -> CGFloat
+    {
         placed.withLock {
             $0.isMeasured = true
-            return Self.resolve(rows, offsets, padding: padding, in: $0).top
+            return Self.resolve(rows, offsets, height: height, padding: padding, hold: hold, in: $0).top
         }
     }
 
     /// The same, remembered: the rows are being placed.
-    func place(_ rows: [Int?], at offsets: [CGFloat], padding: CGFloat) -> CGFloat {
-        placed.withLock { placed in
-            let resolved = Self.resolve(rows, offsets, padding: padding, in: placed)
+    func place(_ rows: [Int?], at offsets: [CGFloat], height: CGFloat = 0, padding: CGFloat, hold: Hold? = nil)
+        -> CGFloat
+    {
+        let (top, landed) = placed.withLock { placed in
+            let resolved = Self.resolve(rows, offsets, height: height, padding: padding, hold: hold, in: placed)
+            if let hold, let landed = resolved.landed {
+                placed.heldLoad = hold.load
+                placed.landing = Landing(load: hold.load, placed: landed)
+            }
             placed.held = resolved.held
             placed.shift += resolved.down
             placed.first = resolved.top
@@ -146,17 +215,32 @@ final class RowAnchor: Sendable {
                 placed.seen = nil
                 Self.look(at: seen, in: &placed)
             }
-            return resolved.top
+            return (resolved.top, resolved.landed != nil)
         }
+        if landed, let tell = told.withLock({ $0 }) { tell() }
+        return top
     }
 
-    private static func resolve(_ rows: [Int?], _ offsets: [CGFloat], padding: CGFloat, in placed: Placed) -> (
-        top: CGFloat, held: (row: Int, top: CGFloat)?, down: CGFloat
-    ) {
+    private static func resolve(
+        _ rows: [Int?], _ offsets: [CGFloat], height: CGFloat, padding: CGFloat, hold: Hold?, in placed: Placed
+    ) -> (top: CGFloat, held: (row: Int, top: CGFloat)?, down: CGFloat, landed: Bool?) {
         var choice: (index: Int, row: Int, top: CGFloat)?
-        if let held = placed.held, let index = rows.firstIndex(of: held.row) {
+        var landed: Bool?
+        if let hold, hold.load != placed.heldLoad {
+            // The opening's own load: its row at the top, while the rows reach past the bottom
+            // of what's in sight below it, as the first moment asks (`ConversationScrollState.open`).
+            landed = false
+            if let row = hold.row, let sight = placed.sight, let index = rows.firstIndex(of: row) {
+                let top = sight + hold.margin
+                if top - offsets[index] + height + padding > sight + placed.sightHeight + 0.5 {
+                    choice = (index, row, top)
+                    landed = true
+                }
+            }
+        }
+        if choice == nil, let held = placed.held, let index = rows.firstIndex(of: held.row) {
             choice = (index, held.row, held.top)
-        } else {
+        } else if choice == nil {
             // The last row that starts at or above the top of what's in sight; the first there
             // is, when none does.
             for (index, row) in rows.enumerated() {
@@ -164,11 +248,11 @@ final class RowAnchor: Sendable {
                 if choice == nil || top <= (placed.sight ?? -.infinity) { choice = (index, row, top) } else { break }
             }
         }
-        guard let choice else { return (placed.first ?? headroom, nil, 0) }
+        guard let choice else { return (placed.first ?? headroom, nil, 0, landed) }
         let top = choice.top - offsets[choice.index]
         // Out of room above: everything moves down, once, and the scroll view follows.
         let down = top - padding < 0 ? headroom - top : 0
-        return (top + down, (choice.row, choice.top + down), down)
+        return (top + down, (choice.row, choice.top + down), down, landed)
     }
 
     /// Where `row` was last put, from the top of the space the rows take up, which is the scroll

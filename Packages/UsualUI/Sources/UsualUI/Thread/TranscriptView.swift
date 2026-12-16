@@ -18,9 +18,12 @@ struct TranscriptView: View, @MainActor Equatable {
     /// The earlier chat the "New chat" line opened.
     @State private var readingEarlier: EarlierChat?
     /// What this copy of the chat opened at (`openingSpot`).
-    @State private var opening = Opening()
-    /// Shown before: showing it again keeps its NEW line (`ChatThread.opened(again:)`).
-    @State private var hasOpened = false
+    @State private var opening = OpeningLine()
+    #if os(macOS)
+        /// Shown before: showing it again keeps its NEW line (`ChatThread.opened(again:)`).
+        @State private var hasOpened = false
+        @Environment(\.isOwnChatWindow) private var isOwnWindow
+    #endif
     /// Read only at the opening's moments, to tell whether you typed since.
     @Environment(\.drafts) private var drafts
     @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
@@ -29,7 +32,8 @@ struct TranscriptView: View, @MainActor Equatable {
         let items = thread.state.items
         // Found once: every row asks whether the line goes above it.
         let newLine = newLineID
-        let start = window.start(in: items, including: target ?? newLine)
+        // Before the chat places its line, the page holds the one it opens at.
+        let start = window.start(in: items, including: target ?? newLine ?? thread.openingLine?.itemID(in: items))
         let rows = Self.rows(
             of: items, cardsAt: cardsIndex, from: start, folding: exchanges, showingTools: showsTools)
         let lineRow = Self.newLineRow(in: rows, items: items, line: newLine)
@@ -45,12 +49,10 @@ struct TranscriptView: View, @MainActor Equatable {
             },
             earlier: { window.showEarlier($0, in: items, including: target) },
             hasEarlier: { window.start(in: items, including: target) > 0 },
-            opening: openingSpot, openingRow: openingRow(in: rows)
+            opening: openingSpot, loading: thread.isOpening, held: thread.outbox.count
         ) {
             // Where this chat started over, while its first messages are the ones shown.
-            if let earlier = thread.earlierChats.first,
-                window.start(in: thread.state.items, including: target ?? newLineID) == 0
-            {
+            if let earlier = thread.earlierChats.first, start == 0 {
                 NewChatLine(earlier: earlier) { readingEarlier = earlier }
             }
             if let banner = thread.banner {
@@ -105,53 +107,30 @@ struct TranscriptView: View, @MainActor Equatable {
 
     /// Opening the chat reads it, unless a search is taking you somewhere already.
     private func opened() {
-        let itemID = thread.opened(again: hasOpened)
-        hasOpened = true
+        #if os(macOS)
+            // A kept chat shown again, or a window of its own beside the main window's copy: the
+            // line stays where it's drawn.
+            let itemID = thread.opened(again: hasOpened || isOwnWindow)
+            hasOpened = true
+        #else
+            let itemID = thread.opened()
+        #endif
         if let itemID, jump == nil {
             returnJump = MessageJump(contactID: thread.contactID, itemID: itemID)
         }
     }
 
     /// What the chat opens at, at one of the opening's moments (`ConversationOpening`): the row
-    /// the NEW line goes above, from the line captured as it opened. Nothing with a jump, or
-    /// after you typed.
+    /// the NEW line goes above, from the line found as it opened. Nothing with a jump.
     private func openingSpot(_ moment: ConversationOpening.Moment) -> ConversationOpening.Spot? {
-        guard jump == nil, returnJump == nil else { return nil }
-        let line: NewLine?
-        if moment == .load {
-            guard drafts?[thread.contactID] == opening.draft else { return nil }
-            line = opening.line
-        } else {
-            line = thread.openingLine
-            opening.line = line
-            opening.draft = drafts?[thread.contactID]
-        }
-        guard let line else { return nil }
+        guard ConversationOpening.isOn, jump == nil, returnJump == nil else { return nil }
+        let edits = drafts?.edits(of: thread.contactID) ?? 0
+        guard let line = opening.line(at: moment, now: thread.openingLine, edits: edits) else { return nil }
         let lineID = line.itemID(in: items)
         let rows = Self.rows(
             of: items, cardsAt: cardsIndex, from: window.start(in: items, including: target ?? lineID),
             folding: exchanges, showingTools: showsTools)
-        // Opened on the saved copy: the gateway's comes as the next load.
-        let awaits = moment == .first && thread.isCatchingUp ? thread.transcriptLoad + 1 : nil
-        return ConversationOpening.Spot(row: Self.newLineRow(in: rows, items: items, line: lineID), awaits: awaits)
-    }
-
-    /// iPhone: the row the conversation's first position puts at the top (`ConversationScroll`).
-    /// Read on the Mac only at the opening's moments: a kept chat's view mustn't watch more.
-    private func openingRow(in rows: [Row]) -> Int? {
-        #if os(iOS)
-            guard jump == nil, let line = thread.openingLine else { return nil }
-            return Self.newLineRow(in: rows, items: items, line: line.itemID(in: items))
-        #else
-            nil
-        #endif
-    }
-
-    /// The NEW line an opening found, and the draft then. A reference, set as the scroll view
-    /// reports, which SwiftUI doesn't watch.
-    private final class Opening {
-        var line: NewLine?
-        var draft: String?
+        return ConversationOpening.Spot(row: Self.newLineRow(in: rows, items: items, line: lineID))
     }
 
     private var items: [TranscriptItem] { thread.state.items }

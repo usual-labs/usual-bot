@@ -17,6 +17,11 @@ public struct ChatWindowID: Codable, Hashable, Sendable {
     public static let scene = "chat"
 }
 
+extension EnvironmentValues {
+    /// Inside a chat's window of its own (`ChatWindow`).
+    @Entry var isOwnChatWindow = false
+}
+
 extension View {
     /// What every window's chats read from the app model: media, pictures, voice, drafts and the
     /// link's state.
@@ -92,6 +97,7 @@ extension ChatLinking {
                 // What plays here is this window's: leaving a chat in the main window doesn't stop it.
                 .environment(\.playbackScope, scope)
                 .chatLinkCommand(contact?.id, linking: linking, inOwnWindow: true)
+                .environment(\.isOwnChatWindow, true)
                 // The window's title, in the Window menu and Mission Control: the Bot's or room's name.
                 .navigationTitle(contact?.name ?? String(localized: "Chat"))
                 .tracksLooking($isLooking)

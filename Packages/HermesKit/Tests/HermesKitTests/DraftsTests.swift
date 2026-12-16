@@ -19,6 +19,20 @@ struct DraftsTests {
             draftsDirectory: directory, makeSocket: { _ in FakeSocket() })
     }
 
+    /// A chat opening at its NEW line asks whether you typed since: typing and deleting counts.
+    @Test func editsAreCountedEvenBackToTheSameWords() {
+        let drafts = Drafts()
+        #expect(drafts.edits(of: "scribe") == 0)
+        drafts["scribe"] = "h"
+        drafts["scribe"] = ""
+        #expect(drafts["scribe"] == "")
+        #expect(drafts.edits(of: "scribe") == 2)
+        // The same words again aren't an edit, and another chat's are its own.
+        drafts["scribe"] = ""
+        #expect(drafts.edits(of: "scribe") == 2)
+        #expect(drafts.edits(of: "atlas") == 0)
+    }
+
     @Test func eachChatKeepsItsOwnDraftAcrossLaunches() throws {
         let directory = directory()
         defer { try? FileManager.default.removeItem(at: directory) }

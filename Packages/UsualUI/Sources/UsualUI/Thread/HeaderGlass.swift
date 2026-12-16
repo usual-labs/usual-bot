@@ -39,6 +39,6 @@
         }
 
         /// How far the glass reaches past the bar it sits behind.
-        static let fade: CGFloat = 24
+        nonisolated static let fade: CGFloat = 24
     }
 #endif

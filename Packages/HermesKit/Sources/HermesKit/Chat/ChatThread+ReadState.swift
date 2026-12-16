@@ -63,7 +63,8 @@ extension ChatThread {
 
     /// The chat was opened: a mark goes, and the message it was marked from, if it's still there,
     /// is where to show. Coming back to a window that already shows it isn't opening it. `again`:
-    /// a kept Mac chat shown again, which keeps its NEW line unless new replies place another.
+    /// a kept Mac chat shown again, or opened in a window of its own beside it, which keeps its NEW
+    /// line unless new replies place another.
     public func opened(again: Bool = false) -> TranscriptItem.ID? {
         let target = returnPoint?.find(in: state.items)
         newLines.opened(at: target == nil ? nil : returnPoint, unread: unreadCount, since: lastViewed, again: again)

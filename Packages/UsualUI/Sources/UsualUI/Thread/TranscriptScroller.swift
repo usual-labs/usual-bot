@@ -32,6 +32,8 @@
         let clicked: () -> Void
         /// A kept chat shown again (`TranscriptScrollView.shownAgain`).
         var shownAgain: () -> Void = {}
+        /// Moved by the keys or VoiceOver (`TranscriptScrollView.movedByOthers`).
+        var movedByOthers: () -> Void = {}
         @ViewBuilder let content: Content
         /// The conversation's environment, for the messages' own hosting view
         /// (`handsOnEnvironment`).
@@ -48,6 +50,11 @@
             host.safeAreaRegions = []
             view.hold(host)
             view.anchor = link.anchor
+            // A layout that held the opening's row may change nothing the scroll view hears of.
+            link.anchor.onLanding { [weak view] in
+                let scrollView = view
+                Task { @MainActor in scrollView?.report(always: true) }
+            }
             context.coordinator.host = host
             link.view = view
             return view
@@ -59,6 +66,7 @@
             view.marked = marked
             view.clicked = clicked
             view.shownAgain = shownAgain
+            view.movedByOthers = movedByOthers
             context.coordinator.host?.rootView = root(for: view, context)
             view.follow(context.environment.conversationSight)
             view.setInsets(top: insets.top, bottom: insets.bottom)

@@ -41,8 +41,8 @@ public struct NewLine: Equatable, Sendable {
 /// The NEW line of one chat or room. It's placed as the chat comes on screen with replies unread,
 /// or as it's opened, whichever is first, and stays while you're in it: a Mac window coming back
 /// to the front comes on screen again, but only replies that arrived meanwhile move the line.
-/// Opening the chat again with none clears it. Showing a kept Mac chat again doesn't (`again`):
-/// the line going would move what you'd left on screen.
+/// Opening the chat again with none clears it. Showing a kept Mac chat again doesn't, nor opening
+/// it in a window of its own (`again`): the line going would move what you'd left on screen.
 struct NewLineKeeper {
     private(set) var line: NewLine?
     /// Placed since the chat last came on screen.

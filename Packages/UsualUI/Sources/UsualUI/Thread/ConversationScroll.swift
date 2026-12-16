@@ -19,7 +19,11 @@ struct ConversationScroll<Content: View>: View {
     /// Where the chat opens, asked at each of the opening's moments (`ConversationOpening`);
     /// `nil` leaves it as it is.
     var opening: (ConversationOpening.Moment) -> ConversationOpening.Spot? = { _ in nil }
-    let content: Content
+    /// Loading the gateway's copy: the next load is the opening's own, if it comes before this ends.
+    var loading = false
+    /// Your messages waiting to send (`ConversationScrollState.held`).
+    var held = 0
+    @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var settledReload = 0
@@ -29,9 +33,7 @@ struct ConversationScroll<Content: View>: View {
     @State private var chrome = ConversationChrome()
     @State private var highlighted: Int?
     #if os(iOS)
-        @State private var position: ScrollPosition
-        /// Opened with the NEW line's row at the top, by its ID.
-        @State private var opensAtRow: Bool
+        @State private var position = ScrollPosition()
         /// A message's words, shown to select part of.
         @State private var selecting: SelectingText?
         @State private var reveal = TimeReveal()
@@ -43,31 +45,6 @@ struct ConversationScroll<Content: View>: View {
         @Environment(\.conversationClicks) private var clicks
         @Environment(\.displayScale) private var displayScale
     #endif
-
-    /// `openingRow`: iPhone, the row the conversation's first position puts at the top.
-    init(
-        reload: Int = 0, arrival: [Int] = [], sent: MessageCount = MessageCount(),
-        received: MessageCount = MessageCount(), jump: MessageJump? = nil, jumped: @escaping () -> Void = {},
-        earlier: @escaping (Int) -> Bool = { _ in false }, hasEarlier: @escaping () -> Bool = { false },
-        opening: @escaping (ConversationOpening.Moment) -> ConversationOpening.Spot? = { _ in nil },
-        openingRow: Int? = nil, @ViewBuilder content: () -> Content
-    ) {
-        self.reload = reload
-        self.arrival = arrival
-        self.sent = sent
-        self.received = received
-        self.jump = jump
-        self.jumped = jumped
-        self.earlier = earlier
-        self.hasEarlier = hasEarlier
-        self.opening = opening
-        self.content = content()
-        #if os(iOS)
-            let row = ConversationOpening.onPhone ? openingRow : nil
-            _position = State(initialValue: row.map { ScrollPosition(id: $0, anchor: .top) } ?? ScrollPosition())
-            _opensAtRow = State(initialValue: row != nil)
-        #endif
-    }
 
     var body: some View {
         TakesOfferedSize {
@@ -115,7 +92,7 @@ struct ConversationScroll<Content: View>: View {
     /// of the stack, which tells the scroll view how much of its space they take up.
     @ViewBuilder private var rows: some View {
         #if os(macOS)
-            WholePixelStack(spacing: 12, scale: displayScale, padding: 16, anchor: tracker.link.anchor) {
+            WholePixelStack(spacing: 12, scale: displayScale, padding: 16, anchor: tracker.link.anchor, hold: hold) {
                 Color.clear
                     .onGeometryChange(for: CGRect.self) {
                         $0.frame(in: .named(ConversationPointer.space))
@@ -127,9 +104,17 @@ struct ConversationScroll<Content: View>: View {
             }
         #else
             VStack(alignment: .leading, spacing: 12) { content }
-                .scrollTargetLayout(isEnabled: opensAtRow)
         #endif
     }
+
+    #if os(macOS)
+        /// The opening's own load, in the update that brings it: the row its first layout puts at
+        /// the top (`RowAnchor.Hold`), or none, which sends it to the end as any load.
+        private var hold: RowAnchor.Hold? {
+            guard scroll.opening.awaited == reload else { return nil }
+            return RowAnchor.Hold(load: reload, row: opening(.load)?.row, margin: ConversationOpening.margin)
+        }
+    #endif
 
     #if os(macOS)
         /// AppKit's scroll view (`TranscriptScroller`). It reaches under the bars pinned over the
@@ -148,7 +133,8 @@ struct ConversationScroll<Content: View>: View {
                         },
                         marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
                         clicked: { clicks?.count += 1 },
-                        shownAgain: { tracker.state.opening.shownAgain() }
+                        shownAgain: { tracker.state.opening.shownAgain() },
+                        movedByOthers: { tracker.state.opening.touched() }
                     ) {
                         messages
                     }
@@ -168,7 +154,7 @@ struct ConversationScroll<Content: View>: View {
                 .gesture(timesSwipe)
                 .scrollPosition($position)
                 .scrollDismissesKeyboard(.interactively)
-                .defaultScrollAnchor(opensAtRow ? .top : .bottom, for: .initialOffset)
+                .defaultScrollAnchor(.bottom, for: .initialOffset)
                 // No size-change anchor: only this policy moves the viewport as the content changes.
                 .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
                     ConversationViewport(
@@ -220,8 +206,17 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: reload) {
                 settledReload = reload
                 apply { $0.reload(reload) }
-                NewLineLog.reloaded(reload, due: tracker.state.opening.due)
+                #if os(iOS)
+                    apply {
+                        let (move, row) = $0.openingLoadByID(reload, spot: opening)
+                        if let row { show(row: row) }
+                        return move ?? nil
+                    }
+                #endif
                 if let pending = tracker.pendingJump { show(pending, reach) }
+            }
+            .onChange(of: loading) {
+                if !loading { tracker.state.opening.stoppedLoading(at: reload) }
             }
             .onAppear { settledReload = reload }
             .onDisappear {
@@ -260,6 +255,9 @@ struct ConversationScroll<Content: View>: View {
             }
             .onChange(of: sent, initial: true) {
                 apply { $0.sent(sent) }
+            }
+            .onChange(of: held, initial: true) {
+                apply { $0.held(held) }
             }
             .onChange(of: received, initial: true) {
                 apply {
@@ -315,45 +313,17 @@ struct ConversationScroll<Content: View>: View {
     }
 
     /// The opening's moment came with this report (`ConversationOpening`): where the chat goes.
-    /// `nil` when no moment is due, or nothing is to open at, which leaves the chat as it is.
+    /// `nil` leaves it to the report.
     private func open(_ state: inout ConversationScrollState) -> CGFloat?? {
+        let awaiting = loading ? reload + 1 : nil
         #if os(macOS)
-            // A kept chat reported while out of sight opens as it's shown.
-            guard tracker.link.isShown else { return nil }
-        #endif
-        guard let moment = state.opening.take(in: reload) else { return nil }
-        let spot = opening(moment)
-        // The opening's own load goes to the end without one, as any load does.
-        guard spot != nil || moment == .load else {
-            NewLineLog.left(moment)
-            return nil
-        }
-        state.opening.found(spot, at: moment)
-        #if os(macOS)
-            let top = spot?.row.flatMap(tracker.link.anchor.top(of:)).map {
-                // The row starts at or above the top of what's in sight: it's the row held there.
-                ($0 * displayScale).rounded(.up) / displayScale
-            }
-            let move = state.open(at: top)
-            NewLineLog.placed(moment, spot, top: top, move: move, in: state)
-            return .some(move)
+            return state.openingReport(
+                shown: tracker.link.isShown, anchor: tracker.link.anchor, scale: displayScale, awaiting: awaiting,
+                spot: opening)
         #else
-            // The opening's own load: the scroll view puts the row at the top itself, by its ID,
-            // and its next report says where that is.
-            if moment == .load, !state.opening.byID, ConversationOpening.onPhone, let row = spot?.row {
-                state.opening.byID = true
-                state.opening.again(.load)
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { position.scrollTo(id: row, anchor: .top) }
-                NewLineLog.asked(row: row)
-                return .some(nil)
-            }
-            let byID = (moment == .first ? opensAtRow : state.opening.byID) && spot?.row != nil
-            state.opening.byID = false
-            let move = state.open(at: nil, byID: byID)
-            NewLineLog.placed(moment, spot, top: nil, byID: byID, move: move, in: state)
-            return .some(move)
+            let (move, row) = state.openingReportByID(awaiting: awaiting, spot: opening)
+            if let row { show(row: row) }
+            return move
         #endif
     }
 
@@ -473,6 +443,13 @@ struct ConversationScroll<Content: View>: View {
             let target = min(viewport.offset + hidden, frame.minY - margin, viewport.end)
             guard target > viewport.offset + 1 else { return }
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { position.scrollTo(y: target) }
+        }
+
+        /// Puts a row at the top, by its ID, in one frame: the scroll view finds where it is.
+        private func show(row: Int) {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { position.scrollTo(id: row, anchor: .top) }
         }
 
         private func scrollTo(_ itemID: Int, with proxy: ScrollViewProxy) -> Bool {

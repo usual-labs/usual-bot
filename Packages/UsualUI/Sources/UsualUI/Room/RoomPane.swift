@@ -183,7 +183,8 @@ struct RoomPane: View {
     private var transcript: some View {
         let items = room.state.items
         let newLineID = room.newLine?.itemID(in: items)
-        let start = window.start(in: items, including: target ?? newLineID)
+        // Before the room places its line, the page holds the one it opens at.
+        let start = window.start(in: items, including: target ?? newLineID ?? room.openingLine?.itemID(in: items))
         let lineRow = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: newLineID)
         return ConversationScroll(
             arrival: [
@@ -200,7 +201,7 @@ struct RoomPane: View {
             },
             earlier: { window.showEarlier($0, in: room.state.items, including: target) },
             hasEarlier: { window.start(in: room.state.items, including: target) > 0 },
-            opening: { _ in openingSpot }, openingRow: openingRow
+            opening: { _ in openingSpot }
         ) {
             if !room.driverRunning {
                 NoticeLine(
@@ -323,21 +324,12 @@ struct RoomPane: View {
     /// What the room opens at (`ConversationOpening`): the message the NEW line goes above. A room
     /// has no saved copy that a load replaces, so its one moment is the first.
     private var openingSpot: ConversationOpening.Spot? {
-        guard jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
+        guard ConversationOpening.isOn, jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
         let items = room.state.items
         let lineID = line.itemID(in: items)
         let start = window.start(in: items, including: target ?? lineID)
         return ConversationOpening.Spot(
             row: Self.newLineRow(in: items, from: start, showingTools: showsTools, line: lineID))
-    }
-
-    /// iPhone: the message the room's first position puts at the top.
-    private var openingRow: Int? {
-        #if os(iOS)
-            openingSpot?.row
-        #else
-            nil
-        #endif
     }
 
     /// The message the NEW line goes above: the first one shown from the line's on. A tool line
