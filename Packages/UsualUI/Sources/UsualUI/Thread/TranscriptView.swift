@@ -17,6 +17,8 @@ struct TranscriptView: View, @MainActor Equatable {
     @State private var returnJump: MessageJump?
     /// The earlier chat the "New chat" line opened.
     @State private var readingEarlier: EarlierChat?
+    /// Opening this copy of the chat asks its conversation to go to the NEW line.
+    @State private var opening = LineOpening()
     @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
@@ -39,7 +41,9 @@ struct TranscriptView: View, @MainActor Equatable {
             },
             earlier: { window.showEarlier($0, in: items, including: target) },
             hasEarlier: { window.start(in: items, including: target) > 0 },
-            newLine: thread.newLine, newLineRow: lineRow, running: thread.state.isRunning
+            opening: opening, newLine: thread.newLine, newLineRow: lineRow,
+            lineNews: Self.news(in: items, after: newLine, load: thread.transcriptLoad),
+            running: thread.state.isRunning
         ) {
             // Where this chat started over, while its first messages are the ones shown.
             if let earlier = thread.earlierChats.first,
@@ -97,11 +101,22 @@ struct TranscriptView: View, @MainActor Equatable {
         lhs.thread === rhs.thread && lhs.agentName == rhs.agentName && lhs.jump == rhs.jump
     }
 
-    /// Opening the chat reads it, unless a search is taking you somewhere already.
+    /// Opening the chat reads it, unless a search is taking you somewhere already. With new
+    /// messages it shows the first, unless a jump takes you elsewhere.
     private func opened() {
-        if let itemID = thread.opened(), jump == nil {
+        let itemID = thread.opened()
+        if let itemID, jump == nil {
             returnJump = MessageJump(contactID: thread.contactID, itemID: itemID)
         }
+        if LineOpening.opens(at: thread.newLine, returningTo: itemID, jump: jump) {
+            opening.open(running: thread.state.isRunning)
+        }
+    }
+
+    /// Others' messages from the NEW line's on, in which load; `nil` without a line.
+    nonisolated static func news(in items: [TranscriptItem], after line: Int?, load: Int) -> MessageCount? {
+        guard let line, let index = items.firstIndex(where: { $0.id == line }) else { return nil }
+        return MessageCount(load: load, count: items[index...].count(where: \.isFromOthers))
     }
 
     private var items: [TranscriptItem] { thread.state.items }

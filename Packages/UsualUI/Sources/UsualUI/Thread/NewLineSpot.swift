@@ -1,3 +1,4 @@
+import HermesKit
 import SwiftUI
 
 /// Where a conversation's NEW line is drawn, so the chat can open at the first new message
@@ -43,4 +44,33 @@ import SwiftUI
 extension EnvironmentValues {
     /// Where the NEW line reports itself; `nil` outside a conversation.
     @Entry var newLineSpot: NewLineSpot? = nil
+}
+
+/// Asks a conversation to open at its NEW line. Only the view that knows this copy of the chat was
+/// just opened asks (`TranscriptView.opened`, `RoomPane`): a copy kept out of sight, or one that
+/// stayed on screen, never moves because the line changed.
+@MainActor final class LineOpening {
+    private var seek: ((Bool) -> Void)?
+    /// Asked before the conversation listened, as both appear in the same update.
+    private var waiting: Bool?
+
+    /// Opens at the line. `running`: a reply is being written.
+    func open(running: Bool) {
+        if let seek { seek(running) } else { waiting = running }
+    }
+
+    func listen(_ seek: @escaping (Bool) -> Void) {
+        self.seek = seek
+        if let waiting {
+            self.waiting = nil
+            seek(waiting)
+        }
+    }
+
+    /// Whether opening with this line goes to it: not with nothing new, and not when a jump to a
+    /// named message comes with the opening (search, a link, Mark as Unread's message).
+    nonisolated static func opens(at line: NewLine?, returningTo item: Int? = nil, jump: MessageJump? = nil) -> Bool {
+        guard let line, item == nil, jump == nil else { return false }
+        return !line.isReturnPoint
+    }
 }

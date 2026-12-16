@@ -18,11 +18,15 @@ struct ConversationScroll<Content: View>: View {
     var earlier: (Int) -> Bool = { _ in false }
     /// Whether there are earlier messages to add, asked before the work of adding them starts.
     var hasEarlier: () -> Bool = { false }
-    /// The NEW line: placed as the chat comes on screen with replies unread, it's where the chat
-    /// opens. Mark as Unread's goes with a `jump` instead.
+    /// Asked to open at the NEW line, by the view that knows this copy of the chat was just opened.
+    var opening: LineOpening? = nil
+    /// The NEW line. Its going lets go of it; on iPhone, a new one after the app was in the
+    /// background is an opening too. A change of it alone never moves the chat.
     var newLine: NewLine? = nil
     /// The row the NEW line is drawn above (`NewMessagesLine`).
     var newLineRow: Int? = nil
+    /// Others' messages after the NEW line, in which load (`ConversationScrollState.lineNews`).
+    var lineNews: MessageCount? = nil
     /// A reply is being written.
     var running = false
     @ViewBuilder let content: Content
@@ -36,6 +40,9 @@ struct ConversationScroll<Content: View>: View {
     @State private var highlighted: Int?
     #if os(iOS)
         @State private var position = ScrollPosition()
+        /// Kept back while a chat opening at its NEW line hasn't landed there, so its first frame
+        /// isn't its end (`veil`).
+        @State private var veiled = false
         /// A message's words, shown to select part of.
         @State private var selecting: SelectingText?
         @State private var reveal = TimeReveal()
@@ -147,6 +154,7 @@ struct ConversationScroll<Content: View>: View {
                 .scrollPosition($position)
                 .scrollDismissesKeyboard(.interactively)
                 .defaultScrollAnchor(.bottom, for: .initialOffset)
+                .opacity(veiled ? 0 : 1)
                 // No size-change anchor: only this policy moves the viewport as the content changes.
                 .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
                     ConversationViewport(
@@ -199,7 +207,7 @@ struct ConversationScroll<Content: View>: View {
                 settledReload = reload
                 apply {
                     $0.lineTop = lineTop(above: newLineRow)
-                    return $0.reload(reload)
+                    return $0.reload(reload, hasLine: newLineRow != nil)
                 }
                 if let pending = tracker.pendingJump { show(pending, reach) }
             }
@@ -208,17 +216,26 @@ struct ConversationScroll<Content: View>: View {
                 tracker.newLine.moved = { [tracker] in
                     apply {
                         $0.lineTop = lineTop(above: tracker.newLineRow)
-                        return NewLineLog.note("line", $0, $0.lineMoved())
+                        return $0.lineMoved()
+                    }
+                }
+                opening?.listen { seekLine(running: $0) }
+            }
+            .onChange(of: newLineRow, initial: true) { tracker.newLineRow = newLineRow }
+            .onChange(of: running, initial: true) { tracker.running = running }
+            .onChange(of: newLine, initial: true) { _, line in
+                tracker.newLineValue = line
+                if line == nil {
+                    apply {
+                        $0.lineGone()
+                        return nil
                     }
                 }
             }
-            .onChange(of: newLineRow, initial: true) { tracker.newLineRow = newLineRow }
-            // A jump outranks it: search, a link, or Mark as Unread's message.
-            .onChange(of: newLine, initial: true) { _, line in
-                guard let line, !line.isReturnPoint, jump == nil else { return }
+            .onChange(of: lineNews, initial: true) {
                 apply {
-                    $0.lineTop = lineTop(above: newLineRow)
-                    return NewLineLog.note("seek", $0, $0.seekLine(running: running))
+                    $0.lineNews(lineNews)
+                    return nil
                 }
             }
             .onDisappear {
@@ -248,6 +265,9 @@ struct ConversationScroll<Content: View>: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { apply { $0.resume() } }
+                #if os(iOS)
+                    cameBack(phase)
+                #endif
             }
             .onChange(of: arrival, initial: true) {
                 apply {
@@ -298,9 +318,7 @@ struct ConversationScroll<Content: View>: View {
     private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
         apply {
             $0.lineTop = lineTop(above: tracker.newLineRow)
-            let seeking = $0.seeksLine || $0.restsAtLine
-            let move = $0.update(viewport)
-            return seeking ? NewLineLog.note("viewport", $0, move) : move
+            return $0.update(viewport)
         }
         if scroll.nearsTop { addEarlier() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
@@ -312,6 +330,49 @@ struct ConversationScroll<Content: View>: View {
             if !scroll.isScrollingByHand { show(shown, reach, again: false) }
         }
     }
+
+    /// Opens at the NEW line once it and the viewport are measured. On iPhone, a chat not yet drawn
+    /// is kept back until it lands (`veil`).
+    private func seekLine(running: Bool) {
+        #if os(iOS)
+            if scroll.viewport == nil { veil() }
+        #endif
+        apply {
+            $0.lineTop = lineTop(above: tracker.newLineRow)
+            return $0.seekLine(running: running)
+        }
+    }
+
+    #if os(iOS)
+        /// Back from the background, where you couldn't see the chat: a NEW line placed for what
+        /// came meanwhile is an opening. Not from Control Center or a notification pulled down,
+        /// which leave the app inactive, not in the background: the chat was in sight.
+        private func cameBack(_ phase: ScenePhase) {
+            if phase == .background {
+                tracker.wasAway = true
+                tracker.lineWhenAway = tracker.newLineValue
+            } else if phase == .active, tracker.wasAway {
+                tracker.wasAway = false
+                // The app places the line as it comes back, in this same update.
+                Task { @MainActor in
+                    guard let line = tracker.newLineValue, line != tracker.lineWhenAway,
+                        LineOpening.opens(at: line, jump: jump)
+                    else { return }
+                    seekLine(running: tracker.running)
+                }
+            }
+        }
+
+        /// The chat's first frame waits for the move to the NEW line, so it isn't the end. It shows
+        /// once the move shows (`apply`), and after 250 ms whatever happened.
+        private func veil() {
+            veiled = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(250))
+                veiled = false
+            }
+        }
+    #endif
 
     /// The NEW line's top from the content's top, while it's drawn above `row`.
     private func lineTop(above row: Int?) -> CGFloat? {
@@ -330,6 +391,9 @@ struct ConversationScroll<Content: View>: View {
         let motion = tracker.state.takeMotion()
         drawChrome()
         move(to: offset, motion)
+        #if os(iOS)
+            if veiled, !tracker.state.isLandingAtLine { veiled = false }
+        #endif
     }
 
     private func drawChrome() {
@@ -668,25 +732,4 @@ private struct JumpToLatestButton: View {
             .handOverText()
         #endif
     }
-}
-
-/// Temporary: `--log-new-line` (Debug) logs where a chat opening at its NEW line lands, with the
-/// time, to check the first frame on screen. Take it out once that's seen.
-enum NewLineLog {
-    static func note(_ event: String, _ state: ConversationScrollState, _ move: CGFloat?) -> CGFloat? {
-        #if DEBUG
-            if enabled {
-                let viewport = state.viewport.map { "offset \($0.offset) end \($0.end) height \($0.height)" } ?? "none"
-                print(
-                    "[new-line] \(Date.now.timeIntervalSince1970) \(event): line \(state.lineTop.map { "\($0)" } ?? "none"), "
-                        + "\(viewport), seeks \(state.seeksLine), rests \(state.restsAtLine), "
-                        + "follows end \(state.followsEnd), move \(move.map { "\($0)" } ?? "none")")
-            }
-        #endif
-        return move
-    }
-
-    #if DEBUG
-        private static let enabled = ProcessInfo.processInfo.arguments.contains("--log-new-line")
-    #endif
 }

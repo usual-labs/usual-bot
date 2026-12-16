@@ -89,10 +89,13 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **Not yet seen running: opening at the NEW line** (`seekLine`, December 2026). The line tells
   the conversation where it is (`NewLineSpot`, by its row, so a kept chat's old line isn't taken
   for the new one), and the chat lands in whichever of the line's and the viewport's reports comes
-  second. Unverified: that the iPhone's first frame isn't its end, as `defaultScrollAnchor(.bottom)`
-  places it and `position.scrollTo` may land a frame later; that the Mac lands in the same layout,
-  with no frame at the end; and how the move and the earlier messages that come after it read
-  on screen. Rooms aren't kept, so they're always the first case.
+  second. On iPhone the conversation is hidden (`veil`) from the opening until the scroll view
+  reports the landed offset, or 250 ms. Unverified: that the iPhone's first visible frame is at the
+  line (a frame at the end, or a blank one, would show the veil missed); that the Mac lands in the
+  same layout, with no frame at the end; whether the bars taking their room right after opening
+  push the line under the top bar on iPhone (the chat keeps the bottom line then, as before); how
+  earlier messages coming in above half a second later look. Rooms aren't kept, so every room
+  opening is a fresh one.
 - **The Mac's grouped `Form` builds every row.** 120 switch rows took about 450 ms, against 60 ms in
   a `LazyVStack` inside the section, so the Skills page lays its rows out itself on the Mac.
   iPhone's form is lazy already.

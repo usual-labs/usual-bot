@@ -89,20 +89,33 @@ struct ConversationScrollState {
     /// keyboard's frames left the scroll view where it was, the newest line behind the box for a
     /// second, or went back up (iOS 27 Simulator, December 2026).
     private var afterSend = false
-    /// The chat opened with a NEW line and waits for it and the viewport to be measured, to show
-    /// the first new message (`seekLine`).
+    /// The chat was opened with a NEW line and waits for it and the viewport to be measured, to
+    /// show the first new message (`seekLine`).
     private(set) var seeksLine = false
     /// The NEW line's top, from the content's top, as last measured; `nil` while it isn't drawn.
     /// Set before each change.
     var lineTop: CGFloat?
-    /// Opened at the NEW line and not moved since: a new size or a reload shows it again, rather
-    /// than keeping the bottom or going to the end.
-    private(set) var restsAtLine = false
+    /// Where the chat landed at the NEW line. It rests there only while the scroll view is still
+    /// where the landing put it (or still where it was before, until the move shows): any other
+    /// move, whoever made it, lets the line go.
+    private var landing: (to: CGFloat, from: CGFloat?)?
     /// A reply was being written as the chat opened at its NEW line: the end isn't followed until
     /// the reader goes there.
     private var holdsLine = false
+    /// Others' messages after the NEW line, by load: what a reload adds there while the chat rests
+    /// at the line is announced like a live arrival (`lineNews`).
+    private var lastLineNews: MessageCount?
+    private var reloadNews = 0
+    /// The opening's first reload hasn't come: it goes back to the line. Later ones are as before.
+    private var reloadsToLine = false
     /// The room left above the NEW line, under the bars over the conversation.
     static let lineMargin: CGFloat = 8
+
+    /// Opened at the NEW line and not moved since.
+    var restsAtLine: Bool { landing != nil }
+    /// A move to the NEW line was asked for and hasn't shown yet (`ConversationScroll` keeps the
+    /// iPhone's first frame back until it has).
+    var isLandingAtLine: Bool { seeksLine || landing?.from != nil }
 
     /// How a move is made.
     enum Motion: Equatable {
@@ -130,6 +143,18 @@ struct ConversationScrollState {
         guard viewport.isUsable else { return nil }
         let previous = self.viewport
         self.viewport = viewport
+        if let landing {
+            // Earlier messages came in above and the Mac's scroll view kept what's shown in
+            // place: the same spot, further from the top. Not a move.
+            let above = heightBeforeAbove.map { viewport.contentHeight - $0 } ?? 0
+            if abs(viewport.offset - landing.to) <= 1 {
+                self.landing = (landing.to, nil)
+            } else if above != 0, abs(viewport.offset - landing.to - above) <= 1 {
+                self.landing = (landing.to + above, nil)
+            } else if landing.from.map({ abs(viewport.offset - $0) > 1 }) ?? true {
+                leaveLine()
+            }
+        }
         if let moving = movingAbove, abs(viewport.offset - moving.to) < abs(viewport.offset - moving.from) {
             movingAbove = nil
         }
@@ -172,10 +197,12 @@ struct ConversationScrollState {
             if !followsEnd, !aboveKeepsPlace {
                 let offset = viewport.offset + viewport.contentHeight - before
                 movingAbove = (viewport.offset, offset)
+                // The same spot, further from the top: the chat still rests at the NEW line.
+                if landing != nil { landing = (offset, viewport.offset) }
                 return offset
             }
         }
-        if !cameAbove, seeksLine || restsAtLine, lineTop != nil { return landAtLine() }
+        if !cameAbove, seeksLine, lineTop != nil { return landAtLine() }
         guard let offset = correction else { return nil }
         if followsEnd, let previous, !cameAbove, !afterSend {
             if viewport.height != previous.height { return glide(to: offset, .resize) }
@@ -238,8 +265,8 @@ struct ConversationScrollState {
     /// Where to scroll so what was at the bottom of the screen stays there, when only the space
     /// for the conversation changed. Following the end, `correction` already shows the end.
     private func keepingBottom(from previous: ConversationViewport, to viewport: ConversationViewport) -> CGFloat? {
-        guard !followsEnd, !isScrollingByHand, heightBeforeAbove == nil, movingAbove == nil, !seeksLine,
-            !restsAtLine, viewport.contentHeight == previous.contentHeight, viewport.height != previous.height
+        guard !followsEnd, !isScrollingByHand, heightBeforeAbove == nil, movingAbove == nil,
+            viewport.contentHeight == previous.contentHeight, viewport.height != previous.height
         else { return nil }
         let offset = min(max(previous.offset + previous.height - viewport.height, 0), viewport.end)
         return abs(offset - viewport.offset) > 1 ? offset : nil
@@ -334,8 +361,8 @@ struct ConversationScrollState {
         return correction
     }
 
-    /// The transcript was loaded again. `load` counts the loads.
-    mutating func reload(_ load: Int) -> CGFloat? {
+    /// The transcript was loaded again. `load` counts the loads. `hasLine`: the NEW line is in it.
+    mutating func reload(_ load: Int, hasLine: Bool = false) -> CGFloat? {
         releases += 1
         // The reload shows the newest page again, so a page being added is gone; with the same
         // newest messages no new height would ever say it arrived, and scrolling up would stop.
@@ -345,11 +372,16 @@ struct ConversationScrollState {
         arrivalToGlide = false
         afterSend = false
         guard load != jumpedLoad else { return nil }
-        // Opened at the NEW line and not moved since: back there once it's laid out again.
-        if seeksLine || restsAtLine {
+        // Opened at the NEW line and not moved since: the opening's first reload goes back there
+        // once it's laid out again, as on iPhone a chat shows its saved copy and then the
+        // gateway's. Without the line, or a later reload, as before.
+        if seeksLine || restsAtLine, hasLine, reloadsToLine {
+            reloadsToLine = false
+            landing = nil
             seeksLine = true
             return landAtLine()
         }
+        leaveLine()
         followsEnd = true
         return correction
     }
@@ -372,7 +404,7 @@ struct ConversationScrollState {
         guard load == arrivalLoad else { return }
         // What comes in while the chat is open is followed or counted as before; the NEW line
         // no longer holds the reader.
-        restsAtLine = false
+        leaveLine()
         if followsEnd { arrivalToGlide = true } else { hasNewBelow = true }
     }
 
@@ -383,7 +415,7 @@ struct ConversationScrollState {
             receivedSeen = messages.count
             return
         }
-        newMessagesBelow = max(messages.count - receivedSeen, 0)
+        newMessagesBelow = max(messages.count - receivedSeen, 0) + reloadNews
     }
 
     /// The pill's ×: what came stays below, but the reader doesn't want to be told about it.
@@ -392,6 +424,7 @@ struct ConversationScrollState {
     private mutating func forgetNew() {
         hasNewBelow = false
         newMessagesBelow = 0
+        reloadNews = 0
         receivedSeen = lastReceived?.count ?? 0
     }
 
@@ -429,43 +462,63 @@ struct ConversationScrollState {
         return correction
     }
 
-    /// The chat opened with a NEW line: the first new message shows at the top, unless all that's
-    /// new fits on screen with the end, which then shows as before. `running`: a reply is being
-    /// written, and the end isn't followed until the reader goes there. Lands once the line and
-    /// the viewport are measured (`lineTop`, `update`).
+    /// The chat was opened with a NEW line: the first new message shows at the top, unless all
+    /// that's new fits on screen with the end, which then shows and is followed as before.
+    /// `running`: a reply is being written, and the end isn't followed until the reader goes
+    /// there. Lands once the line and the viewport are measured (`lineTop`, `update`), once.
     mutating func seekLine(running: Bool) -> CGFloat? {
         seeksLine = true
-        restsAtLine = false
+        landing = nil
         holdsLine = running
+        reloadsToLine = true
         return landAtLine()
     }
 
     /// The NEW line was laid out or moved (`lineTop`).
     mutating func lineMoved() -> CGFloat? { landAtLine() }
 
+    /// The NEW line went: the chat follows the usual rules from where it is.
+    mutating func lineGone() { leaveLine() }
+
+    /// Others' messages after the NEW line, in which load. Those a reload adds while the chat
+    /// rests at the line came while it couldn't hear them live: counted like a live arrival.
+    mutating func lineNews(_ news: MessageCount?) {
+        defer { lastLineNews = news }
+        guard let news, let last = lastLineNews, news.load != last.load, news.count > last.count,
+            seeksLine || restsAtLine
+        else { return }
+        reloadNews += news.count - last.count
+        newMessagesBelow += news.count - last.count
+        hasNewBelow = true
+    }
+
     /// Shows as much of what's new as fits, from its top, and never past the end.
     private mutating func landAtLine() -> CGFloat? {
-        guard seeksLine || restsAtLine, let lineTop, let viewport, !isScrollingByHand, heightBeforeAbove == nil,
-            movingAbove == nil
+        guard seeksLine, let lineTop, let viewport, !isScrollingByHand, heightBeforeAbove == nil, movingAbove == nil
         else { return nil }
         seeksLine = false
-        restsAtLine = true
         gliding = nil
         let top = max(lineTop - Self.lineMargin, 0)
+        // It all fits: the end, followed, and from here on as if the line had never been.
         if top >= viewport.end - 1, !holdsLine {
+            leaveLine()
             followsEnd = true
             return correction
         }
         followsEnd = false
         let offset = min(top, viewport.end)
-        return abs(offset - viewport.offset) > 0.5 ? offset : nil
+        let moves = abs(offset - viewport.offset) > 0.5
+        landing = (offset, moves ? viewport.offset : nil)
+        return moves ? offset : nil
     }
 
-    /// The reader moved, jumped or sent: the NEW line no longer decides where the chat is.
+    /// The reader moved, jumped or sent, something else moved the chat, or the line went: the
+    /// NEW line no longer decides where the chat is.
     private mutating func leaveLine() {
         seeksLine = false
-        restsAtLine = false
+        landing = nil
         holdsLine = false
+        reloadsToLine = false
     }
 
     private var correction: CGFloat? {

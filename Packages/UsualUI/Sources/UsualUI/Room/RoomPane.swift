@@ -27,6 +27,8 @@ struct RoomPane: View {
     @State private var showsInfo = false
     /// As in a chat: the newest messages, and earlier ones as you scroll up.
     @State private var window = TranscriptWindow()
+    /// Opening a room asks its conversation to go to the NEW line.
+    @State private var opening = LineOpening()
     /// A message a search jumped to, kept in what's shown.
     @State private var jumpedTo: MessageJump?
     /// Find, pins and the other ways through this room.
@@ -200,7 +202,7 @@ struct RoomPane: View {
             },
             earlier: { window.showEarlier($0, in: room.state.items, including: target) },
             hasEarlier: { window.start(in: room.state.items, including: target) > 0 },
-            newLine: room.newLine, newLineRow: lineRow, running: room.isBusy
+            opening: opening, newLine: room.newLine, newLineRow: lineRow, running: room.isBusy
         ) {
             if !room.driverRunning {
                 NoticeLine(
@@ -301,6 +303,9 @@ struct RoomPane: View {
         .onAppear {
             window.hold(room.state.items)
             room.opened()
+            if LineOpening.opens(at: room.newLine, jump: jump ?? finder.jump) {
+                opening.open(running: room.isBusy)
+            }
         }
         .onChange(of: room.state.items.isEmpty) { window.reset(room.state.items) }
         .onChange(of: jump ?? finder.jump, initial: true) { _, new in if let new { jumpedTo = new } }

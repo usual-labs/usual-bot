@@ -1098,18 +1098,6 @@ read at Hermes `2bd378ed1b`.
   means this device's write didn't land, so it's sent again.
 - **The message it was marked from is per device** (`ReturnPoint`, by text and time, as a reload
   renumbers items and re-dates live ones), kept in the offline cache with the mark.
-- **A chat or room with new messages opens at the first one** (`ConversationScrollState.seekLine`):
-  the NEW line just under the top bar. A Bot's reply is often taller than the screen, and you read
-  it from the top, so opening at the end meant scrolling back up to where it began. When all that's
-  new fits with the end in view, it opens at the end as before: a short reply isn't pushed up over
-  empty space. The NEW line decides it, so it's the same rule for every way in (the list, a
-  notification, ⌥Space, a pop-out window, a kept chat, the iPhone app coming back), and opening
-  with nothing new opens at the end. A jump to a named message wins (search, a link, Mark as
-  Unread's message). The NEW line wins over where you'd left a kept chat, scrolled up or not: you
-  came back to read what's new. With a reply still being written the chat stays at the first new
-  message, even when it fits, until you go to the end; Jump to latest is there meanwhile. Until
-  you scroll, jump or send, a reload or the bars taking their room show the line again instead of
-  the end or the bottom line; something arriving while it's open is followed or counted as before.
 - **Rooms don't offer it:** `hosted_rooms` has no read position and no field to keep one in, and a
   mark only this device sees misses the point (read on the phone, come back on the Mac).
 - **A write needs a `request_id` and the chat's `expected_revision`** (`GET …/mutation-snapshot`)
@@ -1127,6 +1115,31 @@ read at Hermes `2bd378ed1b`.
   on a chat doesn't mark replies read.
 - A gateway answering 400, 404, 405 or 422, or a record without `last_read_at`, turns sharing off
   until the next connection. Marks then stay on this device.
+- **A chat or room with new messages opens at the first one** (`ConversationScrollState.seekLine`):
+  the NEW line just under the top bar. A Bot's reply is often taller than the screen, and you read
+  it from the top. When all that's new fits with the end in view, it opens at the end. Rooms too,
+  though they have no read state in Hermes: their NEW line is this device's.
+  - Only an opening moves it: the copy of the chat shown in its window (the list, a notification,
+    a pop-out window, a kept Mac chat shown again), or on iPhone the app back from the background.
+    A line that changes while the chat stays in sight never moves it: on the Mac, a window behind
+    another app, minimised or covered still counts as in sight, because the app can't tell cheaply,
+    and on iPhone so does Control Center (inactive, not background). The ⌥Space panel shows only
+    what came back since you sent from it, so it's unchanged.
+  - A jump to a named message wins (search, a link, Mark as Unread's message). The line wins over
+    where you'd left a kept chat, scrolled up or not: you came back to read what's new.
+  - One decision per opening. Opened at the end, the chat is then exactly as before. Opened at the
+    line, it rests there only while the scroll view is still where the landing put it; any other
+    move (yours, a fold scrolled into sight, VoiceOver, the bars taking room) lets go, and so does
+    the line going. Earlier messages coming in above don't, as what's shown stays put.
+  - Resting at the line, the opening's first reload (on iPhone, the gateway's copy after the saved
+    one) goes back to the line, and what it added after the line is counted in the pill, as a live
+    arrival is. Later reloads go to the end, as before.
+    Going to the end, as before, would have undone the opening from a notification on iPhone,
+    where the gateway's copy comes a moment later.
+  - With a reply still being written the chat stays at the first new message, even when it fits,
+    until you go to the end; Jump to latest shows meanwhile.
+  - On iPhone the conversation is hidden until the move to the line shows, at most 250 ms, so its
+    first frame isn't its end. A chat with nothing new is never hidden.
 
 ## Bot pictures
 

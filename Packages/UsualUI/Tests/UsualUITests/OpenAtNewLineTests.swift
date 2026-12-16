@@ -168,19 +168,21 @@ struct OpenAtNewLineTests {
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
         // The reloaded rows are new views: the line isn't measured yet.
         state.lineTop = nil
-        #expect(state.reload(1) == nil)
+        #expect(state.reload(1, hasLine: true) == nil)
         #expect(state.update(.init(contentHeight: 6_000, height: 700, offset: 2_992)) == nil)
         state.lineTop = 4_000
         #expect(state.lineMoved() == 3_992)
     }
 
     /// The bars over the message box take their room after the chat opened at its NEW line: the
-    /// line stays under the top bar rather than the bottom line staying put.
-    @Test func lessRoomKeepsTheLineAtTheTop() {
+    /// chat does what main does (iPhone keeps the bottom line), and that move lets the line go.
+    @Test func lessRoomAfterLandingIsAsOnMain() {
         var (state, _) = opened(lineTop: 3_000)
         state.keepsBottomOnResize = true
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
-        #expect(state.update(.init(contentHeight: 5_000, height: 580, offset: 2_992)) == nil)
+        #expect(state.update(.init(contentHeight: 5_000, height: 580, offset: 2_992)) == 3_112)
+        _ = state.update(.init(contentHeight: 5_000, height: 580, offset: 3_112))
+        #expect(!state.restsAtLine)
     }
 
     /// Opened at its NEW line, a chat builds its earlier messages a moment later, as one opened at
@@ -190,5 +192,162 @@ struct OpenAtNewLineTests {
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 292))
         #expect(state.nearsTop)
         #expect(state.earlierCanWait)
+    }
+
+    // MARK: Round 2: in every other moment, as on main.
+
+    /// (1) A move the app made elsewhere (a fold scrolled into sight, VoiceOver, the status bar)
+    /// lets the line go: nothing puts the chat back.
+    @Test func aMoveMadeElsewhereLetsTheLineGo() {
+        var (state, _) = opened(lineTop: 3_000)
+        // Still where it was before the move shows: still on its way.
+        #expect(state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300)) == nil)
+        #expect(state.restsAtLine)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
+        #expect(state.restsAtLine)
+        #expect(state.update(.init(contentHeight: 5_000, height: 700, offset: 3_300)) == nil)
+        #expect(!state.restsAtLine)
+        // A later change of size doesn't take it back to the line.
+        #expect(state.update(.init(contentHeight: 5_000, height: 640, offset: 3_300)) == nil)
+        // Nor does a reload: the end, as on main.
+        #expect(state.reload(1, hasLine: true) == 4_360)
+    }
+
+    /// Earlier messages coming in above keep the same spot on screen: still at the line, on the
+    /// Mac (its scroll view keeps the place) and on iPhone (a move keeps it).
+    @Test func earlierMessagesAboveDontLetTheLineGo() {
+        var mac = opened(lineTop: 300).0
+        _ = mac.update(.init(contentHeight: 5_000, height: 700, offset: 292))
+        mac.addingAbove(keepsPlace: true)
+        _ = mac.update(.init(contentHeight: 6_000, height: 700, offset: 1_292))
+        #expect(mac.restsAtLine)
+
+        var phone = opened(lineTop: 300).0
+        _ = phone.update(.init(contentHeight: 5_000, height: 700, offset: 292))
+        phone.addingAbove()
+        #expect(phone.update(.init(contentHeight: 6_000, height: 700, offset: 292)) == 1_292)
+        _ = phone.update(.init(contentHeight: 6_000, height: 700, offset: 1_292))
+        #expect(phone.restsAtLine)
+    }
+
+    /// (2) Opened at the end because the new part fits: from then on exactly main. The keyboard
+    /// taking room glides to the end, and the line is never looked at again.
+    @Test func aChatThatOpenedAtTheEndStaysAsOnMain() {
+        var (state, _) = opened(lineTop: 4_500)
+        state.glides = true
+        #expect(!state.restsAtLine)
+        #expect(!state.seeksLine)
+        state.lineTop = 4_500
+        #expect(state.lineMoved() == nil)
+        #expect(state.update(.init(contentHeight: 5_000, height: 400, offset: 4_300)) == 4_600)
+        #expect(state.takeMotion() == .resize)
+        #expect(state.followsEnd)
+    }
+
+    /// (3) A line placed while the chat stayed in sight asks nothing: only an opening does.
+    @MainActor @Test func aNewLineAloneDoesntOpen() {
+        let opening = LineOpening()
+        var asked = 0
+        opening.listen { _ in asked += 1 }
+        #expect(asked == 0)
+        opening.open(running: false)
+        #expect(asked == 1)
+        // Asked before the conversation listens, as both appear in one update: once.
+        let early = LineOpening()
+        early.open(running: true)
+        var running: Bool?
+        early.listen { running = $0 }
+        #expect(running == true)
+    }
+
+    /// (4) Two copies of a chat (the main window's, kept out of sight, and a pop-out): only the
+    /// one opened goes to the line. Shown later, the other reads it again and the line is gone.
+    @MainActor @Test func aHiddenSecondCopyDoesntMove() {
+        let thread = ChatThread.sample(
+            "atlas",
+            state: ThreadState(history: [HistoryMessage(role: "assistant", text: "New")], running: false))
+        thread.unreadCount = 1
+        thread.isVisible = true
+        let popOut = thread.opened()
+        #expect(LineOpening.opens(at: thread.newLine, returningTo: popOut))
+        // The main window shows it later: opening it again with nothing new clears the line.
+        let mainWindow = thread.opened()
+        #expect(!LineOpening.opens(at: thread.newLine, returningTo: mainWindow))
+        // A jump that comes with the opening wins.
+        let line = NewLine.unread(count: 1, since: nil)
+        #expect(!LineOpening.opens(at: line, jump: MessageJump(contactID: "atlas", itemID: 0)))
+    }
+
+    /// (5) The line goes while the chat rests at it: from there, main's rules.
+    @Test func whenTheLineGoesSoDoesItsHold() {
+        var (state, _) = opened(lineTop: 3_000)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
+        state.lineGone()
+        #expect(!state.restsAtLine)
+        #expect(state.reload(1, hasLine: false) == 4_300)
+        #expect(state.followsEnd)
+
+        // A reload without the line ends a wait for it, too.
+        var waiting = ConversationScrollState()
+        _ = waiting.seekLine(running: false)
+        _ = waiting.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = waiting.reload(1, hasLine: false)
+        #expect(!waiting.seeksLine)
+        waiting.lineTop = 1_000
+        #expect(waiting.lineMoved() == nil)
+    }
+
+    /// A wait for a line that isn't drawn yet ends when something arrives live: that's a message
+    /// arriving in an open chat, as on main.
+    @Test func aLiveArrivalEndsTheWait() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.seekLine(running: false)
+        state.arrived(atReload: 0)
+        state.arrived(atReload: 0)
+        state.lineTop = 1_000
+        #expect(state.lineMoved() == nil)
+        #expect(state.followsEnd)
+    }
+
+    /// (6) A reload while resting at the line goes back to it, and what it brought below is
+    /// announced like a live arrival: the pill with its count.
+    @Test func aReloadAnnouncesWhatItAdded() {
+        var (state, _) = opened(lineTop: 3_000)
+        state.lineNews(MessageCount(load: 0, count: 1))
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
+        _ = state.reload(1, hasLine: true)
+        state.lineNews(MessageCount(load: 1, count: 3))
+        _ = state.update(.init(contentHeight: 5_800, height: 700, offset: 2_992))
+        state.lineTop = 3_000
+        #expect(state.lineMoved() == nil)
+        #expect(state.chrome.isAwayFromEnd)
+        #expect(state.chrome.newMessagesBelow == 2)
+        #expect(state.hasNewBelow)
+        // Within one load, counts are live arrivals, which `received` counts.
+        state.lineNews(MessageCount(load: 1, count: 4))
+        #expect(state.chrome.newMessagesBelow == 2)
+        // Only the opening's first reload: a later one, as after the app was away, goes to the end.
+        _ = state.update(.init(contentHeight: 5_800, height: 700, offset: 2_992))
+        #expect(state.reload(2, hasLine: true) == 5_100)
+    }
+
+    /// (7) iPhone keeps the first frame back while a move to the line hasn't shown, and no longer.
+    @Test func theFirstFrameWaitsOnlyForTheMove() {
+        var state = ConversationScrollState()
+        _ = state.seekLine(running: false)
+        #expect(state.isLandingAtLine)
+        #expect(state.update(.init(contentHeight: 5_000, height: 700, offset: 0)) == 4_300)
+        state.lineTop = 1_000
+        #expect(state.lineMoved() == 992)
+        #expect(state.isLandingAtLine)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 992))
+        #expect(!state.isLandingAtLine)
+
+        var fits = ConversationScrollState()
+        _ = fits.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        fits.lineTop = 4_500
+        _ = fits.seekLine(running: false)
+        #expect(!fits.isLandingAtLine)
     }
 }
