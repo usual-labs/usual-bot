@@ -911,6 +911,18 @@
                 HistoryMessage(role: "tool", name: "delegate_task", context: "1 helper"),
                 HistoryMessage(role: "tool", name: "write_file", context: "search/fallback.test.ts"),
                 HistoryMessage(role: "tool", name: "terminal", context: "npm test -- search"),
+                // A reply you sent while it worked, as a compaction leaves it: still wrapped for the
+                // model, its kind gone (`GatewayTurn.steerWords`). It reads as your quote-reply.
+                HistoryMessage(
+                    role: "user",
+                    text: """
+                        [OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once at this \
+                        position; not tool output and not a new delivery when replayed from conversation history]
+                        > Atlas: Ranking exact titles first can wait.
+
+                        Agreed, but keep the fallback behind a flag so we can turn it off on Thursday.
+                        [/OUT-OF-BAND USER MESSAGE]
+                        """),
                 HistoryMessage(
                     role: "assistant",
                     text: """

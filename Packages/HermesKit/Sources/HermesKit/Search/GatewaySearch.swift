@@ -31,7 +31,8 @@ struct GatewaySearchResult: Decodable, Equatable, Sendable {
         case "assistant": author = .agent
         default: return nil
         }
-        let parsed = Self.withoutSteerMarker(Self.parse(snippet))
+        // Only your messages are stored wrapped; a reply quoting the wrapper keeps it.
+        let parsed = role == "user" ? Self.withoutSteerMarker(Self.parse(snippet)) : Self.parse(snippet)
         guard !parsed.text.isEmpty else { return nil }
         // Hermes's LIKE fallback marks nothing; show the query's words instead.
         let matches = parsed.matches.isEmpty ? query.snippet(of: parsed.text).matches : parsed.matches
@@ -66,7 +67,8 @@ struct GatewaySearchResult: Decodable, Equatable, Sendable {
 
     /// A message you sent while the Bot worked is stored wrapped for the model
     /// (`GatewayTurn.steerWords`), and the snippet can hold some of the wrapping, cut anywhere in
-    /// it. Only your words stay.
+    /// it. Only your words stay. The closing marker is cut only where Hermes puts it: after the
+    /// opening one, or ending the snippet.
     static func withoutSteerMarker(
         _ parsed: (text: String, matches: [Range<String.Index>])
     ) -> (text: String, matches: [Range<String.Index>]) {
@@ -94,10 +96,11 @@ struct GatewaySearchResult: Decodable, Equatable, Sendable {
         }
         var end = text.count
         let close = GatewayTurn.steerClose
-        if let found = text.range(of: String(close.prefix(13))) {
+        let from = text.index(text.startIndex, offsetBy: start)
+        if start > 0, let found = text.range(of: close, range: from..<text.endIndex) {
             end = text.distance(from: text.startIndex, to: found.lowerBound)
-        } else if text.hasSuffix("…"),
-            let tail = (3..<13).reversed().map({ String(close.prefix($0)) + "…" }).first(where: text.hasSuffix)
+        } else if let tail = ([close, close + "…"] + (3..<close.count).reversed().map { close.prefix($0) + "…" })
+            .first(where: text.hasSuffix)
         {
             end = text.count - tail.count
         }
