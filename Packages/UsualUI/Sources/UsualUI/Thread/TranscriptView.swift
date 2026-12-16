@@ -19,6 +19,8 @@ struct TranscriptView: View, @MainActor Equatable {
     @State private var readingEarlier: EarlierChat?
     /// Opening this copy of the chat asks its conversation to go to the NEW line.
     @State private var opening = LineOpening()
+    /// Read only when the opening's reload comes, to tell whether you typed since.
+    @Environment(\.drafts) private var drafts
     @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
@@ -108,9 +110,19 @@ struct TranscriptView: View, @MainActor Equatable {
         if let itemID, jump == nil {
             returnJump = MessageJump(contactID: thread.contactID, itemID: itemID)
         }
-        if LineOpening.opens(at: thread.newLine, returningTo: itemID, jump: jump) {
-            opening.open(running: thread.state.isRunning)
-        }
+        guard LineOpening.opens(at: thread.newLine, returningTo: itemID, jump: jump) else { return }
+        let line = newLineID
+        let rows = Self.rows(
+            of: items, cardsAt: cardsIndex, from: window.start(in: items, including: target ?? line),
+            folding: exchanges, showingTools: showsTools)
+        let id = thread.contactID
+        let draft = drafts?[id]
+        opening.open(
+            LineOpening.Ask(
+                running: thread.state.isRunning, hasLine: Self.newLineRow(in: rows, items: items, line: line) != nil,
+                // Opened on the saved copy: the gateway's comes as the next load.
+                reloadAt: thread.isCatchingUp ? thread.transcriptLoad + 1 : nil,
+                untouched: { [drafts] in drafts?[id] == draft }))
     }
 
     /// Others' messages from the NEW line's on, in which load; `nil` without a line.
@@ -191,7 +203,7 @@ struct TranscriptView: View, @MainActor Equatable {
         _ exchange: BotExchange, in items: [TranscriptItem], dates: [Int: String], newLine: Int?
     ) -> some View {
         let first = items[exchange.items.lowerBound]
-        if first.id == newLine { NewMessagesLine(row: first.id) }
+        if first.id == newLine { NewMessagesLine(row: first.id, load: thread.transcriptLoad).id(thread.transcriptLoad) }
         if let date = dates[first.id] { DateLabel(text: date) }
         let running = runsForABot && exchange.items.upperBound == items.count
         BotExchangeLine(
@@ -209,7 +221,7 @@ struct TranscriptView: View, @MainActor Equatable {
         at index: Int, in items: [TranscriptItem], dates: [Int: String], newLine: Int?
     ) -> some View {
         let item = items[index]
-        if item.id == newLine { NewMessagesLine(row: item.id) }
+        if item.id == newLine { NewMessagesLine(row: item.id, load: thread.transcriptLoad).id(thread.transcriptLoad) }
         if let date = dates[item.id] { DateLabel(text: date) }
         let isLast = index + 1 == items.count
         if let failure = thread.state.failure, failure.noticeID == item.id {

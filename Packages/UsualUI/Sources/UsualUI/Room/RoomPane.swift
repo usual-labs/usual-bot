@@ -304,7 +304,12 @@ struct RoomPane: View {
             window.hold(room.state.items)
             room.opened()
             if LineOpening.opens(at: room.newLine, jump: jump ?? finder.jump) {
-                opening.open(running: room.isBusy)
+                let items = room.state.items
+                let line = room.newLine?.itemID(in: items)
+                let start = window.start(in: items, including: target ?? line)
+                let row = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: line)
+                // A room has no saved copy to replace: nothing to wait for.
+                opening.open(LineOpening.Ask(running: room.isBusy, hasLine: row != nil))
             }
         }
         .onChange(of: room.state.items.isEmpty) { window.reset(room.state.items) }

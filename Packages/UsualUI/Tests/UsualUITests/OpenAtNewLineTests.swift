@@ -8,11 +8,14 @@ import Testing
 /// unless all that's new fits on screen with the end.
 struct OpenAtNewLineTests {
     /// 5,000 pt of messages in a 700 pt conversation, drawn at its end, as a chat is first drawn.
-    private func opened(lineTop: CGFloat?, running: Bool = false) -> (ConversationScrollState, CGFloat?) {
+    /// `reloadAt`: opened on the saved copy, with the gateway's to come as that load.
+    private func opened(
+        lineTop: CGFloat?, running: Bool = false, reloadAt: Int? = nil
+    ) -> (ConversationScrollState, CGFloat?) {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
         state.lineTop = lineTop
-        let move = state.seekLine(running: running)
+        let move = state.seekLine(running: running, reloadAt: reloadAt)
         return (state, move)
     }
 
@@ -20,7 +23,7 @@ struct OpenAtNewLineTests {
     /// the end, so Jump to latest shows.
     @Test func aLongNewPartOpensAtItsTop() {
         let (state, move) = opened(lineTop: 3_000)
-        #expect(move == 3_000 - ConversationScrollState.lineMargin)
+        #expect(move == 3_000 - LineSeek.margin)
         #expect(!state.followsEnd)
         var landed = state
         _ = landed.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
@@ -164,7 +167,7 @@ struct OpenAtNewLineTests {
     /// iPhone: a chat opened from a notification shows what it had, then the gateway's load. Not
     /// moved since, it goes back to the NEW line, not to the end.
     @Test func aReloadGoesBackToTheLine() {
-        var (state, _) = opened(lineTop: 3_000)
+        var (state, _) = opened(lineTop: 3_000, reloadAt: 1)
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
         // The reloaded rows are new views: the line isn't measured yet.
         state.lineTop = nil
@@ -250,13 +253,13 @@ struct OpenAtNewLineTests {
         var asked = 0
         opening.listen { _ in asked += 1 }
         #expect(asked == 0)
-        opening.open(running: false)
+        opening.open(LineOpening.Ask())
         #expect(asked == 1)
         // Asked before the conversation listens, as both appear in one update: once.
         let early = LineOpening()
-        early.open(running: true)
+        early.open(LineOpening.Ask(running: true))
         var running: Bool?
-        early.listen { running = $0 }
+        early.listen { running = $0.running }
         #expect(running == true)
     }
 
@@ -313,7 +316,7 @@ struct OpenAtNewLineTests {
     /// (6) A reload while resting at the line goes back to it, and what it brought below is
     /// announced like a live arrival: the pill with its count.
     @Test func aReloadAnnouncesWhatItAdded() {
-        var (state, _) = opened(lineTop: 3_000)
+        var (state, _) = opened(lineTop: 3_000, reloadAt: 1)
         state.lineNews(MessageCount(load: 0, count: 1))
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
         _ = state.reload(1, hasLine: true)
@@ -349,5 +352,135 @@ struct OpenAtNewLineTests {
         fits.lineTop = 4_500
         _ = fits.seekLine(running: false)
         #expect(!fits.isLandingAtLine)
+    }
+
+    // MARK: Round 3: the reload path.
+
+    /// (A) The gateway's copy lays the rows above the line out taller: the chat lands where the
+    /// line is now, not where it was in the saved copy.
+    @Test func aReloadLandsWhereTheLineIsNow() {
+        var (state, _) = opened(lineTop: 3_000, reloadAt: 1)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
+        // Asked as the reload comes, before its layout: the line's top is still the old one.
+        #expect(state.reload(1, hasLine: true) == nil)
+        _ = state.update(.init(contentHeight: 5_400, height: 700, offset: 2_992))
+        state.lineTop = 3_400
+        #expect(state.lineMoved() == 3_392)
+    }
+
+    /// (A) The line's place in an earlier load doesn't count: it waits for the line to report in
+    /// the load shown, which it does as it's drawn afresh. The old line going doesn't wipe it.
+    @MainActor @Test func theLinesOldPlaceDoesntCount() {
+        let spot = NewLineSpot()
+        var moves = 0
+        spot.moved = { moves += 1 }
+        spot.laidOut(row: 5, load: 0, top: 3_000)
+        #expect(spot.top(above: 5) == 3_000)
+        spot.load = 1
+        #expect(spot.top(above: 5) == nil)
+        // The same place, reported again for the new load, still counts as news.
+        spot.laidOut(row: 5, load: 1, top: 3_000)
+        #expect(moves == 2)
+        spot.gone(row: 5, load: 0)
+        #expect(spot.top(above: 5) == 3_000)
+    }
+
+    /// (B) A chat opened on a saved copy without the new reply: nothing is hidden or held, and the
+    /// gateway's copy that brings the line goes to it, once.
+    @Test func theGatewaysCopyBringsTheLine() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        #expect(state.seekLine(running: false, hasLine: false, reloadAt: 1) == nil)
+        #expect(!state.isLandingAtLine)
+        #expect(state.followsEnd)
+        #expect(state.reload(1, hasLine: true) == nil)
+        _ = state.update(.init(contentHeight: 5_600, height: 700, offset: 4_300))
+        state.lineTop = 4_000
+        #expect(state.lineMoved() == 3_992)
+        _ = state.update(.init(contentHeight: 5_600, height: 700, offset: 3_992))
+        #expect(state.reload(2, hasLine: true) == 4_900)
+    }
+
+    /// (B) Whatever you did first wins over that late move: the keyboard up (a tap in the box),
+    /// typing, or a scroll.
+    @Test func whatYouDoFirstWinsOverTheReload() {
+        var keyboard = ConversationScrollState()
+        keyboard.keepsBottomOnResize = true
+        _ = keyboard.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = keyboard.seekLine(running: false, hasLine: false, reloadAt: 1)
+        #expect(keyboard.update(.init(contentHeight: 5_000, height: 400, offset: 4_300)) == 4_600)
+        _ = keyboard.update(.init(contentHeight: 5_000, height: 400, offset: 4_600))
+        #expect(keyboard.reload(1, hasLine: true) == nil)
+        keyboard.lineTop = 4_000
+        #expect(keyboard.lineMoved() == nil)
+        #expect(keyboard.followsEnd)
+
+        var typed = opened(lineTop: 3_000, reloadAt: 1).0
+        _ = typed.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
+        #expect(typed.reload(1, hasLine: true, untouched: false) == 4_300)
+
+        var scrolled = ConversationScrollState()
+        _ = scrolled.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = scrolled.seekLine(running: false, hasLine: false, reloadAt: 1)
+        _ = scrolled.scrollingByHand(true)
+        _ = scrolled.update(.init(contentHeight: 5_000, height: 700, offset: 3_000))
+        _ = scrolled.scrollingByHand(false)
+        _ = scrolled.reload(1, hasLine: true)
+        #expect(!scrolled.seeksLine)
+    }
+
+    /// (C) The hold is the opening's own: a reload of a chat that was already attached as it
+    /// opened isn't the one it waits for, so it goes to the end, as on main.
+    @Test func onlyTheOpeningsOwnReloadGoesBack() {
+        var (state, _) = opened(lineTop: 3_000)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
+        #expect(state.reload(1, hasLine: true) == 4_300)
+        #expect(state.followsEnd)
+        #expect(!state.restsAtLine)
+    }
+
+    /// (C) Out of sight, the opening holds nothing: its reload, when it comes, is as on main.
+    @Test func outOfSightHoldsNothing() {
+        var (state, _) = opened(lineTop: 3_000, reloadAt: 1)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
+        state.lineGone()
+        #expect(state.reload(1, hasLine: true) == 4_300)
+    }
+
+    /// (D) A move to the line the scroll view didn't take is let go: the chat is as on main from
+    /// where it is, following the end it's at.
+    @Test func aMoveThatDoesntShowIsLetGo() {
+        var (state, move) = opened(lineTop: 3_000)
+        #expect(move == 2_992)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        #expect(state.isLandingAtLine)
+        #expect(state.landingOverdue(at: 2_992) == nil)
+        #expect(!state.isLandingAtLine)
+        #expect(!state.restsAtLine)
+        #expect(state.followsEnd)
+        // A move that showed isn't touched.
+        var landed = opened(lineTop: 3_000).0
+        _ = landed.update(.init(contentHeight: 5_000, height: 700, offset: 2_992))
+        #expect(landed.landingOverdue(at: 2_992) == nil)
+        #expect(landed.restsAtLine)
+    }
+
+    /// (E) No row to land on, as a line over a last tool step Simple view hides: no wait at all.
+    @Test func nothingToLandOnMeansNoSeek() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.seekLine(running: false, hasLine: false)
+        #expect(!state.seeksLine)
+        #expect(!state.isLandingAtLine)
+        // Its row going mid-wait ends it too.
+        var waiting = ConversationScrollState()
+        _ = waiting.seekLine(running: false)
+        waiting.lineRowGone()
+        #expect(!waiting.isLandingAtLine)
+        // What the opening is told for such a line: no row, in a chat or a room.
+        let items = [TranscriptItem(id: 0, content: .user("Hi")), TranscriptItem(id: 1, content: .activity([]))]
+        let rows = TranscriptView.rows(of: items, cardsAt: 2, showingTools: false)
+        #expect(TranscriptView.newLineRow(in: rows, items: items, line: 1) == nil)
+        #expect(RoomPane.newLineRow(in: items, from: 0, showingTools: false, line: 1) == nil)
     }
 }

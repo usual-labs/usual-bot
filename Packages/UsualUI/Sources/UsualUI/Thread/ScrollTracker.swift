@@ -25,6 +25,8 @@ import SwiftUI
     /// The NEW line and whether a reply is being written, as last drawn.
     var newLineValue: NewLine?
     var running = false
+    /// Whether you typed since the chat opened at its NEW line (`LineOpening.Ask`).
+    var untouched: @MainActor () -> Bool = { true }
     #if os(iOS)
         /// The app went to the background, and the line it had then.
         var wasAway = false

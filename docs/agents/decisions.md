@@ -1131,15 +1131,23 @@ read at Hermes `2bd378ed1b`.
     line, it rests there only while the scroll view is still where the landing put it; any other
     move (yours, a fold scrolled into sight, VoiceOver, the bars taking room) lets go, and so does
     the line going. Earlier messages coming in above don't, as what's shown stays put.
-  - Resting at the line, the opening's first reload (on iPhone, the gateway's copy after the saved
-    one) goes back to the line, and what it added after the line is counted in the pill, as a live
-    arrival is. Later reloads go to the end, as before.
-    Going to the end, as before, would have undone the opening from a notification on iPhone,
-    where the gateway's copy comes a moment later.
+  - The hold belongs to the opening, and every part of it has an end. A chat opened on its saved
+    copy (`ChatThread.isCatchingUp`) waits for one load, the gateway's copy that comes next
+    (`transcriptLoad + 1`): that one goes back to the line, once, from where the line is laid out
+    in it, and what it added after the line is counted in the pill, as a live arrival is. Going to
+    the end there would undo an opening from a notification on iPhone. If the saved copy lacked
+    the new reply, the chat opens at the end and the gateway's copy then moves it to the line. Any
+    other reload goes to the end, as before. What you do first wins over that late move: a scroll,
+    Send, a draft that changed, or on iPhone the keyboard up. Out of sight (another chat shown, the
+    app in the background) the opening holds nothing.
+  - A move to the line the scroll view hasn't shown after 200 ms is let go: the chat is as before
+    from where it is. No row to land on (a line over a last tool step Simple view hides) means no
+    seek.
   - With a reply still being written the chat stays at the first new message, even when it fits,
     until you go to the end; Jump to latest shows meanwhile.
   - On iPhone the conversation is hidden until the move to the line shows, at most 250 ms, so its
-    first frame isn't its end. A chat with nothing new is never hidden.
+    first frame isn't its end. Only when the line is there to land on: a chat with nothing new, or
+    whose line only the gateway's copy brings, is never hidden.
 
 ## Bot pictures
 

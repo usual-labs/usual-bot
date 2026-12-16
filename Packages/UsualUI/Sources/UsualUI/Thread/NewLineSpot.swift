@@ -6,9 +6,14 @@ import SwiftUI
 /// observes, and the same one for the conversation's life: a kept chat is drawn again only when
 /// what it shows changes.
 @MainActor final class NewLineSpot {
-    /// The row the line is drawn above, and its top in `space`.
+    /// The row the line is drawn above, the transcript load it was drawn in, and its top in `space`.
     private(set) var row: Int?
+    private var lineLoad: Int?
     private(set) var top: CGFloat?
+    /// The load shown. A line reported from another is from before a reload: where it was then
+    /// isn't where it is now, so it doesn't count until the line reports again. It does, as it's
+    /// drawn afresh for each load (`NewMessagesLine`).
+    var load = 0
     /// Told when the line is laid out or moves.
     var moved: () -> Void = {}
 
@@ -20,23 +25,26 @@ import SwiftUI
         nonisolated static let space = FoldReveal.space
     #endif
 
-    func laidOut(row: Int, top: CGFloat) {
-        guard row != self.row || top != self.top else { return }
+    func laidOut(row: Int, load: Int, top: CGFloat) {
+        guard row != self.row || load != lineLoad || top != self.top else { return }
         self.row = row
+        lineLoad = load
         self.top = top
         moved()
     }
 
-    /// The line above `row` went. A line drawn above another row since stays.
-    func gone(row: Int) {
-        guard row == self.row else { return }
+    /// The line above `row` in `load` went. A line drawn since, above another row or in another
+    /// load, stays.
+    func gone(row: Int, load: Int) {
+        guard row == self.row, load == lineLoad else { return }
         self.row = nil
+        lineLoad = nil
         top = nil
     }
 
-    /// The line's top, if it's drawn above `row`.
+    /// The line's top, if it's drawn above `row` in the load shown.
     func top(above row: Int?) -> CGFloat? {
-        guard let row, row == self.row else { return nil }
+        guard let row, row == self.row, lineLoad == load else { return nil }
         return top
     }
 }
@@ -50,16 +58,29 @@ extension EnvironmentValues {
 /// just opened asks (`TranscriptView.opened`, `RoomPane`): a copy kept out of sight, or one that
 /// stayed on screen, never moves because the line changed.
 @MainActor final class LineOpening {
-    private var seek: ((Bool) -> Void)?
-    /// Asked before the conversation listened, as both appear in the same update.
-    private var waiting: Bool?
-
-    /// Opens at the line. `running`: a reply is being written.
-    func open(running: Bool) {
-        if let seek { seek(running) } else { waiting = running }
+    /// What the conversation needs to know to open at the line.
+    struct Ask {
+        /// A reply is being written.
+        var running = false
+        /// The line has a row to land on in the copy shown. A line over a step Simple view hides,
+        /// as the last item, has none.
+        var hasLine = true
+        /// The load the opening waits for: the gateway's copy, when the chat opened on its saved
+        /// one (`ChatThread.isCatchingUp`). It goes back to the line once, if nothing was touched.
+        var reloadAt: Int?
+        /// Nothing was typed in the message box since the opening.
+        var untouched: @MainActor () -> Bool = { true }
     }
 
-    func listen(_ seek: @escaping (Bool) -> Void) {
+    private var seek: ((Ask) -> Void)?
+    /// Asked before the conversation listened, as both appear in the same update.
+    private var waiting: Ask?
+
+    func open(_ ask: Ask) {
+        if let seek { seek(ask) } else { waiting = ask }
+    }
+
+    func listen(_ seek: @escaping (Ask) -> Void) {
         self.seek = seek
         if let waiting {
             self.waiting = nil
