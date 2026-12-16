@@ -220,6 +220,7 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: reload) {
                 settledReload = reload
                 apply { $0.reload(reload) }
+                NewLineLog.reloaded(reload, due: tracker.state.opening.due)
                 if let pending = tracker.pendingJump { show(pending, reach) }
             }
             .onAppear { settledReload = reload }
@@ -323,14 +324,19 @@ struct ConversationScroll<Content: View>: View {
         guard let moment = state.opening.take(in: reload) else { return nil }
         let spot = opening(moment)
         // The opening's own load goes to the end without one, as any load does.
-        guard spot != nil || moment == .load else { return nil }
+        guard spot != nil || moment == .load else {
+            NewLineLog.left(moment)
+            return nil
+        }
         state.opening.found(spot, at: moment)
         #if os(macOS)
             let top = spot?.row.flatMap(tracker.link.anchor.top(of:)).map {
                 // The row starts at or above the top of what's in sight: it's the row held there.
                 ($0 * displayScale).rounded(.up) / displayScale
             }
-            return .some(state.open(at: top))
+            let move = state.open(at: top)
+            NewLineLog.placed(moment, spot, top: top, move: move, in: state)
+            return .some(move)
         #else
             // The opening's own load: the scroll view puts the row at the top itself, by its ID,
             // and its next report says where that is.
@@ -340,11 +346,14 @@ struct ConversationScroll<Content: View>: View {
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { position.scrollTo(id: row, anchor: .top) }
+                NewLineLog.asked(row: row)
                 return .some(nil)
             }
             let byID = (moment == .first ? opensAtRow : state.opening.byID) && spot?.row != nil
             state.opening.byID = false
-            return .some(state.open(at: nil, byID: byID))
+            let move = state.open(at: nil, byID: byID)
+            NewLineLog.placed(moment, spot, top: nil, byID: byID, move: move, in: state)
+            return .some(move)
         #endif
     }
 
