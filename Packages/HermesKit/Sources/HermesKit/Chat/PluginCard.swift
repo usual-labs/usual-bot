@@ -34,12 +34,20 @@ public struct PluginCard: Equatable, Sendable, Codable {
         self.init(plugin: payload["plugin_id"]?.stringValue ?? "", text: text)
     }
 
+    /// Whether `text` is the whole line Hermes stores for a card (`model_line` in
+    /// `gateway/plugin_cards.py`): `[<plugin id> posted a card <16 hex digits>]`, the id in Hermes's
+    /// own characters. A row with no kind is read as a card only so.
+    static func isModelLine(_ text: String) -> Bool {
+        text.wholeMatch(of: /\[[A-Za-z0-9][A-Za-z0-9._\/@:-]{0,127} posted a card [0-9a-f]{16}\]/) != nil
+    }
+
     /// The plugin id in Hermes's line for the model. Hermes writes the line itself, and a plugin id
     /// has no spaces. The roster's preview of it may be cut short, so the closing bracket is optional.
     static func plugin(inLine line: String) -> String? {
         guard line.hasPrefix("["), let found = line.range(of: marker) else { return nil }
         let id = line[line.index(after: line.startIndex)..<found.lowerBound]
-        guard !id.isEmpty, !id.contains(where: \.isWhitespace) else { return nil }
+        // Hermes's own characters for an id, so `[Bob] posted a card…` someone wrote isn't one.
+        guard id.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9._\/@:-]{0,127}/) != nil else { return nil }
         return String(id)
     }
 

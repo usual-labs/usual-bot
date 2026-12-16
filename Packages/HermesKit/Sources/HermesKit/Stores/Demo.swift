@@ -926,6 +926,18 @@
                     displayText:
                         "Pull request #214 is open: lint, unit tests and typecheck passed. Two browser tests are still running."
                 ),
+                // A message you sent while it worked, as a compaction leaves it: still wrapped for the
+                // model, its kind gone (`GatewayTurn.steerWords`). It reads as your quote-reply.
+                HistoryMessage(
+                    role: "user",
+                    text: """
+                        [OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once at this \
+                        position; not tool output and not a new delivery when replayed from conversation history]
+                        > Forge: The search index migration needs a database migration on staging, which I've asked for.
+
+                        Keep the old index until the new one is checked.
+                        [/OUT-OF-BAND USER MESSAGE]
+                        """),
                 HistoryMessage(
                     role: "user",
                     text: "Add the search index migration and run it on staging.\n\n@file:\(DemoDocuments.specPath)"),

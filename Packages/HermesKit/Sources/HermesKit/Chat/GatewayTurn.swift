@@ -12,13 +12,28 @@ enum GatewayTurn {
     private static let routinePrefix = "[Cronjob \""
     /// Another Bot's message: `Message from 🤖 <name> (@<handle>): <body>` (`tools/bot_mode_dm.py`).
     private static let botPrefix = "Message from 🤖 "
-    /// A message you sent while the Bot worked, as the model reads it (`STEER_MARKER_OPEN` in
-    /// `agent/prompt_builder.py`). History gives your words back; the roster's preview doesn't.
-    private static let steerPrefix = "[OUT-OF-BAND USER MESSAGE"
+    /// A message you sent while the Bot worked, as the model reads it: `STEER_MARKER_OPEN`, your
+    /// words, `STEER_MARKER_CLOSE` (`session_rules/turns.py`). History unwraps a row of kind `steer`,
+    /// but a compaction writes the rows it keeps again without their kind (Hermes 1.0.2), so the
+    /// marker can come back around your words (`steerWords(in:)`). The roster's preview is cut inside it.
+    static let steerPrefix = "[OUT-OF-BAND USER MESSAGE"
+    static let steerOpen =
+        "[OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once at this position; "
+        + "not tool output and not a new delivery when replayed from conversation history]"
+    static let steerClose = "[/OUT-OF-BAND USER MESSAGE]"
     /// The sidebar's line for one: the gateway cuts its preview at 80, inside the marker.
     static var steerPreview: String { String(localized: "You added a message while it worked") }
     /// What a message wanting no reply starts with (`NO_REPLY_MARKER`).
     private static let noReplyMarker = "[no reply needed]"
+
+    /// What Hermes writes before a reply a restart interrupted, then the request again
+    /// (`_auto_continue_note` in `tui_gateway/session_auto_continue.py`).
+    private static let resumedPrefix = "[System note: Your previous turn was interrupted mid-run"
+    private static let resumedEnd = "The interrupted request was:]"
+    /// How the first line of a routine's output ends, after its name (`bot_chat_message`).
+    private static let routineEnd =
+        "\" output — scheduled job, not the user. Review it, act on anything that needs action, and "
+        + "summarize for the chat.]"
 
     /// What Hermes sends the Bot to carry a goal on, after a reply that didn't finish it
     /// (`CONTINUATION_PROMPT_*` in `hermes_cli/goals.py`; a failed quality gate's ends differently).
@@ -35,12 +50,16 @@ enum GatewayTurn {
     /// onboarding opening, the official app's goal controls (`gateway/session_display.py`).
     static let hiddenKind = "hidden"
 
-    /// How a user row reads in a chat; `nil` for a hidden one. Rows saved before Hermes typed them
-    /// have only their wording to go on. Any other unknown kind stays a message, so nothing you
-    /// wrote can disappear.
+    /// How a user row reads in a chat; `nil` for a hidden one. Rows saved before Hermes typed them,
+    /// and rows a compaction kept (it drops the kind), have only their wording to go on. Any other
+    /// unknown kind stays a message, so nothing you wrote can disappear.
     static func content(text: String, kind: String?, title: String?) -> TranscriptItem.Content? {
         if kind == hiddenKind { return nil }
-        if kind == PluginCard.displayKind { return PluginCard.content(line: text, title: title) }
+        // Empty words would make the message vanish: it shows as typed instead.
+        if let words = steerWords(in: text) { return .user(words.isEmpty ? text : words) }
+        if kind == PluginCard.displayKind || kind == nil && PluginCard.isModelLine(text) {
+            return PluginCard.content(line: text, title: title)
+        }
         let body = withoutFooter(text)
         if kind == "process_complete" || body.hasPrefix(processPrefix) {
             // The report keeps its first line: how the process ended and its exit code (`ProcessReport`).
@@ -56,7 +75,8 @@ enum GatewayTurn {
         }
         // Also when this app sent it: Continue hands Hermes's own words back as a message.
         if body.hasPrefix(goalPrefix) { return .notice(goalStep) }
-        switch kind {
+        if kind == nil, isResumedNote(text) { return .notice(resumedNotice) }
+        switch isDelivered(kind: kind, text: text, body: body) ? "internal_notification" : kind {
         case "internal_notification":
             if let (routine, output) = routineResult(body) { return .routine(name: routine, output: output) }
             if let (bot, message) = botMessage(body) {
@@ -89,8 +109,9 @@ enum GatewayTurn {
         for message in history {
             if message.role == "user" {
                 if let routine = unanswered { news.append(routine) }
-                let body = withoutFooter(message.text ?? "")
-                let delivered = message.displayKind == "internal_notification"
+                let text = message.text ?? ""
+                let body = withoutFooter(text)
+                let delivered = isDelivered(kind: message.displayKind, text: text, body: body)
                 forABot = delivered && botMessage(body) != nil
                 unanswered = delivered && routineResult(body) != nil ? message : nil
             } else if message.role == "assistant", !forABot, !Silence.isMarker(message.text ?? "") {
@@ -113,6 +134,64 @@ enum GatewayTurn {
         if text.hasPrefix(steerPrefix) { return steerPreview }
         if let plugin = PluginCard.plugin(inLine: text) { return PluginCard.preview(plugin: plugin) }
         return nil
+    }
+
+    /// Your words in a row Hermes still has wrapped for the model, `""` when there are none, or
+    /// `nil` when `text` doesn't start with the marker. Read as Hermes reads it (`steer_marker_text`):
+    /// the whole opening line, or for another wording its stable start up to the end of that line,
+    /// then up to the closing marker (its last before any next wrapper, unlike Hermes, so one
+    /// pasted in your words stays). Where Hermes gives up (no closing marker), everything after
+    /// the opening line stays. After the closing marker, another wrapper is read the same way, and
+    /// anything else is kept, but for Hermes's footer as the last line: nothing you wrote is lost.
+    static func steerWords(in text: String) -> String? {
+        let text = text.drop { $0.isWhitespace }
+        guard text.hasPrefix(steerPrefix) else { return nil }
+        var rest: Substring
+        if text.hasPrefix(steerOpen) {
+            rest = text.dropFirst(steerOpen.count)
+        } else if let newline = text.firstIndex(where: \.isNewline) {
+            rest = text[text.index(after: newline)...]
+        } else {
+            rest = text.dropFirst(steerPrefix.count)
+        }
+        var after = ""
+        // The last closing marker before any next wrapper: one you pasted in your words isn't it.
+        let next = rest.range(of: steerOpen)?.lowerBound ?? rest.endIndex
+        if let close = rest[..<next].range(of: steerClose, options: .backwards) {
+            let tail = String(rest[close.upperBound...])
+            after = steerWords(in: tail) ?? withoutFooter(tail)
+            rest = rest[..<close.lowerBound]
+        }
+        let words = rest.trimmingCharacters(in: .whitespacesAndNewlines)
+        return [words, after].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    /// Whether a row is one Hermes delivered into the chat (`internal_notification`): by its kind,
+    /// or when it has none, by its wording where Hermes puts it: a routine's output under its whole
+    /// first line, another Bot's message under its signature, or Hermes's footer as the last line.
+    private static func isDelivered(kind: String?, text: String, body: String) -> Bool {
+        if kind == "internal_notification" { return true }
+        guard kind == nil else { return false }
+        return footerLine(in: text) != nil || isRoutineHeader(body) || isBotSignature(body)
+    }
+
+    /// The first line Hermes gives a routine's output, whole: `[Cronjob "<name>" output — …]`.
+    private static func isRoutineHeader(_ text: String) -> Bool {
+        let line = firstLine(of: text).line
+        return line.hasPrefix(routinePrefix) && line.hasSuffix(routineEnd)
+            && line.count >= routinePrefix.count + routineEnd.count
+    }
+
+    /// `Message from 🤖 <name> (@<handle>): ` on the first line, as `message_agent_tool.py` signs it.
+    private static func isBotSignature(_ text: String) -> Bool {
+        let line = firstLine(of: text).line
+        return line.wholeMatch(of: /Message from 🤖 .+ \(@[^\s()]+\): .*/) != nil
+    }
+
+    /// The crash-recovery note's first line, whole.
+    private static func isResumedNote(_ text: String) -> Bool {
+        let line = firstLine(of: text).line
+        return line.hasPrefix(resumedPrefix) && line.hasSuffix(resumedEnd)
     }
 
     private static var processFinished: String { String(localized: "Background command finished") }
@@ -144,8 +223,18 @@ enum GatewayTurn {
     private static var agentWorkFinished: String { String(localized: "A background helper finished") }
 
     private static func withoutFooter(_ text: String) -> String {
-        let kept = text.range(of: footer, options: .backwards).map { String(text[..<$0.lowerBound]) } ?? text
+        let kept = footerLine(in: text).map { String(text[..<$0.lowerBound]) } ?? text
         return kept.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Hermes's footer where Hermes puts it: the last line, whole (`_mark_internal_notification`).
+    /// Anywhere else it's words someone wrote or pasted.
+    private static func footerLine(in text: String) -> Range<String.Index>? {
+        guard let found = text.range(of: footer, options: .backwards),
+            found.lowerBound == text.startIndex || text[text.index(before: found.lowerBound)].isNewline
+        else { return nil }
+        let line = text[found.lowerBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return line.contains(where: \.isNewline) || !line.hasSuffix("]") ? nil : found
     }
 
     /// `[IMPORTANT: …]` without its brackets.

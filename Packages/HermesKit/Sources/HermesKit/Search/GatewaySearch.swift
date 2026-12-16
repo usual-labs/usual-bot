@@ -31,7 +31,8 @@ struct GatewaySearchResult: Decodable, Equatable, Sendable {
         case "assistant": author = .agent
         default: return nil
         }
-        let parsed = Self.parse(snippet)
+        // Only your messages are stored wrapped; a reply quoting the wrapper keeps it.
+        let parsed = role == "user" ? Self.withoutSteerMarker(Self.parse(snippet)) : Self.parse(snippet)
         guard !parsed.text.isEmpty else { return nil }
         // Hermes's LIKE fallback marks nothing; show the query's words instead.
         let matches = parsed.matches.isEmpty ? query.snippet(of: parsed.text).matches : parsed.matches
@@ -62,6 +63,61 @@ struct GatewaySearchResult: Decodable, Equatable, Sendable {
             return shown.index(shown.startIndex, offsetBy: lower)..<shown.index(shown.startIndex, offsetBy: upper)
         }
         return (shown, moved)
+    }
+
+    /// A message you sent while the Bot worked is stored wrapped for the model
+    /// (`GatewayTurn.steerWords`), and the snippet can hold some of the wrapping, cut anywhere in
+    /// it. Only your words stay. The closing marker is cut only where Hermes puts it: after the
+    /// opening one, or ending the snippet.
+    static func withoutSteerMarker(
+        _ parsed: (text: String, matches: [Range<String.Index>])
+    ) -> (text: String, matches: [Range<String.Index>]) {
+        let text = parsed.text
+        let cut = text.hasPrefix("…")
+        let core = cut ? text.dropFirst() : text[...]
+        var start = 0
+        if core.hasPrefix(GatewayTurn.steerPrefix) {
+            // The whole opening line, or another wording's up to its first `]`.
+            let end =
+                core.hasPrefix(GatewayTurn.steerOpen)
+                ? GatewayTurn.steerOpen.count
+                : (core.firstIndex(of: "]").map {
+                    core.distance(from: core.startIndex, to: $0) + 1
+                } ?? core.count)
+            start = (cut ? 1 : 0) + end
+        } else if cut {
+            // Cut inside the opening line: what's left of it, word by word, ends the same.
+            let words = GatewayTurn.steerOpen.split(separator: " ")
+            if let tail = words.indices.dropFirst().lazy.map({ words[$0...].joined(separator: " ") })
+                .first(where: { core.hasPrefix($0) })
+            {
+                start = 1 + tail.count
+            }
+        }
+        var end = text.count
+        let close = GatewayTurn.steerClose
+        let from = text.index(text.startIndex, offsetBy: start)
+        if start > 0, let found = text.range(of: close, range: from..<text.endIndex) {
+            end = text.distance(from: text.startIndex, to: found.lowerBound)
+        } else if let tail = ([close, close + "…"] + (3..<close.count).reversed().map { close.prefix($0) + "…" })
+            .first(where: text.hasSuffix)
+        {
+            end = text.count - tail.count
+        }
+        guard start > 0 || end < text.count, start <= end else { return parsed }
+        var lower = text.index(text.startIndex, offsetBy: start)
+        var upper = text.index(text.startIndex, offsetBy: end)
+        while lower < upper, text[lower].isWhitespace { lower = text.index(after: lower) }
+        while lower < upper, text[text.index(before: upper)].isWhitespace { upper = text.index(before: upper) }
+        let kept = String(text[lower..<upper])
+        let offset = text.distance(from: text.startIndex, to: lower)
+        let matches = parsed.matches.compactMap { range -> Range<String.Index>? in
+            guard range.lowerBound >= lower, range.upperBound <= upper else { return nil }
+            let from = text.distance(from: text.startIndex, to: range.lowerBound) - offset
+            let to = text.distance(from: text.startIndex, to: range.upperBound) - offset
+            return kept.index(kept.startIndex, offsetBy: from)..<kept.index(kept.startIndex, offsetBy: to)
+        }
+        return (kept, matches)
     }
 
     /// The snippet as one line of plain text, and where Hermes marked its matches. FTS5 marks
