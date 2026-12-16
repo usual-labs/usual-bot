@@ -502,9 +502,46 @@ struct KeptSpaceTests {
     @Test func goingOutOfSightLetsTheSpaceGo() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
-        let start = state.releases
-        state.hidden()
-        #expect(state.chrome.releases == start + 1)
+        let start = state.chrome
+        state.wentAway(releasing: true)
+        #expect(state.chrome.releases == start.releases + 1)
+    }
+
+    /// The usual switch: no space kept, so nothing drawn changes and the conversation isn't updated.
+    @Test func goingOutOfSightWithNoSpaceKeptChangesNothingDrawn() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        let start = state.chrome
+        state.wentAway(releasing: false)
+        #expect(state.chrome == start)
+    }
+
+    /// Left nearer the end than the space was tall, the chat comes back at its end once the space
+    /// goes: it follows the end again, so the next reply shows.
+    @Test func theSpaceGoingWhileAwayFromAtTheEndFollowsIt() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_150))
+        _ = state.scrollingByHand(false)
+        #expect(!state.followsEnd)
+        state.wentAway(releasing: true)
+        // 300 pt let go: the scroll view clamps to the new end.
+        #expect(state.update(.init(contentHeight: 4_700, height: 700, offset: 4_000)) == nil)
+        #expect(state.followsEnd)
+        #expect(state.update(.init(contentHeight: 4_800, height: 700, offset: 4_000)) == 4_100)
+    }
+
+    /// Further up than the space was tall, the chat stays where you left it.
+    @Test func theSpaceGoingWhileAwayFromFurtherUpStaysPut() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 3_900))
+        _ = state.scrollingByHand(false)
+        state.wentAway(releasing: true)
+        #expect(state.update(.init(contentHeight: 4_900, height: 700, offset: 3_900)) == nil)
+        #expect(!state.followsEnd)
     }
 }
 
@@ -523,9 +560,9 @@ struct KeptSpaceTests {
 
         struct Column: View {
             let rows: Rows
-            var sight: ConversationSight? = nil
+            var space: EndSpace? = nil
             var body: some View {
-                GrowsOnly(release: rows.release, end: [rows.end], sight: sight) {
+                GrowsOnly(release: rows.release, end: [rows.end], space: space) {
                     Color.clear.frame(height: rows.height)
                 }
                 .frame(width: 300)
@@ -579,44 +616,50 @@ struct KeptSpaceTests {
         /// another chat left a blank under the newest message when you came back.
         @Test func aChatOutOfSightKeepsNoSpace() {
             let rows = Rows()
-            let sight = ConversationSight(shown: true)
-            let view = NSHostingView(rootView: Column(rows: rows, sight: sight))
+            let space = EndSpace()
+            let view = NSHostingView(rootView: Column(rows: rows, space: space))
             view.frame = CGRect(x: 0, y: 0, width: 300, height: 800)
             #expect(height(view) == 500)
             // Watched, the space stays.
             rows.height = 400
             rows.end += 1
             #expect(height(view) == 500)
-            // Away, it goes (the conversation lets it go as it hears, `hidden`)…
-            sight.show(false)
-            rows.release += 1
+            // Away, it goes: the layout says space was kept, and the conversation lets it go.
+            if space.hide() { rows.release += 1 }
             #expect(height(view) == 400)
             // …and nothing that leaves the end while away keeps any.
             rows.height = 300
             rows.end += 1
             #expect(height(view) == 300)
-            sight.show(true)
+            space.show()
             rows.height = 250
             rows.end += 1
             #expect(height(view) == 300)
         }
 
-        /// The chat wasn't laid out while away: the first layout back in lets the space go,
-        /// before the conversation's state has heard it went away.
-        @Test func theFirstLayoutBackInLetsTheSpaceGo() {
+        /// The usual switch: no space kept, so going away asks for nothing.
+        @Test func goingAwayWithNoSpaceKeptAsksForNothing() {
             let rows = Rows()
-            let sight = ConversationSight(shown: true)
-            let view = NSHostingView(rootView: Column(rows: rows, sight: sight))
+            let space = EndSpace()
+            let view = NSHostingView(rootView: Column(rows: rows, space: space))
             view.frame = CGRect(x: 0, y: 0, width: 300, height: 800)
             #expect(height(view) == 500)
-            rows.height = 400
+            #expect(!space.hide())
+            space.show()
+            // Back, what leaves the end keeps its space as before…
+            rows.height = 450
             rows.end += 1
             #expect(height(view) == 500)
-            sight.show(false)
-            rows.height = 350
+            // …until what arrives fills it: nothing kept any more.
+            rows.height = 600
+            #expect(height(view) == 600)
+            #expect(!space.hide())
+            space.show()
+            // Space kept: going away asks for it to go.
+            rows.height = 500
             rows.end += 1
-            sight.show(true)
-            #expect(height(view) == 350)
+            #expect(height(view) == 600)
+            #expect(space.hide())
         }
     }
 #endif

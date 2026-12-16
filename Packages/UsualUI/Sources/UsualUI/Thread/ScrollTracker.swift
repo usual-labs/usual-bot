@@ -18,6 +18,7 @@ import SwiftUI
     var jumpShown: Int?
     /// A jump is moving the scroll view now.
     var isShowing = false
+    let endSpace = EndSpace()
     #if os(macOS)
         let link = TranscriptScrollLink()
         var chromeQueued = false

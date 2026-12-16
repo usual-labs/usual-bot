@@ -86,8 +86,9 @@ struct KeptTranscript: View, @MainActor Equatable {
 }
 
 /// Whether a conversation is the one on screen. A kept conversation (`RecentChats`) has one for
-/// as long as it's kept, and a switch changes what two of these say and nothing else: not the
-/// conversations' views, their order or their environment. SwiftUI answered a change to any of
+/// as long as it's kept, and a switch changes what two of these say: not the conversations'
+/// views, their order or their environment. The chat going out of sight is updated only when it
+/// kept space at its end, to let that go (`EndSpace`). SwiftUI answered a change to any of
 /// those by going through every message of both chats and putting both scroll views into the
 /// window again, which was most of a switch, and more the more of a chat was loaded (see the
 /// known issues). A conversation kept out of sight is still laid out, so it shows at once, but
@@ -98,21 +99,14 @@ struct KeptTranscript: View, @MainActor Equatable {
     /// The conversation's scroll view on the Mac, which hides itself (`TranscriptScrollView`).
     /// Told there and then: a view that reads `shown` hears an update later.
     @ObservationIgnored var heard: ((Bool) -> Void)?
-    /// `shown`, and the times the conversation went out of sight, for a layout to read
-    /// (`GrowsOnly`): a view that read `shown` would be updated on every switch.
-    @ObservationIgnored private(set) var isShownNow: Bool
-    @ObservationIgnored private(set) var hides = 0
 
     init(shown: Bool) {
         self.shown = shown
-        isShownNow = shown
     }
 
     func show(_ shown: Bool) {
         guard shown != self.shown else { return }
         self.shown = shown
-        isShownNow = shown
-        if !shown { hides += 1 }
         heard?(shown)
     }
 }

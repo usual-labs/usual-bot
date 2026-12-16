@@ -20,7 +20,13 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   when the turn ended. Now the newest tool line carries the working status instead of a row of its
   own, a finished turn keeps its lines as a `.progress` item, and `GrowsOnly` keeps any other space
   that leaves (an answered card, a background helper) until something fills it, the reader scrolls
-  it out of sight, or an undo, reload or width change lets it go. Measured on a real gateway, frame
+  it out of sight, an undo, reload or width change lets it go, or the chat goes out of sight. A
+  kept Mac chat keeps none while away: what left its end then (a reply ending, a talk with another
+  Bot folding into its line) left a blank under the newest message when you came back. Letting it
+  go relies on a hidden chat being laid out while away; that wasn't seen on screen. A chat left
+  nearer its end than the space was tall comes back at the new end and follows it again. Still
+  kept: a reply that ends while the window is behind others, minimised or the app hidden, and on
+  iPhone in the background, where the chat still counts as shown. Measured on a real gateway, frame
   by frame: up only. A new row that comes and goes at the end needs the same care; `GrowsOnly` hides
   the bounce but leaves a gap. The demo can't answer a card, so that case is covered by
   `GrowsOnlyTests`, not seen. `GrowsOnly` once kept space for any shrink, so a chat sometimes
@@ -293,7 +299,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Hidden by SwiftUI, with its opacity or its place in a `ZStack`, a switch put both chats' scroll
   views into the window again (11 ms) and reached every message, and each chat kept cost every
   switch 6–15 ms, so three were kept. Now each conversation's scroll view hides itself when its
-  `ConversationSight` says so, and a switch updates neither chat's messages. Each kept chat's
+  `ConversationSight` says so, and a switch updates neither chat's messages, unless the chat
+  going out of sight kept space at its end (`GrowsOnly`): it's laid out once more to let that go. Each kept chat's
   hosting view is still laid out on every switch, as SwiftUI lays out every hosting view in a
   window when focus moves: under a tenth of a millisecond each on the developer's gateway. In the demo
   (December 2026, optimized build) a switch's main-thread time went from 114 ms to 73, and from

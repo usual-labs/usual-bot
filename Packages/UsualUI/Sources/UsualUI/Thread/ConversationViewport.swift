@@ -65,6 +65,8 @@ struct ConversationScrollState {
     private(set) var releases = 0
     /// That space is out of sight: you've scrolled more than its most above the end.
     private var spaceHidden = false
+    /// The chat went away, and the space it kept goes then or as it's next laid out.
+    private var awayRelease = false
     /// iPhone: when the space for the conversation changes (the bars over the message box grow or
     /// go, the keyboard comes up), what was at the bottom of the screen stays there, as in other
     /// messengers. Anchored at the top, a taller strip of bars covered the last lines. The Mac's
@@ -116,6 +118,14 @@ struct ConversationScrollState {
         guard viewport.isUsable else { return nil }
         let previous = self.viewport
         self.viewport = viewport
+        if awayRelease, let previous, viewport.contentHeight != previous.contentHeight {
+            awayRelease = false
+            // Left nearer the end than the space was tall, the reader is now at the end: they
+            // follow it, or the next reply wouldn't show and nothing would offer the way to it.
+            if !followsEnd, viewport.contentHeight < previous.contentHeight, viewport.offset >= viewport.end - 0.5 {
+                followsEnd = true
+            }
+        }
         if let moving = movingAbove, abs(viewport.offset - moving.to) < abs(viewport.offset - moving.from) {
             movingAbove = nil
         }
@@ -306,6 +316,7 @@ struct ConversationScrollState {
         if scrolling {
             gliding = nil
             afterSend = false
+            awayRelease = false
         }
         isTouching = scrolling && touching
         // A move that hasn't landed by a gesture's end isn't coming.
@@ -341,9 +352,12 @@ struct ConversationScrollState {
         jumpedLoad = load
     }
 
-    /// The chat went out of sight: the space kept at its end goes (`GrowsOnly`), so it's at its
-    /// newest message when you come back.
-    mutating func hidden() { releases += 1 }
+    /// The chat went out of sight, `releasing` the space kept at its end (`GrowsOnly`) so it's at
+    /// its newest message when you come back. Without space kept nothing changes that's drawn.
+    mutating func wentAway(releasing: Bool) {
+        if releasing { releases += 1 }
+        awayRelease = true
+    }
 
     /// A gesture's final phase can be lost when the app stops being active.
     mutating func resume() -> CGFloat? { scrollingByHand(false) }

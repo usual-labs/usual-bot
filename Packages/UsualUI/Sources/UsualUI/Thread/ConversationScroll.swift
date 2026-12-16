@@ -19,8 +19,6 @@ struct ConversationScroll<Content: View>: View {
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    /// The same object for as long as the chat is kept, so a switch doesn't update this view.
-    @Environment(\.conversationSight) private var sight
     @State private var settledReload = 0
     /// Out of SwiftUI's sight, as the offset in it changes on every frame of a scroll; `chrome` is
     /// the part that's drawn.
@@ -55,7 +53,7 @@ struct ConversationScroll<Content: View>: View {
 
     /// The messages, in the column they're read in.
     private var messages: some View {
-        GrowsOnly(release: chrome.releases, end: arrival, sight: sight) {
+        GrowsOnly(release: chrome.releases, end: arrival, space: tracker.endSpace) {
             // Lazy row-height estimates can leave a long transcript parked in blank space.
             // Measure the loaded messages together so the scroll bounds are real at every offset.
             rows
@@ -118,12 +116,11 @@ struct ConversationScroll<Content: View>: View {
                             if scroll.nearsTop { addEarlier() }
                         },
                         sighted: { shown in
-                            if !shown {
-                                apply {
-                                    $0.hidden()
-                                    return nil
-                                }
-                            }
+                            guard !shown else { return tracker.endSpace.show() }
+                            // Nothing to draw unless space was kept: see the known issues on switches.
+                            let keeping = tracker.endSpace.hide()
+                            tracker.state.wentAway(releasing: keeping)
+                            if keeping { drawChrome() }
                         },
                         marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
                         clicked: { clicks?.count += 1 }
@@ -467,26 +464,23 @@ extension ConversationScrollState.Motion {
 /// `arrival`) starts keeping space: something shrinking above it, as an image loads or the
 /// transcript reloads shorter while a chat opens, would otherwise open the chat over a blank.
 /// The space is there only while you watch: it goes when `release` changes, which happens as it
-/// scrolls out of sight, as the transcript reloads and as an undo takes your message back; when
-/// the width changes; and when the chat goes out of sight (`sight`), which keeps none while it's
-/// away. A kept Mac chat is still laid out while away, and what left its end then (working rows,
-/// a talk with another Bot folding into its line) left a blank under the newest message for when
-/// you came back. The sight is read here, not from the conversation's state, which hears of it
-/// later: the first layout back in lands before the chat is drawn. It's at most `limit` tall:
-/// removing more than that, as an undo can, is something you did, and the chat may move for it.
+/// scrolls out of sight, as the transcript reloads, as an undo takes your message back and as a
+/// chat keeping some goes out of sight; when the width changes; and a chat out of sight keeps
+/// none (`space`). A kept Mac chat is still laid out while away, and what left its end then
+/// (working rows, a talk with another Bot folding into its line) left a blank under the newest
+/// message for when you came back. It's at most `limit` tall: removing more than that, as an undo can, is something you did, and the
+/// chat may move for it.
 struct GrowsOnly: Layout {
     var release: Int
     var end: [Int]
-    /// The kept chat's; `nil` for one always on screen.
-    var sight: ConversationSight? = nil
+    /// Whether the chat is on screen, and told whether space is kept; `nil` for one always shown.
+    var space: EndSpace? = nil
     static let limit: CGFloat = 320
 
     struct Cache {
         var width: CGFloat?
         var release: Int?
         var end: [Int]?
-        /// The sight's `hides` at the last placement: another means the chat was away since.
-        var hides: Int?
         var floor: CGFloat = 0
         /// The content's own height in the last measure, to tell whether space is being kept.
         var natural: CGFloat = 0
@@ -501,7 +495,8 @@ struct GrowsOnly: Layout {
         guard let child = subviews.first else { return .zero }
         let size = child.sizeThatFits(proposal)
         cache.natural = size.height
-        guard proposal.width != nil, proposal.width == cache.width, cache.release == release, inSight(cache),
+        guard proposal.width != nil, proposal.width == cache.width, cache.release == release,
+            space?.isShown ?? true,
             cache.keeping || cache.end != end
         else { return size }
         return CGSize(width: size.width, height: max(size.height, min(cache.floor, size.height + Self.limit)))
@@ -511,25 +506,15 @@ struct GrowsOnly: Layout {
         guard let child = subviews.first else { return }
         child.place(at: bounds.origin, proposal: proposal)
         cache.keeping =
-            cache.width == bounds.width && cache.release == release && inSight(cache)
+            cache.width == bounds.width && cache.release == release && space?.isShown ?? true
             && bounds.height > cache.natural + 0.5
+        space?.placed(keeping: cache.keeping)
         cache.width = bounds.width
         cache.release = release
         cache.end = end
-        cache.hides = hides
         cache.floor = bounds.height
     }
 
-    /// On screen, and not away since the last placement. Layout runs on the main thread.
-    private func inSight(_ cache: Cache) -> Bool {
-        guard let sight else { return true }
-        return MainActor.assumeIsolated { sight.isShownNow } && cache.hides == hides
-    }
-
-    private var hides: Int {
-        guard let sight else { return 0 }
-        return MainActor.assumeIsolated { sight.hides }
-    }
 }
 
 /// Fills the space it's offered without measuring the conversation. A scroll view asked its size
