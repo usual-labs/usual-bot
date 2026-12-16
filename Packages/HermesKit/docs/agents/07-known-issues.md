@@ -4,6 +4,20 @@
 
 Implemented mitigation: gateway approval requests can fail immediately if client capabilities are missing → GatewayConnector explicitly calls client.capabilities with server_requests true after ready → retain this handshake → keep protocol tests around approval flows. This is source-backed mitigation, not a fresh live-gateway check.
 
+## A compaction drops a user row's `display_kind` (seen 2026-12-16, Hermes 1.0.2; 1.0.4 the same)
+
+When the gateway builds its agent fresh from the stored chat, `_build_replay_entry`
+(`gateway/run.py`) rebuilds each plain user row without `display_kind` or `display_metadata`.
+A compaction then writes the rows it keeps from that list, so their new copies have neither
+(the older, inactive copy keeps them). Seen on `steer`, `process_complete` and
+`async_delegation_complete` rows. History unwraps a message you sent mid-reply only for kind
+`steer`, so it came back wrapped in Hermes's `[OUT-OF-BAND USER MESSAGE …]` marker.
+
+Don't trust the kind alone: `GatewayTurn.content` reads a row with none by its wording, and
+reads the steer marker whatever the kind. What wording can't tell stays a message of yours: a
+widget's prompt (`hidden`), and a steer row whose content holds the turn's prompt (its words
+only in `api_content`, #132165).
+
 ## The offline cache can't be written while the Mac is locked (seen 2026-10-24)
 
 `OfflineCache.save` writes with `.completeFileProtection`. On macOS 27 that write fails with

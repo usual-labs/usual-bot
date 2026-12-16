@@ -12,13 +12,22 @@ enum GatewayTurn {
     private static let routinePrefix = "[Cronjob \""
     /// Another Bot's message: `Message from 🤖 <name> (@<handle>): <body>` (`tools/bot_mode_dm.py`).
     private static let botPrefix = "Message from 🤖 "
-    /// A message you sent while the Bot worked, as the model reads it (`STEER_MARKER_OPEN` in
-    /// `agent/prompt_builder.py`). History gives your words back; the roster's preview doesn't.
-    private static let steerPrefix = "[OUT-OF-BAND USER MESSAGE"
+    /// A message you sent while the Bot worked, as the model reads it: `STEER_MARKER_OPEN`, your
+    /// words, `STEER_MARKER_CLOSE` (`session_rules/turns.py`). History unwraps a row of kind `steer`,
+    /// but a compaction writes the rows it keeps again without their kind (Hermes 1.0.2), so the
+    /// marker can come back around your words (`steerWords(in:)`). The roster's preview is cut inside it.
+    static let steerPrefix = "[OUT-OF-BAND USER MESSAGE"
+    static let steerOpen =
+        "[OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once at this position; "
+        + "not tool output and not a new delivery when replayed from conversation history]"
+    static let steerClose = "[/OUT-OF-BAND USER MESSAGE]"
     /// The sidebar's line for one: the gateway cuts its preview at 80, inside the marker.
     static var steerPreview: String { String(localized: "You added a message while it worked") }
     /// What a message wanting no reply starts with (`NO_REPLY_MARKER`).
     private static let noReplyMarker = "[no reply needed]"
+
+    /// What Hermes writes before a reply a restart interrupted (`_auto_continue_note`).
+    private static let resumedPrefix = "[System note: Your previous turn"
 
     /// What Hermes sends the Bot to carry a goal on, after a reply that didn't finish it
     /// (`CONTINUATION_PROMPT_*` in `hermes_cli/goals.py`; a failed quality gate's ends differently).
@@ -35,12 +44,15 @@ enum GatewayTurn {
     /// onboarding opening, the official app's goal controls (`gateway/session_display.py`).
     static let hiddenKind = "hidden"
 
-    /// How a user row reads in a chat; `nil` for a hidden one. Rows saved before Hermes typed them
-    /// have only their wording to go on. Any other unknown kind stays a message, so nothing you
-    /// wrote can disappear.
+    /// How a user row reads in a chat; `nil` for a hidden one. Rows saved before Hermes typed them,
+    /// and rows a compaction kept (it drops the kind), have only their wording to go on. Any other
+    /// unknown kind stays a message, so nothing you wrote can disappear.
     static func content(text: String, kind: String?, title: String?) -> TranscriptItem.Content? {
         if kind == hiddenKind { return nil }
-        if kind == PluginCard.displayKind { return PluginCard.content(line: text, title: title) }
+        if let words = steerWords(in: text) { return words.isEmpty ? nil : .user(words) }
+        if kind == PluginCard.displayKind || kind == nil && PluginCard.plugin(inLine: text) != nil {
+            return PluginCard.content(line: text, title: title)
+        }
         let body = withoutFooter(text)
         if kind == "process_complete" || body.hasPrefix(processPrefix) {
             // The report keeps its first line: how the process ended and its exit code (`ProcessReport`).
@@ -56,7 +68,8 @@ enum GatewayTurn {
         }
         // Also when this app sent it: Continue hands Hermes's own words back as a message.
         if body.hasPrefix(goalPrefix) { return .notice(goalStep) }
-        switch kind {
+        if kind == nil, text.hasPrefix(resumedPrefix) { return .notice(resumedNotice) }
+        switch isDelivered(kind: kind, text: text, body: body) ? "internal_notification" : kind {
         case "internal_notification":
             if let (routine, output) = routineResult(body) { return .routine(name: routine, output: output) }
             if let (bot, message) = botMessage(body) {
@@ -89,8 +102,9 @@ enum GatewayTurn {
         for message in history {
             if message.role == "user" {
                 if let routine = unanswered { news.append(routine) }
-                let body = withoutFooter(message.text ?? "")
-                let delivered = message.displayKind == "internal_notification"
+                let text = message.text ?? ""
+                let body = withoutFooter(text)
+                let delivered = isDelivered(kind: message.displayKind, text: text, body: body)
                 forABot = delivered && botMessage(body) != nil
                 unanswered = delivered && routineResult(body) != nil ? message : nil
             } else if message.role == "assistant", !forABot, !Silence.isMarker(message.text ?? "") {
@@ -113,6 +127,41 @@ enum GatewayTurn {
         if text.hasPrefix(steerPrefix) { return steerPreview }
         if let plugin = PluginCard.plugin(inLine: text) { return PluginCard.preview(plugin: plugin) }
         return nil
+    }
+
+    /// Your words in a row Hermes still has wrapped for the model, `""` when there are none, or
+    /// `nil` when `text` doesn't start with the marker. Read as Hermes reads it (`steer_marker_text`):
+    /// the whole opening line, or for another wording its stable start up to the end of that line,
+    /// then up to the closing marker. Where Hermes gives up (no closing marker), everything after
+    /// the opening line stays, so nothing you wrote is lost.
+    static func steerWords(in text: String) -> String? {
+        let text = text.drop { $0.isWhitespace }
+        guard text.hasPrefix(steerPrefix) else { return nil }
+        var rest: Substring
+        if text.hasPrefix(steerOpen) {
+            rest = text.dropFirst(steerOpen.count)
+        } else if let newline = text.firstIndex(where: \.isNewline) {
+            rest = text[text.index(after: newline)...]
+        } else {
+            rest = text.dropFirst(steerPrefix.count)
+        }
+        // Nothing follows the closing marker in what Hermes writes; anything that did is kept.
+        var after = ""
+        if let close = rest.range(of: steerClose) {
+            after = rest[close.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+            rest = rest[..<close.lowerBound]
+        }
+        let words = rest.trimmingCharacters(in: .whitespacesAndNewlines)
+        return [words, after].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    /// Whether a row is one Hermes delivered into the chat (`internal_notification`): by its kind,
+    /// or when it has none, by its wording: a routine's output, another Bot's message, or Hermes's
+    /// footer.
+    private static func isDelivered(kind: String?, text: String, body: String) -> Bool {
+        if kind == "internal_notification" { return true }
+        guard kind == nil else { return false }
+        return text.contains(footer) || routineResult(body) != nil || botMessage(body) != nil
     }
 
     private static var processFinished: String { String(localized: "Background command finished") }

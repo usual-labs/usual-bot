@@ -61,6 +61,12 @@ public struct TranscriptItem: Identifiable, Equatable, Sendable, Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(Int.self, forKey: .id)
         content = try container.decode(Content.self, forKey: .content)
+        // A row cached as your message may be one only its wording tells apart, read before this
+        // app knew it: a message sent while the Bot worked, still wrapped for the model, or a
+        // notice that lost its kind in a compaction (`GatewayTurn.content`).
+        if case .user(let text) = content, let read = GatewayTurn.content(text: text, kind: nil, title: nil) {
+            content = read
+        }
         rowID = try container.decodeIfPresent(Int.self, forKey: .rowID)
         reactions = try container.decodeIfPresent([Reaction].self, forKey: .reactions) ?? []
         date = try container.decodeIfPresent(Date.self, forKey: .date)
