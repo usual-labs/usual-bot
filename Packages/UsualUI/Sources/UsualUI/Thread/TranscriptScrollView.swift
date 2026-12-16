@@ -152,6 +152,7 @@
             let top = contentView.bounds.minY
             let resized = settledShape != (contentView.bounds.size, document.frame)
             if ownMoves == 0, !isLive, shown, !resized, let lastTop, abs(top - lastTop) >= 0.5 {
+                if anchor?.isPinned == true { NewLineLog.say("pin let go: moved by others, \(top - lastTop) pt") }
                 anchor?.unpin()
                 movedByOthers()
             }

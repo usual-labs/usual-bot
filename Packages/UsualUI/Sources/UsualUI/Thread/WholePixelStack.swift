@@ -173,6 +173,9 @@ final class RowAnchor: Sendable {
 
     func unpin() { placed.withLock { $0.pin = nil } }
 
+    /// Temporary, for `NewLineLog`.
+    var isPinned: Bool { placed.withLock { $0.pin != nil } }
+
     /// The pin was lost since this was last asked.
     func takeLost() -> Bool {
         placed.withLock {
@@ -198,11 +201,14 @@ final class RowAnchor: Sendable {
             // The scroll view's end, with the space kept under the rows (`GrowsOnly`), or the rows'
             // own, which it may not have heard of yet.
             guard wanted + height <= max($0.bottom, end) + 0.5 else {
+                NewLineLog.say("pin: row \(pin) can't stay at the top, the content ends too soon")
                 $0.pin = nil
                 $0.lost = true
                 return .lost
             }
-            return abs(wanted - sight) > 1 ? .move(wanted) : nil
+            guard abs(wanted - sight) > 1 else { return nil }
+            NewLineLog.say("pin: row \(pin) back to the top, moved \(wanted - sight) pt")
+            return .move(wanted)
         }
     }
 

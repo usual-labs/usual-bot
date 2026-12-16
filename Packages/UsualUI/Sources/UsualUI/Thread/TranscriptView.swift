@@ -126,6 +126,7 @@ struct TranscriptView: View, @MainActor Equatable {
     private func openingSpot(_ moment: ConversationOpening.Moment) -> ConversationOpening.Spot? {
         guard jump == nil, returnJump == nil else { return nil }
         let edits = drafts?.edits(of: thread.contactID) ?? 0
+        if moment == .load, opening.typed(since: edits) { return ConversationOpening.Spot(typed: true) }
         guard let line = opening.line(at: moment, now: thread.openingLine, edits: edits) else { return nil }
         let lineID = line.itemID(in: items)
         let rows = Self.rows(

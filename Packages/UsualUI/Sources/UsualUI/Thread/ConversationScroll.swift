@@ -209,6 +209,8 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: reload) {
                 settledReload = reload
                 apply { $0.reload(reload) }
+                let awaited = tracker.state.opening.awaited == reload
+                tracker.state.opening.log.reloaded(reload, stillAwaited: awaited)
                 if let pending = tracker.pendingJump { show(pending, reach) }
             }
             #if os(macOS)
@@ -320,9 +322,11 @@ struct ConversationScroll<Content: View>: View {
         /// The opening's moment came with this report (`ConversationOpening`): where the chat goes.
         /// `nil` leaves it to the report.
         private func open(_ state: inout ConversationScrollState) -> CGFloat?? {
-            state.openingReport(
+            let move = state.openingReport(
                 shown: tracker.link.isShown, anchor: tracker.link.anchor, scale: displayScale,
                 margin: tracker.link.openingMargin, awaiting: loading ? reload + 1 : nil, spot: opening)
+            state.opening.log.flush(tracker.link)
+            return move
         }
     #endif
 
