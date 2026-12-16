@@ -208,9 +208,7 @@ struct ConversationScroll<Content: View>: View {
                 tracker.newLine.load = reload
                 apply {
                     $0.lineTop = lineTop(above: newLineRow)
-                    return NewLineLog.note(
-                        "reload \(reload)", $0,
-                        $0.reload(reload, hasLine: newLineRow != nil, untouched: tracker.untouched()))
+                    return $0.reload(reload, hasLine: newLineRow != nil, untouched: tracker.untouched())
                 }
                 if let pending = tracker.pendingJump { show(pending, reach) }
             }
@@ -340,9 +338,7 @@ struct ConversationScroll<Content: View>: View {
     private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
         apply {
             $0.lineTop = lineTop(above: tracker.newLineRow)
-            let watching = $0.seeksLine || $0.restsAtLine
-            let move = $0.update(viewport)
-            return watching ? NewLineLog.note("viewport", $0, move) : move
+            return $0.update(viewport)
         }
         if scroll.nearsTop { addEarlier() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
@@ -364,8 +360,7 @@ struct ConversationScroll<Content: View>: View {
         #endif
         apply {
             $0.lineTop = lineTop(above: tracker.newLineRow)
-            return NewLineLog.note(
-                "seek", $0, $0.seekLine(running: ask.running, hasLine: ask.hasLine, reloadAt: ask.reloadAt))
+            return $0.seekLine(running: ask.running, hasLine: ask.hasLine, reloadAt: ask.reloadAt)
         }
     }
 
@@ -373,7 +368,7 @@ struct ConversationScroll<Content: View>: View {
     private func lineMoved() {
         apply {
             $0.lineTop = lineTop(above: tracker.newLineRow)
-            return NewLineLog.note("line", $0, $0.lineMoved())
+            return $0.lineMoved()
         }
     }
 
@@ -417,7 +412,7 @@ struct ConversationScroll<Content: View>: View {
     private func landingDue(at offset: CGFloat) {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(200))
-            apply { NewLineLog.note("overdue", $0, $0.landingOverdue(at: offset)) }
+            apply { $0.landingOverdue(at: offset) }
         }
     }
 

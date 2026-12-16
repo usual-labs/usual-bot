@@ -98,8 +98,9 @@ public final class RoomThread {
     /// Where the NEW line goes (`NewLineKeeper`).
     public var newLine: NewLine? { newLines.line }
 
-    /// The room was opened: a NEW line from an earlier visit goes.
-    public func opened() { newLines.opened() }
+    /// The room was opened: a NEW line from an earlier visit goes, and unread messages, if it isn't
+    /// on screen yet, place one.
+    public func opened() { newLines.opened(unread: unreadCount, since: lastViewed) }
     /// Set by the app: a reply or a request you aren't looking at.
     var alert: ((AgentAlert) -> Void)?
     /// Set by the app: a request alerted about is over, by its alert's ID.

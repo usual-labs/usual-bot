@@ -3,6 +3,12 @@
     /// at the first one, unless all that's new fits on screen with the end: Scribe's and the room's
     /// are taller than an iPhone's screen, Atlas's short one fits.
     enum DemoUnread {
+        /// What Scribe's last reply answers.
+        static let scribeAsk = [
+            HistoryMessage(
+                role: "user", text: "Can you write two headline options for the launch post, and say which you'd pick?")
+        ]
+
         /// Scribe's last reply. Its first line is the chat's preview.
         static let scribeReply = """
             Two headline options for the launch post.

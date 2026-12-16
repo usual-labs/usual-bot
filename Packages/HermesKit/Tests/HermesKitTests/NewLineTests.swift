@@ -116,6 +116,32 @@ struct NewLineTests {
         #expect(thread.newLine?.itemID(in: thread.state.items) == 2)
     }
 
+    /// The Mac app not yet active as the chat opens: the opening itself sees the line, and coming
+    /// on screen afterwards keeps the same one.
+    @Test func theOpeningSeesTheLineBeforeTheChatIsLookedAt() {
+        let thread = ChatThread.sample("atlas", state: history)
+        thread.lastViewed = Date(timeIntervalSince1970: 1_250)
+        thread.unreadCount = 1
+        _ = thread.opened()
+        #expect(thread.newLine?.itemID(in: thread.state.items) == 3)
+        thread.isVisible = true
+        #expect(thread.newLine?.itemID(in: thread.state.items) == 3)
+    }
+
+    @Test func openingWithNothingUnreadStillClearsAnOldLine() {
+        let thread = ChatThread.sample("atlas", state: history)
+        thread.lastViewed = Date(timeIntervalSince1970: 1_000)
+        thread.unreadCount = 2
+        thread.isVisible = true
+        _ = thread.opened()
+        #expect(thread.newLine != nil)
+        thread.isVisible = false
+        _ = thread.opened()
+        #expect(thread.newLine == nil)
+        thread.isVisible = true
+        #expect(thread.newLine == nil)
+    }
+
     @Test func markedUnreadFromAMessageGoesAboveIt() {
         let thread = ChatThread.sample("atlas", state: history)
         thread.isVisible = true

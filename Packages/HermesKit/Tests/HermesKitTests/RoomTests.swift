@@ -678,6 +678,19 @@ struct RoomAlertTests {
         #expect(box.alerts.first?.preview == "Found it")
     }
 
+    /// Opened before it counts as looked at (the Mac app not yet active): the opening sees the line.
+    @Test func openingBeforeLookingPlacesTheLine() async throws {
+        let (room, gateway, _) = try await openRoom()
+        try await sync(room, gateway, from: 0, events: [reply(1, secondsAgo: 60)], status: status([]))
+        try await sync(room, gateway, from: 2, events: [reply(2, secondsAgo: -5)], status: status([]))
+        let newest = try #require(room.state.items.last?.id)
+
+        room.opened()
+        #expect(room.newLine?.itemID(in: room.state.items) == newest)
+        room.isVisible = true
+        #expect(room.newLine?.itemID(in: room.state.items) == newest)
+    }
+
     @Test func aStoppedReplyAlertsOnceThenGoesWhenItsDone() async throws {
         let (room, gateway, box) = try await openRoom()
         try await sync(room, gateway, from: 0, events: [], status: status([retry]))

@@ -53,12 +53,14 @@ struct NewLineKeeper {
     }
 
     /// The chat was opened, before or after it came on screen: an older line goes, and Mark as
-    /// Unread's message, if it's still there, takes the line.
-    mutating func opened(at point: ReturnPoint? = nil) {
+    /// Unread's message, if it's still there, takes the line. Opened first (the Mac app not yet
+    /// active, say), the line is placed here, so the opening sees it; coming on screen then places
+    /// the same one.
+    mutating func opened(at point: ReturnPoint? = nil, unread count: Int = 0, since lastViewed: Date? = nil) {
         if let point {
             line = NewLine(place: .at(point))
         } else if !placed {
-            line = nil
+            line = NewLine.unread(count: count, since: lastViewed)
         }
         placed = false
     }

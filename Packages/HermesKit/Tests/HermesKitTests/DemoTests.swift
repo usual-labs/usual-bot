@@ -5,6 +5,35 @@ import Testing
 
 @MainActor
 struct DemoTests {
+    /// Scribe's unread reply answers a message of yours, so it's its own row. What the demo picks by
+    /// place in Scribe's chat (its pins, the quote-reply, the Bot exchanges that fold) stays where it
+    /// was before that reply was made long: on the anonymized chat.
+    @Test func scribesUnreadReplyLeavesItsChatsOtherStatesWhereTheyWere() throws {
+        let model = AppModel.demo()
+        let items = try #require(model.threads["scribe"]).state.items
+        try #require(items.count > 2)
+        if case .assistant(let text) = items[items.count - 1].content {
+            #expect(text == DemoUnread.scribeReply)
+        } else {
+            Issue.record("Scribe's last item isn't its reply")
+        }
+        if case .user(let text) = items[items.count - 2].content {
+            #expect(text == DemoUnread.scribeAsk.first?.text)
+        } else {
+            Issue.record("Scribe's reply doesn't answer a message of yours")
+        }
+        let chat = Array(items.dropLast(2))
+        #expect(BotExchange.all(in: items) == BotExchange.all(in: chat))
+
+        // The pins as picked from the chat alone, where the reply wasn't one of the long ones.
+        let yours = chat.filter { if case .user = $0.content { true } else { false } }
+        let replies = chat.filter { if case .assistant(let text) = $0.content { text.count > 120 } else { false } }
+        try #require(!yours.isEmpty && replies.count > 3)
+        let pinned = [yours[0], replies[replies.count / 3], replies[replies.count * 2 / 3]]
+        #expect(model.drafts[pins: "scribe"].map(\.key) == pinned.compactMap { PinnedMessage($0, author: "")?.key })
+        #expect(chat.contains { if case .user(let text) = $0.content { text.hasPrefix("> Scribe:") } else { false } })
+    }
+
     @Test func demoShowsAgentsARoomAndAnApprovalWithoutAGateway() throws {
         let model = AppModel.demo()
         #expect(model.session == .signedIn(try GatewayAddress(parsing: "https://hermes.example.com")))

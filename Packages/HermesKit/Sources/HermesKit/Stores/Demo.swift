@@ -468,9 +468,13 @@
                 let voiceNote =
                     id == "tutor"
                     ? dated(DemoSending.voiceNoteTurn, from: ago(minutesAgo + 4), to: ago(minutesAgo + 2)) : []
-                let history = before + voiceNote + dated([message], from: ago(minutesAgo), to: ago(minutesAgo))
-                threads[id] = ChatThread.sample(id, state: ThreadState(history: history, running: false))
-                if id == "scribe" { DemoReload.apply(to: threads[id], history: history) }
+                // Scribe's unread reply answers a message of yours, so it draws as its own row, not
+                // folded into the Bot's note before it.
+                let asked = ago(minutesAgo + 1)
+                let ask = id == "scribe" ? dated(DemoUnread.scribeAsk, from: asked, to: asked) : []
+                let reply = dated([message], from: ago(minutesAgo), to: ago(minutesAgo))
+                threads[id] = ChatThread.sample(
+                    id, state: ThreadState(history: before + voiceNote + ask + reply, running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
             // Scribe's model takes three thinking levels, with a saved level it doesn't take:
