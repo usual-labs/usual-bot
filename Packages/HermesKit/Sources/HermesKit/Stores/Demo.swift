@@ -468,11 +468,9 @@
                 let voiceNote =
                     id == "tutor"
                     ? dated(DemoSending.voiceNoteTurn, from: ago(minutesAgo + 4), to: ago(minutesAgo + 2)) : []
-                threads[id] = ChatThread.sample(
-                    id,
-                    state: ThreadState(
-                        history: before + voiceNote + dated([message], from: ago(minutesAgo), to: ago(minutesAgo)),
-                        running: false))
+                let history = before + voiceNote + dated([message], from: ago(minutesAgo), to: ago(minutesAgo))
+                threads[id] = ChatThread.sample(id, state: ThreadState(history: history, running: false))
+                if id == "scribe" { DemoReload.apply(to: threads[id], history: history) }
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
             // Scribe's model takes three thinking levels, with a saved level it doesn't take:

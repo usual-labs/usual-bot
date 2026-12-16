@@ -278,6 +278,7 @@ public final class ChatThread {
             markViewed()
             #if DEBUG
                 comeBackInDemo()
+                reloadInDemo()
             #endif
         }
     }
@@ -1321,6 +1322,28 @@ public final class ChatThread {
             sessionID = nil
             detachedAt = .now
             demoComesBack = true
+        }
+
+        /// The demo: this chat shows a saved copy, not attached, and the gateway's copy a moment
+        /// after it's first on screen, as a chat opened from a notification does (`DemoReload`).
+        @ObservationIgnored var demoReload: (after: Duration, history: [HistoryMessage])?
+
+        func showDemoSavedCopy(_ saved: [HistoryMessage], then history: [HistoryMessage], after: Duration) {
+            state = ThreadState(history: saved, running: false)
+            sessionID = nil
+            demoReload = (after, history)
+        }
+
+        /// The same path the gateway's copy takes: attached, and the transcript loaded again.
+        func reloadInDemo() {
+            guard let reload = demoReload else { return }
+            demoReload = nil
+            Task { [weak self] in
+                try? await Task.sleep(for: reload.after)
+                guard let self else { return }
+                sessionID = "sample"
+                replaceTranscript(with: reload.history)
+            }
         }
 
         func comeBackInDemo() {
