@@ -333,6 +333,14 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Opening a room replaces `ThreadPane`, so every kept chat goes with it. Keeping the pane built
   and hidden under the room kept them, but made switches to and from rooms about 40 ms slower, so
   it was left out.
+- **Open: a chat you come back to can leave room for the last chat's message box.** Seen in the
+  Mac demo on `main` (December 2026): the error equals the difference between the two chats' bars
+  and box, too much room in one direction and rows hidden under the bars in the other. It stays
+  through resizing and scrolling, and clears when the box changes height. Reading the code, a
+  switch can't leave the chat on screen wrong: its room comes from the shared box while the box is
+  its own (`leavesRoomForComposer`). `ComposerRoomTests` builds the real bars and scroll view in a
+  window that isn't on screen, and passes. `ComposerRoomLog` (Debug, `--composer-room-log`) logs
+  each step of a switch, to find what the tests leave out.
 - **Opening a chat is SwiftUI building its rows, not text.** Measured in December 2026 with
   the switch bench, which counts in whole frames (about 17 ms). Opening a chat that isn't kept
   took about 200 ms; Ledger, with three rows, took 183 ms:

@@ -57,6 +57,11 @@
             view.marked = marked
             view.clicked = clicked
             context.coordinator.host?.rootView = root(for: view, context)
+            if ComposerRoomLog.isOn {
+                view.loggedChat = context.environment.chatContact?.id
+                ComposerRoomLog.note(
+                    "scroll view \(view.loggedChat ?? "nil") handed bottom \(ComposerRoomLog.points(insets.bottom))")
+            }
             view.follow(context.environment.conversationSight)
             view.setInsets(top: insets.top, bottom: insets.bottom)
         }

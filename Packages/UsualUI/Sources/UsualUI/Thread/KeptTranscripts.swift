@@ -187,11 +187,21 @@ extension View {
         private var own: CGFloat? { room?.chat == chat ? room?.height : nil }
 
         func body(content: Content) -> some View {
-            content
+            let own = own
+            let _ = ComposerRoomLog.note(
+                "keeper \(chat): room is \(room?.chat ?? "nil")'s, own \(ComposerRoomLog.points(own)), "
+                    + "kept \(ComposerRoomLog.points(kept)), leaves \(ComposerRoomLog.points(own ?? kept))")
+            return
+                content
                 .safeAreaBar(edge: .bottom, spacing: 0) {
                     Color.clear.frame(height: (own ?? kept) + ComposerFloor.clearance)
                 }
-                .onChange(of: own, initial: true) { if let own { kept = own } }
+                .onChange(of: own, initial: true) {
+                    if let own {
+                        ComposerRoomLog.note("keeper \(chat) keeps \(ComposerRoomLog.points(own))")
+                        kept = own
+                    }
+                }
         }
     }
 #endif

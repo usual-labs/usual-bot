@@ -48,6 +48,7 @@
                 if shown { settle() }
                 report(always: shown)
                 pointSoon()
+                logState(shown ? "shown" : "hidden")
             }
         }
         private var sight: ConversationSight?
@@ -148,6 +149,22 @@
             placeKnob()
             scroll(toOffset: offset)
             settle()
+            logState("insets now top \(ComposerRoomLog.points(top)), bottom \(ComposerRoomLog.points(bottom))")
+        }
+
+        /// The chat this scroll view is for, set only while `ComposerRoomLog` is on.
+        var loggedChat: String?
+
+        /// Where the conversation is, for `ComposerRoomLog`: how far the newest message ends above
+        /// the room left for the box. 0 at the end; below 0, the newest rows are under the bars.
+        private func logState(_ what: String) {
+            guard ComposerRoomLog.isOn else { return }
+            let viewport = viewport
+            let gap = viewport.contentHeight - viewport.offset - viewport.height
+            ComposerRoomLog.note(
+                "scroll view \(loggedChat ?? "nil") \(what); shown \(shown), insets bottom "
+                    + "\(ComposerRoomLog.points(insets.bottom)), space under the newest message \(ComposerRoomLog.points(-gap))"
+            )
         }
 
         /// The scroll view was resized. The clip view says only when it moves, not when it's

@@ -185,6 +185,9 @@ struct ThreadPane: View {
             #endif
             .task(id: contact.id) { open() }
             .onChange(of: contact.id, initial: true) {
+                #if os(macOS)
+                    ComposerRoomLog.note("switch to \(contact.id)")
+                #endif
                 recent.value.use(contact.id)
                 sights.show(contact.id, of: recent.value.ids)
             }
@@ -743,13 +746,23 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                         .background { HeaderGlass(ground: Theme.pane).padding(.bottom, -HeaderGlass.fade) }
                 }
                 .overlay(alignment: .bottom) {
-                    bottom().onGeometryChange(for: CGFloat.self, of: \.size.height) { composer.height = $0 }
-                        // The floor spans the pane, not just the box's column.
-                        .frame(maxWidth: .infinity)
-                        .composerFloor()
+                    bottom().onGeometryChange(for: CGFloat.self, of: \.size.height) {
+                        ComposerRoomLog.note(
+                            "box measured \(ComposerRoomLog.points($0)) for \(chat); room was "
+                                + "\(composer.chat ?? "nil")'s at \(ComposerRoomLog.points(composer.height))")
+                        composer.height = $0
+                    }
+                    // The floor spans the pane, not just the box's column.
+                    .frame(maxWidth: .infinity)
+                    .composerFloor()
                 }
                 // The box is the new chat's from the switch on, whether or not its height changed.
-                .onChange(of: chat, initial: true) { composer.chat = chat }
+                .onChange(of: chat, initial: true) {
+                    ComposerRoomLog.note(
+                        "room chat \(composer.chat ?? "nil") -> \(chat), height \(ComposerRoomLog.points(composer.height))"
+                    )
+                    composer.chat = chat
+                }
                 .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
         }
     #endif
