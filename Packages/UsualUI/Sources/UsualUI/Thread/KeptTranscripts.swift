@@ -168,8 +168,9 @@ extension EnvironmentValues {
 struct ComposerMeasure: Equatable {
     let chat: Contact.ID
     let height: CGFloat
-    /// The room above the box is this chat's. Just after a switch, it's still the last chat's for
-    /// one pass (`ShowsOverComposer`), and the height is off by the difference.
+    /// The bars over the box report this chat (`ShowsOverComposer`). Until they do, after a
+    /// switch, the room above the box is still the last chat's, so the height may be wrong. Such
+    /// a measure is dropped; nothing is lost, as the settled one that follows has the full height.
     let settled: Bool
 }
 
@@ -179,9 +180,10 @@ struct ComposerMeasure: Equatable {
 /// can take another chat's height. A switch changes nothing here unless the chat's box has changed
 /// since, and then only that chat's room.
 ///
-/// A value in the pane's state, not an observed object. Read in a kept conversation's body, an
-/// object's height was sometimes read as it was being written, and the conversation kept the old
-/// height (see the known issues).
+/// A value in the pane's state, not an observed object. When kept conversations read the height
+/// from an observed object, a Debug log showed their bodies running inside the write of a new
+/// height and reading the old one. Why nothing ran them again after is a reading, not known (see
+/// the known issues).
 struct ComposerRooms: Equatable {
     /// Every chat measured, kept or not: a few numbers, and a chat that comes back into the kept
     /// ones has its room at once.
