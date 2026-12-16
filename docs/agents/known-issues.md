@@ -329,6 +329,14 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   gateway holds only rows queued at that moment, and a new `prompt.submit` after it releases the
   hold, so the queued messages then run. Not seen; read in `gateway/session_queue_hold.py`.
 
+- **The iPhone sign-in screen's typing hold leans on the focus landing** (`TypingHold` in
+  `ConnectLayout.swift`). A sign-in from Go or the bar's button keeps the short typing layout while
+  the keys go down for it, and after a failure asks for the cursor back in the address. It ends when
+  the keys are up again, when the attempt ends without a problem, at the next sign-in, or 1 s after
+  the cursor was asked for if the keys still aren't up (a browser sheet still closing, a hardware
+  keyboard, the app in the background). Go's `onSubmit` comes after the field let go and the keys
+  started down, so the hold is read from the layout as on screen, which lets go a turn late.
+
 ## Calls
 
 - **Talking over a reply could steer it.** `ChatThread.stop()` is asynchronous and `send` steers a
