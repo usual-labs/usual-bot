@@ -86,6 +86,13 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   `tip` rather than `help`. Unverified: that a wheel scroll with the pointer on the rail still
   scrolls the conversation, and that the rail costs nothing on a scroll's frames. Check both with
   `USUALBOT_SCROLL_BENCH` before building on it.
+- **Not yet seen running: opening at the NEW line** (`seekLine`, December 2026). The line tells
+  the conversation where it is (`NewLineSpot`, by its row, so a kept chat's old line isn't taken
+  for the new one), and the chat lands in whichever of the line's and the viewport's reports comes
+  second. Unverified: that the iPhone's first frame isn't its end, as `defaultScrollAnchor(.bottom)`
+  places it and `position.scrollTo` may land a frame later; that the Mac lands in the same layout,
+  with no frame at the end; and how the move and the earlier messages that come after it read
+  on screen. Rooms aren't kept, so they're always the first case.
 - **The Mac's grouped `Form` builds every row.** 120 switch rows took about 450 ms, against 60 ms in
   a `LazyVStack` inside the section, so the Skills page lays its rows out itself on the Mac.
   iPhone's form is lazy already.

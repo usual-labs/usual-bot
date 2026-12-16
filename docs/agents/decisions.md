@@ -1098,6 +1098,18 @@ read at Hermes `2bd378ed1b`.
   means this device's write didn't land, so it's sent again.
 - **The message it was marked from is per device** (`ReturnPoint`, by text and time, as a reload
   renumbers items and re-dates live ones), kept in the offline cache with the mark.
+- **A chat or room with new messages opens at the first one** (`ConversationScrollState.seekLine`):
+  the NEW line just under the top bar. A Bot's reply is often taller than the screen, and you read
+  it from the top, so opening at the end meant scrolling back up to where it began. When all that's
+  new fits with the end in view, it opens at the end as before: a short reply isn't pushed up over
+  empty space. The NEW line decides it, so it's the same rule for every way in (the list, a
+  notification, ⌥Space, a pop-out window, a kept chat, the iPhone app coming back), and opening
+  with nothing new opens at the end. A jump to a named message wins (search, a link, Mark as
+  Unread's message). The NEW line wins over where you'd left a kept chat, scrolled up or not: you
+  came back to read what's new. With a reply still being written the chat stays at the first new
+  message, even when it fits, until you go to the end; Jump to latest is there meanwhile. Until
+  you scroll, jump or send, a reload or the bars taking their room show the line again instead of
+  the end or the bottom line; something arriving while it's open is followed or counted as before.
 - **Rooms don't offer it:** `hosted_rooms` has no read position and no field to keep one in, and a
   mark only this device sees misses the point (read on the phone, come back on the Mac).
 - **A write needs a `request_id` and the chat's `expected_revision`** (`GET …/mutation-snapshot`)

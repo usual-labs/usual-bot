@@ -362,7 +362,9 @@ answered side question), then the connection note, a paused Bot, running work (t
 tasks, the goal, background commands) and last the notices (a plan limit, what you allowed in this
 chat). The Mac shows them stacked. Opening a fold near the bottom of a chat scrolls it into sight.
 
-A chat opens at its newest message and follows new replies while you’re at the end. Scroll up to
+A chat with messages you haven't read opens at the first of them, with the **NEW** line at the
+top, so a long reply reads from its start. When everything new fits on the screen, or there's
+nothing new, it opens at its newest message. It follows new replies while you’re at the end. Scroll up to
 read older messages without being pulled back down. The round arrow button above the message box
 takes you back to the newest message and follows replies again; it has a dot when something new
 came in while you were away. When a Bot or someone in a room sent messages meanwhile, a blue pill
@@ -561,7 +563,8 @@ sending also puts the keyboard away; tap the message box to write again.
   offer it; a room with unread replies offers **Mark as Read**, which clears its count on this
   device.
 - **The NEW line.** Open a chat or room with replies you haven't read and a blue **NEW** line
-  sits above the first of them, or above the message you marked unread from. It stays put while
+  sits above the first of them, or above the message you marked unread from, and the chat opens
+  there. A reply still being written isn't followed until you go to the end. It stays put while
   you read, and coming back to the window or the app moves it only if more replies came meanwhile.
   Open the chat again with nothing new and it's gone.
 - **Reply to part of a message.** Select some words and choose **Reply**: on the Mac from the

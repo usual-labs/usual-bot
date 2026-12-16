@@ -18,6 +18,9 @@ import SwiftUI
     var jumpShown: Int?
     /// A jump is moving the scroll view now.
     var isShowing = false
+    /// Where the NEW line is drawn, and the row it should be above.
+    let newLine = NewLineSpot()
+    var newLineRow: Int?
     #if os(macOS)
         let link = TranscriptScrollLink()
         var chromeQueued = false

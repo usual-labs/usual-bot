@@ -453,7 +453,7 @@
             // Scribe's and Tutor's chats are long real ones, anonymized.
             let earlier = ["scribe": DemoChats.scribe, "tutor": DemoChats.tutor]
             for (id, text, minutesAgo) in [
-                ("scribe", "Two headline options for the launch post", 95.0),
+                ("scribe", DemoUnread.scribeReply, 95.0),
                 ("ledger", DemoDocuments.ledgerReply, 26.0 * 60),
                 ("tutor", Self.tutorReply, 18.0 * 60),
             ] {
@@ -478,6 +478,9 @@
             // Scribe's model takes three thinking levels, with a saved level it doesn't take:
             // Thinking shows High, the level Hermes sends instead of Extra high. Set here, since
             // its chat is made just above.
+            // Scribe's last reply is unread and taller than an iPhone's screen, so the chat opens at its
+            // top; Atlas's short one fits, so that chat opens at its end.
+            threads["scribe"]?.unreadCount = 1
             threads["scribe"]?.model = ChatModel(name: "x-ai/grok-5", provider: "openrouter", reasoning: .xhigh)
             threads["scribe"]?.modelProviders = Demo.models(now: now)
             // The outbox: Atlas has a message the gateway turned down, with Retry, Edit and Delete,
@@ -1033,7 +1036,7 @@
                 // Forge's answer to the first question came after the talk moved on, so it quotes it.
                 event(
                     "message.member", from: member("forge"),
-                    "The migration ran on staging, so search is ready for Thursday.", minutesAgo: 29,
+                    DemoUnread.roomReply, minutesAgo: 29,
                     extra: answering("demo-question")),
             ]
             let room = RoomThread.sample(
@@ -1041,7 +1044,9 @@
                 settings: RoomSettings(
                     purpose: "Ship the Thursday launch", notes: "Staging first. Pricing stays as it is.",
                     routing: .lead, leadID: "forge"),
-                approvals: [DemoApprovals.roomApproval])
+                approvals: [DemoApprovals.roomApproval],
+                // Forge's last message is unread and taller than an iPhone's screen.
+                unread: 1)
             room.downloaded = DemoRoomFiles.data
             return room
         }

@@ -20,6 +20,13 @@ struct TranscriptView: View, @MainActor Equatable {
     @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
+        let items = thread.state.items
+        // Found once: every row asks whether the line goes above it.
+        let newLine = newLineID
+        let start = window.start(in: items, including: target ?? newLine)
+        let rows = Self.rows(
+            of: items, cardsAt: cardsIndex, from: start, folding: exchanges, showingTools: showsTools)
+        let lineRow = Self.newLineRow(in: rows, items: items, line: newLine)
         // A reloaded transcript numbers its items afresh, so a position kept by item would now
         // point at an older message: start over at the newest one.
         ConversationScroll(
@@ -31,7 +38,8 @@ struct TranscriptView: View, @MainActor Equatable {
                 if jump == nil { returnJump = nil } else { jumped() }
             },
             earlier: { window.showEarlier($0, in: items, including: target) },
-            hasEarlier: { window.start(in: items, including: target) > 0 }
+            hasEarlier: { window.start(in: items, including: target) > 0 },
+            newLine: thread.newLine, newLineRow: lineRow, running: thread.state.isRunning
         ) {
             // Where this chat started over, while its first messages are the ones shown.
             if let earlier = thread.earlierChats.first,
@@ -45,22 +53,15 @@ struct TranscriptView: View, @MainActor Equatable {
             if thread.state.items.isEmpty, !thread.state.isRunning, thread.queue.isEmpty {
                 EmptyChatStart(agentName: agentName) { [thread] in thread.send($0) }
             }
-            let items = thread.state.items
             // A hidden line's date goes to the next line shown.
             let dates = DateLabels.labels(for: showsTools ? items : items.filter { !$0.isToolActivity })
             // One ForEach, so an item or card keeps its view (and what you typed in a card) as the
             // cards move.
-            // Found once: every row asks whether the line goes above it.
-            let newLine = newLineID
-            let start = window.start(in: items, including: target ?? newLine)
-            ForEach(
-                Self.rows(of: items, cardsAt: cardsIndex, from: start, folding: exchanges, showingTools: showsTools),
-                id: \.id
-            ) { row in
+            ForEach(rows, id: \.id) { row in
                 Group {
                     switch row {
-                    case .item(let index, _): self.row(at: index, in: items, dates: dates, newLine: newLine)
-                    case .exchange(let exchange, _): self.row(exchange, in: items, dates: dates, newLine: newLine)
+                    case .item(let index, _): self.row(at: index, in: items, dates: dates, newLine: lineRow)
+                    case .exchange(let exchange, _): self.row(exchange, in: items, dates: dates, newLine: lineRow)
                     case .live: live
                     case .cards: cards
                     }
@@ -138,6 +139,13 @@ struct TranscriptView: View, @MainActor Equatable {
         }
     }
 
+    /// The row the NEW line goes above: the first one drawn at or after the line's item. A row
+    /// Simple view hides doesn't take it; the next one shown does.
+    nonisolated static func newLineRow(in rows: [Row], items: [TranscriptItem], line: Int?) -> Int? {
+        guard let line, let index = items.firstIndex(where: { $0.id == line }) else { return nil }
+        return rows.first { ($0.items?.upperBound ?? 0) > index }?.id
+    }
+
     /// The items from `start` in order with the cards at `split`, each of `exchanges` as one row.
     /// What's live follows the newest message, so it sits above cards nothing has followed yet. The
     /// cards show wherever they sit, after the whole of an exchange they came in. Without
@@ -168,7 +176,7 @@ struct TranscriptView: View, @MainActor Equatable {
         _ exchange: BotExchange, in items: [TranscriptItem], dates: [Int: String], newLine: Int?
     ) -> some View {
         let first = items[exchange.items.lowerBound]
-        if let newLine, items[exchange.items].contains(where: { $0.id == newLine }) { NewMessagesLine() }
+        if first.id == newLine { NewMessagesLine(row: first.id) }
         if let date = dates[first.id] { DateLabel(text: date) }
         let running = runsForABot && exchange.items.upperBound == items.count
         BotExchangeLine(
@@ -186,7 +194,7 @@ struct TranscriptView: View, @MainActor Equatable {
         at index: Int, in items: [TranscriptItem], dates: [Int: String], newLine: Int?
     ) -> some View {
         let item = items[index]
-        if item.id == newLine { NewMessagesLine() }
+        if item.id == newLine { NewMessagesLine(row: item.id) }
         if let date = dates[item.id] { DateLabel(text: date) }
         let isLast = index + 1 == items.count
         if let failure = thread.state.failure, failure.noticeID == item.id {

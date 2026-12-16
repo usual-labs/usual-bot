@@ -559,7 +559,8 @@ public final class RoomThread {
         /// Tests and previews: a room already showing `events`.
         static func sample(
             _ summary: RoomSummary, events: [JSONValue], retries: [String: String?] = [:],
-            settings: RoomSettings? = nil, maxContinues: Int? = nil, approvals: [JSONValue] = []
+            settings: RoomSettings? = nil, maxContinues: Int? = nil, approvals: [JSONValue] = [],
+            unread: Int = 0
         ) -> RoomThread {
             let room = RoomThread(summary: summary, channel: { nil })
             room.approvals = approvals.compactMap(RoomApproval.init)
@@ -573,6 +574,7 @@ public final class RoomThread {
             room.retryMembers = retries.compactMapValues { $0 }
             room.phase = .ready
             room.isSample = true
+            room.unreadCount = unread
             room.methods = RoomThread.sampleMethods
             return room
         }

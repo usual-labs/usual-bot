@@ -1,7 +1,9 @@
+import HermesKit
 import SwiftUI
 
 /// Open at the newest message, then follow it until the reader scrolls away; a button then offers
-/// the way back. A `jump` from search shows its message instead, highlighted for a moment.
+/// the way back. With a NEW line, open at the first new message, unless all that's new fits with
+/// the end. A `jump` from search shows its message instead, highlighted for a moment.
 struct ConversationScroll<Content: View>: View {
     var reload = 0
     var arrival: [Int] = []
@@ -16,6 +18,13 @@ struct ConversationScroll<Content: View>: View {
     var earlier: (Int) -> Bool = { _ in false }
     /// Whether there are earlier messages to add, asked before the work of adding them starts.
     var hasEarlier: () -> Bool = { false }
+    /// The NEW line: placed as the chat comes on screen with replies unread, it's where the chat
+    /// opens. Mark as Unread's goes with a `jump` instead.
+    var newLine: NewLine? = nil
+    /// The row the NEW line is drawn above (`NewMessagesLine`).
+    var newLineRow: Int? = nil
+    /// A reply is being written.
+    var running = false
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -73,6 +82,7 @@ struct ConversationScroll<Content: View>: View {
                 .zoomedFrame(maxWidth: Theme.columnWidth)
                 .padding(.horizontal, ThreadPane.contentMargin)
                 .frame(maxWidth: .infinity)
+                .environment(\.newLineSpot, tracker.newLine)
                 #if os(iOS)
                     .environment(reveal)
                     .modifier(RevealShift(reveal: reveal))
@@ -187,10 +197,30 @@ struct ConversationScroll<Content: View>: View {
         scrollView
             .onChange(of: reload) {
                 settledReload = reload
-                apply { $0.reload(reload) }
+                apply {
+                    $0.lineTop = lineTop(above: newLineRow)
+                    return $0.reload(reload)
+                }
                 if let pending = tracker.pendingJump { show(pending, reach) }
             }
-            .onAppear { settledReload = reload }
+            .onAppear {
+                settledReload = reload
+                tracker.newLine.moved = { [tracker] in
+                    apply {
+                        $0.lineTop = lineTop(above: tracker.newLineRow)
+                        return $0.lineMoved()
+                    }
+                }
+            }
+            .onChange(of: newLineRow, initial: true) { tracker.newLineRow = newLineRow }
+            // A jump outranks it: search, a link, or Mark as Unread's message.
+            .onChange(of: newLine, initial: true) { _, line in
+                guard let line, !line.isReturnPoint, jump == nil else { return }
+                apply {
+                    $0.lineTop = lineTop(above: newLineRow)
+                    return $0.seekLine(running: running)
+                }
+            }
             .onDisappear {
                 tracker.earlierSoon?.cancel()
                 #if os(macOS)
@@ -266,7 +296,10 @@ struct ConversationScroll<Content: View>: View {
 
     /// The scroll view moved or changed size.
     private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
-        apply { $0.update(viewport) }
+        apply {
+            $0.lineTop = lineTop(above: tracker.newLineRow)
+            return $0.update(viewport)
+        }
         if scroll.nearsTop { addEarlier() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
         guard !tracker.isShowing else { return }
@@ -276,6 +309,16 @@ struct ConversationScroll<Content: View>: View {
             tracker.jumpShown = nil
             if !scroll.isScrollingByHand { show(shown, reach, again: false) }
         }
+    }
+
+    /// The NEW line's top from the content's top, while it's drawn above `row`.
+    private func lineTop(above row: Int?) -> CGFloat? {
+        guard let top = tracker.newLine.top(above: row) else { return nil }
+        #if os(macOS)
+            return tracker.link.contentY(top)
+        #else
+            return top
+        #endif
     }
 
     /// Changes the scroll state, redraws only when what's drawn changed, and makes the correction

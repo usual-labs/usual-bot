@@ -13,6 +13,12 @@ public struct NewLine: Equatable, Sendable {
 
     let place: Place
 
+    /// Mark as Unread's message, which opening the chat jumps back to (`ChatThread.opened`). The
+    /// other lines are where a chat opens at its first new message.
+    public var isReturnPoint: Bool {
+        if case .at = place { true } else { false }
+    }
+
     /// The unread replies of a chat or room becoming visible; `nil` with none.
     static func unread(count: Int, since lastViewed: Date?) -> NewLine? {
         count > 0 ? NewLine(place: .since(lastViewed, count: count)) : nil
