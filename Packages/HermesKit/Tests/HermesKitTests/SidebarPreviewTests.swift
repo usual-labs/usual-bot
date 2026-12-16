@@ -67,6 +67,27 @@ struct SidebarPreviewTests {
         #expect(model.sidebarContacts.first?.preview == "pr looks good")
     }
 
+    /// The roster's preview of a chat whose newest row is a background command's notice.
+    private let processPreview = "[IMPORTANT: Background process proc_1 completed normally (exit code 0).\nCommand: ..."
+
+    @Test func simpleShowsTheNewestMessageOverABackgroundCommandsNotice() {
+        let model = model(history: [message("assistant", "Backups verified.", minutesAfterRoster: -2)])
+        model.contacts[0].preview = Contact.plainPreview(processPreview)
+        #expect(model.contacts[0].preview == "Background command finished")
+
+        model.isAdvancedView = true
+        #expect(model.sidebarContacts.first?.preview == "Background command finished")
+        model.isAdvancedView = false
+        let row = model.sidebarContacts.first
+        #expect(row?.preview == "Backups verified.")
+        // The row keeps its time, so it doesn't move in the list.
+        #expect(row?.lastActive == rosterTime)
+        // Helpers finishing, the same.
+        model.contacts[0].preview = Contact.plainPreview("[ASYNC DELEGATION COMPLETE — t1]\nA background subagent")
+        #expect(GatewayTurn.isWorkPreview(model.contacts[0].preview ?? ""))
+        #expect(model.sidebarContacts.first?.preview == "Backups verified.")
+    }
+
     @Test func withoutTheChatAMessageSentWhileItWorkedSaysSo() {
         #expect(Contact.plainPreview(steerPreview) == GatewayTurn.steerPreview)
     }
