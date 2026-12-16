@@ -197,11 +197,14 @@ final class RowAnchor: Sendable {
             let wanted = top - pin.margin
             // From the rows' own layout, not the scroll view's, which may not have heard of it yet.
             guard wanted + height <= $0.bottom + 0.5 else {
+                NewLineLog.say("pin: row \(pin.row) can't stay at the top, the rows end too soon")
                 $0.pin = nil
                 $0.lost = true
                 return .lost
             }
-            return abs(wanted - sight) > 1 ? .move(wanted) : nil
+            guard abs(wanted - sight) > 1 else { return nil }
+            NewLineLog.say("pin: row \(pin.row) back to the top, moved \(wanted - sight) pt")
+            return .move(wanted)
         }
     }
 

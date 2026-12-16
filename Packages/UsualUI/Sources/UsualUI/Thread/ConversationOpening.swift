@@ -54,6 +54,8 @@ struct ConversationOpening {
     /// iPhone: the scroll view was asked to put the row at the top by its ID, and the move hasn't
     /// had its time yet (`byIDLands`).
     private(set) var byID = false
+    /// Temporary: `--log-new-line` (Debug).
+    var log = NewLineLog()
     /// iPhone: counts the moves by ID asked for, so a move's time is its own.
     private(set) var byIDAsks = 0
 
@@ -142,10 +144,13 @@ extension ConversationScrollState {
     ) -> CGFloat?? {
         // A layout left too little below the row pinned to keep it at the top: the end.
         if anchor.takeLost() {
+            opening.log.lost()
             opening.keeps(false)
             return .some(placeOpening(followsEnd: true))
         }
         if let landing = anchor.takeLanding(), opening.landed(in: landing.load) {
+            let typed = spot(.load)?.typed ?? false
+            opening.log.landed(landing.load, row: landing.row, shown: shown, typed: typed)
             // Its row held at the top in that layout, or the end, as any load.
             guard let row = landing.row, shown else {
                 opening.keeps(false)
@@ -156,12 +161,19 @@ extension ConversationScrollState {
             _ = placeOpening(followsEnd: false)
             return .some(nil)
         }
-        guard shown, let moment = opening.take(), let found = spot(moment) else { return nil }
+        guard shown, let moment = opening.take() else { return nil }
+        guard let found = spot(moment) else {
+            opening.log.left(moment)
+            return nil
+        }
         opening.found(at: moment, awaiting: awaiting)
+        opening.log.found(moment, awaiting: awaiting)
         let top = found.row.flatMap(anchor.top(of:)).map { max((($0 - margin) * scale).rounded(.up) / scale, 0) }
         let move = open(at: top)
         if !followsEnd, let row = found.row { anchor.pin(row, margin: margin) }
         opening.keeps(!followsEnd)
+        let follows = followsEnd
+        opening.log.placed(moment, row: found.row, measured: top != nil, followsEnd: follows)
         return .some(move)
     }
 
@@ -178,10 +190,19 @@ extension ConversationScrollState {
     ) -> (move: CGFloat??, row: Int?) {
         // Asking for the move decided where the chat is. A report from before it lands still
         // shows the end: it moves nothing, and doesn't make the chat follow the end.
-        if opening.byID { return (.some(nil), nil) }
-        guard let moment = opening.take(), let found = spot(moment) else { return (nil, nil) }
+        if opening.byID {
+            let seen = viewport
+            opening.log.reportedByID(seen)
+            return (.some(nil), nil)
+        }
+        guard let moment = opening.take() else { return (nil, nil) }
+        guard let found = spot(moment) else {
+            opening.log.left(moment)
+            return (nil, nil)
+        }
         opening.found(at: moment, awaiting: awaiting)
-        return byID(found)
+        opening.log.found(moment, awaiting: awaiting)
+        return byID(found, at: moment)
     }
 
     /// iPhone: the transcript was loaded again; for the opening's own load, the same as a report.
@@ -189,11 +210,18 @@ extension ConversationScrollState {
         _ load: Int, spot: (ConversationOpening.Moment) -> ConversationOpening.Spot?
     ) -> (move: CGFloat??, row: Int?) {
         guard opening.takeLoad(load) else { return (nil, nil) }
-        return byID(spot(.load) ?? .init(row: nil))
+        return byID(spot(.load) ?? .init(row: nil), at: .load)
     }
 
-    private mutating func byID(_ spot: ConversationOpening.Spot) -> (move: CGFloat??, row: Int?) {
-        guard let row = spot.row else { return (.some(placeOpening(followsEnd: true)), nil) }
+    private mutating func byID(
+        _ spot: ConversationOpening.Spot, at moment: ConversationOpening.Moment
+    ) -> (move: CGFloat??, row: Int?) {
+        guard let row = spot.row else {
+            let seen = viewport
+            opening.log.atEnd(moment, typed: spot.typed, viewport: seen)
+            return (.some(placeOpening(followsEnd: true)), nil)
+        }
+        opening.log.asked(moment, row: row)
         opening.movesByID(true)
         _ = placeOpening(followsEnd: false)
         return (.some(nil), row)
@@ -204,7 +232,12 @@ extension ConversationScrollState {
     mutating func settledByID(_ ask: Int) -> CGFloat? {
         guard opening.byID, ask == opening.byIDAsks else { return nil }
         opening.movesByID(false)
-        guard let viewport, viewport.offset >= viewport.end - 1 else { return nil }
+        let seen = viewport
+        guard let viewport, viewport.offset >= viewport.end - 1 else {
+            opening.log.settledByID(followsEnd: false, viewport: seen)
+            return nil
+        }
+        opening.log.settledByID(followsEnd: true, viewport: seen)
         return placeOpening(followsEnd: true)
     }
 
