@@ -41,12 +41,15 @@ public struct NewLine: Equatable, Sendable {
 /// The NEW line of one chat or room. It's placed as the chat comes on screen with replies unread,
 /// or as it's opened, whichever is first, and stays while you're in it: a Mac window coming back
 /// to the front comes on screen again, but only replies that arrived meanwhile move the line.
-/// Opening the chat again with none clears it. Showing a kept Mac chat again doesn't, nor opening
-/// it in a window of its own (`again`): the line going would move what you'd left on screen.
+/// Opening the chat again with none clears it, as iPhone does coming back to it from a page
+/// pushed over it. Showing a kept Mac chat again doesn't, nor opening it in a window of its own
+/// (`again`): the line going would move what you'd left on screen.
 struct NewLineKeeper {
     private(set) var line: NewLine?
     /// Placed since the chat last came on screen.
     private var placed = false
+    /// Opened since it last came on screen.
+    private var isOpen = false
 
     mutating func cameOnScreen(unread count: Int, since lastViewed: Date?) {
         guard let unread = NewLine.unread(count: count, since: lastViewed) else { return }
@@ -54,7 +57,10 @@ struct NewLineKeeper {
         placed = true
     }
 
-    mutating func wentOffScreen() { placed = false }
+    mutating func wentOffScreen() {
+        placed = false
+        isOpen = false
+    }
 
     /// Where opening the chat now goes: the line placed since it came on screen, else its unread
     /// replies. The same before and after the chat comes on screen, which marks them read.
@@ -70,14 +76,16 @@ struct NewLineKeeper {
     mutating func opened(
         at point: ReturnPoint? = nil, unread count: Int, since lastViewed: Date?, again: Bool = false
     ) {
+        defer { isOpen = true }
         if let point {
             line = NewLine(place: .at(point))
             placed = true
             return
         }
-        guard !placed else { return }
+        guard !placed || isOpen else { return }
         let unread = NewLine.unread(count: count, since: lastViewed)
-        if unread != nil || !again { line = unread }
+        guard unread != nil || !again else { return }
+        line = unread
         placed = unread != nil
     }
 }

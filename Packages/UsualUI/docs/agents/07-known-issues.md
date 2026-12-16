@@ -88,10 +88,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   `USUALBOT_SCROLL_BENCH` before building on it.
 - **Not yet seen running: opening at the NEW line** (`ConversationOpening`, December 2026).
   Unverified: that the Mac lays out the opening's load with the row to hold in the same update
-  (`RowAnchor.Hold`), and that a load with nothing new to lay out still makes its landing
-  (`RowAnchor.onLanding`); that iOS's `scrollTo(id:anchor: .top)` made at the first report shows
-  no frame of the end before the row; and that VoiceOver's or a hardware keyboard's scrolling on
-  iPhone counts as a touch: only the Mac's is caught (`TranscriptScrollView.movedByOthers`).
+  (`RowAnchor.Hold`); that the pinned row (`RowAnchor.pin`) brings the scroll view back before a
+  frame is drawn elsewhere; that iOS's `scrollTo(id:anchor: .top)` lands within
+  `ConversationOpening.byIDLands`; and VoiceOver's or a hardware keyboard's scrolling on iPhone,
+  which isn't caught as a touch: only the Mac's is (`TranscriptScrollView.movedByOthers`).
 - **The Mac's grouped `Form` builds every row.** 120 switch rows took about 450 ms, against 60 ms in
   a `LazyVStack` inside the section, so the Skills page lays its rows out itself on the Mac.
   iPhone's form is lazy already.

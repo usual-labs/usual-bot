@@ -2,30 +2,6 @@
     import AppKit
     import SwiftUI
 
-    /// How a conversation reaches its scroll view, as `ScrollPosition` and `ScrollViewProxy`
-    /// reach SwiftUI's.
-    @MainActor final class TranscriptScrollLink {
-        weak var view: TranscriptScrollView?
-        /// Where the conversation's rows are, for its stack to leave them there.
-        nonisolated let anchor = RowAnchor()
-
-        /// The space the rows take up changed, in the scroll view's content.
-        func used(_ space: CGRect) { view?.used(space) }
-
-        /// `false` for a chat kept out of sight.
-        var isShown: Bool { view?.shown ?? false }
-
-        /// Moves to an offset from the content's top.
-        func scroll(to offset: CGFloat) { view?.scroll(toOffset: offset) }
-
-        /// Brings a message to the middle. `false` while it isn't laid out (`JumpMarker`).
-        func show(item: Int) -> Bool { view?.show(item: item) ?? false }
-
-        /// The main thread is about to be busy for longer than a display refresh, building
-        /// messages. A wheel's steady turn goes on meanwhile (`TranscriptWheel.carryOn`).
-        func carryOn() { view?.carryOn() }
-    }
-
     final class TranscriptScrollView: NSScrollView {
         var changed: (ConversationViewport) -> Void = { _ in }
         var scrollingByHand: (Bool) -> Void = { _ in }
@@ -72,7 +48,7 @@
         private let document = TranscriptDocument()
         private let knob = TranscriptKnob()
         private var hosted: NSView?
-        private var insets = (top: CGFloat(0), bottom: CGFloat(0))
+        private(set) var insets = (top: CGFloat(0), bottom: CGFloat(0))
         private var reported: ConversationViewport?
         private var isLive = false
         /// Moves of the conversation's own under way, which aren't `movedByOthers`, and where it was.
@@ -199,18 +175,13 @@
         }
 
         /// The rows take up this part of the hosting view.
-        fileprivate func used(_ space: CGRect) {
+        func used(_ space: CGRect) {
             // The stack made room above by moving every row down: the conversation follows.
             let down = anchor?.takeShift() ?? 0
             guard space.minY != contentTop || down != 0 else { return }
             contentTop = space.minY
             settle()
-            if down != 0 {
-                own {
-                    contentView.scroll(to: NSPoint(x: 0, y: onPixels(contentView.bounds.minY + down)))
-                    reflectScrolledClipView(contentView)
-                }
-            }
+            if down != 0 { own { scrollClip(to: onPixels(contentView.bounds.minY + down)) } }
         }
 
         /// The document is as wide as the scroll view and covers the part of the hosting view
@@ -235,9 +206,12 @@
                 // and its scrolling thread stands still until the main thread has answered.
                 document.preparedContentRect = frame
             }
+            // The opening's row stays where it was put (`RowAnchor.pin`).
+            let pinned = anchor?.pinned(sight: contentView.bounds.minY + insets.top, height: viewport.height)
+            if case .move(let sight) = pinned { own { scrollClip(to: onPixels(sight - insets.top)) } }
             anchor?.see(contentView.bounds.minY + insets.top, height: viewport.height)
             inSight.shown = contentView.bounds
-            report()
+            report(always: pinned == .lost)
             // The content can move under a pointer that's still, as when a reply comes in.
             if !isLive, pointerInside { pointSoon() }
         }
@@ -271,7 +245,7 @@
             return (length * scale).rounded(rule) / scale
         }
 
-        fileprivate func scroll(toOffset offset: CGFloat) {
+        func scroll(toOffset offset: CGFloat) {
             let before = contentView.bounds.minY
             place(offset)
             wheel.moved(by: contentView.bounds.minY - before)
@@ -286,11 +260,13 @@
             let from = contentView.bounds.minY
             // Before the move: AppKit asks what's in sight as the scroll view moves.
             if let glide { trails.append(Trail(distance: from - y, ends: glide.end, key: key)) }
-            own {
-                contentView.scroll(to: NSPoint(x: 0, y: y))
-                reflectScrolledClipView(contentView)
-            }
+            own { scrollClip(to: y) }
             if let glide { show(from: from, glide, key: key) }
+        }
+
+        private func scrollClip(to y: CGFloat) {
+            contentView.scroll(to: NSPoint(x: 0, y: y))
+            reflectScrolledClipView(contentView)
         }
 
         /// Takes back the showing of moves that haven't begun to show. Whoever asks puts the
@@ -334,7 +310,7 @@
         /// `false` for a chat kept out of sight.
         var isShown: Bool { shown }
 
-        fileprivate func carryOn() { wheel.carryOn() }
+        func carryOn() { wheel.carryOn() }
 
         /// Draws the move just made a part at each display refresh, from where the conversation
         /// was. The window server shows each part at its refresh, however late in one the main
@@ -360,7 +336,7 @@
             layer.add(move, forKey: key)
         }
 
-        fileprivate func show(item: Int) -> Bool {
+        func show(item: Int) -> Bool {
             guard let marker, marker.item == item, marker.window != nil else { return false }
             let viewport = viewport
             let frame = marker.convert(marker.bounds, to: document)

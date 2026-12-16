@@ -52,7 +52,7 @@ struct ConversationScrollState {
     private var arrivalLoad: Int?
     /// Your messages as last counted, to tell one you sent from a reload.
     private var lastSent: MessageCount?
-    /// Your messages waiting to send, as last counted.
+    /// Your messages kept to send later, as last counted.
     private var lastHeld: Int?
     /// The content's height when earlier messages were added above it, until they're measured.
     private var heightBeforeAbove: CGFloat?
@@ -245,7 +245,9 @@ struct ConversationScrollState {
     /// the main thread, which a mouse's wheel is scrolled from, so the rest wait for the scroll
     /// to pause.
     var nearsTop: Bool {
-        guard let viewport, let above, heightBeforeAbove == nil, movingAbove == nil, !isTouching else { return false }
+        // Not while a move by ID lands (`ConversationOpening.byID`): what came above would move it.
+        guard let viewport, let above, heightBeforeAbove == nil, movingAbove == nil, !isTouching, !opening.byID
+        else { return false }
         return above < viewport.height * (isScrollingByHand ? min(reach, 1) : reach)
     }
 
@@ -404,7 +406,8 @@ struct ConversationScrollState {
     }
 
     /// You sent a message the chat keeps to send later, as it isn't connected yet (its outbox):
-    /// shown as one sent is. One going leaves it, which isn't yours to see.
+    /// shown as one sent is. `count` counts those you sent, so what the outbox took back from
+    /// before the app quit isn't one.
     mutating func held(_ count: Int) -> CGFloat? {
         defer { lastHeld = count }
         guard let lastHeld, count > lastHeld else { return nil }

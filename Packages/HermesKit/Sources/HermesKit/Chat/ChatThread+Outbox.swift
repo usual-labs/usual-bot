@@ -78,6 +78,7 @@ extension ChatThread {
             return true
         }
         queue.append(QueuedMessage(id: UUID().uuidString, text: text, outbox: .waiting))
+        heldByYou += 1
         // Something new from you: what Stop held back goes again, before it.
         outboxPaused = false
         flushOutbox()

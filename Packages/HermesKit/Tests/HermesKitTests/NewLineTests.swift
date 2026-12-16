@@ -72,6 +72,21 @@ struct NewLineTests {
         #expect(thread.newLine == nil)
     }
 
+    /// iPhone: back from a page pushed over the chat, still on screen, the chat is opened again
+    /// with nothing new, and the line goes, as before. A window of its own (`again`) keeps it.
+    @Test func openingAgainWhileOnScreenClearsTheLine() {
+        let thread = ChatThread.sample("atlas", state: history)
+        thread.lastViewed = Date(timeIntervalSince1970: 1_000)
+        thread.unreadCount = 2
+        thread.isVisible = true
+        _ = thread.opened()
+        _ = thread.opened(again: true)
+        #expect(thread.newLine?.itemID(in: thread.state.items) == 2)
+        #expect(thread.openingLine?.itemID(in: thread.state.items) == 2)
+        _ = thread.opened()
+        #expect(thread.newLine == nil)
+    }
+
     @Test func openingAChatWithNoLineDoesNotRedrawIt() {
         let thread = ChatThread.sample("atlas", state: history)
         thread.isVisible = true

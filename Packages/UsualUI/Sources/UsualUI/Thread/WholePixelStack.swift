@@ -102,8 +102,12 @@ final class RowAnchor: Sendable {
         var isMeasured = false
         /// Where the conversation has moved to since (`see`).
         var seen: CGFloat?
-        /// Where an opening is moving the conversation to, its row held (`hold(_:margin:)`).
-        var openedAt: CGFloat?
+        /// Where the rows end, padding included.
+        var bottom: CGFloat = 0
+        /// The opening's row, kept `margin` below the top of what's in sight (`pin`).
+        var pin: (row: Int, margin: CGFloat)?
+        /// The pin couldn't be kept, until the conversation takes it (`takeLost`).
+        var lost = false
         /// The last load an opening's row was held in (`Hold`), and what its layout did, until
         /// the conversation takes it.
         var heldLoad: Int?
@@ -126,9 +130,9 @@ final class RowAnchor: Sendable {
     /// What the first layout of a `Hold`'s load did.
     struct Landing: Equatable, Sendable {
         var load: Int
-        /// The row is there. `false` when it isn't among the rows, or the rows end too soon below
-        /// it for it to be at the top.
-        var placed: Bool
+        /// The row, there. `nil` when it isn't among the rows, or the rows end too soon below it
+        /// for it to be at the top.
+        var row: Int?
     }
 
     /// The scroll view says where the top of what's in sight is, in the stack's space. The row
@@ -149,22 +153,55 @@ final class RowAnchor: Sendable {
 
     private static func look(at sight: CGFloat, in placed: inout Placed) {
         guard placed.sight != sight else { return }
-        defer { placed.openedAt = nil }
         placed.sight = sight
-        // The opening's own move keeps the row it held.
-        if let opened = placed.openedAt, abs(opened - sight) <= 1 { return }
-        placed.held = nil
+        // The opening's row stays the one held.
+        if placed.pin == nil { placed.held = nil }
     }
 
-    /// An opening put `row` `margin` below the top of what's in sight, and moves there: that row
-    /// is the one held, not the one above it at the top, so nothing above it moves it.
-    func hold(_ row: Int, margin: CGFloat) {
+    /// An opening put `row` `margin` below the top of what's in sight. It stays there until you
+    /// move the conversation (`unpin`): it's the row held, so rows above it growing don't move it,
+    /// and the scroll view follows it when a layout did (`pinned`).
+    func pin(_ row: Int, margin: CGFloat) {
         placed.withLock {
             guard let top = $0.tops[row] else { return }
             $0.held = (row, top)
-            $0.openedAt = top - margin
+            $0.pin = (row, margin)
             // A move seen before this one is over.
             $0.seen = nil
+        }
+    }
+
+    func unpin() { placed.withLock { $0.pin = nil } }
+
+    /// The pin was lost since this was last asked.
+    func takeLost() -> Bool {
+        placed.withLock {
+            defer { $0.lost = false }
+            return $0.lost
+        }
+    }
+
+    /// What the scroll view does for the pinned row, with the top of what's in sight at `sight`
+    /// and `height` of it.
+    enum Pinned: Equatable {
+        /// Moves the top of what's in sight there.
+        case move(CGFloat)
+        /// Can't keep it: the rows end too soon below it. The pin is gone.
+        case lost
+    }
+
+    /// `nil` with no pin, or with the row where it was put.
+    func pinned(sight: CGFloat, height: CGFloat) -> Pinned? {
+        placed.withLock {
+            guard let pin = $0.pin, let top = $0.tops[pin.row] else { return nil }
+            let wanted = top - pin.margin
+            // From the rows' own layout, not the scroll view's, which may not have heard of it yet.
+            guard wanted + height <= $0.bottom + 0.5 else {
+                $0.pin = nil
+                $0.lost = true
+                return .lost
+            }
+            return abs(wanted - sight) > 1 ? .move(wanted) : nil
         }
     }
 
@@ -199,12 +236,15 @@ final class RowAnchor: Sendable {
             let resolved = Self.resolve(rows, offsets, height: height, padding: padding, hold: hold, in: placed)
             if let hold, let landed = resolved.landed {
                 placed.heldLoad = hold.load
-                placed.landing = Landing(load: hold.load, placed: landed)
+                placed.landing = Landing(load: hold.load, row: landed ? hold.row : nil)
+                // The conversation pins the row again, or sends the load to the end.
+                placed.pin = nil
             }
             placed.held = resolved.held
             placed.shift += resolved.down
             placed.first = resolved.top
             placed.padding = padding
+            placed.bottom = resolved.top + height + padding
             placed.tops = [:]
             for (index, row) in rows.enumerated() {
                 guard let row, index == 0 || rows[index - 1] != row else { continue }

@@ -41,11 +41,23 @@ struct OpenAtNewLineTests {
         awaiting: Int? = nil, spot: ConversationOpening.Spot? = .init(row: 10)
     ) -> CGFloat? {
         let move = state.update(viewport)
-        return state.openingReport(shown: shown, anchor: anchor, scale: 2, awaiting: awaiting, spot: { _ in spot })
-            ?? move
+        let opened =
+            state.openingReport(
+                shown: shown, anchor: anchor, scale: 2, margin: 24, awaiting: awaiting, spot: { _ in spot }) ?? move
+        state.unpinUnlessKept(anchor)
+        return opened
     }
 
     private let twenty = Array(1...20)
+
+    /// The NEW label clears the header's fade, or the bars pinned under the header when they
+    /// reach past it.
+    @Test func theRoomAboveTheRowClearsWhatCoversTheTop() {
+        #expect(ConversationOpening.margin(fadeEnd: 76, barsEnd: 52) == 24)
+        #expect(ConversationOpening.margin(fadeEnd: 76, barsEnd: 98) == 0)
+        #expect(ConversationOpening.margin(fadeEnd: 76, barsEnd: 66) == 10)
+        #expect(ConversationOpening.margin(fadeEnd: nil, barsEnd: 52) == 24)
+    }
 
     @Test func theFirstReportOpensWithTheRowClearOfTheHeadersFade() {
         place(twenty)
@@ -71,9 +83,51 @@ struct OpenAtNewLineTests {
         let top = place(twenty, taller: (8, 50))
         #expect(top + 2_750 == first + 2_700)
         // Scrolled away by hand, the row at the top is held again, as always.
+        _ = state.scrollingByHand(true)
+        state.unpinUnlessKept(anchor)
         _ = viewport(1_000, rows: 20)
         let after = place(twenty, taller: (8, 80))
         #expect(after == top)
+    }
+
+    /// A layout after the load can still change what's above the row, and the scroll view can be
+    /// moved by what it hears in between (round 6: the line went off screen, the log said held).
+    /// The row stays pinned, and the scroll view goes back to it, until you move the chat.
+    @Test func thePinnedRowStaysUntilYouMoveTheChat() {
+        place(twenty)
+        var state = ConversationScrollState()
+        _ = report(&state, viewport(5_332, rows: 20), awaiting: 1)
+        _ = viewport(2_692, rows: 20)
+        #expect(state.reload(1) == nil)
+        let top = place(twenty, taller: (8, 180), hold: .init(load: 1, row: 10, margin: 24))
+        let landed = ConversationViewport(contentHeight: 6_212, height: 700, offset: 2_872)
+        #expect(report(&state, landed) == nil)
+        #expect(state.opening.keepsRow)
+        // The message above grows again, in a layout of its own: the row stays.
+        #expect(place(twenty, taller: (8, 594)) == top - 414)
+        // Moved away by the scroll view itself: it's sent back.
+        let row = contentTop + 2_716
+        #expect(anchor.pinned(sight: row - 500, height: 700) == .move(row - 24))
+        #expect(anchor.pinned(sight: row - 24, height: 700) == nil)
+        _ = viewport(1_000, rows: 20)
+        #expect(place(twenty, taller: (8, 594)) == top - 414)
+        // Scrolled by hand: no longer.
+        _ = state.scrollingByHand(true)
+        state.unpinUnlessKept(anchor)
+        #expect(anchor.pinned(sight: row - 500, height: 700) == nil)
+    }
+
+    /// The rows end too soon below the pinned row for it to be at the top: the end, following it.
+    @Test func aPinThatCantBeKeptGoesToTheEnd() {
+        place(twenty)
+        var state = ConversationScrollState()
+        #expect(report(&state, viewport(5_332, rows: 20)) == 2_692)
+        _ = viewport(2_692, rows: 20)
+        place(Array(1...11))
+        #expect(anchor.pinned(sight: contentTop + 2_692, height: 700) == .lost)
+        #expect(report(&state, viewport(2_400, rows: 11)) == 2_632)
+        #expect(state.followsEnd)
+        #expect(!state.opening.keepsRow)
     }
 
     @Test func aRowAtOrPastTheEndOpensAtTheEndAndFollowsIt() {
@@ -223,24 +277,53 @@ struct OpenAtNewLineTests {
     }
 
     /// iPhone: the scroll view is asked to put the row at the top by its ID, at the first report
-    /// and at the opening's own load; its next report says whether that's the end.
+    /// and at the opening's own load. Asking decides: a report from before the move lands, still
+    /// at the end, moves nothing and doesn't make the chat follow the end (round 6: the line
+    /// showed for 0.19 s, then the end).
     @Test func iPhoneScrollsToTheRowByItsID() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
         let asked = state.openingReportByID(awaiting: 1) { _ in .init(row: 7) }
         #expect(asked.row == 7)
         #expect(asked.move == .some(nil))
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 3_000))
-        let landed = state.openingReportByID(awaiting: nil) { _ in .init(row: 7) }
-        #expect(landed.row == nil)
+        #expect(!state.followsEnd)
+        let early = state.update(.init(contentHeight: 5_100, height: 700, offset: 4_400))
+        #expect(early == nil)
+        #expect(state.openingReportByID(awaiting: nil) { _ in .init(row: 7) } == (.some(nil), nil))
+        #expect(!state.followsEnd)
+        #expect(!state.nearsTop)
+        _ = state.update(.init(contentHeight: 5_100, height: 700, offset: 3_000))
+        #expect(state.settledByID(1) == nil)
         #expect(!state.followsEnd)
         #expect(state.opening.awaited == 1)
         #expect(state.reload(1) == nil)
         #expect(state.openingLoadByID(1) { _ in .init(row: 31) }.row == 31)
         #expect(state.openingLoadByID(1) { _ in .init(row: 31) }.row == nil)
+        // The load asked again. The first move's time ending reads nothing; the load's own does.
         _ = state.update(.init(contentHeight: 5_300, height: 700, offset: 4_600))
-        _ = state.openingReportByID(awaiting: nil) { _ in nil }
+        #expect(state.settledByID(1) == nil)
+        #expect(!state.followsEnd)
+        _ = state.update(.init(contentHeight: 5_300, height: 700, offset: 3_200))
+        #expect(state.settledByID(2) == nil)
+        #expect(!state.followsEnd)
+    }
+
+    /// iPhone: a row too near the end to come to the top leaves the chat at the end once the move
+    /// has had its time, and from there it follows the end, as before.
+    @Test func iPhoneAtTheEndAfterTheMoveFollowsIt() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.openingReportByID(awaiting: nil) { _ in .init(row: 7) }
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        #expect(state.settledByID(1) == nil)
         #expect(state.followsEnd)
+        // A touch before then ends the wait: the chat scrolls as it always has.
+        var touched = ConversationScrollState()
+        _ = touched.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = touched.openingReportByID(awaiting: nil) { _ in .init(row: 7) }
+        _ = touched.scrollingByHand(true)
+        #expect(!touched.opening.byID)
+        #expect(touched.settledByID(1) == nil)
     }
 
     /// The line found at the first moment is the one the load opens at, unless the draft was
@@ -252,7 +335,9 @@ struct OpenAtNewLineTests {
         #expect(opening.line(at: .first, now: found, edits: 3) == found)
         #expect(opening.line(at: .load, now: later, edits: 3) == found)
         #expect(opening.line(at: .load, now: later, edits: 5) == nil)
+        #expect(opening.typed(since: 5))
         #expect(opening.line(at: .shownAgain, now: later, edits: 5) == later)
+        #expect(!opening.typed(since: 5))
     }
 
     /// Mark as Unread goes back to its message with a jump: its line isn't one to open at.

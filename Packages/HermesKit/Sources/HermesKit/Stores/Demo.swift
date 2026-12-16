@@ -473,17 +473,16 @@
                 let asked = ago(minutesAgo + 1)
                 let ask = id == "scribe" ? dated(DemoUnread.scribeAsk, from: asked, to: asked) : []
                 let reply = dated([message], from: ago(minutesAgo), to: ago(minutesAgo))
-                let history = before + voiceNote + ask + reply
-                threads[id] = ChatThread.sample(id, state: ThreadState(history: history, running: false))
-                if id == "scribe" { DemoReload.apply(to: threads[id], history: history) }
+                threads[id] = ChatThread.sample(
+                    id, state: ThreadState(history: before + voiceNote + ask + reply, running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
-            // Scribe's model takes three thinking levels, with a saved level it doesn't take:
-            // Thinking shows High, the level Hermes sends instead of Extra high. Set here, since
-            // its chat is made just above.
             // Scribe's last reply is unread and taller than an iPhone's screen, so the chat opens at its
             // top; Atlas's short one fits, so that chat opens at its end.
             threads["scribe"]?.unreadCount = 1
+            // Scribe's model takes three thinking levels, with a saved level it doesn't take:
+            // Thinking shows High, the level Hermes sends instead of Extra high. Set here, since
+            // its chat is made just above.
             threads["scribe"]?.model = ChatModel(name: "x-ai/grok-5", provider: "openrouter", reasoning: .xhigh)
             threads["scribe"]?.modelProviders = Demo.models(now: now)
             // The outbox: Atlas has a message the gateway turned down, with Retry, Edit and Delete,

@@ -49,7 +49,7 @@ struct TranscriptView: View, @MainActor Equatable {
             },
             earlier: { window.showEarlier($0, in: items, including: target) },
             hasEarlier: { window.start(in: items, including: target) > 0 },
-            opening: openingSpot, loading: thread.isOpening, held: thread.outbox.count
+            opening: openingSpot, loading: thread.isOpening, held: thread.heldByYou
         ) {
             // Where this chat started over, while its first messages are the ones shown.
             if let earlier = thread.earlierChats.first, start == 0 {
@@ -125,6 +125,7 @@ struct TranscriptView: View, @MainActor Equatable {
     private func openingSpot(_ moment: ConversationOpening.Moment) -> ConversationOpening.Spot? {
         guard ConversationOpening.isOn, jump == nil, returnJump == nil else { return nil }
         let edits = drafts?.edits(of: thread.contactID) ?? 0
+        if moment == .load, opening.typed(since: edits) { return ConversationOpening.Spot(typed: true) }
         guard let line = opening.line(at: moment, now: thread.openingLine, edits: edits) else { return nil }
         let lineID = line.itemID(in: items)
         let rows = Self.rows(
