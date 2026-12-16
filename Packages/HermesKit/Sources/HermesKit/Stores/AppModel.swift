@@ -734,6 +734,11 @@ public final class AppModel {
                     contact.preview = line.text
                     contact.lastActive = date
                 }
+                // Simple doesn't show a command's or helpers' notice in the chat, so the row shows
+                // the newest message instead. The row keeps its time and place.
+                if !isAdvancedView, contact.preview.map(GatewayTurn.isWorkPreview) == true, let line = summary.line {
+                    contact.preview = line.text
+                }
                 // The row names what's at work besides the reply: helpers, and between replies the
                 // commands left running. Not when that would hide a reply you haven't read.
                 if contact.activity == .working, thread.unreadCount == 0, !thread.isMarkedUnread,

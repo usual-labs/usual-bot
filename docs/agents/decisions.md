@@ -23,7 +23,8 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
 - **Two views, Simple and Advanced, and no finer switches** (the developer's call, December 2026).
   Simple, the default, is for someone who isn't a developer: what Bots say and what they need from
   you. Advanced adds how they work: tool steps and reply times, commands (in approvals, the
-  background bar, the chat list), branches, the terminal, token counts and tokens by kind. You're
+  background bar, the chat list, and the conversation's lines for a background command's notices),
+  helpers finishing, branches, the terminal, token counts and tokens by kind. You're
   In asks once, while nothing is stored (`AppView.advancedKey`), and Settings › General changes it.
   It replaced the tool activity switch. The Vault stays a main profile row in both; Skills, Allowed
   and Machine fold under the profile's Advanced row in Simple, still reachable. Simple describes an
@@ -876,13 +877,20 @@ read at Hermes `2bd378ed1b`.
   announces a process starting or ending, so the chat reads the list when it attaches, after each
   reply, and every 20 s while one runs. A process ending makes Hermes start a turn, which reads it
   again.
-- **A running process shows above the message box, and its end shows in the chat.** Only the
-  sidebar's dot said one was running, and the old tool activity switch hid the line for its end,
-  so a watcher that ran for hours came and went unseen. In the Advanced view the bar names the
+- **A running process shows above the message box, and its end shows in the chat in Advanced.**
+  Only the sidebar's dot said one was running, and the old tool activity switch hid the line for
+  its end, so a watcher that ran for hours came and went unseen. In the Advanced view the bar names the
   command, its run time and its output's last lines, with a Stop per process (`process.kill`, which
   accepts `profile` like `process.list`). The Simple view's bar says "Working in the background",
-  for how long since the first started, with one Stop for all. A process ending is not tool
-  activity; helpers finishing still are. Between replies the sidebar names the command (Advanced)
+  for how long since the first started, with one Stop for all. Simple hides a process's notices,
+  whatever the outcome, as it does helpers finishing: the line holds the command and raw output.
+  That includes a heartbeat and the watch notices, which the Webapp stores as
+  `internal_notification` with their brackets on. Hermes starts a turn with a notice, and the Bot's
+  reply usually says what happened. It can end that turn with no reply, or a `[SILENT]` one the app
+  drops, and then a failed command leaves no trace in Simple. Another Bot's lost or failed answer
+  is also a process notice, but it reads as `.botAnswer` and stays. If the chat list's preview is
+  that notice ("Background command finished"), Simple shows the chat's newest message instead,
+  once the chat has been opened or cached on this device. Between replies the sidebar names the command (Advanced)
   or says "Working in the background" (Simple), but not over a reply you haven't read. Not run against a real
   gateway: Stop, and the Webapp's `started_epoch` and `output_tail` fields (read from its source).
 - **Routines come from `live_execution` in `/api/cron/jobs?profile=all`,** one call for every Bot,
