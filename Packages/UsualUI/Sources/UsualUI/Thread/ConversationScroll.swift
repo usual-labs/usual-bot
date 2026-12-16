@@ -16,12 +16,13 @@ struct ConversationScroll<Content: View>: View {
     var earlier: (Int) -> Bool = { _ in false }
     /// Whether there are earlier messages to add, asked before the work of adding them starts.
     var hasEarlier: () -> Bool = { false }
-    /// Where the chat opens, asked at each of the opening's moments (`ConversationOpening`);
+    /// Mac: where the chat opens, asked at each of the opening's moments (`ConversationOpening`);
     /// `nil` leaves it as it is.
     var opening: (ConversationOpening.Moment) -> ConversationOpening.Spot? = { _ in nil }
-    /// Loading the gateway's copy: the next load is the opening's own, if it comes before this ends.
+    /// Mac: loading the gateway's copy: the next load is the opening's own, if it comes before this
+    /// ends.
     var loading = false
-    /// Your messages kept to send later, counted as you send them (`ConversationScrollState.held`).
+    /// Mac: your messages kept to send later, counted as you send them (`ConversationScrollState.held`).
     var held = 0
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -44,7 +45,7 @@ struct ConversationScroll<Content: View>: View {
     #else
         @Environment(\.conversationClicks) private var clicks
         @Environment(\.displayScale) private var displayScale
-        @Environment(\.headerFadeEnd) private var fadeEnd
+        @Environment(\.headerFade) private var fade
     #endif
 
     var body: some View {
@@ -126,7 +127,7 @@ struct ConversationScroll<Content: View>: View {
                 GeometryReader { proxy in
                     TranscriptScroller(
                         link: tracker.link, insets: proxy.safeAreaInsets,
-                        fadeEnd: fadeEnd.map { $0 - proxy.frame(in: .named(HeaderGlass.space)).minY },
+                        fade: fade, barsEnd: proxy.frame(in: .named(HeaderGlass.space)).minY,
                         changed: { viewportChanged($0, reach: tracker.link.show(item:)) },
                         scrollingByHand: { byHand in
                             apply { $0.scrollingByHand(byHand) }
@@ -208,20 +209,13 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: reload) {
                 settledReload = reload
                 apply { $0.reload(reload) }
-                let awaited = tracker.state.opening.awaited == reload
-                tracker.state.opening.log.reloaded(reload, stillAwaited: awaited)
-                #if os(iOS)
-                    apply {
-                        let (move, row) = $0.openingLoadByID(reload, spot: opening)
-                        if let row { show(row: row) }
-                        return move ?? nil
-                    }
-                #endif
                 if let pending = tracker.pendingJump { show(pending, reach) }
             }
-            .onChange(of: loading) {
-                if !loading { tracker.state.opening.stoppedLoading(at: reload) }
-            }
+            #if os(macOS)
+                .onChange(of: loading) {
+                    if !loading { tracker.state.opening.stoppedLoading(at: reload) }
+                }
+            #endif
             .onAppear { settledReload = reload }
             .onDisappear {
                 tracker.earlierSoon?.cancel()
@@ -260,9 +254,11 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: sent, initial: true) {
                 apply { $0.sent(sent) }
             }
-            .onChange(of: held, initial: true) {
-                apply { $0.held(held) }
-            }
+            #if os(macOS)
+                .onChange(of: held, initial: true) {
+                    apply { $0.held(held) }
+                }
+            #endif
             .onChange(of: received, initial: true) {
                 apply {
                     $0.received(received)
@@ -301,10 +297,14 @@ struct ConversationScroll<Content: View>: View {
 
     /// The scroll view moved or changed size.
     private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
-        apply {
-            let move = $0.update(viewport)
-            return open(&$0) ?? move
-        }
+        #if os(macOS)
+            apply {
+                let move = $0.update(viewport)
+                return open(&$0) ?? move
+            }
+        #else
+            apply { $0.update(viewport) }
+        #endif
         if scroll.nearsTop { addEarlier() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
         guard !tracker.isShowing else { return }
@@ -316,22 +316,15 @@ struct ConversationScroll<Content: View>: View {
         }
     }
 
-    /// The opening's moment came with this report (`ConversationOpening`): where the chat goes.
-    /// `nil` leaves it to the report.
-    private func open(_ state: inout ConversationScrollState) -> CGFloat?? {
-        let awaiting = loading ? reload + 1 : nil
-        #if os(macOS)
-            let move = state.openingReport(
+    #if os(macOS)
+        /// The opening's moment came with this report (`ConversationOpening`): where the chat goes.
+        /// `nil` leaves it to the report.
+        private func open(_ state: inout ConversationScrollState) -> CGFloat?? {
+            state.openingReport(
                 shown: tracker.link.isShown, anchor: tracker.link.anchor, scale: displayScale,
-                margin: tracker.link.openingMargin, awaiting: awaiting, spot: opening)
-            state.opening.log.flush(tracker.link)
-            return move
-        #else
-            let (move, row) = state.openingReportByID(awaiting: awaiting, spot: opening)
-            if let row { show(row: row) }
-            return move
-        #endif
-    }
+                margin: tracker.link.openingMargin, awaiting: loading ? reload + 1 : nil, spot: opening)
+        }
+    #endif
 
     /// Changes the scroll state, redraws only when what's drawn changed, and makes the correction
     /// the change asks for.
@@ -452,21 +445,6 @@ struct ConversationScroll<Content: View>: View {
             let target = min(viewport.offset + hidden, frame.minY - margin, viewport.end)
             guard target > viewport.offset + 1 else { return }
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { position.scrollTo(y: target) }
-        }
-
-        /// Puts a row at the top, by its ID, in one frame: the scroll view finds where it is. Once
-        /// the move has had its time, the chat reads where it went (`settledByID`).
-        private func show(row: Int) {
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { position.scrollTo(id: row, anchor: .top) }
-            let ask = scroll.opening.byIDAsks
-            Task {
-                try? await Task.sleep(for: ConversationOpening.byIDLands)
-                apply { $0.settledByID(ask) }
-                // Held back while it landed (`nearsTop`).
-                if scroll.nearsTop { addEarlier() }
-            }
         }
 
         private func scrollTo(_ itemID: Int, with proxy: ScrollViewProxy) -> Bool {

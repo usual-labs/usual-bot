@@ -184,7 +184,8 @@ struct RoomPane: View {
         let items = room.state.items
         let newLineID = room.newLine?.itemID(in: items)
         // Before the room places its line, the page holds the one it opens at.
-        let start = window.start(in: items, including: target ?? newLineID ?? room.openingLine?.itemID(in: items))
+        let start = window.start(
+            in: items, including: target ?? newLineID ?? ConversationOpening.opensAt(room.openingLine, in: items))
         let lineRow = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: newLineID)
         return ConversationScroll(
             arrival: [
@@ -324,7 +325,7 @@ struct RoomPane: View {
     /// What the room opens at (`ConversationOpening`): the message the NEW line goes above. A room
     /// has no saved copy that a load replaces, so its one moment is the first.
     private var openingSpot: ConversationOpening.Spot? {
-        guard ConversationOpening.isOn, jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
+        guard jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
         let items = room.state.items
         let lineID = line.itemID(in: items)
         let start = window.start(in: items, including: target ?? lineID)

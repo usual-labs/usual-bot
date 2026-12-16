@@ -104,8 +104,8 @@ final class RowAnchor: Sendable {
         var seen: CGFloat?
         /// Where the rows end, padding included.
         var bottom: CGFloat = 0
-        /// The opening's row, kept `margin` below the top of what's in sight (`pin`).
-        var pin: (row: Int, margin: CGFloat)?
+        /// The opening's row, kept near the top of what's in sight (`pin`).
+        var pin: Int?
         /// The pin couldn't be kept, until the conversation takes it (`takeLost`).
         var lost = false
         /// The last load an opening's row was held in (`Hold`), and what its layout did, until
@@ -158,14 +158,14 @@ final class RowAnchor: Sendable {
         if placed.pin == nil { placed.held = nil }
     }
 
-    /// An opening put `row` `margin` below the top of what's in sight. It stays there until you
-    /// move the conversation (`unpin`): it's the row held, so rows above it growing don't move it,
-    /// and the scroll view follows it when a layout did (`pinned`).
-    func pin(_ row: Int, margin: CGFloat) {
+    /// An opening put `row` near the top of what's in sight. It stays there until you move the
+    /// conversation (`unpin`): it's the row held, so rows above it growing don't move it, and the
+    /// scroll view follows it when a layout did (`pinned`).
+    func pin(_ row: Int) {
         placed.withLock {
             guard let top = $0.tops[row] else { return }
             $0.held = (row, top)
-            $0.pin = (row, margin)
+            $0.pin = row
             // A move seen before this one is over.
             $0.seen = nil
         }
@@ -182,7 +182,7 @@ final class RowAnchor: Sendable {
     }
 
     /// What the scroll view does for the pinned row, with the top of what's in sight at `sight`
-    /// and `height` of it.
+    /// and `height` of it, `margin` wanted above the row, and its content ending at `end`.
     enum Pinned: Equatable {
         /// Moves the top of what's in sight there.
         case move(CGFloat)
@@ -191,20 +191,18 @@ final class RowAnchor: Sendable {
     }
 
     /// `nil` with no pin, or with the row where it was put.
-    func pinned(sight: CGFloat, height: CGFloat) -> Pinned? {
+    func pinned(sight: CGFloat, height: CGFloat, margin: CGFloat, end: CGFloat) -> Pinned? {
         placed.withLock {
-            guard let pin = $0.pin, let top = $0.tops[pin.row] else { return nil }
-            let wanted = top - pin.margin
-            // From the rows' own layout, not the scroll view's, which may not have heard of it yet.
-            guard wanted + height <= $0.bottom + 0.5 else {
-                NewLineLog.say("pin: row \(pin.row) can't stay at the top, the rows end too soon")
+            guard let pin = $0.pin, let top = $0.tops[pin] else { return nil }
+            let wanted = top - margin
+            // The scroll view's end, with the space kept under the rows (`GrowsOnly`), or the rows'
+            // own, which it may not have heard of yet.
+            guard wanted + height <= max($0.bottom, end) + 0.5 else {
                 $0.pin = nil
                 $0.lost = true
                 return .lost
             }
-            guard abs(wanted - sight) > 1 else { return nil }
-            NewLineLog.say("pin: row \(pin.row) back to the top, moved \(wanted - sight) pt")
-            return .move(wanted)
+            return abs(wanted - sight) > 1 ? .move(wanted) : nil
         }
     }
 

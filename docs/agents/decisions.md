@@ -1123,33 +1123,24 @@ read at Hermes `2bd378ed1b`.
   on a chat doesn't mark replies read.
 - A gateway answering 400, 404, 405 or 422, or a record without `last_read_at`, turns sharing off
   until the next connection. Marks then stay on this device.
-- **A chat or room with new messages opens at the first one** (`ConversationOpening`): the row
-  the NEW line is drawn above, near the top. A Bot's reply is often taller than the screen, and
-  you read it from the top. When all that's new fits with the end, it opens at the end and follows
-  it, as before. Rooms too: their NEW line is this device's.
-  - The rule to check against: after each moment the chat rests at the NEW line or at the end,
-    never in between, and never one then the other. The moments: the first layout; the first
-    layout of the load the chat was loading as it opened (its saved copy, then the gateway's);
-    on the Mac, a kept chat shown again after replies came. Anything you do before that load
-    (a scroll by any means, Send, a send kept for later, Jump to latest, an edit of the draft)
-    sends it to the end, as any load.
-  - Decide in the layout that places the rows. Reports bring the size and the top one at a time:
-    openings taken from the next report missed, fired late, or logged "held" with the line off
-    screen.
-  - Mac: the row stays pinned (`RowAnchor.pin`) until you move the chat, so a row above it
-    growing, or the scroll view moving for its own reasons, can't push the line away. If the rows
-    end too soon below it, the chat goes to the end. The label sits about 12 pt under what covers
-    the top: the header's fade, or a bar pinned under the header.
-  - iPhone: as before until the first report, then one `scrollTo(id:anchor: .top)`. Asking for it
-    decides; reports from before it lands still show the end and are ignored until it has had its
-    time. A first position by ID (`ScrollPosition(id:)`) left openings at the top of the page.
-    `ConversationOpening.onPhone` off is exactly as before.
-  - A kept Mac chat shown again, or opened in its own window, keeps its line. iPhone clears it on
-    coming back from a page pushed over the chat, as before.
-  - Not covered: a chat that catches up (`ChatThread.rejoin`) rather than loading in full gets the
-    missed replies as arrivals and ends at the end, as before: an iPhone opened from a
-    notification while the app was still running. Nor a chat that learns of the reply only as it
-    attaches.
+- **On the Mac, a chat or room with new messages opens at the first one**, with the NEW line near
+  the top: a Bot's reply is often taller than the screen and reads from its start. When all that's
+  new fits with the end, it opens at the end, as before. iPhone opens at the end, as before.
+  - The rule: after each moment the chat rests at the NEW line or at the end, never in between and
+    never one then the other. The moments: the first layout; the first layout of the load the chat
+    was loading as it opened (its saved copy, then the gateway's); a kept chat shown again after
+    replies came. Anything you do before that load (a scroll by any means, a send, even one kept
+    for later, Jump to latest, an edit of the draft) sends it to the end, as any load.
+  - Decide in the layout that places the rows. Reports bring the size and the top separately:
+    openings taken from them missed, came late, or said "held" with the line off screen.
+  - The row stays pinned until you move the chat, the keys and VoiceOver included, so a message
+    above it growing can't push the line down. When the content, with the space kept under it,
+    ends too soon below the row, the chat goes to the end.
+  - The label sits about 12 pt under what covers the top, the header's fade or a bar pinned under
+    it, worked out each time the row is placed, so a bar that comes or goes keeps the rule.
+  - Traps for iPhone: a first position by ID left the chat at the top of its page, and a move by
+    ID asked for inside the scroll state's change crashed (overlapping access).
+  - Not covered: a chat that catches up instead of loading in full ends at the end, as before.
 
 ## Bot pictures
 

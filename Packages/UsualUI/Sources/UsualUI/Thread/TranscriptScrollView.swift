@@ -53,6 +53,11 @@
         private var isLive = false
         /// Moves of the conversation's own under way, which aren't `movedByOthers`, and where it was.
         private var ownMoves = 0, lastTop: CGFloat?
+        /// The clip's size and the document's frame as last settled: AppKit moves the clip as
+        /// either changes, which isn't a move by others.
+        private var settledShape: (clip: CGSize, document: CGRect) = (.zero, .zero)
+        /// The header's fade, and where the bars over the conversation end, in the chat's pane.
+        var fade: HeaderFade?, barsEnd: CGFloat = 0
         /// A mouse's wheel, which the conversation scrolls for itself.
         private lazy var wheel = TranscriptWheel(view: self)
         private var observers: [NSObjectProtocol] = []
@@ -141,9 +146,15 @@
             move()
         }
 
+        /// The keys, VoiceOver or a selection dragged past the edge moved the clip: that move
+        /// stands, so the opening's row is let go before `settle` would put it back.
         private func clipMoved() {
             let top = contentView.bounds.minY
-            if ownMoves == 0, !isLive, shown, let lastTop, abs(top - lastTop) >= 0.5 { movedByOthers() }
+            let resized = settledShape != (contentView.bounds.size, document.frame)
+            if ownMoves == 0, !isLive, shown, !resized, let lastTop, abs(top - lastTop) >= 0.5 {
+                anchor?.unpin()
+                movedByOthers()
+            }
             lastTop = top
             settle()
         }
@@ -206,8 +217,14 @@
                 // and its scrolling thread stands still until the main thread has answered.
                 document.preparedContentRect = frame
             }
-            // The opening's row stays where it was put (`RowAnchor.pin`).
-            let pinned = anchor?.pinned(sight: contentView.bounds.minY + insets.top, height: viewport.height)
+            settledShape = (contentView.bounds.size, document.frame)
+            // The opening's row stays where it was put (`RowAnchor.pin`). Not in a chat kept out of
+            // sight, which is laid out at the shown chat's height: it's put back as it's shown.
+            let pinned =
+                shown
+                ? anchor?.pinned(
+                    sight: contentView.bounds.minY + insets.top, height: viewport.height, margin: openingMargin,
+                    end: document.frame.maxY) : nil
             if case .move(let sight) = pinned { own { scrollClip(to: onPixels(sight - insets.top)) } }
             anchor?.see(contentView.bounds.minY + insets.top, height: viewport.height)
             inSight.shown = contentView.bounds
@@ -309,6 +326,10 @@
 
         /// `false` for a chat kept out of sight.
         var isShown: Bool { shown }
+
+        /// The room an opening leaves above its row (`ConversationOpening.margin`), with the header
+        /// and the bars over the conversation as they are now.
+        var openingMargin: CGFloat { ConversationOpening.margin(fadeEnd: fade?.end, barsEnd: barsEnd) }
 
         func carryOn() { wheel.carryOn() }
 

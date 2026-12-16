@@ -674,8 +674,10 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     @State private var composer = ComposerRoom()
     /// Mac: whether a bar shows over the message box, and whose box it is (`showsOverComposer`).
     @State private var barsOverComposer: ShowsOverComposer.Value?
-    /// Mac: how far down the header's fade reaches (`headerFadeEnd`); as far in every chat.
-    @State private var fadeEnd: CGFloat?
+    #if os(macOS)
+        /// Mac: how far down the header's fade reaches (`HeaderFade`).
+        @State private var fade = HeaderFade()
+    #endif
     /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
     @State private var bottomInset: CGFloat = 0
     /// iPhone: the window's own bottom safe area, the home indicator's alone (0 without one).
@@ -741,7 +743,7 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
         private func macBars(_ conversation: some View, @ViewBuilder bottom: () -> some View) -> some View {
             conversation
                 .environment(\.composerRoom, composer)
-                .environment(\.headerFadeEnd, fadeEnd)
+                .environment(\.headerFade, fade)
                 .safeAreaBar(edge: .top, spacing: 0) {
                     // Right-click the name: Open in New Window and Copy Link, as on its sidebar row.
                     top.contextMenu { ChatLinkItems(chat: chat, divided: false) }
@@ -755,8 +757,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                         .padding(.bottom, 8)
                         .onGeometryChange(for: CGFloat.self) {
                             $0.frame(in: .named(HeaderGlass.space)).maxY + HeaderGlass.fade
-                        } action: {
-                            fadeEnd = $0
+                        } action: { [fade] in
+                            fade.end = $0
                         }
                         .background { HeaderGlass(ground: Theme.pane).padding(.bottom, -HeaderGlass.fade) }
                 }

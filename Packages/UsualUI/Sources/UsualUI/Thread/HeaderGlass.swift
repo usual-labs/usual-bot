@@ -41,12 +41,17 @@
         /// How far the glass reaches past the bar it sits behind.
         nonisolated static let fade: CGFloat = 24
         /// A chat's pane, header included, where the fade's end is measured.
-        static let space = "chat pane"
+        nonisolated static let space = "chat pane"
+    }
+
+    /// How far down a chat's pane its header's fade reaches, in `HeaderGlass.space` (`ChatBars`).
+    /// The conversation keeps its NEW line clear of it (`ConversationOpening.margin`), reading it
+    /// as it places the line. Not watched: a header laid out again redraws no conversation.
+    final class HeaderFade {
+        var end: CGFloat?
     }
 
     extension EnvironmentValues {
-        /// How far down a chat's pane its header's fade reaches, in `HeaderGlass.space` (`ChatBars`).
-        /// The conversation keeps its NEW line clear of it (`ConversationOpening.margin`).
-        @Entry var headerFadeEnd: CGFloat?
+        @Entry var headerFade: HeaderFade? = nil
     }
 #endif

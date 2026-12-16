@@ -245,9 +245,7 @@ struct ConversationScrollState {
     /// the main thread, which a mouse's wheel is scrolled from, so the rest wait for the scroll
     /// to pause.
     var nearsTop: Bool {
-        // Not while a move by ID lands (`ConversationOpening.byID`): what came above would move it.
-        guard let viewport, let above, heightBeforeAbove == nil, movingAbove == nil, !isTouching, !opening.byID
-        else { return false }
+        guard let viewport, let above, heightBeforeAbove == nil, movingAbove == nil, !isTouching else { return false }
         return above < viewport.height * (isScrollingByHand ? min(reach, 1) : reach)
     }
 

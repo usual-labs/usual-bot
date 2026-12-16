@@ -86,12 +86,13 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   `tip` rather than `help`. Unverified: that a wheel scroll with the pointer on the rail still
   scrolls the conversation, and that the rail costs nothing on a scroll's frames. Check both with
   `USUALBOT_SCROLL_BENCH` before building on it.
-- **Not yet seen running: opening at the NEW line** (`ConversationOpening`, December 2026).
-  Unverified: that the Mac lays out the opening's load with the row to hold in the same update
-  (`RowAnchor.Hold`); that the pinned row (`RowAnchor.pin`) brings the scroll view back before a
-  frame is drawn elsewhere; that iOS's `scrollTo(id:anchor: .top)` lands within
-  `ConversationOpening.byIDLands`; and VoiceOver's or a hardware keyboard's scrolling on iPhone,
-  which isn't caught as a touch: only the Mac's is (`TranscriptScrollView.movedByOthers`).
+- **Not seen yet: the Mac's opening at the NEW line** (December 2026). Unverified: that the
+  opening's load is laid out in the same update that brings it, with its row to hold; that the
+  pinned row's move back lands before a frame is drawn; that the keys, VoiceOver and a selection
+  dragged past the edge let it go (no test driver could send keys); a reply arriving in a pinned
+  chat kept out of sight. Round 7 lost the line when the window went narrower and wider again (as
+  `main` loses any resting place); the likely cause, AppKit moving the scroll view for its new
+  size and that counting as a move of yours, is fixed but not seen.
 - **The Mac's grouped `Form` builds every row.** 120 switch rows took about 450 ms, against 60 ms in
   a `LazyVStack` inside the section, so the Skills page lays its rows out itself on the Mac.
   iPhone's form is lazy already.

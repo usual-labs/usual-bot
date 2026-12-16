@@ -22,8 +22,10 @@
         let link: TranscriptScrollLink
         /// The bars the conversation scrolls under: the header above, the message box below.
         let insets: EdgeInsets
-        /// How far down the header's fade reaches, from the top (`TranscriptScrollLink.fadeEnd`).
-        var fadeEnd: CGFloat?
+        /// The header's fade, and where the bars over the conversation end, in the chat's pane
+        /// (`ConversationOpening.margin`).
+        var fade: HeaderFade?
+        var barsEnd: CGFloat = 0
         /// Every move and resize. Called in the same pass as the change, so a move it makes in
         /// answer (`link.scroll`) lands in the frame that needed it.
         let changed: (ConversationViewport) -> Void
@@ -71,7 +73,8 @@
             view.movedByOthers = movedByOthers
             context.coordinator.host?.rootView = root(for: view, context)
             view.follow(context.environment.conversationSight)
-            link.fadeEnd = fadeEnd
+            view.fade = fade
+            view.barsEnd = barsEnd
             view.setInsets(top: insets.top, bottom: insets.bottom)
         }
 
