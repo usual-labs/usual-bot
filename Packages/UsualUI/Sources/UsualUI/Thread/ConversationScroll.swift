@@ -208,7 +208,7 @@ struct ConversationScroll<Content: View>: View {
                 tracker.newLine.moved = { [tracker] in
                     apply {
                         $0.lineTop = lineTop(above: tracker.newLineRow)
-                        return $0.lineMoved()
+                        return NewLineLog.note("line", $0, $0.lineMoved())
                     }
                 }
             }
@@ -218,7 +218,7 @@ struct ConversationScroll<Content: View>: View {
                 guard let line, !line.isReturnPoint, jump == nil else { return }
                 apply {
                     $0.lineTop = lineTop(above: newLineRow)
-                    return $0.seekLine(running: running)
+                    return NewLineLog.note("seek", $0, $0.seekLine(running: running))
                 }
             }
             .onDisappear {
@@ -298,7 +298,9 @@ struct ConversationScroll<Content: View>: View {
     private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
         apply {
             $0.lineTop = lineTop(above: tracker.newLineRow)
-            return $0.update(viewport)
+            let seeking = $0.seeksLine || $0.restsAtLine
+            let move = $0.update(viewport)
+            return seeking ? NewLineLog.note("viewport", $0, move) : move
         }
         if scroll.nearsTop { addEarlier() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
@@ -666,4 +668,25 @@ private struct JumpToLatestButton: View {
             .handOverText()
         #endif
     }
+}
+
+/// Temporary: `--log-new-line` (Debug) logs where a chat opening at its NEW line lands, with the
+/// time, to check the first frame on screen. Take it out once that's seen.
+enum NewLineLog {
+    static func note(_ event: String, _ state: ConversationScrollState, _ move: CGFloat?) -> CGFloat? {
+        #if DEBUG
+            if enabled {
+                let viewport = state.viewport.map { "offset \($0.offset) end \($0.end) height \($0.height)" } ?? "none"
+                print(
+                    "[new-line] \(Date.now.timeIntervalSince1970) \(event): line \(state.lineTop.map { "\($0)" } ?? "none"), "
+                        + "\(viewport), seeks \(state.seeksLine), rests \(state.restsAtLine), "
+                        + "follows end \(state.followsEnd), move \(move.map { "\($0)" } ?? "none")")
+            }
+        #endif
+        return move
+    }
+
+    #if DEBUG
+        private static let enabled = ProcessInfo.processInfo.arguments.contains("--log-new-line")
+    #endif
 }
