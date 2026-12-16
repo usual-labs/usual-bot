@@ -139,7 +139,8 @@ enum GatewayTurn {
     /// Your words in a row Hermes still has wrapped for the model, `""` when there are none, or
     /// `nil` when `text` doesn't start with the marker. Read as Hermes reads it (`steer_marker_text`):
     /// the whole opening line, or for another wording its stable start up to the end of that line,
-    /// then up to the closing marker. Where Hermes gives up (no closing marker), everything after
+    /// then up to the closing marker (its last before any next wrapper, unlike Hermes, so one
+    /// pasted in your words stays). Where Hermes gives up (no closing marker), everything after
     /// the opening line stays. After the closing marker, another wrapper is read the same way, and
     /// anything else is kept, but for Hermes's footer as the last line: nothing you wrote is lost.
     static func steerWords(in text: String) -> String? {
@@ -154,7 +155,9 @@ enum GatewayTurn {
             rest = text.dropFirst(steerPrefix.count)
         }
         var after = ""
-        if let close = rest.range(of: steerClose) {
+        // The last closing marker before any next wrapper: one you pasted in your words isn't it.
+        let next = rest.range(of: steerOpen)?.lowerBound ?? rest.endIndex
+        if let close = rest[..<next].range(of: steerClose, options: .backwards) {
             let tail = String(rest[close.upperBound...])
             after = steerWords(in: tail) ?? withoutFooter(tail)
             rest = rest[..<close.lowerBound]

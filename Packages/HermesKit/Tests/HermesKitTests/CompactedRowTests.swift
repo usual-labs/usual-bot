@@ -85,6 +85,12 @@ struct CompactedRowTests {
             ])
     }
 
+    /// A closing marker you pasted among your words isn't the one that ends the wrapper.
+    @Test func aClosingMarkerYouPastedStaysInYourWords() {
+        let words = "It printed \(Self.close) mid-line, why?"
+        #expect(contents(Self.wrapped(words)) == [.user(words)])
+    }
+
     @Test func wordsAfterTheClosingMarkerStay() {
         #expect(
             contents(Self.wrapped("Use the blue one") + "\nP.S. thanks") == [.user("Use the blue one\n\nP.S. thanks")])
@@ -218,8 +224,8 @@ struct CompactedRowTests {
     // MARK: - Demo
 
     /// The recorded chats held each row twice (the copy a compaction archived and the one it
-    /// kept); each shows once, and Forge's wrapped reply reads as your quote-reply.
-    @MainActor @Test func theDemoShowsEachMessageOnceAndForgesWrappedReply() throws {
+    /// kept); each shows once, and none shows Hermes's wrapper.
+    @MainActor @Test func theDemoShowsEachMessageOnce() throws {
         let model = AppModel.demo()
         for id in ["forge", "ops", "scribe"] {
             let items = try #require(model.threads[id]).state.items
@@ -234,14 +240,62 @@ struct CompactedRowTests {
                 !items.contains { if case .user(let text) = $0.content { text.contains("OUT-OF-BAND") } else { false } }
             )
         }
-        let forge = try #require(model.threads["forge"]).state.items
+    }
+
+    /// Forge's wrapped row sits beside your other message, reads as your quote-reply, and its quote
+    /// finds Forge's reply.
+    @MainActor @Test func forgesWrappedRowIsYourQuoteReply() throws {
+        let items = try #require(AppModel.demo().threads["forge"]).state.items
+        let quote = "Forge: The search index migration needs a database migration on staging, which I've asked for."
+        let index = try #require(
+            items.firstIndex { $0.content == .user("> \(quote)\n\nKeep the old index until the new one is checked.") })
         #expect(
-            forge.contains {
-                $0.content
-                    == .user(
-                        "> Atlas: Ranking exact titles first can wait.\n\n"
-                            + "Agreed, but keep the fallback behind a flag so we can turn it off on Thursday.")
+            items[index + 1].content
+                == .user("Add the search index migration and run it on staging.\n\n@file:\(DemoDocuments.specPath)"))
+        let original = try #require(ChatFind.original(ofQuote: quote, before: items[index].id, in: items))
+        guard case .assistant(let reply) = items.first(where: { $0.id == original })?.content else {
+            Issue.record("The quote found no reply")
+            return
+        }
+        #expect(reply.hasPrefix("Started: the nightly job"))
+    }
+
+    /// Atlas's exchange in Forge runs from its message through Forge's reply to it, which keeps
+    /// its timing; nothing of yours splits it.
+    @MainActor @Test func atlasExchangeInForgeHoldsItsReplyAndTiming() throws {
+        let state = try #require(AppModel.demo().threads["forge"]).state
+        let items = state.items
+        let exchange = try #require(BotExchange.all(in: items).last { $0.from == "Atlas" })
+        let reply = try #require(
+            items[exchange.items].first {
+                if case .assistant(let text) = $0.content { text.hasPrefix("Started: the nightly job") } else { false }
             })
+        #expect(state.replyTimes[reply.id]?.seconds == 132)
+        #expect(!items[exchange.items].contains { if case .user = $0.content { true } else { false } })
+    }
+
+    /// Scribe's demo reply quotes a reply of Scribe's: it's a message of yours, and its quote
+    /// finds that reply.
+    @MainActor @Test func scribesQuoteReplyIsYoursAndFindsTheReply() throws {
+        let items = try #require(AppModel.demo().threads["scribe"]).state.items
+        let index = try #require(
+            items.firstIndex {
+                switch $0.content {
+                case .user(let text): text.hasPrefix("> Scribe: ")
+                case .result(_, let text): text.hasPrefix("> Scribe: ")
+                default: false
+                }
+            })
+        guard case .user(let text) = items[index].content else {
+            Issue.record("Scribe's quote is glued onto \(items[index].content)")
+            return
+        }
+        let quote = String(text.dropFirst(2).prefix { $0 != "\n" })
+        let original = try #require(ChatFind.original(ofQuote: quote, before: items[index].id, in: items))
+        guard case .assistant = items.first(where: { $0.id == original })?.content else {
+            Issue.record("The quote found no reply")
+            return
+        }
     }
 
     // MARK: - Search

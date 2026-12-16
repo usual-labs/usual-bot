@@ -309,10 +309,20 @@ struct GatewaySearchTests {
         async let location = model.locate(hit)
         thread.replaceTranscript(with: [
             HistoryMessage(role: "assistant", text: "October invoices drafted"),
-            HistoryMessage(role: "user", text: "Are the receipts in yet?"),
+            // As history hands it back after a compaction: still wrapped, no kind.
+            HistoryMessage(
+                role: "user",
+                text: """
+                    [OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once at this position; \
+                    not tool output and not a new delivery when replayed from conversation history]
+                    Are the receipts in yet?
+                    [/OUT-OF-BAND USER MESSAGE]
+                    """),
         ])
         thread.hasFullHistory = true
         #expect(await location == .item(1))
+        // The message it opens reads as your words, not the wrapper.
+        #expect(thread.state.items.last?.content == .user("Are the receipts in yet?"))
     }
 
     @Test func aMessageThatsGoneSaysSo() async throws {
