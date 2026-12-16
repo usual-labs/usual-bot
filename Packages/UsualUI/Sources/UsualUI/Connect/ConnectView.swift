@@ -23,8 +23,7 @@ struct ConnectView<Options: View>: View {
     /// The typing layout as on screen: it lets go a turn after the keys go down, so Go's
     /// `onSubmit`, which comes after the field let go and the keys started down, still sees it.
     @State private var showsTyping = false
-    /// A sign-in started while typing, until it ends or the keys are back up after it failed.
-    @State private var holdsTyping = false
+    @State private var hold = TypingHold()
     @Environment(\.dynamicTypeSize) private var textSize
 
     /// Typing in the address with the on-screen keys up.
@@ -36,7 +35,7 @@ struct ConnectView<Options: View>: View {
 
     /// Only the field stays, and Sign In rides the keys (`ConnectLayout`).
     private var typing: Bool {
-        ConnectLayout.showsTypingLayout(typing: keysUp || showsTyping, held: holdsTyping, textSize: textSize)
+        ConnectLayout.showsTypingLayout(typing: keysUp || showsTyping, held: hold.holds, textSize: textSize)
     }
 
     var body: some View {
@@ -125,25 +124,22 @@ struct ConnectView<Options: View>: View {
                 if typing, !isSigningIn { bar }
             }
             .readsKeyboardHeight($keyboardHeight)
-            // A held sign-in that failed after the waiting card goes back to the address; one
-            // cancelled or done lets go.
+            // A sign-in that ended after the waiting card.
             .onChange(of: isSigningIn) { was, now in
-                guard was, !now, holdsTyping else { return }
-                if model.problem != nil { refocusAddress() } else { holdsTyping = false }
+                if was, !now { attemptEnded() }
             }
-            // Keys back up after a failure: today's rules again, so putting them down brings
-            // the whole screen back.
             .onChange(of: keysUp) { _, up in
                 if up {
                     showsTyping = true
-                    holdsTyping = false
+                    hold.keysCameUp()
                 } else {
                     Task { @MainActor in if !keysUp { showsTyping = false } }
                 }
             }
-            // Once per visit, not each time the section comes back with the keys down.
-            .task(id: isAdding ? model.cloudHomeGateway?.id ?? "" : nil) {
-                if isAdding { await model.cloudMachines.load() }
+            // As the section did on `main`: on arriving, and again after a sign-in, not each time
+            // it comes back with the keys down.
+            .task(id: isAdding ? "\(model.cloudHomeGateway?.id ?? "")-\(isSigningIn)" : nil) {
+                if isAdding, !isSigningIn { await model.cloudMachines.load() }
             }
         #endif
         .scrollDismissesKeyboard(.interactively)
@@ -295,24 +291,28 @@ struct ConnectView<Options: View>: View {
         guard !model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         #if os(iOS)
             // Go or the bar's button: the keys go down for the sign-in, the layout stays.
-            holdsTyping = typing
+            hold.start(typing: typing)
         #endif
         model.signIn(presenter: presenter)
         #if os(iOS)
-            // One that failed at once, such as an address that doesn't parse. The bar's button
-            // leaves the keys up, so there's nothing to hold or put back.
-            if holdsTyping, !isSigningIn {
-                if model.problem != nil, !keysUp { refocusAddress() } else { holdsTyping = false }
-            }
+            // One that ended at once, such as an address that doesn't parse.
+            if !isSigningIn { attemptEnded() }
         #endif
     }
 
     #if os(iOS)
-        /// After a failed sign-in started from the address while typing, puts the cursor back in
-        /// it, so the keys come back with the problem under the field. Asked for on the next
-        /// main-actor turn, once Go's return is done with the field.
-        private func refocusAddress() {
+        /// After a held sign-in failed, puts the cursor back in the address, so the keys come
+        /// back with the problem under the field. Asked for on the next main-actor turn, once
+        /// Go's return is done with the field; if the keys aren't up `TypingHold.refocusWait`
+        /// later, the hold lets go and the screen is whole again.
+        private func attemptEnded() {
+            guard hold.end(failed: model.problem != nil, keysUp: keysUp, textSize: textSize) else { return }
+            let attempt = hold.attempt
             Task { @MainActor in addressFocused = true }
+            Task { @MainActor in
+                try? await Task.sleep(for: TypingHold.refocusWait)
+                hold.waited(for: attempt)
+            }
         }
     #endif
 

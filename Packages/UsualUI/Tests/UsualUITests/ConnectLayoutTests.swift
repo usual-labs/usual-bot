@@ -45,11 +45,82 @@ struct ConnectLayoutTests {
         }
     }
 
-    @Test func aSignInStartedWhileTypingHoldsTheLayout() {
+    @Test func aHeldSignInShowsTheTypingLayout() {
         // The keys went down for it: still the typing layout while it's held.
         #expect(ConnectLayout.showsTypingLayout(typing: false, held: true, textSize: .large))
         #expect(ConnectLayout.showsTypingLayout(typing: true, held: false, textSize: .large))
         #expect(!ConnectLayout.showsTypingLayout(typing: false, held: false, textSize: .large))
+    }
+
+    @Test func goThatFailsHoldsUntilTheKeysAreBack() {
+        // At once (the demo, an address that doesn't parse) or after the waiting card: the same.
+        var hold = TypingHold()
+        hold.start(typing: true)
+        #expect(hold.holds)
+        let back = hold.end(failed: true, keysUp: false, textSize: .large)
+        #expect(back)
+        #expect(hold.holds)
+        hold.keysCameUp()
+        #expect(!hold.holds)
+    }
+
+    @Test func goAgainIsANewAttemptThatAnEarlierWaitCantEnd() {
+        var hold = TypingHold()
+        hold.start(typing: true)
+        _ = hold.end(failed: true, keysUp: false, textSize: .large)
+        let first = hold.attempt
+        hold.keysCameUp()
+        hold.start(typing: true)
+        _ = hold.end(failed: true, keysUp: false, textSize: .large)
+        hold.waited(for: first)
+        #expect(hold.holds)
+        hold.waited(for: hold.attempt)
+        #expect(!hold.holds)
+    }
+
+    @Test func successOrCancelLetsGoWithoutTheCursor() {
+        var hold = TypingHold()
+        hold.start(typing: true)
+        let back = hold.end(failed: false, keysUp: false, textSize: .large)
+        #expect(!back)
+        #expect(!hold.holds)
+    }
+
+    @Test func theBarsButtonLeavesTheKeysUpSoNothingIsHeld() {
+        var hold = TypingHold()
+        hold.start(typing: true)
+        let back = hold.end(failed: true, keysUp: true, textSize: .large)
+        #expect(!back)
+        #expect(!hold.holds)
+    }
+
+    @Test func keysThatNeverComeBackEndTheHold() {
+        // A browser sheet still closing, a hardware keyboard, the app in the background.
+        var hold = TypingHold()
+        hold.start(typing: true)
+        let back = hold.end(failed: true, keysUp: false, textSize: .large)
+        #expect(back)
+        hold.waited(for: hold.attempt)
+        #expect(!hold.holds)
+    }
+
+    @Test func aSignInFromElsewhereHoldsNothing() {
+        // A listed machine, Scan Code, a setup link, the button with the keys down.
+        var hold = TypingHold()
+        hold.start(typing: false)
+        #expect(!hold.holds)
+        let back = hold.end(failed: true, keysUp: false, textSize: .large)
+        #expect(!back)
+    }
+
+    @Test func aTextSizeWithoutTheLayoutEndsTheHold() {
+        var hold = TypingHold()
+        hold.start(typing: true)
+        // Changed while the waiting card showed: whole screen now, and no cursor after it.
+        #expect(!ConnectLayout.showsTypingLayout(typing: false, held: hold.holds, textSize: .xxxLarge))
+        let back = hold.end(failed: true, keysUp: false, textSize: .xxxLarge)
+        #expect(!back)
+        #expect(!hold.holds)
     }
 
     @Test func theKeyboardIsWhatItCoversAboveTheHomeIndicator() {

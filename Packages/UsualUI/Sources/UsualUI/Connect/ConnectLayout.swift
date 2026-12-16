@@ -32,9 +32,7 @@ enum ConnectLayout {
         textSize < .xxxLarge
     }
 
-    /// A sign-in started while typing keeps the typing layout until it ends (`held`), so the
-    /// keys going down for it don't bring the whole screen back for a moment, and after a
-    /// failure the field is still on screen to put the cursor back in.
+    /// The typing layout shows while typing, or while a `TypingHold` holds it.
     static func showsTypingLayout(typing: Bool, held: Bool, textSize: DynamicTypeSize) -> Bool {
         typing || (held && hasTypingLayout(textSize))
     }
@@ -51,6 +49,55 @@ enum ConnectLayout {
     static func barInsets(cell: CGRect?, bar: CGRect) -> (leading: CGFloat, trailing: CGFloat) {
         guard let cell, cell.width > 0, cell.minX >= bar.minX, cell.maxX <= bar.maxX else { return (16, 16) }
         return (cell.minX - bar.minX, bar.maxX - cell.maxX)
+    }
+}
+
+/// A sign-in started while typing (Go or the bar's button) keeps the typing layout: the keys go
+/// down for it, but the whole screen doesn't flash back, and if it fails the field is still on
+/// screen to put the cursor back in. Once the attempt has ended, it holds only until the keys are
+/// back up or for `refocusWait`, whichever is first, so a focus that doesn't land (a browser sheet
+/// still closing, a hardware keyboard, the app in the background) gives back the whole screen.
+struct TypingHold: Equatable {
+    enum Phase: Equatable {
+        case off
+        /// From Go until the attempt ends; the waiting card may show.
+        case signingIn
+        /// Failed: the cursor is on its way back to the address.
+        case refocusing
+    }
+
+    static let refocusWait: Duration = .seconds(1)
+
+    private(set) var phase = Phase.off
+    /// Counts attempts, so a wait from an earlier one can't end a later one's hold.
+    private(set) var attempt = 0
+
+    var holds: Bool { phase != .off }
+
+    /// A sign-in starts, from the typing layout or not.
+    mutating func start(typing: Bool) {
+        attempt += 1
+        phase = typing ? .signingIn : .off
+    }
+
+    /// The attempt ended. Returns whether to put the cursor back in the address: only for a held
+    /// one that failed with the keys down (the bar's button leaves them up), at a text size that
+    /// still has the typing layout.
+    mutating func end(failed: Bool, keysUp: Bool, textSize: DynamicTypeSize) -> Bool {
+        guard phase == .signingIn else { return false }
+        let back = failed && !keysUp && ConnectLayout.hasTypingLayout(textSize)
+        phase = back ? .refocusing : .off
+        return phase == .refocusing
+    }
+
+    /// The keys are up in the address: the usual rules take over.
+    mutating func keysCameUp() {
+        phase = .off
+    }
+
+    /// `refocusWait` after `end` asked for the cursor, for `attempt`.
+    mutating func waited(for attempt: Int) {
+        if phase == .refocusing, attempt == self.attempt { phase = .off }
     }
 }
 
