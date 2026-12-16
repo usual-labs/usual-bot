@@ -206,6 +206,8 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: reload) {
                 settledReload = reload
                 apply { $0.reload(reload) }
+                let awaited = tracker.state.opening.awaited == reload
+                tracker.state.opening.log.reloaded(reload, stillAwaited: awaited)
                 #if os(iOS)
                     apply {
                         let (move, row) = $0.openingLoadByID(reload, spot: opening)

@@ -44,6 +44,8 @@ struct ConversationOpening {
     /// iPhone: the scroll view was asked to put the row at the top by its ID; its next report
     /// says where it went.
     private(set) var byID = false
+    /// Temporary: `--log-new-line` (Debug).
+    var log = NewLineLog()
 
     /// The scroll view reported: the moment due, taken once.
     mutating func take() -> Moment? {
@@ -121,18 +123,28 @@ extension ConversationScrollState {
         spot: (ConversationOpening.Moment) -> ConversationOpening.Spot?
     ) -> CGFloat?? {
         if let landing = anchor.takeLanding(), opening.landed(in: landing.load) {
+            let row = spot(.load)?.row
+            let (top, seen) = (row.flatMap(anchor.top(of:)), viewport)
+            opening.log.landed(landing.load, row: row, top: top, held: landing.placed, shown: shown, viewport: seen)
             // Its row held at the top in that layout, or the end, as any load.
             guard landing.placed, shown else { return .some(placeOpening(followsEnd: true)) }
             _ = placeOpening(followsEnd: false)
             return .some(nil)
         }
-        guard shown, let moment = opening.take(), let found = spot(moment) else { return nil }
+        guard shown, let moment = opening.take() else { return nil }
+        guard let found = spot(moment) else {
+            opening.log.left(moment)
+            return nil
+        }
         opening.found(at: moment, awaiting: awaiting)
+        opening.log.found(moment, awaiting: awaiting)
         let margin = ConversationOpening.margin
         let top = found.row.flatMap(anchor.top(of:)).map { max((($0 - margin) * scale).rounded(.up) / scale, 0) }
         let move = open(at: top)
         // The row is the one held, so nothing above it moves it.
         if !followsEnd, let row = found.row { anchor.hold(row, margin: margin) }
+        let (rowTop, follows, seen) = (found.row.flatMap(anchor.top(of:)), followsEnd, viewport)
+        opening.log.placed(moment, row: found.row, top: rowTop, move: move, followsEnd: follows, viewport: seen)
         return .some(move)
     }
 
@@ -145,11 +157,19 @@ extension ConversationScrollState {
         if opening.byID {
             opening.movesByID(false)
             guard let viewport else { return (nil, nil) }
-            return (.some(placeOpening(followsEnd: viewport.offset >= viewport.end - 1)), nil)
+            let move = placeOpening(followsEnd: viewport.offset >= viewport.end - 1)
+            let follows = followsEnd
+            opening.log.movedByID(followsEnd: follows, viewport: viewport)
+            return (.some(move), nil)
         }
-        guard let moment = opening.take(), let found = spot(moment) else { return (nil, nil) }
+        guard let moment = opening.take() else { return (nil, nil) }
+        guard let found = spot(moment) else {
+            opening.log.left(moment)
+            return (nil, nil)
+        }
         opening.found(at: moment, awaiting: awaiting)
-        return byID(found)
+        opening.log.found(moment, awaiting: awaiting)
+        return byID(found, at: moment)
     }
 
     /// iPhone: the transcript was loaded again; for the opening's own load, the same as a report.
@@ -157,12 +177,20 @@ extension ConversationScrollState {
         _ load: Int, spot: (ConversationOpening.Moment) -> ConversationOpening.Spot?
     ) -> (move: CGFloat??, row: Int?) {
         guard opening.takeLoad(load) else { return (nil, nil) }
-        return byID(spot(.load) ?? .init(row: nil))
+        return byID(spot(.load) ?? .init(row: nil), at: .load)
     }
 
-    private mutating func byID(_ spot: ConversationOpening.Spot) -> (move: CGFloat??, row: Int?) {
-        guard let row = spot.row else { return (.some(placeOpening(followsEnd: true)), nil) }
+    private mutating func byID(
+        _ spot: ConversationOpening.Spot, at moment: ConversationOpening.Moment
+    ) -> (move: CGFloat??, row: Int?) {
+        guard let row = spot.row else {
+            let move = placeOpening(followsEnd: true)
+            let seen = viewport
+            opening.log.placed(moment, row: nil, top: nil, move: move, followsEnd: true, viewport: seen)
+            return (.some(move), nil)
+        }
         opening.movesByID(true)
+        opening.log.asked(moment, row: row)
         return (.some(nil), row)
     }
 

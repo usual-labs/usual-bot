@@ -281,6 +281,7 @@ public final class ChatThread {
             markViewed()
             #if DEBUG
                 comeBackInDemo()
+                reloadInDemo()
             #endif
         }
     }
@@ -312,7 +313,12 @@ public final class ChatThread {
         return sessionID == nil
     }
     /// Opening is under way: the gateway's copy of the transcript may be on its way.
-    public var isOpening: Bool { openTask != nil }
+    public var isOpening: Bool {
+        #if DEBUG
+            if demoOpening { return true }
+        #endif
+        return openTask != nil
+    }
     /// `open` would start opening: not attached and not already opening.
     var needsOpening: Bool { sessionID == nil && openTask == nil }
     /// Set by the app: an open finished, either way, so another chat can start opening.
@@ -1324,6 +1330,32 @@ public final class ChatThread {
             sessionID = nil
             detachedAt = .now
             demoComesBack = true
+        }
+
+        /// The demo: this chat shows a saved copy, not attached, and the gateway's copy a moment
+        /// after it's first on screen, as a chat opened from a notification does (`DemoReload`).
+        @ObservationIgnored var demoReload: (after: Duration, history: [HistoryMessage])?
+        /// Loading the demo's gateway copy, as `isOpening` says of a real open.
+        var demoOpening = false
+
+        func showDemoSavedCopy(_ saved: [HistoryMessage], then history: [HistoryMessage], after: Duration) {
+            state = ThreadState(history: saved, running: false)
+            sessionID = nil
+            demoReload = (after, history)
+            demoOpening = true
+        }
+
+        /// The same path the gateway's copy takes: attached, and the transcript loaded again.
+        func reloadInDemo() {
+            guard let reload = demoReload else { return }
+            demoReload = nil
+            Task { [weak self] in
+                try? await Task.sleep(for: reload.after)
+                guard let self else { return }
+                sessionID = "sample"
+                replaceTranscript(with: reload.history)
+                demoOpening = false
+            }
         }
 
         func comeBackInDemo() {

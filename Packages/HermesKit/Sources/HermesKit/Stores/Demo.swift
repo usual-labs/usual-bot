@@ -473,8 +473,9 @@
                 let asked = ago(minutesAgo + 1)
                 let ask = id == "scribe" ? dated(DemoUnread.scribeAsk, from: asked, to: asked) : []
                 let reply = dated([message], from: ago(minutesAgo), to: ago(minutesAgo))
-                threads[id] = ChatThread.sample(
-                    id, state: ThreadState(history: before + voiceNote + ask + reply, running: false))
+                let history = before + voiceNote + ask + reply
+                threads[id] = ChatThread.sample(id, state: ThreadState(history: history, running: false))
+                if id == "scribe" { DemoReload.apply(to: threads[id], history: history) }
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
             // Scribe's model takes three thinking levels, with a saved level it doesn't take:
