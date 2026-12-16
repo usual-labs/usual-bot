@@ -333,6 +333,25 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Opening a room replaces `ThreadPane`, so every kept chat goes with it. Keeping the pane built
   and hidden under the room kept them, but made switches to and from rooms about 40 ms slower, so
   it was left out.
+- **A kept chat must not read the message box's height from a shared, observed object.** On
+  the Mac the kept chats share one box, and each leaves room for its own chat's box under its
+  conversation. A height is filed with the chat it was measured for (`ComposerMeasure`,
+  `ComposerRooms`) and reaches each kept conversation as a value. When they read one observed
+  object instead, a chat you went back to could keep the last chat's room. A Debug log showed
+  their bodies running inside the write of the new height and reading the old one; Observation
+  tells before it stores. That nothing ran them again afterwards is a reading.
+  - **Measures taken before the bars report the new chat are dropped** (`settled`). Until then
+    the room above the box is still the last chat's (`ShowsOverComposer`). The settled measure
+    that follows carries the full height, so nothing is lost.
+  - **Not fixed:** state in the box that resets in `onChange` one update after a switch (the
+    edit, dictation, the bars shown in full) can make a settled measure wrong for one update. It
+    corrects itself, unless you switch away inside that update: then the chat is off until its
+    next visit. A bar appearing inside a chat is first measured with the old top padding, as
+    before.
+  - **Not verified:** a build with an unused log in it never showed the fault, and nobody knows
+    why. A switch between two chats of equal height relies on SwiftUI running the transform again
+    when only `settled` changes; only `ComposerRoomTests` backs that. That test passes on `main`
+    too, so it guards the wiring; the on-screen run is the proof.
 - **Opening a chat is SwiftUI building its rows, not text.** Measured in December 2026 with
   the switch bench, which counts in whole frames (about 17 ms). Opening a chat that isn't kept
   took about 200 ms; Ledger, with three rows, took 183 ms:

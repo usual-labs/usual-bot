@@ -59,6 +59,8 @@ struct ThreadPane: View {
     @State private var recent = Unobserved(RecentChats())
     /// Which of the kept chats is on screen.
     @State private var sights = KeptSights()
+    /// Mac: the room each kept chat leaves for its message box.
+    @State private var composerRooms = ComposerRooms()
     /// Find, pins and the other ways through this chat.
     @State private var finder = ChatFinder()
     #if os(macOS)
@@ -113,7 +115,7 @@ struct ThreadPane: View {
                 finder, chat: contact.id, isRoom: false, items: { [thread] in thread?.state.items ?? [] },
                 hasAll: { [thread] in thread?.hasFullHistory ?? false }
             )
-            .chatBars(chat: contact.id) {
+            .chatBars(chat: contact.id, measured: tookComposer) {
                 namePill
             } actions: {
                 browserButton
@@ -485,6 +487,7 @@ struct ThreadPane: View {
             let shown = chat.contact.id == contact.id
             KeptTranscript(
                 chat: chat, sight: sights.sight(of: chat.contact.id, shown: shown),
+                composerRoom: composerRooms.room(for: chat.contact.id),
                 jump: shown ? jump ?? finder.jump : nil,
                 actions: actions(contact: chat.contact, thread: chat.thread),
                 editing: shown ? editing : nil,
@@ -497,6 +500,11 @@ struct ThreadPane: View {
             // would have built every kept chat's transcript again.
             .equatable()
         }
+    }
+
+    private func tookComposer(_ measure: ComposerMeasure) {
+        var rooms = composerRooms
+        if rooms.take(measure) { composerRooms = rooms }
     }
 
     /// The chats to keep built, this one among them once it's ready.
@@ -531,12 +539,13 @@ extension View {
     /// scrolls beneath them. On iPhone the name and actions ride in the navigation bar, which the
     /// system draws in Liquid Glass; on the Mac they float over the conversation in glass of their
     /// own.
-    /// `chat`: whose message box `bottom` is (`leavesRoomForComposer`).
+    /// `chat`: whose message box `bottom` is. `measured`: Mac, the box and its bars measured with
+    /// that chat, for conversations that leave room for it (`ComposerRooms`).
     func chatBars(
-        chat: Contact.ID, @ViewBuilder top: () -> some View, @ViewBuilder actions: () -> some View = { EmptyView() },
-        @ViewBuilder bottom: () -> some View
+        chat: Contact.ID, measured: ((ComposerMeasure) -> Void)? = nil, @ViewBuilder top: () -> some View,
+        @ViewBuilder actions: () -> some View = { EmptyView() }, @ViewBuilder bottom: () -> some View
     ) -> some View {
-        modifier(ChatBars(chat: chat, top: top(), actions: actions(), bottom: bottom()))
+        modifier(ChatBars(chat: chat, measured: measured, top: top(), actions: actions(), bottom: bottom()))
     }
 
     #if os(iOS)
@@ -655,12 +664,13 @@ struct NamePill: View {
 
 private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     let chat: Contact.ID
+    let measured: ((ComposerMeasure) -> Void)?
     let top: Top
     let actions: Actions
     let bottom: Bottom
     /// Counts clicks and taps on the conversation, so the message box can close its menu.
     @State private var taps = ConversationTaps()
-    /// Mac: how tall the message box is, and the chat it's for.
+    /// Mac: how tall the message box on screen is.
     @State private var composer = ComposerRoom()
     /// Mac: whether a bar shows over the message box, and whose box it is (`showsOverComposer`).
     @State private var barsOverComposer: ShowsOverComposer.Value?
@@ -724,8 +734,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
         /// The message box is drawn over the conversation, and only its height reaches it: as a bar
         /// it was measured again on every switch, and its height changes from chat to chat, which
         /// laid out every kept chat beneath it again too. Each conversation leaves room for its own
-        /// chat's box (`leavesRoomForComposer`). The header keeps its bar: it's as tall in every
-        /// chat, and its soft edge is the bar's.
+        /// chat's box (`ComposerRooms`). The header keeps its bar: it's as tall in every chat, and
+        /// its soft edge is the bar's.
         private func macBars(_ conversation: some View, @ViewBuilder bottom: () -> some View) -> some View {
             conversation
                 .environment(\.composerRoom, composer)
@@ -743,13 +753,18 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                         .background { HeaderGlass(ground: Theme.pane).padding(.bottom, -HeaderGlass.fade) }
                 }
                 .overlay(alignment: .bottom) {
-                    bottom().onGeometryChange(for: CGFloat.self, of: \.size.height) { composer.height = $0 }
-                        // The floor spans the pane, not just the box's column.
-                        .frame(maxWidth: .infinity)
-                        .composerFloor()
+                    // Measured with the chat it was built for, as one value (`ComposerMeasure`).
+                    let settled = barsOverComposer?.chat == chat
+                    bottom().onGeometryChange(for: ComposerMeasure.self) { [chat] in
+                        ComposerMeasure(chat: chat, height: $0.size.height, settled: settled)
+                    } action: { measure in
+                        composer.height = measure.height
+                        measured?(measure)
+                    }
+                    // The floor spans the pane, not just the box's column.
+                    .frame(maxWidth: .infinity)
+                    .composerFloor()
                 }
-                // The box is the new chat's from the switch on, whether or not its height changed.
-                .onChange(of: chat, initial: true) { composer.chat = chat }
                 .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
         }
     #endif
