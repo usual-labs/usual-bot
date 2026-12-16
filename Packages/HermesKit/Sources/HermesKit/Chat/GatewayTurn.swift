@@ -105,7 +105,7 @@ enum GatewayTurn {
     /// What the sidebar says when one of these is the chat's newest message. The gateway's preview
     /// comes without its kind, and cut short.
     static func preview(of text: String) -> String? {
-        if text.hasPrefix(processPrefix) { return String(localized: "Background command finished") }
+        if text.hasPrefix(processPrefix) { return processFinished }
         if text.hasPrefix(delegationPrefix) { return agentWorkFinished }
         if let (routine, _) = routineResult(text) { return fromRoutine(routine) }
         if let (bot, _) = botMessage(text) { return String(localized: "Message from \(bot)") }
@@ -113,6 +113,14 @@ enum GatewayTurn {
         if text.hasPrefix(steerPrefix) { return steerPreview }
         if let plugin = PluginCard.plugin(inLine: text) { return PluginCard.preview(plugin: plugin) }
         return nil
+    }
+
+    private static var processFinished: String { String(localized: "Background command finished") }
+
+    /// A preview for a background command's or helpers' notice: how the Bot works, which the
+    /// Simple view leaves out of the chat.
+    static func isWorkPreview(_ preview: String) -> Bool {
+        preview == processFinished || preview == agentWorkFinished
     }
 
     static func fromRoutine(_ name: String) -> String { String(localized: "From the routine “\(name)”") }

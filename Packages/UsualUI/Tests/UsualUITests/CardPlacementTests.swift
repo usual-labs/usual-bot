@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import HermesKit
@@ -58,6 +59,40 @@ struct CardPlacementTests {
         #expect(
             TranscriptView.rows(of: items, cardsAt: 7, folding: exchanges, showingTools: false).map(\.id)
                 == [0, 3, 4, 5, -1, -2])
+    }
+
+    /// In Simple a background command's notice goes: it ends the exchange before it, and leaves no
+    /// row, no empty exchange and no date label of its own. The reply after it takes the date.
+    @Test func simpleHidesABackgroundCommandsNoticeAndLeavesNothingBehind() {
+        let yesterday = Date.now.addingTimeInterval(-86_400)
+        var items = items([0, 1, 2, 3, 4])
+        items[0].content = .user("Check the backups.")
+        items[1].content = .botMessage(from: "CMO", text: "Move the routines.", isNote: false)
+        items[3].content = .result(
+            title: "./verify.sh",
+            detail: "Background process proc_1 completed normally (exit code 0).\nCommand: ./verify.sh\nOutput:\nok")
+        items[4].content = .assistant("All backups verified.")
+        for index in 0..<3 { items[index].date = yesterday }
+        items[3].date = .now
+        items[4].date = .now.addingTimeInterval(5)
+        let exchanges = BotExchange.all(in: items)
+        #expect(exchanges.map(\.items) == [1..<3])
+
+        let simple = TranscriptView.rows(of: items, cardsAt: 5, folding: exchanges, showingTools: false)
+        #expect(simple.map(\.id) == [0, 1, 4, -1, -2])
+        #expect(simple.allSatisfy { $0.items?.isEmpty != true })
+        // Advanced is as it was: the notice has its own row.
+        #expect(TranscriptView.rows(of: items, cardsAt: 5, folding: exchanges).map(\.id) == [0, 1, 3, 4, -1, -2])
+
+        let dates = DateLabels.labels(for: items.filter { !$0.isToolActivity })
+        #expect(dates[3] == nil)
+        #expect(dates[4] != nil)
+        // The notice was the newest thing, the reply not here yet: no label waits for it.
+        #expect(DateLabels.labels(for: items.prefix(4).filter { !$0.isToolActivity }).keys.sorted() == [0])
+        // Two replies either side of a hidden notice join, as across a hidden tool line.
+        let replies = [items[4], items[3], items[4]].enumerated().map { TranscriptItem(id: $0, content: $1.content) }
+        #expect(TranscriptView.joins(replies, at: 2, dates: [:], showingTools: false).above)
+        #expect(!TranscriptView.joins(replies, at: 2, dates: [:], showingTools: true).above)
     }
 
     /// Two replies with a hidden tool line between them read as one answer; shown, the line parts them.

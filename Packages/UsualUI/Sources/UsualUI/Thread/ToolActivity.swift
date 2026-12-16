@@ -2,14 +2,15 @@ import HermesKit
 
 extension TranscriptItem {
     /// What a Bot did on the way to a reply rather than said: tool steps, its to-do list and
-    /// helpers, helpers finishing, and the approvals you answered. Only the Advanced view shows
-    /// these (`AppPreferences.advancedViewKey`); messages, Bot-to-Bot talk and routines' output stay,
-    /// and so does a background command ending: it can end hours after the reply that started it,
-    /// and the bar above the message box said it was running.
+    /// helpers, the approvals you answered, and Hermes's notices that a background command or
+    /// helpers finished. Only the Advanced view shows these (`AppPreferences.advancedViewKey`);
+    /// messages, Bot-to-Bot talk and routines' output stay. A command's notice holds the command
+    /// and its raw output. Hermes starts a turn with it, so the Bot's reply says what happened.
     var isToolActivity: Bool {
         switch content {
         case .activity, .progress, .approvals: true
-        case .result(_, let detail): HelperReport.parse(detail) != nil
+        // Every outcome, and a notice in a shape `ProcessReport` doesn't read, too.
+        case .result(_, let detail): detail.hasPrefix("Background process ") || HelperReport.parse(detail) != nil
         default: false
         }
     }
