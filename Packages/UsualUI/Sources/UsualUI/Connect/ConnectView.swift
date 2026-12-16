@@ -20,12 +20,23 @@ struct ConnectView<Options: View>: View {
     /// iPhone: the address cell's frame and the bar's, so the bar's button lines up with the cell.
     @State private var cellFrame: CGRect?
     @State private var barFrame: CGRect = .zero
+    /// The typing layout as on screen: it lets go a turn after the keys go down, so Go's
+    /// `onSubmit`, which comes after the field let go and the keys started down, still sees it.
+    @State private var showsTyping = false
+    /// A sign-in started while typing, until it ends or the keys are back up after it failed.
+    @State private var holdsTyping = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
-    /// Typing in the address with the on-screen keys up: only the field stays, and Sign In
-    /// rides the keys (`ConnectLayout`).
-    private var typing: Bool {
+    /// Typing in the address with the on-screen keys up.
+    private var keysUp: Bool {
         ConnectLayout.isTyping(
-            addressFocused: addressFocused, keyboardHeight: keyboardHeight, signingIn: isSigningIn)
+            addressFocused: addressFocused, keyboardHeight: keyboardHeight, signingIn: isSigningIn,
+            textSize: textSize)
+    }
+
+    /// Only the field stays, and Sign In rides the keys (`ConnectLayout`).
+    private var typing: Bool {
+        ConnectLayout.showsTypingLayout(typing: keysUp || showsTyping, held: holdsTyping, textSize: textSize)
     }
 
     var body: some View {
@@ -66,7 +77,8 @@ struct ConnectView<Options: View>: View {
                     #if os(iOS)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
-                        .submitLabel(.go)
+                        // Go only with the typing layout; elsewhere the screen is as it was.
+                        .submitLabel(ConnectLayout.hasTypingLayout(textSize) ? .go : .return)
                         .listRowBackground(measuredCellBackground)
                     #endif
                     .focused($addressFocused)
@@ -110,12 +122,24 @@ struct ConnectView<Options: View>: View {
             // `safeAreaBar`: that one's empty host stays an accessibility element with the keys
             // down.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if typing { bar }
+                if typing, !isSigningIn { bar }
             }
             .readsKeyboardHeight($keyboardHeight)
-            // A sign-in that failed after the waiting card: back to the address, to fix it.
+            // A held sign-in that failed after the waiting card goes back to the address; one
+            // cancelled or done lets go.
             .onChange(of: isSigningIn) { was, now in
-                if was, !now, model.problem != nil { refocusAddress() }
+                guard was, !now, holdsTyping else { return }
+                if model.problem != nil { refocusAddress() } else { holdsTyping = false }
+            }
+            // Keys back up after a failure: today's rules again, so putting them down brings
+            // the whole screen back.
+            .onChange(of: keysUp) { _, up in
+                if up {
+                    showsTyping = true
+                    holdsTyping = false
+                } else {
+                    Task { @MainActor in if !keysUp { showsTyping = false } }
+                }
             }
             // Once per visit, not each time the section comes back with the keys down.
             .task(id: isAdding ? model.cloudHomeGateway?.id ?? "" : nil) {
@@ -175,7 +199,7 @@ struct ConnectView<Options: View>: View {
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(Theme.secondaryInk)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            } else if typing, isAdding {
+            } else if typing, isAdding, !isSigningIn {
                 // Its row has stepped out, so it takes Back's place.
                 cancelButton.frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -208,7 +232,7 @@ struct ConnectView<Options: View>: View {
     private var isAdding: Bool { model.returnGatewayID != nil }
 
     /// Back, or Add Gateway's Cancel while typing.
-    private var hasTopAction: Bool { back != nil || (typing && isAdding) }
+    private var hasTopAction: Bool { back != nil || (typing && isAdding && !isSigningIn) }
 
     private var isSigningIn: Bool {
         if case .signingIn = model.session { return true }
@@ -269,17 +293,24 @@ struct ConnectView<Options: View>: View {
 
     private func signIn() {
         guard !model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        #if os(iOS)
+            // Go or the bar's button: the keys go down for the sign-in, the layout stays.
+            holdsTyping = typing
+        #endif
         model.signIn(presenter: presenter)
         #if os(iOS)
-            // One that failed at once, such as an address that doesn't parse.
-            if !isSigningIn, model.problem != nil { refocusAddress() }
+            // One that failed at once, such as an address that doesn't parse. The bar's button
+            // leaves the keys up, so there's nothing to hold or put back.
+            if holdsTyping, !isSigningIn {
+                if model.problem != nil, !keysUp { refocusAddress() } else { holdsTyping = false }
+            }
         #endif
     }
 
     #if os(iOS)
-        /// iPhone: puts the cursor back in the address after a failed sign-in, so the keys come
-        /// back with the problem under the field. A turn later: the field is only just back in
-        /// place of the waiting card, and Go's return lets go of it after `onSubmit`.
+        /// After a failed sign-in started from the address while typing, puts the cursor back in
+        /// it, so the keys come back with the problem under the field. Asked for on the next
+        /// main-actor turn, once Go's return is done with the field.
         private func refocusAddress() {
             Task { @MainActor in addressFocused = true }
         }

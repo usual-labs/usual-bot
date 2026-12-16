@@ -9,8 +9,10 @@ import SwiftUI
 /// or Cancel, the title and its line, the field, and Sign In in a bar on the keys. The rest steps
 /// out so the field and the button fit above the keys on every iPhone, and comes back when the
 /// keys go down. Stepping out is how they fit, not scrolling: asking the form to scroll as the
-/// keys come up never worked reliably. A hardware keyboard covers nothing, so with one nothing
-/// changes. The Mac never reports keys, so it always has the whole screen.
+/// keys come up never worked reliably. A hardware keyboard covers nothing, so with one the screen
+/// stays whole. Neither does the Mac report keys. From the largest standard text size up, a
+/// problem under the field no longer fits above the bar on an iPhone SE, so there the screen
+/// stays whole too, as it was before the typing layout.
 enum ConnectLayout {
     /// The shortest on-screen keyboard is taller than this; an iPad's shortcut bar for a hardware
     /// keyboard is shorter.
@@ -18,9 +20,23 @@ enum ConnectLayout {
 
     /// - Parameter keyboardHeight: how much of the window the keyboard covers above the home
     ///   indicator, 0 when it's down.
-    static func isTyping(addressFocused: Bool, keyboardHeight: CGFloat, signingIn: Bool) -> Bool {
+    static func isTyping(
+        addressFocused: Bool, keyboardHeight: CGFloat, signingIn: Bool, textSize: DynamicTypeSize
+    ) -> Bool {
         // Signing in, the waiting card replaces the field.
-        addressFocused && keyboardHeight >= onScreenKeysHeight && !signingIn
+        addressFocused && keyboardHeight >= onScreenKeysHeight && !signingIn && hasTypingLayout(textSize)
+    }
+
+    /// Whether the typing layout is used at all at this text size.
+    static func hasTypingLayout(_ textSize: DynamicTypeSize) -> Bool {
+        textSize < .xxxLarge
+    }
+
+    /// A sign-in started while typing keeps the typing layout until it ends (`held`), so the
+    /// keys going down for it don't bring the whole screen back for a moment, and after a
+    /// failure the field is still on screen to put the cursor back in.
+    static func showsTypingLayout(typing: Bool, held: Bool, textSize: DynamicTypeSize) -> Bool {
+        typing || (held && hasTypingLayout(textSize))
     }
 
     /// How much the keyboard covers above the home indicator, from a view's bottom safe area,

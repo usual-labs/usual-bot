@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftUI
 import Testing
 
 @testable import UsualUI
@@ -8,24 +9,47 @@ struct ConnectLayoutTests {
     /// An iPhone's keys, from the top of the keyboard to the home indicator.
     private let keys: CGFloat = 302
 
-    @Test func typingNeedsTheFieldFocusedWithTheKeysUp() {
-        #expect(ConnectLayout.isTyping(addressFocused: true, keyboardHeight: keys, signingIn: false))
-        // Keys down, or up for another field: the whole screen.
-        #expect(!ConnectLayout.isTyping(addressFocused: false, keyboardHeight: 0, signingIn: false))
-        #expect(!ConnectLayout.isTyping(addressFocused: false, keyboardHeight: keys, signingIn: false))
-        #expect(!ConnectLayout.isTyping(addressFocused: true, keyboardHeight: 0, signingIn: false))
+    private func typing(
+        _ focused: Bool, _ keyboard: CGFloat, signingIn: Bool = false, textSize: DynamicTypeSize = .large
+    ) -> Bool {
+        ConnectLayout.isTyping(
+            addressFocused: focused, keyboardHeight: keyboard, signingIn: signingIn, textSize: textSize)
     }
 
-    @Test func aHardwareKeyboardChangesNothing() {
+    @Test func typingNeedsTheFieldFocusedWithTheKeysUp() {
+        #expect(typing(true, keys))
+        // Keys down, or up for another field: the whole screen.
+        #expect(!typing(false, 0))
+        #expect(!typing(false, keys))
+        #expect(!typing(true, 0))
+    }
+
+    @Test func aHardwareKeyboardKeepsTheWholeScreen() {
         // No keys on screen, or only an iPad's shortcut bar.
         for height: CGFloat in [0, 55, 70, 119] {
-            #expect(!ConnectLayout.isTyping(addressFocused: true, keyboardHeight: height, signingIn: false))
+            #expect(!typing(true, height))
         }
-        #expect(ConnectLayout.isTyping(addressFocused: true, keyboardHeight: 120, signingIn: false))
+        #expect(typing(true, 120))
     }
 
     @Test func signingInIsNeverTyping() {
-        #expect(!ConnectLayout.isTyping(addressFocused: true, keyboardHeight: keys, signingIn: true))
+        #expect(!typing(true, keys, signingIn: true))
+    }
+
+    @Test func theLargestTextSizesKeepTheWholeScreen() {
+        #expect(typing(true, keys, textSize: .xxLarge))
+        // An SE's problem under the field runs under the bar from here.
+        for size: DynamicTypeSize in [.xxxLarge, .accessibility1, .accessibility3, .accessibility5] {
+            #expect(!typing(true, keys, textSize: size))
+            #expect(!ConnectLayout.showsTypingLayout(typing: false, held: true, textSize: size))
+        }
+    }
+
+    @Test func aSignInStartedWhileTypingHoldsTheLayout() {
+        // The keys went down for it: still the typing layout while it's held.
+        #expect(ConnectLayout.showsTypingLayout(typing: false, held: true, textSize: .large))
+        #expect(ConnectLayout.showsTypingLayout(typing: true, held: false, textSize: .large))
+        #expect(!ConnectLayout.showsTypingLayout(typing: false, held: false, textSize: .large))
     }
 
     @Test func theKeyboardIsWhatItCoversAboveTheHomeIndicator() {
