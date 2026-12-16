@@ -30,6 +30,8 @@
         let marked: () -> Void
         /// A click on the conversation.
         let clicked: () -> Void
+        /// A kept chat shown again (`TranscriptScrollView.shownAgain`).
+        var shownAgain: () -> Void = {}
         @ViewBuilder let content: Content
         /// The conversation's environment, for the messages' own hosting view
         /// (`handsOnEnvironment`).
@@ -56,6 +58,7 @@
             view.scrollingByHand = scrollingByHand
             view.marked = marked
             view.clicked = clicked
+            view.shownAgain = shownAgain
             context.coordinator.host?.rootView = root(for: view, context)
             view.follow(context.environment.conversationSight)
             view.setInsets(top: insets.top, bottom: insets.bottom)

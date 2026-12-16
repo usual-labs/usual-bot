@@ -27,8 +27,6 @@ struct RoomPane: View {
     @State private var showsInfo = false
     /// As in a chat: the newest messages, and earlier ones as you scroll up.
     @State private var window = TranscriptWindow()
-    /// Opening a room asks its conversation to go to the NEW line.
-    @State private var opening = LineOpening()
     /// A message a search jumped to, kept in what's shown.
     @State private var jumpedTo: MessageJump?
     /// Find, pins and the other ways through this room.
@@ -202,7 +200,7 @@ struct RoomPane: View {
             },
             earlier: { window.showEarlier($0, in: room.state.items, including: target) },
             hasEarlier: { window.start(in: room.state.items, including: target) > 0 },
-            opening: opening, newLine: room.newLine, newLineRow: lineRow, running: room.isBusy
+            opening: { _ in openingSpot }, openingRow: openingRow
         ) {
             if !room.driverRunning {
                 NoticeLine(
@@ -216,7 +214,7 @@ struct RoomPane: View {
                 for: showsTools ? room.state.items : room.state.items.filter { !$0.isToolActivity })
             ForEach(items[start...].filter { showsTools || !$0.isToolActivity }) { item in
                 Group {
-                    if item.id == lineRow { NewMessagesLine(row: item.id) }
+                    if item.id == lineRow { NewMessagesLine() }
                     if let date = dates[item.id] { DateLabel(text: date) }
                     if let quote = room.state.replyTo(item.id) { replyQuote(quote, in: item.id) }
                     if let files = room.state.files[item.id] {
@@ -303,14 +301,6 @@ struct RoomPane: View {
         .onAppear {
             window.hold(room.state.items)
             room.opened()
-            if LineOpening.opens(at: room.newLine, jump: jump ?? finder.jump) {
-                let items = room.state.items
-                let line = room.newLine?.itemID(in: items)
-                let start = window.start(in: items, including: target ?? line)
-                let row = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: line)
-                // A room has no saved copy to replace: nothing to wait for.
-                opening.open(LineOpening.Ask(running: room.isBusy, hasLine: row != nil))
-            }
         }
         .onChange(of: room.state.items.isEmpty) { window.reset(room.state.items) }
         .onChange(of: jump ?? finder.jump, initial: true) { _, new in if let new { jumpedTo = new } }
@@ -328,6 +318,26 @@ struct RoomPane: View {
     /// holds the room, and two cards with a way to carry on would be one too many.
     private var shownPause: PausedDiscussion? {
         room.retries.isEmpty && room.approvals.isEmpty && !room.isBusy && room.pending.isEmpty ? room.pause : nil
+    }
+
+    /// What the room opens at (`ConversationOpening`): the message the NEW line goes above. A room
+    /// has no saved copy that a load replaces, so its one moment is the first.
+    private var openingSpot: ConversationOpening.Spot? {
+        guard jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
+        let items = room.state.items
+        let lineID = line.itemID(in: items)
+        let start = window.start(in: items, including: target ?? lineID)
+        return ConversationOpening.Spot(
+            row: Self.newLineRow(in: items, from: start, showingTools: showsTools, line: lineID))
+    }
+
+    /// iPhone: the message the room's first position puts at the top.
+    private var openingRow: Int? {
+        #if os(iOS)
+            openingSpot?.row
+        #else
+            nil
+        #endif
     }
 
     /// The message the NEW line goes above: the first one shown from the line's on. A tool line

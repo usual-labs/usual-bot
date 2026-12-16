@@ -564,9 +564,9 @@ sending also puts the keyboard away; tap the message box to write again.
   device.
 - **The NEW line.** Open a chat or room with replies you haven't read and a blue **NEW** line
   sits above the first of them, or above the message you marked unread from, and the chat opens
-  there. A reply still being written isn't followed until you go to the end. It stays put while
-  you read, and coming back to the window or the app moves it only if more replies came meanwhile.
-  Open the chat again with nothing new and it's gone.
+  there. It stays put while you read, and coming back to the window or the app moves it only if
+  more replies came meanwhile. Open the chat again with nothing new and it's gone. On the Mac,
+  going back to a chat the window still has open keeps it.
 - **Reply to part of a message.** Select some words and choose **Reply**: on the Mac from the
   button over the selection, by right-clicking it, or with ⌘L; on iPhone from the selection's menu
   in **Select Text**, which stays open so you can pick more. Type what you want to say to those

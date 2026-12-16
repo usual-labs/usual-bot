@@ -86,19 +86,12 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   `tip` rather than `help`. Unverified: that a wheel scroll with the pointer on the rail still
   scrolls the conversation, and that the rail costs nothing on a scroll's frames. Check both with
   `USUALBOT_SCROLL_BENCH` before building on it.
-- **Not yet seen running: opening at the NEW line** (`seekLine`, December 2026). The line tells
-  the conversation where it is (`NewLineSpot`, by its row and the transcript load, so a kept
-  chat's old line, or the line's place before a reload, isn't taken for where it is now; the line
-  is drawn afresh for each load so it reports even where nothing moved), and the chat lands in
-  whichever of the line's and the viewport's reports comes second. After a reload a line's report
-  waits one main-queue turn, so the scroll view's report of the same layout comes first. On iPhone the conversation is hidden (`veil`) from the opening until the scroll view
-  reports the landed offset, or 250 ms. Unverified: that the iPhone's first visible frame is at the
-  line (a frame at the end, or a blank one, would show the veil missed); that the Mac lands in the
-  same layout, with no frame at the end; whether the bars taking their room right after opening
-  push the line under the top bar on iPhone (the chat keeps the bottom line then, as before); how
-  earlier messages coming in above half a second later look; whether 200 ms is
-  long enough for a landing move to show before it's let go (`landingOverdue`). Rooms aren't kept, so every room
-  opening is a fresh one.
+- **Not yet seen running: opening at the NEW line** (`ConversationOpening`, December 2026).
+  Unverified: that iOS applies a first `ScrollPosition(id:anchor:)` before the first frame in
+  this stack, and that its next report after `scrollTo(id:)` for the load is where the row went;
+  that the Mac's first report of a moment comes after the rows are placed in the same layout; and
+  that a report made in the opening's load can't come before that load's own layout. A row whose
+  top isn't recorded opens at the end, as before.
 - **The Mac's grouped `Form` builds every row.** 120 switch rows took about 450 ms, against 60 ms in
   a `LazyVStack` inside the section, so the Skills page lays its rows out itself on the Mac.
   iPhone's form is lazy already.

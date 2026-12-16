@@ -1,9 +1,7 @@
-import HermesKit
 import SwiftUI
 
 /// Open at the newest message, then follow it until the reader scrolls away; a button then offers
-/// the way back. With a NEW line, open at the first new message, unless all that's new fits with
-/// the end. A `jump` from search shows its message instead, highlighted for a moment.
+/// the way back. A `jump` from search shows its message instead, highlighted for a moment.
 struct ConversationScroll<Content: View>: View {
     var reload = 0
     var arrival: [Int] = []
@@ -18,18 +16,10 @@ struct ConversationScroll<Content: View>: View {
     var earlier: (Int) -> Bool = { _ in false }
     /// Whether there are earlier messages to add, asked before the work of adding them starts.
     var hasEarlier: () -> Bool = { false }
-    /// Asked to open at the NEW line, by the view that knows this copy of the chat was just opened.
-    var opening: LineOpening? = nil
-    /// The NEW line. Its going lets go of it; on iPhone, a new one after the app was in the
-    /// background is an opening too. A change of it alone never moves the chat.
-    var newLine: NewLine? = nil
-    /// The row the NEW line is drawn above (`NewMessagesLine`).
-    var newLineRow: Int? = nil
-    /// Others' messages after the NEW line, in which load (`ConversationScrollState.lineNews`).
-    var lineNews: MessageCount? = nil
-    /// A reply is being written.
-    var running = false
-    @ViewBuilder let content: Content
+    /// Where the chat opens, asked at each of the opening's moments (`ConversationOpening`);
+    /// `nil` leaves it as it is.
+    var opening: (ConversationOpening.Moment) -> ConversationOpening.Spot? = { _ in nil }
+    let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var settledReload = 0
@@ -39,10 +29,9 @@ struct ConversationScroll<Content: View>: View {
     @State private var chrome = ConversationChrome()
     @State private var highlighted: Int?
     #if os(iOS)
-        @State private var position = ScrollPosition()
-        /// Kept back while a chat opening at its NEW line hasn't landed there, so its first frame
-        /// isn't its end (`veil`).
-        @State private var veiled = false
+        @State private var position: ScrollPosition
+        /// Opened with the NEW line's row at the top, by its ID.
+        @State private var opensAtRow: Bool
         /// A message's words, shown to select part of.
         @State private var selecting: SelectingText?
         @State private var reveal = TimeReveal()
@@ -54,6 +43,31 @@ struct ConversationScroll<Content: View>: View {
         @Environment(\.conversationClicks) private var clicks
         @Environment(\.displayScale) private var displayScale
     #endif
+
+    /// `openingRow`: iPhone, the row the conversation's first position puts at the top.
+    init(
+        reload: Int = 0, arrival: [Int] = [], sent: MessageCount = MessageCount(),
+        received: MessageCount = MessageCount(), jump: MessageJump? = nil, jumped: @escaping () -> Void = {},
+        earlier: @escaping (Int) -> Bool = { _ in false }, hasEarlier: @escaping () -> Bool = { false },
+        opening: @escaping (ConversationOpening.Moment) -> ConversationOpening.Spot? = { _ in nil },
+        openingRow: Int? = nil, @ViewBuilder content: () -> Content
+    ) {
+        self.reload = reload
+        self.arrival = arrival
+        self.sent = sent
+        self.received = received
+        self.jump = jump
+        self.jumped = jumped
+        self.earlier = earlier
+        self.hasEarlier = hasEarlier
+        self.opening = opening
+        self.content = content()
+        #if os(iOS)
+            let row = ConversationOpening.onPhone ? openingRow : nil
+            _position = State(initialValue: row.map { ScrollPosition(id: $0, anchor: .top) } ?? ScrollPosition())
+            _opensAtRow = State(initialValue: row != nil)
+        #endif
+    }
 
     var body: some View {
         TakesOfferedSize {
@@ -89,7 +103,6 @@ struct ConversationScroll<Content: View>: View {
                 .zoomedFrame(maxWidth: Theme.columnWidth)
                 .padding(.horizontal, ThreadPane.contentMargin)
                 .frame(maxWidth: .infinity)
-                .environment(\.newLineSpot, tracker.newLine)
                 #if os(iOS)
                     .environment(reveal)
                     .modifier(RevealShift(reveal: reveal))
@@ -114,6 +127,7 @@ struct ConversationScroll<Content: View>: View {
             }
         #else
             VStack(alignment: .leading, spacing: 12) { content }
+                .scrollTargetLayout(isEnabled: opensAtRow)
         #endif
     }
 
@@ -133,7 +147,8 @@ struct ConversationScroll<Content: View>: View {
                             if scroll.nearsTop { addEarlier() }
                         },
                         marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
-                        clicked: { clicks?.count += 1 }
+                        clicked: { clicks?.count += 1 },
+                        shownAgain: { tracker.state.opening.shownAgain() }
                     ) {
                         messages
                     }
@@ -153,8 +168,7 @@ struct ConversationScroll<Content: View>: View {
                 .gesture(timesSwipe)
                 .scrollPosition($position)
                 .scrollDismissesKeyboard(.interactively)
-                .defaultScrollAnchor(.bottom, for: .initialOffset)
-                .opacity(veiled ? 0 : 1)
+                .defaultScrollAnchor(opensAtRow ? .top : .bottom, for: .initialOffset)
                 // No size-change anchor: only this policy moves the viewport as the content changes.
                 .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
                     ConversationViewport(
@@ -205,53 +219,10 @@ struct ConversationScroll<Content: View>: View {
         scrollView
             .onChange(of: reload) {
                 settledReload = reload
-                tracker.newLine.load = reload
-                apply {
-                    $0.lineTop = lineTop(above: newLineRow)
-                    return NewLineLog.note("reload \(reload)", &$0) {
-                        $0.reload(reload, hasLine: newLineRow != nil, untouched: tracker.untouched())
-                    }
-                }
+                apply { $0.reload(reload) }
                 if let pending = tracker.pendingJump { show(pending, reach) }
             }
-            .onAppear {
-                settledReload = reload
-                tracker.newLine.load = reload
-                tracker.newLineRow = newLineRow
-                tracker.newLine.moved = { [tracker] in
-                    // After a reload, the scroll view's report of the new layout may come after
-                    // the line's: land once both are in.
-                    guard tracker.state.landsAfterReload else { return lineMoved() }
-                    Task { @MainActor in lineMoved() }
-                }
-                opening?.listen { seekLine($0) }
-            }
-            .onChange(of: newLineRow, initial: true) { old, row in
-                tracker.newLineRow = row
-                // Went, not never there: the first value can come after the opening asked.
-                if row == nil, old != nil {
-                    apply {
-                        $0.lineRowGone()
-                        return nil
-                    }
-                }
-            }
-            .onChange(of: running, initial: true) { tracker.running = running }
-            .onChange(of: newLine, initial: true) { _, line in
-                tracker.newLineValue = line
-                if line == nil {
-                    apply {
-                        $0.lineGone()
-                        return nil
-                    }
-                }
-            }
-            .onChange(of: lineNews, initial: true) {
-                apply {
-                    $0.lineNews(lineNews)
-                    return nil
-                }
-            }
+            .onAppear { settledReload = reload }
             .onDisappear {
                 tracker.earlierSoon?.cancel()
                 #if os(macOS)
@@ -279,9 +250,6 @@ struct ConversationScroll<Content: View>: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { apply { $0.resume() } }
-                #if os(iOS)
-                    cameBack(phase)
-                #endif
             }
             .onChange(of: arrival, initial: true) {
                 apply {
@@ -320,14 +288,6 @@ struct ConversationScroll<Content: View>: View {
                     }
                     // As high as the messages end, clear of the message box's fade (`ComposerFloor`).
                     .padding(.bottom, 16)
-                    // Out of sight, the chat holds nothing for its opening: back to it, it's as
-                    // you left it, and nothing moves while it's hidden.
-                    .onDisappear {
-                        apply {
-                            $0.lineGone()
-                            return nil
-                        }
-                    }
                     .animation(.easeOut(duration: 0.18), value: chrome.isAwayFromEnd)
                     .animation(.easeOut(duration: 0.18), value: chrome.newMessagesBelow > 0)
                 }
@@ -339,9 +299,8 @@ struct ConversationScroll<Content: View>: View {
     /// The scroll view moved or changed size.
     private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
         apply {
-            $0.lineTop = lineTop(above: tracker.newLineRow)
-            guard $0.seeksLine || $0.restsAtLine else { return $0.update(viewport) }
-            return NewLineLog.note("viewport", &$0) { $0.update(viewport) }
+            let move = $0.update(viewport)
+            return open(&$0) ?? move
         }
         if scroll.nearsTop { addEarlier() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
@@ -354,80 +313,38 @@ struct ConversationScroll<Content: View>: View {
         }
     }
 
-    /// Opens at the NEW line once it and the viewport are measured. On iPhone, a chat not yet drawn
-    /// is kept back until it lands (`veil`), if the line is there to land on.
-    private func seekLine(_ ask: LineOpening.Ask) {
-        tracker.untouched = ask.untouched
-        #if os(iOS)
-            if scroll.viewport == nil, ask.hasLine { veil() }
-        #endif
-        apply {
-            $0.lineTop = lineTop(above: tracker.newLineRow)
-            return NewLineLog.note("seek", &$0) {
-                $0.seekLine(running: ask.running, hasLine: ask.hasLine, reloadAt: ask.reloadAt)
-            }
-        }
-    }
-
-    /// The NEW line was laid out or moved.
-    private func lineMoved() {
-        apply {
-            $0.lineTop = lineTop(above: tracker.newLineRow)
-            return NewLineLog.note("line", &$0) { $0.lineMoved() }
-        }
-    }
-
-    #if os(iOS)
-        /// Back from the background, where you couldn't see the chat: a NEW line placed for what
-        /// came meanwhile is an opening. Not from Control Center or a notification pulled down,
-        /// which leave the app inactive, not in the background: the chat was in sight.
-        private func cameBack(_ phase: ScenePhase) {
-            if phase == .background {
-                tracker.wasAway = true
-                tracker.lineWhenAway = tracker.newLineValue
-                // Out of sight: the opening holds nothing.
-                apply {
-                    $0.lineGone()
-                    return nil
-                }
-            } else if phase == .active, tracker.wasAway {
-                tracker.wasAway = false
-                // The app places the line as it comes back, in this same update.
-                Task { @MainActor in
-                    guard let line = tracker.newLineValue, line != tracker.lineWhenAway,
-                        LineOpening.opens(at: line, jump: jump)
-                    else { return }
-                    seekLine(LineOpening.Ask(running: tracker.running, hasLine: tracker.newLineRow != nil))
-                }
-            }
-        }
-
-        /// The chat's first frame waits for the move to the NEW line, so it isn't the end. It shows
-        /// once the move shows (`apply`), and after 250 ms whatever happened.
-        private func veil() {
-            veiled = true
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(250))
-                veiled = false
-            }
-        }
-    #endif
-
-    /// The move to the NEW line at `offset` gets a few frames to show, then is let go.
-    private func landingDue(at offset: CGFloat) {
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(200))
-            apply { state in NewLineLog.note("overdue", &state) { $0.landingOverdue(at: offset) } }
-        }
-    }
-
-    /// The NEW line's top from the content's top, while it's drawn above `row`.
-    private func lineTop(above row: Int?) -> CGFloat? {
-        guard let top = tracker.newLine.top(above: row) else { return nil }
+    /// The opening's moment came with this report (`ConversationOpening`): where the chat goes.
+    /// `nil` when no moment is due, or nothing is to open at, which leaves the chat as it is.
+    private func open(_ state: inout ConversationScrollState) -> CGFloat?? {
         #if os(macOS)
-            return tracker.link.contentY(top)
+            // A kept chat reported while out of sight opens as it's shown.
+            guard tracker.link.isShown else { return nil }
+        #endif
+        guard let moment = state.opening.take(in: reload) else { return nil }
+        let spot = opening(moment)
+        // The opening's own load goes to the end without one, as any load does.
+        guard spot != nil || moment == .load else { return nil }
+        state.opening.found(spot, at: moment)
+        #if os(macOS)
+            let top = spot?.row.flatMap(tracker.link.anchor.top(of:)).map {
+                // The row starts at or above the top of what's in sight: it's the row held there.
+                ($0 * displayScale).rounded(.up) / displayScale
+            }
+            return .some(state.open(at: top))
         #else
-            return top
+            // The opening's own load: the scroll view puts the row at the top itself, by its ID,
+            // and its next report says where that is.
+            if moment == .load, !state.opening.byID, ConversationOpening.onPhone, let row = spot?.row {
+                state.opening.byID = true
+                state.opening.again(.load)
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { position.scrollTo(id: row, anchor: .top) }
+                return .some(nil)
+            }
+            let byID = (moment == .first ? opensAtRow : state.opening.byID) && spot?.row != nil
+            state.opening.byID = false
+            return .some(state.open(at: nil, byID: byID))
         #endif
     }
 
@@ -438,11 +355,6 @@ struct ConversationScroll<Content: View>: View {
         let motion = tracker.state.takeMotion()
         drawChrome()
         move(to: offset, motion)
-        // The move to the NEW line, asked and not shown yet: if it hasn't shown soon, it won't.
-        if let offset, tracker.state.isLandingAtLine, !tracker.state.seeksLine { landingDue(at: offset) }
-        #if os(iOS)
-            if veiled, !tracker.state.isLandingAtLine { veiled = false }
-        #endif
     }
 
     private func drawChrome() {

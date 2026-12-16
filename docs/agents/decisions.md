@@ -1123,44 +1123,40 @@ read at Hermes `2bd378ed1b`.
   on a chat doesn't mark replies read.
 - A gateway answering 400, 404, 405 or 422, or a record without `last_read_at`, turns sharing off
   until the next connection. Marks then stay on this device.
-- **A chat or room with new messages opens at the first one** (`ConversationScrollState.seekLine`):
-  the NEW line just under the top bar. A Bot's reply is often taller than the screen, and you read
-  it from the top. When all that's new fits with the end in view, it opens at the end. Rooms too,
-  though they have no read state in Hermes: their NEW line is this device's.
-  - Only an opening moves it: the copy of the chat shown in its window (the list, a notification,
-    a pop-out window, a kept Mac chat shown again), or on iPhone the app back from the background.
-    A line that changes while the chat stays in sight never moves it: on the Mac, a window behind
-    another app, minimised or covered still counts as in sight, because the app can't tell cheaply,
-    and on iPhone so does Control Center (inactive, not background). The ⌥Space panel shows only
-    what came back since you sent from it, so it's unchanged.
-  - The line is placed as the chat opens or as it counts as looked at, whichever comes first: on
-    the Mac a click can open it before the app is active. Either way it needs the unread count the
-    app already knows. A chat that learns of the reply only as it attaches or catches up (opened
-    from a notification after the app was closed or suspended) opens at the end, as before. Not
-    verified on a real gateway.
-  - A jump to a named message wins (search, a link, Mark as Unread's message). The line wins over
-    where you'd left a kept chat, scrolled up or not: you came back to read what's new.
-  - One decision per opening. Opened at the end, the chat is then exactly as before. Opened at the
-    line, it rests there only while the scroll view is still where the landing put it; any other
-    move (yours, a fold scrolled into sight, VoiceOver, the bars taking room) lets go, and so does
-    the line going. Earlier messages coming in above don't, as what's shown stays put.
-  - The hold belongs to the opening, and every part of it has an end. A chat opened on its saved
-    copy (`ChatThread.isCatchingUp`) waits for one load, the gateway's copy that comes next
-    (`transcriptLoad + 1`): that one goes back to the line, once, from where the line is laid out
-    in it, and what it added after the line is counted in the pill, as a live arrival is. Going to
-    the end there would undo an opening from a notification on iPhone. If the saved copy lacked
-    the new reply, the chat opens at the end and the gateway's copy then moves it to the line. Any
-    other reload goes to the end, as before. What you do first wins over that late move: a scroll,
-    Send, a change to the draft's text, or on iPhone the keyboard up. Out of sight (another chat shown, the
-    app in the background) the opening holds nothing.
-  - A move to the line the scroll view hasn't shown after 200 ms is let go: the chat is as before
-    from where it is. No row to land on (a line over a last tool step Simple view hides) means no
-    seek.
-  - With a reply still being written the chat stays at the first new message, even when it fits,
-    until you go to the end; Jump to latest shows meanwhile.
-  - On iPhone the conversation is hidden until the move to the line shows, at most 250 ms, so its
-    first frame isn't its end. Only when the line is there to land on: a chat with nothing new, or
-    whose line only the gateway's copy brings, is never hidden.
+- **A chat or room with new messages opens at the first one** (`ConversationOpening`): the row
+  the NEW line is drawn above, at the top of what's in sight. A Bot's reply is often taller than
+  the screen, and you read it from the top. When that row's top is at or past the end (all that's
+  new fits), it opens at the end and follows it, as before. Rooms too, though they have no read
+  state in Hermes: their NEW line is this device's.
+  - One rule: where a chat opens is decided at fixed moments, from what exists then, and nothing
+    later undoes it. At every other moment it scrolls as before. An opening that waited for
+    several reports nothing orders (the view shown, the chat counted visible, the line's position,
+    the viewport, the reload), with a veil and timers around them, missed on screen in a new way
+    each time it was fixed.
+  - What to open at is the read state as the chat opens (`ChatThread.openingLine`): the line
+    placed since it came on screen, else its unread replies. The same value whichever comes
+    first, the view or the model counting the chat as looked at. None with nothing unread, with a
+    jump (search, a link) or for Mark as Unread's message, which its jump shows.
+  - The moments: the conversation's first layout; the first layout of the opening's own load (the
+    chat opened on its saved copy and the gateway's came), only if nothing was touched since (a
+    scroll, Send, Jump to latest, the draft's text); and on the Mac a kept chat shown again with
+    replies that came while it was hidden. Any other load goes to the end, as before. Outside the
+    demo a chat nearly always opens on its saved copy and then loads, and on iPhone the saved copy
+    often lacks the new reply: it opens at the end, then moves to the reply once.
+  - Mac: at the moment's first report the row's top comes from where the rows were placed
+    (`RowAnchor.top(of:)`), rounded so the row starts at or above the top of what's in sight. It's
+    then the row the stack holds, so a row above that changes height doesn't move it.
+  - iPhone: by the row's ID, not a measured place: the scroll view's first position
+    (`ScrollPosition(id:anchor: .top)`), and for the load one `scrollTo(id:anchor:)`. Its next
+    report says whether that's the end. `ConversationOpening.onPhone` turns it off, which opens
+    as before, without touching the Mac.
+  - Showing a kept Mac chat again keeps its NEW line (`ChatThread.opened(again:)`): the line
+    going would move what you'd left on screen. Replies that came while it was hidden move the
+    line and the chat to them. The line goes on the next opening with nothing new: a chat the
+    Mac no longer keeps, a pop-out window, a launch, or iPhone.
+  - Not covered, as before: a chat that learns of the reply only as it attaches, with no unread
+    count known as it opens (a notification tap after the app was closed or suspended), and
+    iPhone coming back from the background with the chat on screen.
 
 ## Bot pictures
 

@@ -39,30 +39,46 @@ public struct NewLine: Equatable, Sendable {
 }
 
 /// The NEW line of one chat or room. It's placed as the chat comes on screen with replies unread,
-/// and stays while you're in it: a Mac window coming back to the front comes on screen again, but
-/// only replies that arrived meanwhile move the line. Opening the chat again with none clears it.
+/// or as it's opened, whichever is first, and stays while you're in it: a Mac window coming back
+/// to the front comes on screen again, but only replies that arrived meanwhile move the line.
+/// Opening the chat again with none clears it. Showing a kept Mac chat again doesn't (`again`):
+/// the line going would move what you'd left on screen.
 struct NewLineKeeper {
     private(set) var line: NewLine?
-    /// Placed since the chat was last opened.
+    /// Placed since the chat last came on screen.
     private var placed = false
 
     mutating func cameOnScreen(unread count: Int, since lastViewed: Date?) {
-        let unread = NewLine.unread(count: count, since: lastViewed)
-        placed = unread != nil
-        if let unread { line = unread }
+        guard let unread = NewLine.unread(count: count, since: lastViewed) else { return }
+        line = unread
+        placed = true
+    }
+
+    mutating func wentOffScreen() { placed = false }
+
+    /// Where opening the chat now goes: the line placed since it came on screen, else its unread
+    /// replies. The same before and after the chat comes on screen, which marks them read.
+    /// `nil` for Mark as Unread's message, which the opening jumps to instead.
+    func opening(unread count: Int, since lastViewed: Date?) -> NewLine? {
+        let line = placed ? line : NewLine.unread(count: count, since: lastViewed)
+        return line?.isReturnPoint == true ? nil : line
     }
 
     /// The chat was opened, before or after it came on screen: an older line goes, and Mark as
     /// Unread's message, if it's still there, takes the line. Opened first (the Mac app not yet
-    /// active, say), the line is placed here, so the opening sees it; coming on screen then places
-    /// the same one.
-    mutating func opened(at point: ReturnPoint? = nil, unread count: Int = 0, since lastViewed: Date? = nil) {
+    /// active, say), unread replies place the line here; coming on screen then places the same one.
+    mutating func opened(
+        at point: ReturnPoint? = nil, unread count: Int, since lastViewed: Date?, again: Bool = false
+    ) {
         if let point {
             line = NewLine(place: .at(point))
-        } else if !placed {
-            line = NewLine.unread(count: count, since: lastViewed)
+            placed = true
+            return
         }
-        placed = false
+        guard !placed else { return }
+        let unread = NewLine.unread(count: count, since: lastViewed)
+        if unread != nil || !again { line = unread }
+        placed = unread != nil
     }
 }
 

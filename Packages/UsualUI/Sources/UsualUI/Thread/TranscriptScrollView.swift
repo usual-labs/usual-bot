@@ -21,10 +21,6 @@
         /// Brings a message to the middle. `false` while it isn't laid out (`JumpMarker`).
         func show(item: Int) -> Bool { view?.show(item: item) ?? false }
 
-        /// A height in the messages' hosting view, from the content's top; `nil` before they're
-        /// measured.
-        func contentY(_ y: CGFloat) -> CGFloat? { view?.contentY(y) }
-
         /// The main thread is about to be busy for longer than a display refresh, building
         /// messages. A wheel's steady turn goes on meanwhile (`TranscriptWheel.carryOn`).
         func carryOn() { view?.carryOn() }
@@ -35,12 +31,15 @@
         var scrollingByHand: (Bool) -> Void = { _ in }
         var marked: () -> Void = {}
         var clicked: () -> Void = {}
+        /// A kept chat shown again, told before the scroll view reports where it is.
+        var shownAgain: () -> Void = {}
         /// `false` for a chat kept out of sight, which isn't drawn, takes no clicks and VoiceOver
         /// passes over. AppKit hides it: hidden by SwiftUI, with a view's opacity or its place in
         /// a stack, both chats' scroll views were put into the window again on every switch.
         private(set) var shown = true {
             didSet {
                 guard shown != oldValue else { return }
+                if shown { shownAgain() }
                 isHidden = !shown
                 // A scroll still coasting as its chat goes out of sight would hold the window's
                 // cursors until it stopped.
@@ -332,11 +331,6 @@
             // Until it begins, none of the move shows: one made ahead waits its refresh out.
             move.fillMode = .backwards
             layer.add(move, forKey: key)
-        }
-
-        fileprivate func contentY(_ y: CGFloat) -> CGFloat? {
-            guard contentHeight != nil, contentTop != nil else { return nil }
-            return y - document.frame.minY
         }
 
         fileprivate func show(item: Int) -> Bool {

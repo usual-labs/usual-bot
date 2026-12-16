@@ -17,9 +17,11 @@ struct TranscriptView: View, @MainActor Equatable {
     @State private var returnJump: MessageJump?
     /// The earlier chat the "New chat" line opened.
     @State private var readingEarlier: EarlierChat?
-    /// Opening this copy of the chat asks its conversation to go to the NEW line.
-    @State private var opening = LineOpening()
-    /// Read only when the opening's reload comes, to tell whether you typed since.
+    /// What this copy of the chat opened at (`openingSpot`).
+    @State private var opening = Opening()
+    /// Shown before: showing it again keeps its NEW line (`ChatThread.opened(again:)`).
+    @State private var hasOpened = false
+    /// Read only at the opening's moments, to tell whether you typed since.
     @Environment(\.drafts) private var drafts
     @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
@@ -43,9 +45,7 @@ struct TranscriptView: View, @MainActor Equatable {
             },
             earlier: { window.showEarlier($0, in: items, including: target) },
             hasEarlier: { window.start(in: items, including: target) > 0 },
-            opening: opening, newLine: thread.newLine, newLineRow: lineRow,
-            lineNews: Self.news(in: items, after: newLine, load: thread.transcriptLoad),
-            running: thread.state.isRunning
+            opening: openingSpot, openingRow: openingRow(in: rows)
         ) {
             // Where this chat started over, while its first messages are the ones shown.
             if let earlier = thread.earlierChats.first,
@@ -103,32 +103,55 @@ struct TranscriptView: View, @MainActor Equatable {
         lhs.thread === rhs.thread && lhs.agentName == rhs.agentName && lhs.jump == rhs.jump
     }
 
-    /// Opening the chat reads it, unless a search is taking you somewhere already. With new
-    /// messages it shows the first, unless a jump takes you elsewhere.
+    /// Opening the chat reads it, unless a search is taking you somewhere already.
     private func opened() {
-        let itemID = thread.opened()
+        let itemID = thread.opened(again: hasOpened)
+        hasOpened = true
         if let itemID, jump == nil {
             returnJump = MessageJump(contactID: thread.contactID, itemID: itemID)
         }
-        guard LineOpening.opens(at: thread.newLine, returningTo: itemID, jump: jump) else { return }
-        let line = newLineID
-        let rows = Self.rows(
-            of: items, cardsAt: cardsIndex, from: window.start(in: items, including: target ?? line),
-            folding: exchanges, showingTools: showsTools)
-        let id = thread.contactID
-        let draft = drafts?[id]
-        opening.open(
-            LineOpening.Ask(
-                running: thread.state.isRunning, hasLine: Self.newLineRow(in: rows, items: items, line: line) != nil,
-                // Opened on the saved copy: the gateway's comes as the next load.
-                reloadAt: thread.isCatchingUp ? thread.transcriptLoad + 1 : nil,
-                untouched: { [drafts] in drafts?[id] == draft }))
     }
 
-    /// Others' messages from the NEW line's on, in which load; `nil` without a line.
-    nonisolated static func news(in items: [TranscriptItem], after line: Int?, load: Int) -> MessageCount? {
-        guard let line, let index = items.firstIndex(where: { $0.id == line }) else { return nil }
-        return MessageCount(load: load, count: items[index...].count(where: \.isFromOthers))
+    /// What the chat opens at, at one of the opening's moments (`ConversationOpening`): the row
+    /// the NEW line goes above, from the line captured as it opened. Nothing with a jump, or
+    /// after you typed.
+    private func openingSpot(_ moment: ConversationOpening.Moment) -> ConversationOpening.Spot? {
+        guard jump == nil, returnJump == nil else { return nil }
+        let line: NewLine?
+        if moment == .load {
+            guard drafts?[thread.contactID] == opening.draft else { return nil }
+            line = opening.line
+        } else {
+            line = thread.openingLine
+            opening.line = line
+            opening.draft = drafts?[thread.contactID]
+        }
+        guard let line else { return nil }
+        let lineID = line.itemID(in: items)
+        let rows = Self.rows(
+            of: items, cardsAt: cardsIndex, from: window.start(in: items, including: target ?? lineID),
+            folding: exchanges, showingTools: showsTools)
+        // Opened on the saved copy: the gateway's comes as the next load.
+        let awaits = moment == .first && thread.isCatchingUp ? thread.transcriptLoad + 1 : nil
+        return ConversationOpening.Spot(row: Self.newLineRow(in: rows, items: items, line: lineID), awaits: awaits)
+    }
+
+    /// iPhone: the row the conversation's first position puts at the top (`ConversationScroll`).
+    /// Read on the Mac only at the opening's moments: a kept chat's view mustn't watch more.
+    private func openingRow(in rows: [Row]) -> Int? {
+        #if os(iOS)
+            guard jump == nil, let line = thread.openingLine else { return nil }
+            return Self.newLineRow(in: rows, items: items, line: line.itemID(in: items))
+        #else
+            nil
+        #endif
+    }
+
+    /// The NEW line an opening found, and the draft then. A reference, set as the scroll view
+    /// reports, which SwiftUI doesn't watch.
+    private final class Opening {
+        var line: NewLine?
+        var draft: String?
     }
 
     private var items: [TranscriptItem] { thread.state.items }
@@ -203,7 +226,7 @@ struct TranscriptView: View, @MainActor Equatable {
         _ exchange: BotExchange, in items: [TranscriptItem], dates: [Int: String], newLine: Int?
     ) -> some View {
         let first = items[exchange.items.lowerBound]
-        if first.id == newLine { NewMessagesLine(row: first.id, load: thread.transcriptLoad).id(thread.transcriptLoad) }
+        if first.id == newLine { NewMessagesLine() }
         if let date = dates[first.id] { DateLabel(text: date) }
         let running = runsForABot && exchange.items.upperBound == items.count
         BotExchangeLine(
@@ -221,7 +244,7 @@ struct TranscriptView: View, @MainActor Equatable {
         at index: Int, in items: [TranscriptItem], dates: [Int: String], newLine: Int?
     ) -> some View {
         let item = items[index]
-        if item.id == newLine { NewMessagesLine(row: item.id, load: thread.transcriptLoad).id(thread.transcriptLoad) }
+        if item.id == newLine { NewMessagesLine() }
         if let date = dates[item.id] { DateLabel(text: date) }
         let isLast = index + 1 == items.count
         if let failure = thread.state.failure, failure.noticeID == item.id {

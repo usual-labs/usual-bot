@@ -81,6 +81,8 @@ final class RowAnchor: Sendable {
         var tops: [Int: CGFloat] = [:]
         /// The first row's.
         var first: CGFloat?
+        /// The room above the first row.
+        var padding: CGFloat = 0
         /// The row that stays where it is, chosen when the conversation last moved.
         var held: (row: Int, top: CGFloat)?
         /// How far every row has been moved down to make room above, which the scroll view
@@ -133,6 +135,7 @@ final class RowAnchor: Sendable {
             placed.held = resolved.held
             placed.shift += resolved.down
             placed.first = resolved.top
+            placed.padding = padding
             placed.tops = [:]
             for (index, row) in rows.enumerated() {
                 guard let row, index == 0 || rows[index - 1] != row else { continue }
@@ -166,6 +169,14 @@ final class RowAnchor: Sendable {
         // Out of room above: everything moves down, once, and the scroll view follows.
         let down = top - padding < 0 ? headroom - top : 0
         return (top + down, (choice.row, choice.top + down), down)
+    }
+
+    /// Where `row` was last put, from the top of the space the rows take up, which is the scroll
+    /// view's content (`TranscriptScrollView`); `nil` for a row not laid out.
+    func top(of row: Int) -> CGFloat? {
+        placed.withLock { placed in
+            placed.tops[row].map { $0 - (placed.first ?? 0) + placed.padding }
+        }
     }
 
     /// How far the rows have moved down since this was last asked.

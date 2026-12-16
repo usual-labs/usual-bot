@@ -72,13 +72,6 @@ struct DateLabel: View {
 
 /// The NEW line above the first reply you hadn't read when you opened the chat or room.
 struct NewMessagesLine: View {
-    /// The row it's drawn above, and the transcript load, which it tells the conversation about
-    /// (`NewLineSpot`). Drawn afresh for each load, so it reports where it is after a reload even
-    /// where that's where it was.
-    var row: Int?
-    var load = 0
-    @Environment(\.newLineSpot) private var spot
-
     var body: some View {
         HStack(spacing: 12) {
             rule
@@ -93,12 +86,6 @@ struct NewMessagesLine: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("New messages"))
         .accessibilityAddTraits(.isHeader)
-        .onGeometryChange(for: CGFloat.self) {
-            $0.frame(in: .named(NewLineSpot.space)).minY
-        } action: { top in
-            if let row { spot?.laidOut(row: row, load: load, top: top) }
-        }
-        .onDisappear { if let row { spot?.gone(row: row, load: load) } }
     }
 
     private var rule: some View {
