@@ -124,6 +124,24 @@ struct OpenAtNewLineTests {
         #expect(TranscriptView.newLineRow(in: rows, items: folded, line: 2) == 0)
     }
 
+    /// Simple view hides a background command's notice too (#191): a line on one (Mark as Unread's
+    /// message, chosen in Advanced) goes above the reply after it.
+    @Test func aLineOnAHiddenCommandNoticeGoesToTheNextRowShown() throws {
+        let notice =
+            "[IMPORTANT: Background process proc_1 completed normally (exit code 0).\nCommand: make\nOutput:\nok]"
+        let items = [
+            TranscriptItem(id: 0, content: .user("Build it")),
+            TranscriptItem(
+                id: 1, content: try #require(GatewayTurn.content(text: notice, kind: "process_complete", title: nil))),
+            TranscriptItem(id: 2, content: .assistant("It built.")),
+        ]
+        try #require(items[1].isToolActivity)
+        let simple = TranscriptView.rows(of: items, cardsAt: 3, showingTools: false)
+        #expect(TranscriptView.newLineRow(in: simple, items: items, line: 1) == 2)
+        let advanced = TranscriptView.rows(of: items, cardsAt: 3, showingTools: true)
+        #expect(TranscriptView.newLineRow(in: advanced, items: items, line: 1) == 1)
+    }
+
     /// (f) A room: the same, by message.
     @Test func aRoomsLineGoesAboveTheFirstMessageShown() {
         let items = [

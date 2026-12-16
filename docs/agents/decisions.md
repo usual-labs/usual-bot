@@ -1133,6 +1133,11 @@ read at Hermes `2bd378ed1b`.
     another app, minimised or covered still counts as in sight, because the app can't tell cheaply,
     and on iPhone so does Control Center (inactive, not background). The ⌥Space panel shows only
     what came back since you sent from it, so it's unchanged.
+  - The line is placed as the chat opens or as it counts as looked at, whichever comes first: on
+    the Mac a click can open it before the app is active. Either way it needs the unread count the
+    app already knows. A chat that learns of the reply only as it attaches or catches up (opened
+    from a notification after the app was closed or suspended) opens at the end, as before. Not
+    verified on a real gateway.
   - A jump to a named message wins (search, a link, Mark as Unread's message). The line wins over
     where you'd left a kept chat, scrolled up or not: you came back to read what's new.
   - One decision per opening. Opened at the end, the chat is then exactly as before. Opened at the
@@ -1146,7 +1151,7 @@ read at Hermes `2bd378ed1b`.
     the end there would undo an opening from a notification on iPhone. If the saved copy lacked
     the new reply, the chat opens at the end and the gateway's copy then moves it to the line. Any
     other reload goes to the end, as before. What you do first wins over that late move: a scroll,
-    Send, a draft that changed, or on iPhone the keyboard up. Out of sight (another chat shown, the
+    Send, a change to the draft's text, or on iPhone the keyboard up. Out of sight (another chat shown, the
     app in the background) the opening holds nothing.
   - A move to the line the scroll view hasn't shown after 200 ms is let go: the chat is as before
     from where it is. No row to land on (a line over a last tool step Simple view hides) means no
