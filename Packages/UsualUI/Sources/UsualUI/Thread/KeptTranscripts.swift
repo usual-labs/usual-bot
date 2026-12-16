@@ -61,6 +61,8 @@ struct KeptChat {
 struct KeptTranscript: View, @MainActor Equatable {
     let chat: KeptChat
     let sight: ConversationSight
+    /// Mac: how tall this chat's message box was when last measured (`ComposerRooms`).
+    let composerRoom: CGFloat?
     let jump: MessageJump?
     let actions: MessageActions
     let editing: TranscriptItem.ID?
@@ -75,13 +77,13 @@ struct KeptTranscript: View, @MainActor Equatable {
             .environment(\.messageActions, actions)
             .environment(\.editingFrom, editing)
             .environment(\.conversationSight, sight)
-            .leavesRoomForComposer(of: chat.contact.id)
+            .leavesRoomForComposer(composerRoom)
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.chat.contact.inItsConversation == rhs.chat.contact.inItsConversation && lhs.chat.thread === rhs.chat.thread
-            && lhs.sight === rhs.sight && lhs.jump == rhs.jump && lhs.actions == rhs.actions
-            && lhs.editing == rhs.editing
+            && lhs.sight === rhs.sight && lhs.composerRoom == rhs.composerRoom && lhs.jump == rhs.jump
+            && lhs.actions == rhs.actions && lhs.editing == rhs.editing
     }
 }
 
@@ -150,11 +152,10 @@ struct WhileShown<Content: View>: View {
     }
 }
 
-/// How tall a chat's message box is, drawn over the bottom of its conversation (`chatBars`). An
-/// object, as `ConversationSight` is: a switch, or a box growing a line, changes what it says
-/// and not every kept conversation's environment.
+/// How tall the message box on screen is, with the bars over it, drawn over the bottom of its
+/// conversation (`chatBars`). For what follows the chat on screen, as the chat rail does. The kept
+/// conversations take their room from `ComposerRooms` instead.
 @MainActor @Observable final class ComposerRoom {
-    var chat: Contact.ID?
     var height: CGFloat = 0
 }
 
@@ -162,46 +163,52 @@ extension EnvironmentValues {
     @Entry var composerRoom: ComposerRoom? = nil
 }
 
+/// The message box and its bars, measured, with the chat they were built for. Measured as one
+/// value: the box's height and the chat it belongs to can't come apart.
+struct ComposerMeasure: Equatable {
+    let chat: Contact.ID
+    let height: CGFloat
+    /// The room above the box is this chat's. Just after a switch, it's still the last chat's for
+    /// one pass (`ShowsOverComposer`), and the height is off by the difference.
+    let settled: Bool
+}
+
+/// The room each kept conversation leaves for its own chat's message box. Boxes differ in height
+/// from chat to chat (a notice, a goal, queued messages), and the kept chats share one box. So
+/// each chat keeps the height its box last had, filed under the chat it was measured for: no chat
+/// can take another chat's height. A switch changes nothing here unless the chat's box has changed
+/// since, and then only that chat's room.
+///
+/// A value in the pane's state, not an observed object. Read in a kept conversation's body, an
+/// object's height was sometimes read as it was being written, and the conversation kept the old
+/// height (see the known issues).
+struct ComposerRooms: Equatable {
+    /// Every chat measured, kept or not: a few numbers, and a chat that comes back into the kept
+    /// ones has its room at once.
+    private var heights: [Contact.ID: CGFloat] = [:]
+
+    func room(for chat: Contact.ID) -> CGFloat? { heights[chat] }
+
+    /// Files a measure under its chat. `false` when it changes nothing, so the pane's state is
+    /// left alone.
+    mutating func take(_ measure: ComposerMeasure) -> Bool {
+        guard measure.settled, heights[measure.chat] != measure.height else { return false }
+        heights[measure.chat] = measure.height
+        return true
+    }
+}
+
 extension View {
-    /// Leaves room under a conversation for its own chat's message box. Boxes differ in height
-    /// from chat to chat (a notice, a goal, queued messages), and the kept conversations share
-    /// one box: a conversation keeps the height its box last had, so a switch lays out again only
-    /// one whose box changed, not every kept one. Mac only: iPhone keeps none, and its box is a
-    /// bar of its own.
-    func leavesRoomForComposer(of chat: Contact.ID) -> some View {
+    /// Leaves room under a conversation for its own chat's message box (`ComposerRooms`), which
+    /// is drawn over it. `nil` before the box has been measured. Mac only: iPhone keeps no chats,
+    /// and its box is a bar of its own.
+    @ViewBuilder func leavesRoomForComposer(_ height: CGFloat?) -> some View {
         #if os(macOS)
-            modifier(ComposerRoomKeeping(chat: chat))
+            safeAreaBar(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: (height ?? 0) + ComposerFloor.clearance)
+            }
         #else
             self
         #endif
     }
 }
-
-#if os(macOS)
-    private struct ComposerRoomKeeping: ViewModifier {
-        let chat: Contact.ID
-        @Environment(\.composerRoom) private var room
-        @State private var kept: CGFloat = 0
-
-        /// The box's height while it's this chat's.
-        private var own: CGFloat? { room?.chat == chat ? room?.height : nil }
-
-        func body(content: Content) -> some View {
-            let own = own
-            let _ = ComposerRoomLog.note(
-                "keeper \(chat): room is \(room?.chat ?? "nil")'s, own \(ComposerRoomLog.points(own)), "
-                    + "kept \(ComposerRoomLog.points(kept)), leaves \(ComposerRoomLog.points(own ?? kept))")
-            return
-                content
-                .safeAreaBar(edge: .bottom, spacing: 0) {
-                    Color.clear.frame(height: (own ?? kept) + ComposerFloor.clearance)
-                }
-                .onChange(of: own, initial: true) {
-                    if let own {
-                        ComposerRoomLog.note("keeper \(chat) keeps \(ComposerRoomLog.points(own))")
-                        kept = own
-                    }
-                }
-        }
-    }
-#endif

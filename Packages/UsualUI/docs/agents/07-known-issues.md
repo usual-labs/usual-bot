@@ -333,14 +333,18 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Opening a room replaces `ThreadPane`, so every kept chat goes with it. Keeping the pane built
   and hidden under the room kept them, but made switches to and from rooms about 40 ms slower, so
   it was left out.
-- **Open: a chat you come back to can leave room for the last chat's message box.** Seen in the
-  Mac demo on `main` (December 2026): the error equals the difference between the two chats' bars
-  and box, too much room in one direction and rows hidden under the bars in the other. It stays
-  through resizing and scrolling, and clears when the box changes height. Reading the code, a
-  switch can't leave the chat on screen wrong: its room comes from the shared box while the box is
-  its own (`leavesRoomForComposer`). `ComposerRoomTests` builds the real bars and scroll view in a
-  window that isn't on screen, and passes. `ComposerRoomLog` (Debug, `--composer-room-log`) logs
-  each step of a switch, to find what the tests leave out.
+- **A kept chat's room for the message box is a value, filed under the chat it was measured
+  for (`ComposerRooms`).** Until December 2026 the kept chats read one observed object holding the
+  box's chat and height, written one after the other on a switch. A chat you went back to on the
+  Mac could keep the last chat's room: a blank under the newest message, or its newest rows under
+  the bars, until its box changed height. A Debug log showed both kept chats' bodies running
+  inside the write of the new height and reading the old one: Observation tells a view of a change
+  before storing it, and a body run at that moment reads the old value and is told nothing more.
+  Now each measure carries its chat (`ComposerMeasure`), heights live in the pane's state, and each
+  kept conversation gets its own as a value. Measures taken while the room above the box is still
+  the last chat's (`ShowsOverComposer`, one pass after a switch) are dropped: they were 20 pt off.
+  Not verified: why a build with nothing but an unused log in it hid the fault. Off screen,
+  `ComposerRoomTests` never showed it, on `main` or after.
 - **Opening a chat is SwiftUI building its rows, not text.** Measured in December 2026 with
   the switch bench, which counts in whole frames (about 17 ms). Opening a chat that isn't kept
   took about 200 ms; Ledger, with three rows, took 183 ms:

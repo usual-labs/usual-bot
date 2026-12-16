@@ -33,6 +33,8 @@ struct RoomPane: View {
     @State private var finder = ChatFinder()
     /// Files waiting to go with the next message, where the gateway takes them.
     @State private var attachments: [Attachment] = []
+    /// Mac: the room each room's conversation leaves for its message box, as in a chat.
+    @State private var composerRooms = ComposerRooms()
     @Environment(\.drafts) private var drafts
     @Environment(\.roomEditing) private var roomEditing
     @Environment(\.linkStatus) private var linkStatus
@@ -47,7 +49,7 @@ struct RoomPane: View {
             .chatFinding(
                 finder, chat: contact.id, isRoom: true, items: { [room] in room.state.items }, hasAll: { true }
             )
-            .chatBars(chat: contact.id) {
+            .chatBars(chat: contact.id, measured: tookComposer) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
                     .help("Room Details (⌘I)")
                     .accessibilityHint(Text("Shows the room's members"))
@@ -167,8 +169,13 @@ struct RoomPane: View {
         case .ready:
             // As in a chat: one room's messages mustn't animate into the next. In a stack of its
             // own, so the header and message box aren't built again with them.
-            ZStack { transcript.leavesRoomForComposer(of: contact.id).id(contact.id) }
+            ZStack { transcript.leavesRoomForComposer(composerRooms.room(for: contact.id)).id(contact.id) }
         }
+    }
+
+    private func tookComposer(_ measure: ComposerMeasure) {
+        var rooms = composerRooms
+        if rooms.take(measure) { composerRooms = rooms }
     }
 
     private var target: Int? { jumpedTo?.contactID == contact.id ? jumpedTo?.itemID : nil }
