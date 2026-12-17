@@ -15,8 +15,6 @@ struct TranscriptView: View, @MainActor Equatable {
     @State private var target: Int?
     /// The message the chat was marked unread from on this device, gone back to on opening it.
     @State private var returnJump: MessageJump?
-    /// The earlier chat the "New chat" line opened.
-    @State private var readingEarlier: EarlierChat?
     /// What this copy of the chat opened at (`openingSpot`).
     @State private var opening = OpeningLine()
     #if os(macOS)
@@ -52,10 +50,6 @@ struct TranscriptView: View, @MainActor Equatable {
             hasEarlier: { window.start(in: items, including: target) > 0 },
             opening: openingSpot, loading: isLoading, held: heldByYou
         ) {
-            // Where this chat started over, while its first messages are the ones shown.
-            if let earlier = thread.earlierChats.first, start == 0 {
-                NewChatLine(earlier: earlier) { readingEarlier = earlier }
-            }
             if let banner = thread.banner {
                 NoticeLine(text: banner)
             }
@@ -82,9 +76,6 @@ struct TranscriptView: View, @MainActor Equatable {
             if !outbox.isEmpty {
                 OutboxBubbles(thread: thread, messages: outbox).row(of: -3)
             }
-        }
-        .sheet(item: $readingEarlier) { earlier in
-            EarlierChatSheet(earlier: earlier, thread: thread, agentName: agentName)
         }
         .environment(\.waitingAsks, thread.waitingAsks)
         .onAppear { window.hold(items) }

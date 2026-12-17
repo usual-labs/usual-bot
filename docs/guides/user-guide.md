@@ -650,24 +650,11 @@ Exporting needs the gateway connected, and its own listener (the Webapp): a gate
 dashboard can't export, so the item isn't there. A reply still being written isn't in the file yet.
 Rooms can't be exported.
 
-### Starting a new chat with a Bot
+### One chat with each Bot
 
-A Bot Chat is one long conversation, and the Bot reads all of it each turn. **New Chat…** starts it
-over: the Bot no longer sees what was said, and its memory, skills and routines stay as they were.
-On iPhone it's in the chat's **…** menu, on the Mac in **File › New Chat with …** (⌥⌘N), and on both
-in the Bot's profile. It asks first.
-
-The earlier chat stays readable. The new chat opens under a quiet **New chat** line with the date;
-tap it, or pick the chat under **Earlier Chats** in the profile, to read the earlier one. It opens
-read-only, with its newest messages. Hermes keeps it archived, the way archiving a Bot Chat in
-Hermes's own app does, so routines, other Bots and the official app all move to the new chat too.
-
-What you've typed, a message waiting to send, the chat's snooze and how it notifies you carry on into
-the new chat. Pinned messages were in the earlier chat, so they go. Each device lists the earlier
-chats it saw end: one that started over on another device shows here once this one is connected.
-
-New Chat needs the gateway connected and its own listener (the Webapp). It waits while the Bot is
-working or waiting for you, and says so. Rooms don't have it.
+Each Bot has one chat, and it carries on: there's no way to start it over in Usual Bot. The Bot's
+memory, skills and routines keep what it learns between conversations. If the Bot's chat is archived
+in Hermes's own app, Usual Bot doesn't follow it; you'll need to sort that out in Hermes.
 
 ### Finding your way through a long chat
 
@@ -748,10 +735,10 @@ After **Allow in this chat**, a line above the message box says what you allowed
 You've Allowed**, which is also in the chat's **…** menu on iPhone, under **View › What You've
 Allowed…** on the Mac, and on the Bot's profile as **Allowed**. It lists:
 
-- **In this chat:** what you allowed for this chat. Hermes can't take one back before the chat
-  starts over, so there's no Turn off: a fresh chat begins with none. **✕** on the line only hides
-  it; **Show Above the Message Box** brings it back. The list is gone after the app quits, though
-  Hermes may still allow those commands until the chat starts over.
+- **In this chat:** what you allowed for this chat. Hermes keeps these until the chat is compressed
+  or the gateway restarts, and can't take one back sooner, so there's no Turn off. **✕** on the line
+  only hides it; **Show Above the Message Box** brings it back. The list is gone after the app
+  quits, though Hermes may still allow those commands until then.
 - **Always allowed:** the Bot's Always-allow rules, which hold in every chat, room and routine, each
   with what it covers. **Remove** asks first, then takes the rule out of the Bot's settings on the
   gateway, so the Bot asks again. Removing never allows anything new. If the gateway can't show

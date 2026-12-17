@@ -27,7 +27,7 @@ public final class ChatThread {
     /// Commands waiting for your decision, oldest first.
     public private(set) var approvals: [ApprovalPrompt] = []
     /// What you allowed with “Allow in this chat”, while this app runs. Hermes has no call to read
-    /// or take such a grant back; it ends when the chat starts over or the gateway restarts, which
+    /// or take such a grant back; it ends when the chat is compressed or the gateway restarts, which
     /// the app can't see, so this is what you chose, not what's in force. Not cached. Emptied when
     /// the chat opens on another stored session, whose grants start from none.
     public private(set) var allowedInChat: [String] = []
@@ -233,24 +233,6 @@ public final class ChatThread {
     /// Counts the goal snapshots taken in, so a slow read can't replace a newer update.
     var goalUpdates = 0
 
-    /// The stored session this chat is attached to, as the attach said; what starting over retires.
-    var storedSessionID: String?
-    /// Chats with this Bot you started over from, newest first, kept on this device
-    /// (`ChatThread+FreshChat.swift`). Set by the app from what it keeps.
-    public internal(set) var earlierChats: [EarlierChat] = []
-    /// `startNewChat()` is on its way to the gateway.
-    public internal(set) var isStartingNewChat = false
-    /// The stored chat and the roster's chat last compared (`AppModel.checkRetiredChats`), so a
-    /// mismatch is looked up once.
-    @ObservationIgnored var retiredCheck: String?
-    /// Set by the app: retires the stored chat on the gateway, so the next open makes a new one.
-    @ObservationIgnored var retireChat: ((_ storedID: String) async throws -> Void)?
-    /// Set by the app: the chat started over, here or on another device; it keeps `earlier` and
-    /// opens the Bot's new chat once `closing` has let go of the old session.
-    @ObservationIgnored var chatRetired: ((_ earlier: EarlierChat, _ closing: Task<Void, Never>?) -> Void)?
-    /// Set by the app: an earlier chat's messages, read from the gateway without attaching.
-    @ObservationIgnored var readEarlier: ((EarlierChat) async throws -> EarlierTranscript)?
-
     /// The live session the gateway routes this chat's events to; `nil` while offline.
     private(set) var sessionID: String?
     var liveSessionID: String? { sessionID }
@@ -296,8 +278,8 @@ public final class ChatThread {
     public private(set) var newLine: NewLine?
 
     private var openTask: Task<Void, Never>?
-    /// Which open `openTask` is: one that started over mid-open starts another, which the first
-    /// mustn't clear when it ends.
+    /// Which open `openTask` is: one let go of mid-open (`detach`) can be followed by another, which
+    /// the first mustn't clear when it ends.
     @ObservationIgnored private var openToken = 0
     /// The next try after an open timed out (`openFailed`).
     @ObservationIgnored private var openRetry: Task<Void, Never>?
@@ -467,7 +449,6 @@ public final class ChatThread {
     /// while this attached. Hermes kept every one of them, so the chat ends as if it never left.
     private func rejoin(_ opened: BotChat.Opened, missed: [GatewayEvent]) {
         sessionID = opened.sessionID
-        storedSessionID = opened.storedID ?? opened.sessionID
         if let stored = opened.storedID { chatOpened?(stored) }
         model = ChatModel(info: opened.info) ?? model
         terminalBackend = TerminalBackend(info: opened.info) ?? terminalBackend
@@ -478,7 +459,8 @@ public final class ChatThread {
         // Replayed all at once, missed events would time the running reply wrong.
         state.beginReplay(missed: !missed.isEmpty)
         for event in missed + (earlyEvents?(opened.sessionID) ?? []) where (event.seq ?? 0) > lastSeq {
-            // The chat started over in what was missed: the rest belongs to the retired session.
+            // An event in what was missed let go of the session (reclaimed, or a replay gap): the
+            // rest isn't this chat's any more.
             guard sessionID == opened.sessionID else { break }
             apply(event)
         }
@@ -532,7 +514,7 @@ public final class ChatThread {
         }
         elsewhereTurnStart = nil
         elsewherePrompt = nil
-        // Another stored session (a fresh chat) starts with no grants. Not the live ID: the
+        // Another stored session (as after a compression) starts with no grants. Not the live ID: the
         // dashboard gives each attach a new one.
         if let stored = opened.storedID {
             if stored != allowedSession {
@@ -543,7 +525,6 @@ public final class ChatThread {
         }
         sessionID = opened.sessionID
         lastSessionID = opened.sessionID
-        storedSessionID = opened.storedID ?? opened.sessionID
         if let stored = opened.storedID { chatOpened?(stored) }
         seqEpoch = epoch
         model = ChatModel(info: opened.info) ?? model
@@ -604,42 +585,6 @@ public final class ChatThread {
         loaded.keepLiveDetails(from: state)
         state = loaded
         transcriptLoad += 1
-    }
-
-    /// Forgets what belonged to the chat just retired, for the Bot's new one (`startedOver(from:)`):
-    /// its transcript and what Hermes kept with its session. Messages held on this device stay,
-    /// and go to the new chat.
-    func clearForNewChat() {
-        backgroundResults = []
-        sideQuestions = []
-        backgroundTasks = []
-        allowedInChat = []
-        lostTurns = []
-        retryTimer?.cancel()
-        retryTimer = nil
-        retryAt = nil
-        goal = nil
-        goalContinuations = []
-        usage = nil
-        promptCache = nil
-        botDeliveries = nil
-        botDeliveriesChecked = []
-        queue = queue.filter { $0.isHeld || $0.outbox != nil }
-        elsewhereTurnStart = nil
-        elsewherePrompt = nil
-        skippedComputerAsk = nil
-        unreadCount = 0
-        markedUnreadAt = nil
-        returnPoint = nil
-        unreadOnGateway = false
-        readOnGateway = nil
-        lastViewed = .now
-        newLines = NewLineKeeper()
-        banner = nil
-        historyOmitted = false
-        hasFullHistory = true
-        forcesFullOpen = false
-        replaceTranscript(with: [])
     }
 
     /// Ends this app's live session for a Bot renamed or deleted on the gateway, and forgets it.
@@ -722,7 +667,6 @@ public final class ChatThread {
             announceRequests()
             return
         }
-        if event.type == "session.updated", retiredElsewhere(event.payload) { return }
         if event.type == "session.info" {
             model = ChatModel(info: event.payload) ?? model
             terminalBackend = TerminalBackend(info: event.payload) ?? terminalBackend
@@ -852,8 +796,7 @@ public final class ChatThread {
 
     // MARK: - Your actions
 
-    /// Not while the chat starts over: a message then would go into the session being retired.
-    public var canSend: Bool { phase == .ready && sessionID != nil && !isStartingNewChat }
+    public var canSend: Bool { phase == .ready && sessionID != nil }
 
     /// Sends a message. While the agent works, the message steers the running turn instead.
     public func send(_ text: String) {

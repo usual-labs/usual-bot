@@ -521,18 +521,7 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   the tools and its requests wait, unanswered, until they expire. Intended: signing back in
   answers them again. Forgetting the gateway turns every Bot's access off first.
 
-## Starting a chat over
-
-- **An earlier chat leaves the Library and in-chat search.** Both are built from the transcript this
-  device holds, which is the new chat's. Gateway search still finds the earlier chat's messages, but
-  they no longer match the Bot's chat, so they can't jump there; read it from the profile instead.
-- **A device that wasn't connected when the chat started over elsewhere** (quit, asleep, or offline
-  past the replay window) misses the `session.updated` that says so, and on every such relaunch the
-  chat on screen attaches first by the ID the last roster gave: the archived chat. The first roster
-  read after that catches it (`checkRetiredChats`: the attached chat isn't the roster's, and
-  `GET /api/sessions/{id}` says archived and untitled), starts over there too and lists the earlier
-  chat. Until that read, seconds after connecting, the old chat shows; a message sent in that window
-  goes into the archived chat. The share sheet opens by title, so it never does.
+## New Chat on the web
 
 - **On the web, New Chat keeps a reply quote from the earlier chat** above the message box: drafts
   are kept per Bot, which the new chat shares, so its first message can quote words the new chat

@@ -458,35 +458,24 @@ read at Hermes `2bd378ed1b`.
 
 - The `/` menu offers skills, quick and plugin commands, and the built-ins the official app offers
   (`commands[name].desktop` null). It leaves out what would switch, rename or split the one Bot
-  Chat, and what only styles a terminal (`notInMessenger`). Starting over is New Chat (Starting a
-  chat over), not `/new`. Typed anyway, they (and their aliases)
-  aren't sent: as a message the gateway's messaging pipeline would run them on the Bot Chat, and
+  Chat, and what only styles a terminal (`notInMessenger`); a Bot has one chat (One chat per Bot).
+  Typed anyway, they (and their aliases) aren't sent: as a message the gateway's messaging pipeline would run them on the Bot Chat, and
   `/new` asks to confirm with an `/approve` that, from the Webapp, never reaches its prompt.
 - Built-ins `command.dispatch` refuses go through `slash.exec`. `/reasoning` is handled by the app,
   because the command worker wouldn't reach the live chat.
 
-## Starting a chat over
+## One chat per Bot
 
-- **New Chat archives the Bot Chat, as Hermes's Desktop does; it isn't `/new`.** Archiving
-  (`PATCH /api/sessions/{id}` with `archived`, the same `session.mutate` "sidebar" write as Desktop's
-  Archive) retires the "Bot Chat" name (`_retire_canonical_bot_chat_in_transaction`), so the next
-  `session.create` with that title makes a new canonical chat, and routines, other Bots and the
-  official app follow it. The chat is still one per Bot, so the `/` menu's reasons for leaving out
-  `/new` (it would split the Bot Chat, and its `/approve` never reaches the Webapp) still hold.
-- **Not while anything of the old session is live:** a reply, a goal, a background task or process,
-  a waiting question or approval, or a message queued on the gateway. They'd carry on in a session no
-  chat shows. Messages held on the device (the outbox, held queue items) go to the new chat.
-- **Earlier chats are kept on the device** (`Drafts`, per gateway), because Hermes leaves a retired
-  chat untitled and lists it only as an ordinary archived session. Other devices learn of a start-over
-  from `session.updated` with `archived` on the attached chat and list it then; one that wasn't
-  connected finds out at its first roster read (`checkRetiredChats`). The share sheet opens a Bot's
-  chat by title, never by a stored ID that may have been retired. They read read-only through `/api/sessions/{id}/messages` (newest 500). Not
-  resumable: making one the Bot Chat again would need renaming it to "Bot Chat", which Hermes refuses
-  while another chat holds the name.
-- **What's keyed by the chat:** pins go (they point into the earlier transcript); the draft, quotes,
-  snooze, notification level and outbox stay, being the Bot's. The roster can name the retired chat
-  for one read after the archive, so its ID is dropped from roster rows (`withoutRetiredChats`).
-- **Rooms don't start over.** A member's room session is per room, and the room's log is the room's.
+- **A Bot has one chat, and the app offers no way to start it over.** Usual Bot is one ongoing
+  conversation with each Bot. New Chat (0.7.0) archived the Bot Chat and kept earlier chats on the
+  device; the developer removed it as a mistake against that, with the earlier chats and their
+  reading. The web client (`Web/`) still has it, pending a decision there.
+- **Nothing special happens when a chat is started over from Hermes's own app.** Archiving the Bot
+  Chat there is the user's own business: the app opens the Bot's chat the ordinary way
+  (`BotChat.open`) and doesn't watch for `session.updated` with `archived`. The old sessions stay
+  archived on the gateway; the app lists none of them. Files from 0.7.0 still holding the earlier
+  chats' list (`Drafts`, key `earlier`) lose it at the next save, without reading it.
+- **Rooms never had it.** A member's room session is per room, and the room's log is the room's.
 
 ## Model and thinking
 
@@ -1425,11 +1414,14 @@ read at Hermes `2bd378ed1b`.
   don't answer. The oldest card waiting takes them. The ⌥Space panel's cards take no keys, since
   its Return sends; its box says to answer the card.
 - **“Allowed in this chat” has no Turn off.** Hermes (`main` past v0.23.6) has no call that takes a
-  session grant back: `approval.gate.clear_session` runs only at a session boundary, and a restart
-  drops grants, which the app can't see. The list (the line, and What You've Allowed's In This Chat)
+  session grant back. Grants live in the gateway's memory, keyed by the session key: a restart drops
+  them, and so does compression, which moves the key to the continuation and carries only YOLO over
+  (`tui_gateway/session_compression.py`). `approval.gate.clear_session` also drops them when Hermes
+  ends a live session, perhaps when this app's connection to it closes (from source, not run). The
+  app can't see any of these. The app's texts name only the restart and compression. The list (the line, and What You've Allowed's In This Chat)
   is what you chose in this app run, not read from the gateway, and is emptied when the chat opens
   on another session. ✕ only hides the line. A `session.approvals` read and revoke in Hermes would
-  allow both; until then the way back is a fresh chat.
+  allow both. Until then, nothing takes one back sooner.
 - **Always-allow rules are read and removed through `/api/config`,** the dashboard route the
   official app's settings use (`GET ?profile=…&include_defaults=false`, then `PUT` with `config:
   {command_allowlist}`). No advertised RPC exposes them: the canonical `config.get full` projects
@@ -2581,12 +2573,6 @@ sections above; where the web can't, web.md › Not on the web says so.
   `Duration.formatted`'s narrow units read in other languages, that `member_activity.started_at` is
   Unix seconds on a real gateway (the contract says only "number"), and the `TimelineView` staying
   still in a covered Mac window.
-
-- New Chat ran only against Hermes's source and the fakes: the archive route retiring the name, the
-  next `session.create` minting a new chat, `session.updated` reaching another attached device with
-  `archived` at the top level, and `/api/sessions/{id}/messages` reading a retired chat. Not run on a
-  real gateway, an iPhone or two devices at once. An older Hermes whose archive doesn't retire the
-  name reopens the same chat; the app then unarchives it and says to update Hermes (from source only).
 
 - The app lock was written without building or running anything (the batch's rule);
   `AppLockTests` were written but not run. Unchecked: the switcher picture with the cover, the

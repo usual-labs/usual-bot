@@ -151,8 +151,7 @@ public struct ShareSender: Sendable {
     ) async -> Outcome {
         let profile = contact.details?.profile ?? contact.id
         let opening = Task {
-            // By title, not the ID the app last saw: the chat may have started over since, and that
-            // ID would resume the archived one.
+            // By title, as Hermes finds the Bot's chat: the share sheet has no roster to give the ID.
             try await BotChat.open(profile: profile, knownID: nil, dialect: .canonical, on: channel)
         }
         guard case .success(let chat)? = await Self.result(of: opening, within: openTimeout) else {

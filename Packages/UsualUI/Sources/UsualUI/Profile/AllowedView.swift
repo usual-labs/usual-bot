@@ -108,7 +108,7 @@ private struct AllowedSections: View {
                         .scaledFont(size: 13.5, design: .monospaced)
                         .lineLimit(2)
                         .truncationMode(.middle)
-                    Text("And commands like it, until this chat starts over")
+                    Text("And commands like it, until the chat is compressed or the gateway restarts")
                         .zoomedFont(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -121,7 +121,7 @@ private struct AllowedSections: View {
             ProfileSectionHeader("In This Chat")
         } footer: {
             Text(
-                "Hermes keeps these until the chat starts over or the gateway restarts, and can't turn one off sooner. To take them back now, start a fresh chat: it begins with none."
+                "Hermes keeps these until the chat is compressed or the gateway restarts. It can't turn one off sooner."
             )
         }
     }

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A strip above the message box after “Allow in this chat”: what you allowed, so a wider allow
 /// isn't forgotten once its card has gone. Clicking it opens What You've Allowed. There's no Turn
-/// off: Hermes has no call to take a session approval back (it ends when the chat starts over or
+/// off: Hermes has no call to take a session approval back (it ends when the chat is compressed or
 /// the gateway restarts), so ✕ only hides the line, and that list can bring it back.
 struct AllowedInChat: View {
     let commands: [String]
@@ -15,9 +15,13 @@ struct AllowedInChat: View {
             if let open {
                 Button(action: open) { line }
                     .buttonStyle(.clickable)
-                    .tip("Shows what you've allowed. Hermes keeps this until the chat starts over.")
+                    .tip(
+                        "Shows what you've allowed. Hermes keeps this until the chat is compressed or the gateway restarts."
+                    )
             } else {
-                line.tip("Hermes keeps this until the chat starts over. It can't be turned off from here.")
+                line.tip(
+                    "Hermes keeps this until the chat is compressed or the gateway restarts. It can't be turned off sooner."
+                )
             }
             Spacer(minLength: 0)
             Button(action: hide) {
