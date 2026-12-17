@@ -81,7 +81,11 @@ public struct HelperReport: Equatable, Sendable {
         return parsed.value(for: text) { read(text) }
     }
 
-    private static let parsed = Memo<String, HelperReport?>(limit: 64)
+    /// Every result row's text in the loaded chats, not only helper notices: a Bot that sends out
+    /// helpers all day leaves hundreds. Once full, the memo forgets them all, and each redraw would
+    /// read them again, so the limit sits well above what a chat holds. The keys share storage with
+    /// the rows' own strings, so a big limit costs little while those chats are loaded.
+    private static let parsed = Memo<String, HelperReport?>(limit: 512)
 
     private static func read(_ text: String) -> HelperReport? {
         let model = Pattern.first(#"(?m)^Role: .*Model: (\S+)"#, in: text)
@@ -170,8 +174,8 @@ enum Pattern {
     }
 }
 
-/// A few recent answers, keyed by their input, safe from any thread. Forgets everything when full:
-/// a chat holds only a handful of the texts worth remembering.
+/// Answers keyed by their input, safe from any thread. Forgets everything when full, so the limit
+/// should sit above the number of keys in use at once.
 final class Memo<Key: Hashable & Sendable, Value: Sendable>: Sendable {
     private let values = Mutex<[Key: Value]>([:])
     private let limit: Int
