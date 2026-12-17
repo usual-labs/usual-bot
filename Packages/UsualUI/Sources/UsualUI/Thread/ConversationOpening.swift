@@ -20,8 +20,6 @@ struct ConversationOpening {
     /// is drawn above, in the copy shown now; `nil` when the line's message isn't in it.
     struct Spot: Equatable {
         var row: Int?
-        /// Temporary, for `NewLineLog`: you typed since the chat opened, so its load goes to the end.
-        var typed = false
     }
 
     /// The item a chat's page holds before its NEW line is placed: the one it opens at. None on
@@ -53,8 +51,6 @@ struct ConversationOpening {
     private var landed: Int?
     /// The row is pinned where the opening put it (`RowAnchor.pin`), until you move the chat.
     private(set) var keepsRow = false
-    /// Temporary: `--log-new-line` (Debug).
-    var log = NewLineLog()
 
     /// The scroll view reported: the moment due, taken once.
     mutating func take() -> Moment? {
@@ -127,13 +123,10 @@ extension ConversationScrollState {
     ) -> CGFloat?? {
         // A layout left too little below the row pinned to keep it at the top: the end.
         if anchor.takeLost() {
-            opening.log.lost()
             opening.keeps(false)
             return .some(placeOpening(followsEnd: true))
         }
         if let landing = anchor.takeLanding(), opening.landed(in: landing.load) {
-            let typed = spot(.load)?.typed ?? false
-            opening.log.landed(landing.load, row: landing.row, shown: shown, typed: typed)
             // Its row held at the top in that layout, or the end, as any load.
             guard let row = landing.row, shown else {
                 opening.keeps(false)
@@ -144,28 +137,19 @@ extension ConversationScrollState {
             _ = placeOpening(followsEnd: false)
             return .some(nil)
         }
-        guard shown, let moment = opening.take() else { return nil }
-        guard let found = spot(moment) else {
-            opening.log.left(moment)
-            return nil
-        }
+        guard shown, let moment = opening.take(), let found = spot(moment) else { return nil }
         opening.found(at: moment, awaiting: awaiting)
-        opening.log.found(moment, awaiting: awaiting)
         let top = found.row.flatMap(anchor.top(of:)).map { max((($0 - margin) * scale).rounded(.up) / scale, 0) }
         let move = open(at: top)
         if !followsEnd, let row = found.row { anchor.pin(row) }
         opening.keeps(!followsEnd)
-        let follows = followsEnd
-        opening.log.placed(moment, row: found.row, measured: top != nil, followsEnd: follows)
         return .some(move)
     }
 
     /// After any change. Moved, or sent to the end, the opening's row is no longer kept where
     /// it was put.
     func unpinUnlessKept(_ anchor: RowAnchor) {
-        guard !opening.keepsRow || followsEnd else { return }
-        if anchor.isPinned { NewLineLog.say("pin let go: \(followsEnd ? "the end" : "you moved the chat")") }
-        anchor.unpin()
+        if !opening.keepsRow || followsEnd { anchor.unpin() }
     }
 
     /// The moment's spot, `top` from the content's top in this report's layout: there while it's
@@ -193,7 +177,4 @@ final class OpeningLine {
         self.edits = edits
         return line
     }
-
-    /// Temporary, for `NewLineLog`: the draft was edited since the line was found.
-    func typed(since edits: Int) -> Bool { line != nil && edits != self.edits }
 }
