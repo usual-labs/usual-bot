@@ -22,6 +22,10 @@
         let link: TranscriptScrollLink
         /// The bars the conversation scrolls under: the header above, the message box below.
         let insets: EdgeInsets
+        /// The header's fade, and where the bars over the conversation end, in the chat's pane
+        /// (`ConversationOpening.margin`).
+        var fade: HeaderFade?
+        var barsEnd: CGFloat = 0
         /// Every move and resize. Called in the same pass as the change, so a move it makes in
         /// answer (`link.scroll`) lands in the frame that needed it.
         let changed: (ConversationViewport) -> Void
@@ -30,6 +34,10 @@
         let marked: () -> Void
         /// A click on the conversation.
         let clicked: () -> Void
+        /// A kept chat shown again (`TranscriptScrollView.shownAgain`).
+        var shownAgain: () -> Void = {}
+        /// Moved by the keys or VoiceOver (`TranscriptScrollView.movedByOthers`).
+        var movedByOthers: () -> Void = {}
         @ViewBuilder let content: Content
         /// The conversation's environment, for the messages' own hosting view
         /// (`handsOnEnvironment`).
@@ -46,6 +54,11 @@
             host.safeAreaRegions = []
             view.hold(host)
             view.anchor = link.anchor
+            // A layout that held the opening's row may change nothing the scroll view hears of.
+            link.anchor.onLanding { [weak view] in
+                let scrollView = view
+                Task { @MainActor in scrollView?.report(always: true) }
+            }
             context.coordinator.host = host
             link.view = view
             return view
@@ -56,8 +69,12 @@
             view.scrollingByHand = scrollingByHand
             view.marked = marked
             view.clicked = clicked
+            view.shownAgain = shownAgain
+            view.movedByOthers = movedByOthers
             context.coordinator.host?.rootView = root(for: view, context)
             view.follow(context.environment.conversationSight)
+            view.fade = fade
+            view.barsEnd = barsEnd
             view.setInsets(top: insets.top, bottom: insets.bottom)
         }
 

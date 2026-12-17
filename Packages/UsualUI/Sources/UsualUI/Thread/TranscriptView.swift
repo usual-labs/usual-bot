@@ -17,9 +17,27 @@ struct TranscriptView: View, @MainActor Equatable {
     @State private var returnJump: MessageJump?
     /// The earlier chat the "New chat" line opened.
     @State private var readingEarlier: EarlierChat?
+    /// What this copy of the chat opened at (`openingSpot`).
+    @State private var opening = OpeningLine()
+    #if os(macOS)
+        /// Shown before: showing it again keeps its NEW line (`ChatThread.opened(again:)`).
+        @State private var hasOpened = false
+        @Environment(\.isOwnChatWindow) private var isOwnWindow
+    #endif
+    /// Read only at the opening's moments, to tell whether you typed since.
+    @Environment(\.drafts) private var drafts
     @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
+        let items = thread.state.items
+        // Found once: every row asks whether the line goes above it.
+        let newLine = newLineID
+        // Before the chat places its line, the page holds the one it opens at.
+        let start = window.start(
+            in: items, including: target ?? newLine ?? ConversationOpening.opensAt(thread.openingLine, in: items))
+        let rows = Self.rows(
+            of: items, cardsAt: cardsIndex, from: start, folding: exchanges, showingTools: showsTools)
+        let lineRow = Self.newLineRow(in: rows, items: items, line: newLine)
         // A reloaded transcript numbers its items afresh, so a position kept by item would now
         // point at an older message: start over at the newest one.
         ConversationScroll(
@@ -31,12 +49,11 @@ struct TranscriptView: View, @MainActor Equatable {
                 if jump == nil { returnJump = nil } else { jumped() }
             },
             earlier: { window.showEarlier($0, in: items, including: target) },
-            hasEarlier: { window.start(in: items, including: target) > 0 }
+            hasEarlier: { window.start(in: items, including: target) > 0 },
+            opening: openingSpot, loading: isLoading, held: heldByYou
         ) {
             // Where this chat started over, while its first messages are the ones shown.
-            if let earlier = thread.earlierChats.first,
-                window.start(in: thread.state.items, including: target ?? newLineID) == 0
-            {
+            if let earlier = thread.earlierChats.first, start == 0 {
                 NewChatLine(earlier: earlier) { readingEarlier = earlier }
             }
             if let banner = thread.banner {
@@ -45,22 +62,15 @@ struct TranscriptView: View, @MainActor Equatable {
             if thread.state.items.isEmpty, !thread.state.isRunning, thread.queue.isEmpty {
                 EmptyChatStart(agentName: agentName) { [thread] in thread.send($0) }
             }
-            let items = thread.state.items
             // A hidden line's date goes to the next line shown.
             let dates = DateLabels.labels(for: showsTools ? items : items.filter { !$0.isToolActivity })
             // One ForEach, so an item or card keeps its view (and what you typed in a card) as the
             // cards move.
-            // Found once: every row asks whether the line goes above it.
-            let newLine = newLineID
-            let start = window.start(in: items, including: target ?? newLine)
-            ForEach(
-                Self.rows(of: items, cardsAt: cardsIndex, from: start, folding: exchanges, showingTools: showsTools),
-                id: \.id
-            ) { row in
+            ForEach(rows, id: \.id) { row in
                 Group {
                     switch row {
-                    case .item(let index, _): self.row(at: index, in: items, dates: dates, newLine: newLine)
-                    case .exchange(let exchange, _): self.row(exchange, in: items, dates: dates, newLine: newLine)
+                    case .item(let index, _): self.row(at: index, in: items, dates: dates, newLine: lineRow)
+                    case .exchange(let exchange, _): self.row(exchange, in: items, dates: dates, newLine: lineRow)
                     case .live: live
                     case .cards: cards
                     }
@@ -98,9 +108,48 @@ struct TranscriptView: View, @MainActor Equatable {
 
     /// Opening the chat reads it, unless a search is taking you somewhere already.
     private func opened() {
-        if let itemID = thread.opened(), jump == nil {
+        #if os(macOS)
+            // A kept chat shown again, or a window of its own beside the main window's copy: the
+            // line stays where it's drawn.
+            let itemID = thread.opened(again: hasOpened || isOwnWindow)
+            hasOpened = true
+        #else
+            let itemID = thread.opened()
+        #endif
+        if let itemID, jump == nil {
             returnJump = MessageJump(contactID: thread.contactID, itemID: itemID)
         }
+    }
+
+    /// What the chat opens at, at one of the opening's moments (`ConversationOpening`): the row
+    /// the NEW line goes above, from the line found as it opened. Nothing with a jump.
+    private func openingSpot(_ moment: ConversationOpening.Moment) -> ConversationOpening.Spot? {
+        guard jump == nil, returnJump == nil else { return nil }
+        let edits = drafts?.edits(of: thread.contactID) ?? 0
+        guard let line = opening.line(at: moment, now: thread.openingLine, edits: edits) else { return nil }
+        let lineID = line.itemID(in: items)
+        let rows = Self.rows(
+            of: items, cardsAt: cardsIndex, from: window.start(in: items, including: target ?? lineID),
+            folding: exchanges, showingTools: showsTools)
+        return ConversationOpening.Spot(row: Self.newLineRow(in: rows, items: items, line: lineID))
+    }
+
+    /// Mac: what the opening reads (`ConversationScroll.loading`, `held`). Not read on iPhone,
+    /// where the chat opens at the end and isn't drawn again as they change.
+    private var isLoading: Bool {
+        #if os(macOS)
+            thread.isOpening
+        #else
+            false
+        #endif
+    }
+
+    private var heldByYou: Int {
+        #if os(macOS)
+            thread.heldByYou
+        #else
+            0
+        #endif
     }
 
     private var items: [TranscriptItem] { thread.state.items }
@@ -138,6 +187,13 @@ struct TranscriptView: View, @MainActor Equatable {
         }
     }
 
+    /// The row the NEW line goes above: the first one drawn at or after the line's item. A row
+    /// Simple view hides doesn't take it; the next one shown does.
+    nonisolated static func newLineRow(in rows: [Row], items: [TranscriptItem], line: Int?) -> Int? {
+        guard let line, let index = items.firstIndex(where: { $0.id == line }) else { return nil }
+        return rows.first { ($0.items?.upperBound ?? 0) > index }?.id
+    }
+
     /// The items from `start` in order with the cards at `split`, each of `exchanges` as one row.
     /// What's live follows the newest message, so it sits above cards nothing has followed yet. The
     /// cards show wherever they sit, after the whole of an exchange they came in. Without
@@ -168,7 +224,7 @@ struct TranscriptView: View, @MainActor Equatable {
         _ exchange: BotExchange, in items: [TranscriptItem], dates: [Int: String], newLine: Int?
     ) -> some View {
         let first = items[exchange.items.lowerBound]
-        if let newLine, items[exchange.items].contains(where: { $0.id == newLine }) { NewMessagesLine() }
+        if first.id == newLine { NewMessagesLine() }
         if let date = dates[first.id] { DateLabel(text: date) }
         let running = runsForABot && exchange.items.upperBound == items.count
         BotExchangeLine(

@@ -16,6 +16,14 @@ struct ConversationScroll<Content: View>: View {
     var earlier: (Int) -> Bool = { _ in false }
     /// Whether there are earlier messages to add, asked before the work of adding them starts.
     var hasEarlier: () -> Bool = { false }
+    /// Mac: where the chat opens, asked at each of the opening's moments (`ConversationOpening`);
+    /// `nil` leaves it as it is.
+    var opening: (ConversationOpening.Moment) -> ConversationOpening.Spot? = { _ in nil }
+    /// Mac: loading the gateway's copy: the next load is the opening's own, if it comes before this
+    /// ends.
+    var loading = false
+    /// Mac: your messages kept to send later, counted as you send them (`ConversationScrollState.held`).
+    var held = 0
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -37,6 +45,7 @@ struct ConversationScroll<Content: View>: View {
     #else
         @Environment(\.conversationClicks) private var clicks
         @Environment(\.displayScale) private var displayScale
+        @Environment(\.headerFade) private var fade
     #endif
 
     var body: some View {
@@ -85,7 +94,7 @@ struct ConversationScroll<Content: View>: View {
     /// of the stack, which tells the scroll view how much of its space they take up.
     @ViewBuilder private var rows: some View {
         #if os(macOS)
-            WholePixelStack(spacing: 12, scale: displayScale, padding: 16, anchor: tracker.link.anchor) {
+            WholePixelStack(spacing: 12, scale: displayScale, padding: 16, anchor: tracker.link.anchor, hold: hold) {
                 Color.clear
                     .onGeometryChange(for: CGRect.self) {
                         $0.frame(in: .named(ConversationPointer.space))
@@ -101,6 +110,15 @@ struct ConversationScroll<Content: View>: View {
     }
 
     #if os(macOS)
+        /// The opening's own load, in the update that brings it: the row its first layout puts at
+        /// the top (`RowAnchor.Hold`), or none, which sends it to the end as any load.
+        private var hold: RowAnchor.Hold? {
+            guard scroll.opening.awaited == reload else { return nil }
+            return RowAnchor.Hold(load: reload, row: opening(.load)?.row, margin: tracker.link.openingMargin)
+        }
+    #endif
+
+    #if os(macOS)
         /// AppKit's scroll view (`TranscriptScroller`). It reaches under the bars pinned over the
         /// conversation, which are its insets: read here, where the conversation stops at them,
         /// as the way back does.
@@ -109,6 +127,7 @@ struct ConversationScroll<Content: View>: View {
                 GeometryReader { proxy in
                     TranscriptScroller(
                         link: tracker.link, insets: proxy.safeAreaInsets,
+                        fade: fade, barsEnd: proxy.frame(in: .named(HeaderGlass.space)).minY,
                         changed: { viewportChanged($0, reach: tracker.link.show(item:)) },
                         scrollingByHand: { byHand in
                             apply { $0.scrollingByHand(byHand) }
@@ -116,7 +135,9 @@ struct ConversationScroll<Content: View>: View {
                             if scroll.nearsTop { addEarlier() }
                         },
                         marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
-                        clicked: { clicks?.count += 1 }
+                        clicked: { clicks?.count += 1 },
+                        shownAgain: { tracker.state.opening.shownAgain() },
+                        movedByOthers: { tracker.state.opening.touched() }
                     ) {
                         messages
                     }
@@ -190,6 +211,11 @@ struct ConversationScroll<Content: View>: View {
                 apply { $0.reload(reload) }
                 if let pending = tracker.pendingJump { show(pending, reach) }
             }
+            #if os(macOS)
+                .onChange(of: loading) {
+                    if !loading { tracker.state.opening.stoppedLoading(at: reload) }
+                }
+            #endif
             .onAppear { settledReload = reload }
             .onDisappear {
                 tracker.earlierSoon?.cancel()
@@ -228,6 +254,11 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: sent, initial: true) {
                 apply { $0.sent(sent) }
             }
+            #if os(macOS)
+                .onChange(of: held, initial: true) {
+                    apply { $0.held(held) }
+                }
+            #endif
             .onChange(of: received, initial: true) {
                 apply {
                     $0.received(received)
@@ -266,7 +297,14 @@ struct ConversationScroll<Content: View>: View {
 
     /// The scroll view moved or changed size.
     private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
-        apply { $0.update(viewport) }
+        #if os(macOS)
+            apply {
+                let move = $0.update(viewport)
+                return open(&$0) ?? move
+            }
+        #else
+            apply { $0.update(viewport) }
+        #endif
         if scroll.nearsTop { addEarlier() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
         guard !tracker.isShowing else { return }
@@ -278,10 +316,23 @@ struct ConversationScroll<Content: View>: View {
         }
     }
 
+    #if os(macOS)
+        /// The opening's moment came with this report (`ConversationOpening`): where the chat goes.
+        /// `nil` leaves it to the report.
+        private func open(_ state: inout ConversationScrollState) -> CGFloat?? {
+            state.openingReport(
+                shown: tracker.link.isShown, anchor: tracker.link.anchor, scale: displayScale,
+                margin: tracker.link.openingMargin, awaiting: loading ? reload + 1 : nil, spot: opening)
+        }
+    #endif
+
     /// Changes the scroll state, redraws only when what's drawn changed, and makes the correction
     /// the change asks for.
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         let offset = change(&tracker.state)
+        #if os(macOS)
+            tracker.state.unpinUnlessKept(tracker.link.anchor)
+        #endif
         let motion = tracker.state.takeMotion()
         drawChrome()
         move(to: offset, motion)

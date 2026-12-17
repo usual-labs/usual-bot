@@ -72,6 +72,21 @@ struct NewLineTests {
         #expect(thread.newLine == nil)
     }
 
+    /// iPhone: back from a page pushed over the chat, still on screen, the chat is opened again
+    /// with nothing new, and the line goes, as before. A window of its own (`again`) keeps it.
+    @Test func openingAgainWhileOnScreenClearsTheLine() {
+        let thread = ChatThread.sample("atlas", state: history)
+        thread.lastViewed = Date(timeIntervalSince1970: 1_000)
+        thread.unreadCount = 2
+        thread.isVisible = true
+        _ = thread.opened()
+        _ = thread.opened(again: true)
+        #expect(thread.newLine?.itemID(in: thread.state.items) == 2)
+        #expect(thread.openingLine?.itemID(in: thread.state.items) == 2)
+        _ = thread.opened()
+        #expect(thread.newLine == nil)
+    }
+
     @Test func openingAChatWithNoLineDoesNotRedrawIt() {
         let thread = ChatThread.sample("atlas", state: history)
         thread.isVisible = true
@@ -114,6 +129,56 @@ struct NewLineTests {
         _ = thread.opened()
         thread.isVisible = true
         #expect(thread.newLine?.itemID(in: thread.state.items) == 2)
+    }
+
+    /// What the chat opens at is the same whichever comes first: the view opening it (the Mac app
+    /// not yet active) or the chat counting as looked at, which marks the replies read.
+    @Test func theOpeningLineIsTheSameEitherWay() {
+        let thread = ChatThread.sample("atlas", state: history)
+        thread.lastViewed = Date(timeIntervalSince1970: 1_250)
+        thread.unreadCount = 1
+        #expect(thread.openingLine?.itemID(in: thread.state.items) == 3)
+        _ = thread.opened()
+        #expect(thread.newLine?.itemID(in: thread.state.items) == 3)
+        thread.isVisible = true
+        #expect(thread.openingLine?.itemID(in: thread.state.items) == 3)
+        #expect(thread.newLine?.itemID(in: thread.state.items) == 3)
+
+        let other = ChatThread.sample("forge", state: history)
+        other.lastViewed = Date(timeIntervalSince1970: 1_250)
+        other.unreadCount = 1
+        other.isVisible = true
+        #expect(other.openingLine?.itemID(in: other.state.items) == 3)
+        _ = other.opened()
+        #expect(other.openingLine?.itemID(in: other.state.items) == 3)
+    }
+
+    /// A kept Mac chat shown again keeps its line, which moves only for replies that came while
+    /// it was hidden, and goes on the next opening with nothing new.
+    @Test func showingAKeptChatAgainKeepsTheLine() {
+        let thread = ChatThread.sample("atlas", state: history)
+        thread.lastViewed = Date(timeIntervalSince1970: 1_000)
+        thread.unreadCount = 2
+        thread.isVisible = true
+        _ = thread.opened()
+        thread.isVisible = false
+        thread.isVisible = true
+        _ = thread.opened(again: true)
+        #expect(thread.newLine?.itemID(in: thread.state.items) == 2)
+        #expect(thread.openingLine == nil)
+
+        // A reply came while it was hidden: the line goes above it, and the chat opens there.
+        thread.isVisible = false
+        thread.lastViewed = Date(timeIntervalSince1970: 1_250)
+        thread.unreadCount = 1
+        #expect(thread.openingLine?.itemID(in: thread.state.items) == 3)
+        _ = thread.opened(again: true)
+        thread.isVisible = true
+        #expect(thread.newLine?.itemID(in: thread.state.items) == 3)
+
+        thread.isVisible = false
+        _ = thread.opened()
+        #expect(thread.newLine == nil)
     }
 
     @Test func markedUnreadFromAMessageGoesAboveIt() {

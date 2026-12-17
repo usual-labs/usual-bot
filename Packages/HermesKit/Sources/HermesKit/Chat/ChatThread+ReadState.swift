@@ -62,15 +62,24 @@ extension ChatThread {
     }
 
     /// The chat was opened: a mark goes, and the message it was marked from, if it's still there,
-    /// is where to show. Coming back to a window that already shows it isn't opening it.
-    public func opened() -> TranscriptItem.ID? {
+    /// is where to show. Coming back to a window that already shows it isn't opening it. `again`:
+    /// a kept Mac chat shown again, or opened in a window of its own beside it, which keeps its NEW
+    /// line unless new replies place another.
+    public func opened(again: Bool = false) -> TranscriptItem.ID? {
         let target = returnPoint?.find(in: state.items)
-        newLines.opened(at: target == nil ? nil : returnPoint)
+        newLines.opened(at: target == nil ? nil : returnPoint, unread: unreadCount, since: lastViewed, again: again)
         returnPoint = nil
         guard isMarkedUnread else { return target }
         markedUnreadAt = nil
         if isVisible { markViewed() }
         return target
+    }
+
+    /// Where opening the chat goes now (`NewLineKeeper.opening`), whichever comes first: the view
+    /// opening it or the chat counting as looked at. `nil` with Mark as Unread's message to go to.
+    public var openingLine: NewLine? {
+        guard returnPoint?.find(in: state.items) == nil else { return nil }
+        return newLines.opening(unread: unreadCount, since: lastViewed)
     }
 
     /// The chat on screen picked again, in the sidebar or from its tile: for one marked unread,

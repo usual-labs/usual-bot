@@ -181,7 +181,13 @@ struct RoomPane: View {
     private var target: Int? { jumpedTo?.contactID == contact.id ? jumpedTo?.itemID : nil }
 
     private var transcript: some View {
-        ConversationScroll(
+        let items = room.state.items
+        let newLineID = room.newLine?.itemID(in: items)
+        // Before the room places its line, the page holds the one it opens at.
+        let start = window.start(
+            in: items, including: target ?? newLineID ?? ConversationOpening.opensAt(room.openingLine, in: items))
+        let lineRow = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: newLineID)
+        return ConversationScroll(
             arrival: [
                 room.state.items.count, room.pending.count, room.working.count, room.retries.count,
                 shownPause == nil ? 0 : 1,
@@ -195,7 +201,8 @@ struct RoomPane: View {
                 finder.jumpTaken()
             },
             earlier: { window.showEarlier($0, in: room.state.items, including: target) },
-            hasEarlier: { window.start(in: room.state.items, including: target) > 0 }
+            hasEarlier: { window.start(in: room.state.items, including: target) > 0 },
+            opening: { _ in openingSpot }
         ) {
             if !room.driverRunning {
                 NoticeLine(
@@ -207,11 +214,9 @@ struct RoomPane: View {
             }
             let dates = DateLabels.labels(
                 for: showsTools ? room.state.items : room.state.items.filter { !$0.isToolActivity })
-            let newLineID = room.newLine?.itemID(in: room.state.items)
-            let start = window.start(in: room.state.items, including: target ?? newLineID)
-            ForEach(room.state.items[start...].filter { showsTools || !$0.isToolActivity }) { item in
+            ForEach(items[start...].filter { showsTools || !$0.isToolActivity }) { item in
                 Group {
-                    if item.id == newLineID { NewMessagesLine() }
+                    if item.id == lineRow { NewMessagesLine() }
                     if let date = dates[item.id] { DateLabel(text: date) }
                     if let quote = room.state.replyTo(item.id) { replyQuote(quote, in: item.id) }
                     if let files = room.state.files[item.id] {
@@ -315,6 +320,26 @@ struct RoomPane: View {
     /// holds the room, and two cards with a way to carry on would be one too many.
     private var shownPause: PausedDiscussion? {
         room.retries.isEmpty && room.approvals.isEmpty && !room.isBusy && room.pending.isEmpty ? room.pause : nil
+    }
+
+    /// What the room opens at (`ConversationOpening`): the message the NEW line goes above. A room
+    /// has no saved copy that a load replaces, so its one moment is the first.
+    private var openingSpot: ConversationOpening.Spot? {
+        guard jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
+        let items = room.state.items
+        let lineID = line.itemID(in: items)
+        let start = window.start(in: items, including: target ?? lineID)
+        return ConversationOpening.Spot(
+            row: Self.newLineRow(in: items, from: start, showingTools: showsTools, line: lineID))
+    }
+
+    /// The message the NEW line goes above: the first one shown from the line's on. A tool line
+    /// Simple view hides doesn't take it; the next message shown does.
+    nonisolated static func newLineRow(
+        in items: [TranscriptItem], from start: Int, showingTools: Bool, line: Int?
+    ) -> Int? {
+        guard let line, let index = items.firstIndex(where: { $0.id == line }) else { return nil }
+        return items[max(index, start)...].first { showingTools || !$0.isToolActivity }?.id
     }
 
     /// How far a member's words sit in from its avatar's edge (`ItemView`).

@@ -111,6 +111,9 @@ public final class ChatThread {
             if outbox != oldValue.filter({ $0.outbox != nil }) { outboxChanged?(outbox) }
         }
     }
+    /// The messages you sent that the outbox kept to send later. What it takes back from before
+    /// the app quit (`restoreOutbox`) isn't counted: you didn't just send it.
+    public internal(set) var heldByYou = 0
     /// Set by the app: the outbox changed, to keep on the device (`Drafts`).
     var outboxChanged: (([QueuedMessage]) -> Void)?
     /// The outbox is on its way out, one message after another.
@@ -273,7 +276,10 @@ public final class ChatThread {
     /// Set by the app while this chat is on screen.
     var isVisible = false {
         didSet {
-            guard isVisible else { return }
+            guard isVisible else {
+                if oldValue { newLines.wentOffScreen() }
+                return
+            }
             if !oldValue { newLines.cameOnScreen(unread: unreadCount, since: lastViewed) }
             markViewed()
             #if DEBUG
@@ -308,8 +314,8 @@ public final class ChatThread {
         if case .failed = phase { return false }
         return sessionID == nil
     }
-    /// Opening is under way.
-    var isOpening: Bool { openTask != nil }
+    /// Opening is under way: the gateway's copy of the transcript may be on its way.
+    public var isOpening: Bool { openTask != nil }
     /// `open` would start opening: not attached and not already opening.
     var needsOpening: Bool { sessionID == nil && openTask == nil }
     /// Set by the app: an open finished, either way, so another chat can start opening.

@@ -2,41 +2,22 @@
     import AppKit
     import SwiftUI
 
-    /// How a conversation reaches its scroll view, as `ScrollPosition` and `ScrollViewProxy`
-    /// reach SwiftUI's.
-    @MainActor final class TranscriptScrollLink {
-        weak var view: TranscriptScrollView?
-        /// Where the conversation's rows are, for its stack to leave them there.
-        nonisolated let anchor = RowAnchor()
-
-        /// The space the rows take up changed, in the scroll view's content.
-        func used(_ space: CGRect) { view?.used(space) }
-
-        /// `false` for a chat kept out of sight.
-        var isShown: Bool { view?.shown ?? false }
-
-        /// Moves to an offset from the content's top.
-        func scroll(to offset: CGFloat) { view?.scroll(toOffset: offset) }
-
-        /// Brings a message to the middle. `false` while it isn't laid out (`JumpMarker`).
-        func show(item: Int) -> Bool { view?.show(item: item) ?? false }
-
-        /// The main thread is about to be busy for longer than a display refresh, building
-        /// messages. A wheel's steady turn goes on meanwhile (`TranscriptWheel.carryOn`).
-        func carryOn() { view?.carryOn() }
-    }
-
     final class TranscriptScrollView: NSScrollView {
         var changed: (ConversationViewport) -> Void = { _ in }
         var scrollingByHand: (Bool) -> Void = { _ in }
         var marked: () -> Void = {}
         var clicked: () -> Void = {}
+        /// A kept chat shown again, told before the scroll view reports where it is.
+        var shownAgain: () -> Void = {}
+        /// Moved by the keys (Page Down, the arrows), VoiceOver or a selection dragged past the edge.
+        var movedByOthers: () -> Void = {}
         /// `false` for a chat kept out of sight, which isn't drawn, takes no clicks and VoiceOver
         /// passes over. AppKit hides it: hidden by SwiftUI, with a view's opacity or its place in
         /// a stack, both chats' scroll views were put into the window again on every switch.
         private(set) var shown = true {
             didSet {
                 guard shown != oldValue else { return }
+                if shown { shownAgain() }
                 isHidden = !shown
                 // A scroll still coasting as its chat goes out of sight would hold the window's
                 // cursors until it stopped.
@@ -67,9 +48,16 @@
         private let document = TranscriptDocument()
         private let knob = TranscriptKnob()
         private var hosted: NSView?
-        private var insets = (top: CGFloat(0), bottom: CGFloat(0))
+        private(set) var insets = (top: CGFloat(0), bottom: CGFloat(0))
         private var reported: ConversationViewport?
         private var isLive = false
+        /// Moves of the conversation's own under way, which aren't `movedByOthers`, and where it was.
+        private var ownMoves = 0, lastTop: CGFloat?
+        /// The clip's size and the document's frame as last settled: AppKit moves the clip as
+        /// either changes, which isn't a move by others.
+        private var settledShape: (clip: CGSize, document: CGRect) = (.zero, .zero)
+        /// The header's fade, and where the bars over the conversation end, in the chat's pane.
+        var fade: HeaderFade?, barsEnd: CGFloat = 0
         /// A mouse's wheel, which the conversation scrolls for itself.
         private lazy var wheel = TranscriptWheel(view: self)
         private var observers: [NSObjectProtocol] = []
@@ -96,7 +84,7 @@
                     owner: self))
             knob.scroll = { [weak self] in self?.scroll(toOffset: $0) }
             knob.dragging = { [weak self] in self?.scrollingByHand($0) }
-            observe(NSView.boundsDidChangeNotification, of: clip) { $0.settle() }
+            observe(NSView.boundsDidChangeNotification, of: clip) { $0.clipMoved() }
             observe(NSScrollView.willStartLiveScrollNotification, of: self) { $0.startLiveScroll() }
             observe(NSScrollView.didEndLiveScrollNotification, of: self) { $0.endLiveScroll() }
         }
@@ -141,12 +129,33 @@
 
         func setInsets(top: CGFloat, bottom: CGFloat) {
             guard insets.top != top || insets.bottom != bottom else { return }
-            // The same message stays under the header as the bars change.
-            let offset = viewport.offset
-            insets = (top, bottom)
-            contentInsets = NSEdgeInsets(top: top, left: 0, bottom: bottom, right: 0)
-            placeKnob()
-            scroll(toOffset: offset)
+            own {
+                // The same message stays under the header as the bars change.
+                let offset = viewport.offset
+                insets = (top, bottom)
+                contentInsets = NSEdgeInsets(top: top, left: 0, bottom: bottom, right: 0)
+                placeKnob()
+                scroll(toOffset: offset)
+                settle()
+            }
+        }
+
+        private func own(_ move: () -> Void) {
+            ownMoves += 1
+            defer { ownMoves -= 1 }
+            move()
+        }
+
+        /// The keys, VoiceOver or a selection dragged past the edge moved the clip: that move
+        /// stands, so the opening's row is let go before `settle` would put it back.
+        private func clipMoved() {
+            let top = contentView.bounds.minY
+            let resized = settledShape != (contentView.bounds.size, document.frame)
+            if ownMoves == 0, !isLive, shown, !resized, let lastTop, abs(top - lastTop) >= 0.5 {
+                anchor?.unpin()
+                movedByOthers()
+            }
+            lastTop = top
             settle()
         }
 
@@ -155,9 +164,11 @@
         /// takes it when it's next shown: the window would otherwise wrap every kept chat's
         /// messages again on each frame of a resize.
         override func tile() {
-            super.tile()
-            placeKnob()
-            if shown { settle() }
+            own {
+                super.tile()
+                placeKnob()
+                if shown { settle() }
+            }
         }
 
         /// At the trailing edge of the part the bars leave in sight.
@@ -175,16 +186,13 @@
         }
 
         /// The rows take up this part of the hosting view.
-        fileprivate func used(_ space: CGRect) {
+        func used(_ space: CGRect) {
             // The stack made room above by moving every row down: the conversation follows.
             let down = anchor?.takeShift() ?? 0
             guard space.minY != contentTop || down != 0 else { return }
             contentTop = space.minY
             settle()
-            if down != 0 {
-                contentView.scroll(to: NSPoint(x: 0, y: onPixels(contentView.bounds.minY + down)))
-                reflectScrolledClipView(contentView)
-            }
+            if down != 0 { own { scrollClip(to: onPixels(contentView.bounds.minY + down)) } }
         }
 
         /// The document is as wide as the scroll view and covers the part of the hosting view
@@ -199,17 +207,28 @@
                 // A wheel's turn counts from the content's top, which this may move.
                 wheel.moved(by: document.frame.minY - top)
                 wheel.built()
-                document.frame = frame
-                document.bounds = frame
-                hosted?.frame = CGRect(x: 0, y: 0, width: frame.width, height: bottom)
+                own {
+                    document.frame = frame
+                    document.bounds = frame
+                    hosted?.frame = CGRect(x: 0, y: 0, width: frame.width, height: bottom)
+                }
                 // What AppKit counts as drawn doesn't grow with the document: it would ask
                 // for the new part (`prepareContent`) only as a scroll reached the old edge,
                 // and its scrolling thread stands still until the main thread has answered.
                 document.preparedContentRect = frame
             }
-            anchor?.see(contentView.bounds.minY + insets.top)
+            settledShape = (contentView.bounds.size, document.frame)
+            // The opening's row stays where it was put (`RowAnchor.pin`). Not in a chat kept out of
+            // sight, which is laid out at the shown chat's height: it's put back as it's shown.
+            let pinned =
+                shown
+                ? anchor?.pinned(
+                    sight: contentView.bounds.minY + insets.top, height: viewport.height, margin: openingMargin,
+                    end: document.frame.maxY) : nil
+            if case .move(let sight) = pinned { own { scrollClip(to: onPixels(sight - insets.top)) } }
+            anchor?.see(contentView.bounds.minY + insets.top, height: viewport.height)
             inSight.shown = contentView.bounds
-            report()
+            report(always: pinned == .lost)
             // The content can move under a pointer that's still, as when a reply comes in.
             if !isLive, pointerInside { pointSoon() }
         }
@@ -223,7 +242,7 @@
 
         /// Not before the messages are measured: an empty conversation looks like one at its top,
         /// which asks for earlier messages.
-        private func report(always: Bool = false) {
+        func report(always: Bool = false) {
             guard contentHeight != nil, contentTop != nil else { return }
             let viewport = viewport
             knob.geometry = ScrollKnobGeometry(viewport)
@@ -243,7 +262,7 @@
             return (length * scale).rounded(rule) / scale
         }
 
-        fileprivate func scroll(toOffset offset: CGFloat) {
+        func scroll(toOffset offset: CGFloat) {
             let before = contentView.bounds.minY
             place(offset)
             wheel.moved(by: contentView.bounds.minY - before)
@@ -258,9 +277,13 @@
             let from = contentView.bounds.minY
             // Before the move: AppKit asks what's in sight as the scroll view moves.
             if let glide { trails.append(Trail(distance: from - y, ends: glide.end, key: key)) }
+            own { scrollClip(to: y) }
+            if let glide { show(from: from, glide, key: key) }
+        }
+
+        private func scrollClip(to y: CGFloat) {
             contentView.scroll(to: NSPoint(x: 0, y: y))
             reflectScrolledClipView(contentView)
-            if let glide { show(from: from, glide, key: key) }
         }
 
         /// Takes back the showing of moves that haven't begun to show. Whoever asks puts the
@@ -304,7 +327,11 @@
         /// `false` for a chat kept out of sight.
         var isShown: Bool { shown }
 
-        fileprivate func carryOn() { wheel.carryOn() }
+        /// The room an opening leaves above its row (`ConversationOpening.margin`), with the header
+        /// and the bars over the conversation as they are now.
+        var openingMargin: CGFloat { ConversationOpening.margin(fadeEnd: fade?.end, barsEnd: barsEnd) }
+
+        func carryOn() { wheel.carryOn() }
 
         /// Draws the move just made a part at each display refresh, from where the conversation
         /// was. The window server shows each part at its refresh, however late in one the main
@@ -330,7 +357,7 @@
             layer.add(move, forKey: key)
         }
 
-        fileprivate func show(item: Int) -> Bool {
+        func show(item: Int) -> Bool {
             guard let marker, marker.item == item, marker.window != nil else { return false }
             let viewport = viewport
             let frame = marker.convert(marker.bounds, to: document)
@@ -464,24 +491,6 @@
             else { return }
             let target = content.hitTest(container.convert(click.locationInWindow, from: nil))
             if target?.isDescendant(of: self) == true { clicked() }
-        }
-    }
-
-    private final class FlippedClipView: NSClipView {
-        override var isFlipped: Bool { true }
-    }
-
-    /// The scroll view's document: a plain view around the messages' hosting view.
-    private final class TranscriptDocument: NSView {
-        override var isFlipped: Bool { true }
-
-        /// Counts the whole conversation as drawn. Left to AppKit, only what's near the screen is,
-        /// and its scrolling thread stops for the main thread to prepare each stretch beyond
-        /// that: a fast scroll showed one frame in twenty late. Nothing is drawn for this:
-        /// SwiftUI's layers are there either way, and a message's words are drawn where the
-        /// screen may be, whatever counts as prepared (`SelectableTextView.visibleRect`).
-        override func prepareContent(in rect: NSRect) {
-            super.prepareContent(in: bounds)
         }
     }
 #endif

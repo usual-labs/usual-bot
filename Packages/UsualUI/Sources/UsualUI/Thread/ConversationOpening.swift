@@ -1,0 +1,180 @@
+import Foundation
+import HermesKit
+
+/// Where a chat with new messages opens on the Mac: at the row the NEW line is drawn above, so a
+/// long reply reads from its start. iPhone opens at the end, as it did before. Decided at fixed moments, from the line the chat found as it opened
+/// (`ChatThread.openingLine`), each from the layout it's about. After a moment the chat rests at
+/// that row or at the end, and stays there until you move it.
+struct ConversationOpening {
+    enum Moment: Equatable {
+        /// The conversation's first layout, at the scroll view's first report.
+        case first
+        /// The first layout of the opening's own load: the chat opened on its saved copy while it
+        /// was loading the gateway's. Only if nothing was touched since.
+        case load
+        /// Mac: a kept chat shown again, at the report that shows it.
+        case shownAgain
+    }
+
+    /// What the conversation opens at, as the chat or room says at a moment: the row the NEW line
+    /// is drawn above, in the copy shown now; `nil` when the line's message isn't in it.
+    struct Spot: Equatable {
+        var row: Int?
+    }
+
+    /// The item a chat's page holds before its NEW line is placed: the one it opens at. None on
+    /// iPhone, which opens at the end.
+    static func opensAt(_ line: @autoclosure () -> NewLine?, in items: [TranscriptItem]) -> Int? {
+        #if os(macOS)
+            line()?.itemID(in: items)
+        #else
+            nil
+        #endif
+    }
+
+    #if os(macOS)
+        /// The room left above the row, so its NEW label sits clear of what covers the top of the
+        /// conversation: the header's fade (`fadeEnd`), or the bars pinned under the header when
+        /// they reach past it (`barsEnd`, where the conversation starts). Both in the chat's pane,
+        /// as they are when the row is placed, so a bar that comes or goes keeps the rule.
+        static func margin(fadeEnd: CGFloat?, barsEnd: CGFloat) -> CGFloat {
+            max((fadeEnd ?? barsEnd + HeaderGlass.fade) - barsEnd, 0)
+        }
+    #endif
+
+    /// The moment for the scroll view's next report: the first, or a kept chat shown again.
+    private(set) var due: Moment? = .first
+    /// The load the opening waits for, the one the chat was loading as it opened: until its first
+    /// layout, a touch, or another load.
+    private(set) var awaited: Int?
+    /// That load's layout was reported before the conversation heard of the load.
+    private var landed: Int?
+    /// The row is pinned where the opening put it (`RowAnchor.pin`), until you move the chat.
+    private(set) var keepsRow = false
+
+    /// The scroll view reported: the moment due, taken once.
+    mutating func take() -> Moment? {
+        defer { due = nil }
+        return due
+    }
+
+    /// A moment found a line to open at. Only the first waits for a load.
+    mutating func found(at moment: Moment, awaiting load: Int?) {
+        awaited = moment == .first ? load : nil
+    }
+
+    /// The first layout of `load` held the opening's row, or didn't (`RowAnchor.Landing`).
+    /// `true` when it's the load the opening waits for.
+    mutating func landed(in load: Int) -> Bool {
+        guard awaited == load else { return false }
+        awaited = nil
+        landed = load
+        return true
+    }
+
+    /// The transcript was loaded again. `true` for the opening's own load: its first layout places
+    /// the chat, not the end.
+    mutating func reloaded(_ load: Int) -> Bool {
+        defer { landed = nil }
+        if load == landed || load == awaited { return true }
+        awaited = nil
+        keepsRow = false
+        return false
+    }
+
+    /// The chat stopped loading, at load `load`: one the opening waited for that hasn't come won't.
+    mutating func stoppedLoading(at load: Int) {
+        if let awaited, awaited > load { self.awaited = nil }
+    }
+
+    /// The row is pinned, or not.
+    mutating func keeps(_ row: Bool) { keepsRow = row }
+
+    /// You scrolled, by hand or with the keys, sent or held a message, or went to the end: the
+    /// opening's load goes to the end, as any does, and the row isn't kept where it was put.
+    mutating func touched() {
+        awaited = nil
+        landed = nil
+        keepsRow = false
+    }
+
+    /// A jump to a named message wins over every moment of the opening.
+    mutating func jumped() {
+        touched()
+        due = nil
+    }
+
+    /// Shown again, which a load still to come doesn't move. A conversation not yet
+    /// reported keeps its first moment.
+    mutating func shownAgain() {
+        awaited = nil
+        if due != .first { due = .shownAgain }
+    }
+}
+
+extension ConversationScrollState {
+    /// The scroll view reported. Where the opening puts the chat; `nil` when it does nothing.
+    /// `anchor` says what the layout of the load the opening waits for did, whether the row
+    /// pinned could be kept, and where the rows of this report's layout are; `spot` asks the chat
+    /// where it opens at a moment; `awaiting` is the load the chat is loading, if it is.
+    mutating func openingReport(
+        shown: Bool, anchor: RowAnchor, scale: CGFloat, margin: CGFloat, awaiting: Int?,
+        spot: (ConversationOpening.Moment) -> ConversationOpening.Spot?
+    ) -> CGFloat?? {
+        // A layout left too little below the row pinned to keep it at the top: the end.
+        if anchor.takeLost() {
+            opening.keeps(false)
+            return .some(placeOpening(followsEnd: true))
+        }
+        if let landing = anchor.takeLanding(), opening.landed(in: landing.load) {
+            // Its row held at the top in that layout, or the end, as any load.
+            guard let row = landing.row, shown else {
+                opening.keeps(false)
+                return .some(placeOpening(followsEnd: true))
+            }
+            anchor.pin(row)
+            opening.keeps(true)
+            _ = placeOpening(followsEnd: false)
+            return .some(nil)
+        }
+        guard shown, let moment = opening.take(), let found = spot(moment) else { return nil }
+        opening.found(at: moment, awaiting: awaiting)
+        let top = found.row.flatMap(anchor.top(of:)).map { max((($0 - margin) * scale).rounded(.up) / scale, 0) }
+        let move = open(at: top)
+        if !followsEnd, let row = found.row { anchor.pin(row) }
+        opening.keeps(!followsEnd)
+        return .some(move)
+    }
+
+    /// After any change. Moved, or sent to the end, the opening's row is no longer kept where
+    /// it was put.
+    func unpinUnlessKept(_ anchor: RowAnchor) {
+        if !opening.keepsRow || followsEnd { anchor.unpin() }
+    }
+
+    /// The moment's spot, `top` from the content's top in this report's layout: there while it's
+    /// above the end; otherwise the end, following it.
+    mutating func open(at top: CGFloat?) -> CGFloat? {
+        guard let viewport else { return nil }
+        guard let top, top < viewport.end - 0.5 else { return placeOpening(followsEnd: true) }
+        _ = placeOpening(followsEnd: false)
+        return abs(top - viewport.offset) > 0.1 ? top : nil
+    }
+}
+
+/// What a chat's view keeps of its opening (`TranscriptView`): the line it opened at, and how
+/// often the draft had been edited by then. A reference, set as the scroll view reports, which
+/// SwiftUI doesn't watch.
+final class OpeningLine {
+    private(set) var line: NewLine?
+    private var edits = 0
+
+    /// The line to open at, at `moment`: at the opening's own load, the one found before, unless
+    /// the draft was edited since, even back to the same words; at the others, the chat's now.
+    func line(at moment: ConversationOpening.Moment, now: @autoclosure () -> NewLine?, edits: Int) -> NewLine? {
+        if moment == .load { return edits == self.edits ? line : nil }
+        line = now()
+        self.edits = edits
+        return line
+    }
+}

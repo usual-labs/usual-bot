@@ -86,6 +86,13 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   `tip` rather than `help`. Unverified: that a wheel scroll with the pointer on the rail still
   scrolls the conversation, and that the rail costs nothing on a scroll's frames. Check both with
   `USUALBOT_SCROLL_BENCH` before building on it.
+- **Not seen yet: the Mac's opening at the NEW line** (December 2026). Seen in the demo: a taller
+  load, a width change, Page Down and the arrows. Not seen: VoiceOver, a selection dragged past
+  the edge, and a reply coming into a pinned chat kept out of sight.
+- **Selectable text scrolls the chat as it's resized.** AppKit keeps an `NSTextView`'s first line
+  in sight when its frame changes. That moved the conversation when a message above grew or the
+  window was resized, and let the opening's row go. `SelectableTextView` refuses that scroll while
+  it's resized. AppKit doesn't do it off screen, so the test asks for it as AppKit does.
 - **The Mac's grouped `Form` builds every row.** 120 switch rows took about 450 ms, against 60 ms in
   a `LazyVStack` inside the section, so the Skills page lays its rows out itself on the Mac.
   iPhone's form is lazy already.

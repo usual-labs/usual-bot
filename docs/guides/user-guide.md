@@ -362,11 +362,14 @@ answered side question), then the connection note, a paused Bot, running work (t
 tasks, the goal, background commands) and last the notices (a plan limit, what you allowed in this
 chat). The Mac shows them stacked. Opening a fold near the bottom of a chat scrolls it into sight.
 
-A chat opens at its newest message and follows new replies while you’re at the end. Scroll up to
-read older messages without being pulled back down. The round arrow button above the message box
-takes you back to the newest message and follows replies again; it has a dot when something new
+On the Mac, a chat with messages you haven't read opens at the first of them, with the **NEW** line
+near the top, so a long reply reads from its start. When everything new fits on the screen, or
+there's nothing new, it opens at its newest message, as it always does on iPhone. It follows new
+replies while you’re at the end.
+Scroll up to read older messages without being pulled back down. The round arrow button above the
+message box takes you back to the newest message and follows replies again; it has a dot when something new
 came in while you were away. When a Bot or someone in a room sent messages meanwhile, a blue pill
-says how many instead: click it to go down to them, or click its × to keep reading where you are. Scrolling to the end, or sending a message, does the same. On iPhone,
+says how many instead: click it to go down to them, or click its × to keep reading where you are. Scrolling to the end, or sending a message, does the same; on the Mac, so does a message that waits to send until the chat is connected. On iPhone,
 sending also puts the keyboard away; tap the message box to write again.
 
 - **Drafts.** What you type and don't send stays in that chat's message box, with the messages
@@ -561,9 +564,13 @@ sending also puts the keyboard away; tap the message box to write again.
   offer it; a room with unread replies offers **Mark as Read**, which clears its count on this
   device.
 - **The NEW line.** Open a chat or room with replies you haven't read and a blue **NEW** line
-  sits above the first of them, or above the message you marked unread from. It stays put while
-  you read, and coming back to the window or the app moves it only if more replies came meanwhile.
-  Open the chat again with nothing new and it's gone.
+  sits above the first of them, or above the message you marked unread from, and on the Mac the
+  chat opens there. It stays put while you read, and coming back to the window or the app moves it only if
+  more replies came meanwhile. Open the chat again with nothing new and it's gone. On the Mac, the
+  last eight chats you looked at stay as you left them: going back to one keeps its line, and so
+  does opening it in a window of its own. Replies that came meanwhile move the line and the chat
+  to them, even if you'd scrolled up. The line goes when you open the chat with nothing new after
+  looking at eight other chats, or after you quit the app.
 - **Reply to part of a message.** Select some words and choose **Reply**: on the Mac from the
   button over the selection, by right-clicking it, or with ⌘L; on iPhone from the selection's menu
   in **Select Text**, which stays open so you can pick more. Type what you want to say to those

@@ -47,6 +47,8 @@ struct OutboxTests {
         thread.send("/model opus")
         #expect(thread.outbox.count == 1)
         #expect(thread.prefill == "/model opus")
+        // Only the message you sent counts as one you held (`heldByYou`), not the command.
+        #expect(thread.heldByYou == 1)
     }
 
     @Test func aChatStillLoadingForTheFirstTimeHoldsToo() {
@@ -117,6 +119,8 @@ struct OutboxTests {
         thread.restoreOutbox([QueuedMessage(id: "q1", text: "Hi", outbox: .sending)])
         #expect(thread.outbox.map(\.id) == ["q1"])
         #expect(thread.outbox[0].outbox == .waiting)
+        // Taken back from before the app quit, not sent now: the chat doesn't show it as a send.
+        #expect(thread.heldByYou == 0)
     }
 
     @Test func theOutboxIsKeptWithTheDraftsAcrossLaunches() throws {

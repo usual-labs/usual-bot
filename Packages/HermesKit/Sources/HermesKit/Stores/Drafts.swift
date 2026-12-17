@@ -34,6 +34,8 @@ public final class Drafts {
         var text = ""
         var quotes: [DraftQuote] = []
         var pins: [PinnedMessage] = []
+        /// How often `text` changed, back to the same words included. Not watched.
+        @ObservationIgnored var edits = 0
     }
 
     /// Made on first read, so a message box watches its entry before anything is typed in it.
@@ -70,9 +72,14 @@ public final class Drafts {
         set {
             guard newValue != self[id] else { return }
             entry(id).text = newValue
+            entry(id).edits += 1
             saveSoon()
         }
     }
+
+    /// How often the text in `id`'s message box changed, without watching it: a chat opening at
+    /// its NEW line asks whether you typed since, even if you then deleted it.
+    public func edits(of id: Contact.ID) -> Int { entry(id).edits }
 
     /// The quotes waiting above `id`'s message box, oldest first.
     public subscript(quotes id: Contact.ID) -> [DraftQuote] {

@@ -89,7 +89,10 @@ public final class RoomThread {
 
     var isVisible = false {
         didSet {
-            guard isVisible else { return }
+            guard isVisible else {
+                if oldValue { newLines.wentOffScreen() }
+                return
+            }
             if !oldValue { newLines.cameOnScreen(unread: unreadCount, since: lastViewed) }
             markViewed()
         }
@@ -98,8 +101,12 @@ public final class RoomThread {
     /// Where the NEW line goes (`NewLineKeeper`).
     public var newLine: NewLine? { newLines.line }
 
-    /// The room was opened: a NEW line from an earlier visit goes.
-    public func opened() { newLines.opened() }
+    /// The room was opened: a NEW line from an earlier visit goes, and unread messages, if it isn't
+    /// on screen yet, place one.
+    public func opened() { newLines.opened(unread: unreadCount, since: lastViewed) }
+    /// Where opening the room goes now, whichever comes first: the view opening it or the room
+    /// counting as looked at (`NewLineKeeper.opening`).
+    public var openingLine: NewLine? { newLines.opening(unread: unreadCount, since: lastViewed) }
     /// Set by the app: a reply or a request you aren't looking at.
     var alert: ((AgentAlert) -> Void)?
     /// Set by the app: a request alerted about is over, by its alert's ID.
@@ -559,7 +566,8 @@ public final class RoomThread {
         /// Tests and previews: a room already showing `events`.
         static func sample(
             _ summary: RoomSummary, events: [JSONValue], retries: [String: String?] = [:],
-            settings: RoomSettings? = nil, maxContinues: Int? = nil, approvals: [JSONValue] = []
+            settings: RoomSettings? = nil, maxContinues: Int? = nil, approvals: [JSONValue] = [],
+            unread: Int = 0
         ) -> RoomThread {
             let room = RoomThread(summary: summary, channel: { nil })
             room.approvals = approvals.compactMap(RoomApproval.init)
@@ -573,6 +581,7 @@ public final class RoomThread {
             room.retryMembers = retries.compactMapValues { $0 }
             room.phase = .ready
             room.isSample = true
+            room.unreadCount = unread
             room.methods = RoomThread.sampleMethods
             return room
         }
