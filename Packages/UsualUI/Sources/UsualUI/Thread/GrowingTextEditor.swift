@@ -223,6 +223,8 @@ struct GrowingTextHeight: Equatable {
             }
 
             func measure() {
+                // Not found yet: look again on each change, not only on a resize that may never come.
+                if textView == nil { attach() }
                 guard let layout, let textView, let manager = textView.textLayoutManager else { return }
                 // SwiftUI may set them back as it updates the editor.
                 fit(textView)

@@ -71,7 +71,6 @@ struct ReplyFieldTests {
 
     @Test func withoutAWindowItKeepsItsWidth() {
         let words = CGRect(x: 0, y: 0, width: 40, height: 20)
-        #expect(ReplyPopoverPlacement(anchor: words, room: nil) == ReplyPopoverPlacement(anchor: words, room: nil))
         #expect(ReplyPopoverPlacement(anchor: words, room: nil).width == 400)
         #expect(ReplyPopoverPlacement(anchor: words, room: nil).anchor == words)
     }

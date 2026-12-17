@@ -83,6 +83,7 @@ struct ReplyField: View {
             }
             // A text field's Tab: on to the buttons, not a tab in the text.
             .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")], phases: .down) { press in
+                guard !TypingFocus.isComposing else { return .ignored }
                 let window = NSApp.keyWindow
                 if press.modifiers.contains(.shift) || press.key == KeyEquivalent("\u{19}") {
                     window?.selectPreviousKeyView(nil)
