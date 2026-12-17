@@ -173,9 +173,6 @@ struct ProfilePanel: View {
         #endif
         PauseSection(contact: contact)
         ChatAlertsSection(contact: contact)
-        if let thread {
-            EarlierChatsSection(contact: contact, thread: thread)
-        }
         ProfileRows(
             contact: contact, routines: routines, skills: skills, apps: apps, vault: vault, allowed: allowed,
             phone: phone, open: { page = $0 }
