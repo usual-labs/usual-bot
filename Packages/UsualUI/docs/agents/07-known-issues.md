@@ -86,13 +86,18 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   `tip` rather than `help`. Unverified: that a wheel scroll with the pointer on the rail still
   scrolls the conversation, and that the rail costs nothing on a scroll's frames. Check both with
   `USUALBOT_SCROLL_BENCH` before building on it.
-- **Not seen yet: the Mac's opening at the NEW line** (December 2026). Unverified: that the
-  opening's load is laid out in the same update that brings it, with its row to hold; that the
-  pinned row's move back lands before a frame is drawn; that the keys, VoiceOver and a selection
-  dragged past the edge let it go (no test driver could send keys); a reply arriving in a pinned
-  chat kept out of sight. Round 7 lost the line when the window went narrower and wider again (as
-  `main` loses any resting place); the likely cause, AppKit moving the scroll view for its new
-  size and that counting as a move of yours, is fixed but not seen.
+- **Not seen yet: the Mac's opening at the NEW line** (December 2026). Seen in the demo: a taller
+  load and a width change keep the line, and Page Down and the arrows move a pinned chat and
+  stand. Unverified: VoiceOver and a selection dragged past the edge; a reply arriving in a pinned
+  chat kept out of sight. A chat kept out of sight still logs `pin:` lines as it's hidden, though
+  nothing moves on screen.
+- **Selectable text scrolls its scroll view as it's resized.** AppKit keeps an `NSTextView`'s
+  first line in sight when its frame changes, with `scrollRectToVisible`. In the transcript that
+  moved the whole chat when a message above grew or the window was resized, and let the
+  opening's pinned row go. It's likely also why `main` drifted about 400 pt on a width change
+  (not checked on `main`). `SelectableTextView` refuses
+  that scroll while it's being resized. It didn't happen in a test window that isn't on screen,
+  so `PinnedScrollTests` asks for the scroll the way AppKit does.
 - **The Mac's grouped `Form` builds every row.** 120 switch rows took about 450 ms, against 60 ms in
   a `LazyVStack` inside the section, so the Skills page lays its rows out itself on the Mac.
   iPhone's form is lazy already.

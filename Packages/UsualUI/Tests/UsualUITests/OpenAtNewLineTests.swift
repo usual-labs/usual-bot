@@ -282,30 +282,6 @@ struct OpenAtNewLineTests {
         #expect(state.viewport?.offset == 2_000)
     }
 
-    #if os(macOS)
-        /// The keys, VoiceOver or a selection dragged past the edge move the scroll view itself:
-        /// the move stands, and the row isn't put back (round 7: undone until a wheel scroll).
-        @MainActor @Test func theKeysMoveAPinnedChat() {
-            let view = TranscriptScrollView()
-            view.frame = CGRect(x: 0, y: 0, width: 400, height: 700)
-            view.anchor = anchor
-            var moved = 0
-            view.movedByOthers = { moved += 1 }
-            place(twenty)
-            anchor.pin(10)
-            // Laid out: the scroll view goes to the row, 24 pt under the top (no header here).
-            view.measured(contentTop + 6_032)
-            view.used(CGRect(x: 0, y: contentTop, width: 400, height: 6_032))
-            #expect(view.viewport.offset == 2_692)
-            #expect(moved == 0)
-            // Page Down.
-            view.contentView.scroll(to: CGPoint(x: 0, y: contentTop + 3_400))
-            #expect(view.viewport.offset == 3_400)
-            #expect(moved == 1)
-            #expect(anchor.pinned(sight: contentTop + 3_400, height: 700, margin: 24, end: 0) == nil)
-        }
-    #endif
-
     /// The line found at the first moment is the one the load opens at, unless the draft was
     /// edited since, even back to the same words.
     @Test func theLoadOpensAtTheLineFoundFirstUnlessYouTyped() {

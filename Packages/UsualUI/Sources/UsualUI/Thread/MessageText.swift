@@ -265,9 +265,24 @@
         }
 
         override func setFrameSize(_ newSize: NSSize) {
-            super.setFrameSize(newSize)
+            rewrapping { super.setFrameSize(newSize) }
             // The lines rewrapped, so the button moves with the selection's first line.
             if selectedRange().length > 0 { reportSelection() }
+        }
+
+        /// AppKit keeps the words' first line in sight as they rewrap. That scrolled the whole
+        /// conversation when a message above grew or the window was resized, before its scroll
+        /// view knew why, so the chat left the NEW line for no reason you could see.
+        func rewrapping(_ resize: () -> Void) {
+            let was = isRewrapping
+            isRewrapping = true
+            defer { isRewrapping = was }
+            resize()
+        }
+        private var isRewrapping = false
+
+        override func scrollToVisible(_ rect: NSRect) -> Bool {
+            isRewrapping ? false : super.scrollToVisible(rect)
         }
 
         /// The selected words, as they'd be pasted.
