@@ -1414,11 +1414,14 @@ read at Hermes `2bd378ed1b`.
   don't answer. The oldest card waiting takes them. The ⌥Space panel's cards take no keys, since
   its Return sends; its box says to answer the card.
 - **“Allowed in this chat” has no Turn off.** Hermes (`main` past v0.23.6) has no call that takes a
-  session grant back: `approval.gate.clear_session` runs only at a session boundary, and a restart
-  drops grants, which the app can't see. The list (the line, and What You've Allowed's In This Chat)
+  session grant back. Grants live in the gateway's memory, keyed by the session key: a restart drops
+  them, and so does compression, which moves the key to the continuation and carries only YOLO over
+  (`tui_gateway/session_compression.py`). `approval.gate.clear_session` also drops them when Hermes
+  ends a live session, perhaps when this app's connection to it closes (from source, not run). The
+  app can't see any of these. The app's texts name only the restart and compression. The list (the line, and What You've Allowed's In This Chat)
   is what you chose in this app run, not read from the gateway, and is emptied when the chat opens
   on another session. ✕ only hides the line. A `session.approvals` read and revoke in Hermes would
-  allow both; until then the way back is a fresh chat.
+  allow both. Until then, nothing takes one back sooner.
 - **Always-allow rules are read and removed through `/api/config`,** the dashboard route the
   official app's settings use (`GET ?profile=…&include_defaults=false`, then `PUT` with `config:
   {command_allowlist}`). No advertised RPC exposes them: the canonical `config.get full` projects

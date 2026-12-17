@@ -27,7 +27,7 @@ public final class ChatThread {
     /// Commands waiting for your decision, oldest first.
     public private(set) var approvals: [ApprovalPrompt] = []
     /// What you allowed with “Allow in this chat”, while this app runs. Hermes has no call to read
-    /// or take such a grant back; it ends when the chat starts over or the gateway restarts, which
+    /// or take such a grant back; it ends when the chat is compressed or the gateway restarts, which
     /// the app can't see, so this is what you chose, not what's in force. Not cached. Emptied when
     /// the chat opens on another stored session, whose grants start from none.
     public private(set) var allowedInChat: [String] = []
@@ -514,7 +514,7 @@ public final class ChatThread {
         }
         elsewhereTurnStart = nil
         elsewherePrompt = nil
-        // Another stored session (a fresh chat) starts with no grants. Not the live ID: the
+        // Another stored session (as after a compression) starts with no grants. Not the live ID: the
         // dashboard gives each attach a new one.
         if let stored = opened.storedID {
             if stored != allowedSession {

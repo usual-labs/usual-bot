@@ -735,10 +735,10 @@ After **Allow in this chat**, a line above the message box says what you allowed
 You've Allowed**, which is also in the chat's **…** menu on iPhone, under **View › What You've
 Allowed…** on the Mac, and on the Bot's profile as **Allowed**. It lists:
 
-- **In this chat:** what you allowed for this chat. Hermes can't take one back before the chat
-  starts over, so there's no Turn off: a fresh chat begins with none. **✕** on the line only hides
-  it; **Show Above the Message Box** brings it back. The list is gone after the app quits, though
-  Hermes may still allow those commands until the chat starts over.
+- **In this chat:** what you allowed for this chat. Hermes keeps these until the chat is compressed
+  or the gateway restarts, and can't take one back sooner, so there's no Turn off. **✕** on the line
+  only hides it; **Show Above the Message Box** brings it back. The list is gone after the app
+  quits, though Hermes may still allow those commands until then.
 - **Always allowed:** the Bot's Always-allow rules, which hold in every chat, room and routine, each
   with what it covers. **Remove** asks first, then takes the rule out of the Bot's settings on the
   gateway, so the Bot asks again. Removing never allows anything new. If the gateway can't show
