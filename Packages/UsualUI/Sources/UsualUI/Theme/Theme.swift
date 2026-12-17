@@ -29,6 +29,9 @@ public enum Theme {
         static let messageBlockSpacing: CGFloat = 14
         static let messageItemSpacing: CGFloat = 8
         static let messageTracking: CGFloat = 0.2
+        /// Between the lines of what you type: 15 pt lines 21 pt apart, roomier than a text field's
+        /// own 17.5 pt and closer than a reply's 23 pt, as you read it while you write it.
+        static let typedLineSpacing: CGFloat = 3
     #else
         static let messageSize: CGFloat = 18
         static let messageLineSpacing: CGFloat = 2.5
