@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// A background process's notice, read from the text Hermes gives the model
 /// (`format_process_notification` in `tools/process_registry_notifications.py`). `nil` when the text
@@ -17,6 +18,8 @@ public struct ProcessReport: Equatable, Sendable {
 
     /// `text`: the notice without its `[IMPORTANT: …]` brackets, its first line saying how it ended.
     public static func parse(_ text: String) -> ProcessReport? {
+        // Before splitting the text: a chat row body asks this of every result row.
+        guard text.hasPrefix("Background process ") else { return nil }
         let lines = text.components(separatedBy: "\n")
         guard let head = lines.first, head.hasPrefix("Background process "),
             let commandLine = lines.firstIndex(where: { $0.hasPrefix("Command: ") }),
@@ -70,7 +73,17 @@ public struct HelperReport: Equatable, Sendable {
     public let model: String?
 
     /// `text`: the notice without its first line, `[ASYNC DELEGATION … COMPLETE — <id>]`.
+    /// Chat row bodies ask this of every result row on each redraw, a streamed word included, so
+    /// each text is read once and remembered.
     public static func parse(_ text: String) -> HelperReport? {
+        // Both shapes need a `--- ` line: a task's header, or `--- RESULT ---`.
+        guard text.contains("--- ") else { return nil }
+        return parsed.value(for: text) { read(text) }
+    }
+
+    private static let parsed = Memo<String, HelperReport?>(limit: 64)
+
+    private static func read(_ text: String) -> HelperReport? {
         let model = Pattern.first(#"(?m)^Role: .*Model: (\S+)"#, in: text)
         if let batch = batch(text, model: model) { return batch }
         return single(text, model: model)
@@ -90,7 +103,7 @@ public struct HelperReport: Equatable, Sendable {
                 Task(goal: task.goal, succeeded: task.succeeded, calls: task.calls, seconds: task.seconds, text: text))
         }
         for line in text.components(separatedBy: "\n") {
-            if let header = Pattern.groups(taskHeader, in: line) {
+            if line.hasPrefix("--- "), let header = Pattern.groups(taskHeader, in: line) {
                 finish()
                 let rest = header[3] ?? ""
                 current = (
@@ -126,7 +139,21 @@ public struct HelperReport: Equatable, Sendable {
 }
 
 /// Regular expressions over Hermes's notices, which are machine-written but not structured.
-private enum Pattern {
+enum Pattern {
+    /// Each pattern compiled once: compiling one per line of a long notice kept a core busy.
+    private static let compiled = Mutex<[String: NSRegularExpression]>([:])
+    /// How many patterns were compiled, for tests: only a pattern not seen before is.
+    static var compiles: Int { compiled.withLock { $0.count } }
+
+    private static func regex(_ pattern: String) -> NSRegularExpression? {
+        compiled.withLock { cache in
+            if let regex = cache[pattern] { return regex }
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+            cache[pattern] = regex
+            return regex
+        }
+    }
+
     /// The first capture group of the first match.
     static func first(_ pattern: String, in text: String) -> String? {
         groups(pattern, in: text)?.first ?? nil
@@ -134,11 +161,30 @@ private enum Pattern {
 
     /// Every capture group of the first match, `nil` for a group that didn't take part.
     static func groups(_ pattern: String, in text: String) -> [String?]? {
-        guard let regex = try? NSRegularExpression(pattern: pattern),
+        guard let regex = regex(pattern),
             let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))
         else { return nil }
         return (1..<match.numberOfRanges).map { index in
             Range(match.range(at: index), in: text).map { String(text[$0]) }
         }
+    }
+}
+
+/// A few recent answers, keyed by their input, safe from any thread. Forgets everything when full:
+/// a chat holds only a handful of the texts worth remembering.
+final class Memo<Key: Hashable & Sendable, Value: Sendable>: Sendable {
+    private let values = Mutex<[Key: Value]>([:])
+    private let limit: Int
+
+    init(limit: Int) { self.limit = limit }
+
+    func value(for key: Key, compute: () -> Value) -> Value {
+        if let value = values.withLock({ $0[key] }) { return value }
+        let value = compute()
+        values.withLock { values in
+            if values.count >= limit { values.removeAll() }
+            values[key] = value
+        }
+        return value
     }
 }
