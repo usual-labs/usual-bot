@@ -73,23 +73,6 @@ struct OpenAtNewLineTests {
         #expect(state.followsEnd)
     }
 
-    /// The row isn't at the top of what's in sight, so it's held itself: a row above it growing
-    /// doesn't move it (round 4's line slid under the bar).
-    @Test func theOpeningsRowStaysAsARowAboveItGrows() {
-        place(twenty)
-        var state = ConversationScrollState()
-        _ = report(&state, viewport(5_332, rows: 20))
-        _ = viewport(2_692, rows: 20)
-        let top = place(twenty, taller: (8, 50))
-        #expect(top + 2_750 == first + 2_700)
-        // Scrolled away by hand, the row at the top is held again, as always.
-        _ = state.scrollingByHand(true)
-        state.unpinUnlessKept(anchor)
-        _ = viewport(1_000, rows: 20)
-        let after = place(twenty, taller: (8, 80))
-        #expect(after == top)
-    }
-
     /// A layout after the load can still change what's above the row, and the scroll view can be
     /// moved by what it hears in between (round 6: the line went off screen, the log said held).
     /// The row stays pinned, and the scroll view goes back to it, until you move the chat.
@@ -185,17 +168,6 @@ struct OpenAtNewLineTests {
         #expect(state.followsEnd)
     }
 
-    /// A taller message above the line in the gateway's copy: the line stays at the same height.
-    @Test func aTallerReloadKeepsTheLineWhereItWas() {
-        place(twenty)
-        var state = ConversationScrollState()
-        _ = report(&state, viewport(5_332, rows: 20), awaiting: 1)
-        _ = viewport(2_692, rows: 20)
-        #expect(state.reload(1) == nil)
-        let top = place(twenty, taller: (8, 180), hold: .init(load: 1, row: 10, margin: 24))
-        #expect(top + 2_880 == contentTop + 2_692 + 24)
-    }
-
     /// The load ends too soon below the row for it to be at the top, or the chat has nothing to
     /// open at by then: the end, as any load.
     @Test(arguments: [121, 125]) func aLoadThatCantHoldTheRowGoesToTheEnd(row: Int?) {
@@ -281,6 +253,58 @@ struct OpenAtNewLineTests {
         #expect(report(&state, viewport(2_000, rows: 20), spot: nil) == nil)
         #expect(state.viewport?.offset == 2_000)
     }
+
+    #if os(macOS)
+        /// Row 10 pinned in a scroll view and laid out: it goes to the row, 24 pt under the top.
+        @MainActor private func pinnedScroll(above words: SelectableTextView? = nil)
+            -> (TranscriptScrollView, () -> Int)
+        {
+            let view = TranscriptScrollView()
+            view.frame = CGRect(x: 0, y: 0, width: 400, height: 700)
+            view.anchor = anchor
+            var moved = 0
+            view.movedByOthers = { moved += 1 }
+            if let words { view.documentView?.addSubview(words) }
+            place(twenty)
+            anchor.pin(10)
+            view.measured(contentTop + 6_032)
+            view.used(CGRect(x: 0, y: contentTop, width: 400, height: 6_032))
+            #expect(view.viewport.offset == 2_692)
+            return (view, { moved })
+        }
+
+        /// The keys, VoiceOver or a selection dragged past the edge move the scroll view itself:
+        /// the move stands, and the row isn't put back (round 7: undone until a wheel scroll).
+        @MainActor @Test func theKeysMoveAPinnedChat() {
+            let (view, moved) = pinnedScroll()
+            // Page Down.
+            view.contentView.scroll(to: CGPoint(x: 0, y: contentTop + 3_400))
+            #expect(view.viewport.offset == 3_400)
+            #expect(moved() == 1)
+            #expect(anchor.pinned(sight: contentTop + 3_400, height: 700, margin: 24, end: 0) == nil)
+        }
+
+        /// A message above the pinned row grows, as when the gateway's copy is longer. AppKit
+        /// scrolls to keep its words' first line in sight as they're resized, before the scroll
+        /// view hears why (not off screen, so this asks as AppKit does). The row stays at the top.
+        @MainActor @Test func aMessageGrowingAboveKeepsThePin() {
+            let words = SelectableTextView()
+            words.frame = CGRect(x: 0, y: contentTop + 2_416, width: 400, height: 300)
+            let (view, moved) = pinnedScroll(above: words)
+            // The stack keeps the rows below the message where they were and starts higher.
+            #expect(place(twenty, taller: (8, 476)) == RowAnchor.headroom - 476)
+            words.rewrapping {
+                words.setFrameSize(CGSize(width: 400, height: 776))
+                _ = words.scrollToVisible(CGRect(x: 0, y: 0, width: 400, height: 20))
+            }
+            view.used(CGRect(x: 0, y: contentTop - 476, width: 400, height: 6_508))
+            #expect(view.viewport.offset == 3_168)
+            // A shorter window keeps it there too.
+            view.setFrameSize(CGSize(width: 400, height: 500))
+            #expect(view.viewport.offset == 3_168)
+            #expect(moved() == 0)
+        }
+    #endif
 
     /// The line found at the first moment is the one the load opens at, unless the draft was
     /// edited since, even back to the same words.

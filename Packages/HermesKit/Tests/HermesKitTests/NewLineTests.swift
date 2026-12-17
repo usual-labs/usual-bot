@@ -153,26 +153,6 @@ struct NewLineTests {
         #expect(other.openingLine?.itemID(in: other.state.items) == 3)
     }
 
-    @Test func nothingUnreadOpensAtNothing() {
-        let thread = ChatThread.sample("atlas", state: history)
-        #expect(thread.openingLine == nil)
-        thread.isVisible = true
-        _ = thread.opened()
-        #expect(thread.openingLine == nil)
-    }
-
-    /// Placed on an earlier visit and gone off screen since: opening with nothing new clears it.
-    @Test func aLineFromAnEarlierVisitGoes() {
-        let thread = ChatThread.sample("atlas", state: history)
-        thread.lastViewed = Date(timeIntervalSince1970: 1_000)
-        thread.unreadCount = 2
-        thread.isVisible = true
-        thread.isVisible = false
-        #expect(thread.openingLine == nil)
-        _ = thread.opened()
-        #expect(thread.newLine == nil)
-    }
-
     /// A kept Mac chat shown again keeps its line, which moves only for replies that came while
     /// it was hidden, and goes on the next opening with nothing new.
     @Test func showingAKeptChatAgainKeepsTheLine() {

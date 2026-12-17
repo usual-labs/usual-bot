@@ -1138,10 +1138,6 @@ read at Hermes `2bd378ed1b`.
     ends too soon below the row, the chat goes to the end.
   - The label sits about 12 pt under what covers the top, the header's fade or a bar pinned under
     it, worked out each time the row is placed, so a bar that comes or goes keeps the rule.
-  - Trap: a message's selectable text scrolled the chat itself as it was resized, to keep its
-    first line in sight, before the scroll view knew why. That looked like a move of yours and let
-    the row go on a taller load or a width change. Its words no longer scroll anything as they
-    rewrap.
   - Traps for iPhone: a first position by ID left the chat at the top of its page, and a move by
     ID asked for inside the scroll state's change crashed (overlapping access).
   - Not covered: a chat that catches up instead of loading in full ends at the end, as before.
