@@ -19,7 +19,7 @@
 - `.github/workflows/ci.yml` — `scripts/check.sh` in one macOS job (`apple`, `macos`, `ios`) and
   one Linux job for the web client and its image (`web`, `image`) on pushes and PRs (skipped for
   documentation-only changes; the macOS job also for web-only ones), gated by the required `build`
-  job; `.github/workflows/web-image.yml` publishes the web image on `testflight/*` and `v*` tags
+  job; `.github/workflows/web-image.yml` publishes the web image on each upload's `vX.Y.Z` tag
 - `scripts/check.sh` — the same checks locally (`--fast` skips the app builds and the image;
   `apple`, `web`, `image`, `macos`, `ios` run one part);
   `scripts/xcode.sh` — picks the Xcode in `.xcode-version` for it and `testflight.sh`;

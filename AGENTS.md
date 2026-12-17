@@ -28,7 +28,7 @@ The likely defect is a change that works where you tested and is missing elsewhe
 - **Demo:** new behaviour shows in `AppModel.demo()` where it makes sense.
 - **Reverse states:** a way in needs a way out and a way to see it.
 - **Docs:** the matching guide and a changelog entry in the pull request's description, when users
-  would notice. Leave `CHANGELOG.md` alone: a release writes it.
+  would notice. Leave `CHANGELOG.md` alone: `scripts/changelog.sh --file` writes it from the `v` tags.
 
 ## Verifying
 

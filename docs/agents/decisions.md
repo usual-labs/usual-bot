@@ -1035,18 +1035,24 @@ read at Hermes `2bd378ed1b`.
   build, so the banner's Update opens the app's page there. The developer passed over a Mac updater
   outside TestFlight (a second channel and Developer ID signing again); instead, the first launch
   after an update offers TestFlight's Automatic Updates, once ever (`AppUpdate.showsUpdatedTip`).
-- **Versions are SemVer and change by hand; build numbers are the upload time.** The version names
-  what `main` is working towards: a release tags it, and main moves to the next minor straight
-  after, so nightlies never carry a released number. Apple wants builds to rise on every upload,
-  and on the Mac across versions too; the UTC time does both. CalVer was passed over: there's no
-  App Store schedule for it to describe. Every release is a minor one, with no patch releases:
-  external testers get nightlies too and the update check goes by build number, so a patch built
-  later than a nightly of the next version would be offered as an update and take features away.
-  Fixes ship from `main` instead, until an App Store release needs a stable line. Each upload is tagged `testflight/<build>`. The tag tells
-  the next upload what's new, wherever it runs, which a ref on one Mac didn't. What to Test is the
-  pull requests' changelog headlines (`scripts/changelog.sh --what-to-test`), not someone's summary,
-  so it's the same whoever uploads. Pull requests without an entry, such as Dependabot's, are left
-  out. Decided 2026-12-04.
+- **Every TestFlight upload is a release with its own SemVer version, worked out from the merged
+  pull requests; build numbers are the upload time.** The developer wanted the version to move and
+  mean something, not one number for weeks (decided 2026-12-17, replacing hand-set versions of
+  2026-12-04). `scripts/version.sh`: an `### Added` entry since the last upload makes the next
+  minor, anything else the next patch, a major or a forced minor only through `VERSION_BUMP`. The
+  last version is the newest `vX.Y.Z` tag the commit reaches, not a file on `main`, so nothing
+  commits or pushes to `main` per upload; `MARKETING_VERSION` stays `0.0.0` for local builds. One
+  annotated tag per upload, carrying the build in its message, replaced the `testflight/<build>`
+  tags: the web image needs the build number, and one tag is one push and one trigger. Uploads to
+  0.8.0 had only `testflight/<build>` tags, which `version.sh` still reads (version from the
+  xcconfig at that commit) so the first tag lands above 0.8.0. The cost, accepted: Apple
+  beta-reviews the first build of each version, so external testers may wait on every upload.
+  Apple wants builds to rise on every upload, and on the Mac across versions too; the UTC time
+  does both, and the update check compares builds. No patch releases off a branch: a later build
+  of an older line would be offered as an update and take features away. What to Test is the pull
+  requests' changelog headlines (`scripts/changelog.sh --what-to-test`), not someone's summary,
+  so it's the same whoever uploads. `CHANGELOG.md` is regenerated from the tags by
+  `scripts/changelog.sh --file` in an ordinary pull request; uploads never write it.
 - **TestFlight builds learn about newer ones from App Store Connect, through `bot.usual.dev`.** An
   app can't ask TestFlight, and builds upload nightly, so a hand-published version file would lag or
   name builds still processing. The Worker (`Services/updates`) asks App Store Connect with an API

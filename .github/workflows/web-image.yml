@@ -3,10 +3,10 @@ name: Web image
 # Builds Usual Bot for the web (Web/Dockerfile) and publishes it as ghcr.io/usual-labs/usual-bot-web
 # for amd64 and arm64, each built on its own kind of runner, with a provenance attestation.
 #
-# - A `testflight/<build>` tag, which the testflight-upload skill pushes with each TestFlight
-#   upload, publishes `:<build>` and `:latest`, so web and TestFlight builds stay in step.
-# - A `v<version>` release tag publishes `:<version>`, with the build of the TestFlight tag on the
-#   same commit.
+# The `vX.Y.Z` tag the testflight-upload skill pushes with each TestFlight upload publishes
+# `:<version>`, `:<build>` and `:latest`, so web and TestFlight builds stay in step. The build number
+# is in the tag's message, "Usual Bot 0.8.4 (202612180130)"; the update check finds the newest image
+# by it.
 #
 # Images built here check bot.usual.dev for updates (USUALBOT_UPDATES=1); images people build
 # themselves don't. Only GitHub's own actions are allowed in this repository, so this uses the
@@ -14,7 +14,7 @@ name: Web image
 
 on:
   push:
-    tags: ['testflight/*', 'v*']
+    tags: ['v*']
 
 permissions: {}
 
@@ -38,6 +38,9 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
     permissions:
       contents: read # check out the source
       packages: write # push the platform's image
@@ -45,21 +48,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # the tags, to find a release's build
 
       - name: Version and build
         id: version
         env:
           REF: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(sed -n 's/^MARKETING_VERSION *= *//p' Config/Shared.xcconfig)
-          case "$REF" in
-            testflight/*) build=${REF#testflight/} ;;
-            *) build=$(git tag --points-at HEAD 'testflight/*' | sed 's|^testflight/||' | sort -n | tail -1) ;;
-          esac
-          case "${build:-x}" in
-            *[!0-9]*) echo "::error::No TestFlight build for $REF; push its testflight/<build> tag first." >&2; exit 1 ;;
-          esac
+          version=${REF#v}
+          if ! printf '%s\n' "$version" | grep -Eqx '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'; then
+            echo "::error::$REF isn't a vX.Y.Z tag." >&2
+            exit 1
+          fi
+          # From the API, not the checkout, which can write the pushed tag as a lightweight one
+          # without its message.
+          object=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$REF" --jq '.object.type + " " + .object.sha')
+          message=""
+          case "$object" in tag\ *) message=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/${object#tag }" --jq .message) ;; esac
+          build=$(printf '%s\n' "$message" | sed -n 's/^Usual Bot [0-9.]* (\([0-9][0-9]*\))$/\1/p' | head -n 1)
+          if [ -z "$build" ]; then
+            echo "::error::$REF's message doesn't name a build, as \"Usual Bot $version (<build>)\" would." >&2
+            exit 1
+          fi
           echo "Usual Bot for the web $version ($build)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
@@ -109,14 +119,12 @@ jobs:
       - name: Tag both platforms as one image
         id: tag
         env:
-          REF: ${{ github.ref_name }}
+          VERSION: ${{ needs.platform.outputs.version }}
+          BUILD: ${{ needs.platform.outputs.build }}
           ACTOR: ${{ github.actor }}
           TOKEN: ${{ github.token }}
         run: |
-          case "$REF" in
-            testflight/*) tags="-t $IMAGE:${REF#testflight/} -t $IMAGE:latest" ;;
-            *) tags="-t $IMAGE:${REF#v}" ;;
-          esac
+          tags="-t $IMAGE:$VERSION -t $IMAGE:$BUILD -t $IMAGE:latest"
           printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           # shellcheck disable=SC2046,SC2086
           docker buildx imagetools create $tags $(for file in digests/*; do echo "$IMAGE@$(cat "$file")"; done)

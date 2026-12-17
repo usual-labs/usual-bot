@@ -1,25 +1,30 @@
 #!/bin/sh
-# Prints the changelog entries of the pull requests merged since the last release tag, grouped
-# under Added, Changed and Fixed and wrapped for CHANGELOG.md. Entries live in each pull request's
+# Prints the changelog entries of the pull requests merged since the last upload, grouped under
+# Added, Changed and Fixed and wrapped for CHANGELOG.md. Entries live in each pull request's
 # "## Changelog" section, not in the file: when every pull request added to the same list, each
 # merge left the other open ones in conflict.
 #
-# Usage: scripts/changelog.sh [--since <commit>] [--what-to-test]
-#   Run it on the commit you're releasing. It needs `gh`, signed in. Pull requests without an
-#   entry or "None", text it didn't use, and commits without a pull request are listed on stderr
-#   to check by hand.
-#   --since         start after this commit instead of the last release tag
+# Usage: scripts/changelog.sh [--since <commit>] [--until <commit>] [--what-to-test | --file]
+#   It needs `gh`, signed in. Pull requests without an entry or "None", text it didn't use, and
+#   commits without a pull request are listed on stderr to check by hand.
+#   --since         start after this commit instead of the last upload's (scripts/version.sh --last)
+#   --until         end at this commit instead of HEAD
 #   --what-to-test  print TestFlight's What to Test instead: each entry's bold headline, in the
 #                   order the pull requests merged
+#   --file          add a section to CHANGELOG.md for each vX.Y.Z tag newer than its top one, with
+#                   the entries merged since the tag before it. Uploads never run this; run it in a
+#                   pull request when you want the file current.
 set -eu
 cd "$(dirname "$0")/.."
 
 usage() {
-    echo "Usage: scripts/changelog.sh [--since <commit>] [--what-to-test]" >&2
+    echo "Usage: scripts/changelog.sh [--since <commit>] [--until <commit>] [--what-to-test | --file]" >&2
     exit 2
 }
 since=""
+until=HEAD
 what_to_test=""
+file=""
 while [ $# -gt 0 ]; do
     case "$1" in
     --since)
@@ -27,19 +32,63 @@ while [ $# -gt 0 ]; do
         since=$2
         shift 2
         ;;
+    --until)
+        [ $# -ge 2 ] || usage
+        until=$2
+        shift 2
+        ;;
     --what-to-test)
         what_to_test=1
+        shift
+        ;;
+    --file)
+        file=1
         shift
         ;;
     *) usage ;;
     esac
 done
-# Release tags only: each TestFlight upload is tagged testflight/<build> too.
-[ -n "$since" ] || since=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+
+if [ -n "$file" ]; then
+    # Versions in order, oldest first: "X Y Z tag". Tags that aren't X.Y.Z are left out.
+    tags=$(git tag --list 'v*' | sed -nE 's/^v((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$/\2 \3 \4 v\1/p' |
+        sort -k1,1n -k2,2n -k3,3n)
+    top=$(sed -nE 's/^## ([0-9]+)\.([0-9]+)\.([0-9]+).*/\1 \2 \3/p' CHANGELOG.md | head -n 1)
+    [ -n "$top" ] || { echo "CHANGELOG.md has no version heading to add above." >&2; exit 1; }
+    key() { echo $(($1 * 1000000 + $2 * 1000 + $3)); }
+    # shellcheck disable=SC2086 # three numbers
+    top=$(key $top)
+    sections=$(mktemp)
+    trap 'rm -f "$sections"' EXIT
+    previous=""
+    # Each version's section goes above the one before it.
+    printf '%s\n' "$tags" | while read -r major minor patch tag; do
+        if [ -n "$previous" ] && [ "$(key "$major" "$minor" "$patch")" -gt "$top" ]; then
+            body=$(scripts/changelog.sh --since "$previous" --until "$tag")
+            date=$(git for-each-ref --format='%(creatordate:short)' "refs/tags/$tag")
+            { printf '## %s - %s\n\n%s\n\n' "${tag#v}" "$date" "${body:-Nothing users would notice.}"; cat "$sections"; } > "$sections.new"
+            mv "$sections.new" "$sections"
+        fi
+        previous=$tag
+    done
+    if [ ! -s "$sections" ]; then
+        echo "CHANGELOG.md already has every version." >&2
+        exit 0
+    fi
+    # Above the first version heading, below the introduction.
+    awk -v sections="$sections" '
+        !done && /^## / { while ((getline line < sections) > 0) print line; done = 1 }
+        { print }
+    ' CHANGELOG.md > CHANGELOG.md.new
+    mv CHANGELOG.md.new CHANGELOG.md
+    exit 0
+fi
+
+[ -n "$since" ] || since=$(scripts/version.sh --last)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-git log --first-parent --reverse --format=%s "$since..HEAD" | while IFS= read -r subject; do
+git log --first-parent --reverse --format=%s "$since..$until" | while IFS= read -r subject; do
     pr=$(printf '%s\n' "$subject" | sed -n \
         -e 's/.*(#\([0-9][0-9]*\))$/\1/p' \
         -e 's/^Merge pull request #\([0-9][0-9]*\) .*/\1/p')

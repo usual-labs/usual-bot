@@ -22,6 +22,7 @@ checks() {
     swift format lint --strict --recursive App NotificationService ShareExtension Widgets Shared Packages scripts/fixtures
     scripts/check-test-waits.sh
     scripts/check-shortcuts.sh
+    scripts/test-version.sh
     python3 -m unittest discover -s Integrations/usual-bot/tests
     swift test --package-path Packages/HermesKit
     swift test --package-path Packages/UsualUI

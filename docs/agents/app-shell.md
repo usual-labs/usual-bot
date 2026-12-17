@@ -13,8 +13,8 @@ Verified 2026-10-23 in the iPhone 17 Pro simulator against the user's gateway: s
 Debug builds started with `USUALBOT_DEMO=1` use `AppModel.demo()` (two made-up gateways, Work and Home, with agents, a room, an approval and routines; never connects) instead of signing in; README screenshots come from it. Launch arguments such as `-selectedContact forge` pick the open chat without overwriting stored settings.
 
 Shipped builds (`scripts/testflight.sh`, Mac and iPhone) use bundle ID `labs.usual.UsualBot`
-(`BUNDLE_ID_PREFIX=labs.usual`), `MARKETING_VERSION` from `Config/Shared.xcconfig` and the upload
-time as `CURRENT_PROJECT_VERSION`, with push on, signed with App Store profiles made beforehand (`SIGNING_PROFILES`, as CI does) or
+(`BUNDLE_ID_PREFIX=labs.usual`), the version `scripts/version.sh` works out from the `v` tags and merged pull requests, and the
+upload time as `CURRENT_PROJECT_VERSION`, with push on, signed with App Store profiles made beforehand (`SIGNING_PROFILES`, as CI does) or
 by Xcode's automatic signing locally. Debug/dev
 builds keep `dev.usualbot.local` (or the `Local.xcconfig` prefix), so they don't
 share settings or the Keychain item's trust with the released app.

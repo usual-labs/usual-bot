@@ -24,8 +24,9 @@ export const webGuideURL = `${repository}/blob/main/docs/guides/web.md`
 export const independenceLine = 'Usual Bot isn’t affiliated with Nous Research.'
 
 /** "0.7.0 (202612060217)", as the Mac shows its version and build; a build of your own says so. */
+/** The version only, as in the apps: every image has its own, and its build is in a problem report. */
 export function versionText(build: AppInfo['build']): string {
-  return build.build > 0 ? `${build.version} (${build.build})` : `${build.version} (built locally)`
+  return build.build > 0 ? build.version : `${build.version} (built locally)`
 }
 
 export function AboutSection() {

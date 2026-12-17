@@ -20,7 +20,8 @@ For a small fix of an obvious bug: say why it needs no prior discussion. -->
 
 <!-- What people using the app would notice, written for them: one "- " entry each under
 "### Added", "### Changed" or "### Fixed". Write "None" if they wouldn't notice. Entries are
-gathered into CHANGELOG.md at the next release, so leave that file alone. For example:
+gathered into What to Test and CHANGELOG.md by scripts, so leave that file alone. An "### Added"
+entry makes the next upload a new minor version. For example:
 
 ### Fixed
 
