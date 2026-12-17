@@ -5,9 +5,12 @@ description: Upload the newest commit on main to TestFlight as its own version, 
 
 # Upload main to TestFlight
 
-This uploads `origin/main` as a new version, tags its commit `vX.Y.Z`, and submits it for the
-external group's beta review. `scripts/version.sh` picks the version from what merged since the last
-`v` tag: the next minor when a pull request has an `Added` changelog entry, the next patch otherwise.
+This uploads `origin/main` as a new version, tags its commit with it (`v0.8.4`), and submits it for
+the external group's beta review. Every upload is a release: there's no other kind.
+`scripts/version.sh` picks the version from what merged since the last upload's tag: the next minor
+when a pull request has an `Added` changelog entry, the next patch otherwise. Don't work out or
+change the version yourself; report what the script says.
+
 The tag also publishes the same build of Usual Bot for the web, as the Docker image
 `ghcr.io/usual-labs/usual-bot-web:<version>`, `:<build>` and `:latest` (the Web image workflow).
 What to Test is made from the merged pull requests' changelog entries. Every step is a script or a
@@ -43,16 +46,17 @@ It needs a Mac with:
 3. Make the worktree:
    `TMP=$(mktemp -d) && WT=$TMP/usual-bot && git -C "$REPO" worktree add --detach "$WT" "$SHA"`.
 4. In `$WT`, set `PREV` to `scripts/version.sh --last`, the commit the last upload built. If `PREV`
-   is `SHA`, nothing is new: say "Nothing new on main since <short SHA> (<the last tag>); no
-   upload.", do step 11 and stop. Go on only if you were asked to upload this commit again. Keep
-   `scripts/version.sh --dry-run`'s output for the report.
+   is `SHA`, nothing is new: say "Nothing new on main since <short SHA>; no upload.", do step 11 and
+   stop. Go on only if you were asked to upload this commit again.
 5. In `$WT`, run `scripts/testflight.sh > "$TMP/upload.log" 2>&1` in the background and wait for it
-   to exit. It works out the version, then archives and uploads the Mac and iPhone apps, usually in
+   to exit. It works out the version, logging which rule picked it in a line starting
+   `Usual Bot <version> is the next`, then archives and uploads the Mac and iPhone apps, usually in
    10 to 30 minutes; allow an hour.
 6. If it exited non-zero, skip to Reporting.
-7. Set `VERSION` and `BUILD` from the log's `Usual Bot <version> (<build>) for mac` line. Tag and
-   push the commit, with the build in the tag's message:
-   `git -C "$REPO" tag -a "v$VERSION" -m "Usual Bot $VERSION ($BUILD)" "$SHA" && git -C "$REPO" push origin "refs/tags/v$VERSION"`.
+7. Set `VERSION` and `BUILD` from the log's `Usual Bot <version> (<build>) for mac` line. In `$WT`,
+   tag the commit with the script, which names the tag and puts the build in its message, and push
+   that tag from `REPO`:
+   `TAG=$(scripts/version.sh --tag "$VERSION" "$BUILD") && git -C "$REPO" push origin "refs/tags/$TAG"`.
    The next upload's version and What to Test start after this tag, and a build number a tester
    reports finds its commit by the message. The tag starts the Web image workflow; step 10 waits
    for it.
@@ -75,8 +79,13 @@ It needs a Mac with:
 ## Reporting
 
 - **Uploaded:**
-  - The version and build from the log's `Usual Bot … for` lines, and the short SHA.
-  - The dry run's lines from step 4, which say why it's a minor or a patch version.
+  - First, the version, build and short SHA, then the rule that picked the version, both from the
+    log: "Usual Bot 0.9.0 (202612182330), abc1234. Minor: Added entries in #201." or "… Patch: fixes
+    only, no Added entry."
+  - The tag, or that its push was refused, with git's error line. The tag stays in `REPO`; a
+    maintainer with the ruleset's bypass pushes it with
+    `git push origin refs/tags/<tag>`. Until it's pushed, the web image isn't published, and an
+    upload from another Mac would take the same version again.
   - `git log --oneline "$PREV..$SHA"`.
   - The What to Test text, and the pull requests `changelog.sh` named as having no entry.
   - The lines of `gh run view <id> -R usual-labs/usual-bot --log` that start with "Internal group",
@@ -90,8 +99,8 @@ It needs a Mac with:
   maintainer can run it again from the run's page.
 - **Upload failed:** the exit code and the matching lines from
   `grep -iE 'error|failed|ITMS' "$TMP/upload.log"`. No tag was made, so the next upload takes the
-  same version. `errSecInteractionNotAllowed`,
-  or another keychain or codesign error, means the Mac was probably locked or asleep.
+  same version. `errSecInteractionNotAllowed`, or another keychain or codesign error, means the Mac
+  was probably locked or asleep.
 
 The internal group gets every build by itself. External testers get it when Apple approves it.
 Every upload is a new version, and Apple gives the first build of each version a full beta review,

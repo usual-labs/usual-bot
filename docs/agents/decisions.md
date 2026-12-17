@@ -1043,7 +1043,10 @@ read at Hermes `2bd378ed1b`.
   last version is the newest `vX.Y.Z` tag the commit reaches, not a file on `main`, so nothing
   commits or pushes to `main` per upload; `MARKETING_VERSION` stays `0.0.0` for local builds. One
   annotated tag per upload, carrying the build in its message, replaced the `testflight/<build>`
-  tags: the web image needs the build number, and one tag is one push and one trigger. Uploads to
+  tags: the web image needs the build number, and one tag is one push and one trigger. The
+  prefix is one variable in `version.sh` (and `TAG_PREFIX` plus the trigger glob in
+  `web-image.yml`), because `v*` tags sit under the "Release tags" ruleset and each nightly push
+  needs a maintainer's bypass; that may still move to its own prefix. Uploads to
   0.8.0 had only `testflight/<build>` tags, which `version.sh` still reads (version from the
   xcconfig at that commit) so the first tag lands above 0.8.0. The cost, accepted: Apple
   beta-reviews the first build of each version, so external testers may wait on every upload.

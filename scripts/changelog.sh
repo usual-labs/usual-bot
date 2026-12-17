@@ -4,13 +4,14 @@
 # "## Changelog" section, not in the file: when every pull request added to the same list, each
 # merge left the other open ones in conflict.
 #
-# Usage: scripts/changelog.sh [--since <commit>] [--until <commit>] [--what-to-test | --file]
+# Usage: scripts/changelog.sh [--since <commit>] [--until <commit>] [--what-to-test | --added | --file]
 #   It needs `gh`, signed in. Pull requests without an entry or "None", text it didn't use, and
 #   commits without a pull request are listed on stderr to check by hand.
 #   --since         start after this commit instead of the last upload's (scripts/version.sh --last)
 #   --until         end at this commit instead of HEAD
 #   --what-to-test  print TestFlight's What to Test instead: each entry's bold headline, in the
 #                   order the pull requests merged
+#   --added         print only the pull requests with an Added entry, one "#<number>" a line
 #   --file          add a section to CHANGELOG.md for each vX.Y.Z tag newer than its top one, with
 #                   the entries merged since the tag before it. Uploads never run this; run it in a
 #                   pull request when you want the file current.
@@ -18,12 +19,13 @@ set -eu
 cd "$(dirname "$0")/.."
 
 usage() {
-    echo "Usage: scripts/changelog.sh [--since <commit>] [--until <commit>] [--what-to-test | --file]" >&2
+    echo "Usage: scripts/changelog.sh [--since <commit>] [--until <commit>] [--what-to-test | --added | --file]" >&2
     exit 2
 }
 since=""
 until=HEAD
 what_to_test=""
+added=""
 file=""
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -41,6 +43,10 @@ while [ $# -gt 0 ]; do
         what_to_test=1
         shift
         ;;
+    --added)
+        added=1
+        shift
+        ;;
     --file)
         file=1
         shift
@@ -51,8 +57,11 @@ done
 
 if [ -n "$file" ]; then
     # Versions in order, oldest first: "X Y Z tag". Tags that aren't X.Y.Z are left out.
-    tags=$(git tag --list 'v*' | sed -nE 's/^v((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$/\2 \3 \4 v\1/p' |
-        sort -k1,1n -k2,2n -k3,3n)
+    prefix=$(scripts/version.sh --prefix)
+    tags=$(git tag --list "$prefix*" | while IFS= read -r tag; do
+        printf '%s\n' "${tag#"$prefix"}" |
+            sed -nE "s/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/\1 \2 \3 $prefix&/p"
+    done | sort -k1,1n -k2,2n -k3,3n)
     top=$(sed -nE 's/^## ([0-9]+)\.([0-9]+)\.([0-9]+).*/\1 \2 \3/p' CHANGELOG.md | head -n 1)
     [ -n "$top" ] || { echo "CHANGELOG.md has no version heading to add above." >&2; exit 1; }
     key() { echo $(($1 * 1000000 + $2 * 1000 + $3)); }
@@ -66,7 +75,7 @@ if [ -n "$file" ]; then
         if [ -n "$previous" ] && [ "$(key "$major" "$minor" "$patch")" -gt "$top" ]; then
             body=$(scripts/changelog.sh --since "$previous" --until "$tag")
             date=$(git for-each-ref --format='%(creatordate:short)' "refs/tags/$tag")
-            { printf '## %s - %s\n\n%s\n\n' "${tag#v}" "$date" "${body:-Nothing users would notice.}"; cat "$sections"; } > "$sections.new"
+            { printf '## %s - %s\n\n%s\n\n' "${tag#"$prefix"}" "$date" "${body:-Nothing users would notice.}"; cat "$sections"; } > "$sections.new"
             mv "$sections.new" "$sections"
         fi
         previous=$tag
@@ -195,13 +204,16 @@ git log --first-parent --reverse --format=%s "$since..$until" | while IFS= read 
             for (section in entries) {
                 if (section != "unused") printf "%s", entries[section] >> (dir "/" section)
             }
+            if ("added" in entries) print "#" pr >> (dir "/added-prs")
             if (!kept && !none) print "#" pr >> (dir "/missing")
             if (odd) print "#" pr >> (dir "/odd")
         }
     '
 done
 
-if [ -n "$what_to_test" ]; then
+if [ -n "$added" ]; then
+    [ ! -s "$work/added-prs" ] || cat "$work/added-prs"
+elif [ -n "$what_to_test" ]; then
     if [ -s "$work/headlines" ]; then
         echo "New in this build:"
         # TestFlight takes up to 4000 characters.

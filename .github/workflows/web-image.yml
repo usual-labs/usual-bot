@@ -14,6 +14,7 @@ name: Web image
 
 on:
   push:
+    # Upload tags: the prefix is scripts/version.sh's, here and in TAG_PREFIX below.
     tags: ['v*']
 
 permissions: {}
@@ -24,6 +25,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/usual-labs/usual-bot-web
+  TAG_PREFIX: v
 
 jobs:
   platform:
@@ -55,9 +57,9 @@ jobs:
           REF: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=${REF#v}
+          version=${REF#"$TAG_PREFIX"}
           if ! printf '%s\n' "$version" | grep -Eqx '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'; then
-            echo "::error::$REF isn't a vX.Y.Z tag." >&2
+            echo "::error::$REF isn't a ${TAG_PREFIX}X.Y.Z tag." >&2
             exit 1
           fi
           # From the API, not the checkout, which can write the pushed tag as a lightweight one

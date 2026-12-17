@@ -45,7 +45,9 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
   prints what the next upload would get without building anything.
 - **The last version comes from tags.** Each upload tags the commit it built `vX.Y.Z`, with the
   build in the tag's message (`Usual Bot 0.8.4 (202612180130)`), and the next upload starts from the
-  newest such tag its commit reaches. Nothing on `main` changes per upload. `MARKETING_VERSION` in
+  newest such tag its commit reaches. `scripts/version.sh --tag` makes the tag. The repository's
+  "Release tags" ruleset protects `v*` tags, so pushing one takes a maintainer with its bypass. The
+  prefix is named once in `scripts/version.sh` and once in the Web image workflow. Nothing on `main` changes per upload. `MARKETING_VERSION` in
   `Config/Shared.xcconfig` is `0.0.0`: it's only what a local build shows. Uploads up to 0.8.0
   were tagged `testflight/<build>` only; `version.sh` reads their version from the xcconfig on that
   commit, so the first tagged version comes after 0.8.0.
@@ -87,7 +89,7 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
    the same version:
 
    ```sh
-   git tag -a v<version> -m "Usual Bot <version> (<build>)" && git push origin refs/tags/v<version>
+   git push origin "refs/tags/$(scripts/version.sh --tag <version> <build>)"
    ```
 3. **Hand it to testers.** Apple processes each build in a few minutes and sends an email. Answer
    the export compliance question if App Store Connect asks, and add the builds to the test groups.

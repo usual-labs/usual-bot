@@ -58,7 +58,8 @@ marketing() {
     git -C "$repo" commit -q -m "Start $1"
 }
 
-upload() { git -C "$repo" tag -a "v$1" -m "Usual Bot $1 (${2:-202612180000})"; }
+# Tags HEAD as an upload, as the testflight-upload skill does.
+upload() { (cd "$repo" && scripts/version.sh --tag "$1" "${2:-202612180000}" > /dev/null); }
 
 expect() {
     name=$1 want=$2
@@ -105,12 +106,16 @@ merge fixed
 merge added
 merge changed
 expect "an Added entry: next minor" 0.9.0 next
+expect "says which pull request made it a minor" "Usual Bot 0.9.0 is the next minor version: Added entries in #2." \
+    sh -c "cd '$repo' && scripts/version.sh 2>&1 >/dev/null | tail -n 1"
 
 fresh fixed
 upload 0.8.3
 merge fixed
 merge changed
 expect "Changed and Fixed only: next patch" 0.8.4 next
+expect "says it's fixes only" "Usual Bot 0.8.4 is the next patch version: fixes only, no Added entry." \
+    sh -c "cd '$repo' && scripts/version.sh 2>&1 >/dev/null | tail -n 1"
 
 fresh none
 upload 0.8.3
@@ -131,6 +136,10 @@ merge fixed
 upload 0.8.4 202612180915
 merge fixed
 expect "two uploads on one day: the second's tag counts" 0.8.5 next
+expect "--tag puts the build in the tag's message" "Usual Bot 0.8.4 (202612180915)" \
+    git -C "$repo" tag -l --format='%(contents:subject)' v0.8.4
+expect "--tag refuses a version that isn't X.Y.Z" "exit 2 0.9 isn't X.Y.Z." \
+    sh -c "cd '$repo' && scripts/version.sh --tag 0.9 202612181000"
 
 fresh odd-tags
 upload 0.8.3
