@@ -522,6 +522,7 @@ extension View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.pane)
             #if os(macOS)
+                .titleBarBackground()
                 // The window has no title bar, so the name sits on the line of the window buttons
                 // (`ThreadPane.barEdgeMargin`).
                 .ignoresSafeArea(.container, edges: .top)

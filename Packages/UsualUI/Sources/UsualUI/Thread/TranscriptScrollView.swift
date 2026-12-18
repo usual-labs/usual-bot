@@ -2,7 +2,8 @@
     import AppKit
     import SwiftUI
 
-    final class TranscriptScrollView: NSScrollView {
+    /// Under the window's toolbar, its own area (not a message's) is the title bar's empty space.
+    final class TranscriptScrollView: NSScrollView, TitleBarBackground {
         var changed: (ConversationViewport) -> Void = { _ in }
         var scrollingByHand: (Bool) -> Void = { _ in }
         var marked: () -> Void = {}
@@ -412,6 +413,7 @@
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             watchClicks(window != nil)
+            if window != nil { TitleBarDoubleClick.watch() }
         }
 
         /// A display with pixels of another size.
