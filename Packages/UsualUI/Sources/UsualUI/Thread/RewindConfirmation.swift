@@ -25,35 +25,37 @@ struct RewindRequest: Equatable {
     /// What goes, that it can't come back, and what a rewind doesn't reach: the Bot's own actions.
     func message(agentName: String) -> String {
         var lines: [String] = []
+        let acted = cost.steps > 0
         switch kind {
         case .tryAgain:
-            lines.append(String(localized: "\(agentName)'s reply is removed, and it answers your message again."))
+            lines.append(
+                acted
+                    ? String(localized: "\(agentName) answers your message again.")
+                    : String(localized: "\(agentName) answers your message again. What it already did stays done."))
         case .edit where !cost.reachesBack:
-            lines.append(String(localized: "\(agentName)'s reply is removed, and it answers your new message."))
+            lines.append(
+                acted
+                    ? String(localized: "\(agentName) answers your new message.")
+                    : String(localized: "\(agentName) answers your new message. What it already did stays done."))
         case .edit:
             lines.append(
-                String(
-                    localized:
-                        "The chat goes back to this message, and \(agentName) answers your new one. What's removed can't be brought back."
-                ))
+                acted
+                    ? String(localized: "The chat goes back to here. This can't be undone.")
+                    : String(
+                        localized:
+                            "The chat goes back to here. This can't be undone, and what \(agentName) already did stays done."
+                    ))
         }
         if cost.fromHermes == 1 {
-            lines.append(String(localized: "One of them came from Hermes itself, such as a routine's result."))
+            lines.append(String(localized: "One of them is from Hermes, such as a routine's result."))
         } else if cost.fromHermes > 1 {
-            lines.append(
-                String(localized: "\(cost.fromHermes) of them came from Hermes itself, such as a routine's result."))
+            lines.append(String(localized: "\(cost.fromHermes) of them are from Hermes, such as a routine's result."))
         }
-        if cost.steps > 0 {
+        if acted {
             lines.append(
                 String(
                     localized:
-                        "\(agentName) already acted on what's removed, such as running commands or changing files. That stays done, and it may do it again."
-                ))
-        } else {
-            lines.append(
-                String(
-                    localized:
-                        "Anything \(agentName) already did stays done: files it changed, commands it ran, messages it sent."
+                        "\(agentName) already took steps here, such as running commands. That stays done, and it may do it again."
                 ))
         }
         return lines.joined(separator: "\n\n")

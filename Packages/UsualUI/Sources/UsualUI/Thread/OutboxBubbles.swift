@@ -67,8 +67,8 @@ private struct OutboxBubble: View {
                 .multilineTextAlignment(.trailing)
                 .accessibilityElement(children: .combine)
                 HStack(spacing: 14) {
-                    action("Retry", hint: "Sends it again, before the messages after it") { thread.retry(message) }
-                    action("Edit", hint: "Takes it out and puts it in the message box") { thread.editUnsent(message) }
+                    action("Retry", hint: "Sends it again, first") { thread.retry(message) }
+                    action("Edit", hint: "Moves it to the message box") { thread.editUnsent(message) }
                     action("Delete", hint: "Deletes it without sending") { thread.deleteUnsent(message) }
                 }
             }
@@ -82,7 +82,7 @@ private struct OutboxBubble: View {
                 .foregroundStyle(Theme.secondaryInk)
                 .accessibilityHidden(true)
                 if thread.canRetry(message) {
-                    action("Send", hint: "Sends the waiting messages now, in order") { thread.retry(message) }
+                    action("Send", hint: "Sends the queued messages now, in order") { thread.retry(message) }
                 }
             }
         } else {
@@ -107,10 +107,10 @@ private struct OutboxBubble: View {
 
     private func words(for status: OutboxStatus?) -> String {
         switch status {
-        case .waitingForGateway: String(localized: "Waiting to send. It goes once you're connected.")
-        case .waitingBehind: String(localized: "Waiting for the message above to send")
-        case .waitingForReply: String(localized: "Sends when the reply ends")
-        case .heldByStop: String(localized: "Held because you stopped the reply. It goes with your next message.")
+        case .waitingForGateway: String(localized: "Queued until you're connected")
+        case .waitingBehind: String(localized: "Queued behind the message above")
+        case .waitingForReply: String(localized: "Queued until the reply ends")
+        case .heldByStop: String(localized: "Queued. It goes with your next message.")
         case .sending, nil: String(localized: "Sending…")
         case .notSent(let reason): String(localized: "Not sent. \(reason)")
         }

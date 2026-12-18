@@ -194,14 +194,14 @@ public struct TurnFailure: Equatable, Sendable {
                 : String(localized: "The Bot's sign-in to \(provider) has ended.")
         case .billing:
             return unverified
-                ? String(localized: "\(provider) said no: it may be out of credit, or it refused this message.")
+                ? String(localized: "\(provider) said no: it may be out of credit, or refused this message.")
                 : String(localized: "\(provider) is out of credit for this Bot.")
         case .limit(let resetsAt):
             if let resetsAt, resetsAt > now {
                 return String(localized: "\(provider)'s limit is used up until \(Self.time(resetsAt, now: now)).")
             }
             if code == "usage_window" { return String(localized: "\(provider)'s limit is used up for now.") }
-            return String(localized: "\(provider) is getting too many requests right now.")
+            return String(localized: "\(provider) has too many requests right now.")
         case .model:
             let model = model ?? String(localized: "the Bot's model")
             switch code ?? "" {
@@ -253,7 +253,7 @@ public struct TurnFailure: Equatable, Sendable {
         case .noModel:
             return opensHermes ? nil : String(localized: "Sign in or add a key in Hermes, then try again.")
         case .model where code == "context_overflow" || code == "payload_too_large":
-            return String(localized: "Switch to a model that takes more, or compress the chat in its profile.")
+            return String(localized: "Switch to a bigger model, or compress the chat in its profile.")
         default:
             return nil
         }
@@ -282,7 +282,7 @@ extension TurnFailure {
         case "provider_quota_limit": String(localized: "its provider is out of credit or quota.")
         case "provider_rate_limit": String(localized: "its provider's limit is used up for now. Try again later.")
         case "provider_server_error": String(localized: "its provider couldn't answer just now. Try again.")
-        case "context_overflow": String(localized: "the conversation has grown too long for its model.")
+        case "context_overflow": String(localized: "the chat has grown too long for its model.")
         case "missing_config": String(localized: "it has no model set up yet.")
         case "model_unavailable": String(localized: "its model isn't available.")
         case "runtime_offline": String(localized: "its gateway is offline.")

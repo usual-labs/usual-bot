@@ -73,7 +73,7 @@ extension RoomThread {
                     params: ["room_id": .string(roomID), "discussion_event_id": .string(pause.discussionID)])
             } catch {
                 answeredPauses.remove(pause.id)
-                addNotice(String(localized: "The discussion didn't carry on: \(AppModel.describe(error))"))
+                addNotice(String(localized: "Couldn't continue: \(AppModel.describe(error))"))
             }
             await sync()
         }

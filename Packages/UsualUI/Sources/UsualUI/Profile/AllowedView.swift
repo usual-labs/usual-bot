@@ -79,7 +79,7 @@ private struct AllowedSections: View {
             ProfileSectionHeader("Always Allowed")
         } footer: {
             Text(
-                "\(agentName) runs these without asking, in every chat, room and routine. Hermes saves one when you choose Always allow on a card. Removing one makes \(agentName) ask again; it never allows anything new."
+                "\(agentName) runs these without asking, in every chat, room and routine. Hermes saves one when you choose Always Allow on a card. Removing one makes \(agentName) ask again; it never allows anything new."
             )
         }
         .confirmationDialog(
@@ -133,7 +133,7 @@ private struct AllowedSections: View {
             )
             .foregroundStyle(.secondary)
         } else if list.rules.isEmpty {
-            Text("None. Choosing Always allow on a card adds a rule here.").foregroundStyle(.secondary)
+            Text("None. Choosing Always Allow on a card adds a rule here.").foregroundStyle(.secondary)
         }
         ForEach(list.rules) { rule in
             HStack(alignment: .firstTextBaseline, spacing: 12) {

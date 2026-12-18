@@ -87,7 +87,7 @@ public struct Goal: Equatable, Sendable, Codable {
         switch stopReason {
         case .byYou, nil: String(localized: "Stopped by you.")
         case .outOfTurns: String(localized: "Stopped: it used all \(turnsAllowed) of its turns.")
-        case .blocked(let reason): String(localized: "Stopped: Hermes found it can't go on. \(reason)")
+        case .blocked(let reason): String(localized: "Stopped: it can't go on. \(reason)")
         case .other(let reason): String(localized: "Stopped by Hermes: \(reason)")
         }
     }

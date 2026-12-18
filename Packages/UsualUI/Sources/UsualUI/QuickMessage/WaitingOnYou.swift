@@ -208,11 +208,11 @@ public struct WaitingRow: View {
             switch row.action {
             case .approve(let answer):
                 // As on the approval card: Don't allow bordered, Allow once filled in ink, the default.
-                Button("Don't allow") { answer(.deny) }.buttonStyle(.clickable(.bordered))
-                    .tip("Doesn't run it. \(row.contact.name) is told and carries on.")
+                Button("Don't Allow") { answer(.deny) }.buttonStyle(.clickable(.bordered))
+                    .tip("Skips it. \(row.contact.name) is told and carries on.")
                     .disabled(!online)
-                Button("Allow once") { answer(.once) }.defaultAnswerButton()
-                    .tip("Allows it this time only.")
+                Button("Allow Once") { answer(.once) }.defaultAnswerButton()
+                    .tip("This time only.")
                     .disabled(!online)
             case .retry(let retry):
                 Button("Open") { openChat(row.contact.id) }.buttonStyle(.clickable(.bordered))

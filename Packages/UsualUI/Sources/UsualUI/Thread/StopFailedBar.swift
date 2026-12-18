@@ -23,7 +23,7 @@ struct StopFailedBar: View {
                     .scaledFont(size: 12.5, weight: .semibold)
                     .disabled(!thread.canSend)
                     .accessibilityLabel(Text("Retry Stop"))
-                    .accessibilityHint(Text("Asks Hermes again to stop the reply"))
+                    .accessibilityHint(Text("Tries to stop the reply again"))
             }
             .padding(.leading, 14)
             .padding(.trailing, 10)

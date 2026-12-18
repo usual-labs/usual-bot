@@ -75,11 +75,11 @@ extension PlanLimitWarning {
         }
         guard let reset = resetText(now: now) else {
             return String(
-                localized: "\(limit) limit is used up. Switch \(agentName) to another model to keep going.")
+                localized: "\(limit) limit is used up. Switch \(agentName) to another model.")
         }
         return String(
             localized:
-                "\(limit) limit is used up. \(agentName) can reply again \(reset), or you can switch it to another model."
+                "\(limit) limit is used up. \(agentName) can reply again \(reset). Or switch its model."
         )
     }
 

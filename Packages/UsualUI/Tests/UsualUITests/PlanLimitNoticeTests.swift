@@ -28,7 +28,7 @@ struct PlanLimitNoticeTests {
     @Test func aUsedUpLimitSaysWhatToDo() throws {
         #expect(
             try warning(100, resetsIn: nil).chatText(agentName: "Forge", now: now)
-                == "Anthropic's weekly limit is used up. Switch Forge to another model to keep going.")
+                == "Anthropic's weekly limit is used up. Switch Forge to another model.")
         #expect(
             try warning(100, resetsIn: 600).chatText(agentName: "Forge", now: now).contains("Forge can reply again at ")
         )

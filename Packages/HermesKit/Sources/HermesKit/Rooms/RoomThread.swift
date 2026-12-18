@@ -481,7 +481,7 @@ public final class RoomThread {
             do {
                 _ = try await channel.call("groups.retry", params: params)
             } catch {
-                state.addNotice(String(localized: "The reply wasn't tried again: \(AppModel.describe(error))"))
+                state.addNotice(String(localized: "Couldn't try again: \(AppModel.describe(error))"))
             }
             await sync()
         }
@@ -515,7 +515,7 @@ public final class RoomThread {
                         params: ["room_id": .string(roomID), "cancel_id": .string("usualbot-\(UUID().uuidString)")])
                 }
             } catch {
-                state.addNotice(String(localized: "The reply wasn't dismissed: \(AppModel.describe(error))"))
+                state.addNotice(String(localized: "Couldn't dismiss: \(AppModel.describe(error))"))
             }
             await sync()
         }

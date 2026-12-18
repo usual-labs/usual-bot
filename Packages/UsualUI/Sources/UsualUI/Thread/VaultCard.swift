@@ -124,16 +124,16 @@ struct VaultCard: View {
 
     private var note: LocalizedStringKey {
         switch prompt.kind {
-        case .unlock: return "It stays unlocked for this session. \(agentName) never sees the master password."
-        case .saveLogin: return "It's saved in the vault and filled in here. \(agentName) never sees the password."
+        case .unlock: return "It stays unlocked for this session. \(agentName) never sees the password."
+        case .saveLogin: return "Saved in the vault. \(agentName) never sees the password."
         case .code(_, let hint):
             if let hint { return "\(hint)" }
-            return "The code you got by phone, email or app goes straight into the page."
+            return "The code goes straight into the page."
         }
     }
 
     private var skipTitle: LocalizedStringKey {
-        if case .unlock = prompt.kind { return "Keep locked" }
+        if case .unlock = prompt.kind { return "Keep Locked" }
         return "Skip"
     }
 }

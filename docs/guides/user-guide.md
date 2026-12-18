@@ -36,8 +36,8 @@ View**. Bots work the same either way.
 In the Simple view:
 
 - A Bot asking to run a command says what the command does, such as "Deletes files", with **Show
-  Command** for the command itself. It offers **Don't allow** and **Allow once**; **More** has
-  **Allow in this chat** and **Always allow**, each saying what it covers.
+  Command** for the command itself. It offers **Don't Allow** and **Allow Once**; **More** has
+  **Allow in This Chat** and **Always Allow**, each saying what it covers.
 - Something a Bot left running says "Working in the background", how long, and **Stop**, which
   stops all of it. The Bot's row in the chat list says the same between replies.
 - A Bot's profile keeps **Skills**, **Allowed** and **Machine** under **Advanced**, and calls the
@@ -63,7 +63,7 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   routine.
 - An amber dot means it needs you: it's waiting for your approval or an answer. While anything
   waits, **Waiting on you** sits above the chats with how many things wait. It opens a list of
-  them all, across Bots and rooms: Allow once and Don't allow answer an approval there, Try Again restarts
+  them all, across Bots and rooms: Allow Once and Don't Allow answer an approval there, Try Again restarts
   a room reply that stopped, and Open goes to the chat for the rest. It's hidden while nothing
   waits, and during a search.
 - A number counts the replies you haven't read. Reading a Bot's chat on one device clears its count
@@ -494,7 +494,7 @@ sending also puts the keyboard away; tap the message box to write again.
   with the app closed or offline, and the official Hermes app shows the same one. An approval or a
   question holds the reply, and the queue behind it, until you answer.
   **Stop** stops the reply and holds what's queued, so the next message doesn't start by itself.
-  On Hermes 1.0 Hermes holds them itself: they show under "Held after Stop" until you choose
+  On Hermes 1.0 Hermes holds them itself: they show under "Queued. These go with your next message." until you choose
   **Resume** or send a new message, which lets them go first and waits behind them. You can still
   edit or remove one. On older Hermes, held messages stay on this device, through a relaunch too,
   until you choose **Resume** (they go in order again), send one now or remove it. A message your
@@ -632,7 +632,7 @@ sending also puts the keyboard away; tap the message box to write again.
   ✕ hides the card and leaves the error line. Sending anything else moves on too. A Bot you aren't
   looking at alerts you when its reply fails. An older gateway gives no reason, so the card shows
   Hermes's words with Try Again.
-- **Turn lost during restart.** If the gateway stopped while the Bot was working on a message,
+- **Lost in a gateway restart.** If the gateway stopped while the Bot was working on a message,
   Hermes can't tell whether it finished and won't run it again, and messages queued behind it wait.
   A card shows the message with **Discard**, which lets it go so the queue moves on. Send it again
   yourself if you still want an answer. Gateways on the dashboard don't report these.
@@ -715,14 +715,14 @@ in the chat with what it wants to run and why:
 
 | Button | What it does |
 | --- | --- |
-| **Allow once** | Runs it this time only. |
-| **Allow in this chat** | Allows this kind of command for the rest of this chat. |
-| **Always allow** | Adds it to the Bot's permanent allow list. |
-| **Don't allow** | Refuses; the Bot is told and carries on. |
+| **Allow Once** | Runs it this time only. |
+| **Allow in This Chat** | Allows commands like this one in this chat. |
+| **Always Allow** | Adds it to the Bot's permanent allow list. |
+| **Don't Allow** | Skips it; the Bot is told and carries on. |
 
-Allow once is filled in, as the choice to make when in doubt. Don't allow sits beside it. In the
+Allow Once is filled in, as the choice to make when in doubt. Don't Allow sits beside it. In the
 Advanced view the card shows the command, and the wider allows sit apart, with what they cover
-under the buttons; on the Mac pointing at a button says it too. The Simple view says what the
+under the buttons; on the Mac pointing at Allow Once or Don't Allow says what it does. The Simple view says what the
 command does instead, keeps the command behind **Show Command**, and puts the wider allows in
 **More** (see [Simple and Advanced](#simple-and-advanced)).
 
@@ -732,7 +732,7 @@ show their keys, and the message box says **Answer the card above** while a card
 too). With anything typed in the box, or while you're composing text with an input method, Return
 and the numbers go to your message as usual. When several cards wait, the keys answer the oldest.
 
-After **Allow in this chat**, a line above the message box says what you allowed (Advanced view), such as
+After **Allow in This Chat**, a line above the message box says what you allowed (Advanced view), such as
 **Allowed in this chat: “docker system df” and commands like it**. Click or tap it for **What
 You've Allowed**, which is also in the chat's **…** menu on iPhone, under **View › What You've
 Allowed…** on the Mac, and on the Bot's profile as **Allowed**. It lists:
@@ -741,7 +741,7 @@ Allowed…** on the Mac, and on the Bot's profile as **Allowed**. It lists:
   or the gateway restarts, and can't take one back sooner, so there's no Turn off. **✕** on the line
   only hides it; **Show Above the Message Box** brings it back. The list is gone after the app
   quits, though Hermes may still allow those commands until then.
-- **Always allowed:** the Bot's Always-allow rules, which hold in every chat, room and routine, each
+- **Always allowed:** the Bot's Always Allow rules, which hold in every chat, room and routine, each
   with what it covers. **Remove** asks first, then takes the rule out of the Bot's settings on the
   gateway, so the Bot asks again. Removing never allows anything new. If the gateway can't show
   them, they're in `command_allowlist` in the Bot's `config.yaml`.
@@ -750,10 +750,10 @@ Answered cards don't stay in the chat. In the Advanced view each turn's answers 
 **Allowed 2 commands · Denied 1**, which opens to show each command and what you chose.
 
 In a sandbox, a Bot can also ask to read or change a folder, or to reach a site. There **Allow
-once** lasts until the sandbox is switched off. To tell the Bot why you denied something, write to
-it in the chat: Hermes doesn't pass a reason on with a Don't allow.
+Once** lasts until the sandbox is switched off. To tell the Bot why you denied something, write to
+it in the chat: Hermes doesn't pass a reason on with a Don't Allow.
 
-Room approvals look and work the same, with **Allow once** and **Don't allow**, and fold the same way once
+Room approvals look and work the same, with **Allow Once** and **Don't Allow**, and fold the same way once
 answered, saying which Bot asked. A room has nothing wider to allow, so it has no What You've Allowed.
 
 When a Bot asks you a question with choices, the same kind of card shows the options; pick one
@@ -771,7 +771,7 @@ shows; the Bot never sees it, and Usual Bot keeps no copy. A skill asks when it 
 haven't set. With [Usual Bot's plugin](../../Integrations/usual-bot/README.md) on your gateway, a
 Bot can also ask whenever you tell it about a key, so you never paste one into the chat.
 If your gateway uses plain `http` away from this device and outside Tailscale, others on your
-network could read what you send, so the card warns you and the button says **Send unencrypted**.
+network could read what you send, so the card warns you and the button says **Send Unencrypted**.
 
 Bots can sign in to sites for you without seeing your passwords. Open a Bot's profile and pick
 **Vault** to see what's saved for it (labels, usernames and sites, never the secrets), add a
@@ -795,7 +795,7 @@ asks to connect it. **Connect** opens the app's own sign-in page: in your browse
 sign-in sheet on iPhone. Sign in there and the card updates by itself, then the Bot carries on.
 The sheet on iPhone closes once Hermes says the app is connected.
 
-- **Not now** skips every app still waiting, and the Bot goes on without them.
+- **Not Now** skips every app still waiting, and the Bot goes on without them.
 - If a sign-in fails or its link expires, the row says why and offers **Try Again**.
 - An app that needs a key typed in, or a plugin to review, says to set it up in the Hermes app.
 - The Bot waits up to five minutes. After that, or if you stop the reply, the card goes and the
@@ -1300,8 +1300,8 @@ you’re doing.
   room only on a gateway whose rooms take files; otherwise it stays in the box and the panel says
   why. On iPhone, share a screenshot or selected text to Usual Bot from the share sheet instead.
 - If the answer fails, the panel shows the same card as the chat, with its one button.
-- **Waiting on you** lists what every Bot and room is waiting for: approvals, with Allow once and
-  Don't allow; room replies that stopped partway, with Try Again; and questions, passwords, sign-ins and
+- **Waiting on you** lists what every Bot and room is waiting for: approvals, with Allow Once and
+  Don't Allow; room replies that stopped partway, with Try Again; and questions, passwords, sign-ins and
   apps to connect, with Open.
 
 Usual Bot keeps running in the menu bar after you close its window. Quick Message stays available
@@ -1438,7 +1438,7 @@ shows the same between its two buttons; tap it to see the connection in Settings
 ### Writing while offline
 
 You can still write to a Bot while the connection is down or its chat is reconnecting. What you
-send shows at the end of the chat, paler, with **Waiting to send** under it, and goes once the chat
+send shows at the end of the chat, paler, with **Queued until you're connected** under it, and goes once the chat
 is back, in the order you wrote it. If a reply is running by then, it waits in the queue behind it.
 Waiting messages are kept on this device with your drafts, so they're still there after you quit
 the app; signing out deletes them.

@@ -46,7 +46,7 @@ struct SecretCard: View {
                 .onSubmit(send)
             if isUnencrypted {
                 Label(
-                    "This gateway uses plain http, so others on your network could read what you send.",
+                    "Not encrypted: others on your network could read this.",
                     systemImage: "exclamationmark.triangle"
                 )
                 .scaledFont(size: 13)
@@ -60,7 +60,7 @@ struct SecretCard: View {
                     skip()
                 }
                 .cardButton()
-                Button(isUnencrypted ? "Send unencrypted" : "Send", action: send)
+                Button(isUnencrypted ? "Send Unencrypted" : "Send", action: send)
                     .cardButton(prominent: true)
                     .disabled(value.isEmpty)
             }

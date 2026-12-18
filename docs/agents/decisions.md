@@ -1418,7 +1418,7 @@ read at Hermes `2bd378ed1b`.
   wiped, so the bytes stay in process memory until they're overwritten.
 - **Plain http means off this device and outside Tailscale** (`GatewayAddress.isUnencrypted`). A
   `100.64.0.0/10` address doesn't prove Tailscale, but a warning on every send to a normal tailnet
-  gateway teaches people to click through it. Secrets warn and the button says Send unencrypted;
+  gateway teaches people to click through it. Secrets warn and the button says Send Unencrypted;
   sending stays possible, as such a gateway already carries the sign-in and chats that way. Vault
   secrets need Send it anyway ticked for each send, and the model enforces that, not only the view.
 

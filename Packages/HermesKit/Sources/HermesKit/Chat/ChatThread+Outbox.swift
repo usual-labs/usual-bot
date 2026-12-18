@@ -74,7 +74,7 @@ extension ChatThread {
             state.addNotice(
                 String(
                     localized:
-                        "Commands need the gateway, so this one is back in the box. Send it once you're connected."))
+                        "Commands need a connection. It's back in the message box."))
             return true
         }
         queue.append(QueuedMessage(id: UUID().uuidString, text: text, outbox: .waiting))
