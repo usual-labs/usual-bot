@@ -194,7 +194,7 @@ public struct TurnFailure: Equatable, Sendable {
                 : String(localized: "The Bot's sign-in to \(provider) has ended.")
         case .billing:
             return unverified
-                ? String(localized: "\(provider) said no. It may be out of credit.")
+                ? String(localized: "\(provider) said no: it may be out of credit, or refused this message.")
                 : String(localized: "\(provider) is out of credit for this Bot.")
         case .limit(let resetsAt):
             if let resetsAt, resetsAt > now {

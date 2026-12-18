@@ -79,7 +79,7 @@ extension PlanLimitWarning {
         }
         return String(
             localized:
-                "\(limit) limit is used up. \(agentName) can reply again \(reset), or switch its model."
+                "\(limit) limit is used up. \(agentName) can reply again \(reset). Or switch its model."
         )
     }
 

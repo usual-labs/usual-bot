@@ -31,7 +31,7 @@ struct AllowedInChat: View {
             .foregroundStyle(.secondary)
             .macTip("Hide", hint: false)
             .accessibilityLabel(Text("Hide"))
-            .accessibilityHint(Text("What you allowed stays allowed."))
+            .accessibilityHint(Text("Hides this. What you allowed stays allowed."))
         }
         .padding(.leading, 14)
         .padding(.trailing, 8)
