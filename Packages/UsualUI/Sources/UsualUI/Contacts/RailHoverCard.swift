@@ -244,6 +244,8 @@
         let members: [Contact]
         let enabled: Bool
         @Environment(RailHoverModel.self) private var hover: RailHoverModel?
+        // Screenshots only, reverted before the push: `-railHoverCard Forge`.
+        private static let forced = UserDefaults.standard.string(forKey: "railHoverCard")
 
         func body(content: Content) -> some View {
             content
@@ -257,7 +259,7 @@
                 }
                 .background {
                     // Only the row whose card shows says where it is, so a scroll measures nothing.
-                    if enabled, let hover, hover.shown == contact.id {
+                    if enabled, let hover, hover.shown == contact.id || Self.forced == contact.name {
                         Color.clear
                             .anchorPreference(key: RailHoverKey.self, value: .bounds) {
                                 RailHoverKey.Card(contact: contact, members: members, tile: $0)
