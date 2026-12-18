@@ -76,6 +76,9 @@ struct ConversationOpening {
 
     /// A move to the NEW line hasn't landed. Never on the Mac.
     var isAsking: Bool { held != nil && !atLine }
+    #if DEBUG
+        var debugAsks: Int { asks }
+    #endif
 
     /// The scroll view reported: the moment due, taken once.
     mutating func take() -> Moment? {
