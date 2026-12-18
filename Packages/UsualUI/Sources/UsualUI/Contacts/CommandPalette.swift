@@ -75,13 +75,11 @@
                         .padding(.horizontal, 18)
                         .padding(.vertical, 28)
                 } else if entries.isEmpty {
-                    Text(
-                        searchesMessages ? "No chats, messages or actions match “\(term)”" : "Nothing matches “\(term)”"
-                    )
-                    .scaledFont(size: 13)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 28)
+                    Text("Nothing matches “\(term)”")
+                        .scaledFont(size: 13)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 28)
                 } else {
                     results(entries)
                 }

@@ -52,7 +52,7 @@ extension BotPausing {
         Task {
             if resuming { await resumeAll() } else { await pauseAll() }
             AccessibilityNotification.Announcement(
-                resuming ? String(localized: "Paused Bots resumed") : String(localized: "Every Bot paused")
+                resuming ? String(localized: "All Bots resumed") : String(localized: "Every Bot paused")
             ).post()
         }
     }
@@ -98,11 +98,11 @@ enum PauseWording {
     static func explanation(advanced: Bool) -> String {
         guard advanced else {
             return String(
-                localized: "Stops what it's doing and its routines until you resume it. Messages still reach it.")
+                localized: "Stops its reply and routines until you resume. Messages still reach it.")
         }
         return String(
             localized:
-                "Pausing stops what it's doing (its reply, helpers and background commands) and turns its routines off until you resume it. Messages still reach it, from here and from messaging apps, and it answers them. To hold everything on the gateway, send /pause in any chat."
+                "Stops its reply, helpers, background commands and routines until you resume. It still answers messages, here and from messaging apps. /pause in any chat holds the whole gateway."
         )
     }
 
@@ -121,12 +121,12 @@ enum PauseWording {
     /// What Resume puts back.
     static func held(_ count: Int) -> String {
         switch count {
-        case 0: String(localized: "None of its routines were on, so Resume turns none on.")
-        case 1: String(localized: "Resume turns back on the routine the pause turned off. Ones that were off stay off.")
+        case 0: String(localized: "No routines to turn back on.")
+        case 1: String(localized: "Resume turns back on the routine the pause turned off.")
         default:
             String(
                 localized:
-                    "Resume turns back on the \(count) routines the pause turned off. Ones that were off stay off.")
+                    "Resume turns back on the \(count) routines the pause turned off.")
         }
     }
 }
@@ -201,7 +201,7 @@ struct PausedBar: View {
                     .zoomedFont(size: 12)
                     .foregroundStyle(Theme.secondaryInk)
                     .accessibilityHidden(true)
-                Text("\(agentName) is paused. Its routines are off; what you send still reaches it.")
+                Text("\(agentName) is paused. Messages still reach it.")
                     .scaledFont(size: 12.5)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(2)

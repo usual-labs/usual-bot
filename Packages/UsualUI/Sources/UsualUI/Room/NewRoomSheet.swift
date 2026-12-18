@@ -110,12 +110,12 @@ struct NewRoomSheet: View {
     /// Why Create is off while too few agents are picked.
     static func seatsNote(picked: Int, available: Int) -> String? {
         if available == 0 {
-            return String(localized: "A room needs at least two Bots, and this gateway has none yet.")
+            return String(localized: "A room needs two Bots or more. There are none yet.")
         }
         if available < seats.lowerBound {
             return String(
                 localized:
-                    "A room needs at least two Bots, and this gateway has one. Make another with New Bot first.")
+                    "A room needs two Bots or more. Make another with New Bot first.")
         }
         switch picked {
         case 0: return String(localized: "Pick two to six Bots.")

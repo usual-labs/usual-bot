@@ -74,7 +74,7 @@ struct NewBotSheet: View {
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             } footer: {
-                Text("Without a picture it gets one of the app's faces.")
+                Text("Without a picture, it gets a Usual Bot face.")
                     .frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
             }
@@ -92,7 +92,7 @@ struct NewBotSheet: View {
                     if !isCreating, made == nil, let nameProblem, !name.isEmpty {
                         Text(nameProblem).foregroundStyle(Theme.danger)
                     }
-                    Text("It starts with Hermes's own model, skills and tools. Change them in the Hermes app.")
+                    Text("It starts with Hermes's model, skills and tools. Change them in the Hermes app.")
                 }
             }
             if editing.backups.canRestore, made == nil {
@@ -134,7 +134,7 @@ struct NewBotSheet: View {
             return
         }
         guard picked.data.count <= Self.largestBackup else {
-            problem = String(localized: "That backup is over 100 MB, more than Hermes takes at once.")
+            problem = String(localized: "That backup is over 100 MB, Hermes's limit.")
             return
         }
         backup = picked
@@ -233,7 +233,7 @@ struct NewBotSheet: View {
             notes.append(
                 String(
                     localized:
-                        "\(name) is ready, but it can't reply yet: Hermes found no model it can use. Choose one for it in the Hermes app."
+                        "\(name) is ready but can't reply yet: it has no model. Choose one in the Hermes app."
                 ))
         }
         if bot.pictureFailed {

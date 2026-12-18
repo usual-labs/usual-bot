@@ -31,7 +31,7 @@ struct UpdateBanner: View {
 
     private func title(_ build: AppUpdate.Build) -> String {
         if build.version.isEmpty { return String(localized: "A new Usual Bot is out.") }
-        if build.isSameVersion { return String(localized: "A newer build of Usual Bot \(build.version) is out.") }
+        if build.isSameVersion { return String(localized: "A new build of Usual Bot \(build.version) is out.") }
         return String(localized: "Usual Bot \(build.version) is out.")
     }
 }
@@ -54,7 +54,7 @@ private struct UpdatedTip: View {
                     .foregroundStyle(Theme.secondaryInk)
                     .macTip("Close", hint: false)
             }
-            Text("Want the next one without tapping? Turn on Automatic Updates.")
+            Text("Get the next one by itself: turn on Automatic Updates.")
                 .foregroundStyle(Theme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Show Me", action: showMe)
@@ -64,7 +64,7 @@ private struct UpdatedTip: View {
         .modifier(BannerGlass())
         // One element for VoiceOver, its two buttons as actions.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(title) Want the next one without tapping? Turn on Automatic Updates."))
+        .accessibilityLabel(Text("\(title) Get the next one by itself: turn on Automatic Updates."))
         .accessibilityAction(named: "Show Me", showMe)
         .accessibilityAction(named: "Close", update.dismissTip)
     }

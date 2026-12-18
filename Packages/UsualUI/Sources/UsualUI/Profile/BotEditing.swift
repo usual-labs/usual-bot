@@ -150,7 +150,7 @@ private struct BotEditor: ViewModifier {
                 Button("Cancel", role: .cancel) {}
                 Button("Rename") { rename() }.disabled(!canRename)
             } message: {
-                Text("Only the name changes. Its chats, routines and settings stay as they are.")
+                Text("Only the name changes.")
             }
             .sheet(isPresented: asking { if case .delete = $0 { true } else { false } }) {
                 if case .delete(let contact) = edit, let editing {

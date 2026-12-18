@@ -15,9 +15,9 @@ struct WaitingSheet: View {
             Group {
                 if rows.isEmpty {
                     ContentUnavailableView {
-                        Label("Nothing is waiting on you", systemImage: "checkmark.circle")
+                        Label("Nothing waiting", systemImage: "checkmark.circle")
                     } description: {
-                        Text("When a Bot needs an approval, an answer or a sign-in, it shows here.")
+                        Text("Approvals, questions and sign-ins show here.")
                     }
                 } else {
                     ScrollView {
@@ -97,7 +97,7 @@ struct WaitingEntryRow: View {
         }
         .buttonStyle(.clickable(.plain))
         #if os(macOS)
-            .tip("Approvals, questions and sign-ins waiting on you")
+            .tip("Approvals, questions and sign-ins")
         #endif
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Waiting on you"))

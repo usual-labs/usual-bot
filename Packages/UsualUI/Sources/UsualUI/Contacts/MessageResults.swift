@@ -35,11 +35,11 @@ struct MessageSearchStatusLine: View {
         case .searching:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Searching older messages on the gateway…")
+                Text("Searching the gateway…")
             }
             .modifier(StatusLook())
         case .offline:
-            Text("Not connected, so only messages on this device are searched.")
+            Text("Offline, so only this device was searched.")
                 .modifier(StatusLook())
         }
     }
@@ -77,7 +77,7 @@ struct FindingNotice: View {
             switch state {
             case .finding:
                 ProgressView().controlSize(.small)
-                Text("Loading the chat to find the message…")
+                Text("Finding the message…")
             case .unavailable(let reason):
                 Text(reason)
                 Button("Dismiss", systemImage: "xmark", action: dismiss)

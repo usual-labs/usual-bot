@@ -16,7 +16,7 @@ struct NewMessageSheet: View {
             Form {
                 Section {
                     if contacts.isEmpty {
-                        Text("No Bots yet. Make one, then write to it here.")
+                        Text("No Bots yet. Make one with New Bot.")
                             .foregroundStyle(Theme.secondaryInk)
                     }
                     ForEach(contacts) { contact in
@@ -47,7 +47,7 @@ struct NewMessageSheet: View {
                         .accessibilityHint(Text("Opens the chat"))
                     }
                 } footer: {
-                    Text("Choose a Bot or room to open its chat.")
+                    Text("Choose a Bot or room.")
                 }
             }
         }
