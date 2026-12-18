@@ -57,6 +57,9 @@ final class FakeSocket: WebSocketConnection {
         outbound.withLock { $0 }.compactMap { try? JSONDecoder().decode(JSONValue.self, from: Data($0.utf8)) }
     }
 
+    /// What `sent` asked for, in order, for a wait that gave up to say.
+    var sentMethods: [String] { sent.map { $0["method"]?.stringValue ?? "reply" } }
+
     func deliver(_ text: String) {
         let waiter = inbox.withLock { inbox -> CheckedContinuation<String?, Never>? in
             if let waiter = inbox.waiter.take() { return waiter }
@@ -161,4 +164,14 @@ extension Duration {
     /// that runs past the real 4 s probe or 15 s heartbeat, on a busy or background-priority Mac,
     /// would otherwise get a `gateway.ping` where it expects its next request.
     static let noProbe = Duration.seconds(3600)
+}
+
+extension ChatThread {
+    /// What a wait that gave up on this chat says it saw: enough to tell lost from late.
+    var seenByWait: String {
+        let queue = queue.map { "\($0.id) “\($0.text)” admission=\($0.admissionID ?? "none") held=\($0.isHeld)" }
+        let last = state.items.suffix(3).map { "\($0.content)" }
+        return "phase=\(phase) attached=\(isAttached) running=\(state.isRunning) uploading=\(isUploading) "
+            + "queue=\(queue) last items=\(last)"
+    }
 }

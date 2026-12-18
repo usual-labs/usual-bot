@@ -69,9 +69,15 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **A full HermesKit run backs the main actor up for many seconds.** About 1,400 tests start at once
   and most are `@MainActor`: one hop to the main actor took 11 s and another 29 s in a local run
   (18 December 2026). A wait that counts the clock on another thread runs out before main-actor work
-  it waits for has started, which failed `SecretPromptTests`, `QueueTests` and
-  `RunningRoutinesTests` on CI. `waitUntil` therefore takes a main-actor turn in each poll, as
-  `waitUntilOnMain` does; a wait of your own needs the same.
+  it waits for has started, which failed `SecretPromptTests` and `RunningRoutinesTests` on CI.
+  `waitUntil` therefore takes a main-actor turn in each poll, as `waitUntilOnMain` does; a wait of
+  your own needs the same.
+- **A reply and the events after it reach a chat in either order.** A call's reply goes back
+  through the channel actor before the caller resumes; an event goes straight to the chat's stream.
+  So a scripted gateway must say the same thing in both, as Hermes does: `QueueTests` answered
+  `prompt.submit` with one admission ID and listed the message under another, and failed on CI twice
+  in a row (18 December 2026) when the list was read first and the receipt then overwrote it. A wait
+  that gives up names its line and what it saw (`seen:`): pass the chat's `seenByWait` to yours.
 - **The UsualUI run sometimes aborts in AutoFill** ("Cannot form weak reference to … NSWindow",
   signal 6), about 3 runs in 90 locally, only under load (18 December 2026). The crash report's
   backtrace: `SPSafariPlatformSupport _observeNotificationsForTextField:keyWindow:`, from a
