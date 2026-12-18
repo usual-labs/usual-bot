@@ -108,7 +108,9 @@
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineSpacing = Theme.messageLineSpacing
             let words = Links.detect(in: text)
-            let result = runs(found.isEmpty ? words : DetectedText.mark(words, with: found), size: size, color: userInk)
+            let result = runs(
+                found.isEmpty ? words : DetectedText.mark(words, with: found), size: size, color: userInk, link: userInk
+            )
             result.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: result.length))
             return result
         }
@@ -142,9 +144,11 @@
                 .joined(separator: "\n")
         }
 
-        /// Gives bold, italic, inline code and struck-out runs their fonts, and keeps links.
+        /// Gives bold, italic, inline code and struck-out runs their fonts, and keeps links in
+        /// `link`'s colour.
         private static func runs(
-            _ text: AttributedString, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor
+            _ text: AttributedString, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor,
+            link linkColor: NSColor = .linkColor
         ) -> NSMutableAttributedString {
             let result = NSMutableAttributedString()
             for run in text.runs {
@@ -172,7 +176,10 @@
                 if inline.contains(.strikethrough) {
                     attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
                 }
-                if let link = run.link { attributes[.link] = link }
+                if let link = run.link {
+                    attributes[.link] = link
+                    attributes[.foregroundColor] = linkColor
+                }
                 // A quiet underline in the words' own colour, not a link's: a click shows its menu.
                 if let item = run[DetectedTextAttribute.self] {
                     attributes[detected] = DetectedTextBox(item)
@@ -194,5 +201,6 @@
         static var border: NSColor { NSColor(Theme.border) }
         static var codeInk: NSColor { NSColor(Theme.codeInk) }
         static var codeChip: NSColor { NSColor(Theme.codeChip) }
+        static var findCurrentInk: NSColor { NSColor(Theme.findCurrentInk) }
     }
 #endif

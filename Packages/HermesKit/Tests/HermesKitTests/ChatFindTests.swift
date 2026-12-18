@@ -26,6 +26,34 @@ struct ChatFindTests {
         #expect(index.matches("c", in: chat).isEmpty)
     }
 
+    // MARK: Where the words are
+
+    private func marked(_ query: String, in text: String) -> [String] {
+        ChatFind.ranges(of: query, in: text).map { String(text[$0]) }
+    }
+
+    @Test func everyPlaceAWordIsIsMarkedIgnoringCaseAndAccents() {
+        #expect(marked("cafe", in: "The Café opens, the CAFE closes, and cafés sell out") == ["Café", "CAFE", "café"])
+        #expect(marked("ÉCOLE", in: "école Ecole") == ["école", "Ecole"])
+        #expect(marked("staging", in: "nothing here").isEmpty)
+    }
+
+    @Test func eachWordOfTheQueryIsMarkedInOrderOfPlace() {
+        #expect(
+            marked("staging deploy", in: "Deploy to staging, then deploy staging again")
+                == ["Deploy", "staging", "deploy", "staging"])
+    }
+
+    @Test func wordsThatOverlapAreOneMark() {
+        #expect(marked("stag staging", in: "the staging site") == ["staging"])
+        #expect(marked("ab bc", in: "abc") == ["abc"])
+    }
+
+    @Test func aQueryTooShortToFindWithMarksNothing() {
+        #expect(marked("a", in: "a cat").isEmpty)
+        #expect(marked("   ", in: "a cat").isEmpty)
+    }
+
     @Test func aReplysQuoteIsNotFoundInIt() {
         let chat = items([
             .assistant("The invoice run is on Tuesday."),

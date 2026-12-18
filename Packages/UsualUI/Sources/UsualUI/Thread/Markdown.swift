@@ -249,6 +249,10 @@ struct MarkdownView: View {
     private let source: String?
     @Environment(\.messageTextSize) private var messageSize
     @Environment(\.detectedText) private var detectedText
+    #if os(iOS)
+        /// Find's words, marked as each block is styled. The Mac's text views mark their own.
+        private var foundWords = FoundWords()
+    #endif
 
     init(_ markdown: String) {
         blocks = MarkdownBlock.blocks(of: markdown)
@@ -439,6 +443,9 @@ struct MarkdownView: View {
             if inline.contains(.emphasized) { font = font.italic() }
             text[range].font = font
         }
+        #if os(iOS)
+            if let highlight = foundWords.highlight { text = highlight.marked(text) }
+        #endif
         return text
     }
 }

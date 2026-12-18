@@ -8,6 +8,9 @@ struct CodeBlock: View {
     var alternative: (title: String, action: () -> Void)? = nil
     @Environment(\.messageTextSize) private var messageSize
     @State private var showsTree = false
+    #if os(iOS)
+        private var foundWords = FoundWords()
+    #endif
 
     var body: some View {
         // Parsed for a JSON block only, to offer a tree when it is one, and remembered.
@@ -59,9 +62,15 @@ struct CodeBlock: View {
             // 13 pt at the default size, growing with the window's zoom as the message text does.
             MessageText(content: .code(code, size: 13 * messageSize / Theme.messageSize))
         #else
-            Text(code)
-                .scaledFont(size: 13 + messageSize - Theme.messageSize, design: .monospaced)
-                .foregroundStyle(Theme.ink)
+            Group {
+                if let highlight = foundWords.highlight {
+                    Text(highlight.marked(AttributedString(code)))
+                } else {
+                    Text(code)
+                }
+            }
+            .scaledFont(size: 13 + messageSize - Theme.messageSize, design: .monospaced)
+            .foregroundStyle(Theme.ink)
         #endif
     }
 }
