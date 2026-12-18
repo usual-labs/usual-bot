@@ -68,7 +68,7 @@ private struct AllowedSections: View {
             case .failed(let message):
                 ProfileFailure(message: message) { await list.refresh() }
                 Text(
-                    "They're in command_allowlist in \(agentName)'s config.yaml on the gateway, where Hermes saves them."
+                    "Hermes keeps them in command_allowlist in \(agentName)'s config.yaml."
                 )
                 .zoomedFont(.subheadline)
                 .foregroundStyle(.secondary)
@@ -79,7 +79,7 @@ private struct AllowedSections: View {
             ProfileSectionHeader("Always Allowed")
         } footer: {
             Text(
-                "\(agentName) runs these without asking, in every chat, room and routine. Hermes saves one when you choose Always Allow on a card. Removing one makes \(agentName) ask again; it never allows anything new."
+                "\(agentName) runs these without asking, in every chat, room and routine. Remove one to make it ask again."
             )
         }
         .confirmationDialog(
@@ -91,7 +91,7 @@ private struct AllowedSections: View {
             Button("Cancel", role: .cancel) {}
         } message: { rule in
             Text(
-                "\(agentName) will ask you again before it runs \(rule.isGlob ? Text("commands matching “\(rule.pattern)”") : Text("“\(rule.pattern)”")). This changes \(agentName)'s settings on the gateway, for every chat and routine."
+                "\(agentName) will ask again before it runs \(rule.isGlob ? Text("commands matching “\(rule.pattern)”") : Text("“\(rule.pattern)”")), in every chat and routine."
             )
         }
     }
@@ -99,7 +99,7 @@ private struct AllowedSections: View {
     @ViewBuilder private func inThisChat(_ thread: ChatThread) -> some View {
         Section {
             if thread.allowedInChat.isEmpty {
-                Text("Nothing yet. Choosing Allow in this chat on a card adds the command here.")
+                Text("None yet. Allow on a card adds one here.")
                     .foregroundStyle(.secondary)
             }
             ForEach(thread.allowedInChat, id: \.self) { command in
@@ -108,7 +108,7 @@ private struct AllowedSections: View {
                         .scaledFont(size: 13.5, design: .monospaced)
                         .lineLimit(2)
                         .truncationMode(.middle)
-                    Text("And commands like it, until the chat is compressed or the gateway restarts")
+                    Text("And commands like it")
                         .zoomedFont(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -121,7 +121,7 @@ private struct AllowedSections: View {
             ProfileSectionHeader("In This Chat")
         } footer: {
             Text(
-                "Hermes keeps these until the chat is compressed or the gateway restarts. It can't turn one off sooner."
+                "These last until the chat is compressed or the gateway restarts, and can't be removed sooner."
             )
         }
     }
@@ -129,11 +129,11 @@ private struct AllowedSections: View {
     @ViewBuilder private var rules: some View {
         if list.isOldFormat {
             Text(
-                "\(agentName) has rules saved in an older form the app can't read. Hermes still uses them. See command_allowlist in \(agentName)'s config.yaml on the gateway."
+                "These rules are in an older form Usual Bot can't show. Hermes still uses them: see command_allowlist in \(agentName)'s config.yaml."
             )
             .foregroundStyle(.secondary)
         } else if list.rules.isEmpty {
-            Text("None. Choosing Always Allow on a card adds a rule here.").foregroundStyle(.secondary)
+            Text("None. Always Allow on a card adds one here.").foregroundStyle(.secondary)
         }
         ForEach(list.rules) { rule in
             HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -153,7 +153,7 @@ private struct AllowedSections: View {
                     .foregroundStyle(Theme.danger)
                     .disabled(!isOnline || isRemoving)
                     .accessibilityLabel(Text("Remove “\(rule.pattern)”"))
-                    .accessibilityHint(Text("Asks first. \(agentName) will ask again before running it."))
+                    .accessibilityHint(Text("\(agentName) will ask again before running it."))
             }
         }
         if !isOnline, !list.rules.isEmpty {

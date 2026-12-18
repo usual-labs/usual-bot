@@ -50,7 +50,7 @@ enum RoutineDescriptions {
     static func results(_ routine: Routine, profile: String, agentName: String) -> String {
         switch RoutineDelivery(deliver: routine.deliver, profile: profile) {
         case .thisChat:
-            String(localized: "Posted in this chat, where \(agentName) reads it and replies.")
+            String(localized: "Posted in this chat, and \(agentName) replies.")
         case .pastRunsOnly:
             String(localized: "Kept in past runs only.")
         case .inbox:
@@ -72,8 +72,8 @@ enum RoutineDescriptions {
         }
         if routine.continuity { parts.append(String(localized: "Each run sees the last one's output.")) }
         switch routine.catchUp {
-        case true?: parts.append(String(localized: "A run missed while the gateway was off runs once when it's back."))
-        case false?: parts.append(String(localized: "Runs missed while the gateway was off are skipped."))
+        case true?: parts.append(String(localized: "Missed runs run once when the gateway is back."))
+        case false?: parts.append(String(localized: "Missed runs are skipped."))
         case nil: break
         }
         return parts.isEmpty ? nil : parts.joined(separator: " ")

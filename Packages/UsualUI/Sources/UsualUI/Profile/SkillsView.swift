@@ -40,7 +40,7 @@ struct SkillsView: View {
                     }
                 }
             } footer: {
-                Text("Type / in the chat to use a skill. \(agentName) also picks them up on its own when they fit.")
+                Text("Type / in a chat to use one. \(agentName) also uses them on its own.")
             }
         }
         .task(id: list.profile) { await list.refresh() }

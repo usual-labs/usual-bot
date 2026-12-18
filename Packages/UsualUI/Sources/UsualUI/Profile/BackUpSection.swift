@@ -63,9 +63,9 @@ struct BackUpSection: View {
             if let reason = editing.unavailable {
                 Text(reason)
             } else if contact.isMainBot {
-                Text("Its settings, memory, skills and routines. Hermes leaves out keys and chats.")
+                Text("Settings, memory, skills and routines. Not keys or chats.")
             } else {
-                Text("Its settings, memory, skills, routines and chats. Hermes leaves out keys.")
+                Text("Settings, memory, skills, routines and chats. Not keys.")
             }
         }
     }

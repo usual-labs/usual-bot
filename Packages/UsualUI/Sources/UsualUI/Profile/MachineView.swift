@@ -41,11 +41,11 @@ struct MachineView: View {
             #if os(macOS)
                 if let settings = Self.hermesSettings {
                     Section {
-                        Button("Open Hermes for advanced settings") { NSWorkspace.shared.open(settings) }
+                        Button("Open Hermes for More Settings") { NSWorkspace.shared.open(settings) }
                             .buttonStyle(.clickable(.bordered))
                     } footer: {
                         // hermes://open/settings names no gateway or profile.
-                        Text("Hermes opens on the gateway it's signed in to, which may not be this one.")
+                        Text("Hermes may be signed in to another gateway.")
                     }
                 }
             #endif

@@ -1203,7 +1203,7 @@ button (or Esc, or ⌘[) returns to the profile.
 - **Phone** (iPhone only) lets the Bot use this iPhone. See [Phone access](#phone-access) below.
 - **Machine** shows the Bot's model and provider, and the gateway's address, Hermes version,
   connection status and who you're signed in as. On the Mac, when the official Hermes app is
-  installed, a button opens it for advanced settings.
+  installed, **Open Hermes for More Settings** opens it.
 
 ### Phone access
 

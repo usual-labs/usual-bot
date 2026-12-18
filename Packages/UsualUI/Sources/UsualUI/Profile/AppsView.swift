@@ -34,7 +34,7 @@ struct AppsView: View {
                 }
             } footer: {
                 Text(
-                    "Apps connect \(agentName) to other services through MCP servers on your gateway. Hermes runs them, and \(agentName) uses their tools in chat."
+                    "Other services \(agentName) can use in chat, run on your gateway."
                 )
             }
             if let connectors { ConnectorsSection(list: connectors, agentName: agentName) }
@@ -58,7 +58,7 @@ struct AppsView: View {
     @ViewBuilder private var servers: some View {
         if list.needsApply { ApplyNote(list: list, agentName: agentName) }
         if list.servers.isEmpty {
-            Text("No apps yet. Add one to give \(agentName) more tools.").foregroundStyle(.secondary)
+            Text("No apps yet.").foregroundStyle(.secondary)
         }
         ForEach(list.servers) { server in
             AppRow(server: server, list: list) { selected = server }
@@ -87,10 +87,10 @@ private struct ApplyNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Saved on the gateway. \(agentName) gets the change in its next session.")
+            Text("Saved. New chats with \(agentName) get it.")
             if list.canApplyNow {
                 Text(
-                    "To use it in the open chat now, apply it. \(agentName)'s next reply costs more, since the whole conversation is sent again."
+                    "Apply it to use it in the open chat now. The next reply costs more."
                 )
                 .zoomedFont(.subheadline)
                 .foregroundStyle(.secondary)
@@ -149,7 +149,7 @@ private struct AppRow: View {
                 Text("Plugin")
                     .zoomedFont(.subheadline)
                     .foregroundStyle(.secondary)
-                    .tip("Comes with the \(server.plugin ?? "") plugin, so it can't be changed here")
+                    .tip("From the \(server.plugin ?? "") plugin, so it can't be changed here")
             } else {
                 Toggle(
                     isOn: Binding(

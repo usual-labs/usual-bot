@@ -34,7 +34,7 @@ struct DeleteBotSheet: View {
         Form {
             Section {
                 Text(
-                    "Deletes \(contact.name) from the gateway and every app, with its chats, routines, skills, memory, vault, keys and apps. This can't be undone."
+                    "Deletes \(contact.name) everywhere, with its chats, routines, skills, memory, vault, keys and apps. This can't be undone."
                 )
                 if let note = Self.activityNote(for: contact) {
                     Text(note)

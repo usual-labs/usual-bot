@@ -286,18 +286,18 @@
 
         private func compressFooter(filling: Bool) -> String {
             if !thread.canCompress, !thread.isCompressing, thread.canSend {
-                return String(localized: "Compress works between replies. Try again when the Bot has finished.")
+                return String(localized: "Try again once the Bot has finished.")
             }
             guard advanced else {
                 let what = String(
-                    localized: "Sums up older messages so the Bot has room again. You still see them here.")
+                    localized: "Sums up older messages. You still see them here.")
                 return filling ? String(localized: "Nearly full. \(what)") : what
             }
             let what = String(
                 localized:
-                    "Hermes summarizes older messages so the Bot has room again. You still see them here."
+                    "Hermes summarizes older messages. You still see them here."
             )
-            return filling ? String(localized: "The context is filling up. \(what)") : what
+            return filling ? String(localized: "Filling up. \(what)") : what
         }
 
         private func approx(_ context: ChatUsage.Context) -> String { context.estimated ? "~" : "" }

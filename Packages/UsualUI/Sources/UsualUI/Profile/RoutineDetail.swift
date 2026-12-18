@@ -101,7 +101,7 @@ struct RoutineDetail: View {
                     if let error = routine.lastError {
                         Text(error).scaledFont(size: 13).textSelection(.enabled)
                     }
-                    Text("Nothing ran, so nothing was charged. Fix it in Hermes and it tries again at the next run.")
+                    Text("Nothing was charged. Fix it in Hermes; it tries again next run.")
                         .scaledFont(size: 12.5)
                 }
                 .foregroundStyle(Theme.danger)
@@ -120,7 +120,7 @@ struct RoutineDetail: View {
                 .accessibilityElement(children: .combine)
             } else if let error = routine.deliveryError {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("The last run worked, but its result wasn't posted")
+                    Text("Last result wasn't posted")
                         .scaledFont(size: 12, weight: .semibold)
                     Text(error).scaledFont(size: 13).textSelection(.enabled)
                 }
@@ -171,8 +171,8 @@ struct RoutineDetail: View {
                     ProgressView().controlSize(.small)
                     Text(
                         list.features.stop
-                            ? "Running now. You can close this and keep going, or Stop this run; its schedule stays."
-                            : "Running now. This can take a few minutes; you can close this and keep going."
+                            ? "Running now. You can close this."
+                            : "Running now. It can take a few minutes; you can close this."
                     )
                 }
                 .scaledFont(size: 12.5)
@@ -205,7 +205,7 @@ struct RoutineDetail: View {
             Button("Stop", systemImage: "stop.fill") { list.stop(routine) }
                 .buttonStyle(.inkProminent)
                 .disabled(list.stopping.contains(routine.id))
-                .accessibilityHint(Text("Stops this run. The routine still runs at its next time."))
+                .accessibilityHint(Text("Stops this run only. The next one still runs."))
         } else {
             Button(isRunning ? "Running…" : "Run Now") { list.runNow(routine) }
                 .buttonStyle(.inkProminent)

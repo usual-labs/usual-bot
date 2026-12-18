@@ -31,7 +31,7 @@ struct RoutineOptions: View {
                 Toggle(isOn: $draft.continuity) {
                     Text("Each run sees the last one's output")
                 }
-                hint("Good for watching something: \(agentName) can skip what it already told you.")
+                hint("So \(agentName) can skip what it already told you.")
             }
             if features.missedRuns {
                 Picker("Missed runs", selection: $draft.catchUp) {
@@ -41,7 +41,7 @@ struct RoutineOptions: View {
                 }
                 .pickerStyle(.menu)
                 .clickable()
-                hint("What happens to a run whose time passed while the gateway was off.")
+                hint("For runs due while the gateway was off.")
             }
         } header: {
             Text("Options")

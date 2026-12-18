@@ -70,7 +70,7 @@ struct AppDetailSheet: View {
                 Task { if await list.remove(server) { dismiss() } }
             }
         } message: {
-            Text("\(agentName) loses its tools. A key or sign-in saved for it stays on the gateway.")
+            Text("\(agentName) loses its tools. Its keys and sign-in stay on the gateway.")
         }
     }
 
@@ -95,9 +95,9 @@ struct AppDetailSheet: View {
                 if let plugin = server.plugin {
                     Group {
                         if list.switchesTools(of: server) {
-                            Text("Comes with the \(plugin) plugin. Only its tools can be switched here.")
+                            Text("From the \(plugin) plugin. Only its tools can be switched here.")
                         } else {
-                            Text("Comes with the \(plugin) plugin, so it can't be changed or removed here.")
+                            Text("From the \(plugin) plugin, so it can't be changed or removed here.")
                         }
                     }
                     .scaledFont(size: 12.5)
@@ -134,7 +134,7 @@ struct AppDetailSheet: View {
                 .foregroundStyle(Theme.secondaryInk)
             case .waiting:
                 Text(
-                    "Finish signing in on the page that opened in your browser, then come back here. This updates on its own."
+                    "Finish signing in in your browser. This updates on its own."
                 )
                 .scaledFont(size: 13)
                 .foregroundStyle(Theme.ink)
@@ -148,14 +148,14 @@ struct AppDetailSheet: View {
                 signInButton("Try Again")
             case nil:
                 if case .passed = list.checks[server.id] {
-                    Text("Signed in. The gateway keeps the sign-in, not this device.")
+                    Text("Signed in. The sign-in stays on the gateway.")
                         .scaledFont(size: 13)
                         .foregroundStyle(Theme.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                     signInButton("Sign In Again")
                 } else {
                     Text(
-                        "\(server.name) asks you to sign in with its provider. The gateway keeps the sign-in, not this device."
+                        "\(server.name) needs you to sign in. The sign-in stays on the gateway."
                     )
                     .scaledFont(size: 13)
                     .foregroundStyle(Theme.secondaryInk)
@@ -177,7 +177,7 @@ struct AppDetailSheet: View {
         switch list.checks[server.id] {
         case .running:
             Label {
-                Text("Connecting from the gateway…")
+                Text("Connecting…")
             } icon: {
                 ProgressView().controlSize(.mini)
             }

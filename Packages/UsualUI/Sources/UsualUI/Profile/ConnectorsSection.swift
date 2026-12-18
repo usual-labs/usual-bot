@@ -36,7 +36,7 @@ struct ConnectorsSection: View {
                 ProfileSectionHeader("Connected accounts")
             } footer: {
                 Text(
-                    "These sign in through your Nous Portal account, which Hermes uses for \(agentName). \(agentName) can also ask to connect one from the chat."
+                    "Signed in through your Nous Portal. \(agentName) can also ask to connect one in chat."
                 )
             }
         }
@@ -86,7 +86,7 @@ private struct ConnectorRow: View {
         ) {
             Button("Disconnect", role: .destructive) { Task { await list.disconnect(connector) } }
         } message: {
-            Text("The account is removed from your Nous Portal, so every Bot that uses it loses it.")
+            Text("It's removed from your Nous Portal, so every Bot loses it.")
         }
     }
 
@@ -121,7 +121,7 @@ private struct ConnectorRow: View {
     private var status: String? {
         switch list.connecting[connector.id] {
         case .starting: return String(localized: "Getting the sign-in page…")
-        case .waiting: return String(localized: "Waiting for you to finish signing in…")
+        case .waiting: return String(localized: "Waiting for you to sign in…")
         case .failed(let reason): return reason
         case nil:
             if connector.isConnected { return String(localized: "Connected") }
