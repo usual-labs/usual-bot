@@ -91,7 +91,9 @@ extension ChatThread {
         }
         if isDemo {
             runningProcesses.removeAll { $0.id == id }
-            state.addNotice(String(localized: "You stopped \(process.title)"))
+            state.addNotice(
+                simple: String(localized: "You stopped the background task"),
+                advanced: String(localized: "You stopped \(process.title)"))
             return
         }
         guard let sessionID, let channel = channel() else { return }
@@ -102,7 +104,10 @@ extension ChatThread {
                 _ = try await channel.call(
                     "process.kill", params: ["session_id": .string(sessionID), "process_id": .string(id)])
             } catch {
-                state.addNotice(String(localized: "Couldn't stop \(process.title): \(AppModel.describe(error))"))
+                let reason = AppModel.describe(error)
+                state.addNotice(
+                    simple: String(localized: "Couldn't stop the background task: \(reason)"),
+                    advanced: String(localized: "Couldn't stop \(process.title): \(reason)"))
             }
             checkProcesses()
         }

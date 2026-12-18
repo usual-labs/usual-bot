@@ -395,7 +395,8 @@ private struct QuickAnswer: View {
         let forABot = thread.state.isRunning && thread.turnIsForABot
         let rows = TranscriptView.rows(
             of: items, cardsAt: items.count, from: min(start, items.count), folding: BotExchange.all(in: items),
-            showingTools: showsTools)
+            showingTools: showsTools,
+            keeping: showsTools ? [] : items.unansweredFailures(running: thread.state.isRunning))
         ForEach(rows.filter { $0.items != nil }, id: \.id) { row in
             switch row {
             case .item(let index, _):

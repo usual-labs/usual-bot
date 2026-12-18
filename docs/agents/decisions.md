@@ -876,8 +876,11 @@ read at Hermes `2bd378ed1b`.
   That includes a heartbeat and the watch notices, which the Webapp stores as
   `internal_notification` with their brackets on. Hermes starts a turn with a notice, and the Bot's
   reply usually says what happened. It can end that turn with no reply, or a `[SILENT]` one the app
-  drops, and then a failed command leaves no trace in Simple. Another Bot's lost or failed answer
-  is also a process notice, but it reads as `.botAnswer` and stays. If the chat list's preview is
+  drops: then Simple keeps a failed command's notice as "A background task failed"
+  (`unansweredFailures`), decided as it's drawn, so a turn still running waits for its reply.
+  The lines Stop writes itself (the demo's "You stopped …", "Couldn't stop …", and a helper's) are
+  `.viewNotice`, with a form that names no command or goal; lines written before it stay as they
+  were in both views. Another Bot's lost or failed answer is also a process notice, but it reads as `.botAnswer` and stays. If the chat list's preview is
   that notice ("Background command finished"), Simple shows the chat's newest message instead,
   once the chat has been opened or cached on this device. Between replies the sidebar names the command (Advanced)
   or says "Working in the background" (Simple), but not over a reply you haven't read. Not run against a real

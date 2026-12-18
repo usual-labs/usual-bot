@@ -8,9 +8,13 @@ import SwiftUI
 struct ResultLine: View {
     let title: String
     let detail: String
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     var body: some View {
-        if let process = ProcessReport.parse(detail) {
+        if let process = ProcessReport.parse(detail), !advanced, process.outcome == .failed {
+            // The Simple view shows only a failure no reply followed (`unansweredFailures`).
+            NoticeLine(text: ProcessReport.plainFailure)
+        } else if let process = ProcessReport.parse(detail) {
             ProcessResultLine(report: process)
         } else if let helpers = HelperReport.parse(detail) {
             HelperResultLine(report: helpers)

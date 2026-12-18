@@ -35,3 +35,33 @@ extension TranscriptItem {
         return processNoticeStarts.contains { text.hasPrefix($0) }
     }
 }
+
+extension [TranscriptItem] {
+    /// Background commands that failed with no reply after them: the Simple view keeps each as one
+    /// plain line (`ResultLine`), as Hermes can end a notice's turn without the Bot saying anything,
+    /// and hiding it left no trace of the failure. One whose turn is still `running` waits, as its
+    /// reply may be coming.
+    func unansweredFailures(running: Bool) -> Set<Int> {
+        var kept: Set<Int> = []
+        for (index, item) in enumerated() {
+            guard case .result(_, let detail) = item.content, ProcessReport.parse(detail)?.outcome == .failed else {
+                continue
+            }
+            if let next = self[(index + 1)...].first(where: { !$0.isToolActivity }) {
+                if case .assistant = next.content { continue }
+                kept.insert(item.id)
+            } else if !running {
+                kept.insert(item.id)
+            }
+        }
+        return kept
+    }
+}
+
+extension TranscriptItem {
+    /// Whether a view leaves this out: tool activity in the Simple view, unless it's `kept`
+    /// (`unansweredFailures(running:)`).
+    func isHidden(showingTools: Bool, keeping kept: Set<Int>) -> Bool {
+        !showingTools && isToolActivity && !kept.contains(id)
+    }
+}

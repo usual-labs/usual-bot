@@ -33,8 +33,9 @@ struct TranscriptView: View, @MainActor Equatable {
         // Before the chat places its line, the page holds the one it opens at.
         let start = window.start(
             in: items, including: target ?? newLine ?? ConversationOpening.opensAt(thread.openingLine, in: items))
+        let kept = keptFailures
         let rows = Self.rows(
-            of: items, cardsAt: cardsIndex, from: start, folding: exchanges, showingTools: showsTools)
+            of: items, cardsAt: cardsIndex, from: start, folding: exchanges, showingTools: showsTools, keeping: kept)
         let lineRow = Self.newLineRow(in: rows, items: items, line: newLine)
         // A reloaded transcript numbers its items afresh, so a position kept by item would now
         // point at an older message: start over at the newest one.
@@ -57,13 +58,15 @@ struct TranscriptView: View, @MainActor Equatable {
                 EmptyChatStart(agentName: agentName) { [thread] in thread.send($0) }
             }
             // A hidden line's date goes to the next line shown.
-            let dates = DateLabels.labels(for: showsTools ? items : items.filter { !$0.isToolActivity })
+            let dates = DateLabels.labels(
+                for: showsTools ? items : items.filter { !$0.isHidden(showingTools: false, keeping: kept) })
             // One ForEach, so an item or card keeps its view (and what you typed in a card) as the
             // cards move.
             ForEach(rows, id: \.id) { row in
                 Group {
                     switch row {
-                    case .item(let index, _): self.row(at: index, in: items, dates: dates, newLine: lineRow)
+                    case .item(let index, _):
+                        self.row(at: index, in: items, dates: dates, newLine: lineRow, keeping: kept)
                     case .exchange(let exchange, _): self.row(exchange, in: items, dates: dates, newLine: lineRow)
                     case .live: live
                     case .cards: cards
@@ -125,7 +128,7 @@ struct TranscriptView: View, @MainActor Equatable {
         let lineID = line.itemID(in: items)
         let rows = Self.rows(
             of: items, cardsAt: cardsIndex, from: window.start(in: items, including: target ?? lineID),
-            folding: exchanges, showingTools: showsTools)
+            folding: exchanges, showingTools: showsTools, keeping: keptFailures)
         return ConversationOpening.Spot(row: Self.newLineRow(in: rows, items: items, line: lineID))
     }
 
@@ -153,6 +156,10 @@ struct TranscriptView: View, @MainActor Equatable {
     /// The turn running now is one for another Bot: what it does shows inside its folded line.
     private var runsForABot: Bool { thread.state.isRunning && thread.turnIsForABot }
     private var cardsIndex: Int { Self.cardsIndex(in: items, after: cardsAfter) }
+    /// Failed background commands the Simple view shows though it hides tool activity.
+    private var keptFailures: Set<Int> {
+        showsTools ? [] : items.unansweredFailures(running: thread.state.isRunning)
+    }
 
     /// A part of the transcript: an item, an exchange with another Bot folded into one line, the
     /// reply being written with what the turn is doing, or the cards waiting for you.
@@ -192,10 +199,10 @@ struct TranscriptView: View, @MainActor Equatable {
     /// The items from `start` in order with the cards at `split`, each of `exchanges` as one row.
     /// What's live follows the newest message, so it sits above cards nothing has followed yet. The
     /// cards show wherever they sit, after the whole of an exchange they came in. Without
-    /// `showingTools`, tool activity outside an exchange gets no row.
+    /// `showingTools`, tool activity outside an exchange gets no row, except what it `keeping`s.
     nonisolated static func rows(
         of items: [TranscriptItem], cardsAt split: Int, from start: Int = 0, folding exchanges: [BotExchange] = [],
-        showingTools: Bool = true
+        showingTools: Bool = true, keeping kept: Set<Int> = []
     ) -> [Row] {
         var rows: [Row] = []
         var index = 0
@@ -204,7 +211,7 @@ struct TranscriptView: View, @MainActor Equatable {
                 rows.append(.exchange(exchange, id: items[index].id))
                 index = exchange.items.upperBound
             } else {
-                if showingTools || !items[index].isToolActivity {
+                if !items[index].isHidden(showingTools: showingTools, keeping: kept) {
                     rows.append(.item(index: index, id: items[index].id))
                 }
                 index += 1
@@ -234,7 +241,7 @@ struct TranscriptView: View, @MainActor Equatable {
     /// included, so it only gathers what the message shows: `ItemView` is built again when that
     /// differs.
     @ViewBuilder private func row(
-        at index: Int, in items: [TranscriptItem], dates: [Int: String], newLine: Int?
+        at index: Int, in items: [TranscriptItem], dates: [Int: String], newLine: Int?, keeping kept: Set<Int>
     ) -> some View {
         let item = items[index]
         if item.id == newLine { NewMessagesLine() }
@@ -246,7 +253,7 @@ struct TranscriptView: View, @MainActor Equatable {
                 .transition(item.arrival)
         } else {
             let shown = Self.shown(items, at: index)
-            let joins = Self.joins(items, at: index, dates: dates, showingTools: showsTools)
+            let joins = Self.joins(items, at: index, dates: dates, showingTools: showsTools, keeping: kept)
             ItemView(
                 item: shown, agentName: agentName, joinsAbove: joins.above, joinsBelow: joins.below,
                 spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
@@ -268,10 +275,11 @@ struct TranscriptView: View, @MainActor Equatable {
     /// Whether a reply joins the replies shown either side of it: a date between them parts them,
     /// and a hidden tool line doesn't.
     nonisolated static func joins(
-        _ items: [TranscriptItem], at index: Int, dates: [Int: String], showingTools: Bool
+        _ items: [TranscriptItem], at index: Int, dates: [Int: String], showingTools: Bool,
+        keeping kept: Set<Int> = []
     ) -> (above: Bool, below: Bool) {
         guard items[index].isReply else { return (false, false) }
-        func shown(_ item: TranscriptItem) -> Bool { showingTools || !item.isToolActivity }
+        func shown(_ item: TranscriptItem) -> Bool { !item.isHidden(showingTools: showingTools, keeping: kept) }
         let above = items[..<index].last(where: shown)
         let below = items[(index + 1)...].first(where: shown)
         return (
@@ -578,6 +586,8 @@ struct ItemView: View, Equatable {
             VStack(alignment: .leading, spacing: 12) { ProgressLines(todos: todos, helpers: helpers) }
         case .notice(let text):
             NoticeLine(text: text)
+        case .viewNotice(let simple, let advanced):
+            ViewNoticeLine(simple: simple, advanced: advanced)
         case .approvals(let answers):
             AnsweredApprovalsLine(answers: answers)
         case .result(let title, let detail):
@@ -744,6 +754,15 @@ struct NoticeLine: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
     }
+}
+
+/// A notice with a plain form for the Simple view: switching views redraws it in the other.
+private struct ViewNoticeLine: View {
+    let simple: String
+    let advanced: String
+    @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
+
+    var body: some View { NoticeLine(text: showsTools ? advanced : simple) }
 }
 
 /// One quiet line for a run of tool calls, or what's happening now; click to see each step.

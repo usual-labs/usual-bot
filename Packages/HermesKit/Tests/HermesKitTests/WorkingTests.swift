@@ -186,10 +186,28 @@ struct WorkingTests {
         thread.stopProcess("proc_1")
         _ = try await gateway.answer(1, method: "process.kill", error: (4044, "no such process: proc_1"))
         try await waitUntilOnMain { thread.stoppingProcesses.isEmpty }
+        // The Simple view's line names no command.
+        guard case .viewNotice(let simple, let advanced) = thread.state.items.last?.content else {
+            Issue.record("No notice: \(String(describing: thread.state.items.last))")
+            return
+        }
+        #expect(simple.hasPrefix("Couldn't stop the background task: "))
+        #expect(advanced.hasPrefix("Couldn't stop make: "))
+    }
+
+    /// Stop on the demo's background bar: the Simple view's line names no command.
+    @Test func stoppingADemoCommandSaysSoInBothViews() throws {
+        let model = AppModel.demo()
+        let forge = model.thread(for: try #require(model.sidebarContacts.first { $0.id == "forge" }))
+        let process = try #require(forge.runningProcesses.first)
+        forge.stopProcess(process.id)
+        #expect(forge.runningProcesses.isEmpty)
         #expect(
-            thread.state.items.contains {
-                if case .notice(let text) = $0.content { text.hasPrefix("Couldn't stop make") } else { false }
-            })
+            forge.state.items.last?.content
+                == .viewNotice(
+                    simple: "You stopped the background task",
+                    advanced: "You stopped gh pr checks 214 --watch --interval 30"
+                ))
     }
 }
 
