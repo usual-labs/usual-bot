@@ -451,6 +451,7 @@
             }
             // Scribe's and Tutor's chats are long real ones, anonymized.
             let earlier = ["scribe": DemoChats.scribe, "tutor": DemoChats.tutor]
+            var scribeHistory: [HistoryMessage] = []
             for (id, text, minutesAgo) in [
                 ("scribe", DemoUnread.scribeReply, 95.0),
                 ("ledger", DemoDocuments.ledgerReply, 26.0 * 60),
@@ -474,11 +475,13 @@
                 let reply = dated([message], from: ago(minutesAgo), to: ago(minutesAgo))
                 threads[id] = ChatThread.sample(
                     id, state: ThreadState(history: before + voiceNote + ask + reply, running: false))
+                if id == "scribe" { scribeHistory = before + voiceNote + ask + reply }
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
             // Scribe's last reply is unread and taller than an iPhone's screen, so the chat opens at its
             // top; Atlas's short one fits, so that chat opens at its end.
             threads["scribe"]?.unreadCount = 1
+            DemoOpening.apply(to: threads["scribe"], history: scribeHistory)
             // Scribe's model takes three thinking levels, with a saved level it doesn't take:
             // Thinking shows High, the level Hermes sends instead of Extra high. Set here, since
             // its chat is made just above.

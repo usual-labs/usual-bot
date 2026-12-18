@@ -313,13 +313,19 @@ struct ConversationScroll<Content: View>: View {
                 return open(&$0) ?? move
             }
         #else
+            var landed: ConversationOpening.Ask?
+            var step: ConversationOpening.Step?
             apply {
                 let move = $0.update(viewport)
-                _ = $0.landOpening()
-                if case .end(let offset) = $0.phoneOpening(spot: opening) { return offset }
+                landed = $0.landOpening()
+                step = $0.phoneOpening(spot: opening)
+                if case .end(let offset) = step { return offset }
                 return move
             }
             moveToLine()
+            #if DEBUG
+                logOpening(step: step, landed: landed)
+            #endif
         #endif
         if scroll.nearsTop { addEarlier() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
@@ -465,12 +471,39 @@ struct ConversationScroll<Content: View>: View {
 
         /// The NEW line was laid out: the opening may put it under the bar now (`phoneOpening`).
         private func lineLaidOut(at top: CGFloat) {
+            var step: ConversationOpening.Step?
             apply {
-                if case .end(let offset) = $0.newLineLaidOut(at: top, spot: opening) { return offset }
+                step = $0.newLineLaidOut(at: top, spot: opening)
+                if case .end(let offset) = step { return offset }
                 return nil
             }
             moveToLine()
+            #if DEBUG
+                logOpening(step: step, landed: nil)
+            #endif
         }
+
+        #if DEBUG
+            /// Temporary: where the NEW line is on screen after an opening's move lands, its top's y
+            /// below the bar, and again 2 s later.
+            private func logOpening(step: ConversationOpening.Step?, landed: ConversationOpening.Ask?) {
+                func spot() -> String {
+                    guard let viewport = scroll.viewport else { return "no viewport" }
+                    let line = scroll.opening.lineTop.map { String(format: "line y=%.1f", $0 - viewport.offset) }
+                    return "\(line ?? "no line") offset=\(viewport.offset) end=\(viewport.end) follows=\(scroll.followsEnd)"
+                }
+                if let step { print("[NewLine] step \(step) | \(spot())") }
+                if step == nil, landed == nil, scroll.opening.isAsking {
+                    print("[NewLine] report before landing | \(spot())")
+                }
+                guard let landed else { return }
+                print("[NewLine] landed ask \(landed.token) | \(spot())")
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    print("[NewLine] 2 s later | \(spot())")
+                }
+            }
+        #endif
 
         /// Puts the NEW line under the bar, without animation, once this pass is over: the move just
         /// asked for, or again while it hasn't landed (`openingRetry`). Once a turn.
