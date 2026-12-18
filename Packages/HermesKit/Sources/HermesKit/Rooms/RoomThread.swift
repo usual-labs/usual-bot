@@ -420,7 +420,7 @@ public final class RoomThread {
                 unsent = text
                 let reason = AppModel.describe(error)
                 state.addNotice(
-                    String(localized: "Your message didn't send, so it's back in the message box: \(reason)"))
+                    String(localized: "Didn't send. It's back in the message box: \(reason)"))
                 return false
             }
         }

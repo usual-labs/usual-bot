@@ -205,10 +205,6 @@ struct RoomPane: View {
                 NoticeLine(
                     text: String(localized: "The gateway's room service isn't running, so Bots won't answer."))
             }
-            if room.state.items.isEmpty, room.pending.isEmpty {
-                NoticeLine(text: String(localized: "Say hello to everyone, or use @ to talk to one Bot."))
-                    .padding(.top, 40)
-            }
             let dates = DateLabels.labels(
                 for: showsTools ? room.state.items : room.state.items.filter { !$0.isToolActivity })
             ForEach(items[start...].filter { showsTools || !$0.isToolActivity }) { item in

@@ -15,20 +15,20 @@ extension RoomRouting {
     var explanation: String {
         let rule =
             switch self {
-            case .everyone: String(localized: "Every Bot answers a message that doesn't @mention anyone.")
+            case .everyone: String(localized: "Every Bot answers, unless you @mention one.")
             case .lead:
                 String(
                     localized:
-                        "The lead reads a message that doesn't @mention anyone and picks who answers it, itself included."
+                        "The lead picks who answers, itself included."
                 )
             case .auto:
                 String(
                     localized:
-                        "Hermes picks who answers a message that doesn't @mention anyone, with one short model call on the gateway. If it can't pick, everyone answers."
+                        "Hermes picks who answers. If it can't, everyone does."
                 )
             }
         guard self != .everyone else { return rule }
-        return rule + " " + String(localized: "An @mention still goes straight to that Bot.")
+        return rule + " " + String(localized: "An @mention goes straight to that Bot.")
     }
 }
 
@@ -71,7 +71,7 @@ struct WhoAnswersSection: View {
             .clickable()
             if routing == .lead {
                 if members.isEmpty {
-                    Text("Pick the Bots first, then the one that leads.")
+                    Text("Pick the Bots, then the lead.")
                         .foregroundStyle(Theme.secondaryInk)
                 } else {
                     Picker(
@@ -155,7 +155,7 @@ struct RoomSettingsSheet: View {
                         Text("Notes")
                     } footer: {
                         Text(
-                            "Facts every Bot should keep in mind. Each Bot gets the purpose and the notes with every message, starting with the next one."
+                            "Facts every Bot should keep in mind, from the next message on."
                         )
                     }
                 }

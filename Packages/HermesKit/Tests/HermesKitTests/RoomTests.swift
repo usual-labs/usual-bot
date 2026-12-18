@@ -123,7 +123,7 @@ struct RoomStateTests {
         #expect(
             room.items.map(\.content) == [
                 .user("yoo everyone"), .notice("Writer\u{2019}s turn was put off: busy elsewhere"),
-                .notice("The discussion reached its round limit"),
+                .notice("The Bots paused at their round limit"),
             ])
     }
 

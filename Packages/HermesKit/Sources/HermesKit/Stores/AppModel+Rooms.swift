@@ -145,7 +145,7 @@ extension AppModel {
                 room.addNotice(
                     String(
                         localized:
-                            "The room was made, but everyone answers in it for now: who answers wasn't saved. \(Self.describe(error))"
+                            "The room was made, but who answers wasn't saved, so everyone does. \(Self.describe(error))"
                     ))
             }
         }
@@ -175,7 +175,7 @@ extension AppModel {
         case .online: return nil
         case .connecting: return String(localized: "Connecting to the gateway. Try again in a moment.")
         case .offline:
-            return String(localized: "You're offline. Rooms can be changed once the gateway is back.")
+            return String(localized: "Offline. Change rooms when the gateway is back.")
         }
     }
 

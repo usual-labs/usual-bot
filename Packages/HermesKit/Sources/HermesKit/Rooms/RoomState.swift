@@ -189,9 +189,9 @@ public struct RoomState: Equatable, Sendable {
                 default: nil
                 }
             switch limit {
-            case .rounds: append(.notice(String(localized: "The discussion reached its round limit")))
-            case .messages: append(.notice(String(localized: "The discussion reached its message limit")))
-            case nil: append(.notice(String(localized: "The room reached its work limit")))
+            case .rounds: append(.notice(String(localized: "The Bots paused at their round limit")))
+            case .messages: append(.notice(String(localized: "The Bots paused at their reply limit")))
+            case nil: append(.notice(String(localized: "The Bots paused at the room's work limit")))
             }
             if let discussion, let limit, isNewest, !stopped {
                 pause = PausedDiscussion(discussionID: discussion, grant: grants + 1, limit: limit)
@@ -201,7 +201,7 @@ public struct RoomState: Equatable, Sendable {
                 grants += 1
                 pause = nil
             }
-            append(.notice(String(localized: "The discussion carried on")))
+            append(.notice(String(localized: "The Bots carried on")))
         case "room.context_set":
             let changed = RoomSettings(payload)
             if let notice = notice(for: changed) { append(.notice(notice)) }
@@ -222,7 +222,7 @@ public struct RoomState: Equatable, Sendable {
         case "room.routed":
             let chosen = memberIDs(payload["member_ids"]).filter { member($0) != nil }
             if payload["fallback"]?.boolValue == true {
-                append(.notice(String(localized: "The room couldn't pick who answers, so everyone will")))
+                append(.notice(String(localized: "The room couldn't pick, so everyone answers")))
             } else if payload["everyone"]?.boolValue == true {
                 append(.notice(String(localized: "The room picked everyone to answer")))
             } else if !chosen.isEmpty {
@@ -289,11 +289,11 @@ public struct RoomState: Equatable, Sendable {
     private func notice(for changed: RoomSettings) -> String? {
         if changed.routing != settings.routing || changed.leadID != settings.leadID {
             switch changed.routing {
-            case .everyone: return String(localized: "Everyone now answers a message without an @mention")
-            case .auto: return String(localized: "The room now picks who answers a message without an @mention")
+            case .everyone: return String(localized: "Everyone answers now")
+            case .auto: return String(localized: "The room picks who answers now")
             case .lead:
                 let lead = changed.leadID.map(name) ?? String(localized: "A Bot")
-                return String(localized: "\(lead) now leads, and picks who answers a message without an @mention")
+                return String(localized: "\(lead) leads now, and picks who answers")
             }
         }
         if changed.purpose != settings.purpose {

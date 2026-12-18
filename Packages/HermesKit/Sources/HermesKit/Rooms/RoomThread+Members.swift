@@ -17,13 +17,13 @@ extension RoomThread {
     /// takes the change only while the room has nothing running or waiting.
     public var membersLocked: String? {
         if !approvals.isEmpty {
-            return String(localized: "Answer what the room is waiting on first, then change its members.")
+            return String(localized: "Answer what the room is waiting on first.")
         }
         if !retries.isEmpty {
-            return String(localized: "Try again or dismiss the reply that stopped partway first.")
+            return String(localized: "Try again or dismiss the stopped reply first.")
         }
         if isBusy || !pending.isEmpty {
-            return String(localized: "Members can be changed once the Bots finish. Wait, or stop them.")
+            return String(localized: "Wait for the Bots to finish, or stop them.")
         }
         return nil
     }

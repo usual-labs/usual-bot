@@ -59,7 +59,7 @@ struct NewRoomSheet: View {
                         Text(note).foregroundStyle(Theme.ink)
                     }
                     // With a choice of who answers, its own section says this.
-                    if modes.isEmpty { Text("A message without an @mention goes to all of them.") }
+                    if modes.isEmpty { Text("Every Bot answers, unless you @mention one.") }
                 }
             }
             if !modes.isEmpty {
@@ -110,12 +110,12 @@ struct NewRoomSheet: View {
     /// Why Create is off while too few agents are picked.
     static func seatsNote(picked: Int, available: Int) -> String? {
         if available == 0 {
-            return String(localized: "A room needs two Bots or more. There are none yet.")
+            return String(localized: "A room needs two or more Bots. There are none yet.")
         }
         if available < seats.lowerBound {
             return String(
                 localized:
-                    "A room needs two Bots or more. Make another with New Bot first.")
+                    "A room needs two or more Bots. Make one with New Bot.")
         }
         switch picked {
         case 0: return String(localized: "Pick two to six Bots.")
