@@ -183,29 +183,20 @@ struct RetryCard: View {
 
     private var detail: String {
         guard canRetry else {
-            return agentName.map {
-                String(
-                    localized:
-                        "Hermes can't tell whether \($0) finished, so it can't try again. Dismiss it to carry on.")
-            }
-                ?? String(
-                    localized:
-                        "Hermes can't tell whether the Bot finished, so it can't try again. Dismiss it to carry on.")
+            return String(localized: "This may not have finished, and can't be tried again. Dismiss it to carry on.")
         }
-        let work =
-            agentName.map {
-                String(localized: "\($0) may have done part of the work, so trying again can repeat it.")
-            } ?? String(localized: "The Bot may have done part of the work, so trying again can repeat it.")
+        // A warning: the Bot may already have run commands or changed files.
+        let work = String(localized: "Trying again may repeat work already done.")
         var lines = [work]
         if let reason {
             // "It couldn't answer: its provider is out of credit or quota."
             lines.insert(String(localized: "It couldn't answer: \(reason.text)"), at: 0)
             if !reason.helps {
-                lines[1] = String(localized: "Trying again won't help until that's fixed in Hermes on your gateway.")
+                lines[1] = String(localized: "Trying again won't help until that's fixed.")
             }
         }
         if othersBusy {
-            lines.append(String(localized: "Dismiss also stops the replies still running or waiting in this room."))
+            lines.append(String(localized: "Dismiss also stops the room's other replies."))
         }
         return lines.joined(separator: " ")
     }
@@ -249,7 +240,7 @@ struct PauseCard: View {
                 Button("Continue", action: carryOn)
                     .cardButton(prominent: true)
                     .disabled(!canContinue || unavailable != nil)
-                    .accessibilityHint(Text("Lets the Bots keep discussing your last message"))
+                    .accessibilityHint(Text("Lets them keep discussing"))
                 Button("Leave It", action: leave)
                     .cardButton()
                     .accessibilityHint(Text("Hides this. The Bots stay stopped."))
@@ -264,18 +255,18 @@ struct PauseCard: View {
             case .rounds:
                 String(
                     localized:
-                        "Hermes stops a discussion after a few rounds of Bots replying to each other, so they don't go round in circles."
+                        "They stop after a few rounds, so they don't go in circles."
                 )
             case .messages:
                 String(
                     localized:
-                        "Hermes stops a discussion after a number of replies to one message, so the Bots don't go round in circles."
+                        "They stop after a set number of replies, so they don't go in circles."
                 )
             }
         let more =
             left == 1
-            ? String(localized: "Continue gives them as many again, for the last time.")
-            : String(localized: "Continue gives them as many again.")
+            ? String(localized: "Continue lets them go on, one last time.")
+            : String(localized: "Continue lets them go on.")
         return why + " " + more
     }
 }

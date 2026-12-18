@@ -15,9 +15,9 @@ struct RewindRequestTests {
             kind: .edit(item, text: "Plan my month"), cost: cost(messages: 6, fromHermes: 1, reachesBack: true))
         #expect(request.title == "Replace this message and remove the 6 after it?")
         let message = request.message(agentName: "Scout")
-        #expect(message.contains("can't be brought back"))
-        #expect(message.contains("One of them came from Hermes itself"))
-        #expect(message.contains("Anything Scout already did stays done"))
+        #expect(message.contains("can't be undone"))
+        #expect(message.contains("One of them is from Hermes"))
+        #expect(message.contains("what Scout already did stays done"))
         #expect(request.confirmLabel == "Replace and Remove")
         #expect(RewindRequest.editingLabel(for: request.cost) == "Editing a message. The 6 after it go too.")
     }

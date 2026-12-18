@@ -110,7 +110,7 @@ struct ConnectionRequestTests {
         let request = try #require(ConnectionRequest(frame, sessionID: "s"))
         #expect(
             request.endNotices == [
-                "You connected Gmail", "You chose Not now for Slack", "Nobody finished connecting Notion in time.",
+                "You connected Gmail", "You chose Not Now for Slack", "Nobody finished connecting Notion in time.",
             ])
     }
 }
@@ -177,7 +177,7 @@ struct ConnectionChatTests {
         try await waitUntilOnMain { thread.connection == nil }
         #expect(
             thread.state.items.suffix(2).map(\.content) == [
-                .notice("You connected Gmail"), .notice("You chose Not now for Slack and Notion"),
+                .notice("You connected Gmail"), .notice("You chose Not Now for Slack and Notion"),
             ])
     }
 
@@ -250,7 +250,7 @@ struct ConnectionChatTests {
         #expect(thread.connection == nil)
         #expect(
             thread.state.items.last?.content
-                == .notice("The request to connect Gmail ended while this device was away."))
+                == .notice("The request to connect Gmail ended while you were away."))
     }
 
     @Test func aReattachKeepsWhatThisDeviceOpened() async throws {

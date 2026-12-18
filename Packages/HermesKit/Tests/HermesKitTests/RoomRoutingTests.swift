@@ -349,7 +349,7 @@ struct RoomSettingsTests {
         room.carryOn(try #require(room.pause))
         _ = try await gateway.answer(2, method: "groups.continue", error: (4128, "This discussion is not paused."))
         try await waitUntilOnMain { room.pause != nil }
-        #expect(notices(room.state).last == "The discussion didn't carry on: This discussion is not paused.")
+        #expect(notices(room.state).last == "Couldn't continue: This discussion is not paused.")
     }
 
     @Test func aGatewayThatCantCarryOnOffersNothing() async throws {

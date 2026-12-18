@@ -81,6 +81,7 @@ git config core.hooksPath .githooks
   sentences. Keep files focused; split one that grows past about 500 lines.
 - **Write UI text plainly.** Say what happened and what to do next, in short sentences, without
   jargon. "Can't reach the gateway. Check that Tailscale is on." beats "Connection error (-1004)".
+  [Writing text in Usual Bot](docs/guides/writing.md) has the rules and examples.
 - **Mind accessibility.** Icon buttons need accessibility labels, and colours come from `Theme` so
   dark mode and contrast stay right.
 

@@ -208,7 +208,7 @@ extension ChatThread {
             } catch {
                 gatewayHoldsQueue = true
                 state.addNotice(
-                    String(localized: "Couldn't send the held messages: \(AppModel.describe(error))"))
+                    String(localized: "Couldn't send the queued messages: \(AppModel.describe(error))"))
             }
         }
     }
@@ -261,7 +261,7 @@ extension ChatThread {
             queue[index].isHeld = true
             queue[index].admissionID = nil
             state.addNotice(
-                String(localized: "Couldn't queue your message, so it's held here: \(AppModel.describe(error))"))
+                String(localized: "Couldn't queue it on the gateway, so it waits here: \(AppModel.describe(error))"))
             return error
         }
     }

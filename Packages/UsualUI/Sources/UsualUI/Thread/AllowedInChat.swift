@@ -15,13 +15,9 @@ struct AllowedInChat: View {
             if let open {
                 Button(action: open) { line }
                     .buttonStyle(.clickable)
-                    .tip(
-                        "Shows what you've allowed. Hermes keeps this until the chat is compressed or the gateway restarts."
-                    )
+                    .tip("Lasts until the gateway restarts or the chat is summarised.")
             } else {
-                line.tip(
-                    "Hermes keeps this until the chat is compressed or the gateway restarts. It can't be turned off sooner."
-                )
+                line.tip("Lasts until the gateway restarts or the chat is summarised.")
             }
             Spacer(minLength: 0)
             Button(action: hide) {
@@ -34,7 +30,7 @@ struct AllowedInChat: View {
             .buttonStyle(.clickable(.borderless))
             .foregroundStyle(.secondary)
             .accessibilityLabel(Text("Hide"))
-            .accessibilityHint(Text("Hides this line. What you allowed stays allowed, and listed."))
+            .accessibilityHint(Text("What you allowed stays allowed."))
         }
         .padding(.leading, 14)
         .padding(.trailing, 8)

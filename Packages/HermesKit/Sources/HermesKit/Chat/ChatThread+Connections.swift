@@ -38,7 +38,7 @@ extension ChatThread {
         connection = nil
         let names = card.request.open.map(\.title).formatted(.list(type: .and))
         if !names.isEmpty {
-            state.addNotice(String(localized: "The request to connect \(names) ended while this device was away."))
+            state.addNotice(String(localized: "The request to connect \(names) ended while you were away."))
         }
     }
 

@@ -54,7 +54,7 @@ extension ChatThread {
     /// Why the failure's button can't run right now, in words; `nil` when it can.
     public var failureActionUnavailable: String? {
         guard let failure = state.failure else { return nil }
-        let noMessage = String(localized: "There's no message of yours to send again. Write to the Bot instead.")
+        let noMessage = String(localized: "There's no message to send again. Write a new one.")
         switch failure.action() {
         case .signInAgain, .updateKey, .setUpModel:
             // Off the Webapp the card offers Try Again instead, where it can't open the Model page.
@@ -181,7 +181,7 @@ extension ChatThread {
         } catch {
             discarding.remove(turn.id)
             if !lostTurns.contains(where: { $0.id == turn.id }) { lostTurns.insert(turn, at: 0) }
-            state.addNotice(String(localized: "The lost turn wasn't let go: \(AppModel.describe(error))"))
+            state.addNotice(String(localized: "Couldn't discard the lost reply: \(AppModel.describe(error))"))
         }
     }
 }

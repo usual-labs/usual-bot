@@ -120,14 +120,14 @@ struct TurnFailureCard: View {
                     action == .signInAgain ? Text("Sign In Again") : Text("Update Key")
                 }
                 .cardButton(prominent: true)
-                .accessibilityHint(Text("Opens Hermes's settings on your gateway in the browser"))
+                .accessibilityHint(Text("Opens Hermes's settings in the browser"))
             } else {
                 tryAgainButton
             }
         case .openBilling(let url):
             Button("Add Credit") { openURL(url) }
                 .cardButton(prominent: true)
-                .accessibilityHint(Text("Opens the provider's billing page in the browser"))
+                .accessibilityHint(Text("Opens the provider's billing page"))
         case .switchModel:
             Button("Switch Model") { picksModel = true }
                 .cardButton(prominent: true)
@@ -170,7 +170,7 @@ struct TurnFailureCard: View {
     private var carryOnButton: some View {
         Button("Carry On") { thread.carryOn() }
             .disabled(!thread.canSend || thread.state.isRunning)
-            .accessibilityHint(Text("Asks \(agentName) to go on from where the reply stopped"))
+            .accessibilityHint(Text("\(agentName) picks up where it stopped"))
     }
 
     private var hermesPage: URL? { thread.hermesPage(for: failure) }
@@ -220,7 +220,7 @@ struct LostTurnCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label {
-                Text("Turn lost during restart")
+                Text("Lost in a gateway restart")
                     .scaledFont(size: 13.5, weight: .semibold)
                     .foregroundStyle(Theme.ink)
             } icon: {
@@ -235,7 +235,7 @@ struct LostTurnCard: View {
                     .lineLimit(3)
             }
             Text(
-                "The gateway restarted while the Bot was on this, so Hermes can't tell whether it finished, and won't run it again. Messages waiting behind it go once you discard it."
+                "The gateway restarted mid-reply, so this may not have finished. Discard it to send what's waiting."
             )
             .scaledFont(size: 13)
             .foregroundStyle(Theme.secondaryInk)

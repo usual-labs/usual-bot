@@ -239,7 +239,7 @@ public struct ConnectionRequest: Identifiable, Equatable, Sendable {
         let connected = names([.connected])
         if !connected.isEmpty { lines.append(String(localized: "You connected \(connected)")) }
         let skipped = names([.skipped])
-        if !skipped.isEmpty { lines.append(String(localized: "You chose Not now for \(skipped)")) }
+        if !skipped.isEmpty { lines.append(String(localized: "You chose Not Now for \(skipped)")) }
         let left = names([.notConnected, .pending, .initiated, .failed, .expired])
         if !left.isEmpty {
             switch ending {

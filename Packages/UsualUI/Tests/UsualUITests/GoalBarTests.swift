@@ -22,7 +22,7 @@ struct GoalBarTests {
     @Test func theDetailsSayHowItStandsAndWhy() {
         #expect(
             GoalWording.details(goal, .working, agent: "Scout", offline: false) == [
-                "Scout keeps working on this by itself. After each reply, the gateway checks whether it's done.",
+                "Scout keeps working on this until it's done.",
                 "3 of 20 turns used", "Last check: Two sections left.", "Also has to hold: Cite sources",
             ])
         var stopped = goal
@@ -31,13 +31,13 @@ struct GoalBarTests {
         #expect(GoalWording.details(stopped, .stopped, agent: "Scout", offline: true).first == "Stopped by you.")
         #expect(
             GoalWording.details(stopped, .stopped, agent: "Scout", offline: true).last
-                == "You're offline, so this is how it stood when last seen.")
+                == "Offline, so this may be out of date.")
         var done = goal
         done.status = .done
         done.lastCheck = "The report has every section."
         #expect(
             GoalWording.details(done, .done, agent: "Scout", offline: false) == [
-                "The gateway's check found it done: The report has every section.", "Also has to hold: Cite sources",
+                "Done: The report has every section.", "Also has to hold: Cite sources",
             ])
     }
 

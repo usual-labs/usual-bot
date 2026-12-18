@@ -136,7 +136,7 @@ struct ApprovalCard: View {
         }
         let scopes = order.reversed().compactMap(scope)
         if !scopes.isEmpty {
-            // What each wider allow covers, on both platforms: on the Mac it was only a tooltip.
+            // What each wider allow covers, on both platforms, in place of a tooltip: iPhone has none.
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(scopes, id: \.self) { line in
                     Text(verbatim: line)
@@ -157,11 +157,17 @@ struct ApprovalCard: View {
             } label: {
                 label(choice).frame(maxWidth: fill ? .infinity : nil)
             }
-            if choice == .once {
-                button.defaultAnswerButton(fill: fill).tip(explanation(choice))
-            } else {
-                button.cardButton(fill: fill).tip(explanation(choice))
+            // A choice with a line under the buttons says it there, not in a tooltip too.
+            let tip = scope(choice) == nil ? explanation(choice) : ""
+            Group {
+                if choice == .once {
+                    button.defaultAnswerButton(fill: fill)
+                } else {
+                    button.cardButton(fill: fill)
+                }
             }
+            .tip(tip, hint: false)
+            .accessibilityHint(Text(verbatim: explanation(choice)))
         }
     }
 
@@ -213,10 +219,10 @@ struct ApprovalCard: View {
 
     private func title(_ choice: ApprovalPrompt.Choice) -> LocalizedStringKey {
         switch choice {
-        case .once: return "Allow once"
-        case .session: return "Allow in this chat"
-        case .always: return "Always allow"
-        case .deny: return "Don't allow"
+        case .once: return "Allow Once"
+        case .session: return "Allow in This Chat"
+        case .always: return "Always Allow"
+        case .deny: return "Don't Allow"
         }
     }
 
@@ -225,14 +231,14 @@ struct ApprovalCard: View {
     /// allows it until the sandbox is switched off and `always` saves the rule.
     private func explanation(_ choice: ApprovalPrompt.Choice) -> String {
         switch (choice, approval.kind) {
-        case (.once, .command): String(localized: "Runs this command this time only.")
-        case (.once, _): String(localized: "Allows it until the sandbox is switched off.")
-        case (.session, .command): String(localized: "Allows commands like this one for the rest of this chat.")
-        case (.session, _): String(localized: "Allows it for the rest of this chat.")
+        case (.once, .command): String(localized: "This time only.")
+        case (.once, _): String(localized: "Until the sandbox is switched off.")
+        case (.session, .command): String(localized: "Commands like this one, in this chat.")
+        case (.session, _): String(localized: "For this chat.")
         case (.always, .command):
-            String(localized: "Allows commands like this one in every chat with \(agentName), from now on.")
-        case (.always, _): String(localized: "Saves it as a rule for \(agentName), from now on.")
-        case (.deny, _): String(localized: "Doesn't run it. \(agentName) is told and carries on.")
+            String(localized: "Every chat with \(agentName), from now on.")
+        case (.always, _): String(localized: "Saved as a rule for \(agentName).")
+        case (.deny, _): String(localized: "Skips it. \(agentName) is told and carries on.")
         }
     }
 
@@ -240,13 +246,12 @@ struct ApprovalCard: View {
     private func scope(_ choice: ApprovalPrompt.Choice) -> String? {
         switch (choice, approval.kind) {
         case (.session, .command):
-            String(localized: "“Allow in this chat” covers commands like this one until the chat ends.")
-        case (.session, _): String(localized: "“Allow in this chat” covers it until the chat ends.")
+            String(localized: "Allow in This Chat: commands like this one.")
         case (.always, .command):
-            String(localized: "“Always allow” covers commands like this one in every chat with \(agentName).")
-        case (.always, _): String(localized: "“Always allow” saves it as a rule for \(agentName).")
+            String(localized: "Always Allow: every chat with \(agentName), from now on.")
+        case (.always, _): String(localized: "Always Allow: saved as a rule for \(agentName).")
         case (.once, .folder), (.once, .site):
-            String(localized: "“Allow once” lasts until the sandbox is switched off.")
+            String(localized: "Allow Once: until the sandbox is switched off.")
         default: nil
         }
     }

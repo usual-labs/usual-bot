@@ -41,7 +41,7 @@ struct ProcessesBar: View {
                 .scaledFont(size: 12, weight: .semibold)
                 .fixedSize()
                 .disabled(!thread.isAttached)
-                .help(Text("Stops what's running in the background. The Bot is told it was stopped."))
+                .help(Text("Stops it, and tells the Bot."))
                 .accessibilityLabel(Text("Stop what's running in the background"))
             }
         }
@@ -62,7 +62,7 @@ struct ProcessesBar: View {
                 .accessibilityAction(.default, toggle)
                 .accessibilityLabel(Text(BackgroundProcess.summary(processes) ?? ""))
                 .accessibilityValue(Text(isOpen ? "Details shown" : "Details hidden"))
-                .accessibilityHint(Text("Shows or hides each command and what it printed last"))
+                .accessibilityHint(Text("Shows or hides each command's output"))
                 .zoomedFrame(minHeight: 34)
             if isOpen {
                 VStack(alignment: .leading, spacing: 0) {
@@ -161,8 +161,8 @@ private struct ProcessRow: View {
                         .help(
                             Text(
                                 thread.isAttached
-                                    ? String(localized: "Stops this command. The Bot is told it was stopped.")
-                                    : String(localized: "Reconnect to your gateway to stop it"))
+                                    ? String(localized: "Stops it, and tells the Bot.")
+                                    : String(localized: "Reconnect to stop it"))
                         )
                         .accessibilityLabel(Text("Stop \(process.title)"))
                 }

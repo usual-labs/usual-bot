@@ -54,7 +54,7 @@ struct ConnectCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !canAnswer {
-                Text("Reconnecting to the gateway. You can answer once it's back.")
+                Text("Reconnecting. Answer once it's back.")
                     .scaledFont(size: 12.5)
                     .foregroundStyle(Theme.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
@@ -71,7 +71,7 @@ struct ConnectCard: View {
                     Button("Done", action: thread.finishConnecting)
                         .cardButton(prominent: true)
                 } else {
-                    Button("Not now", action: thread.skipConnection)
+                    Button("Not Now", action: thread.skipConnection)
                         .cardButton()
                         .accessibilityHint(Text("\(agentName) goes on without these apps"))
                 }
@@ -98,9 +98,9 @@ struct ConnectCard: View {
         let notes = request.targets.compactMap(\.instructions)
         if let first = notes.first { return "\(first)" }
         if request.targets.allSatisfy({ $0.kind == .mcp }) {
-            return "You sign in on the app's own page. Hermes keeps the sign-in on your gateway for \(agentName)."
+            return "You sign in on the app's page. The sign-in stays on your gateway."
         }
-        return "You sign in on the app's own page. Hermes keeps the account in your Nous Portal for \(agentName)."
+        return "You sign in on the app's page. The account stays in your Nous Portal."
     }
 
     @ViewBuilder private var listBody: some View {
@@ -209,7 +209,7 @@ private struct ConnectRow: View {
                 // An MCP install or switch-on works on the gateway; a sign-in waits for its page.
                 return target.kind == .mcp && target.action != "authorize"
                     ? String(localized: "Connecting…") : String(localized: "Getting the sign-in page…")
-            case .signIn where isOpened: return String(localized: "Waiting for you to finish signing in…")
+            case .signIn where isOpened: return String(localized: "Waiting for you to sign in…")
             default: return target.detail
             }
         }

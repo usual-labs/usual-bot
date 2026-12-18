@@ -51,7 +51,7 @@ extension ChatThread {
         if let reason = rewindUnavailable { return reason }
         guard let last = lastSent, case .user(let text) = last.content else { return nil }
         if AttachmentRef.split(text).attachments.contains(where: { $0.kind == .image }) {
-            return String(localized: "Your message had a picture, which can't be sent again. Send it as a new message.")
+            return String(localized: "A picture can't be sent again. Send it as a new message.")
         }
         return nil
     }
@@ -177,7 +177,7 @@ extension ChatThread {
         defer { isRewinding = false }
         guard let row = await row(of: item, sessionID: sessionID, channel: channel) else {
             state.addNotice(
-                String(localized: "Couldn't find that message on the gateway, so nothing was removed. Try again."))
+                String(localized: "Couldn't find that message on the gateway. Nothing was removed."))
             prefill = text
             return
         }
@@ -244,7 +244,7 @@ extension ChatThread {
         let reason = AppModel.describe(error)
         if reason.contains("compacted:") {
             return String(
-                localized: "it was summarised when the chat was compressed, so the chat can't go back to it.")
+                localized: "it was summarised, so the chat can't go back to it.")
         }
         if reason.contains("no longer in session history") {
             return String(localized: "it's no longer in the chat on the gateway.")

@@ -22,7 +22,7 @@ struct QueuedMessages: View {
         VStack(alignment: .leading, spacing: 6) {
             if !heldByStop.isEmpty {
                 HStack(spacing: 8) {
-                    heading("Held after Stop. Your next message sends these first.")
+                    heading("Queued. These go with your next message.")
                     Spacer(minLength: 0)
                     resume
                 }
@@ -30,7 +30,7 @@ struct QueuedMessages: View {
             }
             if !held.isEmpty {
                 HStack(spacing: 8) {
-                    heading("Held. These aren't sent until you resume.")
+                    heading("Queued until you resume.")
                     Spacer(minLength: 0)
                     // One Resume sends both lists.
                     if heldByStop.isEmpty { resume }
@@ -38,10 +38,7 @@ struct QueuedMessages: View {
                 rows(held)
             }
             if !waiting.isEmpty {
-                heading(
-                    thread.isAttached
-                        ? "Queued. Each is sent when the reply before it ends."
-                        : "Queued on your gateway, which sends each when the reply before it ends.")
+                heading("Queued. Each sends when the reply before it ends.")
                 rows(waiting)
             }
         }
@@ -59,8 +56,8 @@ struct QueuedMessages: View {
             .buttonStyle(.clickable(.borderless))
             .scaledFont(size: 12, weight: .semibold)
             .disabled(!thread.canSend)
-            .accessibilityLabel(Text("Resume the held messages"))
-            .accessibilityHint(Text("Sends them one after another, in this order"))
+            .accessibilityLabel(Text("Resume the queued messages"))
+            .accessibilityHint(Text("Sends them in this order"))
             .padding(.trailing, 8)
     }
 
@@ -129,18 +126,18 @@ private struct QueuedMessageRow: View {
                 button(
                     "pencil", "Edit",
                     hint: message.canEdit
-                        ? "Takes it out of the queue and puts it in the message box"
-                        : "Unavailable: its files were picked before the app last opened"
+                        ? "Moves it to the message box"
+                        : "Can't edit: its files are from before Usual Bot last opened"
                 ) { thread.edit(message) }
                 .disabled(!ready || !message.canEdit)
                 button(
                     "arrow.up", "Send Now",
                     hint: thread.isHeldByStop(message)
-                        ? "Unavailable while held: Resume sends them in order"
+                        ? "Resume sends them in order"
                         : !thread.state.isRunning
                             ? "Sends it as your next message"
                             : message.files.isEmpty
-                                ? "Steers the reply that's running" : "Unavailable: a running reply can't take files"
+                                ? "Steers the reply that's running" : "A running reply can't take files"
                 ) { thread.sendNow(message) }
                 .disabled(!ready || !thread.canSendNow(message))
             }
@@ -154,8 +151,7 @@ private struct QueuedMessageRow: View {
     private var accessibilityLabel: Text {
         let text =
             message.text.isEmpty ? files : message.files.isEmpty ? message.text : "\(message.text), with \(files)"
-        return message.isHeld || thread.isHeldByStop(message)
-            ? Text("Held message: \(text)") : Text("Queued message: \(text)")
+        return Text("Queued message: \(text)")
     }
 
     private func button(

@@ -27,7 +27,7 @@ struct GoalBar: View {
                     .accessibilityAction(.default, toggle)
                     .accessibilityLabel(Text(GoalWording.spoken(goal, phase, offline: !thread.isAttached)))
                     .accessibilityValue(Text(isOpen ? "Details shown" : "Details hidden"))
-                    .accessibilityHint(Text("Shows or hides the whole goal and how it's going"))
+                    .accessibilityHint(Text("Shows or hides the details"))
                 if !isOpen { action(GoalWording.mainAction(for: phase)) }
             }
             .zoomedFrame(minHeight: 34)
@@ -128,7 +128,7 @@ struct GoalBar: View {
         .scaledFont(size: 12, weight: .semibold)
         .fixedSize()
         .disabled(!isReady(action))
-        .help(Text(thread.isAttached ? action.hint : String(localized: "Reconnect to your gateway to change the goal")))
+        .help(Text(thread.isAttached ? action.hint : String(localized: "Reconnect to change the goal")))
         .accessibilityLabel(Text(action.spokenLabel))
         .accessibilityHint(Text(thread.isAttached ? action.hint : String(localized: "Not while offline")))
     }
@@ -162,9 +162,9 @@ enum GoalWording {
 
         var hint: String {
             switch self {
-            case .stop: String(localized: "Stops the goal and the reply that's running. You can continue it later.")
-            case .carryOn: String(localized: "Carries on with the goal, with a full set of turns")
-            case .clear: String(localized: "Removes the goal. The conversation stays.")
+            case .stop: String(localized: "Stops the goal and its reply. You can continue later.")
+            case .carryOn: String(localized: "Continues with a full set of turns")
+            case .clear: String(localized: "Removes the goal. The chat stays.")
             }
         }
     }
@@ -200,7 +200,7 @@ enum GoalWording {
     static func spoken(_ goal: Goal, _ phase: GoalPhase, offline: Bool) -> String {
         var parts = ["\(title(for: phase)): \(goal.text)"]
         if phase == .working || phase == .waiting, goal.turnsAllowed > 0 { parts.append(turns(goal)) }
-        if offline { parts.append(String(localized: "Offline, so this is how it stood when last seen.")) }
+        if offline { parts.append(String(localized: "Offline, so this may be out of date.")) }
         return parts.joined(separator: ". ")
     }
 
@@ -213,24 +213,22 @@ enum GoalWording {
             lines.append(
                 String(
                     localized:
-                        "\(agent) keeps working on this by itself. After each reply, the gateway checks whether it's done."
+                        "\(agent) keeps working on this until it's done."
                 ))
         case .waiting:
             lines.append(
-                goal.waitingOn.map { String(localized: "Waiting for \($0). It goes on by itself after that.") }
-                    ?? String(localized: "Waiting for something that's still running. It goes on by itself after that.")
+                goal.waitingOn.map { String(localized: "Waiting for \($0), then it carries on.") }
+                    ?? String(localized: "Waiting for something still running, then it carries on.")
             )
         case .notRunning:
             lines.append(
-                String(localized: "Nothing is running for this goal. Continue picks it up, and so does a message.")
+                String(localized: "Not running. Continue, or send a message, to pick it up.")
             )
         case .stopped:
             lines.append(goal.stopSentence)
         case .done:
-            lines.append(
-                // "The gateway", not "Hermes": that's also the name of a Bot, maybe not this one.
-                goal.lastCheck.map { String(localized: "The gateway's check found it done: \($0)") }
-                    ?? String(localized: "The gateway's check found it done."))
+            // Without the check's words, the title already says it's done.
+            if let check = goal.lastCheck { lines.append(String(localized: "Done: \(check)")) }
         }
         if goal.turnsAllowed > 0, phase != .done { lines.append(turns(goal)) }
         if phase == .working || phase == .waiting || phase == .notRunning, let check = goal.lastCheck {
@@ -239,7 +237,7 @@ enum GoalWording {
         if !goal.criteria.isEmpty {
             lines.append(String(localized: "Also has to hold: \(goal.criteria.joined(separator: " · "))"))
         }
-        if offline { lines.append(String(localized: "You're offline, so this is how it stood when last seen.")) }
+        if offline { lines.append(String(localized: "Offline, so this may be out of date.")) }
         return lines
     }
 
