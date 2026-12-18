@@ -96,7 +96,7 @@ devDependencies:
     version: 31.0.1
   katex:
     specifier: 0.19.0
-    version: 0.19.0
+    version: 0.19.1
   lucide-react:
     specifier: 0.577.0
     version: 0.577.0(react@19.3.0)
@@ -4161,8 +4161,8 @@ packages:
       commander: 8.3.0
     dev: true
 
-  /katex@0.19.0:
-    resolution: {integrity: sha512-v6Tznz3zJ7u3niRCoDTsumM2+HA2XXcCu+WAacCeHD2z3p9A9Ks987o5FzfTGBN0e8A0vjEgIDvLbICrXpdw/Q==}
+  /katex@0.19.1:
+    resolution: {integrity: sha512-jG8uKntjSEcm2EpQOh0XturpPuuC9r3Sq5HLHdsFdWZT27E672SF19QEi+of0/YeOy15lDgRhKvr5614uRrEfA==}
     hasBin: true
     dependencies:
       commander: 15.1.0
