@@ -1121,24 +1121,32 @@ read at Hermes `2bd378ed1b`.
   on a chat doesn't mark replies read.
 - A gateway answering 400, 404, 405 or 422, or a record without `last_read_at`, turns sharing off
   until the next connection. Marks then stay on this device.
-- **On the Mac, a chat or room with new messages opens at the first one**, with the NEW line near
-  the top: a Bot's reply is often taller than the screen and reads from its start. When all that's
-  new fits with the end, it opens at the end, as before. iPhone opens at the end, as before.
+- **A chat or room with new messages opens at the first one**, with the NEW line near the top: a
+  Bot's reply is often taller than the screen and reads from its start. When all that's new fits
+  with the end, it opens at the end, as before.
   - The rule: after each moment the chat rests at the NEW line or at the end, never in between and
     never one then the other. The moments: the first layout; the first layout of the load the chat
     was loading as it opened (its saved copy, then the gateway's); a kept chat shown again after
     replies came. Anything you do before that load (a scroll by any means, a send, even one kept
     for later, Jump to latest, an edit of the draft) sends it to the end, as any load.
-  - Decide in the layout that places the rows. Reports bring the size and the top separately:
+  - Mac: decide in the layout that places the rows. Reports bring the size and the top separately:
     openings taken from them missed, came late, or said "held" with the line off screen.
-  - The row stays pinned until you move the chat, the keys and VoiceOver included, so a message
+  - Mac: the row stays pinned until you move the chat, the keys and VoiceOver included, so a message
     above it growing can't push the line down. When the content, with the space kept under it,
     ends too soon below the row, the chat goes to the end.
-  - The label sits about 12 pt under what covers the top, the header's fade or a bar pinned under
+  - Mac: the label sits about 12 pt under what covers the top, the header's fade or a bar pinned under
     it, worked out each time the row is placed, so a bar that comes or goes keeps the rule.
-  - Traps for iPhone: a first position by ID left the chat at the top of its page, and a move by
-    ID asked for inside the scroll state's change crashed (overlapping access).
-  - Not covered: a chat that catches up instead of loading in full ends at the end, as before.
+- **iPhone: where the line goes comes from the read time, as in Telegram and Matrix.** The read
+  time a chat had as it came on screen unattached (`readBeforeLoad`) is kept for its first load,
+  an attach or a catch-up: replies newer than it get the line, so a notification tapped before
+  the app woke, a cold launch or a stale copy still open at the reply. Off on the Mac, which draws
+  as before (`placesLineAfterLoad`).
+- **iPhone moves by offset to where the NEW line says it's laid out** (`phoneOpening`), 4 pt under
+  the bar, and holds it there until anything else moves the chat: a touch, a send, Jump to Latest,
+  VoiceOver, the keys, the keyboard. Earlier messages wait meanwhile: loading them above moved the
+  line 3,000 pt. A move not seen to land after 10 tries goes to the end.
+  - Traps: a move asked for in the first layout is dropped; a move by ID put the line 11–12 pt
+    under the bar; reading the scroll state inside its own change crashed (overlapping access).
 
 ## Bot pictures
 

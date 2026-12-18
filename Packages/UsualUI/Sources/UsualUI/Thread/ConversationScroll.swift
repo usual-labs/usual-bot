@@ -16,7 +16,7 @@ struct ConversationScroll<Content: View>: View {
     var earlier: (Int) -> Bool = { _ in false }
     /// Whether there are earlier messages to add, asked before the work of adding them starts.
     var hasEarlier: () -> Bool = { false }
-    /// Mac: where the chat opens, asked at each of the opening's moments (`ConversationOpening`);
+    /// Where the chat opens, asked at each of the opening's moments (`ConversationOpening`);
     /// `nil` leaves it as it is.
     var opening: (ConversationOpening.Moment) -> ConversationOpening.Spot? = { _ in nil }
     /// Mac: loading the gateway's copy: the next load is the opening's own, if it comes before this
@@ -24,6 +24,9 @@ struct ConversationScroll<Content: View>: View {
     var loading = false
     /// Mac: your messages kept to send later, counted as you send them (`ConversationScrollState.held`).
     var held = 0
+    /// iPhone: counts the loads that left the chat with a NEW line (`ChatThread.lineLoads`): each
+    /// opens it there again, unless you've moved it.
+    var lineLoads = 0
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -153,6 +156,7 @@ struct ConversationScroll<Content: View>: View {
                     messages
                         .coordinateSpace(.named(FoldReveal.space))
                         .environment(\.foldReveal, foldReveal)
+                        .environment(\.newLineReport, NewLineReport(generation: lineLoads) { lineLaidOut(at: $0) })
                 }
                 .gesture(timesSwipe)
                 .scrollPosition($position)
@@ -178,6 +182,8 @@ struct ConversationScroll<Content: View>: View {
                 },
                 reach: { scrollTo($0, with: proxy) }
             )
+            .onAppear { tracker.lineLoads = lineLoads }
+            .onChange(of: lineLoads) { takeLineLoad() }
             .onChange(of: foldReveal.frame) { _, frame in
                 guard let frame else { return }
                 foldReveal.frame = nil
@@ -208,6 +214,10 @@ struct ConversationScroll<Content: View>: View {
         scrollView
             .onChange(of: reload) {
                 settledReload = reload
+                #if os(iOS)
+                    // Before the reload, which would otherwise take the chat to the end.
+                    takeLineLoad()
+                #endif
                 apply { $0.reload(reload) }
                 if let pending = tracker.pendingJump { show(pending, reach) }
             }
@@ -303,7 +313,12 @@ struct ConversationScroll<Content: View>: View {
                 return open(&$0) ?? move
             }
         #else
-            apply { $0.update(viewport) }
+            apply {
+                let move = $0.update(viewport)
+                $0.heldLineReport()
+                return $0.phoneOpening(spot: opening) ?? move
+            }
+            moveToLine()
         #endif
         if scroll.nearsTop { addEarlier() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
@@ -445,6 +460,35 @@ struct ConversationScroll<Content: View>: View {
             let target = min(viewport.offset + hidden, frame.minY - margin, viewport.end)
             guard target > viewport.offset + 1 else { return }
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { position.scrollTo(y: target) }
+        }
+
+        /// The NEW line was laid out: the opening may put it under the bar now (`phoneOpening`).
+        private func lineLaidOut(at top: CGFloat) {
+            apply { $0.newLineLaidOut(at: top, spot: opening) }
+            moveToLine()
+        }
+
+        /// Puts the NEW line under the bar, without animation, once this pass is over, and again
+        /// while it hasn't landed (`lineMove`), also when no report comes to say. Once a turn.
+        private func moveToLine() {
+            guard scroll.opening.isAsking, !tracker.lineMoveQueued else { return }
+            tracker.lineMoveQueued = true
+            DispatchQueue.main.async {
+                tracker.lineMoveQueued = false
+                apply { $0.lineMove() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { moveToLine() }
+            }
+        }
+
+        /// A load left the chat with a NEW line, once per load, whichever of the two changes comes
+        /// first (`loadLeftLine`).
+        private func takeLineLoad() {
+            guard let seen = tracker.lineLoads, seen != lineLoads else { return }
+            tracker.lineLoads = lineLoads
+            apply {
+                $0.loadLeftLine()
+                return nil
+            }
         }
 
         private func scrollTo(_ itemID: Int, with proxy: ScrollViewProxy) -> Bool {

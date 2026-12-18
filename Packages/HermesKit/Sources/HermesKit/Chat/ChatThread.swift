@@ -268,10 +268,17 @@ public final class ChatThread {
     var isVisible = false {
         didSet {
             guard isVisible else {
-                if oldValue { newLines.wentOffScreen() }
+                if oldValue {
+                    newLines.wentOffScreen()
+                    readBeforeLoad = nil
+                }
                 return
             }
-            if !oldValue { newLines.cameOnScreen(unread: unreadCount, since: lastViewed) }
+            if !oldValue {
+                newLines.cameOnScreen(unread: unreadCount, since: lastViewed)
+                // Attached, no load is coming (`open` refuses).
+                readBeforeLoad = isAttached ? nil : lastViewed ?? .distantFuture
+            }
             markViewed()
             #if DEBUG
                 comeBackInDemo()
@@ -285,6 +292,18 @@ public final class ChatThread {
     }
     /// Where the NEW line goes (`NewLineKeeper`).
     public private(set) var newLine: NewLine?
+    /// The read time the chat had as it came on screen, kept for its first load after that
+    /// (`placeLineAfterLoad`); `.distantFuture` with none, so nothing in that load is newer.
+    @ObservationIgnored var readBeforeLoad: Date?
+    /// Counts the loads that left the chat on screen with a NEW line (`placeLineAfterLoad`).
+    /// iPhone's conversation opens at the line after each.
+    public internal(set) var lineLoads = 0
+    /// iPhone only: the Mac opens at the end of what it has as it comes on screen, as before.
+    #if os(iOS)
+        var placesLineAfterLoad = true
+    #else
+        var placesLineAfterLoad = false
+    #endif
 
     private var openTask: Task<Void, Never>?
     /// Which open `openTask` is: one let go of mid-open (`detach`) can be followed by another, which
@@ -475,6 +494,7 @@ public final class ChatThread {
         }
         state.endReplay()
         guard sessionID == opened.sessionID else { return }
+        placeLineAfterLoad()
         if isVisible { markViewed() }
         // The replay should have ended a reply that ended while away. If the chat still thinks it
         // runs, its copy is wrong somewhere, or the end is among the frames still on their way
@@ -551,6 +571,7 @@ public final class ChatThread {
         loadingSince = nil
         openFailures = 0
         adoptOpenState(opened)
+        placeLineAfterLoad()
         if isVisible {
             markViewed()
         } else if let lastViewed {
@@ -772,6 +793,8 @@ public final class ChatThread {
         if isVisible {
             lastViewed = Date()
             if event.type == "message.complete", !isMarkedUnread { wasRead?() }
+            // A reply you watched come in: what loads next isn't news.
+            if event.type == "message.complete", !state.replayingEvents { readBeforeLoad = nil }
         }
     }
 
@@ -809,6 +832,7 @@ public final class ChatThread {
 
     /// Sends a message. While the agent works, the message steers the running turn instead.
     public func send(_ text: String) {
+        readBeforeLoad = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if canSend, let notice = Self.leftOutNotice(for: text) {
             state.addNotice(notice)
@@ -881,6 +905,7 @@ public final class ChatThread {
     /// caller keeps the draft. While a reply runs, the message and its files wait in the queue: a
     /// running turn takes only text.
     public func send(_ text: String, attachments: [Attachment]) async -> Bool {
+        readBeforeLoad = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !attachments.isEmpty else {
             guard canSend || canHold, !text.isEmpty else { return false }

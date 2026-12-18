@@ -47,7 +47,7 @@ public struct NewLine: Equatable, Sendable {
 struct NewLineKeeper {
     private(set) var line: NewLine?
     /// Placed since the chat last came on screen.
-    private var placed = false
+    private(set) var placed = false
     /// Opened since it last came on screen.
     private var isOpen = false
 

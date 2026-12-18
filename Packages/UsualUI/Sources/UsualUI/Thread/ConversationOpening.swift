@@ -1,10 +1,12 @@
 import Foundation
 import HermesKit
 
-/// Where a chat with new messages opens on the Mac: at the row the NEW line is drawn above, so a
-/// long reply reads from its start. iPhone opens at the end, as it did before. Decided at fixed moments, from the line the chat found as it opened
+/// Where a chat with new messages opens: at the row the NEW line is drawn above, so a long reply
+/// reads from its start. Decided at fixed moments, from the line the chat found as it opened
 /// (`ChatThread.openingLine`), each from the layout it's about. After a moment the chat rests at
-/// that row or at the end, and stays there until you move it.
+/// that row or at the end, and stays there until you move it. The Mac places the row from its
+/// scroll view's layout (`openingReport`); iPhone from where the NEW line reports it's laid out
+/// (`phoneOpening`).
 struct ConversationOpening {
     enum Moment: Equatable {
         /// The conversation's first layout, at the scroll view's first report.
@@ -14,6 +16,9 @@ struct ConversationOpening {
         case load
         /// Mac: a kept chat shown again, at the report that shows it.
         case shownAgain
+        /// iPhone: a load left the chat on screen with a NEW line (`ChatThread.lineLoads`): the
+        /// replies it brought, or the line it found, before you moved the chat.
+        case lineLoad
     }
 
     /// What the conversation opens at, as the chat or room says at a moment: the row the NEW line
@@ -22,15 +27,15 @@ struct ConversationOpening {
         var row: Int?
     }
 
-    /// The item a chat's page holds before its NEW line is placed: the one it opens at. None on
-    /// iPhone, which opens at the end.
+    /// The item a chat's page holds before its NEW line is placed: the one it opens at.
     static func opensAt(_ line: @autoclosure () -> NewLine?, in items: [TranscriptItem]) -> Int? {
-        #if os(macOS)
-            line()?.itemID(in: items)
-        #else
-            nil
-        #endif
+        line()?.itemID(in: items)
     }
+
+    /// iPhone: the room left between the bar and the NEW line's top, whatever sits at the top of
+    /// the conversation (the navigation bar, the call bar): the line's own padding sets its rule
+    /// a little lower.
+    static let phoneGap: CGFloat = 4
 
     #if os(macOS)
         /// The room left above the row, so its NEW label sits clear of what covers the top of the
@@ -43,7 +48,7 @@ struct ConversationOpening {
     #endif
 
     /// The moment for the scroll view's next report: the first, or a kept chat shown again.
-    private(set) var due: Moment? = .first
+    fileprivate(set) var due: Moment? = .first
     /// The load the opening waits for, the one the chat was loading as it opened: until its first
     /// layout, a touch, or another load.
     private(set) var awaited: Int?
@@ -51,6 +56,26 @@ struct ConversationOpening {
     private var landed: Int?
     /// The row is pinned where the opening put it (`RowAnchor.pin`), until you move the chat.
     private(set) var keepsRow = false
+
+    /// iPhone: where the NEW line is held, just under the bar, from the content's top: from the
+    /// move asked for until you move the chat. Meanwhile no earlier messages come in above it.
+    fileprivate(set) var held: CGFloat? {
+        didSet { atLine = false }
+    }
+    /// iPhone: a report has shown the chat at `held`; `sawLine` once one has since the moment.
+    fileprivate var atLine = false
+    fileprivate var sawLine = false
+    /// iPhone: moves made to the line since the moment, up to `maxAsks`.
+    fileprivate var asks = 0
+    static let maxAsks = 10
+    /// iPhone: the NEW line's top in the content, as last laid out; forgotten when a load asks
+    /// for it again.
+    fileprivate(set) var lineTop: CGFloat?
+    /// iPhone: touched, sent from, or taken to the end since it opened: a load no longer moves it.
+    private var moved = false
+
+    /// A move to the NEW line hasn't landed. Never on the Mac.
+    var isAsking: Bool { held != nil && !atLine }
 
     /// The scroll view reported: the moment due, taken once.
     mutating func take() -> Moment? {
@@ -76,6 +101,7 @@ struct ConversationOpening {
     /// the chat, not the end.
     mutating func reloaded(_ load: Int) -> Bool {
         defer { landed = nil }
+        held = nil
         if load == landed || load == awaited { return true }
         awaited = nil
         keepsRow = false
@@ -96,6 +122,9 @@ struct ConversationOpening {
         awaited = nil
         landed = nil
         keepsRow = false
+        moved = true
+        held = nil
+        if due == .lineLoad { due = nil }
     }
 
     /// A jump to a named message wins over every moment of the opening.
@@ -112,7 +141,103 @@ struct ConversationOpening {
     }
 }
 
+extension ConversationOpening {
+    /// iPhone: a load left a NEW line (`ConversationOpening.Moment.lineLoad`). `false` once you've
+    /// moved the chat.
+    fileprivate mutating func lineLoaded() -> Bool {
+        guard !moved else { return false }
+        due = .lineLoad
+        lineTop = nil
+        held = nil
+        asks = 0
+        return true
+    }
+}
+
 extension ConversationScrollState {
+    /// iPhone: where the opening puts the chat, once a moment is due and both the scroll view and
+    /// the NEW line have said where they are, whichever reports last: the line just under the bar
+    /// (`ConversationOpening.phoneGap`), or the end when it has nothing to open at or what's new
+    /// fits on screen, as on the Mac (`open(at:)`). Returns a move to the end; the move to the line
+    /// is made once this pass is over (`lineMove`). Asking for it decides: the chat stops following
+    /// the end.
+    mutating func phoneOpening(spot: (ConversationOpening.Moment) -> ConversationOpening.Spot?) -> CGFloat? {
+        guard let moment = opening.due, viewport != nil else { return nil }
+        guard spot(moment)?.row != nil else {
+            opening.due = nil
+            // Nothing to open at: the first layout leaves the chat at the end it starts at; a
+            // load goes there, as any load does.
+            return moment == .first ? nil : placeOpening(followsEnd: true)
+        }
+        // The line hasn't been laid out yet: its report decides.
+        guard let top = opening.lineTop else { return nil }
+        opening.due = nil
+        return holdLine(at: top)
+    }
+
+    /// iPhone: the NEW line was laid out with its top at `top` in the content. Held, and moved
+    /// from where it was, it's moved to again; a moment waiting for it is taken.
+    mutating func newLineLaidOut(
+        at top: CGFloat, spot: (ConversationOpening.Moment) -> ConversationOpening.Spot?
+    ) -> CGFloat? {
+        opening.lineTop = top
+        if let held = opening.held, abs(max(top - ConversationOpening.phoneGap, 0) - held) > 0.5 {
+            return holdLine(at: top)
+        }
+        return phoneOpening(spot: spot)
+    }
+
+    private mutating func holdLine(at top: CGFloat) -> CGFloat? {
+        guard let viewport else { return nil }
+        let offset = max(top - ConversationOpening.phoneGap, 0)
+        guard offset < viewport.end - 0.5 else {
+            opening.held = nil
+            return placeOpening(followsEnd: true)
+        }
+        opening.held = offset
+        _ = placeOpening(followsEnd: false)
+        return nil
+    }
+
+    /// iPhone: the report just taken, while the line is held. At the line, the move landed: the
+    /// replies below it are what the chat opened at, not news to point to (`dismissNew`, the
+    /// pill's ×). Away from it once there, something moved the chat that wasn't the opening:
+    /// VoiceOver, the keys, or the keyboard, which moves it as always (`keepingBottom`). The
+    /// chat is yours then, as after a touch.
+    mutating func heldLineReport() {
+        guard let held = opening.held, let viewport else { return }
+        if abs(viewport.offset - held) <= 1 {
+            guard !opening.atLine else { return }
+            opening.atLine = true
+            opening.sawLine = true
+            dismissNew()
+        } else if opening.atLine {
+            opening.touched()
+        }
+    }
+
+    /// iPhone: the move to the line to make now, while it hasn't landed. The scroll view drops one
+    /// asked for in its first layout, as it puts the content at its end then
+    /// (`defaultScrollAnchor`), so it's made after the pass that asked, and again until a report
+    /// shows it. After `maxAsks` it's given up: with the line out of sight and never reached, the
+    /// chat goes to the end, as a load always did; otherwise it stays.
+    mutating func lineMove() -> CGFloat? {
+        guard let held = opening.held, !opening.atLine, !isScrollingByHand, let viewport else { return nil }
+        opening.asks += 1
+        guard opening.asks > ConversationOpening.maxAsks else { return held }
+        let shown = opening.lineTop.map { $0 >= viewport.offset && $0 < viewport.offset + viewport.height } ?? false
+        opening.held = nil
+        return shown || opening.sawLine ? nil : placeOpening(followsEnd: true)
+    }
+
+    /// iPhone: a load left the chat on screen with a NEW line (`ChatThread.lineLoads`). Unless you've
+    /// moved the chat since it opened, it opens there once the line is laid out, and the load
+    /// doesn't take it to the end meanwhile (`reload`).
+    mutating func loadLeftLine() {
+        guard opening.lineLoaded() else { return }
+        _ = placeOpening(followsEnd: false)
+    }
+
     /// The scroll view reported. Where the opening puts the chat; `nil` when it does nothing.
     /// `anchor` says what the layout of the load the opening waits for did, whether the row
     /// pinned could be kept, and where the rows of this report's layout are; `spot` asks the chat
@@ -173,6 +298,8 @@ final class OpeningLine {
     /// the draft was edited since, even back to the same words; at the others, the chat's now.
     func line(at moment: ConversationOpening.Moment, now: @autoclosure () -> NewLine?, edits: Int) -> NewLine? {
         if moment == .load { return edits == self.edits ? line : nil }
+        // iPhone: the line as the load left it.
+        if moment == .lineLoad { return edits == self.edits ? now() : nil }
         line = now()
         self.edits = edits
         return line
