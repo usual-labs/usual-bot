@@ -39,7 +39,7 @@ struct TranscriptView: View, @MainActor Equatable {
         // A reloaded transcript numbers its items afresh, so a position kept by item would now
         // point at an older message: start over at the newest one.
         ConversationScroll(
-            reload: thread.transcriptLoad, arrival: arrival,
+            reload: thread.transcriptLoad, arrival: { arrival },
             sent: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isYours)),
             received: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isFromOthers)),
             jump: jump ?? returnJump,

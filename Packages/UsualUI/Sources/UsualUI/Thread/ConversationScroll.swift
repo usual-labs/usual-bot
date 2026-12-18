@@ -4,7 +4,8 @@ import SwiftUI
 /// the way back. A `jump` from search shows its message instead, highlighted for a moment.
 struct ConversationScroll<Content: View>: View {
     var reload = 0
-    var arrival: [Int] = []
+    /// What's at the conversation's end (`GrowsOnly`), read again wherever it's needed.
+    var arrival: () -> [Int] = { [] }
     /// Your messages: one more brings the end back into view.
     var sent = MessageCount()
     /// Others' messages, counted on the way back while you read further up.
@@ -65,7 +66,7 @@ struct ConversationScroll<Content: View>: View {
 
     /// The messages, in the column they're read in.
     private var messages: some View {
-        GrowsOnly(release: chrome.releases, end: arrival) {
+        GrowsOnlyAtEnd(release: chrome.releases, end: arrival) {
             // Lazy row-height estimates can leave a long transcript parked in blank space.
             // Measure the loaded messages together so the scroll bounds are real at every offset.
             rows
@@ -77,7 +78,7 @@ struct ConversationScroll<Content: View>: View {
                 #endif
                 .animation(
                     reduceMotion || reload != settledReload ? nil : .spring(duration: 0.32, bounce: 0.12),
-                    value: arrival
+                    value: arrival()
                 )
                 #if os(iOS)
                     .padding(.vertical, 16)
@@ -255,7 +256,7 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { apply { $0.resume() } }
             }
-            .onChange(of: arrival, initial: true) {
+            .onChange(of: arrival(), initial: true) {
                 apply {
                     $0.arrived(atReload: reload)
                     return nil
@@ -553,6 +554,19 @@ extension ConversationScrollState.Motion {
         case .resize: .smooth(duration: 0.25)
         case .arrival: reduceMotion ? nil : .smooth(duration: 0.3)
         }
+    }
+}
+
+/// `GrowsOnly`, reading its `end` where it's laid out. On the Mac the rows have a hosting view
+/// of their own (`TranscriptScroller`), which redraws as soon as what it shows changes: an end
+/// handed in by the view around it came an update after the rows had shrunk, and no space was kept.
+struct GrowsOnlyAtEnd<Content: View>: View {
+    var release: Int
+    let end: () -> [Int]
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GrowsOnly(release: release, end: end()) { content }
     }
 }
 

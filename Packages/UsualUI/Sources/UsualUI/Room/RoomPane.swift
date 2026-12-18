@@ -188,10 +188,7 @@ struct RoomPane: View {
             in: items, including: target ?? newLineID ?? ConversationOpening.opensAt(room.openingLine, in: items))
         let lineRow = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: newLineID)
         return ConversationScroll(
-            arrival: [
-                room.state.items.count, room.pending.count, room.working.count, room.retries.count,
-                shownPause == nil ? 0 : 1,
-            ],
+            arrival: { arrival },
             // A message stays the same count from sending to the room confirming it.
             sent: MessageCount(count: room.state.items.count(where: \.isYours) + room.pending.count),
             received: MessageCount(count: room.state.items.count(where: \.isFromOthers)),
@@ -318,6 +315,14 @@ struct RoomPane: View {
             else { return }
             TranscriptAnnouncement.post(text)
         }
+    }
+
+    /// Changes when something arrives at the end of the room.
+    private var arrival: [Int] {
+        [
+            room.state.items.count, room.pending.count, room.working.count, room.retries.count,
+            shownPause == nil ? 0 : 1,
+        ]
     }
 
     /// The paused discussion, once the room is quiet. A reply that didn't finish comes first: it

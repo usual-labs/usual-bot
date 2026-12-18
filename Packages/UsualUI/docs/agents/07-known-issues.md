@@ -22,8 +22,14 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   that leaves (an answered card, a background helper) until something fills it, the reader scrolls
   it out of sight, or an undo, reload or width change lets it go. Measured on a real gateway, frame
   by frame: up only. A new row that comes and goes at the end needs the same care; `GrowsOnly` hides
-  the bounce but leaves a gap. The demo can't answer a card, so that case is covered by
-  `GrowsOnlyTests`, not seen. `GrowsOnly` once kept space for any shrink, so a chat sometimes
+  the bounce but leaves a gap. On the Mac the rows have a hosting view of their own, which redraws
+  as soon as a card goes, an update before the view around it hands in the new `arrival`: given
+  `arrival` as a value, `GrowsOnly` saw the rows shrink with nothing arrived and kept nothing, and
+  answering a card dropped the chat by the card's height (December 2026). So it reads `arrival`
+  where it's laid out (`GrowsOnlyAtEnd`); anything else that layout needs to see change with the
+  rows must be read there too. Seen in the demo, whose cards answer: Forge's migration card. A card
+  taller than `GrowsOnly.limit` still moves the chat by the rest: Advanced view's at a 460 pt pane
+  takes 366 pt, and the chat drops 46. `GrowsOnly` once kept space for any shrink, so a chat sometimes
   opened over a blank below its last message (seen on a real gateway, November 2026): something
   above got shorter as it opened. It now starts keeping space only in a layout where `arrival`
   changed. Which shrink it was (an image loading, a reload) wasn't pinned down.

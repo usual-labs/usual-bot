@@ -561,5 +561,27 @@ struct KeptSpaceTests {
             rows.height = 200
             #expect(height(view) == 300)
         }
+
+        /// The rows, as their own view: what they show redraws them without the view around them.
+        struct Block: View {
+            let rows: Rows
+            var body: some View { Color.clear.frame(height: rows.height) }
+        }
+
+        /// On the Mac the rows are in a hosting view of their own, whose root the view around it
+        /// builds: answering a card redraws the rows before that view has built the root again.
+        @Test func theEndChangesInTheSameLayoutAsTheRows() {
+            let rows = Rows()
+            // Built here, as the view around it would, and not again.
+            let view = NSHostingView(
+                rootView: GrowsOnlyAtEnd(release: 0, end: { [rows.end] }) { Block(rows: rows) }.frame(width: 300))
+            view.frame = CGRect(x: 0, y: 0, width: 300, height: 800)
+            view.layoutSubtreeIfNeeded()
+            #expect(view.fittingSize.height == 500)
+            rows.height = 350
+            rows.end += 1
+            view.layoutSubtreeIfNeeded()
+            #expect(view.fittingSize.height == 500)
+        }
     }
 #endif
