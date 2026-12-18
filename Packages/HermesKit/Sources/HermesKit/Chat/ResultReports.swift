@@ -14,6 +14,9 @@ public struct ProcessReport: Equatable, Sendable {
     public let command: String
     public let output: String
 
+    /// The Simple view's line for a failed one, which names no command.
+    public static var plainFailure: String { String(localized: "A background task failed") }
+
     private static let outputLabels: Set<String> = ["Output:", "Matched output:", "Output since last heartbeat:"]
 
     /// `text`: the notice without its `[IMPORTANT: …]` brackets, its first line saying how it ended.

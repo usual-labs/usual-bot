@@ -85,7 +85,8 @@ extension ChatThread {
                     state.live.adoptHelpers(list["subagents"], asked: asked)
                     if state.live.helpers.contains(where: { $0.id == id && $0.isRunning }) {
                         state.addNotice(
-                            String(
+                            simple: String(localized: "A helper is still working, and this chat can't stop it."),
+                            advanced: String(
                                 localized:
                                     "“\(helper.goal)” is still working, but Hermes can't stop it from this chat."
                             ))
@@ -95,7 +96,10 @@ extension ChatThread {
                     state.live.changeHelper(id) { $0.end(.stopped, at: .now) }
                 }
             } catch {
-                state.addNotice(String(localized: "Couldn't stop “\(helper.goal)”: \(AppModel.describe(error))"))
+                let reason = AppModel.describe(error)
+                state.addNotice(
+                    simple: String(localized: "Couldn't stop a helper: \(reason)"),
+                    advanced: String(localized: "Couldn't stop “\(helper.goal)”: \(reason)"))
             }
         }
     }

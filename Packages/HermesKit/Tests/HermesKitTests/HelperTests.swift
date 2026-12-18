@@ -198,9 +198,32 @@ struct HelperTests {
         try await waitUntilOnMain { thread.busyHelpers.isEmpty }
         #expect(thread.state.live.helpers.first?.status == .running)
         #expect(
-            thread.state.items.contains {
-                if case .notice(let text) = $0.content { text.contains("can't stop it from this chat") } else { false }
-            })
+            thread.state.items.last?.content
+                == .viewNotice(
+                    simple: "A helper is still working, and this chat can't stop it.",
+                    advanced: "“Read” is still working, but Hermes can't stop it from this chat."))
+    }
+
+    @Test func aStopTheGatewayRefusesNamesNoGoalInTheSimpleView() async throws {
+        let gateway = ScriptedGateway()
+        gateway.socket.helpers.withLock { $0 = [["subagent_id": "sa-1", "goal": "Read", "status": "running"]] }
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
+        await channel.start()
+        let thread = ChatThread(contactID: "forge", channel: { channel })
+        thread.open(knownID: "stored-1", dialect: .legacy)
+        _ = try await gateway.answer(
+            0, method: "session.resume", result: ["session_id": "live-1", "running": false, "messages": .array([])])
+        try await waitUntilOnMain { !thread.state.live.helpers.isEmpty }
+
+        thread.stopHelper("sa-1")
+        _ = try await gateway.answer(1, method: "subagent.interrupt", error: (4044, "gone"))
+        try await waitUntilOnMain { thread.busyHelpers.isEmpty }
+        guard case .viewNotice(let simple, let advanced) = thread.state.items.last?.content else {
+            Issue.record("No notice: \(String(describing: thread.state.items.last))")
+            return
+        }
+        #expect(simple.hasPrefix("Couldn't stop a helper: "))
+        #expect(advanced.hasPrefix("Couldn't stop “Read”: "))
     }
 
     @Test func stoppingTheReplyKeepsItsHelpersAsStopped() throws {

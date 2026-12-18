@@ -244,6 +244,7 @@ extension AppModel {
             switch item.content {
             case .assistant(let text): if let text = text.nonBlank { words.append(text) }
             case .notice(let text): notice = text
+            case .viewNotice(let simple, let advanced): notice = AppView.isAdvanced ? advanced : simple
             default: break
             }
         }

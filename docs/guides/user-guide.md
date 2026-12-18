@@ -39,7 +39,8 @@ In the Simple view:
   Command** for the command itself. It offers **Don't Allow** and **Allow Once**; **More** has
   **Allow in This Chat** and **Always Allow**, each saying what it covers.
 - Something a Bot left running says "Working in the background", how long, and **Stop**, which
-  stops all of it. The Bot's row in the chat list says the same between replies.
+  stops all of it. The Bot's row in the chat list says the same between replies. If one fails
+  and the Bot says nothing about it, the chat says "A background task failed".
 - A Bot's profile keeps **Skills**, **Allowed** and **Machine** under **Advanced**, and calls the
   context **Chat memory**: how full the chat is, with **Make Room** once it's nearly full.
 - Waiting on you says what a command does instead of showing it.

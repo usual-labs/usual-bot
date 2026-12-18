@@ -108,6 +108,38 @@ struct ToolActivityTests {
         #expect(!TranscriptItem(id: 0, content: .assistant("Done.")).isToolActivity)
     }
 
+    /// Hermes can end a failed command's turn with no reply: the Simple view keeps that notice, as
+    /// one plain line, so the failure leaves a trace. A reply after it, or one still on its way,
+    /// says what happened instead.
+    @Test func aFailedCommandNoReplyFollowedStaysInTheSimpleView() throws {
+        let failed = "[IMPORTANT: Background process proc_2 exited (exit code 1).\nCommand: make\nOutput:\nerror]"
+        let finished =
+            "[IMPORTANT: Background process proc_1 completed normally (exit code 0).\nCommand: make\nOutput:\nok]"
+        func item(_ id: Int, _ text: String) throws -> TranscriptItem {
+            TranscriptItem(
+                id: id, content: try #require(GatewayTurn.content(text: text, kind: "process_complete", title: nil)))
+        }
+        let unanswered = [
+            TranscriptItem(id: 0, content: .user("Build it")),
+            TranscriptItem(id: 1, content: .assistant("Building in the background.")),
+            try item(2, failed),
+            TranscriptItem(id: 3, content: .activity([])),
+            try item(4, finished),
+        ]
+        #expect(unanswered.unansweredFailures(running: false) == [2])
+        // Its turn may still bring a reply.
+        #expect(Array(unanswered[..<3]).unansweredFailures(running: true).isEmpty)
+        #expect(Array(unanswered[..<3]).unansweredFailures(running: false) == [2])
+        let rows = TranscriptView.rows(
+            of: unanswered, cardsAt: 5, showingTools: false, keeping: unanswered.unansweredFailures(running: false))
+        #expect(rows.map(\.id) == [0, 1, 2, -1, -2])
+
+        // Tool steps between it and the reply don't count.
+        let answered = Array(unanswered[..<4]) + [TranscriptItem(id: 5, content: .assistant("make failed: error."))]
+        #expect(answered.unansweredFailures(running: false).isEmpty)
+        #expect(ProcessReport.plainFailure == "A background task failed")
+    }
+
     @Test func helpersFinishingAreStillToolActivity() {
         let helpers = result(
             """

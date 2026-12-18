@@ -11,6 +11,9 @@ public struct TranscriptItem: Identifiable, Equatable, Sendable, Codable {
         case activity([ToolStep])
         /// A centred system line, e.g. "Stopped" or an error.
         case notice(String)
+        /// A notice that names a command or a helper's goal: the Simple view shows `simple`, which
+        /// names neither, and the Advanced view `advanced`.
+        case viewNotice(simple: String, advanced: String)
         /// What a background task (`/bg`) came back with: the task you gave and the agent's answer.
         case background(task: String, result: String)
         /// What a Hermes command printed, laid out for a terminal (tables, aligned columns).
@@ -444,6 +447,11 @@ public struct ThreadState: Equatable, Sendable, Codable {
     mutating func addNotice(_ text: String) {
         sealDraft()
         append(.notice(text))
+    }
+
+    mutating func addNotice(simple: String, advanced: String) {
+        sealDraft()
+        append(.viewNotice(simple: simple, advanced: advanced))
     }
 
     /// Adds an answer to this turn's approvals line (`AnsweredApproval`), or starts one.
