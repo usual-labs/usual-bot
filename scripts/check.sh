@@ -5,7 +5,8 @@
 #   (nothing)  everything: the Apple apps' checks, the web client's, its image and both app builds
 #   --fast     everything but the two app builds and the image
 #   apple      lint, the checks and both Swift test suites (CI's macOS job)
-#   web        the web client's types, lint, tests, build and browser tests (CI's web job)
+#   web        the release scripts' tests, and the web client's types, lint, tests, build and
+#              browser tests (CI's web job)
 #   image      the web client's Docker image
 #   macos, ios only that app build
 set -eu
@@ -28,7 +29,9 @@ checks() {
     swift test --package-path Packages/UsualUI
 }
 
+# The release scripts' tests need Node, which CI's web job has.
 web() {
+    node --test scripts/*.test.mjs
     (cd Web && pnpm install --frozen-lockfile && pnpm check && pnpm build && pnpm e2e)
 }
 
