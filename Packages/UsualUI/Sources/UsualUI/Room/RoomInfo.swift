@@ -62,7 +62,7 @@ struct RoomPanel: View {
                 ForEach(members) { row($0) }
             } footer: {
                 Text(
-                    "Each Bot answers here with its default model. To change one, open its chat from this list and choose Make Default in its model menu."
+                    "Each Bot uses its default model. To change it, open its chat and choose Make Default."
                 )
             }
             whoAnswers
@@ -154,7 +154,7 @@ struct RoomPanel: View {
             Section {
             } footer: {
                 Text(
-                    "Every Bot answers a message without an @mention. Choosing a lead, or letting the room pick, needs Hermes 0.23 or later on the gateway."
+                    "Every Bot answers, unless you @mention one. Choosing who answers needs Hermes 0.23 or later."
                 )
             }
         }

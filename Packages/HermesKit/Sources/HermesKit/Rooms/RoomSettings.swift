@@ -47,9 +47,9 @@ public struct RoomSettings: Equatable, Sendable {
             return String(localized: "The purpose can be up to \(Self.longestPurpose) characters.")
         }
         if notes.utf8.count > Self.mostNotesBytes {
-            return String(localized: "The notes are too long. Hermes keeps up to 4 KB of them.")
+            return String(localized: "Notes can be up to 4 KB.")
         }
-        if routing == .lead, leadID == nil { return String(localized: "Pick the Bot that leads.") }
+        if routing == .lead, leadID == nil { return String(localized: "Pick the lead.") }
         return nil
     }
 

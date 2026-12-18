@@ -206,7 +206,7 @@ struct RoomPane: View {
                     text: String(localized: "The gateway's room service isn't running, so Bots won't answer."))
             }
             if room.state.items.isEmpty, room.pending.isEmpty {
-                NoticeLine(text: String(localized: "Say hello to everyone, or use @ to talk to one Bot."))
+                NoticeLine(text: String(localized: "Say hello to everyone."))
                     .padding(.top, 40)
             }
             let dates = DateLabels.labels(

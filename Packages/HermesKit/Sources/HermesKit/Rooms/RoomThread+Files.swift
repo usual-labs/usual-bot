@@ -21,14 +21,14 @@ extension RoomThread {
     /// Why `files` can't go with a message, in the room's words; `nil` when they can.
     nonisolated public static func filesProblem(_ files: [Attachment]) -> String? {
         if files.count > maxFiles {
-            return String(localized: "A room message takes up to \(maxFiles) files. Remove some and send again.")
+            return String(localized: "A message takes up to \(maxFiles) files. Remove some.")
         }
         if let large = files.first(where: { $0.data.count > maxFileBytes }) {
-            return String(localized: "“\(large.name)” is over the room's 15 MB limit for a file.")
+            return String(localized: "“\(large.name)” is over the 15 MB limit.")
         }
         if files.reduce(0, { $0 + $1.data.count }) > maxMessageBytes {
             return String(
-                localized: "These files come to more than the room's 25 MB for one message. Send them in parts.")
+                localized: "Together these are over 25 MB. Send them in parts.")
         }
         return nil
     }
@@ -81,7 +81,7 @@ extension RoomThread {
             addNotice(
                 String(
                     localized:
-                        "Your message and its files didn't send, so they're still in the message box: \(AppModel.describe(error))"
+                        "Didn't send. It's back in the message box: \(AppModel.describe(error))"
                 ))
             return false
         }

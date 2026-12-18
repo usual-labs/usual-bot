@@ -73,7 +73,7 @@ private struct RoomEditor: ViewModifier {
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
                 Text(
-                    "Its messages go too, and any reply stops. This can't be undone. The Bots stay."
+                    "Its messages go too. This can't be undone. The Bots stay."
                 )
             }
             .alert(
@@ -184,10 +184,10 @@ struct RetryCard: View {
 
     private var detail: String {
         guard canRetry else {
-            return String(localized: "This may not have finished, and can't be tried again. Dismiss it to carry on.")
+            return String(localized: "This may not have finished. Dismiss it to carry on.")
         }
         // A warning: the Bot may already have run commands or changed files.
-        let work = String(localized: "Trying again may repeat work already done.")
+        let work = String(localized: "Trying again can repeat work it already did.")
         var lines = [work]
         if let reason {
             // "It couldn't answer: its provider is out of credit or quota."
@@ -197,7 +197,7 @@ struct RetryCard: View {
             }
         }
         if othersBusy {
-            lines.append(String(localized: "Dismiss also stops the room's other replies."))
+            lines.append(String(localized: "Dismiss also stops the other replies."))
         }
         return lines.joined(separator: " ")
     }
@@ -241,10 +241,10 @@ struct PauseCard: View {
                 Button("Continue", action: carryOn)
                     .cardButton(prominent: true)
                     .disabled(!canContinue || unavailable != nil)
-                    .accessibilityHint(Text("Lets them keep discussing"))
+                    .accessibilityHint(Text("Lets them go on"))
                 Button("Leave It", action: leave)
                     .cardButton()
-                    .accessibilityHint(Text("Hides this. The Bots stay stopped."))
+                    .accessibilityHint(Text("Hides this. The Bots stay paused."))
             }
         }
         .cardSurface()
@@ -256,17 +256,17 @@ struct PauseCard: View {
             case .rounds:
                 String(
                     localized:
-                        "They stop after a few rounds, so they don't go in circles."
+                        "They pause after a few rounds."
                 )
             case .messages:
                 String(
                     localized:
-                        "They stop after a set number of replies, so they don't go in circles."
+                        "They pause after a set number of replies."
                 )
             }
         let more =
             left == 1
-            ? String(localized: "Continue lets them go on, one last time.")
+            ? String(localized: "Continue lets them go on one last time.")
             : String(localized: "Continue lets them go on.")
         return why + " " + more
     }

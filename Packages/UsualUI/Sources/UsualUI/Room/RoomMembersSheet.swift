@@ -43,10 +43,10 @@ struct RoomMembersSheet: View {
                         }
                         if lead != nil {
                             Text(
-                                "The lead stays while it leads. To remove it, choose another lead in Room Settings first."
+                                "To remove the lead, choose another in Room Settings first."
                             )
                         }
-                        Text("Messages stay. A Bot that joins reads the recent conversation when it first answers.")
+                        Text("Messages stay. A Bot that joins reads recent ones before it answers.")
                     }
                 }
                 if let message = problem ?? locked {

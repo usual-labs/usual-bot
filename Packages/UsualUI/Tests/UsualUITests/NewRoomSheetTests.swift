@@ -17,6 +17,6 @@ struct NewRoomSheetTests {
         #expect(NewRoomSheet.seatsNote(picked: 2, available: 5) == nil)
         #expect(
             NewRoomSheet.seatsNote(picked: 0, available: 1)
-                == "A room needs two Bots or more. Make another with New Bot first.")
+                == "A room needs two or more Bots. Make one with New Bot.")
     }
 }

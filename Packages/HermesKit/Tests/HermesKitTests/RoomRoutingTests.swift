@@ -94,7 +94,7 @@ struct RoomRoutingStateTests {
         #expect(
             notices(state) == [
                 "The room picked Scout to answer", "The room picked everyone to answer",
-                "The room couldn't pick who answers, so everyone will",
+                "The room couldn't pick, so everyone answers",
             ])
     }
 
@@ -111,10 +111,10 @@ struct RoomRoutingStateTests {
         ])
         #expect(
             notices(state) == [
-                "Scout now leads, and picks who answers a message without an @mention",
+                "Scout leads now, and picks who answers",
                 "The room's purpose is now “Ship it”", "The room's notes changed",
-                "The room now picks who answers a message without an @mention",
-                "Everyone now answers a message without an @mention",
+                "The room picks who answers now",
+                "Everyone answers now",
             ])
     }
 
@@ -179,7 +179,7 @@ struct RoomPauseTests {
 
         state.apply([continued(3, "u1", grant: 1)].compactMap(RoomEvent.init))
         #expect(state.pause == nil)
-        #expect(notices(state).last == "The discussion carried on")
+        #expect(notices(state).last == "The Bots carried on")
 
         state.apply([activity(4, "u1", reason: "max_messages")].compactMap(RoomEvent.init))
         #expect(state.pause == PausedDiscussion(discussionID: "u1", grant: 2, limit: .messages))
