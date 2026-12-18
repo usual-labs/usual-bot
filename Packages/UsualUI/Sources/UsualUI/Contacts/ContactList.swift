@@ -546,6 +546,7 @@ struct ContactList: View {
                         isSelected ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: 12)
                     )
                     .hoverHighlight(in: RoundedRectangle(cornerRadius: 12))
+                    .railHover(contact, members: members, enabled: compact)
                     .contentShape(RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(OpensOnPress { selection = contact.id })
