@@ -88,7 +88,7 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
   `/v1/latest` for `web` every six hours; the page shows a banner with how to update. A tab older
   than the server it talks to says "Reload to use the new version" and never reloads by itself.
 - **Releases:** the image `ghcr.io/usual-labs/usual-bot-web` is built by GitHub Actions on each
-  `testflight/<build>` tag (`:<build>`, `:latest`) and `v*` tag (`:<version>`), so web and
+  upload's `vX.Y.Z` tag (`:<version>`, `:<build>` from the tag's message, `:latest`), so web and
   TestFlight builds stay in step.
 
 ## Where the page differs from the apps

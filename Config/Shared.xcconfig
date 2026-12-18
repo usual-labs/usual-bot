@@ -4,7 +4,9 @@
 PRODUCT_NAME = UsualBot
 INFOPLIST_KEY_CFBundleDisplayName = Usual Bot
 INFOPLIST_KEY_NSHumanReadableCopyright = An independent app, not made by, affiliated with or endorsed by Nous Research.
-MARKETING_VERSION = 0.8.0
+// Only what a local build shows. Each TestFlight upload gets its own version from the vX.Y.Z tags
+// and the merged pull requests (scripts/version.sh), so no version here would stay true.
+MARKETING_VERSION = 0.0.0
 CURRENT_PROJECT_VERSION = 1
 
 BUNDLE_ID_PREFIX = dev.usualbot.local

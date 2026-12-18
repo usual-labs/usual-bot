@@ -2,7 +2,9 @@ name: TestFlight
 
 # Archives Usual Bot for the Mac and the iPhone with scripts/testflight.sh and uploads both to
 # TestFlight. Run it by hand from the Actions tab; it also runs each night once the repository
-# variable TESTFLIGHT_NIGHTLY is `true`, and a night with nothing new on main does nothing.
+# variable TESTFLIGHT_NIGHTLY is `true`, and a night with nothing new on main does nothing. The
+# version comes from the vX.Y.Z tags and the merged pull requests (scripts/version.sh). This
+# workflow can't push, so tag the commit with the version afterwards (docs/guides/releasing.md).
 #
 # It signs with distribution certificates and App Store profiles a maintainer made beforehand, and
 # uploads with an individual App Store Connect API key limited to Usual Bot. Nothing here can make,
@@ -21,6 +23,11 @@ on:
         description: Upload to TestFlight (off signs and exports only)
         type: boolean
         default: true
+      bump:
+        description: Version bump (auto goes by the changelog entries)
+        type: choice
+        options: [auto, minor, major]
+        default: auto
   schedule:
     - cron: '17 2 * * *'
 
@@ -69,11 +76,13 @@ jobs:
     timeout-minutes: 90
     environment: testflight
     permissions:
-      contents: read # check out the source; nothing else
+      contents: read # check out the source and its tags
+      pull-requests: read # read their changelog entries, which pick the version
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the vX.Y.Z tags, which scripts/version.sh starts from
 
       - name: Check the secrets
         env:
@@ -200,6 +209,8 @@ jobs:
         env:
           DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          GH_TOKEN: ${{ github.token }} # scripts/version.sh reads the pull requests
+          BUMP: ${{ inputs.bump }}
           PLATFORMS: ${{ inputs.platforms }}
           UPLOAD: ${{ inputs.upload }}
         run: |
@@ -207,6 +218,7 @@ jobs:
           check=""
           [ "$UPLOAD" != false ] || check=--check
           case "$PLATFORMS" in mac | iphone) only="$PLATFORMS" ;; *) only="" ;; esac
+          case "$BUMP" in minor | major) export VERSION_BUMP="$BUMP" ;; esac
           scripts/testflight.sh $check $only
 
       - name: Clean up
