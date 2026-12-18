@@ -44,6 +44,32 @@ public enum ChatFind {
         }
     }
 
+    /// Where each word of `query` is in `text`, as a message shows it, to mark there: every place,
+    /// ignoring case and accents as `matches` does, in order, with words that overlap as one.
+    /// `text` is what's drawn, its Markdown already gone, so a word split by formatting is whole.
+    public static func ranges(of query: String, in text: String) -> [Range<String.Index>] {
+        guard let search = MessageSearch(query) else { return [] }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+        var found: [Range<String.Index>] = []
+        for word in Set(search.words) {
+            var from = text.startIndex
+            while from < text.endIndex, let range = text.range(of: word, options: options, range: from..<text.endIndex)
+            {
+                found.append(range)
+                from = range.upperBound
+            }
+        }
+        var merged: [Range<String.Index>] = []
+        for range in found.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if let last = merged.last, range.lowerBound <= last.upperBound {
+                merged[merged.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound)
+            } else {
+                merged.append(range)
+            }
+        }
+        return merged
+    }
+
     // MARK: - Quotes
 
     /// The message a quote in your message `itemID` came from: the newest one before it whose

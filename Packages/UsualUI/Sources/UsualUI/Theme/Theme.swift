@@ -87,6 +87,13 @@ public enum Theme {
     /// stands out from the pane at 3:1 or more in both appearances.
     static let foundFill = Color(light: 0xFFF0C2, dark: 0x3D3212)
     static let foundBorder = Color(light: 0xB87A00, dark: 0xE0B04A)
+    /// Find's words in the message shown, as Safari and Notes mark them: a bright yellow, with
+    /// `findCurrentInk` on it whatever the bubble's ink (11.6:1 in both appearances).
+    static let findCurrent = Color(light: 0xFFC21A, dark: 0xF5C542)
+    static let findCurrentInk = Color(hex: 0x111111)
+    /// Find's words in the other messages it matched: the same yellow, faint enough that each ink
+    /// keeps reading on it, on any bubble (`design-system.md`).
+    static let findMatch = Color(light: 0xFFC21A, dark: 0xF5C542, lightOpacity: 0.35, darkOpacity: 0.18)
 
     /// Avatar colours for agents whose profile doesn't set one.
     static let agentColors: [RGB] = [0x6E7BFF, 0x1FA971, 0xF2A30F, 0xF0565E, 0x8B5CF6, 0x0EA5E9].map(RGB.init)
@@ -180,20 +187,24 @@ extension Color {
     }
 
     /// A colour that follows the system light/dark appearance.
-    init(light: UInt32, dark: UInt32) {
+    init(light: UInt32, dark: UInt32, lightOpacity: Double = 1, darkOpacity: Double = 1) {
         let lightRGB = RGB(light)
         let darkRGB = RGB(dark)
         #if canImport(AppKit)
             self.init(
                 nsColor: NSColor(name: nil) { appearance in
-                    let rgb = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? darkRGB : lightRGB
-                    return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+                    let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                    let rgb = isDark ? darkRGB : lightRGB
+                    return NSColor(
+                        srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: isDark ? darkOpacity : lightOpacity)
                 })
         #else
             self.init(
                 uiColor: UIColor { traits in
-                    let rgb = traits.userInterfaceStyle == .dark ? darkRGB : lightRGB
-                    return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+                    let isDark = traits.userInterfaceStyle == .dark
+                    let rgb = isDark ? darkRGB : lightRGB
+                    return UIColor(
+                        red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: isDark ? darkOpacity : lightOpacity)
                 })
         #endif
     }

@@ -16,13 +16,15 @@
         /// The button's size once it's laid out: its words and their size vary.
         @State private var buttonSize = CGSize(width: 90, height: ReplyButton.height)
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        private var foundWords = FoundWords()
 
         var body: some View {
             let anchor = quoteSelection == nil || replying != nil ? nil : selection?.anchor
             let button = anchor.map { ReplyButton.frame(over: $0, size: buttonSize) }
             MessageTextView(
-                content: content, reply: quoteSelection == nil ? nil : { replying = $0 }, holding: replying != nil,
-                button: button
+                content: content, highlight: foundWords.highlight,
+                reply: quoteSelection == nil ? nil : { replying = $0 },
+                holding: replying != nil, button: button
             ) { selection = $0 }
             .overlay {
                 if let selection, let button {
@@ -121,6 +123,8 @@
 
     private struct MessageTextView: NSViewRepresentable {
         let content: MessageTextContent
+        /// Find's words, to mark in it.
+        let highlight: FindHighlight?
         let reply: ((SelectedWords) -> Void)?
         /// The Reply field is open: the selection stays while you type in it.
         let holding: Bool
@@ -138,6 +142,7 @@
             view.selected = selected
             view.button = button
             view.show(content)
+            view.mark(highlight)
         }
 
         func sizeThatFits(_ proposal: ProposedViewSize, nsView view: SelectableTextView, context: Context) -> CGSize? {
@@ -166,6 +171,9 @@
         private var sizes: [CGFloat: CGSize] = [:]
         /// A detected item's menu, waiting to see whether the click was the first of two.
         private var detectedMenu: Task<Void, Never>?
+        /// Find's words in this text, and where they are in it.
+        private var highlight: FindHighlight?
+        private var found: [NSRange] = []
 
         init() {
             let storage = NSTextStorage()
@@ -234,13 +242,40 @@
             guard content != self.content, let textStorage else { return }
             self.content = content
             sizes = [:]
-            let link: NSColor
-            if case .mine = content { link = RichText.userInk } else { link = .linkColor }
+            // A link's colour is in the text (`RichText`), where Find's ink for the match shown can
+            // take its place: the text view's link colour would win over it.
             linkTextAttributes = [
-                .foregroundColor: link, .underlineStyle: NSUnderlineStyle.single.rawValue,
-                .cursor: NSCursor.pointingHand,
+                .underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand,
             ]
             textStorage.setAttributedString(RichText.string(for: content))
+            if highlight != nil { markFound() }
+        }
+
+        /// Marks Find's words, or stops marking them.
+        func mark(_ highlight: FindHighlight?) {
+            guard highlight != self.highlight else { return }
+            self.highlight = highlight
+            markFound()
+        }
+
+        /// Finds `highlight`'s words in the text as it is now. The ink for the match shown is a
+        /// temporary attribute and the tints are drawn behind the words (`draw`), so neither lays
+        /// the text out again or changes what's copied.
+        private func markFound() {
+            guard let layoutManager, let textStorage else { return }
+            let was = found
+            if !was.isEmpty {
+                layoutManager.removeTemporaryAttribute(
+                    .foregroundColor, forCharacterRange: NSRange(location: 0, length: textStorage.length))
+            }
+            found = highlight?.ranges(in: textStorage.string) ?? []
+            if highlight?.isCurrent == true {
+                for range in found {
+                    layoutManager.addTemporaryAttribute(
+                        .foregroundColor, value: RichText.findCurrentInk, forCharacterRange: range)
+                }
+            }
+            if !was.isEmpty || !found.isEmpty { needsDisplay = true }
         }
 
         /// As wide as its longest line, up to `width`, and as tall as its lines at that width.
@@ -565,7 +600,33 @@
                     NSBezierPath(roundedRect: bar, xRadius: 1.5, yRadius: 1.5).fill()
                 }
             }
+            drawFound()
             super.draw(dirtyRect)
+        }
+
+        /// A tint behind each of Find's words, as tall as the words' own line rather than the
+        /// line's spacing, on each line a word runs across.
+        private func drawFound() {
+            guard let highlight, !found.isEmpty, let layoutManager, let textContainer, let textStorage else { return }
+            NSColor(highlight.fill).setFill()
+            let origin = textContainerOrigin
+            for range in found where NSMaxRange(range) <= textStorage.length {
+                let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+                layoutManager.enumerateLineFragments(forGlyphRange: glyphs) { line, _, _, lineGlyphs, _ in
+                    let part = NSIntersectionRange(glyphs, lineGlyphs)
+                    guard part.length > 0 else { return }
+                    let span = layoutManager.boundingRect(forGlyphRange: part, in: textContainer)
+                    let index = layoutManager.characterIndexForGlyph(at: part.location)
+                    let font =
+                        textStorage.attribute(.font, at: index, effectiveRange: nil) as? NSFont
+                        ?? .systemFont(ofSize: Theme.messageSize)
+                    let baseline = line.minY + layoutManager.location(forGlyphAt: part.location).y
+                    let rect = NSRect(
+                        x: origin.x + span.minX - 1.5, y: origin.y + baseline - font.ascender - 1,
+                        width: span.width + 3, height: font.ascender - font.descender + 2)
+                    NSBezierPath(roundedRect: rect, xRadius: 3, yRadius: 3).fill()
+                }
+            }
         }
     }
 

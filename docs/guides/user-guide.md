@@ -666,9 +666,11 @@ These work the same in a chat and a room.
 - **Find.** ⌘F on the Mac, or **Find in Chat** in the **…** menu at the top right on iPhone (**Find
   in Room** in a room), opens a find bar under the name. Type two letters or more: each message
   holding every word you typed gets a yellow mark in the margin, ignoring case and accents, and the
-  bar counts them ("1 of 12"). It starts at the newest. Return or ⌘G goes further back, Shift-Return
-  or ⇧⌘G forward, and the arrows in the bar do the same; the message shown is outlined for a
-  moment. Escape or **Done** closes it. It looks in what you and the Bots wrote, as search does, not
+  bar counts those messages ("1 of 12"). The words themselves are marked too: in bright yellow
+  everywhere they appear in the message shown, and in a paler yellow in the others. It starts at the
+  newest. Return or ⌘G goes further back, Shift-Return or ⇧⌘G forward, and the arrows in the bar do
+  the same; the message shown is outlined for a moment. Escape or **Done** closes it and clears the
+  marks. It looks in what you and the Bots wrote, as search does, not
   in tool lines, command output or a reply's quote. To search all your chats at once, use ⌘K (or
   search on iPhone).
 - **Days and your messages.** On the Mac, with **Show an outline beside long chats** on in Settings ›

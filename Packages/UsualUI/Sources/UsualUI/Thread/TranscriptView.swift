@@ -649,6 +649,9 @@ struct UserBubbleContent: View {
     @Environment(\.messageTextSize) private var messageSize
     /// Your message's dates, places, numbers and paths (`MessageRow`).
     @Environment(\.detectedText) private var detectedText
+    #if os(iOS)
+        private var foundWords = FoundWords()
+    #endif
 
     var body: some View {
         // Attachments travel as `@image:`/`@file:` lines after the text; they show above it.
@@ -698,13 +701,13 @@ struct UserBubbleContent: View {
                             #else
                                 // Links underlined in the bubble's own ink: the link colour wouldn't
                                 // read on the bubble.
-                                Text(
-                                    DetectedText.mark(Links.detect(in: words), with: found, ink: Theme.userBubbleInk)
-                                        .underliningLinks()
-                                )
-                                .messageFont()
-                                .tint(Theme.userBubbleInk)
-                                .detectedTextActions(found)
+                                let shown = DetectedText.mark(
+                                    Links.detect(in: words), with: found, ink: Theme.userBubbleInk
+                                ).underliningLinks()
+                                Text(foundWords.highlight.map { $0.marked(shown) } ?? shown)
+                                    .messageFont()
+                                    .tint(Theme.userBubbleInk)
+                                    .detectedTextActions(found)
                             #endif
                         }
                     }

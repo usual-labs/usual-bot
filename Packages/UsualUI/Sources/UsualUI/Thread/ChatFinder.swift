@@ -16,6 +16,9 @@ import SwiftUI
     private(set) var matches: [Int] = []
     /// Which of `matches` is shown, from 0 (the newest).
     private(set) var current = 0
+    /// The query `matches` were found for. The field's words run ahead of it as you type, until
+    /// they're found again, so the words marked in the messages are never the new ones in the old.
+    private var found = ""
     /// Goes up when ⌘F asks for the field again while the bar is open.
     private(set) var focusRequests = 0
     /// A jump for the conversation to take (`jumpTaken`).
@@ -73,6 +76,7 @@ import SwiftUI
         query = ""
         matches = []
         marked = []
+        found = ""
         current = 0
     }
 
@@ -115,6 +119,13 @@ import SwiftUI
         return matches.indices.contains(current) && matches[current] == item ? .current : .match
     }
 
+    /// How the words found are marked in `item`'s text: strongly in the message shown, softly in
+    /// the others. Find steps message by message, so every place they are in the one shown is
+    /// marked strongly. `nil` while Find is closed, having read only `isFinding`.
+    func highlight(of item: Int) -> FindHighlight? {
+        mark(of: item).map { FindHighlight(query: found, isCurrent: $0 == .current) }
+    }
+
     /// "3 of 12", "No matches", or nothing while the query is too short.
     var countText: String {
         guard MessageSearch(query) != nil else { return "" }
@@ -127,6 +138,7 @@ import SwiftUI
         let shown = keeping && matches.indices.contains(current) ? matches[current] : nil
         matches = index.matches(query, in: items())
         marked = Set(matches)
+        found = query
         current = shown.flatMap { matches.firstIndex(of: $0) } ?? 0
     }
 
