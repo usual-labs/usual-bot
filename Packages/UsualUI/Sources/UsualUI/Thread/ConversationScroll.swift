@@ -315,9 +315,8 @@ struct ConversationScroll<Content: View>: View {
         #else
             apply {
                 let move = $0.update(viewport)
-                _ = $0.landOpening()
-                if case .end(let offset) = $0.phoneOpening(spot: opening) { return offset }
-                return move
+                $0.heldLineReport()
+                return $0.phoneOpening(spot: opening) ?? move
             }
             moveToLine()
         #endif
@@ -465,24 +464,19 @@ struct ConversationScroll<Content: View>: View {
 
         /// The NEW line was laid out: the opening may put it under the bar now (`phoneOpening`).
         private func lineLaidOut(at top: CGFloat) {
-            apply {
-                if case .end(let offset) = $0.newLineLaidOut(at: top, spot: opening) { return offset }
-                return nil
-            }
+            apply { $0.newLineLaidOut(at: top, spot: opening) }
             moveToLine()
         }
 
-        /// Puts the NEW line under the bar, without animation, once this pass is over: the move just
-        /// asked for, or again while it hasn't landed (`openingRetry`). Once a turn.
+        /// Puts the NEW line under the bar, without animation, once this pass is over, and again
+        /// while it hasn't landed (`lineMove`), also when no report comes to say. Once a turn.
         private func moveToLine() {
-            guard scroll.openingRetry() != nil, !tracker.lineMoveQueued else { return }
+            guard scroll.opening.isAsking, !tracker.lineMoveQueued else { return }
             tracker.lineMoveQueued = true
             DispatchQueue.main.async {
                 tracker.lineMoveQueued = false
-                guard let offset = scroll.openingRetry() else { return }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { position.scrollTo(y: offset) }
+                apply { $0.lineMove() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { moveToLine() }
             }
         }
 

@@ -4,8 +4,8 @@ import Testing
 @testable import UsualUI
 
 /// iPhone: a chat with new messages opens with its NEW line just under the bar, decided once both
-/// the scroll view and the line have reported, in one move. Asking for the move decides: reports
-/// from before it lands don't undo it. These call what `ConversationScroll` calls on iPhone.
+/// the scroll view and the line have reported, in one move, and held there until you move the
+/// chat. These call what `ConversationScroll` calls on iPhone.
 struct PhoneOpeningTests {
     /// 3,000 pt of messages in a 700 pt scroll view: the end is at 2,300.
     private func viewport(_ offset: CGFloat, height: CGFloat = 3_000) -> ConversationViewport {
@@ -21,8 +21,17 @@ struct PhoneOpeningTests {
         spot: (ConversationOpening.Moment) -> ConversationOpening.Spot?
     ) -> CGFloat? {
         let move = state.update(viewport)
-        _ = state.landOpening()
-        return state.phoneOpening(spot: spot)?.offset ?? move
+        state.heldLineReport()
+        return state.phoneOpening(spot: spot) ?? move
+    }
+
+    /// Opened at a line at 300, landed at 296.
+    private func landed() -> ConversationScrollState {
+        var state = ConversationScrollState()
+        _ = report(&state, viewport(2_300), spot: row)
+        _ = state.newLineLaidOut(at: 300, spot: row)
+        _ = report(&state, viewport(296), spot: row)
+        return state
     }
 
     @Test func opensAtTheLineOnceBothHaveReported() {
@@ -30,8 +39,8 @@ struct PhoneOpeningTests {
         // The scroll view starts at the end; the line hasn't said where it is.
         #expect(report(&state, viewport(2_300), spot: row) == nil)
         #expect(state.followsEnd)
-        let step = state.newLineLaidOut(at: 1_000, spot: row)
-        #expect(step == .line(.init(token: 1, offset: 1_000 - ConversationOpening.phoneGap)))
+        #expect(state.newLineLaidOut(at: 1_000, spot: row) == nil)
+        #expect(state.opening.held == 1_000 - ConversationOpening.phoneGap)
         #expect(!state.followsEnd)
         #expect(state.opening.isAsking)
     }
@@ -39,7 +48,8 @@ struct PhoneOpeningTests {
     @Test func theLineMayReportFirst() {
         var state = ConversationScrollState()
         #expect(state.newLineLaidOut(at: 1_000, spot: row) == nil)
-        #expect(report(&state, viewport(2_300), spot: row) == 1_000 - ConversationOpening.phoneGap)
+        #expect(report(&state, viewport(2_300), spot: row) == nil)
+        #expect(state.opening.held == 1_000 - ConversationOpening.phoneGap)
     }
 
     /// A report from before the move lands still shows the end: it moves nothing, doesn't make the
@@ -62,23 +72,85 @@ struct PhoneOpeningTests {
         #expect(!state.followsEnd)
     }
 
-    /// The scroll view dropped the move: it's asked for again until a report shows it landed, but
-    /// not under a finger.
-    @Test func aMoveThatDidntLandIsAskedAgain() {
+    /// The scroll view dropped the move: it's made again until a report shows it landed, but not
+    /// under a finger, and given up after `maxAsks`: the end, as main, with the line out of sight.
+    @Test func aMoveThatDidntLandIsMadeAgainThenGivenUp() {
         var state = ConversationScrollState()
         _ = report(&state, viewport(2_300), spot: row)
         _ = state.newLineLaidOut(at: 1_000, spot: row)
-        #expect(state.openingRetry() == 996)
-        _ = report(&state, viewport(2_100), spot: row)
-        #expect(state.openingRetry() == 996)
-        _ = state.scrollingByHand(true, touching: true)
-        #expect(state.openingRetry() == nil)
+        for _ in 0..<ConversationOpening.maxAsks {
+            #expect(state.lineMove() == 996)
+            _ = report(&state, viewport(2_100), spot: row)
+        }
+        #expect(state.lineMove() == 2_300)
+        #expect(state.followsEnd)
+        #expect(state.opening.held == nil)
 
         var landing = ConversationScrollState()
         _ = report(&landing, viewport(2_300), spot: row)
         _ = landing.newLineLaidOut(at: 1_000, spot: row)
-        _ = report(&landing, viewport(996), spot: row)
-        #expect(landing.openingRetry() == nil)
+        _ = landing.scrollingByHand(true, touching: true)
+        #expect(landing.lineMove() == nil)
+    }
+
+    /// Given up with the line on screen, the chat stays where it is.
+    @Test func givenUpWithTheLineInSightStays() {
+        var state = ConversationScrollState()
+        _ = report(&state, viewport(2_300), spot: row)
+        _ = state.newLineLaidOut(at: 1_000, spot: row)
+        _ = report(&state, viewport(900), spot: row)
+        for _ in 0..<ConversationOpening.maxAsks { _ = state.lineMove() }
+        #expect(state.lineMove() == nil)
+        #expect(!state.followsEnd)
+        #expect(state.opening.held == nil)
+    }
+
+    /// Held at the line, nothing comes in above it to move it; a touch lets earlier messages come.
+    @Test func earlierMessagesWaitWhileTheLineIsHeld() {
+        var state = landed()
+        #expect(!state.opening.isAsking)
+        #expect(!state.nearsTop)
+        _ = report(&state, viewport(296, height: 3_400), spot: row)
+        #expect(!state.nearsTop)
+        _ = state.scrollingByHand(true, touching: true)
+        _ = state.scrollingByHand(false)
+        #expect(state.nearsTop)
+    }
+
+    /// Held, the line laid out elsewhere is moved to again; a move nobody asked for (VoiceOver,
+    /// the keys) ends the hold.
+    @Test func aHeldLineThatMovesIsFollowedAndAnyOtherMoveEndsIt() {
+        var state = landed()
+        _ = state.newLineLaidOut(at: 340, spot: row)
+        #expect(state.opening.held == 336)
+        #expect(state.lineMove() == 336)
+        _ = report(&state, viewport(336), spot: row)
+        #expect(!state.nearsTop)
+        _ = report(&state, viewport(500), spot: row)
+        #expect(state.opening.held == nil)
+        #expect(state.nearsTop)
+    }
+
+    /// The message box tapped: the keyboard moves the chat as always, what was at the bottom staying
+    /// above it, and the hold ends.
+    @Test func theKeyboardMovesTheChatAsAlwaysAndEndsTheHold() {
+        var state = landed()
+        state.keepsBottomOnResize = true
+        let up = ConversationViewport(contentHeight: 3_000, height: 400, offset: 296)
+        #expect(report(&state, up, spot: row) == 596)
+        _ = report(&state, ConversationViewport(contentHeight: 3_000, height: 400, offset: 596), spot: row)
+        #expect(state.opening.held == nil)
+    }
+
+    /// Another load while the move hasn't landed: the end, as any load.
+    @Test func aReloadEndsTheAsk() {
+        var state = ConversationScrollState()
+        _ = report(&state, viewport(2_300), spot: row)
+        _ = state.newLineLaidOut(at: 1_000, spot: row)
+        _ = report(&state, viewport(2_100), spot: row)
+        #expect(state.reload(1) == 2_300)
+        #expect(state.followsEnd)
+        #expect(!state.opening.isAsking)
     }
 
     @Test func nothingNewStaysAtTheEnd() {
@@ -94,21 +166,8 @@ struct PhoneOpeningTests {
     @Test func newMessagesThatFitOpenAtTheEnd() {
         var state = ConversationScrollState()
         _ = report(&state, viewport(2_300), spot: row)
-        #expect(state.newLineLaidOut(at: 2_500, spot: row) == .end(nil))
+        #expect(state.newLineLaidOut(at: 2_500, spot: row) == nil)
         #expect(state.followsEnd)
-        #expect(!state.opening.isAsking)
-    }
-
-    /// Something above the line grew before the move landed: it's asked again for where the line is.
-    @Test func aLineMovedBeforeTheLandingIsAskedAgain() {
-        var state = ConversationScrollState()
-        _ = report(&state, viewport(2_300), spot: row)
-        _ = state.newLineLaidOut(at: 1_000, spot: row)
-        #expect(state.newLineLaidOut(at: 1_000, spot: row) == nil)
-        #expect(state.newLineLaidOut(at: 1_040, spot: row) == .line(.init(token: 2, offset: 1_036)))
-        #expect(report(&state, viewport(996), spot: row) == nil)
-        #expect(state.opening.isAsking)
-        _ = report(&state, viewport(1_036), spot: row)
         #expect(!state.opening.isAsking)
     }
 
@@ -121,7 +180,8 @@ struct PhoneOpeningTests {
         #expect(state.reload(1) == nil)
         #expect(!state.followsEnd)
         #expect(report(&state, viewport(2_300, height: 3_600), spot: row) == nil)
-        #expect(state.newLineLaidOut(at: 2_000, spot: row) == .line(.init(token: 1, offset: 1_996)))
+        #expect(state.newLineLaidOut(at: 2_000, spot: row) == nil)
+        #expect(state.opening.held == 1_996)
     }
 
     /// The load left no line in what's shown: the end, as any load.

@@ -48,7 +48,7 @@ struct ConversationOpening {
     #endif
 
     /// The moment for the scroll view's next report: the first, or a kept chat shown again.
-    private(set) var due: Moment? = .first
+    fileprivate(set) var due: Moment? = .first
     /// The load the opening waits for, the one the chat was loading as it opened: until its first
     /// layout, a touch, or another load.
     private(set) var awaited: Int?
@@ -57,42 +57,25 @@ struct ConversationOpening {
     /// The row is pinned where the opening put it (`RowAnchor.pin`), until you move the chat.
     private(set) var keepsRow = false
 
-    /// iPhone: a move to the NEW line, asked for by `phoneOpening`, until a report shows it landed.
-    struct Ask: Equatable {
-        /// Tells this ask from an earlier one.
-        var token: Int
-        /// Where the scroll view goes, from the content's top.
-        var offset: CGFloat
+    /// iPhone: where the NEW line is held, just under the bar, from the content's top: from the
+    /// move asked for until you move the chat. Meanwhile no earlier messages come in above it.
+    fileprivate(set) var held: CGFloat? {
+        didSet { atLine = false }
     }
-
-    /// iPhone: what the opening does at a moment.
-    enum Step: Equatable {
-        /// The end, following it: nothing to open at, or what's new fits on screen. The
-        /// correction there, if any.
-        case end(CGFloat?)
-        /// The NEW line just under the bar, in one move without animation.
-        case line(Ask)
-
-        var offset: CGFloat? {
-            switch self {
-            case .end(let offset): offset
-            case .line(let ask): ask.offset
-            }
-        }
-    }
-
-    /// iPhone: the move asked for that hasn't landed. Until it does, no report moves the chat, makes
-    /// it follow the end, or adds earlier messages above it.
-    private(set) var asking: Ask?
-    private var asks = 0
+    /// iPhone: a report has shown the chat at `held`; `sawLine` once one has since the moment.
+    fileprivate var atLine = false
+    fileprivate var sawLine = false
+    /// iPhone: moves made to the line since the moment, up to `maxAsks`.
+    fileprivate var asks = 0
+    static let maxAsks = 10
     /// iPhone: the NEW line's top in the content, as last laid out; forgotten when a load asks
     /// for it again.
-    private(set) var lineTop: CGFloat?
+    fileprivate(set) var lineTop: CGFloat?
     /// iPhone: touched, sent from, or taken to the end since it opened: a load no longer moves it.
-    private(set) var moved = false
+    private var moved = false
 
-    /// A move to the NEW line is under way. Never on the Mac.
-    var isAsking: Bool { asking != nil }
+    /// A move to the NEW line hasn't landed. Never on the Mac.
+    var isAsking: Bool { held != nil && !atLine }
 
     /// The scroll view reported: the moment due, taken once.
     mutating func take() -> Moment? {
@@ -118,6 +101,7 @@ struct ConversationOpening {
     /// the chat, not the end.
     mutating func reloaded(_ load: Int) -> Bool {
         defer { landed = nil }
+        held = nil
         if load == landed || load == awaited { return true }
         awaited = nil
         keepsRow = false
@@ -139,7 +123,7 @@ struct ConversationOpening {
         landed = nil
         keepsRow = false
         moved = true
-        asking = nil
+        held = nil
         if due == .lineLoad { due = nil }
     }
 
@@ -158,30 +142,14 @@ struct ConversationOpening {
 }
 
 extension ConversationOpening {
-    /// iPhone: the moment due has been taken.
-    fileprivate mutating func settle() { due = nil }
-
-    fileprivate mutating func ask(at offset: CGFloat) -> Ask {
-        asks += 1
-        let ask = Ask(token: asks, offset: offset)
-        asking = ask
-        return ask
-    }
-
-    /// iPhone: a report showed `ask` where it went.
-    fileprivate mutating func land(_ ask: Ask) {
-        if asking == ask { asking = nil }
-    }
-
-    fileprivate mutating func laidOut(at top: CGFloat) { lineTop = top }
-
     /// iPhone: a load left a NEW line (`ConversationOpening.Moment.lineLoad`). `false` once you've
     /// moved the chat.
     fileprivate mutating func lineLoaded() -> Bool {
         guard !moved else { return false }
         due = .lineLoad
         lineTop = nil
-        asking = nil
+        held = nil
+        asks = 0
         return true
     }
 }
@@ -190,58 +158,76 @@ extension ConversationScrollState {
     /// iPhone: where the opening puts the chat, once a moment is due and both the scroll view and
     /// the NEW line have said where they are, whichever reports last: the line just under the bar
     /// (`ConversationOpening.phoneGap`), or the end when it has nothing to open at or what's new
-    /// fits on screen, as on the Mac (`open(at:)`). `nil` does nothing. Asking for the move
-    /// decides: the chat stops following the end, and nothing but a touch, a send or Jump to
-    /// Latest changes that. The caller makes the move once this has returned.
-    mutating func phoneOpening(spot: (ConversationOpening.Moment) -> ConversationOpening.Spot?)
-        -> ConversationOpening.Step?
-    {
-        guard let moment = opening.due, let viewport else { return nil }
+    /// fits on screen, as on the Mac (`open(at:)`). Returns a move to the end; the move to the line
+    /// is made once this pass is over (`lineMove`). Asking for it decides: the chat stops following
+    /// the end.
+    mutating func phoneOpening(spot: (ConversationOpening.Moment) -> ConversationOpening.Spot?) -> CGFloat? {
+        guard let moment = opening.due, viewport != nil else { return nil }
         guard spot(moment)?.row != nil else {
-            opening.settle()
+            opening.due = nil
             // Nothing to open at: the first layout leaves the chat at the end it starts at; a
             // load goes there, as any load does.
-            return moment == .first ? nil : .end(placeOpening(followsEnd: true))
+            return moment == .first ? nil : placeOpening(followsEnd: true)
         }
         // The line hasn't been laid out yet: its report decides.
         guard let top = opening.lineTop else { return nil }
-        opening.settle()
-        let offset = max(top - ConversationOpening.phoneGap, 0)
-        guard offset < viewport.end - 0.5 else { return .end(placeOpening(followsEnd: true)) }
-        _ = placeOpening(followsEnd: false)
-        return .line(opening.ask(at: offset))
+        opening.due = nil
+        return holdLine(at: top)
     }
 
-    /// iPhone: the NEW line was laid out with its top at `top` in the content. A move under way
-    /// that it moved from is asked again; a moment waiting for it is taken.
+    /// iPhone: the NEW line was laid out with its top at `top` in the content. Held, and moved
+    /// from where it was, it's moved to again; a moment waiting for it is taken.
     mutating func newLineLaidOut(
         at top: CGFloat, spot: (ConversationOpening.Moment) -> ConversationOpening.Spot?
-    ) -> ConversationOpening.Step? {
-        opening.laidOut(at: top)
-        if let ask = opening.asking, let viewport {
-            let offset = min(max(top - ConversationOpening.phoneGap, 0), viewport.end)
-            return abs(offset - ask.offset) > 0.5 ? .line(opening.ask(at: offset)) : nil
+    ) -> CGFloat? {
+        opening.lineTop = top
+        if let held = opening.held, abs(max(top - ConversationOpening.phoneGap, 0) - held) > 0.5 {
+            return holdLine(at: top)
         }
         return phoneOpening(spot: spot)
     }
 
-    /// iPhone: the report just taken shows the move asked for, so it landed. What's below the line
-    /// is on screen, so it isn't counted as new below.
-    mutating func landOpening() -> ConversationOpening.Ask? {
-        guard let ask = opening.asking, let viewport, abs(viewport.offset - min(ask.offset, viewport.end)) <= 1
-        else { return nil }
-        opening.land(ask)
-        dismissNew()
-        return ask
+    private mutating func holdLine(at top: CGFloat) -> CGFloat? {
+        guard let viewport else { return nil }
+        let offset = max(top - ConversationOpening.phoneGap, 0)
+        guard offset < viewport.end - 0.5 else {
+            opening.held = nil
+            return placeOpening(followsEnd: true)
+        }
+        opening.held = offset
+        _ = placeOpening(followsEnd: false)
+        return nil
     }
 
-    /// iPhone: a report while the move hasn't landed, not by hand: the move to ask for again. The
-    /// scroll view drops a move asked for in its first layout, as it puts the content at its end
-    /// then (`defaultScrollAnchor`), so the move is made after the report that asked for it, and
-    /// again after any report that shows it didn't happen.
-    func openingRetry() -> CGFloat? {
-        guard let ask = opening.asking, !isScrollingByHand else { return nil }
-        return ask.offset
+    /// iPhone: the report just taken, while the line is held. At the line, the move landed: the
+    /// replies below it are what the chat opened at, not news to point to (`dismissNew`, the
+    /// pill's ×). Away from it once there, something moved the chat that wasn't the opening:
+    /// VoiceOver, the keys, or the keyboard, which moves it as always (`keepingBottom`). The
+    /// chat is yours then, as after a touch.
+    mutating func heldLineReport() {
+        guard let held = opening.held, let viewport else { return }
+        if abs(viewport.offset - held) <= 1 {
+            guard !opening.atLine else { return }
+            opening.atLine = true
+            opening.sawLine = true
+            dismissNew()
+        } else if opening.atLine {
+            opening.touched()
+        }
+    }
+
+    /// iPhone: the move to the line to make now, while it hasn't landed. The scroll view drops one
+    /// asked for in its first layout, as it puts the content at its end then
+    /// (`defaultScrollAnchor`), so it's made after the pass that asked, and again until a report
+    /// shows it. After `maxAsks` it's given up: with the line out of sight and never reached, the
+    /// chat goes to the end, as a load always did; otherwise it stays.
+    mutating func lineMove() -> CGFloat? {
+        guard let held = opening.held, !opening.atLine, !isScrollingByHand, let viewport else { return nil }
+        opening.asks += 1
+        guard opening.asks > ConversationOpening.maxAsks else { return held }
+        let shown = opening.lineTop.map { $0 >= viewport.offset && $0 < viewport.offset + viewport.height } ?? false
+        opening.held = nil
+        return shown || opening.sawLine ? nil : placeOpening(followsEnd: true)
     }
 
     /// iPhone: a load left the chat on screen with a NEW line (`ChatThread.lineLoads`). Unless you've

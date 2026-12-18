@@ -21,7 +21,7 @@ import SwiftUI
     #if os(iOS)
         /// The chat's `lineLoads` already taken (`takeLineLoad`); `nil` until it appears.
         var lineLoads: Int?
-        /// A move to the NEW line waits for the pass to end (`queueLineMove`).
+        /// A move to the NEW line waits for the pass to end (`moveToLine`).
         var lineMoveQueued = false
     #endif
     #if os(macOS)

@@ -276,7 +276,8 @@ public final class ChatThread {
             }
             if !oldValue {
                 newLines.cameOnScreen(unread: unreadCount, since: lastViewed)
-                readBeforeLoad = lastViewed
+                // Attached, no load is coming (`open` refuses).
+                readBeforeLoad = isAttached ? nil : lastViewed ?? .distantFuture
             }
             markViewed()
             #if DEBUG
@@ -292,11 +293,17 @@ public final class ChatThread {
     /// Where the NEW line goes (`NewLineKeeper`).
     public private(set) var newLine: NewLine?
     /// The read time the chat had as it came on screen, kept for its first load after that
-    /// (`placeLineAfterLoad`).
+    /// (`placeLineAfterLoad`); `.distantFuture` with none, so nothing in that load is newer.
     @ObservationIgnored var readBeforeLoad: Date?
     /// Counts the loads that left the chat on screen with a NEW line (`placeLineAfterLoad`).
     /// iPhone's conversation opens at the line after each.
     public internal(set) var lineLoads = 0
+    /// iPhone only: the Mac opens at the end of what it has as it comes on screen, as before.
+    #if os(iOS)
+        var placesLineAfterLoad = true
+    #else
+        var placesLineAfterLoad = false
+    #endif
 
     private var openTask: Task<Void, Never>?
     /// Which open `openTask` is: one let go of mid-open (`detach`) can be followed by another, which

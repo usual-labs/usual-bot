@@ -89,14 +89,15 @@ extension ChatThread {
     /// stale saved copy), the chat had no line and opened at the end. A reply you watched arrive
     /// or a message you sent drops that read time (`readBeforeLoad`), as does leaving the chat,
     /// and so does this load; Mark as Unread's message keeps its line. `lineLoads` counts the
-    /// loads that leave a line, which iPhone opens at.
+    /// loads that leave a line placed since the chat came on screen, which iPhone opens at; one
+    /// kept from before you went away isn't.
     func placeLineAfterLoad() {
-        guard let since = readBeforeLoad, isVisible else { return }
+        guard placesLineAfterLoad, let since = readBeforeLoad, isVisible else { return }
         readBeforeLoad = nil
         guard newLine?.isReturnPoint != true else { return }
         let news = state.items.count { $0.isNews && ($0.date ?? .distantPast) > since }
-        if news > 0 { newLines.loaded(unread: news, since: since) }
-        if newLine != nil { lineLoads += 1 }
+        newLines.cameOnScreen(unread: news, since: since)
+        if newLines.placed { lineLoads += 1 }
     }
 
     /// The chat on screen picked again, in the sidebar or from its tile: for one marked unread,

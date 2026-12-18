@@ -1136,25 +1136,17 @@ read at Hermes `2bd378ed1b`.
     ends too soon below the row, the chat goes to the end.
   - Mac: the label sits about 12 pt under what covers the top, the header's fade or a bar pinned under
     it, worked out each time the row is placed, so a bar that comes or goes keeps the rule.
-- **Where the line goes comes from the read time, as in Telegram and Matrix.** A chat remembers the
-  read time it had as it came on screen (`readBeforeLoad`), since coming on screen marks it read.
-  Its first load after that, an attach or a catch-up, is the opening's own: replies in it newer
-  than that time get the line. That covers every way in whose copy lacked the reply: a
-  notification tapped before iOS woke the app for it, a cold launch from the offline cache, a stale
-  saved copy. A reply you watch arrive, a send, or leaving the chat drops the time. Mark as
-  Unread's message keeps its line. `lineLoads` counts the loads that leave a line.
-- **iPhone decides from where the NEW line says it's laid out** (`phoneOpening`), once both it
-  and the scroll view have reported, and moves there by offset, without animation, the line 4 pt
-  under whatever covers the top. Asking for the move decides: the chat stops following the end,
-  and until the move lands no report moves it, makes it follow the end or adds messages above.
-  After a load that left a line it opens there again, unless you touched, sent or used Jump to
-  Latest since it opened.
-  - Traps: a first position by ID left the chat at the top of its page; a move by ID put the line
-    11–12 pt under the bar; a report from before the landing still shows the end, and letting it
-    turn following on sent the chat back; reading the scroll state inside its own change crashed
-    (overlapping access).
-  - The Mac's scroll doesn't use `lineLoads`: a load that places the line there draws it, but the
-    chat stays at the end.
+- **iPhone: where the line goes comes from the read time, as in Telegram and Matrix.** The read
+  time a chat had as it came on screen unattached (`readBeforeLoad`) is kept for its first load,
+  an attach or a catch-up: replies newer than it get the line, so a notification tapped before
+  the app woke, a cold launch or a stale copy still open at the reply. Off on the Mac, which draws
+  as before (`placesLineAfterLoad`).
+- **iPhone moves by offset to where the NEW line says it's laid out** (`phoneOpening`), 4 pt under
+  the bar, and holds it there until anything else moves the chat: a touch, a send, Jump to Latest,
+  VoiceOver, the keys, the keyboard. Earlier messages wait meanwhile: loading them above moved the
+  line 3,000 pt. A move not seen to land after 10 tries goes to the end.
+  - Traps: a move asked for in the first layout is dropped; a move by ID put the line 11–12 pt
+    under the bar; reading the scroll state inside its own change crashed (overlapping access).
 
 ## Bot pictures
 

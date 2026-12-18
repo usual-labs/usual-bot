@@ -47,7 +47,7 @@ public struct NewLine: Equatable, Sendable {
 struct NewLineKeeper {
     private(set) var line: NewLine?
     /// Placed since the chat last came on screen.
-    private var placed = false
+    private(set) var placed = false
     /// Opened since it last came on screen.
     private var isOpen = false
 
@@ -55,12 +55,6 @@ struct NewLineKeeper {
         guard let unread = NewLine.unread(count: count, since: lastViewed) else { return }
         line = unread
         placed = true
-    }
-
-    /// The chat's first load since it came on screen brought `count` replies after `lastViewed`,
-    /// its read time then (`ChatThread.placeLineAfterLoad`): the line goes above the first.
-    mutating func loaded(unread count: Int, since lastViewed: Date) {
-        cameOnScreen(unread: count, since: lastViewed)
     }
 
     mutating func wentOffScreen() {

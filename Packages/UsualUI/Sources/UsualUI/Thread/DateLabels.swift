@@ -92,7 +92,9 @@ struct NewMessagesLine: View {
                     .id(report.generation)
                     .onGeometryChange(for: CGFloat.self) {
                         $0.frame(in: .named(FoldReveal.space)).minY
-                    } action: { report.laidOut($0) }
+                    } action: {
+                        report.laidOut($0)
+                    }
             }
         }
         .accessibilityElement(children: .ignore)
@@ -108,9 +110,12 @@ struct NewMessagesLine: View {
 /// iPhone: where the NEW line says it was laid out, in the conversation's content
 /// (`FoldReveal.space`), for the chat to open at it (`ConversationScrollState.phoneOpening`).
 /// `generation` is the chat's `lineLoads`, so each load that leaves a line measures it again.
-struct NewLineReport {
+/// Equal by it alone: a new closure on every scroll update would draw the line again each time.
+struct NewLineReport: Equatable {
     var generation: Int
     var laidOut: (CGFloat) -> Void
+
+    static func == (a: Self, b: Self) -> Bool { a.generation == b.generation }
 }
 
 extension EnvironmentValues {

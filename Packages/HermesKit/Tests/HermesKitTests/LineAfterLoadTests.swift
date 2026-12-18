@@ -47,7 +47,9 @@ struct LineAfterLoadTests {
     private func thread(_ gateway: ScriptedGateway) async -> ChatThread {
         let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
-        return ChatThread(contactID: "scribe", cached: saved, channel: { channel })
+        let thread = ChatThread(contactID: "scribe", cached: saved, channel: { channel })
+        thread.placesLineAfterLoad = true
+        return thread
     }
 
     private func lineItem(_ thread: ChatThread) -> TranscriptItem.Content? {
@@ -71,15 +73,6 @@ struct LineAfterLoadTests {
         #expect(thread.unreadCount == 0)
     }
 
-    @Test func aLoadWithNothingNewerLeavesNoLine() async throws {
-        let gateway = ScriptedGateway()
-        let thread = await thread(gateway)
-        thread.isVisible = true
-        try await load(thread, on: gateway, resumed(newer: 0))
-        #expect(thread.newLine == nil)
-        #expect(thread.lineLoads == 0)
-    }
-
     /// The count was right as it came on screen (the app was woken for the reply): the line is
     /// placed then, and the load keeps it, which tells iPhone to stay at it rather than go to the end.
     @Test func aLineThereBeforeTheLoadStaysAndCounts() async throws {
@@ -97,6 +90,49 @@ struct LineAfterLoadTests {
 
         try await load(thread, on: gateway, resumed(newer: 2))
         #expect(lineItem(thread) == .assistant("New 1"))
+        #expect(thread.lineLoads == 1)
+    }
+
+    /// No read time on this device (it never saw the chat): the line the unread count placed stays
+    /// through the load, which counts as the opening's.
+    @Test func noReadTimeKeepsTheLine() async throws {
+        let gateway = ScriptedGateway()
+        let thread = await thread(gateway)
+        thread.lastViewed = nil
+        thread.unreadCount = 1
+        thread.isVisible = true
+        #expect(lineItem(thread) == .assistant("Old"))
+
+        try await load(thread, on: gateway, resumed(newer: 0))
+        #expect(lineItem(thread) == .assistant("Old"))
+        #expect(thread.lineLoads == 1)
+    }
+
+    /// Attached as it comes on screen: no load is coming to open it, so a much later one can't.
+    @Test func anAttachedChatKeepsNoReadTime() async throws {
+        let gateway = ScriptedGateway()
+        let thread = await thread(gateway)
+        try await load(thread, on: gateway, resumed(newer: 0))
+        thread.isVisible = true
+        #expect(thread.readBeforeLoad == nil)
+    }
+
+    /// Back from away with nothing new, the line kept from before isn't the load's: the chat stays
+    /// where you left it.
+    @Test func backWithNothingNewIsNoLineLoad() async throws {
+        let gateway = ScriptedGateway()
+        let thread = await thread(gateway)
+        thread.isVisible = true
+        try await load(thread, on: gateway, resumed(newer: 1))
+        #expect(thread.lineLoads == 1)
+
+        thread.isVisible = false
+        thread.detach()
+        thread.isVisible = true
+        thread.open(knownID: "stored-1", dialect: .legacy)
+        _ = try await gateway.answer(gateway.socket.sent.count, method: "session.resume", result: resumed(newer: 1))
+        try await waitUntilOnMain { thread.isAttached }
+        #expect(thread.newLine != nil)
         #expect(thread.lineLoads == 1)
     }
 
@@ -139,7 +175,9 @@ struct LineAfterLoadTests {
     /// read time is dropped.
     @Test func aReplyYouWatchArriveIsNotNew() {
         let thread = ChatThread.sample(
-            "scribe", state: ThreadState(history: [HistoryMessage(role: "user", text: "Hi", timestamp: 950)], running: false))
+            "scribe",
+            state: ThreadState(history: [HistoryMessage(role: "user", text: "Hi", timestamp: 950)], running: false))
+        thread.placesLineAfterLoad = true
         thread.lastViewed = readUpTo
         thread.isVisible = true
         for (type, payload) in [
@@ -159,10 +197,11 @@ struct LineAfterLoadTests {
         let catchUp = CatchUpTests()
         let link = CatchUpTests.Link()
         let thread = ChatThread(contactID: "scout", channel: { link.channel })
+        thread.placesLineAfterLoad = true
         let (question, rest) = try await catchUp.startTurnThenDrop(thread, link: link, recording: recording, cut: 3)
         let epoch = try #require(rest.first?["replay_epoch"])
-        // Back on screen before the link: read up to before the reply.
-        thread.lastViewed = readUpTo
+        // Back on screen before the link, read up to the question: the reply after it is new.
+        thread.lastViewed = try #require(thread.state.items.last { $0.content == .user(question) }?.date)
         thread.isVisible = true
         #expect(thread.newLine == nil)
 
