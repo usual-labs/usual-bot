@@ -34,6 +34,8 @@ struct ConversationScrollState {
         didSet { if followsEnd { forgetNew() } }
     }
     private(set) var isScrollingByHand = false
+    /// The scroll view is drawing an animated scroll it was asked for (`.animating`).
+    private(set) var isAnimating = false
     /// A finger is on the screen. iPhone's drag puts back a move made under it, so earlier messages,
     /// which need one, wait for it to lift.
     private(set) var isTouching = false
@@ -50,6 +52,8 @@ struct ConversationScrollState {
     private var arrivalLoad: Int?
     /// Your messages as last counted, to tell one you sent from a reload.
     private var lastSent: MessageCount?
+    /// Your messages kept to send later, as last counted.
+    private var lastHeld: Int?
     /// The content's height when earlier messages were added above it, until they're measured.
     private var heightBeforeAbove: CGFloat?
     /// The scroll view leaves what's shown where it is as they come in (the Mac's), so there's
@@ -68,6 +72,38 @@ struct ConversationScrollState {
     /// messengers. Anchored at the top, a taller strip of bars covered the last lines. The Mac's
     /// window keeps what's at its top.
     var keepsBottomOnResize = ComposerBar.onPhone
+    /// iPhone: a move the screen asks for glides (`Motion`) rather than landing in one frame. The
+    /// keyboard took 300 ms to come up while the conversation jumped 367 pt before its first frame,
+    /// and a reply landing shifted everything above it in one frame. The Mac's scroll view jumps.
+    var glides = ComposerBar.onPhone
+    /// How the move just asked for should be made; read once with `takeMotion()`.
+    private var motion = Motion.jump
+    /// Where a glide under way is going: the corrections asked for on the way there are its own.
+    private var gliding: CGFloat?
+    /// That glide's animation is over and the scroll view didn't draw it (`glideCompleted`).
+    private var glideNotDrawn = false
+    /// Something came at the end of this load (`arrived`), for the next growth to glide to.
+    private var arrivalToGlide = false
+    /// You sent a message: the growth it brings shows at once, as Send's own feedback.
+    private var sentToShow = false
+    /// Since you sent, until something arrives: the moves the keyboard going down asks for land at
+    /// once, as before. Your message could land mid-way, and a glide asked again on each of the
+    /// keyboard's frames left the scroll view where it was, the newest line behind the box for a
+    /// second, or went back up (iOS 27 Simulator, December 2026).
+    private var afterSend = false
+
+    /// Where the chat opens (`ConversationOpening`).
+    var opening = ConversationOpening()
+
+    /// How a move is made.
+    enum Motion: Equatable {
+        /// In one frame: a correction, a reload, your own message, a jump.
+        case jump
+        /// With the space for the conversation, which the keyboard or the bars over the box changed.
+        case resize
+        /// Something arrived at the end while you follow it.
+        case arrival
+    }
 
     /// Away from the newest message, so a button offers the way back.
     var isAwayFromEnd: Bool {
@@ -91,11 +127,38 @@ struct ConversationScrollState {
         let hidden = !followsEnd && viewport.offset + viewport.height < viewport.contentHeight - GrowsOnly.limit
         if hidden, !spaceHidden { releases += 1 }
         spaceHidden = hidden
+        let grew = previous.map { viewport.contentHeight > $0.contentHeight } ?? false
+        let arrival = arrivalToGlide && grew && !sentToShow
+        if arrival { afterSend = false }
+        if let previous, viewport.contentHeight != previous.contentHeight {
+            arrivalToGlide = false
+            sentToShow = false
+        }
+        if let target = gliding, abs(viewport.offset - target) <= 1 { gliding = nil }
+        // A glide the scroll view didn't draw isn't coming: where it stopped is corrected as any
+        // other move is, as before.
+        if gliding != nil, glideNotDrawn, !isAnimating { gliding = nil }
+        // Moved away from where the glide is going while the scroll view isn't drawing it: it
+        // isn't going there. A chat reopened while it was gliding ended 330 pt short and was put
+        // right only when the glide was overdue, in one frame (iOS 27 Simulator, December 2026).
+        if let target = gliding, !isAnimating, let previous,
+            abs(viewport.offset - target) > abs(previous.offset - target) + 1
+        {
+            gliding = nil
+        }
+        // In one frame, as on the Mac: a glide here, started as a chat that opened at its NEW line
+        // took its room, ended at the top of the content (iOS 27 Simulator, December 2026). The
+        // keyboard's jump was measured following the end.
         if keepsBottomOnResize, let previous, let offset = keepingBottom(from: previous, to: viewport) {
+            gliding = nil
             return offset
         }
+        var cameAbove = false
         if let before = heightBeforeAbove, viewport.contentHeight != before {
             heightBeforeAbove = nil
+            cameAbove = true
+            // A glide under way was going to an end these moved: what follows jumps.
+            gliding = nil
             // Even mid-gesture: what grew is above the reader, so this keeps them where they were.
             if !followsEnd, !aboveKeepsPlace {
                 let offset = viewport.offset + viewport.contentHeight - before
@@ -103,13 +166,69 @@ struct ConversationScrollState {
                 return offset
             }
         }
-        return correction
+        guard let offset = correction else { return nil }
+        if followsEnd, let previous, !cameAbove, !afterSend {
+            if viewport.height != previous.height { return glide(to: offset, .resize) }
+            if arrival { return glide(to: offset, .arrival) }
+            // A glide under way goes on to the new end, as when a reply lands while the keyboard
+            // moves; on its way there, the frames it reports ask for nothing.
+            if glides, gliding != nil { return glide(to: offset, .resize) }
+        }
+        gliding = nil
+        return offset
+    }
+
+    /// `offset`, to be glided to on iPhone; `nil` when a glide is already going there.
+    private mutating func glide(to offset: CGFloat, _ kind: Motion) -> CGFloat? {
+        guard glides else { return offset }
+        if let target = gliding, abs(target - offset) <= 1 { return nil }
+        gliding = offset
+        glideNotDrawn = false
+        motion = kind
+        return offset
+    }
+
+    /// How to make the move the last change asked for. Asked once per change: what isn't a glide
+    /// jumps.
+    mutating func takeMotion() -> Motion {
+        defer { motion = .jump }
+        return motion
+    }
+
+    /// The glide to `target` has run its animation's course (its completion), and the scroll view
+    /// isn't drawing it: it took the move in one frame, or as far as it could go then. The next
+    /// position it reports corrects what's left, as a move made in one frame is. In a room, two
+    /// glides were asked for as the keyboard came up, before it moved; the scroll view went to the
+    /// first, 18 pt short of the end it had no room for yet, and with the second taken as under
+    /// way nothing asked again: the chat rested there (iOS 27 Simulator, December 2026). A glide
+    /// it draws is `.animating` by then: the completion came 2–19 ms after it started.
+    mutating func glideCompleted(at target: CGFloat) {
+        guard let gliding, abs(gliding - target) <= 1, !isAnimating else { return }
+        glideNotDrawn = true
+    }
+
+    /// The glide to `target` was never drawn (Reduce Motion).
+    mutating func glideEnded(at target: CGFloat) {
+        if let gliding, abs(gliding - target) <= 1 { self.gliding = nil }
+    }
+
+    /// The glide to `target` has had its time and the scroll view isn't drawing it: it never
+    /// started (one it draws ends at `.idle`, in `scrollingByHand`). It's dropped, so it no longer
+    /// holds back corrections, and what the scroll view did with the request stands, as with a move
+    /// made in one frame. Landed here instead, one asked for as the keyboard came up in a short
+    /// chat, before the scroll view had the keyboard's inset, moved the chat 22 pt half a second
+    /// after the keys settled (iOS 27 Simulator, December 2026). The animation's own completion
+    /// can't say when a glide is over: it came 2–19 ms after the scroll view started.
+    @discardableResult mutating func glideOverdue(at target: CGFloat) -> Bool {
+        guard let gliding, abs(gliding - target) <= 1, !isAnimating else { return false }
+        self.gliding = nil
+        return true
     }
 
     /// Where to scroll so what was at the bottom of the screen stays there, when only the space
     /// for the conversation changed. Following the end, `correction` already shows the end.
     private func keepingBottom(from previous: ConversationViewport, to viewport: ConversationViewport) -> CGFloat? {
-        guard !followsEnd, !isScrollingByHand, heightBeforeAbove == nil, movingAbove == nil,
+        guard !followsEnd, !isScrollingByHand, heightBeforeAbove == nil, movingAbove == nil, !opening.isAsking,
             viewport.contentHeight == previous.contentHeight, viewport.height != previous.height
         else { return nil }
         let offset = min(max(previous.offset + previous.height - viewport.height, 0), viewport.end)
@@ -126,7 +245,8 @@ struct ConversationScrollState {
     /// the main thread, which a mouse's wheel is scrolled from, so the rest wait for the scroll
     /// to pause.
     var nearsTop: Bool {
-        guard let viewport, let above, heightBeforeAbove == nil, movingAbove == nil, !isTouching else { return false }
+        guard let viewport, let above, heightBeforeAbove == nil, movingAbove == nil, !isTouching, opening.held == nil
+        else { return false }
         return above < viewport.height * (isScrollingByHand ? min(reach, 1) : reach)
     }
 
@@ -172,9 +292,28 @@ struct ConversationScrollState {
         return heightBeforeAbove != nil
     }
 
-    mutating func scrollingByHand(_ scrolling: Bool, touching: Bool = false) -> CGFloat? {
+    /// The scroll view's phase changed: `scrolling` by hand, or `animating` a scroll it was asked for.
+    mutating func scrollingByHand(_ scrolling: Bool, touching: Bool = false, animating: Bool = false) -> CGFloat? {
         let wasScrolling = isScrollingByHand
+        let wasAnimating = isAnimating
+        isAnimating = animating
+        if animating { glideNotDrawn = false }
+        // The glide puts the scroll view in `.animating` and reports no position until it's back
+        // to `.idle`, so the last position is from before it and the correction would be the
+        // glide's own target: asked for without animation, it drew the whole glide in one frame
+        // (iOS 27 Simulator, December 2026). Its end is that return to `.idle`.
+        if !scrolling, !wasScrolling, gliding != nil {
+            guard wasAnimating, !animating else { return nil }
+            gliding = nil
+            return correction
+        }
         isScrollingByHand = scrolling
+        // A finger takes the conversation from a glide under way.
+        if scrolling {
+            gliding = nil
+            afterSend = false
+            opening.touched()
+        }
         isTouching = scrolling && touching
         // A move that hasn't landed by a gesture's end isn't coming.
         if !scrolling { movingAbove = nil }
@@ -193,15 +332,30 @@ struct ConversationScrollState {
         // newest messages no new height would ever say it arrived, and scrolling up would stop.
         heightBeforeAbove = nil
         movingAbove = nil
+        gliding = nil
+        arrivalToGlide = false
+        afterSend = false
         guard load != jumpedLoad else { return nil }
+        // The opening's own load places the chat itself (`ConversationOpening`); on iPhone, the
+        // load that left a NEW line (`loadLeftLine`).
+        if opening.reloaded(load) || opening.due == .lineLoad { return nil }
         followsEnd = true
+        return correction
+    }
+
+    /// An opening placed the chat (`open(at:)`): from here on it scrolls as it always has.
+    mutating func placeOpening(followsEnd: Bool) -> CGFloat? {
+        self.followsEnd = followsEnd
+        gliding = nil
         return correction
     }
 
     /// Search showed a message further up: stay there, as after scrolling away by hand. A message
     /// found in history the gateway just sent arrives with that load (`atReload`), in either order.
     mutating func leaveEnd(atReload load: Int) {
+        opening.jumped()
         followsEnd = false
+        gliding = nil
         jumpedLoad = load
     }
 
@@ -211,7 +365,8 @@ struct ConversationScrollState {
     /// The conversation changed at its end. A change that came with a new load is history, not news.
     mutating func arrived(atReload load: Int) {
         defer { arrivalLoad = load }
-        if !followsEnd, load == arrivalLoad { hasNewBelow = true }
+        guard load == arrivalLoad else { return }
+        if followsEnd { arrivalToGlide = true } else { hasNewBelow = true }
     }
 
     /// Counts the messages from others. Another load holds other messages, so it counts none as new.
@@ -234,7 +389,10 @@ struct ConversationScrollState {
     }
 
     /// The jump-to-latest button: back to the newest message, and follow it again.
-    mutating func jumpToEnd() -> CGFloat? { showEnd() }
+    mutating func jumpToEnd() -> CGFloat? {
+        opening.touched()
+        return showEnd()
+    }
 
     /// You sent a message: show it and what comes back, wherever you'd scrolled to. Another load
     /// holds other messages, so it says nothing about sending.
@@ -244,6 +402,24 @@ struct ConversationScrollState {
         // An undo took your message back: what went with it was your doing.
         if messages.count < lastSent.count { releases += 1 }
         guard messages.count > lastSent.count else { return nil }
+        return showYours()
+    }
+
+    /// You sent a message the chat keeps to send later, as it isn't connected yet (its outbox):
+    /// shown as one sent is. `count` counts those you sent, so what the outbox took back from
+    /// before the app quit isn't one.
+    mutating func held(_ count: Int) -> CGFloat? {
+        defer { lastHeld = count }
+        guard let lastHeld, count > lastHeld else { return nil }
+        return showYours()
+    }
+
+    private mutating func showYours() -> CGFloat? {
+        opening.touched()
+        sentToShow = true
+        afterSend = glides
+        // A glide under way stops where it is: what follows lands at once.
+        gliding = nil
         return showEnd()
     }
 
@@ -251,9 +427,14 @@ struct ConversationScrollState {
     /// fingers resting on the trackpad, or one whose last phase never came. Left as scrolling, the
     /// chat would stay where it was and stop following.
     private mutating func showEnd() -> CGFloat? {
+        let wasFollowing = followsEnd && !isScrollingByHand
         isScrollingByHand = false
         isTouching = false
         followsEnd = true
+        // Already gliding to the end, as the jump-to-latest button is pressed while the keyboard
+        // moves: it goes on there.
+        if glides, wasFollowing, gliding != nil { return nil }
+        gliding = nil
         return correction
     }
 

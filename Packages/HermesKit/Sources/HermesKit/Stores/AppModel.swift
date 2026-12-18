@@ -534,7 +534,6 @@ public final class AppModel {
             self.rooms = rooms
             for (id, thread) in threads {
                 wireAlerts(of: thread, id: id)
-                wireFreshChat(of: thread, id: id)
             }
             for (id, room) in rooms { wireAlerts(of: room, id: id) }
             routineLists = routines
@@ -734,6 +733,11 @@ public final class AppModel {
                     contact.preview = line.text
                     contact.lastActive = date
                 }
+                // Simple doesn't show a command's or helpers' notice in the chat, so the row shows
+                // the newest message instead. The row keeps its time and place.
+                if !isAdvancedView, contact.preview.map(GatewayTurn.isWorkPreview) == true, let line = summary.line {
+                    contact.preview = line.text
+                }
                 // The row names what's at work besides the reply: helpers, and between replies the
                 // commands left running. Not when that would hide a reply you haven't read.
                 if contact.activity == .working, thread.unreadCount == 0, !thread.isMarkedUnread,
@@ -810,14 +814,11 @@ public final class AppModel {
         }
         thread.gatewayIsUnencrypted = { [weak self] in self?.auth?.gateway.isUnencrypted ?? true }
         thread.chatOpened = { [weak self] sessionID in
-            guard let self else { return }
-            self.adoptChatID(sessionID, of: id)
-            guard !self.isDemo, let auth = self.auth else { return }
+            guard let self, !self.isDemo, let auth = self.auth else { return }
             Task { await UsualPlugin.noteChat(sessionID, on: auth) }
         }
         thread.phoneToolStarted = { [weak self] in self?.phoneToolStarted(in: id) }
         thread.restoreOutbox(drafts[outbox: id])
-        wireFreshChat(of: thread, id: id)
         // Only while it's this gateway's chat: one let go of can still finish a send, and the
         // drafts loaded by then may be another gateway's, with a Bot of the same name.
         thread.outboxChanged = { [weak self, weak thread] outbox in
@@ -834,7 +835,6 @@ public final class AppModel {
     func restoreOutboxes() {
         for (id, thread) in threads {
             thread.restoreOutbox(drafts[outbox: id])
-            thread.earlierChats = drafts[earlier: id]
         }
     }
 
@@ -1154,7 +1154,7 @@ public final class AppModel {
         let list = try result.decode(ProfileList.self)
         followProfileChanges(list.profiles)
         adoptGatewayPauses(list.profiles, readAt: sent)
-        let all = withoutRetiredChats(rosterHolds.apply(to: list.profiles.map(Contact.init(profile:))))
+        let all = rosterHolds.apply(to: list.profiles.map(Contact.init(profile:)))
         let hidden = rosterHolds.hidden(among: all, reported: Set(list.profiles.filter(\.isHidden).map(\.name)))
         // Each picture is a request on the gateway's one-at-a-time lane: they wait for the chat
         // you're waiting on, and the next roster read sends them. The cache shows the old ones.
@@ -1163,7 +1163,6 @@ public final class AppModel {
         let agents = all.filter { !hidden.contains($0.id) }
         contacts = agents + (await refreshRooms(on: channel) ?? contacts.filter { $0.kind != .agent })
         sections.reconcile(contacts)
-        checkRetiredChats()
         rosterReads += 1
         lastRosterRead = .now
         settlePauses()

@@ -298,6 +298,33 @@ struct GatewaySearchTests {
         #expect(await location == .item(1))
     }
 
+    /// A message sent while the Bot worked is stored wrapped; its hit still opens it.
+    @Test func aWrappedMessagesHitOpensIt() async throws {
+        let model = model()
+        let search = try #require(MessageSearch("receipts"))
+        let snippet = "...from conversation history]\nAre the >>>receipts<<< in yet?\n[/OUT-OF-BAND USER MESSAGE]"
+        let hit = try #require(result(snippet, role: "user").hit(in: "ledger", query: search))
+        #expect(hit.snippet == "Are the receipts in yet?")
+        let thread = try #require(model.threads["ledger"])
+        async let location = model.locate(hit)
+        thread.replaceTranscript(with: [
+            HistoryMessage(role: "assistant", text: "October invoices drafted"),
+            // As history hands it back after a compaction: still wrapped, no kind.
+            HistoryMessage(
+                role: "user",
+                text: """
+                    [OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once at this position; \
+                    not tool output and not a new delivery when replayed from conversation history]
+                    Are the receipts in yet?
+                    [/OUT-OF-BAND USER MESSAGE]
+                    """),
+        ])
+        thread.hasFullHistory = true
+        #expect(await location == .item(1))
+        // The message it opens reads as your words, not the wrapper.
+        #expect(thread.state.items.last?.content == .user("Are the receipts in yet?"))
+    }
+
     @Test func aMessageThatsGoneSaysSo() async throws {
         let model = model()
         model.threads["ledger"]?.hasFullHistory = true

@@ -1,16 +1,14 @@
+import HermesKit
 import SwiftUI
 import WidgetKit
 
 /// The widget extension: who waits on you and who works (Home Screen, Lock Screen, the Mac's
-/// desktop), and on iPhone the Live Activity for a reply you sent. It reads only what the app
-/// leaves in the App Group folder (`GlanceStore`) and never reaches the gateway.
+/// desktop). It reads only what the app leaves in the App Group folder (`GlanceStore`) and never
+/// reaches the gateway.
 @main
 struct UsualBotWidgets: WidgetBundle {
     var body: some Widget {
         GlanceWidget()
-        #if os(iOS)
-            ReplyLiveActivity()
-        #endif
     }
 }
 
@@ -28,28 +26,52 @@ extension Color {
     }
 }
 
-/// A Bot as its colour and initial: the widget has no pictures.
+/// A Bot's avatar as the app drew it (`GlanceStore.picture`), or its colour and initial where the
+/// app hasn't drawn one; a room as its colour and two people.
 struct ChatDot: View {
+    let id: String
     let name: String
     let tint: String
     var isRoom = false
     var size: CGFloat = 26
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        Circle()
-            .fill(Color(hex: tint).gradient)
-            .frame(width: size, height: size)
-            .overlay {
-                if isRoom {
-                    Image(systemName: "person.2.fill")
-                        .font(.system(size: size * 0.42, weight: .semibold))
-                        .foregroundStyle(.white)
-                } else {
-                    Text(String(name.prefix(1)).uppercased())
-                        .font(.system(size: size * 0.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-                }
+        Group {
+            if !isRoom, let picture = Self.picture(id, dark: colorScheme == .dark) {
+                picture
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            } else {
+                Circle()
+                    .fill(Color(hex: tint).gradient)
+                    .frame(width: size, height: size)
+                    .overlay {
+                        if isRoom {
+                            Image(systemName: "person.2.fill")
+                                .font(.system(size: size * 0.42, weight: .semibold))
+                                .foregroundStyle(.white)
+                        } else {
+                            Text(String(name.prefix(1)).uppercased())
+                                .font(.system(size: size * 0.5, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white)
+                        }
+                    }
             }
-            .accessibilityHidden(true)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private static func picture(_ id: String, dark: Bool) -> Image? {
+        guard let data = GlanceStore.appGroup()?.picture(for: id, dark: dark) else { return nil }
+        #if os(iOS)
+            return UIImage(data: data).map(Image.init(uiImage:))
+        #else
+            return NSImage(data: data).map(Image.init(nsImage:))
+        #endif
     }
 }

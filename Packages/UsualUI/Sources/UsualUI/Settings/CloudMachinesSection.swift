@@ -10,6 +10,10 @@ struct CloudMachinesSection: View {
     /// Settings, where Ask Hermes can reach the main Bot to sign in to Nous. Add Gateway isn't
     /// connected to it, so there the section just stays hidden.
     var offersSignIn = true
+    /// Whether it lists the machines when it appears. Add Gateway loads them once for the screen
+    /// instead (`CloudMachines.load`): the section steps out while you type, and coming back
+    /// mustn't ask the network again.
+    var loads = true
 
     @State private var confirming: CloudMachine?
 
@@ -18,7 +22,7 @@ struct CloudMachinesSection: View {
     var body: some View {
         content
             .task(id: "\(model.cloudHomeGateway?.id ?? "")-\(isOnline)") {
-                if isOnline { await cloud.load() }
+                if loads, isOnline { await cloud.load() }
             }
     }
 

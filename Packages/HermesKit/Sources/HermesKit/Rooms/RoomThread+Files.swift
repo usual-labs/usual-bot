@@ -46,6 +46,7 @@ extension RoomThread {
             return false
         }
         if isSample {
+            noteSent()
             postSample(text, files: files)
             return true
         }
@@ -53,7 +54,7 @@ extension RoomThread {
         let clientID = UUID().uuidString.lowercased()
         let eventID = Self.userEventID(clientID)
         pending.append(PendingMessage(id: clientID, text: text, eventID: eventID, files: files.map(\.name)))
-        messageSent?()
+        noteSent()
         do {
             var sent: [RoomFile] = []
             for file in files {

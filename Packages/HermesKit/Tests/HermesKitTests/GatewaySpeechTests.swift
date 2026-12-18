@@ -36,6 +36,33 @@ private final class FakeSpeechSocket: SpeechSocket, @unchecked Sendable {
     func close() { reply.finish() }
 }
 
+/// A speak stream whose close, the one Stop makes, returns only once `heard` is signalled.
+private final class ClosingSpeechSocket: SpeechSocket, Sendable {
+    let heard = DispatchSemaphore(value: 0)
+    private let sent = Mutex(false)
+    private let replies: AsyncStream<SpeechFrame>
+    private let reply: AsyncStream<SpeechFrame>.Continuation
+
+    init() {
+        (replies, reply) = AsyncStream<SpeechFrame>.makeStream()
+    }
+
+    var sentSomething: Bool { sent.withLock { $0 } }
+
+    func send(text: String) async throws { sent.withLock { $0 = true } }
+
+    func receive() async throws -> SpeechFrame {
+        for await frame in replies { return frame }
+        throw GatewayError.disconnected
+    }
+
+    func close() {
+        reply.finish()
+        // Fails the test by what it hears rather than hanging it, if `heard` never comes.
+        _ = heard.wait(timeout: .now() + 5)
+    }
+}
+
 private final class OpenedURLs: Sendable {
     let urls = Mutex<[URL]>([])
 }
@@ -229,6 +256,26 @@ struct GatewaySpeechTests {
         stream.say("A long reply.")
         stream.stop()
         #expect(await events(stream).isEmpty)
+    }
+
+    @Test func nothingComesAfterStopEvenWhileTheSocketCloses() async throws {
+        // Stop closes the socket, and the reader, hearing no audio, says fall back. The close
+        // waits for the first event or the stream's end, whichever Stop leaves room for.
+        let socket = ClosingSpeechSocket()
+        let stream = speaker(Self.ticket, socket: socket).stream(profile: "ops")
+        let heard = Task.detached {
+            var all: [SpeechEvent] = []
+            for await event in stream.events {
+                all.append(event)
+                socket.heard.signal()
+            }
+            socket.heard.signal()
+            return all
+        }
+        stream.say("A long reply.")
+        try await waitUntil { socket.sentSomething }
+        stream.stop()
+        #expect(await heard.value.isEmpty)
     }
 
     @Test func speechMessagesAreRead() {

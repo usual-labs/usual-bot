@@ -155,7 +155,8 @@ sign out of one first. When Hermes isn't signed in to Nous, the section is one l
 Hermes…**, which asks your main Bot to sign in. Before Hermes 1.0 it doesn't show.
 
 On the Mac, press the sidebar button or drag the sidebar narrower and it becomes a rail of avatars, with a line under
-the pinned chats and between sections.
+the pinned chats and between sections. Rest the pointer on an avatar and a card beside it shows the chat's name
+and its last message; move down the rail to read the next.
 
 ### Pinned chats
 
@@ -362,11 +363,14 @@ answered side question), then the connection note, a paused Bot, running work (t
 tasks, the goal, background commands) and last the notices (a plan limit, what you allowed in this
 chat). The Mac shows them stacked. Opening a fold near the bottom of a chat scrolls it into sight.
 
-A chat opens at its newest message and follows new replies while you’re at the end. Scroll up to
-read older messages without being pulled back down. The round arrow button above the message box
-takes you back to the newest message and follows replies again; it has a dot when something new
+On the Mac, a chat with messages you haven't read opens at the first of them, with the **NEW** line
+near the top, so a long reply reads from its start. When everything new fits on the screen, or
+there's nothing new, it opens at its newest message, as it always does on iPhone. It follows new
+replies while you’re at the end.
+Scroll up to read older messages without being pulled back down. The round arrow button above the
+message box takes you back to the newest message and follows replies again; it has a dot when something new
 came in while you were away. When a Bot or someone in a room sent messages meanwhile, a blue pill
-says how many instead: click it to go down to them, or click its × to keep reading where you are. Scrolling to the end, or sending a message, does the same. On iPhone,
+says how many instead: click it to go down to them, or click its × to keep reading where you are. Scrolling to the end, or sending a message, does the same; on the Mac, so does a message that waits to send until the chat is connected. On iPhone,
 sending also puts the keyboard away; tap the message box to write again.
 
 - **Drafts.** What you type and don't send stays in that chat's message box, with the messages
@@ -433,6 +437,8 @@ sending also puts the keyboard away; tap the message box to write again.
   found in a search. Rooms don't show sources.
 - **Link previews.** Links in a reply get a card with the page's title and icon, which your device
   fetches from the site itself (so the site sees your address, as it does for a reply's web images).
+  A post on X shows as the post: who wrote it, its words, its first picture, and how many replies
+  and likes it has, which your device reads from X. Tap it to open the post.
   Turn them off in Settings › General with **Show link previews**.
 - **Pull requests and issues.** A GitHub pull request or Linear issue a reply links to gets a chip
   with its state, such as **PR #128 Merged** or **ENG-42 In Progress**. Hold the pointer over it on
@@ -559,9 +565,14 @@ sending also puts the keyboard away; tap the message box to write again.
   offer it; a room with unread replies offers **Mark as Read**, which clears its count on this
   device.
 - **The NEW line.** Open a chat or room with replies you haven't read and a blue **NEW** line
-  sits above the first of them, or above the message you marked unread from. It stays put while
-  you read, and coming back to the window or the app moves it only if more replies came meanwhile.
-  Open the chat again with nothing new and it's gone.
+  sits above the first of them, or above the message you marked unread from, and the chat opens
+  there, also from a notification; on iPhone, also when the replies arrive just after the chat
+  opens. When everything new fits on the screen, the chat opens at the end. It stays put while you read, and coming back to the window or the app moves it only if
+  more replies came meanwhile. Open the chat again with nothing new and it's gone. On the Mac, the
+  last eight chats you looked at stay as you left them: going back to one keeps its line, and so
+  does opening it in a window of its own. Replies that came meanwhile move the line and the chat
+  to them, even if you'd scrolled up. The line goes when you open the chat with nothing new after
+  looking at eight other chats, or after you quit the app.
 - **Reply to part of a message.** Select some words and choose **Reply**: on the Mac from the
   button over the selection, by right-clicking it, or with ⌘L; on iPhone from the selection's menu
   in **Select Text**, which stays open so you can pick more. Type what you want to say to those
@@ -641,24 +652,11 @@ Exporting needs the gateway connected, and its own listener (the Webapp): a gate
 dashboard can't export, so the item isn't there. A reply still being written isn't in the file yet.
 Rooms can't be exported.
 
-### Starting a new chat with a Bot
+### One chat with each Bot
 
-A Bot Chat is one long conversation, and the Bot reads all of it each turn. **New Chat…** starts it
-over: the Bot no longer sees what was said, and its memory, skills and routines stay as they were.
-On iPhone it's in the chat's **…** menu, on the Mac in **File › New Chat with …** (⌥⌘N), and on both
-in the Bot's profile. It asks first.
-
-The earlier chat stays readable. The new chat opens under a quiet **New chat** line with the date;
-tap it, or pick the chat under **Earlier Chats** in the profile, to read the earlier one. It opens
-read-only, with its newest messages. Hermes keeps it archived, the way archiving a Bot Chat in
-Hermes's own app does, so routines, other Bots and the official app all move to the new chat too.
-
-What you've typed, a message waiting to send, the chat's snooze and how it notifies you carry on into
-the new chat. Pinned messages were in the earlier chat, so they go. Each device lists the earlier
-chats it saw end: one that started over on another device shows here once this one is connected.
-
-New Chat needs the gateway connected and its own listener (the Webapp). It waits while the Bot is
-working or waiting for you, and says so. Rooms don't have it.
+Each Bot has one chat, and it carries on: there's no way to start it over in Usual Bot. The Bot's
+memory, skills and routines keep what it learns between conversations. If the Bot's chat is archived
+in Hermes's own app, Usual Bot doesn't follow it; you'll need to sort that out in Hermes.
 
 ### Finding your way through a long chat
 
@@ -739,10 +737,10 @@ After **Allow in this chat**, a line above the message box says what you allowed
 You've Allowed**, which is also in the chat's **…** menu on iPhone, under **View › What You've
 Allowed…** on the Mac, and on the Bot's profile as **Allowed**. It lists:
 
-- **In this chat:** what you allowed for this chat. Hermes can't take one back before the chat
-  starts over, so there's no Turn off: a fresh chat begins with none. **✕** on the line only hides
-  it; **Show Above the Message Box** brings it back. The list is gone after the app quits, though
-  Hermes may still allow those commands until the chat starts over.
+- **In this chat:** what you allowed for this chat. Hermes keeps these until the chat is compressed
+  or the gateway restarts, and can't take one back sooner, so there's no Turn off. **✕** on the line
+  only hides it; **Show Above the Message Box** brings it back. The list is gone after the app
+  quits, though Hermes may still allow those commands until then.
 - **Always allowed:** the Bot's Always-allow rules, which hold in every chat, room and routine, each
   with what it covers. **Remove** asks first, then takes the rule out of the Bot's settings on the
   gateway, so the Bot asks again. Removing never allows anything new. If the gateway can't show
@@ -1315,23 +1313,16 @@ Allow**; a room's reply that stopped, to
 **Try Again**; each can open its chat, and the rest open it when you choose them. Offline, only
 opening works.
 
-## Widgets and Live Activities
+## Widgets
 
 Add the **Waiting on you** widget to the Home Screen or Lock Screen on iPhone, or to the desktop
 or Notification Center on the Mac. It lists which Bots and rooms wait on you, then which are
-working; tap one to open its chat. The small and Lock Screen widgets open **Waiting on you**. It names the Bot and what it waits for, never a message or a
+working, each with its avatar; tap one to open its chat. The small and Lock Screen widgets open **Waiting on you**. It names the Bot and what it waits for, never a message or a
 command. On a locked iPhone, iOS can hide the names until you unlock it.
 
 The widget shows what Usual Bot last saw, and says when that was. It changes only while the app
 runs: on iPhone, while it's open and for a short while after you leave it. Open the app to bring
 it up to date. Before you've signed in it says so.
-
-On iPhone, a message you send to a Bot shows as a Live Activity on the Lock Screen and in the
-Dynamic Island while the Bot replies: how long it's been at it, whether it's waiting on you,
-**Open** and **Stop**. It follows the reply only while Usual Bot runs, so if you leave the app
-before the reply ends it says to open the app, and the reply's notification still comes. Turn
-Live Activities off for Usual Bot in the iPhone's Settings if you don't want them. Rooms and voice
-calls have none.
 
 ## Sharing from other apps
 
@@ -1564,7 +1555,7 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   lock is on; with the lock on it's covered as soon as you swipe up. The lock doesn't
   hide notifications: to keep what Bots say off the Lock Screen, set Show Previews to When Unlocked
   in the system's notification settings for Usual Bot, or turn off **Show previews** in
-  Notifications. Widgets and Live Activities never show message text. Siri and Shortcuts can still
+  Notifications. Widgets never show message text. Siri and Shortcuts can still
   send a message or run a routine while the app is locked, but **Ask a Bot** won't give an answer
   until you unlock; **Start a Voice Chat** waits behind the cover until you do.
 - **Gateway:** see [Settings › Gateway](#settings--gateway) below.

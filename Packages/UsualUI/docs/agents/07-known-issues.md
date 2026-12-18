@@ -22,8 +22,14 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   that leaves (an answered card, a background helper) until something fills it, the reader scrolls
   it out of sight, or an undo, reload or width change lets it go. Measured on a real gateway, frame
   by frame: up only. A new row that comes and goes at the end needs the same care; `GrowsOnly` hides
-  the bounce but leaves a gap. The demo can't answer a card, so that case is covered by
-  `GrowsOnlyTests`, not seen. `GrowsOnly` once kept space for any shrink, so a chat sometimes
+  the bounce but leaves a gap. On the Mac the rows have a hosting view of their own, which redraws
+  as soon as a card goes, an update before the view around it hands in the new `arrival`: given
+  `arrival` as a value, `GrowsOnly` saw the rows shrink with nothing arrived and kept nothing, and
+  answering a card dropped the chat by the card's height (December 2026). So it reads `arrival`
+  where it's laid out (`GrowsOnlyAtEnd`); anything else that layout needs to see change with the
+  rows must be read there too. Seen in the demo, whose cards answer: Forge's migration card. A card
+  taller than `GrowsOnly.limit` still moves the chat by the rest: Advanced view's at a 460 pt pane
+  takes 366 pt, and the chat drops 46. `GrowsOnly` once kept space for any shrink, so a chat sometimes
   opened over a blank below its last message (seen on a real gateway, November 2026): something
   above got shorter as it opened. It now starts keeping space only in a layout where `arrival`
   changed. Which shrink it was (an image loading, a reload) wasn't pinned down.
@@ -86,6 +92,13 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   `tip` rather than `help`. Unverified: that a wheel scroll with the pointer on the rail still
   scrolls the conversation, and that the rail costs nothing on a scroll's frames. Check both with
   `USUALBOT_SCROLL_BENCH` before building on it.
+- **Not seen yet: the Mac's opening at the NEW line** (December 2026). Seen in the demo: a taller
+  load, a width change, Page Down and the arrows. Not seen: VoiceOver, a selection dragged past
+  the edge, and a reply coming into a pinned chat kept out of sight.
+- **Selectable text scrolls the chat as it's resized.** AppKit keeps an `NSTextView`'s first line
+  in sight when its frame changes. That moved the conversation when a message above grew or the
+  window was resized, and let the opening's row go. `SelectableTextView` refuses that scroll while
+  it's resized. AppKit doesn't do it off screen, so the test asks for it as AppKit does.
 - **The Mac's grouped `Form` builds every row.** 120 switch rows took about 450 ms, against 60 ms in
   a `LazyVStack` inside the section, so the Skills page lays its rows out itself on the Mac.
   iPhone's form is lazy already.
@@ -333,6 +346,25 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Opening a room replaces `ThreadPane`, so every kept chat goes with it. Keeping the pane built
   and hidden under the room kept them, but made switches to and from rooms about 40 ms slower, so
   it was left out.
+- **A kept chat must not read the message box's height from a shared, observed object.** On
+  the Mac the kept chats share one box, and each leaves room for its own chat's box under its
+  conversation. A height is filed with the chat it was measured for (`ComposerMeasure`,
+  `ComposerRooms`) and reaches each kept conversation as a value. When they read one observed
+  object instead, a chat you went back to could keep the last chat's room. A Debug log showed
+  their bodies running inside the write of the new height and reading the old one; Observation
+  tells before it stores. That nothing ran them again afterwards is a reading.
+  - **Measures taken before the bars report the new chat are dropped** (`settled`). Until then
+    the room above the box is still the last chat's (`ShowsOverComposer`). The settled measure
+    that follows carries the full height, so nothing is lost.
+  - **Not fixed:** state in the box that resets in `onChange` one update after a switch (the
+    edit, dictation, the bars shown in full) can make a settled measure wrong for one update. It
+    corrects itself, unless you switch away inside that update: then the chat is off until its
+    next visit. A bar appearing inside a chat is first measured with the old top padding, as
+    before.
+  - **Not verified:** a build with an unused log in it never showed the fault, and nobody knows
+    why. A switch between two chats of equal height relies on SwiftUI running the transform again
+    when only `settled` changes; only `ComposerRoomTests` backs that. That test passes on `main`
+    too, so it guards the wiring; the on-screen run is the proof.
 - **Opening a chat is SwiftUI building its rows, not text.** Measured in December 2026 with
   the switch bench, which counts in whole frames (about 17 ms). Opening a chat that isn't kept
   took about 200 ms; Ledger, with three rows, took 183 ms:
@@ -442,6 +474,20 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   then: hiding a chat you had just opened left nothing open (December 2026, two runs of four). What
   such a closure reads must live in a reference every copy shares (`OpenChat`); writing
   `selection` from it works.
+- **Not seen with a real pointer: the rail's hover card** (`RailHoverCard`, December 2026). The
+  card was seen only forced on in the demo by a Debug-only launch argument, since dropped: its
+  look, width, place and two-line cut in light and dark, over a reply, a room and a name alone.
+  Its timing and what puts it away (`RailHover`) have unit tests, driven through the same call the
+  rows make. Not seen: the 0.15 s wait, the switch between avatars under a moving pointer, and a
+  click, scroll, key, context menu or drag putting it away. Crossing the 4 pt between two rows
+  still leaves a frame or two with no card (it goes at once when the pointer leaves a row); the
+  next shows without fading in again. A row counts only where the pointer is inside the list's
+  frame less its safe area (the top strip and the footer) and outside the unread pill
+  (`RailHoverRegion`), read from each row's `onContinuousHover`: whether SwiftUI's hover stops at a
+  control floating over a row wasn't checked, so this doesn't rely on it. The rows' own hover
+  tile (`hoverHighlight`) still lights under those, as before. It's an overlay on the window's
+  content, not a child window, so it inherits the zoom and appearance, and only the row whose card
+  shows reports where it is.
 - **SwiftUI's `.help` tooltips in the window's content didn't always show** (December 2026,
   synthetic pointer: the chat header, Stop, the rail's avatars), while AppKit's own did; cause not
   found. The app uses `tip` instead (components.md), except in the window toolbar.
@@ -501,6 +547,12 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **Moving a view between stacks resets it.** The field would lose focus and `+` would drop an open picker. `ComposerLayout` repositions the same subviews; keep views that hold focus or presentation state in one place in the hierarchy.
 - **The bottom safe area doesn't separate the keyboard from the home indicator.** In the iOS 26.5 Simulator, readers ignoring `.container` and `.keyboard` both report 34 pt with the keyboard down and 335 pt up. `ChatBars` reads the window's own bottom inset (UIKit), which leaves the keyboard out, and takes the rest as the keyboard. Unverified: a phone without a home indicator, and the eased margin during a swipe-down. The device tool's drags can't reach into the keyboard, so a swipe can't be scripted in the Simulator.
 - **The iPhone message box opens on the keyboard, not on focus.** Opening on focus grew the box before the keys rose, a beat apart on a phone. `keyboardUp` from `ChatBars` changes in the keyboard's own animation, so the box opens and closes in it. Unverified: the 0.6 s fallback for a hardware keyboard, which raises no keys. The headless Simulator always raises them.
+- **An iPhone vertical `TextField` keeps its height after its width changes.** Widened from the one row to the box's whole width, a draft that took six lines there kept their height with four lines of text, until a tap moved the cursor and it shrank by about 43 pt (iOS 27 Simulator, December 2026). So a chat's draft that wraps beside the buttons keeps the two-row layout with the keys down too (`ComposerLayout.expandsAbove`), and the field's width doesn't change with the keyboard.
+- **iPhone: "Sign in with browser" stays under the keyboard on the Connect screen.** iOS scrolls only the focused field into sight. The grouped `Form` can scroll far enough (with the keys up its range is 0–142.5 pt on an iPhone 16 Pro, 0–240.5 pt on an SE), but three ways of asking it to left it at 0 on the 16 Pro and at iOS's own 72.5 pt on the SE (iOS 27 Simulator, December 2026): `ScrollPosition.scrollTo(y:)` from the keyboard's `didShow` notification, the same a main-loop turn later, and `ScrollViewReader.scrollTo` on the field's row. Apple's forums say `.scrollPosition` doesn't work with a `List`. Likely fix: the button pinned above the keys.
+- **On iPhone, following the end, the conversation glides with the keyboard and to what arrives** (`ConversationScrollState.Motion`). The keyboard's room reaches the conversation in one layout, and the follow-the-end correction scrolled there at once: it jumped 367 pt a frame before the keys showed (iPhone 16 Pro, December 2026). Two traps, both seen in the iOS 27 Simulator's log. The glide puts the scroll view in `.animating` and `.idle`, and the scroll view reports no position mid-glide, so the phase handler's correction (`scrollingByHand(false)`) was the glide's own target asked for again without animation, and the whole glide was drawn in one frame; a phase change during a glide now asks for nothing. The glide ends when the scroll view goes from `.animating` back to `.idle`: `withAnimation`'s completion for a `ScrollPosition` scroll came 2–19 ms after `.animating`, with the conversation still where it began, and ending the glide there let the next report jump it. A glide the scroll view hasn't started after 450 ms is dropped, not landed: one asked for as the keyboard came up, before the scroll view had the keyboard's inset, was never drawn, and landing it then moved a short chat 22 pt half a second after the keys settled, where main left it. Sooner than that, a glide whose completion comes while the scroll view isn't `.animating` wasn't drawn, and the next position reported is corrected as after a jump: in a room two glides asked before the keys moved left the chat 18 pt short of its end, the scroll view having taken the first, and with the second held as under way nothing asked again. A short chat reports no position after, so it stays where main leaves it. And a glide asked for while a chat opened at its NEW line took its room ended at the top of the content, so away from the end a resize lands at once, as before and as on the Mac. The frames a glide reports aren't corrected (`gliding`). Your own message, reloads, jumps and earlier messages coming in above land at once. On iPhone, messages arrive whole, with no fade: a long reply faded in after the jump to its end left the screen blank. A glide also ends when a report moves away from its target while the scroll view isn't animating: a reopened chat's scroll view went 330 pt the other way under a glide it never drew. From your own Send until something arrives, moves land at once, as before. Send empties the box, sends and puts the keyboard away in one update, so the chat makes room for your message and the keys at once. Emptying the box first and sending a frame or two later didn't bring your message sooner: the update that builds it and lowers the keys took 150–250 ms of the main thread either way (Debug, iOS 27 Simulator), so the text was on screen nowhere for about 380 ms instead of 110; with the keyboard sent ahead of the message, a room went 285 pt down and 52 pt back up, and the box hung over a black band where the keys had been. Measured in the iOS 27 Simulator: a reply now glides (19 frames, largest step 19 pt). The keyboard at the end does not: its first 267 pt are drawn in one frame, outside the keyboard's animation, about 100 ms after its inset reaches the scroll view, and no move we ask for names that position. The requests made inside the keyboard's animation, while the bottom inset was still the old one, didn't move it; away from the end the same kind of request moved at once and UIKit carried it with the keys. Unsettled.
+- **An iPhone chat at rest redraws about 14 identical frames a second, in bursts every 1.000 s; the source is unknown** (iPhone 16 Pro on a real gateway, after a finished reply, Simple view, December 2026). Nothing in the app ticks every second in that state: the helpers' clock (`HelperRows`) does, but only while a helper runs, and now stands still out of sight. To try on the device: gateway events written to the chat's observed state whether or not they changed anything (`ChatThread` `session.info`, and whatever falls through to `state.apply`), which would redraw the chat on every event the gateway sends; the Live Activity's `Text(…, style: .timer)` and `symbolEffect` (`ReplyLiveActivity`), drawn by the system while an activity is left; an inline widget's page with a timer; `WorkingPulse` (1.6 s, while a Bot or a process is working). Instruments' Core Animation commits by process tells the app's frames from the system's.
+- **A Mac `TextField` ignores line spacing.** `.lineSpacing` and `.lineHeight` (macOS 26) both left a vertical field's 15 pt lines about 17.5 pt apart, and setting a paragraph style on the field editor made the text taller than the field, which scrolled instead of growing (December 2026). So the Reply popover types in `GrowingTextEditor`, a `TextEditor`, which takes `.lineSpacing`. A `TextEditor` doesn't grow, so the view finds its `NSTextView` behind it and sizes itself from TextKit 2's `usageBoundsForTextContainer`: `n` lines measure `n` line heights plus the spacing between them, not after the last, and a trailing empty line counts. Its own scroller is hidden (`hasVerticalScroller` off, as `.scrollIndicators(.never)` alone may not hold under a mouse) and the app's `ScrollKnob` drawn from the text view's clip view instead, at the conversation's resting opacity, in a 7 pt gutter the text gives up only while it scrolls, reaching 6 pt past the editor into the space beside it. It also took Tab as a tab and Escape for completions, and turns on smart quotes and dashes, which the field had off; `ReplyField` handles those keys and the view turns the substitutions off. The message box is still a `TextField`. Unverified, as automation can't type into a background window: undo, the spell-check underline and input-method composition in it, and the caret's line staying in sight while typing past ten lines (an AX caret move at either end was seen to scroll there).
+- **A Mac popover doesn't take its window's zoom.** Its content gets `dynamicTypeSize` at actual size, so the Reply popover stayed 14 pt with the window one step up. `keepsWindowZoom()` on its content applies `windowZoom`, which does reach it.
 - **The Mac draws Send grey in a window you aren't at.** macOS greys tinted glass while its window
   isn't key: `.glassProminent`, and `.glassEffect(.regular.tint(_:))` too; `appearsActive` and
   `controlActiveState` set to active didn't change it. Automation launches the demo in the

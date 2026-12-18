@@ -33,6 +33,8 @@ struct RoomPane: View {
     @State private var finder = ChatFinder()
     /// Files waiting to go with the next message, where the gateway takes them.
     @State private var attachments: [Attachment] = []
+    /// Mac: the room each room's conversation leaves for its message box, as in a chat.
+    @State private var composerRooms = ComposerRooms()
     @Environment(\.drafts) private var drafts
     @Environment(\.roomEditing) private var roomEditing
     @Environment(\.linkStatus) private var linkStatus
@@ -47,7 +49,7 @@ struct RoomPane: View {
             .chatFinding(
                 finder, chat: contact.id, isRoom: true, items: { [room] in room.state.items }, hasAll: { true }
             )
-            .chatBars(chat: contact.id) {
+            .chatBars(chat: contact.id, measured: tookComposer) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
                     .tip("Room Details", shortcut: .profile.spoken())
                     .accessibilityHint(Text("Shows the room's members"))
@@ -167,18 +169,26 @@ struct RoomPane: View {
         case .ready:
             // As in a chat: one room's messages mustn't animate into the next. In a stack of its
             // own, so the header and message box aren't built again with them.
-            ZStack { transcript.leavesRoomForComposer(of: contact.id).id(contact.id) }
+            ZStack { transcript.leavesRoomForComposer(composerRooms.room(for: contact.id)).id(contact.id) }
         }
+    }
+
+    private func tookComposer(_ measure: ComposerMeasure) {
+        var rooms = composerRooms
+        if rooms.take(measure) { composerRooms = rooms }
     }
 
     private var target: Int? { jumpedTo?.contactID == contact.id ? jumpedTo?.itemID : nil }
 
     private var transcript: some View {
-        ConversationScroll(
-            arrival: [
-                room.state.items.count, room.pending.count, room.working.count, room.retries.count,
-                shownPause == nil ? 0 : 1,
-            ],
+        let items = room.state.items
+        let newLineID = room.newLine?.itemID(in: items)
+        // Before the room places its line, the page holds the one it opens at.
+        let start = window.start(
+            in: items, including: target ?? newLineID ?? ConversationOpening.opensAt(room.openingLine, in: items))
+        let lineRow = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: newLineID)
+        return ConversationScroll(
+            arrival: { arrival },
             // A message stays the same count from sending to the room confirming it.
             sent: MessageCount(count: room.state.items.count(where: \.isYours) + room.pending.count),
             received: MessageCount(count: room.state.items.count(where: \.isFromOthers)),
@@ -188,7 +198,8 @@ struct RoomPane: View {
                 finder.jumpTaken()
             },
             earlier: { window.showEarlier($0, in: room.state.items, including: target) },
-            hasEarlier: { window.start(in: room.state.items, including: target) > 0 }
+            hasEarlier: { window.start(in: room.state.items, including: target) > 0 },
+            opening: { _ in openingSpot }
         ) {
             if !room.driverRunning {
                 NoticeLine(
@@ -200,11 +211,9 @@ struct RoomPane: View {
             }
             let dates = DateLabels.labels(
                 for: showsTools ? room.state.items : room.state.items.filter { !$0.isToolActivity })
-            let newLineID = room.newLine?.itemID(in: room.state.items)
-            let start = window.start(in: room.state.items, including: target ?? newLineID)
-            ForEach(room.state.items[start...].filter { showsTools || !$0.isToolActivity }) { item in
+            ForEach(items[start...].filter { showsTools || !$0.isToolActivity }) { item in
                 Group {
-                    if item.id == newLineID { NewMessagesLine() }
+                    if item.id == lineRow { NewMessagesLine() }
                     if let date = dates[item.id] { DateLabel(text: date) }
                     if let quote = room.state.replyTo(item.id) { replyQuote(quote, in: item.id) }
                     if let files = room.state.files[item.id] {
@@ -218,7 +227,7 @@ struct RoomPane: View {
                             isWriting: room.isBusy && item.id == room.state.items.last?.id
                         )
                         .equatable()
-                        .transition(.settle)
+                        .transition(Self.arrival(of: item))
                         .accessibilityElement(children: .contain)
                     }
                 }
@@ -242,7 +251,7 @@ struct RoomPane: View {
                 .opacity(0.6)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text("Sending: \(message.text)"))
-                .transition(.rise)
+                .transition(Self.pendingArrival)
             }
             ForEach(room.working.sorted(), id: \.self) { memberID in
                 if let author = author(memberID) {
@@ -286,7 +295,11 @@ struct RoomPane: View {
             }
         }
         .environment(\.widgetSuccession, WidgetSuccession(room.state.items))
-        .modifier(ReplyHaptic(replies: room.state.items.count(where: \.isBotReply)))
+        .modifier(
+            ConversationHaptics(
+                sends: room.sends, replies: room.state.items.count(where: \.isBotReply),
+                running: room.isBusy || !room.pending.isEmpty)
+        )
         // Each room's transcript is its own view, so this runs as each one opens.
         .onAppear {
             window.hold(room.state.items)
@@ -304,14 +317,64 @@ struct RoomPane: View {
         }
     }
 
+    /// Changes when something arrives at the end of the room.
+    private var arrival: [Int] {
+        [
+            room.state.items.count, room.pending.count, room.working.count, room.retries.count,
+            shownPause == nil ? 0 : 1,
+        ]
+    }
+
     /// The paused discussion, once the room is quiet. A reply that didn't finish comes first: it
     /// holds the room, and two cards with a way to carry on would be one too many.
     private var shownPause: PausedDiscussion? {
         room.retries.isEmpty && room.approvals.isEmpty && !room.isBusy && room.pending.isEmpty ? room.pause : nil
     }
 
+    /// What the room opens at (`ConversationOpening`): the message the NEW line goes above. A room
+    /// has no saved copy that a load replaces, so its one moment is the first.
+    private var openingSpot: ConversationOpening.Spot? {
+        guard jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
+        let items = room.state.items
+        let lineID = line.itemID(in: items)
+        let start = window.start(in: items, including: target ?? lineID)
+        return ConversationOpening.Spot(
+            row: Self.newLineRow(in: items, from: start, showingTools: showsTools, line: lineID))
+    }
+
+    /// The message the NEW line goes above: the first one shown from the line's on. A tool line
+    /// Simple view hides doesn't take it; the next message shown does.
+    nonisolated static func newLineRow(
+        in items: [TranscriptItem], from start: Int, showingTools: Bool, line: Int?
+    ) -> Int? {
+        guard let line, let index = items.firstIndex(where: { $0.id == line }) else { return nil }
+        return items[max(index, start)...].first { showingTools || !$0.isToolActivity }?.id
+    }
+
     /// How far a member's words sit in from its avatar's edge (`ItemView`).
     private static let memberInset: CGFloat = 38
+
+    /// iPhone: messages are there whole from their first frame, as in a chat
+    /// (`TranscriptItem.arrival`); notices, tool lines and the rest settle in. The Mac's all settle.
+    private static func arrival(of item: TranscriptItem) -> AnyTransition {
+        #if os(iOS)
+            switch item.content {
+            case .user, .assistant: .identity
+            default: .settle
+            }
+        #else
+            .settle
+        #endif
+    }
+
+    /// Your message on its way: there at once on iPhone, rising out of the box on the Mac.
+    private static var pendingArrival: AnyTransition {
+        #if os(iOS)
+            .identity
+        #else
+            .rise
+        #endif
+    }
 
     /// Over a reply, what it answers; clicking it shows that message, with the way back to the reply.
     private func replyQuote(_ quote: RoomReplyTo, in reply: Int) -> some View {

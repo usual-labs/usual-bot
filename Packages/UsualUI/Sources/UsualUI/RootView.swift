@@ -660,6 +660,8 @@ struct ContactsSplitView<Footer: View>: View {
                     .overlay(alignment: .trailing) { resizeEdge }
                 detailPane
             }
+            // The rail's card for the chat under the pointer, over the conversation.
+            .railHoverCards()
             .animation(.smooth(duration: 0.25), value: showsRail)
             // Search and New ride in the window's toolbar, beside the window buttons; the toolbar
             // also gives the title area its height. Anything drawn under it is hidden.

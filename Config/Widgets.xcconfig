@@ -1,5 +1,5 @@
-// The widget extension: "Waiting on you" on the Home Screen, Lock Screen and Mac desktop, and the
-// iPhone's Live Activity for a reply you sent. It reads what the app leaves in the App Group folder.
+// The widget extension: "Waiting on you" on the Home Screen, Lock Screen and Mac desktop. It reads
+// what the app leaves in the App Group folder.
 // The project's Debug or Release config (and so Shared.xcconfig) still applies underneath.
 
 PRODUCT_NAME = UsualBotWidgets

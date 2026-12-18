@@ -26,7 +26,7 @@ struct QueueTests {
         let routing = Task { @MainActor in for await event in events { thread.apply(event) } }
         thread.open(knownID: "local-chat", dialect: .canonical)
         _ = try await gateway.answer(0, method: "session.resume", result: resume)
-        try await waitUntilOnMain { thread.isAttached }
+        try await waitUntilOnMain(seen: { thread.seenByWait }) { thread.isAttached }
         return (thread, gateway, routing)
     }
 
@@ -374,8 +374,10 @@ struct QueueTests {
             1, method: "image.attach_bytes",
             result: ["attached": true, "path": "/cache/images/shot.png", "mime": "image/png"])
         _ = try await gateway.answer(2, method: "file.attach", result: ["ref_text": "@file:uploads/notes.txt"])
-        let submitted = try await gateway.answer(
-            3, method: "prompt.submit", result: ["admission_id": "adm-files", "status": "queued"])
+        // The receipt names it as the gateway's list will (`row`): the list can be read first.
+        let submitted = try await gateway.answer(3, method: "prompt.submit") { params in
+            ["admission_id": .string("adm-\(params["submission_id"]?.stringValue ?? "")"), "status": "queued"]
+        }
         #expect(try await sent)
         return submitted
     }
@@ -399,11 +401,11 @@ struct QueueTests {
         let id = try #require(submitted["submission_id"]?.stringValue)
         try gateway.socket.deliver(
             info([row(id, "Look at this\n\n@file:uploads/notes.txt", "queued")], running: true, seq: 40))
-        try await waitUntilOnMain { thread.queue.first?.admissionID == "adm-\(id)" }
+        try await waitUntilOnMain(seen: { thread.seenByWait }) { thread.queue.first?.admissionID == "adm-\(id)" }
         #expect(thread.queue.first?.files.count == 2)
         // Its turn starts: it shows as sent, with its files.
         try gateway.socket.deliver(info([row(id, "", "started", controls: false)], running: true, seq: 41))
-        try await waitUntilOnMain { thread.queue.isEmpty }
+        try await waitUntilOnMain(seen: { thread.seenByWait }) { thread.queue.isEmpty }
         #expect(
             thread.state.items.last?.content
                 == .user("Look at this\n\n@image:/cache/images/shot.png\n@file:uploads/notes.txt"))

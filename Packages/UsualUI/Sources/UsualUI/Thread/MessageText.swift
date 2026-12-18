@@ -15,6 +15,7 @@
         @State private var reply = ""
         /// The button's size once it's laid out: its words and their size vary.
         @State private var buttonSize = CGSize(width: 90, height: ReplyButton.height)
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         var body: some View {
             let anchor = quoteSelection == nil || replying != nil ? nil : selection?.anchor
@@ -36,9 +37,9 @@
                 }
             }
             .animation(.easeOut(duration: 0.12), value: selection)
-            .popover(item: $replying, attachmentAnchor: .rect(.rect(replying?.bounds ?? .zero)), arrowEdge: .bottom) {
+            .popover(item: $replying, attachmentAnchor: .rect(.rect(placement.anchor)), arrowEdge: .bottom) {
                 words in
-                ReplyField(excerpt: ReplyField.excerpt(of: words.text), note: $reply) {
+                ReplyField(excerpt: ReplyField.excerpt(of: words.text), note: $reply, width: placement.width) {
                     quoteSelection?(words.text, reply)
                     replying = nil
                 }
@@ -50,6 +51,12 @@
                 reply = ""
             }
         }
+
+        private var placement: ReplyPopoverPlacement {
+            ReplyPopoverPlacement(
+                anchor: replying?.bounds ?? .zero, room: replying?.room,
+                width: Theme.zoomed(ReplyPopoverPlacement.width, for: dynamicTypeSize))
+        }
     }
 
     /// Words selected in a message, and where to show Reply: the selection's top, in the text
@@ -59,6 +66,8 @@
         let anchor: CGPoint
         /// Around the selected lines, for the Reply field to open under.
         let bounds: CGRect
+        /// The window's left and right edges, for the Reply field to stay inside.
+        var room: ClosedRange<CGFloat>?
         /// Clears the selection.
         let release: () -> Void
 
@@ -265,9 +274,24 @@
         }
 
         override func setFrameSize(_ newSize: NSSize) {
-            super.setFrameSize(newSize)
+            rewrapping { super.setFrameSize(newSize) }
             // The lines rewrapped, so the button moves with the selection's first line.
             if selectedRange().length > 0 { reportSelection() }
+        }
+
+        /// AppKit keeps the words' first line in sight as they rewrap. That scrolled the whole
+        /// conversation when a message above grew or the window was resized, before its scroll
+        /// view knew why, so the chat left the NEW line for no reason you could see.
+        func rewrapping(_ resize: () -> Void) {
+            let was = isRewrapping
+            isRewrapping = true
+            defer { isRewrapping = was }
+            resize()
+        }
+        private var isRewrapping = false
+
+        override func scrollToVisible(_ rect: NSRect) -> Bool {
+            isRewrapping ? false : super.scrollToVisible(rect)
         }
 
         /// The selected words, as they'd be pasted.
@@ -299,7 +323,7 @@
             }
             return SelectedWords(
                 text: selectedWords, anchor: CGPoint(x: min(max(x, 0), self.bounds.width), y: bounds.minY),
-                bounds: bounds,
+                bounds: bounds, room: windowEdges,
                 release: { [weak self] in
                     guard let self else { return }
                     setSelectedRange(NSRange(location: NSMaxRange(selectedRange()), length: 0))

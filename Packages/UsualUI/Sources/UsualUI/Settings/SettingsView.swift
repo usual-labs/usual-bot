@@ -303,11 +303,10 @@ public struct SettingsView: View {
         }
     }
 
+    /// The version only: every upload has its own, and the build number, the upload time, is in a
+    /// problem report and the launch log.
     private var version: String {
-        let info = Bundle.main.infoDictionary ?? [:]
-        let version = info["CFBundleShortVersionString"] as? String ?? "—"
-        let build = info["CFBundleVersion"] as? String ?? "—"
-        return "\(version) (\(build))"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
     }
 }
 

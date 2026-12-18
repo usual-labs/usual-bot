@@ -4,7 +4,8 @@ import SwiftUI
 /// the way back. A `jump` from search shows its message instead, highlighted for a moment.
 struct ConversationScroll<Content: View>: View {
     var reload = 0
-    var arrival: [Int] = []
+    /// What's at the conversation's end (`GrowsOnly`), read again wherever it's needed.
+    var arrival: () -> [Int] = { [] }
     /// Your messages: one more brings the end back into view.
     var sent = MessageCount()
     /// Others' messages, counted on the way back while you read further up.
@@ -16,6 +17,17 @@ struct ConversationScroll<Content: View>: View {
     var earlier: (Int) -> Bool = { _ in false }
     /// Whether there are earlier messages to add, asked before the work of adding them starts.
     var hasEarlier: () -> Bool = { false }
+    /// Where the chat opens, asked at each of the opening's moments (`ConversationOpening`);
+    /// `nil` leaves it as it is.
+    var opening: (ConversationOpening.Moment) -> ConversationOpening.Spot? = { _ in nil }
+    /// Mac: loading the gateway's copy: the next load is the opening's own, if it comes before this
+    /// ends.
+    var loading = false
+    /// Mac: your messages kept to send later, counted as you send them (`ConversationScrollState.held`).
+    var held = 0
+    /// iPhone: counts the loads that left the chat with a NEW line (`ChatThread.lineLoads`): each
+    /// opens it there again, unless you've moved it.
+    var lineLoads = 0
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -37,6 +49,7 @@ struct ConversationScroll<Content: View>: View {
     #else
         @Environment(\.conversationClicks) private var clicks
         @Environment(\.displayScale) private var displayScale
+        @Environment(\.headerFade) private var fade
     #endif
 
     var body: some View {
@@ -53,7 +66,7 @@ struct ConversationScroll<Content: View>: View {
 
     /// The messages, in the column they're read in.
     private var messages: some View {
-        GrowsOnly(release: chrome.releases, end: arrival) {
+        GrowsOnlyAtEnd(release: chrome.releases, end: arrival) {
             // Lazy row-height estimates can leave a long transcript parked in blank space.
             // Measure the loaded messages together so the scroll bounds are real at every offset.
             rows
@@ -65,7 +78,7 @@ struct ConversationScroll<Content: View>: View {
                 #endif
                 .animation(
                     reduceMotion || reload != settledReload ? nil : .spring(duration: 0.32, bounce: 0.12),
-                    value: arrival
+                    value: arrival()
                 )
                 #if os(iOS)
                     .padding(.vertical, 16)
@@ -85,7 +98,7 @@ struct ConversationScroll<Content: View>: View {
     /// of the stack, which tells the scroll view how much of its space they take up.
     @ViewBuilder private var rows: some View {
         #if os(macOS)
-            WholePixelStack(spacing: 12, scale: displayScale, padding: 16, anchor: tracker.link.anchor) {
+            WholePixelStack(spacing: 12, scale: displayScale, padding: 16, anchor: tracker.link.anchor, hold: hold) {
                 Color.clear
                     .onGeometryChange(for: CGRect.self) {
                         $0.frame(in: .named(ConversationPointer.space))
@@ -101,6 +114,15 @@ struct ConversationScroll<Content: View>: View {
     }
 
     #if os(macOS)
+        /// The opening's own load, in the update that brings it: the row its first layout puts at
+        /// the top (`RowAnchor.Hold`), or none, which sends it to the end as any load.
+        private var hold: RowAnchor.Hold? {
+            guard scroll.opening.awaited == reload else { return nil }
+            return RowAnchor.Hold(load: reload, row: opening(.load)?.row, margin: tracker.link.openingMargin)
+        }
+    #endif
+
+    #if os(macOS)
         /// AppKit's scroll view (`TranscriptScroller`). It reaches under the bars pinned over the
         /// conversation, which are its insets: read here, where the conversation stops at them,
         /// as the way back does.
@@ -109,6 +131,7 @@ struct ConversationScroll<Content: View>: View {
                 GeometryReader { proxy in
                     TranscriptScroller(
                         link: tracker.link, insets: proxy.safeAreaInsets,
+                        fade: fade, barsEnd: proxy.frame(in: .named(HeaderGlass.space)).minY,
                         changed: { viewportChanged($0, reach: tracker.link.show(item:)) },
                         scrollingByHand: { byHand in
                             apply { $0.scrollingByHand(byHand) }
@@ -116,7 +139,9 @@ struct ConversationScroll<Content: View>: View {
                             if scroll.nearsTop { addEarlier() }
                         },
                         marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
-                        clicked: { clicks?.count += 1 }
+                        clicked: { clicks?.count += 1 },
+                        shownAgain: { tracker.state.opening.shownAgain() },
+                        movedByOthers: { tracker.state.opening.touched() }
                     ) {
                         messages
                     }
@@ -132,6 +157,7 @@ struct ConversationScroll<Content: View>: View {
                     messages
                         .coordinateSpace(.named(FoldReveal.space))
                         .environment(\.foldReveal, foldReveal)
+                        .environment(\.newLineReport, NewLineReport(generation: lineLoads) { lineLaidOut(at: $0) })
                 }
                 .gesture(timesSwipe)
                 .scrollPosition($position)
@@ -150,13 +176,15 @@ struct ConversationScroll<Content: View>: View {
                     // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
                     let touching = phase == .tracking || phase == .interacting
                     let lifted = scroll.isTouching && !touching
-                    apply { $0.scrollingByHand(byHand, touching: touching) }
+                    apply { $0.scrollingByHand(byHand, touching: touching, animating: phase == .animating) }
                     // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
                     // Only then: when coasting stops, the last geometry can be from before a move.
                     if lifted, scroll.nearsTop { addEarlier() }
                 },
                 reach: { scrollTo($0, with: proxy) }
             )
+            .onAppear { tracker.lineLoads = lineLoads }
+            .onChange(of: lineLoads) { takeLineLoad() }
             .onChange(of: foldReveal.frame) { _, frame in
                 guard let frame else { return }
                 foldReveal.frame = nil
@@ -187,9 +215,18 @@ struct ConversationScroll<Content: View>: View {
         scrollView
             .onChange(of: reload) {
                 settledReload = reload
+                #if os(iOS)
+                    // Before the reload, which would otherwise take the chat to the end.
+                    takeLineLoad()
+                #endif
                 apply { $0.reload(reload) }
                 if let pending = tracker.pendingJump { show(pending, reach) }
             }
+            #if os(macOS)
+                .onChange(of: loading) {
+                    if !loading { tracker.state.opening.stoppedLoading(at: reload) }
+                }
+            #endif
             .onAppear { settledReload = reload }
             .onDisappear {
                 tracker.earlierSoon?.cancel()
@@ -219,13 +256,20 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { apply { $0.resume() } }
             }
-            .onChange(of: arrival, initial: true) {
+            .onChange(of: arrival(), initial: true) {
                 apply {
                     $0.arrived(atReload: reload)
                     return nil
                 }
             }
-            .onChange(of: sent, initial: true) { apply { $0.sent(sent) } }
+            .onChange(of: sent, initial: true) {
+                apply { $0.sent(sent) }
+            }
+            #if os(macOS)
+                .onChange(of: held, initial: true) {
+                    apply { $0.held(held) }
+                }
+            #endif
             .onChange(of: received, initial: true) {
                 apply {
                     $0.received(received)
@@ -264,7 +308,19 @@ struct ConversationScroll<Content: View>: View {
 
     /// The scroll view moved or changed size.
     private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
-        apply { $0.update(viewport) }
+        #if os(macOS)
+            apply {
+                let move = $0.update(viewport)
+                return open(&$0) ?? move
+            }
+        #else
+            apply {
+                let move = $0.update(viewport)
+                $0.heldLineReport()
+                return $0.phoneOpening(spot: opening) ?? move
+            }
+            moveToLine()
+        #endif
         if scroll.nearsTop { addEarlier() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
         guard !tracker.isShowing else { return }
@@ -276,12 +332,26 @@ struct ConversationScroll<Content: View>: View {
         }
     }
 
+    #if os(macOS)
+        /// The opening's moment came with this report (`ConversationOpening`): where the chat goes.
+        /// `nil` leaves it to the report.
+        private func open(_ state: inout ConversationScrollState) -> CGFloat?? {
+            state.openingReport(
+                shown: tracker.link.isShown, anchor: tracker.link.anchor, scale: displayScale,
+                margin: tracker.link.openingMargin, awaiting: loading ? reload + 1 : nil, spot: opening)
+        }
+    #endif
+
     /// Changes the scroll state, redraws only when what's drawn changed, and makes the correction
     /// the change asks for.
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         let offset = change(&tracker.state)
+        #if os(macOS)
+            tracker.state.unpinUnlessKept(tracker.link.anchor)
+        #endif
+        let motion = tracker.state.takeMotion()
         drawChrome()
-        move(to: offset)
+        move(to: offset, motion)
     }
 
     private func drawChrome() {
@@ -393,6 +463,45 @@ struct ConversationScroll<Content: View>: View {
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { position.scrollTo(y: target) }
         }
 
+        /// The NEW line was laid out: the opening may put it under the bar now (`phoneOpening`).
+        private func lineLaidOut(at top: CGFloat) {
+            apply { $0.newLineLaidOut(at: top, spot: opening) }
+            moveToLine()
+        }
+
+        /// Puts the NEW line under the bar, without animation, once this pass is over, and again
+        /// while it hasn't landed (`lineMove`), also when no report comes to say. Once a turn, and
+        /// one timed retry at a time: only those count toward giving up.
+        private func moveToLine(timed: Bool = false) {
+            guard scroll.opening.isAsking else { return }
+            if timed { tracker.lineMoveTimed = true }
+            guard !tracker.lineMoveQueued else { return }
+            tracker.lineMoveQueued = true
+            DispatchQueue.main.async {
+                tracker.lineMoveQueued = false
+                let counts = tracker.lineMoveTimed
+                tracker.lineMoveTimed = false
+                apply { $0.lineMove(counts: counts) }
+                guard !tracker.lineRetryQueued else { return }
+                tracker.lineRetryQueued = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                    tracker.lineRetryQueued = false
+                    moveToLine(timed: true)
+                }
+            }
+        }
+
+        /// A load left the chat with a NEW line, once per load, whichever of the two changes comes
+        /// first (`loadLeftLine`).
+        private func takeLineLoad() {
+            guard let seen = tracker.lineLoads, seen != lineLoads else { return }
+            tracker.lineLoads = lineLoads
+            apply {
+                $0.loadLeftLine()
+                return nil
+            }
+        }
+
         private func scrollTo(_ itemID: Int, with proxy: ScrollViewProxy) -> Bool {
             var transaction = Transaction()
             transaction.disablesAnimations = true
@@ -401,16 +510,63 @@ struct ConversationScroll<Content: View>: View {
         }
     #endif
 
-    private func move(to offset: CGFloat?) {
+    /// Longer than the longest glide (`Motion.animation`), with a few frames to spare.
+    private static var glideOverdue: Duration { .milliseconds(450) }
+
+    private func move(to offset: CGFloat?, _ motion: ConversationScrollState.Motion = .jump) {
         guard let offset else { return }
         #if os(macOS)
             tracker.link.scroll(to: offset)
         #else
+            if let glide = motion.animation(reduceMotion: reduceMotion) {
+                // Over the frames the keyboard or the new message takes, not in the first one.
+                // The scroll view's return to `.idle` ends it (`scrollingByHand`); this transaction's
+                // completion comes as the scroll view starts, or says it didn't draw it.
+                withAnimation(glide) {
+                    position.scrollTo(y: offset)
+                } completion: { [tracker] in
+                    tracker.state.glideCompleted(at: offset)
+                }
+                // In case the scroll view never animates it.
+                Task { @MainActor [tracker] in
+                    try? await Task.sleep(for: Self.glideOverdue)
+                    tracker.state.glideOverdue(at: offset)
+                }
+                return
+            }
+            tracker.state.glideEnded(at: offset)
             // Correcting layout must not become another scroll animation or inherit a row transition.
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) { position.scrollTo(y: offset) }
         #endif
+    }
+}
+
+extension ConversationScrollState.Motion {
+    /// How the iPhone makes the move; `nil` lands it in one frame. The keyboard took about 300 ms
+    /// to come up on an iPhone 16 Pro (December 2026), and 0.25 s is meant to keep with it, which
+    /// is unverified: in the iOS 27 Simulator the conversation still moved in one frame. Reduce
+    /// Motion keeps the keyboard's glide, as the keys move anyway, and lets an arrival land at once.
+    func animation(reduceMotion: Bool) -> Animation? {
+        switch self {
+        case .jump: nil
+        case .resize: .smooth(duration: 0.25)
+        case .arrival: reduceMotion ? nil : .smooth(duration: 0.3)
+        }
+    }
+}
+
+/// `GrowsOnly`, reading its `end` where it's laid out. On the Mac the rows have a hosting view
+/// of their own (`TranscriptScroller`), which redraws as soon as what it shows changes: an end
+/// handed in by the view around it came an update after the rows had shrunk, and no space was kept.
+struct GrowsOnlyAtEnd<Content: View>: View {
+    var release: Int
+    let end: () -> [Int]
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GrowsOnly(release: release, end: end()) { content }
     }
 }
 

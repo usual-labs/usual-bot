@@ -48,13 +48,13 @@ extension ChatThread {
         }
         // Messages written offline go first: this one waits behind them, as one typed would.
         if !outbox.isEmpty, holdForLater(text) {
-            messageSent?()
+            noteSent()
             return .done
         }
         guard canSend, let sessionID, let channel = channel() else { return .failed(Self.offline) }
         // A waiting question isn't answered from here: you may not have seen it
         // (`AppModel.answerWhenLoaded` says so first).
-        messageSent?()
+        noteSent()
         if state.isRunning {
             state.steerLocally(text)
             let taken = await deliverSteer(text, sessionID: sessionID, channel: channel)

@@ -192,6 +192,7 @@ extension ChatThread {
         }
         state.rewind(from: item.id)
         state.sendLocally(text)
+        noteSent()
         do {
             _ = try await channel.call("prompt.submit", params: .object(params))
         } catch {

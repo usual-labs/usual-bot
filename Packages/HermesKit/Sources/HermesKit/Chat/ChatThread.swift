@@ -27,7 +27,7 @@ public final class ChatThread {
     /// Commands waiting for your decision, oldest first.
     public private(set) var approvals: [ApprovalPrompt] = []
     /// What you allowed with “Allow in this chat”, while this app runs. Hermes has no call to read
-    /// or take such a grant back; it ends when the chat starts over or the gateway restarts, which
+    /// or take such a grant back; it ends when the chat is compressed or the gateway restarts, which
     /// the app can't see, so this is what you chose, not what's in force. Not cached. Emptied when
     /// the chat opens on another stored session, whose grants start from none.
     public private(set) var allowedInChat: [String] = []
@@ -111,6 +111,9 @@ public final class ChatThread {
             if outbox != oldValue.filter({ $0.outbox != nil }) { outboxChanged?(outbox) }
         }
     }
+    /// The messages you sent that the outbox kept to send later. What it takes back from before
+    /// the app quit (`restoreOutbox`) isn't counted: you didn't just send it.
+    public internal(set) var heldByYou = 0
     /// Set by the app: the outbox changed, to keep on the device (`Drafts`).
     var outboxChanged: (([QueuedMessage]) -> Void)?
     /// The outbox is on its way out, one message after another.
@@ -172,6 +175,15 @@ public final class ChatThread {
     var alertWithdrawn: ((String) -> Void)?
     /// Set by the app: you sent a message here (the share sheet's order and suggestions).
     var messageSent: (() -> Void)?
+    /// How many messages you've sent here, counted once each by `noteSent()` whichever way they
+    /// went. The iPhone taps for each (`ConversationHaptics`).
+    public private(set) var sends = 0
+
+    /// You sent a message here.
+    func noteSent() {
+        sends += 1
+        messageSent?()
+    }
     /// The requests already alerted about. The gateway sends waiting ones again on every attach.
     var announcedRequests: Set<String> = []
     /// Background tasks' answers, also kept apart from the transcript: the gateway's copy of the
@@ -230,24 +242,6 @@ public final class ChatThread {
     /// Counts the goal snapshots taken in, so a slow read can't replace a newer update.
     var goalUpdates = 0
 
-    /// The stored session this chat is attached to, as the attach said; what starting over retires.
-    var storedSessionID: String?
-    /// Chats with this Bot you started over from, newest first, kept on this device
-    /// (`ChatThread+FreshChat.swift`). Set by the app from what it keeps.
-    public internal(set) var earlierChats: [EarlierChat] = []
-    /// `startNewChat()` is on its way to the gateway.
-    public internal(set) var isStartingNewChat = false
-    /// The stored chat and the roster's chat last compared (`AppModel.checkRetiredChats`), so a
-    /// mismatch is looked up once.
-    @ObservationIgnored var retiredCheck: String?
-    /// Set by the app: retires the stored chat on the gateway, so the next open makes a new one.
-    @ObservationIgnored var retireChat: ((_ storedID: String) async throws -> Void)?
-    /// Set by the app: the chat started over, here or on another device; it keeps `earlier` and
-    /// opens the Bot's new chat once `closing` has let go of the old session.
-    @ObservationIgnored var chatRetired: ((_ earlier: EarlierChat, _ closing: Task<Void, Never>?) -> Void)?
-    /// Set by the app: an earlier chat's messages, read from the gateway without attaching.
-    @ObservationIgnored var readEarlier: ((EarlierChat) async throws -> EarlierTranscript)?
-
     /// The live session the gateway routes this chat's events to; `nil` while offline.
     private(set) var sessionID: String?
     var liveSessionID: String? { sessionID }
@@ -273,8 +267,18 @@ public final class ChatThread {
     /// Set by the app while this chat is on screen.
     var isVisible = false {
         didSet {
-            guard isVisible else { return }
-            if !oldValue { newLines.cameOnScreen(unread: unreadCount, since: lastViewed) }
+            guard isVisible else {
+                if oldValue {
+                    newLines.wentOffScreen()
+                    readBeforeLoad = nil
+                }
+                return
+            }
+            if !oldValue {
+                newLines.cameOnScreen(unread: unreadCount, since: lastViewed)
+                // Attached, no load is coming (`open` refuses).
+                readBeforeLoad = isAttached ? nil : lastViewed ?? .distantFuture
+            }
             markViewed()
             #if DEBUG
                 comeBackInDemo()
@@ -288,10 +292,22 @@ public final class ChatThread {
     }
     /// Where the NEW line goes (`NewLineKeeper`).
     public private(set) var newLine: NewLine?
+    /// The read time the chat had as it came on screen, kept for its first load after that
+    /// (`placeLineAfterLoad`); `.distantFuture` with none, so nothing in that load is newer.
+    @ObservationIgnored var readBeforeLoad: Date?
+    /// Counts the loads that left the chat on screen with a NEW line (`placeLineAfterLoad`).
+    /// iPhone's conversation opens at the line after each.
+    public internal(set) var lineLoads = 0
+    /// iPhone only: the Mac opens at the end of what it has as it comes on screen, as before.
+    #if os(iOS)
+        var placesLineAfterLoad = true
+    #else
+        var placesLineAfterLoad = false
+    #endif
 
     private var openTask: Task<Void, Never>?
-    /// Which open `openTask` is: one that started over mid-open starts another, which the first
-    /// mustn't clear when it ends.
+    /// Which open `openTask` is: one let go of mid-open (`detach`) can be followed by another, which
+    /// the first mustn't clear when it ends.
     @ObservationIgnored private var openToken = 0
     /// The next try after an open timed out (`openFailed`).
     @ObservationIgnored private var openRetry: Task<Void, Never>?
@@ -308,8 +324,8 @@ public final class ChatThread {
         if case .failed = phase { return false }
         return sessionID == nil
     }
-    /// Opening is under way.
-    var isOpening: Bool { openTask != nil }
+    /// Opening is under way: the gateway's copy of the transcript may be on its way.
+    public var isOpening: Bool { openTask != nil }
     /// `open` would start opening: not attached and not already opening.
     var needsOpening: Bool { sessionID == nil && openTask == nil }
     /// Set by the app: an open finished, either way, so another chat can start opening.
@@ -440,6 +456,8 @@ public final class ChatThread {
     /// errors, such as a Bot deleted or a sign-in gone, show with Try Again.
     private func openFailed(_ error: any Error) {
         Self.log.error("Chat open failed: \(AppModel.describe(error), privacy: .public)")
+        // A load much later mustn't place a line from this read time.
+        readBeforeLoad = nil
         guard let gatewayError = error as? GatewayError, [.timedOut, .disconnected].contains(gatewayError) else {
             phase = .failed(AppModel.describe(error))
             loadingSince = nil
@@ -461,7 +479,6 @@ public final class ChatThread {
     /// while this attached. Hermes kept every one of them, so the chat ends as if it never left.
     private func rejoin(_ opened: BotChat.Opened, missed: [GatewayEvent]) {
         sessionID = opened.sessionID
-        storedSessionID = opened.storedID ?? opened.sessionID
         if let stored = opened.storedID { chatOpened?(stored) }
         model = ChatModel(info: opened.info) ?? model
         terminalBackend = TerminalBackend(info: opened.info) ?? terminalBackend
@@ -472,12 +489,14 @@ public final class ChatThread {
         // Replayed all at once, missed events would time the running reply wrong.
         state.beginReplay(missed: !missed.isEmpty)
         for event in missed + (earlyEvents?(opened.sessionID) ?? []) where (event.seq ?? 0) > lastSeq {
-            // The chat started over in what was missed: the rest belongs to the retired session.
+            // An event in what was missed let go of the session (reclaimed, or a replay gap): the
+            // rest isn't this chat's any more.
             guard sessionID == opened.sessionID else { break }
             apply(event)
         }
         state.endReplay()
         guard sessionID == opened.sessionID else { return }
+        placeLineAfterLoad()
         if isVisible { markViewed() }
         // The replay should have ended a reply that ended while away. If the chat still thinks it
         // runs, its copy is wrong somewhere, or the end is among the frames still on their way
@@ -526,7 +545,7 @@ public final class ChatThread {
         }
         elsewhereTurnStart = nil
         elsewherePrompt = nil
-        // Another stored session (a fresh chat) starts with no grants. Not the live ID: the
+        // Another stored session (as after a compression) starts with no grants. Not the live ID: the
         // dashboard gives each attach a new one.
         if let stored = opened.storedID {
             if stored != allowedSession {
@@ -537,7 +556,6 @@ public final class ChatThread {
         }
         sessionID = opened.sessionID
         lastSessionID = opened.sessionID
-        storedSessionID = opened.storedID ?? opened.sessionID
         if let stored = opened.storedID { chatOpened?(stored) }
         seqEpoch = epoch
         model = ChatModel(info: opened.info) ?? model
@@ -555,6 +573,7 @@ public final class ChatThread {
         loadingSince = nil
         openFailures = 0
         adoptOpenState(opened)
+        placeLineAfterLoad()
         if isVisible {
             markViewed()
         } else if let lastViewed {
@@ -568,8 +587,10 @@ public final class ChatThread {
                 announceReply(in: news)
             }
         } else {
-            // First time this device sees the chat: nothing is new yet.
-            markViewed()
+            // First time this device sees the chat: nothing is new here yet. Nobody looked at it, so
+            // the gateway isn't told it was read: that would clear it on your other devices.
+            lastViewed = Date()
+            unreadCount = 0
         }
         phase = .ready
         // What came while the chat attached, after its snapshot: a reply can end then. Without the
@@ -596,42 +617,6 @@ public final class ChatThread {
         loaded.keepLiveDetails(from: state)
         state = loaded
         transcriptLoad += 1
-    }
-
-    /// Forgets what belonged to the chat just retired, for the Bot's new one (`startedOver(from:)`):
-    /// its transcript and what Hermes kept with its session. Messages held on this device stay,
-    /// and go to the new chat.
-    func clearForNewChat() {
-        backgroundResults = []
-        sideQuestions = []
-        backgroundTasks = []
-        allowedInChat = []
-        lostTurns = []
-        retryTimer?.cancel()
-        retryTimer = nil
-        retryAt = nil
-        goal = nil
-        goalContinuations = []
-        usage = nil
-        promptCache = nil
-        botDeliveries = nil
-        botDeliveriesChecked = []
-        queue = queue.filter { $0.isHeld || $0.outbox != nil }
-        elsewhereTurnStart = nil
-        elsewherePrompt = nil
-        skippedComputerAsk = nil
-        unreadCount = 0
-        markedUnreadAt = nil
-        returnPoint = nil
-        unreadOnGateway = false
-        readOnGateway = nil
-        lastViewed = .now
-        newLines = NewLineKeeper()
-        banner = nil
-        historyOmitted = false
-        hasFullHistory = true
-        forcesFullOpen = false
-        replaceTranscript(with: [])
     }
 
     /// Ends this app's live session for a Bot renamed or deleted on the gateway, and forgets it.
@@ -714,7 +699,6 @@ public final class ChatThread {
             announceRequests()
             return
         }
-        if event.type == "session.updated", retiredElsewhere(event.payload) { return }
         if event.type == "session.info" {
             model = ChatModel(info: event.payload) ?? model
             terminalBackend = TerminalBackend(info: event.payload) ?? terminalBackend
@@ -811,6 +795,8 @@ public final class ChatThread {
         if isVisible {
             lastViewed = Date()
             if event.type == "message.complete", !isMarkedUnread { wasRead?() }
+            // A reply you watched come in: what loads next isn't news.
+            if event.type == "message.complete", !state.replayingEvents { readBeforeLoad = nil }
         }
     }
 
@@ -844,17 +830,21 @@ public final class ChatThread {
 
     // MARK: - Your actions
 
-    /// Not while the chat starts over: a message then would go into the session being retired.
-    public var canSend: Bool { phase == .ready && sessionID != nil && !isStartingNewChat }
+    public var canSend: Bool { phase == .ready && sessionID != nil }
 
     /// Sends a message. While the agent works, the message steers the running turn instead.
     public func send(_ text: String) {
+        readBeforeLoad = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if canSend, let notice = Self.leftOutNotice(for: text) {
             state.addNotice(notice)
             return
         }
-        if holdForLater(text) { return }
+        if holdForLater(text) {
+            // A command offline goes back in the box instead.
+            if !text.hasPrefix("/") { noteSent() }
+            return
+        }
         // Your Stop holds the queue: this lets it go, and goes after it. Commands run as usual.
         if canSend, queueHeldByStop, !state.isRunning, !text.isEmpty, !text.hasPrefix("/"),
             questionTheBoxAnswers == nil
@@ -862,20 +852,26 @@ public final class ChatThread {
             return sendBehindHeld(text)
         }
         #if DEBUG
-            if canSend, runDemoGoalCommand(text) { return }
+            if canSend, runDemoGoalCommand(text) {
+                noteSent()
+                return
+            }
             if playsDemoReplies, canSend, !text.isEmpty, !state.isRunning {
                 state.sendLocally(text)
-                messageSent?()
+                noteSent()
                 playDemoReply()
                 return
             }
             // Nor one to steer: the message shows, as it would.
             if playsDemoReplies, canSend, !text.isEmpty, channel() == nil {
+                noteSent()
                 state.steerLocally(text)
                 return
             }
         #endif
         guard canSend, !text.isEmpty, let sessionID, let channel = channel() else { return }
+        // Commands, side questions and answers too: what you wrote went.
+        noteSent()
         if let question = Self.sideQuestion(in: text) {
             askOnTheSide(question)
             return
@@ -898,7 +894,6 @@ public final class ChatThread {
             answer(prompt, with: [prompt.questions[0].id: [text]])
             return
         }
-        messageSent?()
         if state.isRunning {
             steer(text, sessionID: sessionID, channel: channel)
             return
@@ -912,6 +907,7 @@ public final class ChatThread {
     /// caller keeps the draft. While a reply runs, the message and its files wait in the queue: a
     /// running turn takes only text.
     public func send(_ text: String, attachments: [Attachment]) async -> Bool {
+        readBeforeLoad = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !attachments.isEmpty else {
             guard canSend || canHold, !text.isEmpty else { return false }
@@ -923,7 +919,7 @@ public final class ChatThread {
         #if DEBUG
             // No gateway to upload to: the files show by name, and queued ones wait as on one.
             if isDemo {
-                messageSent?()
+                noteSent()
                 guard queueing else {
                     sendDemo(text, attachments: attachments)
                     return true
@@ -956,7 +952,7 @@ public final class ChatThread {
         for (ref, attachment) in zip(sent, attachments) where ref.kind == .image {
             sentImages[ref.path] = attachment.data
         }
-        messageSent?()
+        noteSent()
         // Still running once the files are up: they wait with the message. Ended meanwhile: they
         // go now, as between turns, unless your Stop holds the queue: then they go after it.
         if queueing, canQueue {

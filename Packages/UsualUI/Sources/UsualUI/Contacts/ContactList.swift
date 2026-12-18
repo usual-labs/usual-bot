@@ -208,6 +208,9 @@ struct ContactList: View {
                         UnreadPill(jump: jump, compact: compact) {
                             withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(jump.target, anchor: .center) }
                         }
+                        #if os(macOS)
+                            .railHoverPill(compact)
+                        #endif
                         .padding(.vertical, 10)
                     }
                 }
@@ -273,6 +276,7 @@ struct ContactList: View {
             .onKeyPress(.downArrow) { moveSelection(by: 1, in: shown) }
             .onKeyPress(.upArrow) { moveSelection(by: -1, in: shown) }
             .background(Theme.window)
+            .railHoverVisible(compact)
         #else
             List(selection: $selection) {
                 if let waiting = shownWaiting {
@@ -546,6 +550,7 @@ struct ContactList: View {
                         isSelected ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: 12)
                     )
                     .hoverHighlight(in: RoundedRectangle(cornerRadius: 12))
+                    .railHover(contact, members: members, enabled: compact)
                     .contentShape(RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(OpensOnPress { selection = contact.id })

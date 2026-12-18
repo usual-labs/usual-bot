@@ -28,72 +28,86 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
 6. The **update check** at `bot.usual.dev`, which tells TestFlight builds that a newer one is out:
    deploy [`Services/updates`](../../Services/updates/README.md) with an App Store Connect key. Its
    `BETA_GROUP` names the external group, so the app offers only builds that passed beta review.
+7. **Usual Bot for the web's image.** The [Web image workflow](../../.github/workflows/web-image.yml)
+   publishes `ghcr.io/usual-labs/usual-bot-web` with the workflow's own token; nothing to set up
+   before the first run. After it, open the package on the organization's Packages page and set its
+   visibility to **Public** (Package settings › Danger Zone), or nobody can pull it and the update
+   check can't see it.
 
 ## Versions and builds
 
-- **The version** (`MARKETING_VERSION` in `Config/Shared.xcconfig`, such as 0.7.0) is the one `main`
-  is working towards. A release tags it (`v0.6.0`), and main moves on to the next minor version
-  straight after, so a released number names only what shipped. `scripts/testflight.sh` warns when
-  it uploads a later commit under a released number.
-- **Every release is a minor one.** Release the version `main` already has, even when a cycle held
-  only fixes. There are no patch releases: a fix goes on `main` and reaches testers in the next
-  nightly. A patch would have to come from a branch off the release tag, and since the update check
-  compares builds, not versions, testers on a newer nightly would be offered it and lose what came
-  after. Patches wait for an App Store release.
+- **Every upload is a release with its own version.** `scripts/version.sh` works it out from what
+  merged since the last upload: the next minor version (0.8.3 → 0.9.0) when any pull request has an
+  entry under `### Added`, otherwise the next patch (0.8.3 → 0.8.4), including when the pull
+  requests have no entry at all, as Dependabot's don't. A major version, or a minor one without an
+  `Added` entry, only by hand: set `VERSION_BUMP=major` or `VERSION_BUMP=minor` for that one upload
+  (the TestFlight workflow's **Version bump** input does the same). `scripts/version.sh --dry-run`
+  prints what the next upload would get without building anything.
+- **The last version comes from tags.** Each upload tags the commit it built `vX.Y.Z`, with the
+  build in the tag's message (`Usual Bot 0.8.4 (202612180130)`), and the next upload starts from the
+  newest such tag its commit reaches. `scripts/version.sh --tag` makes the tag. The repository's
+  "Release tags" ruleset protects `v*` tags, so pushing one takes a maintainer with its bypass. The
+  prefix is named once in `scripts/version.sh` and once in the Web image workflow. Nothing on `main` changes per upload. `MARKETING_VERSION` in
+  `Config/Shared.xcconfig` is `0.0.0`: it's only what a local build shows. Uploads up to 0.8.0
+  were tagged `testflight/<build>` only; `version.sh` reads their version from the xcconfig on that
+  commit, so the first tagged version comes after 0.8.0.
+- **The cost:** Apple gives the first build of each version a full beta review, so external testers
+  may wait up to a day for every upload. The internal group still gets each build as soon as Apple
+  has processed it.
+- **No patch releases off a branch.** Every version comes from `main`. A patch built from an older
+  tag would get a later build number than newer versions, and the update check, which compares
+  builds, would offer it to testers on those and take features away.
 - **The build number** is the upload time in UTC, such as 202612032330. Apple wants it higher on
   every upload, and on the Mac higher across versions too. The time does both, and the app's update
-  check compares builds as numbers.
-- **Each upload** from the `testflight-upload` skill tags its commit `testflight/<build>`. A build
-  number a tester reports finds its commit by that tag, and the next upload's What to Test starts
-  after it.
+  check compares builds as numbers. Settings shows only the version; a problem report and the launch
+  log carry the build.
+- **The tag publishes the web image** of that commit as `:<version>`, `:<build>` and `:latest`, so
+  the web and the apps carry the same versions and builds; self-hosted images that check for updates
+  see it within six hours.
+- **`CHANGELOG.md`** isn't written by uploads. To bring it up to date, run `scripts/changelog.sh
+  --file` in an ordinary pull request: it adds a section for each `v` tag newer than the file's top
+  heading, with the entries merged since the tag before it, which you can then reorder and edit.
 
-## Making a release
+## Uploading
 
 1. **Check CI is green** on the commit you want to ship.
-2. **Write the changelog and set the version.** Pull requests carry their changelog entries in
-   their descriptions, so `CHANGELOG.md` changes only here. On that commit, run:
-
-   ```sh
-   scripts/changelog.sh
-   ```
-
-   It prints the entries of every pull request merged since the last release tag, and names the pull
-   requests that have none; it needs `gh`, signed in. Put what it prints at the top of
-   `CHANGELOG.md` under a heading with the version and date, for example `## 0.4.0 - 2026-11-05`,
-   and read it through: order the entries by what matters most to users and write any that are
-   missing. Set `MARKETING_VERSION` in `Config/Shared.xcconfig` to match. Commit, tag (`v0.4.0`)
-   and push.
-3. **Upload** from that commit: run the **TestFlight** workflow from the Actions tab (see
-   [From GitHub Actions](#from-github-actions)), or from your Mac, with a clean working tree:
+2. **Upload.** An agent runs the `testflight-upload` skill (`.agents/skills`), which uploads the
+   newest commit on `main`, tags it and does step 3 with the external group. By hand, run the
+   **TestFlight** workflow from the Actions tab (see [From GitHub Actions](#from-github-actions)), or
+   from your Mac, with a clean working tree:
 
    ```sh
    DEVELOPMENT_TEAM=<team ID> scripts/testflight.sh
    ```
 
-   It archives the Mac and iPhone apps, with the current time as the build number, and uploads
-   them. `--check` signs and exports into `build/TestFlight` without uploading; `mac` or `iphone`
-   does one. An agent can run the `testflight-upload` skill instead (`.agents/skills`), which
-   uploads the newest commit on `main`, tags it and does step 4 with the external group.
-4. **Hand it to testers.** Apple processes each build in a few minutes and sends an email. Answer
-   the export compliance question if App Store Connect asks, paste the version's changelog section
-   into **What to Test**, and add the builds to the test groups. An external group's first build of
-   each version waits for Apple's beta review, usually about a day.
+   It works out the version, archives the Mac and iPhone apps with the current time as the build
+   number, and uploads them. It needs `gh`, signed in, to read the pull requests. `--check` signs and
+   exports into `build/TestFlight` without uploading; `mac` or `iphone` does one.
+
+   The workflow and the script don't tag the commit. After either, tag it with the version and build
+   the log's `Usual Bot <version> (<build>)` line names, and push the tag, or the next upload takes
+   the same version:
+
+   ```sh
+   git push origin "refs/tags/$(scripts/version.sh --tag <version> <build>)"
+   ```
+3. **Hand it to testers.** Apple processes each build in a few minutes and sends an email. Answer
+   the export compliance question if App Store Connect asks, and add the builds to the test groups.
 
    The **Beta Review** workflow does the external part: it sets What to Test, adds the newest
    processed build (or the one you name) to the external group and submits it for review. With
-   **Submit** off it only says what it would do. A named build that's still processing is waited
-   for, up to an hour, so it can run straight after an upload. From a terminal:
+   **Submit** off it only says what it would do. A named build is waited for until App Store
+   Connect lists it as processed and ready for review, up to an hour, so it can run straight after
+   an upload. Both apps are handled at once; when either isn't submitted, the run fails with a line
+   saying which build and why. From a terminal:
 
    ```sh
-   gh workflow run beta-review.yml -f submit=true -f what_to_test="…"
+   gh workflow run beta-review.yml -f submit=true -f what_to_test="$(scripts/changelog.sh --what-to-test --since <last upload's commit>)"
    ```
 
    `node scripts/beta-review.mjs` does the same from a Mac, with the key in
-   `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_KEY_PATH`. For a build between releases,
-   `scripts/changelog.sh --what-to-test --since <commit>` prints What to Test from the pull requests
-   merged after that commit.
-5. **Start the next version.** In a pull request of its own, set `MARKETING_VERSION` to the next
-   minor version, such as 0.7.0 after 0.6.0. Nightly builds from then on are builds of 0.7.0.
+   `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_KEY_PATH`. `scripts/version.sh --last` prints
+   the last upload's commit.
 
 Once a build has passed beta review for the external group, the app offers it at its next update
 check, at launch and then every 6 hours (`Services/updates` caches Apple's answer for an hour); there
@@ -112,10 +126,9 @@ runs can make, change or revoke anything in the Apple account.
   profiles.
 - **Each night:** set the repository variable `TESTFLIGHT_NIGHTLY` to `true` (Settings › Secrets and
   variables › Actions › Variables) once a run by hand has worked. A night with nothing new on `main`
-  since the last nightly does nothing. Nightly builds keep the version in `Config/Shared.xcconfig`,
-  so they reach internal testers right away; external testers still wait for beta review of each
-  new version. From a Mac, the `testflight-upload` skill does the same and also hands the build to
-  the external group.
+  since the last nightly does nothing. Each build gets its own version, as above; tag its commit
+  afterwards. From a Mac, the `testflight-upload` skill does the same, tags it and also hands the
+  build to the external group.
 
 ### Signing material
 

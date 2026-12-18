@@ -30,9 +30,9 @@ struct ContactRow: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .tip(contact.name)
+                // The name and the line under it show in a card on hover (`railHover`), not a tooltip.
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: SidebarSpeech.row(contact, preview: "", stamp: nil)))
+                .accessibilityLabel(Text(verbatim: SidebarSpeech.row(contact, preview: previewText, stamp: nil)))
         } else {
             row
         }
@@ -158,7 +158,10 @@ struct ContactRow: View {
         #endif
     }
 
-    private var previewText: String {
+    private var previewText: String { Self.previewText(for: contact) }
+
+    /// The row's second line, which the rail's card shows too.
+    static func previewText(for contact: Contact) -> String {
         if let until = contact.snoozedUntil { return SnoozeWording.line(until) }
         // Paused, unless it's answering you: a message still reaches a paused Bot.
         if contact.pausedSince != nil, contact.activity != .working {

@@ -4,6 +4,29 @@
 
 Implemented mitigation: gateway approval requests can fail immediately if client capabilities are missing → GatewayConnector explicitly calls client.capabilities with server_requests true after ready → retain this handshake → keep protocol tests around approval flows. This is source-backed mitigation, not a fresh live-gateway check.
 
+## A compaction drops a user row's `display_kind` (seen 2026-12-16 on Hermes 1.0.2)
+
+When the gateway builds its agent fresh from the stored chat, `_build_replay_entry`
+(`gateway/run.py`) rebuilds each plain user row without `display_kind`, and of
+`display_metadata` keeps only the replay's own stamps (`replay_metadata_fields`), so a card's
+words (`display_text`) go too. A compaction then writes the rows it keeps from that list, so
+their new copies lack them (the older, inactive copy keeps them). Seen on `steer`,
+`process_complete` and `async_delegation_complete` rows in a real store. Only 1.0.2 is
+installed here; `_build_replay_entry` and `replay_metadata_fields` read the same on the v1.0.4
+tag and `main` on GitHub (read 2026-12-16), not run. History unwraps a message you sent mid-reply
+only for kind `steer`, so it came back in Hermes's `[OUT-OF-BAND USER MESSAGE …]` wrapper.
+
+Don't trust the kind alone, and don't trust wording loosely: a row with no kind is also what
+you type or paste. `GatewayTurn.content` reads the steer wrapper whatever the kind, and other
+Hermes rows with no kind only by the whole shape Hermes writes, where it writes it. A real kind
+always wins. What wording can't tell stays a message of yours: a widget's prompt (`hidden`), and
+a steer row whose content holds the turn's prompt (its words only in `api_content`, #132165).
+
+The offline cache keeps no kind, so a cached message is read again by wording alone. Only rows
+that read as yours are, so only a row with an unknown kind whose text has one of those whole
+shapes could read differently until the chat loads again; Hermes writes none (model switch
+markers, skill messages).
+
 ## The offline cache can't be written while the Mac is locked (seen 2026-10-24)
 
 `OfflineCache.save` writes with `.completeFileProtection`. On macOS 27 that write fails with

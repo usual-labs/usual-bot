@@ -29,7 +29,7 @@
             guard replies.count > 2 else { return history }
             let quoted = replies[replies.count / 2]
             guard let reply = history[quoted].text,
-                let answer = history[(quoted + 1)...].firstIndex(where: { $0.role == "user" && $0.text != nil }),
+                let answer = history[(quoted + 1)...].firstIndex(where: isYours),
                 let words = history[answer].text
             else { return history }
             let plain = MessageSearch.plain(reply)
@@ -41,6 +41,13 @@
                 toolCallId: row.toolCallId, timestamp: row.timestamp, rowId: row.rowId, reactions: row.reactions,
                 displayKind: row.displayKind, displayText: row.displayText, args: row.args)
             return result
+        }
+
+        /// A message you typed: no kind, and read as yours, not a notice Hermes stored as a user row.
+        private static func isYours(_ row: HistoryMessage) -> Bool {
+            guard row.role == "user", row.displayKind == nil, let text = row.text else { return false }
+            if case .user = GatewayTurn.content(text: text, kind: nil, title: nil) { return true }
+            return false
         }
     }
 #endif

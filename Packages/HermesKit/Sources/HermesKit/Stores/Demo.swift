@@ -142,7 +142,6 @@
                 media?.demoFiles[DemoWidget.diskPath] = DemoWidget.diskAfterCleanup
             }
             addDemoPins()
-            addDemoEarlierChat(now: now)
         }
     }
 
@@ -453,7 +452,7 @@
             // Scribe's and Tutor's chats are long real ones, anonymized.
             let earlier = ["scribe": DemoChats.scribe, "tutor": DemoChats.tutor]
             for (id, text, minutesAgo) in [
-                ("scribe", "Two headline options for the launch post", 95.0),
+                ("scribe", DemoUnread.scribeReply, 95.0),
                 ("ledger", DemoDocuments.ledgerReply, 26.0 * 60),
                 ("tutor", Self.tutorReply, 18.0 * 60),
             ] {
@@ -468,13 +467,18 @@
                 let voiceNote =
                     id == "tutor"
                     ? dated(DemoSending.voiceNoteTurn, from: ago(minutesAgo + 4), to: ago(minutesAgo + 2)) : []
+                // Scribe's unread reply answers a message of yours, so it draws as its own row, not
+                // folded into the Bot's note before it.
+                let asked = ago(minutesAgo + 1)
+                let ask = id == "scribe" ? dated(DemoUnread.scribeAsk, from: asked, to: asked) : []
+                let reply = dated([message], from: ago(minutesAgo), to: ago(minutesAgo))
                 threads[id] = ChatThread.sample(
-                    id,
-                    state: ThreadState(
-                        history: before + voiceNote + dated([message], from: ago(minutesAgo), to: ago(minutesAgo)),
-                        running: false))
+                    id, state: ThreadState(history: before + voiceNote + ask + reply, running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
+            // Scribe's last reply is unread and taller than an iPhone's screen, so the chat opens at its
+            // top; Atlas's short one fits, so that chat opens at its end.
+            threads["scribe"]?.unreadCount = 1
             // Scribe's model takes three thinking levels, with a saved level it doesn't take:
             // Thinking shows High, the level Hermes sends instead of Extra high. Set here, since
             // its chat is made just above.
@@ -926,6 +930,18 @@
                     displayText:
                         "Pull request #214 is open: lint, unit tests and typecheck passed. Two browser tests are still running."
                 ),
+                // A message you sent while it worked, as a compaction leaves it: still wrapped for the
+                // model, its kind gone (`GatewayTurn.steerWords`). It reads as your quote-reply.
+                HistoryMessage(
+                    role: "user",
+                    text: """
+                        [OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once at this \
+                        position; not tool output and not a new delivery when replayed from conversation history]
+                        > Forge: The search index migration needs a database migration on staging, which I've asked for.
+
+                        Keep the old index until the new one is checked.
+                        [/OUT-OF-BAND USER MESSAGE]
+                        """),
                 HistoryMessage(
                     role: "user",
                     text: "Add the search index migration and run it on staging.\n\n@file:\(DemoDocuments.specPath)"),
@@ -1033,7 +1049,7 @@
                 // Forge's answer to the first question came after the talk moved on, so it quotes it.
                 event(
                     "message.member", from: member("forge"),
-                    "The migration ran on staging, so search is ready for Thursday.", minutesAgo: 29,
+                    DemoUnread.roomReply, minutesAgo: 29,
                     extra: answering("demo-question")),
             ]
             let room = RoomThread.sample(
@@ -1041,7 +1057,9 @@
                 settings: RoomSettings(
                     purpose: "Ship the Thursday launch", notes: "Staging first. Pricing stays as it is.",
                     routing: .lead, leadID: "forge"),
-                approvals: [DemoApprovals.roomApproval])
+                approvals: [DemoApprovals.roomApproval],
+                // Forge's last message is unread and taller than an iPhone's screen.
+                unread: 1)
             room.downloaded = DemoRoomFiles.data
             return room
         }

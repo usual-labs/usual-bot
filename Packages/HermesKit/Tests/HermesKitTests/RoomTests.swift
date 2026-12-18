@@ -215,6 +215,20 @@ struct RoomThreadTests {
         ],
     ]
 
+    @Test func aSentMessageCountsOnceAndAnEmptyOneDoesNot() async throws {
+        let (room, gateway) = try await open()
+        async let synced: Void = room.sync()
+        _ = try await gateway.answer(
+            0, method: "groups.log", result: ["events": [], "cursor": 0, "latest_seq": 0, "has_more": false])
+        _ = try await gateway.answer(1, method: "groups.state", result: idle)
+        await synced
+        #expect(room.canSend)
+        room.send("  ")
+        #expect(room.sends == 0)
+        room.send("Hi both")
+        #expect(room.sends == 1)
+    }
+
     @Test func syncReadsTheLogThenTheStatus() async throws {
         let (room, gateway) = try await open()
         async let synced: Void = room.sync()
@@ -676,6 +690,27 @@ struct RoomAlertTests {
         #expect(box.alerts.map(\.kind) == [.message])
         #expect(box.alerts.first?.subtitle == "Scout")
         #expect(box.alerts.first?.preview == "Found it")
+    }
+
+    /// What the room opens at is the same before and after it counts as looked at.
+    @Test func theRoomsOpeningLineIsTheSameEitherWay() async throws {
+        let (room, gateway, _) = try await openRoom()
+        try await sync(room, gateway, from: 0, events: [reply(1, secondsAgo: 60)], status: status([]))
+        #expect(room.openingLine == nil)
+        try await sync(room, gateway, from: 2, events: [reply(2, secondsAgo: -5)], status: status([]))
+        let newest = try #require(room.state.items.last?.id)
+
+        #expect(room.openingLine?.itemID(in: room.state.items) == newest)
+        room.opened()
+        #expect(room.newLine?.itemID(in: room.state.items) == newest)
+        room.isVisible = true
+        #expect(room.openingLine?.itemID(in: room.state.items) == newest)
+        #expect(room.newLine?.itemID(in: room.state.items) == newest)
+
+        room.isVisible = false
+        #expect(room.openingLine == nil)
+        room.opened()
+        #expect(room.newLine == nil)
     }
 
     @Test func aStoppedReplyAlertsOnceThenGoesWhenItsDone() async throws {

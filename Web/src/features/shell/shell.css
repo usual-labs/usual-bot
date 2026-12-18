@@ -1,0 +1,64 @@
+/* The shell's own motion and scrollbars. Colours come from the tokens in src/styles.css only. */
+
+/* Lists scroll with a thin bar that keeps out of the way, as the Mac's overlay scrollers do. */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent;
+}
+
+/*
+ * The side panel slides in from the window's edge on an ease-out quartic, most of the way in the
+ * first frames then a long settle (SidePanel.swift's `motion`). The chat takes its new width at once.
+ */
+@keyframes usual-panel-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.panel-slide-in {
+  animation: usual-panel-in 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* An overlay (Settings, a Bot's computer) fades and rises a little. */
+@keyframes usual-overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.overlay-in {
+  animation: usual-overlay-in 0.2s ease-out;
+}
+
+/* The phone's pushed pages (a chat, a profile) come in from the right, as iPhone's do. */
+@keyframes usual-push-in {
+  from {
+    transform: translateX(24%);
+    opacity: 0.6;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.push-in {
+  animation: usual-push-in 0.25s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-slide-in,
+  .overlay-in,
+  .push-in {
+    animation: none;
+  }
+}

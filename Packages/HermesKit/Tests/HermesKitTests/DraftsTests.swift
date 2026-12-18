@@ -19,6 +19,20 @@ struct DraftsTests {
             draftsDirectory: directory, makeSocket: { _ in FakeSocket() })
     }
 
+    /// A chat opening at its NEW line asks whether you typed since: typing and deleting counts.
+    @Test func editsAreCountedEvenBackToTheSameWords() {
+        let drafts = Drafts()
+        #expect(drafts.edits(of: "scribe") == 0)
+        drafts["scribe"] = "h"
+        drafts["scribe"] = ""
+        #expect(drafts["scribe"] == "")
+        #expect(drafts.edits(of: "scribe") == 2)
+        // The same words again aren't an edit, and another chat's are its own.
+        drafts["scribe"] = ""
+        #expect(drafts.edits(of: "scribe") == 2)
+        #expect(drafts.edits(of: "atlas") == 0)
+    }
+
     @Test func eachChatKeepsItsOwnDraftAcrossLaunches() throws {
         let directory = directory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -177,5 +191,37 @@ struct DraftsTests {
         // Reading another gateway's drafts reaches every box.
         #expect(redraws("scout") { drafts.clear() })
         #expect(drafts["scout"].isEmpty)
+    }
+
+    /// 0.7.0's New Chat kept earlier chats in the drafts file. They go at the next save, unread, so
+    /// whatever the key holds can't stop the rest from loading.
+    @Test func earlierChatsFromNewChatAreDroppedUnread() throws {
+        let directory = directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let drafts = Drafts(directory: directory)
+        drafts.load(for: testGateway)
+        drafts["forge"] = "Ship it on"
+        drafts.save()
+        let file = try #require(
+            try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).first)
+        var stored = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        stored["earlier"] = ["forge": "not what any version wrote"]
+        try JSONSerialization.data(withJSONObject: stored).write(to: file)
+
+        let relaunched = Drafts(directory: directory)
+        relaunched.load(for: testGateway)
+        #expect(relaunched["forge"] == "Ship it on")
+        relaunched.save()
+        let saved = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        #expect(saved["earlier"] == nil)
+        #expect(saved["texts"] as? [String: String] == ["forge": "Ship it on"])
+
+        // A file that held nothing else goes.
+        try JSONSerialization.data(withJSONObject: ["texts": [:], "quotes": [:], "earlier": ["forge": []]])
+            .write(to: file)
+        let emptied = Drafts(directory: directory)
+        emptied.load(for: testGateway)
+        emptied.save()
+        #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 }

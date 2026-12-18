@@ -251,12 +251,33 @@ struct QuoteChips: View {
                         editing = nil
                         quotes.remove(at: index)
                     }
-                    .popover(isPresented: isEditing(index), arrowEdge: .top) {
-                        if quotes.indices.contains(index) {
-                            ReplyField(excerpt: quote.excerpt, note: $quotes[index].note) { editing = nil }
-                                .presentationCompactAdaptation(.popover)
+                    #if os(macOS)
+                        .background(WindowEdgesReader(room: rooms.room(index)).accessibilityHidden(true))
+                        .onGeometryChange(for: CGSize.self) {
+                            $0.size
+                        } action: {
+                            chipSize = $0
                         }
-                    }
+                        .popover(
+                            isPresented: isEditing(index),
+                            attachmentAnchor: .rect(.rect(placement(index).anchor)), arrowEdge: .top
+                        ) {
+                            if quotes.indices.contains(index) {
+                                ReplyField(
+                                    excerpt: quote.excerpt, note: $quotes[index].note, width: placement(index).width
+                                ) {
+                                    editing = nil
+                                }
+                            }
+                        }
+                    #else
+                        .popover(isPresented: isEditing(index), arrowEdge: .top) {
+                            if quotes.indices.contains(index) {
+                                ReplyField(excerpt: quote.excerpt, note: $quotes[index].note) { editing = nil }
+                                .presentationCompactAdaptation(.popover)
+                            }
+                        }
+                    #endif
                 }
             }
         }
@@ -270,7 +291,34 @@ struct QuoteChips: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
+    #if os(macOS)
+        /// Each chip's window edges, read as its Reply opens.
+        @State private var rooms = ChipWindows()
+        /// The chips are as wide as each other.
+        @State private var chipSize = CGSize.zero
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+        private func placement(_ index: Int) -> ReplyPopoverPlacement {
+            ReplyPopoverPlacement(
+                anchor: CGRect(origin: .zero, size: chipSize), room: editing == index ? rooms.room(index).room : nil,
+                width: Theme.zoomed(ReplyPopoverPlacement.width, for: dynamicTypeSize))
+        }
+    #endif
+
     private func isEditing(_ index: Int) -> Binding<Bool> {
         Binding(get: { editing == index }, set: { if !$0, editing == index { editing = nil } })
     }
 }
+
+#if os(macOS)
+    @MainActor private final class ChipWindows {
+        private var rooms: [Int: WindowEdges] = [:]
+
+        func room(_ index: Int) -> WindowEdges {
+            if let room = rooms[index] { return room }
+            let room = WindowEdges()
+            rooms[index] = room
+            return room
+        }
+    }
+#endif

@@ -112,5 +112,40 @@ public struct GlanceStore: Sendable {
 
     public func clear() {
         try? FileManager.default.removeItem(at: file)
+        try? FileManager.default.removeItem(at: pictures)
+    }
+
+    // MARK: - Pictures
+
+    /// Bots' avatars as the app draws them, for the widgets, which can't draw them: one PNG for light and one for dark per Bot, beside the glance.
+    var pictures: URL { file.deletingLastPathComponent().appending(path: "Pictures", directoryHint: .isDirectory) }
+
+    public func pictureFile(for id: Contact.ID, dark: Bool) -> URL {
+        let name = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "bot"
+        return pictures.appending(path: "\(name)-\(dark ? "dark" : "light").png")
+    }
+
+    public func picture(for id: Contact.ID, dark: Bool) -> Data? {
+        try? Data(contentsOf: pictureFile(for: id, dark: dark))
+    }
+
+    public func writePicture(_ png: Data, for id: Contact.ID, dark: Bool) throws {
+        try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
+        #if os(iOS)
+            try png.write(
+                to: pictureFile(for: id, dark: dark),
+                options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+            try png.write(to: pictureFile(for: id, dark: dark), options: .atomic)
+        #endif
+    }
+
+    /// Removes the pictures of Bots other than `ids`.
+    public func keepPictures(of ids: Set<Contact.ID>) {
+        let kept = Set(ids.flatMap { id in [false, true].map { pictureFile(for: id, dark: $0).lastPathComponent } })
+        let files = (try? FileManager.default.contentsOfDirectory(at: pictures, includingPropertiesForKeys: nil)) ?? []
+        for file in files where !kept.contains(file.lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 }

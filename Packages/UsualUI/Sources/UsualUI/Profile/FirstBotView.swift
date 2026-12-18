@@ -116,7 +116,9 @@ public struct FirstBotView: View {
                         .disabled(nameProblem != nil)
                 }
                 .buttonStyle(.clickable(.bordered))
-                if let nameProblem, !name.isEmpty {
+                // Not once Create is pressed: the Bot being made is listed then, so its own name
+                // reads as taken.
+                if !isCreating, made == nil, let nameProblem, !name.isEmpty {
                     Text(nameProblem).scaledFont(size: 13).foregroundStyle(Theme.danger)
                 }
             }

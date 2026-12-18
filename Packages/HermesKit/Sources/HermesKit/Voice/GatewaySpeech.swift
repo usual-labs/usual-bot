@@ -210,10 +210,12 @@ public final class SpeechStream: Sendable {
 
     /// Cuts it off: nothing more is said.
     public func stop() {
+        // Events end first: cancelling closes the socket, and the reader, woken by the close,
+        // would otherwise say `.fallback` before they ended.
+        output.finish()
         input.yield(.stop)
         input.finish()
         task.cancel()
-        output.finish()
     }
 
     private static func run(

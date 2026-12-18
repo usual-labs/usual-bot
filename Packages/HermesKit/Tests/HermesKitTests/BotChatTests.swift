@@ -9,19 +9,40 @@ struct ScriptedGateway {
 
     /// Waits for request number `index` (0-based), checks its method, and replies.
     func answer(
-        _ index: Int, method: String, result: JSONValue? = nil, error: (Int, String)? = nil, data: JSONValue? = nil
+        _ index: Int, method: String, result: JSONValue? = nil, error: (Int, String)? = nil, data: JSONValue? = nil,
+        sourceLocation: SourceLocation = #_sourceLocation
     ) async throws -> JSONValue {
-        try await waitUntil { socket.sent.count > index }
+        let request = try await request(index, method: method, sourceLocation: sourceLocation)
+        guard let error else { return try reply(to: request, ["result": result ?? [:]]) }
+        var fields: [String: JSONValue] = ["code": .number(Double(error.0)), "message": .string(error.1)]
+        fields["data"] = data
+        return try reply(to: request, ["error": .object(fields)])
+    }
+
+    /// Waits for request number `index`, checks its method, and replies with what `result` makes
+    /// of its params: for a result that names what the request chose, as the gateway's do.
+    func answer(
+        _ index: Int, method: String, sourceLocation: SourceLocation = #_sourceLocation,
+        result: @Sendable (JSONValue) -> JSONValue
+    ) async throws -> JSONValue {
+        let request = try await request(index, method: method, sourceLocation: sourceLocation)
+        return try reply(to: request, ["result": result(request["params"] ?? .null)])
+    }
+
+    private func request(_ index: Int, method: String, sourceLocation: SourceLocation) async throws -> JSONValue {
+        let socket = socket
+        try await waitUntil(
+            seen: { "request \(index) (\(method)) never came; sent: \(socket.sentMethods)" },
+            sourceLocation: sourceLocation
+        ) { socket.sent.count > index }
         let request = socket.sent[index]
-        #expect(request["method"]?.stringValue == method)
-        var reply: [String: JSONValue] = ["jsonrpc": "2.0", "id": request["id"] ?? .null]
-        if let error {
-            var fields: [String: JSONValue] = ["code": .number(Double(error.0)), "message": .string(error.1)]
-            fields["data"] = data
-            reply["error"] = .object(fields)
-        } else {
-            reply["result"] = result ?? [:]
-        }
+        #expect(request["method"]?.stringValue == method, sourceLocation: sourceLocation)
+        return request
+    }
+
+    /// Answers `request` with `fields`, and returns its params.
+    private func reply(to request: JSONValue, _ fields: [String: JSONValue]) throws -> JSONValue {
+        let reply = fields.merging(["jsonrpc": "2.0", "id": request["id"] ?? .null]) { $1 }
         socket.deliver(String(decoding: try JSONEncoder().encode(JSONValue.object(reply)), as: UTF8.self))
         return request["params"] ?? .null
     }

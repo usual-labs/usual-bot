@@ -11,6 +11,9 @@
 #   --check      signs and exports into build/TestFlight without uploading
 #   mac, iphone  only that one; both by default
 #
+# The version comes from the vX.Y.Z tags and the merged pull requests (scripts/version.sh); the
+# testflight-upload skill tags the commit with it afterwards. VERSION_BUMP=minor or major raises it.
+#
 # To sign with profiles made beforehand, as the workflow does, also set:
 #   SIGNING_PROFILES  a folder holding ios-app.mobileprovision, ios-notifications.mobileprovision,
 #                     ios-share.mobileprovision, ios-widgets.mobileprovision,
@@ -34,13 +37,9 @@ platforms="${1:-mac iphone}"
 team="${DEVELOPMENT_TEAM:?Set DEVELOPMENT_TEAM to your team ID.}"
 # The bundle ID App Store Connect knows the app by.
 prefix="${BUNDLE_ID_PREFIX:-labs.usual}"
-version=$(sed -n 's/^MARKETING_VERSION = //p' Config/Shared.xcconfig)
-# After a release, main moves on to the next version, so a released number names only what shipped.
-released=$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || true)
-if [ -n "$released" ] && [ "$released" != "$(git rev-parse HEAD)" ]; then
-    echo "Warning: $version is already released (v$version), and this is a later commit. Set MARKETING_VERSION in Config/Shared.xcconfig to the next version." >&2
-fi
-# TestFlight wants a larger build number on every upload; the time gives one.
+version=$(scripts/version.sh)
+# Apple wants a larger build number on every upload, and on the Mac across versions too; the time
+# gives one.
 build=$(date -u +%Y%m%d%H%M)
 out=build/TestFlight
 profiles="${SIGNING_PROFILES:-}"

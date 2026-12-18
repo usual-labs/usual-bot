@@ -144,4 +144,38 @@ struct ResultReportTests {
     @Test func aReportWithNoTasksIsNotAHelperReport() {
         #expect(HelperReport.parse("A background subagent you dispatched earlier has finished.") == nil)
     }
+
+    /// A chat redraws on each streamed word and reads every helper notice again; Hermes's can run
+    /// to thousands of lines. Reading one compiled a pattern per line, which kept a core busy.
+    @Test func readingLongHelperNoticesCompilesEachPatternOnce() {
+        func notice(_ number: Int) -> String {
+            let lines = (0..<2_000).map { "line \($0) of report \(number)" }.joined(separator: "\n")
+            return "Role: leaf   Total duration: 9.0s\n\n"
+                + "--- ✓ TASK 1/1: Report \(number)  (status=completed, api_calls=2, 9.0s) ---\n" + lines
+        }
+        _ = HelperReport.parse(notice(0))
+        let before = Pattern.compiles
+        for number in 1...20 {
+            #expect(HelperReport.parse(notice(number))?.tasks.first?.goal == "Report \(number)")
+        }
+        // Other tests running at once may compile their few patterns; a pattern per line is 40,000.
+        #expect(Pattern.compiles - before < 10)
+    }
+
+    @Test func aMemoWorksOutEachAnswerOnce() {
+        let memo = Memo<String, Int>(limit: 2)
+        var computed = 0
+        func value(_ key: String) -> Int {
+            memo.value(for: key) {
+                computed += 1
+                return key.count
+            }
+        }
+        for _ in 0..<100 { #expect(value("a") == 1) }
+        #expect(computed == 1)
+        _ = value("bb")
+        _ = value("ccc")
+        #expect(value("a") == 1)
+        #expect(computed == 4)
+    }
 }

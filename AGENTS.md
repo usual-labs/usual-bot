@@ -3,7 +3,9 @@
 ## What Usual Bot won't compromise on
 
 - **Easy to start.** A messenger for your Hermes Bots that also gets Hermes working: connecting, models and keys, messaging apps, the plugin and updates. What it has no screen for, it asks the main Bot to do in its chat, and you see the message before it goes.
-- **Native and dependency-free.** SwiftUI on Mac and iPhone, with no third-party packages.
+- **Native and dependency-free on Apple platforms.** SwiftUI on Mac and iPhone, with no third-party
+  packages. The web client (`Web/`) reuses what it can instead: Hermes's own TypeScript client and
+  the libraries its web app uses ([Web/AGENTS.md](Web/AGENTS.md)).
 - **Private.** Tokens and conversations stay on the device and the user's own gateway. Push passes through Usual's relay sealed for each device, so the relay never reads it.
 - **Plain.** Text in the app says what happened and what to do next.
 - **Independent.** Usual Bot isn't affiliated with Nous Research, and says so.
@@ -19,13 +21,14 @@
 
 The likely defect is a change that works where you tested and is missing elsewhere. Before calling UI work done, walk this list and say which entries applied:
 
-- **Places:** Mac window, iPhone, ⌥Space panel, menu bar, notifications.
+- **Places:** Mac window, iPhone, ⌥Space panel, menu bar, notifications, the web (wide and phone
+  layouts, and its notifications).
 - **Chats and rooms:** a feature in one usually has a decision to make in the other, even if it's "not here".
 - **States:** light and dark, VoiceOver, offline and reconnecting, a reply running.
 - **Demo:** new behaviour shows in `AppModel.demo()` where it makes sense.
 - **Reverse states:** a way in needs a way out and a way to see it.
 - **Docs:** the matching guide and a changelog entry in the pull request's description, when users
-  would notice. Leave `CHANGELOG.md` alone: a release writes it.
+  would notice. Leave `CHANGELOG.md` alone: `scripts/changelog.sh --file` writes it from the `v` tags.
 
 ## Verifying
 
@@ -49,6 +52,7 @@ The likely defect is a change that works where you tested and is missing elsewhe
 - [05-workspace-structure.md](docs/agents/05-workspace-structure.md) — Usual Bot: workspace structure.
 - [app-shell.md](docs/agents/app-shell.md) — Usual Bot: app shell.
 - [canonical-protocol.md](docs/agents/canonical-protocol.md) — Usual Bot: the canonical protocol (the gateway's Webapp).
+- [web.md](docs/agents/web.md) — Usual Bot: the web client, why a server sits in the middle, and its decisions.
 - [improvement-ideas.md](docs/agents/improvement-ideas.md) — Usual Bot: cross-project improvement ideas.
 - [decisions.md](docs/agents/decisions.md) — Usual Bot: product and gateway decisions, and what isn't verified.
 - [known-issues.md](docs/agents/known-issues.md) — Usual Bot: cross-project known issues.

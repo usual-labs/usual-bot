@@ -66,9 +66,37 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   passed before its first ping, and a 100 ms check-in or warm-up ran out before it dialled
   (`JSONRPCChannelTests`, `LifecycleTests`). Give the limit something no test outlasts and end the
   work on the event (cancel it once it dialled), or test the limit on its own.
+- **A full HermesKit run backs the main actor up for many seconds.** About 1,400 tests start at once
+  and most are `@MainActor`: one hop to the main actor took 11 s and another 29 s in a local run
+  (18 December 2026). A wait that counts the clock on another thread runs out before main-actor work
+  it waits for has started, which failed `SecretPromptTests` and `RunningRoutinesTests` on CI.
+  `waitUntil` therefore takes a main-actor turn in each poll, as `waitUntilOnMain` does; a wait of
+  your own needs the same.
+- **A reply and the events after it reach a chat in either order.** A call's reply goes back
+  through the channel actor before the caller resumes; an event goes straight to the chat's stream.
+  So a scripted gateway must say the same thing in both, as Hermes does: `QueueTests` answered
+  `prompt.submit` with one admission ID and listed the message under another, and failed on CI twice
+  in a row (18 December 2026) when the list was read first and the receipt then overwrote it. A wait
+  that gives up names its line and what it saw (`seen:`): pass the chat's `seenByWait` to yours.
+- **The UsualUI run sometimes aborts in AutoFill** ("Cannot form weak reference to … NSWindow",
+  signal 6), about 3 runs in 90 locally, only under load (18 December 2026). The crash report's
+  backtrace: `SPSafariPlatformSupport _observeNotificationsForTextField:keyWindow:`, from a
+  ViewBridge block deferred to the main run loop, run inside `ComposerRoomTests.settle()`'s
+  `RunLoop.main.run`. So AutoFill set itself up for a text field in some test's window and finished
+  after that window was freed. Which test's field is unknown: focusing fields (`FieldScrollTests`,
+  `RichTextTests`) and freeing their windows before running the run loop didn't repeat it. Next:
+  catch it under lldb to read the window's content view, or keep every test window that takes focus
+  alive for the run and see whether the aborts stop. The crash reports are in
+  `~/Library/Logs/DiagnosticReports/swiftpm-testing-helper-*.ips`.
 - `GatewaySearchTests.anAnswerToAnOlderQueryIsDropped` failed while the shared wait was 1 s (last
   seen 14 November 2026). Since the wait became 5 s it hasn't, and 200 repeated runs passed on
   23 November. If it comes back, the race is still unknown.
+- The web's browser test "answers a question with one of its choices" failed once on CI (13 December
+  2026): Scribe's question card wasn't found within 10 s. About 60 local runs didn't repeat it, with
+  a cold Vite cache, two workers, a 6× slower CPU, UTC at the run's time, and the long demo chat
+  arriving late. Any modal over the page also hides `main` from role queries, and gives the same
+  "not found". CI now keeps a failed browser test's trace (`browser-test-traces`): read it before
+  changing the test.
 
 ## Mac
 
@@ -122,7 +150,7 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   nothing and every widget says to open Usual Bot. Check widgets in a build signed for a team.
 - **Watching the sidebar's contacts fires on every streamed word.** `sidebarContacts` reads each
   chat's `sidebar`, whose preview line changes as a reply streams. Anything outside a view that
-  watches it (`GlanceWatcher`, `ReplyActivities`) waits a moment and looks once, or it would work
+  watches it (`GlanceWatcher`) waits a moment and looks once, or it would work
   out the rows, write a file and reload the widgets many times a second.
 - **Swiping the share sheet away while it sends ends the extension.** The sheet hides Cancel while
   it sends, but iOS still lets you dismiss it, and the extension saves nothing before it sends (so
@@ -323,6 +351,14 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   gateway holds only rows queued at that moment, and a new `prompt.submit` after it releases the
   hold, so the queued messages then run. Not seen; read in `gateway/session_queue_hold.py`.
 
+- **The iPhone sign-in screen's typing hold leans on the focus landing** (`TypingHold` in
+  `ConnectLayout.swift`). A sign-in from Go or the bar's button keeps the short typing layout while
+  the keys go down for it, and after a failure asks for the cursor back in the address. It ends when
+  the keys are up again, when the attempt ends without a problem, at the next sign-in, or 1 s after
+  the cursor was asked for if the keys still aren't up (a browser sheet still closing, a hardware
+  keyboard, the app in the background). Go's `onSubmit` comes after the field let go and the keys
+  started down, so the hold is read from the layout as on screen, which lets go a turn late.
+
 ## Calls
 
 - **Talking over a reply could steer it.** `ChatThread.stop()` is asynchronous and `send` steers a
@@ -353,6 +389,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   box as is, it put a sent message back (seen on an iPhone). `Dictation` numbers its recordings and
   lets only the latest write or end; after Stop the final words go only into a box still as
   dictation left it, and after Send or ✕ not at all (`DictationRecordingTests`).
+
+- **A voice note from the web shows on the Mac and iPhone as a plain audio file.** The apps
+  recognize a voice note by `Voice note*.m4a`, and a browser records Opus in `.weba` or `.ogg`. It
+  still plays, and the transcript line is in the message.
 
 ## Failed turns
 
@@ -503,18 +543,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   the tools and its requests wait, unanswered, until they expire. Intended: signing back in
   answers them again. Forgetting the gateway turns every Bot's access off first.
 
-## Starting a chat over
+## New Chat on the web
 
-- **An earlier chat leaves the Library and in-chat search.** Both are built from the transcript this
-  device holds, which is the new chat's. Gateway search still finds the earlier chat's messages, but
-  they no longer match the Bot's chat, so they can't jump there; read it from the profile instead.
-- **A device that wasn't connected when the chat started over elsewhere** (quit, asleep, or offline
-  past the replay window) misses the `session.updated` that says so, and on every such relaunch the
-  chat on screen attaches first by the ID the last roster gave: the archived chat. The first roster
-  read after that catches it (`checkRetiredChats`: the attached chat isn't the roster's, and
-  `GET /api/sessions/{id}` says archived and untitled), starts over there too and lists the earlier
-  chat. Until that read, seconds after connecting, the old chat shows; a message sent in that window
-  goes into the archived chat. The share sheet opens by title, so it never does.
+- **On the web, New Chat keeps a reply quote from the earlier chat** above the message box: drafts
+  are kept per Bot, which the new chat shares, so its first message can quote words the new chat
+  doesn't show.
 
 - **A Cloud machine's renewal makes its own sign-in to the home gateway.** While the machine is in
   use the home isn't, so nothing else renews the home's tokens then; but a switch while the home's

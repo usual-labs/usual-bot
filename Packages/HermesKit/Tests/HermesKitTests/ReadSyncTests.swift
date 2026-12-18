@@ -205,6 +205,8 @@ struct ReadSyncTests {
 
     @Test func readChatsAreLookedAtLessOften() async {
         let (sync, thread, gateway, _) = makeSync(unread: 0)
+        // Longer than any stalled run, so the second look below is always within the interval.
+        sync.sweepInterval = .seconds(3600)
         gateway.change { $0.lastReadAt = 250 }
         sync.somethingChanged()
         await sync.settled()

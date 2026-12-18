@@ -23,7 +23,8 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
 - **Two views, Simple and Advanced, and no finer switches** (the developer's call, December 2026).
   Simple, the default, is for someone who isn't a developer: what Bots say and what they need from
   you. Advanced adds how they work: tool steps and reply times, commands (in approvals, the
-  background bar, the chat list), branches, the terminal, token counts and tokens by kind. You're
+  background bar, the chat list, and the conversation's lines for a background command's notices),
+  helpers finishing, branches, the terminal, token counts and tokens by kind. You're
   In asks once, while nothing is stored (`AppView.advancedKey`), and Settings › General changes it.
   It replaced the tool activity switch. The Vault stays a main profile row in both; Skills, Allowed
   and Machine fold under the profile's Advanced row in Simple, still reachable. Simple describes an
@@ -414,6 +415,14 @@ read at Hermes `2bd378ed1b`.
   thing (the device's address) for the same reason (the Bot put the address there), and a card
   with a title is what people expect from a link. Settings › General turns them off. The demo
   fetches nothing: its cards use made-up titles.
+- **A post on X gets a card with the post** (`XPostCard`, `XPostStore`): its author, words, first
+  picture, and reply and like counts. The device reads it from X's embed data
+  (`cdn.syndication.twimg.com/tweet-result`, which X's embedded posts and react-tweet read), with
+  no sign-in. The rules are a page card's: link previews on, three cards at most a reply, and X
+  sees the device's address. That data is undocumented, so anything else (a deleted or private
+  post, an answer that changed shape) shows the page card. X answers some posts only with a
+  `token`, whatever its value, so the app works it out as the embed script does. The data has no
+  repost or view counts. The demo's post is made up and asks X nothing.
 - **Pull requests and issues get a state chip from the Bot's own Hermes** (`TrackedLinkChip`,
   `TrackedLinkStore`). Hermes 1.0's `GET /api/git/github-pr` and `/api/linear/issue` answer with the
   profile's `GH_TOKEN`/`gh` login or `LINEAR_API_KEY`, so the app holds no tokens; `profile` is the
@@ -449,35 +458,24 @@ read at Hermes `2bd378ed1b`.
 
 - The `/` menu offers skills, quick and plugin commands, and the built-ins the official app offers
   (`commands[name].desktop` null). It leaves out what would switch, rename or split the one Bot
-  Chat, and what only styles a terminal (`notInMessenger`). Starting over is New Chat (Starting a
-  chat over), not `/new`. Typed anyway, they (and their aliases)
-  aren't sent: as a message the gateway's messaging pipeline would run them on the Bot Chat, and
+  Chat, and what only styles a terminal (`notInMessenger`); a Bot has one chat (One chat per Bot).
+  Typed anyway, they (and their aliases) aren't sent: as a message the gateway's messaging pipeline would run them on the Bot Chat, and
   `/new` asks to confirm with an `/approve` that, from the Webapp, never reaches its prompt.
 - Built-ins `command.dispatch` refuses go through `slash.exec`. `/reasoning` is handled by the app,
   because the command worker wouldn't reach the live chat.
 
-## Starting a chat over
+## One chat per Bot
 
-- **New Chat archives the Bot Chat, as Hermes's Desktop does; it isn't `/new`.** Archiving
-  (`PATCH /api/sessions/{id}` with `archived`, the same `session.mutate` "sidebar" write as Desktop's
-  Archive) retires the "Bot Chat" name (`_retire_canonical_bot_chat_in_transaction`), so the next
-  `session.create` with that title makes a new canonical chat, and routines, other Bots and the
-  official app follow it. The chat is still one per Bot, so the `/` menu's reasons for leaving out
-  `/new` (it would split the Bot Chat, and its `/approve` never reaches the Webapp) still hold.
-- **Not while anything of the old session is live:** a reply, a goal, a background task or process,
-  a waiting question or approval, or a message queued on the gateway. They'd carry on in a session no
-  chat shows. Messages held on the device (the outbox, held queue items) go to the new chat.
-- **Earlier chats are kept on the device** (`Drafts`, per gateway), because Hermes leaves a retired
-  chat untitled and lists it only as an ordinary archived session. Other devices learn of a start-over
-  from `session.updated` with `archived` on the attached chat and list it then; one that wasn't
-  connected finds out at its first roster read (`checkRetiredChats`). The share sheet opens a Bot's
-  chat by title, never by a stored ID that may have been retired. They read read-only through `/api/sessions/{id}/messages` (newest 500). Not
-  resumable: making one the Bot Chat again would need renaming it to "Bot Chat", which Hermes refuses
-  while another chat holds the name.
-- **What's keyed by the chat:** pins go (they point into the earlier transcript); the draft, quotes,
-  snooze, notification level and outbox stay, being the Bot's. The roster can name the retired chat
-  for one read after the archive, so its ID is dropped from roster rows (`withoutRetiredChats`).
-- **Rooms don't start over.** A member's room session is per room, and the room's log is the room's.
+- **A Bot has one chat, and the app offers no way to start it over.** Usual Bot is one ongoing
+  conversation with each Bot. New Chat (0.7.0) archived the Bot Chat and kept earlier chats on the
+  device; the developer removed it as a mistake against that, with the earlier chats and their
+  reading. The web client (`Web/`) still has it, pending a decision there.
+- **Nothing special happens when a chat is started over from Hermes's own app.** Archiving the Bot
+  Chat there is the user's own business: the app opens the Bot's chat the ordinary way
+  (`BotChat.open`) and doesn't watch for `session.updated` with `archived`. The old sessions stay
+  archived on the gateway; the app lists none of them. Files from 0.7.0 still holding the earlier
+  chats' list (`Drafts`, key `earlier`) lose it at the next save, without reading it.
+- **Rooms never had it.** A member's room session is per room, and the room's log is the room's.
 
 ## Model and thinking
 
@@ -868,13 +866,20 @@ read at Hermes `2bd378ed1b`.
   announces a process starting or ending, so the chat reads the list when it attaches, after each
   reply, and every 20 s while one runs. A process ending makes Hermes start a turn, which reads it
   again.
-- **A running process shows above the message box, and its end shows in the chat.** Only the
-  sidebar's dot said one was running, and the old tool activity switch hid the line for its end,
-  so a watcher that ran for hours came and went unseen. In the Advanced view the bar names the
+- **A running process shows above the message box, and its end shows in the chat in Advanced.**
+  Only the sidebar's dot said one was running, and the old tool activity switch hid the line for
+  its end, so a watcher that ran for hours came and went unseen. In the Advanced view the bar names the
   command, its run time and its output's last lines, with a Stop per process (`process.kill`, which
   accepts `profile` like `process.list`). The Simple view's bar says "Working in the background",
-  for how long since the first started, with one Stop for all. A process ending is not tool
-  activity; helpers finishing still are. Between replies the sidebar names the command (Advanced)
+  for how long since the first started, with one Stop for all. Simple hides a process's notices,
+  whatever the outcome, as it does helpers finishing: the line holds the command and raw output.
+  That includes a heartbeat and the watch notices, which the Webapp stores as
+  `internal_notification` with their brackets on. Hermes starts a turn with a notice, and the Bot's
+  reply usually says what happened. It can end that turn with no reply, or a `[SILENT]` one the app
+  drops, and then a failed command leaves no trace in Simple. Another Bot's lost or failed answer
+  is also a process notice, but it reads as `.botAnswer` and stays. If the chat list's preview is
+  that notice ("Background command finished"), Simple shows the chat's newest message instead,
+  once the chat has been opened or cached on this device. Between replies the sidebar names the command (Advanced)
   or says "Working in the background" (Simple), but not over a reply you haven't read. Not run against a real
   gateway: Stop, and the Webapp's `started_epoch` and `output_tail` fields (read from its source).
 - **Routines come from `live_execution` in `/api/cron/jobs?profile=all`,** one call for every Bot,
@@ -1030,18 +1035,27 @@ read at Hermes `2bd378ed1b`.
   build, so the banner's Update opens the app's page there. The developer passed over a Mac updater
   outside TestFlight (a second channel and Developer ID signing again); instead, the first launch
   after an update offers TestFlight's Automatic Updates, once ever (`AppUpdate.showsUpdatedTip`).
-- **Versions are SemVer and change by hand; build numbers are the upload time.** The version names
-  what `main` is working towards: a release tags it, and main moves to the next minor straight
-  after, so nightlies never carry a released number. Apple wants builds to rise on every upload,
-  and on the Mac across versions too; the UTC time does both. CalVer was passed over: there's no
-  App Store schedule for it to describe. Every release is a minor one, with no patch releases:
-  external testers get nightlies too and the update check goes by build number, so a patch built
-  later than a nightly of the next version would be offered as an update and take features away.
-  Fixes ship from `main` instead, until an App Store release needs a stable line. Each upload is tagged `testflight/<build>`. The tag tells
-  the next upload what's new, wherever it runs, which a ref on one Mac didn't. What to Test is the
-  pull requests' changelog headlines (`scripts/changelog.sh --what-to-test`), not someone's summary,
-  so it's the same whoever uploads. Pull requests without an entry, such as Dependabot's, are left
-  out. Decided 2026-12-04.
+- **Every TestFlight upload is a release with its own SemVer version, worked out from the merged
+  pull requests; build numbers are the upload time.** The developer wanted the version to move and
+  mean something, not one number for weeks (decided 2026-12-17, replacing hand-set versions of
+  2026-12-04). `scripts/version.sh`: an `### Added` entry since the last upload makes the next
+  minor, anything else the next patch, a major or a forced minor only through `VERSION_BUMP`. The
+  last version is the newest `vX.Y.Z` tag the commit reaches, not a file on `main`, so nothing
+  commits or pushes to `main` per upload; `MARKETING_VERSION` stays `0.0.0` for local builds. One
+  annotated tag per upload, carrying the build in its message, replaced the `testflight/<build>`
+  tags: the web image needs the build number, and one tag is one push and one trigger. The
+  prefix is one variable in `version.sh` (and `TAG_PREFIX` plus the trigger glob in
+  `web-image.yml`), because `v*` tags sit under the "Release tags" ruleset and each nightly push
+  needs a maintainer's bypass; that may still move to its own prefix. Uploads to
+  0.8.0 had only `testflight/<build>` tags, which `version.sh` still reads (version from the
+  xcconfig at that commit) so the first tag lands above 0.8.0. The cost, accepted: Apple
+  beta-reviews the first build of each version, so external testers may wait on every upload.
+  Apple wants builds to rise on every upload, and on the Mac across versions too; the UTC time
+  does both, and the update check compares builds. No patch releases off a branch: a later build
+  of an older line would be offered as an update and take features away. What to Test is the pull
+  requests' changelog headlines (`scripts/changelog.sh --what-to-test`), not someone's summary,
+  so it's the same whoever uploads. `CHANGELOG.md` is regenerated from the tags by
+  `scripts/changelog.sh --file` in an ordinary pull request; uploads never write it.
 - **TestFlight builds learn about newer ones from App Store Connect, through `bot.usual.dev`.** An
   app can't ask TestFlight, and builds upload nightly, so a hand-published version file would lag or
   name builds still processing. The Worker (`Services/updates`) asks App Store Connect with an API
@@ -1107,6 +1121,38 @@ read at Hermes `2bd378ed1b`.
   on a chat doesn't mark replies read.
 - A gateway answering 400, 404, 405 or 422, or a record without `last_read_at`, turns sharing off
   until the next connection. Marks then stay on this device.
+- **A chat or room with new messages opens at the first one**, with the NEW line near the top: a
+  Bot's reply is often taller than the screen and reads from its start. When all that's new fits
+  with the end, it opens at the end, as before.
+  - The rule: after each moment the chat rests at the NEW line or at the end, never in between and
+    never one then the other. The moments: the first layout; the first layout of the load the chat
+    was loading as it opened (its saved copy, then the gateway's); a kept chat shown again after
+    replies came. Anything you do before that load (a scroll by any means, a send, even one kept
+    for later, Jump to latest, an edit of the draft) sends it to the end, as any load.
+  - Mac: decide in the layout that places the rows. Reports bring the size and the top separately:
+    openings taken from them missed, came late, or said "held" with the line off screen.
+  - Mac: the row stays pinned until you move the chat, the keys and VoiceOver included, so a message
+    above it growing can't push the line down. When the content, with the space kept under it,
+    ends too soon below the row, the chat goes to the end.
+  - Mac: the label sits about 12 pt under what covers the top, the header's fade or a bar pinned under
+    it, worked out each time the row is placed, so a bar that comes or goes keeps the rule.
+  - Not covered on the Mac: a chat that catches up instead of loading in full ends at the end, as
+    before.
+- **iPhone: where the line goes comes from the read time, as in Telegram and Matrix.** The read
+  time a chat had as it came on screen unattached (`readBeforeLoad`) is kept for its first load,
+  an attach or a catch-up: replies newer than it get the line, so a notification tapped before
+  the app woke, a cold launch or a stale copy still open at the reply. Off on the Mac, which draws
+  as before (`placesLineAfterLoad`).
+- **iPhone moves by offset to where the NEW line says it's laid out** (`phoneOpening`), 4 pt under
+  the bar, and holds it there until anything else moves the chat: a touch, a send, Jump to Latest,
+  VoiceOver, the keys, the keyboard. Earlier messages wait meanwhile: loading them above moved the
+  line 3,000 pt. A move not seen to land after 10 timed tries, one every 0.2 s, goes to the end,
+  unless the line is on screen or the chat reached it since that load. A touch before the line is
+  laid out ends the opening.
+  - Traps: a move asked for in the first layout is dropped; a move by ID put the line 11–12 pt
+    under the bar; reading the scroll state inside its own change crashed (overlapping access).
+- iPhone: the kept read time goes with a load that fails, and takes a later read from another
+  device.
 
 ## Bot pictures
 
@@ -1391,11 +1437,14 @@ read at Hermes `2bd378ed1b`.
   don't answer. The oldest card waiting takes them. The ⌥Space panel's cards take no keys, since
   its Return sends; its box says to answer the card.
 - **“Allowed in this chat” has no Turn off.** Hermes (`main` past v0.23.6) has no call that takes a
-  session grant back: `approval.gate.clear_session` runs only at a session boundary, and a restart
-  drops grants, which the app can't see. The list (the line, and What You've Allowed's In This Chat)
+  session grant back. Grants live in the gateway's memory, keyed by the session key: a restart drops
+  them, and so does compression, which moves the key to the continuation and carries only YOLO over
+  (`tui_gateway/session_compression.py`). `approval.gate.clear_session` also drops them when Hermes
+  ends a live session, perhaps when this app's connection to it closes (from source, not run). The
+  app can't see any of these. The app's texts name only the restart and compression. The list (the line, and What You've Allowed's In This Chat)
   is what you chose in this app run, not read from the gateway, and is emptied when the chat opens
   on another session. ✕ only hides the line. A `session.approvals` read and revoke in Hermes would
-  allow both; until then the way back is a fresh chat.
+  allow both. Until then, nothing takes one back sooner.
 - **Always-allow rules are read and removed through `/api/config`,** the dashboard route the
   official app's settings use (`GET ?profile=…&include_defaults=false`, then `PUT` with `config:
   {command_allowlist}`). No advertised RPC exposes them: the canonical `config.get full` projects
@@ -1961,7 +2010,7 @@ read at Hermes `2bd378ed1b`.
   `clear`; it ignores the alternate screen and scroll regions, so `vim`, `top` and `less` don't draw.
   It's dark in light mode too, because shells colour for a dark background.
 
-## Waiting on you, widgets and Live Activities
+## Waiting on you and widgets
 
 - **One list, every surface.** The ⌥Space panel's rows (`WaitingOnYou.rows`) are the only source:
   the sidebar's **Waiting on you** (above the chats on the Mac and in the iPhone list, opening
@@ -1980,21 +2029,26 @@ read at Hermes `2bd378ed1b`.
 - **The notification extension doesn't update the snapshot.** It has no App Group (see Gateways),
   and adding one means new provisioning profiles for every build; a push also says only that one
   chat has news, not who waits. The widget catches up when the app runs.
+- **Bots' avatars are drawn by the app for the widgets** (`AvatarSnapshot`,
+  `GlanceStore.writePicture`). The extension doesn't link UsualUI's art. So `GlanceWatcher` draws
+  each Bot's avatar as the app shows it (its picture, its character, or Hermes's mark) as a
+  132-pixel PNG, light and dark, in `Glance/Pictures/`. It draws every Bot, not only the glance's,
+  so a Bot's picture is there when it joins. A Bot is drawn again only when its picture, colour or
+  main-Bot status changes, four a pass, so a launch with many Bots doesn't stall. Rooms keep their
+  colour with two people. Without a file (no App Group, as in an unsigned build, or a Bot not drawn
+  yet) the extension draws the colour and initial, as before.
 - **The demo writes the snapshot only when asked** (`USUALBOT_DEMO_WIDGETS=1` or `--demo-widgets`),
   as with sharing: a development build signed for the same team shares the App Group with the
   installed app, and its demo Bots would show in the real widgets until the real app wrote again.
-- **A reply's Live Activity is local only.** `ReplyActivities` starts one when a reply begins in
-  the Bot Chat on screen (so a message you just sent there), updates it while the app runs and
-  ends it when the reply ends, or when `BackgroundLink` lets go of the gateway, saying to open the
-  app. ActivityKit push updates were left out on purpose: their payload goes to APNs in the clear
-  and would pass through Usual's relay readable, which breaks the sealed-push rule (Notifications).
-  A stale date two minutes ahead, pushed on every minute, covers an app iOS ended without warning.
-  Its Stop is a `LiveActivityIntent`, which iOS runs in the app; it stops the reply as the chat's
-  Stop does.
-- **No Live Activity for rooms or calls.** Room members reply on hidden sessions, several at once,
-  and the app learns of them from the roster. A voice call hangs up when the app leaves the
-  screen, and iOS doesn't show an app's own Live Activity while it's in front, so one would never
-  be seen.
+- **No Live Activities.** The iPhone had one for a reply you sent (December 2026) and it was
+  removed. Only the app's own link to the gateway fed it, and iOS lets that go about 25 seconds
+  after you leave the app, so the card ended saying to open the app and sat on the Lock Screen
+  behind the reply's notification, which already brings the text and the approve buttons: several
+  cards stacked up, most saying only "Open Usual Bot to see the reply". One driven by the gateway
+  would need ActivityKit push updates, whose payload goes to APNs in the clear, so the Bot's status
+  would pass through Usual's relay readable (Notifications), and it still couldn't show the reply.
+  A call's card would never be seen: a call hangs up when the app leaves the screen, and iOS
+  doesn't show an app's own Live Activity while it's in front.
 - **The menu bar shows a count only while something waits,** like the sidebar, and builds its rows
   when the menu opens. Its count comes from `GlanceWatcher`, which coalesces changes, so a reply
   streaming doesn't touch the status item (see the known issue on `MenuBarExtra`).
@@ -2452,8 +2506,7 @@ read at Hermes `2bd378ed1b`.
 - **Mac:** the ⌥Space panel and the push-to-talk key ask before they open or listen, and the
   panel doesn't count as being away; the menu bar keeps
   its count but swaps "Waiting on you" for an Unlock item, as the rows name commands.
-- **Other processes are left as they are.** Widgets and the reply Live Activity hold names and
-  states, never message text (`Glance`); the share extension lists only names. The notification
+- **Other processes are left as they are.** Widgets hold names and states, never message text (`Glance`); the share extension lists only names. The notification
   extension doesn't strip text while the lock is on: it can't tell whether the device is unlocked,
   and the system's Show Previews: When Unlocked does exactly that, so Settings › Privacy points
   there and to the app's own Show previews.
@@ -2485,7 +2538,22 @@ read at Hermes `2bd378ed1b`.
   `UB-REPLY-…` for a failed reply, with an HTTP status where there is one. They're listed in
   `docs/guides/error-codes.md`, and a shipped code keeps its meaning.
 
+## The web client
+
+Usual Bot for the web (`Web/`) has the apps' features in a browser, self-hosted. Its decisions (why
+a server sits between the browser and the gateway, one account per deployment, Web Push from the
+plugin, updates and releases) are in [web.md](web.md). Behaviour shared with the apps follows the
+sections above; where the web can't, web.md › Not on the web says so.
+
 ## Not verified
+
+- X post cards were seen in the iPhone Simulator with the demo's made-up post and with two public
+  posts (text, photo, the author's picture, counts), in light and dark. Not seen: the Mac, a video,
+  a reply, a quoted post, and X refusing or limiting the requests.
+
+- Bots' avatars from the app were seen only in the Simulator, with a locally signed build of the
+  demo (`--demo-widgets`), in a view since removed. Not seen: the Home Screen and Mac widgets, an
+  uploaded picture, and a real iPhone.
 
 - Hermes Cloud machines were written from the 1.0 source without building or running anything (the
   batch's rule); `CloudMachinesTests` were written but not run. Unchecked on a real gateway: the
@@ -2523,12 +2591,6 @@ read at Hermes `2bd378ed1b`.
   `Duration.formatted`'s narrow units read in other languages, that `member_activity.started_at` is
   Unix seconds on a real gateway (the contract says only "number"), and the `TimelineView` staying
   still in a covered Mac window.
-
-- New Chat ran only against Hermes's source and the fakes: the archive route retiring the name, the
-  next `session.create` minting a new chat, `session.updated` reaching another attached device with
-  `archived` at the top level, and `/api/sessions/{id}/messages` reading a retired chat. Not run on a
-  real gateway, an iPhone or two devices at once. An older Hermes whose archive doesn't retire the
-  name reopens the same chat; the app then unarchives it and says to update Hermes (from source only).
 
 - The app lock was written without building or running anything (the batch's rule);
   `AppLockTests` were written but not run. Unchecked: the switcher picture with the cover, the
@@ -2622,11 +2684,10 @@ read at Hermes `2bd378ed1b`.
   tagged notification reaching a device and opening on the other gateway, the subtitle naming the
   gateway, clears scoped to one gateway, and the new-notification dot from real notifications.
 
-- Waiting on you everywhere, the widgets and the reply Live Activity were written without
-  building or running them (December 2026, a batch built and tested together afterwards). Not
-  run: any of it, the widget extension on either platform, `privacySensitive` on a locked iPhone's
-  Lock Screen, the Stop intent from a Live Activity, and Xcode-managed signing making the
-  `.Widgets` App ID with the App Group.
+- Waiting on you everywhere and the widgets were written without building or running them
+  (December 2026, a batch built and tested together afterwards). Not run: any of it, the widget
+  extension on either platform, `privacySensitive` on a locked iPhone's Lock Screen, and
+  Xcode-managed signing making the `.Widgets` App ID with the App Group.
 - Sending from the share sheet (2026-12) was written without building or running anything: not
   run in the Simulator, on an iPhone or on the Mac, and never against a gateway. Unverified: the
   extension's memory with a 10 MB file or a large HEIC, the two processes renewing a sign-in at

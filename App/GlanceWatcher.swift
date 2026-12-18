@@ -7,6 +7,8 @@ import WidgetKit
 /// watches the model, waits a moment so a burst of changes is one write, and writes and reloads
 /// the widgets only when what they show changed. The Mac's menu bar takes the count from here
 /// too. Nothing updates while iOS has the app suspended; each widget says when it was updated.
+/// It also leaves every Bot's avatar there, drawn as the app draws it, for the widgets
+/// (`AvatarSnapshot`).
 @MainActor
 final class GlanceWatcher {
     private let model: AppModel
@@ -17,10 +19,14 @@ final class GlanceWatcher {
         didSet { if let last { changed(last) } }
     }
     private var last: Glance?
+    /// The avatars written, as they looked then.
+    private var drawn: [Contact.ID: AvatarSnapshot.Look] = [:]
     private var pending: Task<Void, Never>?
 
     /// One write at most this often, so a streaming reply doesn't write on every word.
     private static let settle: Duration = .milliseconds(800)
+    /// Avatars drawn in one look.
+    private static let drawnAtOnce = 4
 
     init(model: AppModel, store: GlanceStore?) {
         self.model = model
@@ -37,13 +43,55 @@ final class GlanceWatcher {
     }
 
     private func look() {
-        let glance = withObservationTracking {
+        let seen = withObservationTracking { () -> (glance: Glance, looks: [Contact.ID: AvatarSnapshot.Look])? in
             // Not while the saved sign-in is read: it would say you're signed out.
-            model.isRestoring ? nil : Glance.of(model)
+            guard !model.isRestoring else { return nil }
+            return (Glance.of(model), store == nil ? [:] : looks())
         } onChange: { [weak self] in
             Task { @MainActor in self?.scheduleLook() }
         }
-        if let glance { publish(glance) }
+        guard let seen else { return }
+        let drew = draw(seen.looks)
+        publish(seen.glance, reload: drew)
+    }
+
+    /// Every Bot's, not only those in the glance, so a Bot's picture is already there when it joins.
+    private func looks() -> [Contact.ID: AvatarSnapshot.Look] {
+        var looks: [Contact.ID: AvatarSnapshot.Look] = [:]
+        for contact in model.contacts where contact.kind == .agent {
+            looks[contact.id] = AvatarSnapshot.look(of: contact, pictures: model.pictures)
+        }
+        return looks
+    }
+
+    /// Writes the avatars whose look changed and removes those of Bots that are gone; whether any
+    /// changed. About 3 ms a picture, so a few at a time: the rest follow a moment later rather
+    /// than stalling a launch.
+    private func draw(_ looks: [Contact.ID: AvatarSnapshot.Look]) -> Bool {
+        guard let store, looks != drawn else { return false }
+        for (id, look) in looks.filter({ drawn[$0.key] != $0.value }).prefix(Self.drawnAtOnce) {
+            if let contact = model.contacts.first(where: { $0.id == id }) {
+                for dark in [false, true] {
+                    guard let png = AvatarSnapshot.png(of: contact, pictures: model.pictures, dark: dark) else {
+                        continue
+                    }
+                    do {
+                        try store.writePicture(png, for: id, dark: dark)
+                    } catch {
+                        Trace.event("glance.picture_failed", "reason=\(Trace.reason(error))")
+                    }
+                }
+            }
+            // Kept as drawn even if it failed, so it isn't tried on every change.
+            drawn[id] = look
+        }
+        let gone = Set(drawn.keys).subtracting(looks.keys)
+        if !gone.isEmpty {
+            store.keepPictures(of: Set(looks.keys))
+            for id in gone { drawn[id] = nil }
+        }
+        if drawn != looks { scheduleLook() }
+        return true
     }
 
     private func scheduleLook() {
@@ -56,8 +104,12 @@ final class GlanceWatcher {
         }
     }
 
-    private func publish(_ glance: Glance) {
-        guard !glance.sameContent(as: last) else { return }
+    /// `reload`: the avatars changed, so the widgets draw again even if the glance didn't.
+    private func publish(_ glance: Glance, reload: Bool) {
+        guard !glance.sameContent(as: last) else {
+            if reload { WidgetCenter.shared.reloadAllTimelines() }
+            return
+        }
         last = glance
         changed(glance)
         guard let store else { return }

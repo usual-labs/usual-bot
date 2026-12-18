@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import HermesKit
@@ -188,25 +189,51 @@ struct JSONRPCChannelTests {
     }
 }
 
-/// Polls a main-actor `condition` until it holds, failing after five seconds.
+/// Polls a main-actor `condition` until it holds, failing after five seconds. A wait that gives up
+/// names its line and what `seen` says then, so a CI log says which wait it was.
 @MainActor
-func waitUntilOnMain(_ condition: @escaping @MainActor () -> Bool) async throws {
+func waitUntilOnMain(
+    seen: @MainActor () -> String = { "" }, sourceLocation: SourceLocation = #_sourceLocation,
+    _ condition: @escaping @MainActor () -> Bool
+) async throws {
     for _ in 0..<waitPolls {
         if condition() { return }
         // sleep-ok: the poll behind every wait in these tests
         try await Task.sleep(for: .milliseconds(5))
     }
-    throw WaitTimedOut()
+    throw WaitTimedOut(at: sourceLocation, seen: seen())
 }
 
-/// Polls `condition` until it holds, failing after five seconds.
-func waitUntil(_ condition: @escaping @Sendable () -> Bool) async throws {
-    for _ in 0..<waitPolls {
+/// Polls `condition` until it holds, failing after five seconds of the main actor's turns.
+///
+/// What a test waits for here is mostly started on the main actor (a chat sending its request, a
+/// read's task), and a full run queues seconds of other tests' work there: more than 25 s at once
+/// on a busy Mac. So the limit counts turns the main actor gave, as `waitUntilOnMain` does, while
+/// the condition is still checked off it, every 5 ms, for tests that must answer quickly.
+func waitUntil(
+    seen: @Sendable () -> String = { "" }, sourceLocation: SourceLocation = #_sourceLocation,
+    _ condition: @escaping @Sendable () -> Bool
+) async throws {
+    let turns = MainTurns()
+    let counting = Task { @MainActor in
+        while !Task.isCancelled {
+            turns.count.withLock { $0 += 1 }
+            // sleep-ok: a turn of the main actor every poll, which is what the limit counts
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+    defer { counting.cancel() }
+    while turns.count.withLock({ $0 }) < waitPolls {
         if condition() { return }
         // sleep-ok: the poll behind every wait in these tests
         try await Task.sleep(for: .milliseconds(5))
     }
-    throw WaitTimedOut()
+    if condition() { return }
+    throw WaitTimedOut(at: sourceLocation, seen: seen())
+}
+
+private final class MainTurns: Sendable {
+    let count = Mutex(0)
 }
 
 /// Five seconds of polls. A second wasn't enough with every suite running at once on a busy Mac.
@@ -215,5 +242,9 @@ private let waitPolls = 1000
 /// Thrown, not just recorded: a test that went on past a wait indexed requests that never came
 /// (`ScriptedGateway.answer`) and crashed the whole run.
 struct WaitTimedOut: Error, CustomStringConvertible {
-    var description: String { "Condition never became true" }
+    var at: SourceLocation
+    var seen = ""
+    var description: String {
+        "Condition never became true at \(at.fileName):\(at.line)" + (seen.isEmpty ? "" : ". Then: \(seen)")
+    }
 }
