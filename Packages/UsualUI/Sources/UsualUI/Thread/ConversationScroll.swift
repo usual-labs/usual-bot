@@ -313,18 +313,12 @@ struct ConversationScroll<Content: View>: View {
                 return open(&$0) ?? move
             }
         #else
-            #if DEBUG
-                let before = scroll.opening
-            #endif
             apply {
                 let move = $0.update(viewport)
                 $0.heldLineReport()
                 return $0.phoneOpening(spot: opening) ?? move
             }
             moveToLine()
-            #if DEBUG
-                logOpening(from: before, "report")
-            #endif
         #endif
         if scroll.nearsTop { addEarlier() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
@@ -426,9 +420,6 @@ struct ConversationScroll<Content: View>: View {
             guard scroll.earlierCanWait else {
                 tracker.earlierSoon?.cancel()
                 tracker.earlierSoon = nil
-                #if DEBUG
-                    print("[NewLine] earlier messages load | \(openingSpot())")
-                #endif
                 if earlier(TranscriptWindow.page) { tracker.state.addingAbove() }
                 return
             }
@@ -437,9 +428,6 @@ struct ConversationScroll<Content: View>: View {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled else { return }
                 tracker.earlierSoon = nil
-                #if DEBUG
-                    if scroll.nearsTop { print("[NewLine] earlier messages load, later | \(openingSpot())") }
-                #endif
                 if scroll.nearsTop, earlier(TranscriptWindow.page) { tracker.state.addingAbove() }
             }
         #endif
@@ -476,43 +464,9 @@ struct ConversationScroll<Content: View>: View {
 
         /// The NEW line was laid out: the opening may put it under the bar now (`phoneOpening`).
         private func lineLaidOut(at top: CGFloat) {
-            #if DEBUG
-                let before = scroll.opening
-            #endif
             apply { $0.newLineLaidOut(at: top, spot: opening) }
             moveToLine()
-            #if DEBUG
-                logOpening(from: before, "line at \(top)")
-            #endif
         }
-
-        #if DEBUG
-            /// Temporary: each change to the hold, each landing with the line's y below the bar then,
-            /// 2 s and 6 s later, and each load of earlier messages.
-            private func openingSpot() -> String {
-                guard let viewport = scroll.viewport else { return "no viewport" }
-                let line = scroll.opening.lineTop.map { String(format: "line y=%.1f", $0 - viewport.offset) }
-                return "\(line ?? "no line") offset=\(viewport.offset) end=\(viewport.end) "
-                    + "content=\(viewport.contentHeight) follows=\(scroll.followsEnd) asks=\(scroll.opening.debugAsks)"
-            }
-
-            private func logOpening(from before: ConversationOpening, _ source: String) {
-                let now = scroll.opening
-                if now.held != before.held {
-                    print("[NewLine] \(source): hold \(String(describing: before.held)) -> \(String(describing: now.held)) | \(openingSpot())")
-                } else if now.isAsking, source == "report" {
-                    print("[NewLine] report while asking | \(openingSpot())")
-                }
-                guard before.isAsking, !now.isAsking, now.held != nil else { return }
-                print("[NewLine] landed | \(openingSpot())")
-                for seconds in [2, 6] {
-                    Task {
-                        try? await Task.sleep(for: .seconds(seconds))
-                        print("[NewLine] \(seconds) s later | \(openingSpot())")
-                    }
-                }
-            }
-        #endif
 
         /// Puts the NEW line under the bar, without animation, once this pass is over, and again
         /// while it hasn't landed (`lineMove`), also when no report comes to say. Once a turn.
@@ -521,13 +475,7 @@ struct ConversationScroll<Content: View>: View {
             tracker.lineMoveQueued = true
             DispatchQueue.main.async {
                 tracker.lineMoveQueued = false
-                #if DEBUG
-                    let before = scroll.opening
-                #endif
                 apply { $0.lineMove() }
-                #if DEBUG
-                    logOpening(from: before, "move")
-                #endif
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { moveToLine() }
             }
         }
