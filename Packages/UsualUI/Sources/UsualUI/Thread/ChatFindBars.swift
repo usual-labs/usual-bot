@@ -151,7 +151,7 @@ private struct FindBar: View {
             .padding(.leading, 12)
             .padding(.trailing, 10)
             .zoomedFrame(height: 34)
-            .glassEffect(.regular, in: Capsule())
+            .glassBehind(in: Capsule())
             if partial {
                 Text("Finds only the messages loaded on this device.")
                     .scaledFont(size: 11.5)

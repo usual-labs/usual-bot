@@ -6,7 +6,7 @@
     @testable import UsualUI
 
     /// A field draws its selection and cursor in the tint, and the app's windows are tinted ink:
-    /// in dark mode Find's words, selected by Return, were white on white.
+    /// in dark mode a grey selection behind white words, and a white cursor.
     @MainActor struct TextInputTintTests {
         private struct Field: View {
             let tinted: Bool

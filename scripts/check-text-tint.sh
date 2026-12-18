@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fails on a text field or editor without `.textInputTint()` in its modifiers. On the Mac a field
-# draws its selection and cursor in the tint, and the app's windows are tinted ink, which is near
-# white in dark mode: selected words were white on white. An alert's field takes the tint too.
+# draws its selection and cursor in the tint, and the app's windows are tinted ink: in dark mode a
+# grey selection behind white words, and a white cursor. An alert's field takes the tint too.
 cd "$(dirname "$0")/.." || exit 1
 
 find Packages/UsualUI/Sources ShareExtension -type f -name '*.swift' -exec awk '

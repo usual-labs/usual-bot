@@ -228,14 +228,25 @@ extension ToggleStyle where Self == SystemSwitchStyle {
 
 extension View {
     /// A text field's cursor and selected text in the system's own blue (the Mac's accent). A field
-    /// takes both from the tint, and the app's ink tint draws selected words white on white in dark
-    /// mode. Every field and text editor needs it, alerts' too: `scripts/check-text-tint.sh`.
+    /// takes both from the tint, and the app's ink tint would draw selection grey in dark mode. Every
+    /// field and text editor needs it, alerts' too: `scripts/check-text-tint.sh`.
     /// `hidesCursor` clears the caret, for a field whose words are still to come.
     public func textInputTint(hidesCursor: Bool = false) -> some View {
         #if os(macOS)
             tint(hidesCursor ? .clear : Color(nsColor: .controlAccentColor))
         #else
             tint(hidesCursor ? .clear : .blue)
+        #endif
+    }
+
+    /// Liquid Glass behind a view that holds a text field, instead of `glassEffect` around it. On the
+    /// Mac, glass draws what it holds vibrant, and in dark mode that turns a field's blue selection
+    /// near white behind the white words: Find's words became a white block after Return.
+    func glassBehind(_ glass: Glass = .regular, in shape: some Shape) -> some View {
+        #if os(macOS)
+            background { shape.fill(.clear).glassEffect(glass, in: shape) }
+        #else
+            glassEffect(glass, in: shape)
         #endif
     }
 }

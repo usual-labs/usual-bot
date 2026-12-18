@@ -82,7 +82,7 @@ public struct QuickMessageView: View {
             .zoomedFrame(width: 640)
             .environment(\.bubblesOnGlass, true)
             // Liquid Glass over whatever's behind the panel, as Spotlight floats.
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
+            .glassBehind(in: RoundedRectangle(cornerRadius: 24))
             Spacer(minLength: 0)
         }
         .tint(Theme.ink)

@@ -86,7 +86,7 @@
             }
             .zoomedFrame(width: 574)
             // Floats over the window, as Spotlight does.
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20))
+            .glassBehind(in: RoundedRectangle(cornerRadius: 20))
             .accessibilityAddTraits(.isModal)
         }
 
