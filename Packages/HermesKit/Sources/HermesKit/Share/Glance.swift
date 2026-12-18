@@ -117,8 +117,7 @@ public struct GlanceStore: Sendable {
 
     // MARK: - Pictures
 
-    /// Bots' avatars as the app draws them, for the widgets and the reply Live Activity, which
-    /// can't draw them: one PNG for light and one for dark per Bot, beside the glance.
+    /// Bots' avatars as the app draws them, for the widgets, which can't draw them: one PNG for light and one for dark per Bot, beside the glance.
     var pictures: URL { file.deletingLastPathComponent().appending(path: "Pictures", directoryHint: .isDirectory) }
 
     public func pictureFile(for id: Contact.ID, dark: Bool) -> URL {

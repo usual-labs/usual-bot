@@ -128,7 +128,7 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   nothing and every widget says to open Usual Bot. Check widgets in a build signed for a team.
 - **Watching the sidebar's contacts fires on every streamed word.** `sidebarContacts` reads each
   chat's `sidebar`, whose preview line changes as a reply streams. Anything outside a view that
-  watches it (`GlanceWatcher`, `ReplyActivities`) waits a moment and looks once, or it would work
+  watches it (`GlanceWatcher`) waits a moment and looks once, or it would work
   out the rows, write a file and reload the widgets many times a second.
 - **Swiping the share sheet away while it sends ends the extension.** The sheet hides Cancel while
   it sends, but iOS still lets you dismiss it, and the extension saves nothing before it sends (so

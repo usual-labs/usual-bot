@@ -22,7 +22,8 @@
   could end at a time ("until Monday"), as MausBot's do. Background tasks (`/bg`) aren't stopped by
   a pause: no call the app uses stops one.
 - **A Live Activity for voice calls,** once calls go on with the app in the background (the
-  `audio` background mode, and a decision about a microphone left open).
+  `audio` background mode, and a decision about a microphone left open). The reply's was removed
+  for going stale (`decisions.md`, Waiting on you and widgets); a call's would be fed while it runs.
 
 - **Reconnect when the route changes or the Mac wakes.** Nothing restarts the gateway link then, so
   a socket that died with Wi-Fi or sleep is found only by the 45 s heartbeat. `Trace` logs
@@ -151,8 +152,7 @@ Child-local ideas stay in their package KBs.
 - **Reply times on every device.** A reply's time is only what the device that watched it saw
   (`decisions.md`, Reply times). Hermes sending a turn's start and end, and each call's duration, in
   history would give every device the line, and a reply joined halfway its time. A room reply's
-  line would need the room log to pair it with its task's start. The iPhone's reply Live Activity
-  could show the running time with `Text(timerInterval:)`.
+  line would need the room log to pair it with its task's start.
 - **One way back from the web's phone Gateway pages.** Models and keys and Messaging apps show
   "‹ Settings" in the header and "‹ Gateway" above the page; the header's could go back to the
   Gateway page and the second go.

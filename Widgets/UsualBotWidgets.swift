@@ -3,15 +3,12 @@ import SwiftUI
 import WidgetKit
 
 /// The widget extension: who waits on you and who works (Home Screen, Lock Screen, the Mac's
-/// desktop), and on iPhone the Live Activity for a reply you sent. It reads only what the app
-/// leaves in the App Group folder (`GlanceStore`) and never reaches the gateway.
+/// desktop). It reads only what the app leaves in the App Group folder (`GlanceStore`) and never
+/// reaches the gateway.
 @main
 struct UsualBotWidgets: WidgetBundle {
     var body: some Widget {
         GlanceWidget()
-        #if os(iOS)
-            ReplyLiveActivity()
-        #endif
     }
 }
 

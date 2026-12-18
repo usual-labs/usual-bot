@@ -4,8 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// A Bot's avatar as a PNG, drawn as the app draws it (`AgentAvatar`): its picture, its character
-/// or Hermes's mark. For what can't draw it itself, the widgets and the reply Live Activity, which
-/// read it from the App Group folder (`GlanceStore.writePicture`).
+/// or Hermes's mark. For what can't draw it itself, the widgets, which read it from the App Group
+/// folder (`GlanceStore.writePicture`).
 public enum AvatarSnapshot {
     /// What the drawing comes from: the same look draws the same picture.
     public struct Look: Equatable, Sendable {
@@ -14,7 +14,7 @@ public enum AvatarSnapshot {
         let isMainBot: Bool
     }
 
-    /// Drawn this many points wide at 3×: the Live Activity's largest is 40.
+    /// Drawn this many points wide at 3×, larger than a widget shows it.
     static let points: CGFloat = 44
 
     @MainActor public static func look(of contact: Contact, pictures: BotPictures) -> Look {

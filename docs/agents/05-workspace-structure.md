@@ -54,10 +54,7 @@
   app; a host for UsualUI's `ShareView`, which sends with HermesKit's `ShareSender`. Its settings
   are `Config/ShareExtension*`
 - `Widgets/` — the widget extension: "Waiting on you" on the Home Screen, Lock Screen and Mac
-  desktop, and the iPhone's reply Live Activity. It links only HermesKit, for `GlanceStore`. Its
-  settings are `Config/Widgets*`
-- `Shared/` — sources compiled into both the app and the widget extension: the Live Activity's
-  attributes and its Stop intent, which iOS runs in the app
+  desktop. It links only HermesKit, for `GlanceStore`. Its settings are `Config/Widgets*`
 - `.github/workflows/zizmor.yml` — zizmor security lint of the workflows (pushes/PRs touching
   `.github/`), findings in code scanning; `.github/workflows/scorecard.yml` — OpenSSF Scorecard
   weekly and on pushes to main, publishes the README badge; `.github/dependabot.yml` — weekly grouped

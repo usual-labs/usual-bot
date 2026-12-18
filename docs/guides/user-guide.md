@@ -1312,7 +1312,7 @@ Allow**; a room's reply that stopped, to
 **Try Again**; each can open its chat, and the rest open it when you choose them. Offline, only
 opening works.
 
-## Widgets and Live Activities
+## Widgets
 
 Add the **Waiting on you** widget to the Home Screen or Lock Screen on iPhone, or to the desktop
 or Notification Center on the Mac. It lists which Bots and rooms wait on you, then which are
@@ -1322,13 +1322,6 @@ command. On a locked iPhone, iOS can hide the names until you unlock it.
 The widget shows what Usual Bot last saw, and says when that was. It changes only while the app
 runs: on iPhone, while it's open and for a short while after you leave it. Open the app to bring
 it up to date. Before you've signed in it says so.
-
-On iPhone, a message you send to a Bot shows as a Live Activity on the Lock Screen and in the
-Dynamic Island while the Bot replies: the Bot's avatar, how long it's been at it, whether it's
-waiting on you, **Open** and **Stop**. It follows the reply only while Usual Bot runs, so if you leave the app
-before the reply ends it says to open the app, and the reply's notification still comes. Turn
-Live Activities off for Usual Bot in the iPhone's Settings if you don't want them. Rooms and voice
-calls have none.
 
 ## Sharing from other apps
 
@@ -1561,7 +1554,7 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   lock is on; with the lock on it's covered as soon as you swipe up. The lock doesn't
   hide notifications: to keep what Bots say off the Lock Screen, set Show Previews to When Unlocked
   in the system's notification settings for Usual Bot, or turn off **Show previews** in
-  Notifications. Widgets and Live Activities never show message text. Siri and Shortcuts can still
+  Notifications. Widgets never show message text. Siri and Shortcuts can still
   send a message or run a routine while the app is locked, but **Ask a Bot** won't give an answer
   until you unlock; **Start a Voice Chat** waits behind the cover until you do.
 - **Gateway:** see [Settings › Gateway](#settings--gateway) below.

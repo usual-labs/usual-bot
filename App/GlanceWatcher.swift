@@ -7,8 +7,8 @@ import WidgetKit
 /// watches the model, waits a moment so a burst of changes is one write, and writes and reloads
 /// the widgets only when what they show changed. The Mac's menu bar takes the count from here
 /// too. Nothing updates while iOS has the app suspended; each widget says when it was updated.
-/// It also leaves every Bot's avatar there, drawn as the app draws it, for the widgets and the
-/// reply Live Activity (`AvatarSnapshot`).
+/// It also leaves every Bot's avatar there, drawn as the app draws it, for the widgets
+/// (`AvatarSnapshot`).
 @MainActor
 final class GlanceWatcher {
     private let model: AppModel
@@ -55,8 +55,7 @@ final class GlanceWatcher {
         publish(seen.glance, reload: drew)
     }
 
-    /// Every Bot's, not only those in the glance: a reply's Live Activity can be any Bot's, and
-    /// stays after its Bot stops working.
+    /// Every Bot's, not only those in the glance, so a Bot's picture is already there when it joins.
     private func looks() -> [Contact.ID: AvatarSnapshot.Look] {
         var looks: [Contact.ID: AvatarSnapshot.Look] = [:]
         for contact in model.contacts where contact.kind == .agent {

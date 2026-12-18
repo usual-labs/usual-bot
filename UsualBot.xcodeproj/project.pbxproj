@@ -79,7 +79,6 @@
 		5B0B0000000000000000A002 /* NotificationService */ = {isa = PBXFileSystemSynchronizedRootGroup; path = NotificationService; sourceTree = "<group>"; };
 		5B0B0000000000000000B002 /* ShareExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ShareExtension; sourceTree = "<group>"; };
 		5B0B0000000000000000C002 /* Widgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Widgets; sourceTree = "<group>"; };
-		5B0B0000000000000000C004 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -127,7 +126,6 @@
 				5B0B0000000000000000A002 /* NotificationService */,
 				5B0B0000000000000000B002 /* ShareExtension */,
 				5B0B0000000000000000C002 /* Widgets */,
-				5B0B0000000000000000C004 /* Shared */,
 				5B0B00000000000000000603 /* Config */,
 				5B0B00000000000000000602 /* Products */,
 			);
@@ -181,7 +179,6 @@
 			);
 			fileSystemSynchronizedGroups = (
 				5B0B00000000000000000401 /* App */,
-				5B0B0000000000000000C004 /* Shared */,
 			);
 			name = UsualBot;
 			packageProductDependencies = (
@@ -251,7 +248,6 @@
 			);
 			fileSystemSynchronizedGroups = (
 				5B0B0000000000000000C002 /* Widgets */,
-				5B0B0000000000000000C004 /* Shared */,
 			);
 			name = UsualBotWidgets;
 			packageProductDependencies = (
