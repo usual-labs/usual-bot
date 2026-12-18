@@ -128,8 +128,8 @@ struct CommandRunTests {
         #expect(gateway.socket.sent.count == 2)
         #expect(
             thread.state.items.prefix(2).map(\.content) == [
-                .notice("Usual Bot keeps one chat with each Bot, so /new doesn't work here. Nothing was sent."),
-                .notice("Usual Bot keeps one chat with each Bot, so /reset doesn't work here. Nothing was sent."),
+                .notice("/new doesn't work here: it's one chat per Bot. Nothing was sent."),
+                .notice("/reset doesn't work here: it's one chat per Bot. Nothing was sent."),
             ])
     }
 

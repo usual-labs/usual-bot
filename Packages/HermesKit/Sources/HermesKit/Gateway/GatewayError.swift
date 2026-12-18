@@ -26,7 +26,7 @@ extension GatewayError: LocalizedError {
         case .invalidResponse:
             return String(localized: "The gateway sent a response Usual Bot doesn't understand.")
         case .signInUnsupported:
-            return String(localized: "This gateway doesn't offer browser sign-in for apps. Update Hermes on it.")
+            return String(localized: "Can't sign in here. Update Hermes and set up a sign-in.")
         case .signInRequired:
             return String(localized: "Your sign-in expired. Sign in again.")
         case .signInFailed(let detail):

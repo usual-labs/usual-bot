@@ -6,7 +6,7 @@ import HermesKit
 struct MessageBotIntent: AppIntent {
     static let title: LocalizedStringResource = "Message a Bot"
     static let description = IntentDescription(
-        "Sends a message to a Bot or room in Usual Bot, as if you'd typed it. While a reply is running, it waits its turn."
+        "Sends a message to a Bot or room. If a reply is running, it's queued."
     )
     static let supportedModes: IntentModes = .background
 
@@ -36,7 +36,7 @@ struct MessageBotIntent: AppIntent {
         case .behindUnsent:
             return .result(
                 dialog:
-                    "Your message to \(chat.name) is waiting behind one that didn't send. Open the chat to send them.")
+                    "Queued behind a message that didn't send. Open the chat to send both.")
         }
     }
 }
@@ -45,7 +45,7 @@ struct MessageBotIntent: AppIntent {
 struct AskBotIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask a Bot"
     static let description = IntentDescription(
-        "Sends a question to a Bot in Usual Bot and returns its answer as text. If the answer takes too long, it's in the chat."
+        "Asks a Bot and returns its answer. A slow answer stays in the chat."
     )
     static let supportedModes: IntentModes = .background
 
@@ -108,7 +108,7 @@ struct OpenChatIntent: AppIntent {
 struct StartVoiceChatIntent: AppIntent {
     static let title: LocalizedStringResource = "Start a Voice Chat"
     static let description = IntentDescription(
-        "Opens a Bot's chat in Usual Bot and starts a voice chat with it. If the Bot is replying, the voice chat starts when it's done."
+        "Starts a voice chat with a Bot, once any reply has finished."
     )
     static let supportedModes: IntentModes = .foreground(.immediate)
 
@@ -141,7 +141,7 @@ struct StartVoiceChatIntent: AppIntent {
 struct RunRoutineIntent: AppIntent {
     static let title: LocalizedStringResource = "Run a Routine Now"
     static let description = IntentDescription(
-        "Runs one of a Bot's routines now in Usual Bot. Its result goes wherever the routine sends it.")
+        "Runs a Bot's routine now. The result goes where the routine sends it.")
     static let supportedModes: IntentModes = .background
 
     @Parameter(title: "Routine")

@@ -261,7 +261,7 @@ struct QueueTests {
             Issue.record("Expected a notice")
             return
         }
-        #expect(notice.hasPrefix("Couldn't queue it on the gateway, so it waits here"))
+        #expect(notice.hasPrefix("The gateway couldn't queue it, so it's queued here"))
 
         // The gateway had taken it after all: the same ID gets the first receipt, not a second message.
         thread.resumeQueue()

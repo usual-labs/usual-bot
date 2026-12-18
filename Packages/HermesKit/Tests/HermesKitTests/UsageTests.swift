@@ -72,7 +72,7 @@ struct UsageTests {
         #expect(thread.usage?.context?.percent == 9)
         #expect(
             thread.state.items.map(\.content) == [
-                .notice("Compressed the conversation from about 152k to 18.4k tokens.")
+                .notice("Summarized the chat from about 152k to 18.4k tokens.")
             ])
         #expect(!thread.isCompressing)
     }
@@ -82,7 +82,7 @@ struct UsageTests {
         async let done: Void = thread.compress()
         _ = try await gateway.answer(1, method: "session.compress", error: (4009, "session busy"))
         await done
-        #expect(thread.state.items.map(\.content) == [.notice("Couldn't compress: session busy")])
+        #expect(thread.state.items.map(\.content) == [.notice("Couldn't summarize: session busy")])
     }
 
     @Test func tokenCountsReadShort() {

@@ -123,7 +123,7 @@
                     throw ScreenGrabFailure(
                         String(
                             localized:
-                                "\(name)'s window closed or moved to another Space. Open the panel over it again."
+                                "\(name)'s window closed or moved. Open the panel over it again."
                         ))
                 }
                 return ScreenClip(.picture(picture), source: name)
@@ -151,7 +151,7 @@
             let nothing = ScreenGrabFailure(
                 String(
                     localized:
-                        "Nothing is selected in \(name), or \(name) doesn't share its selection. Select some text there, or add a picture instead."
+                        "Couldn't read a selection in \(name). Select some text there, or add a picture."
                 ))
             // These run on the main thread: a busy app gets a second, not macOS's default six.
             let element = AXUIElementCreateApplication(app.processIdentifier)

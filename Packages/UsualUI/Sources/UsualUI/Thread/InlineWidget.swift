@@ -96,7 +96,7 @@ struct InlineWidget: View {
                 WidgetCard(
                     name: name,
                     detail: String(
-                        localized: "A newer message below uses this widget's file, so this one can't show it anymore."
+                        localized: "A newer message below shows this widget's file instead."
                     ))
             } else if case .failed(let reason) = phase {
                 // A failure while the gateway is reachable may not pass by itself, such as a page

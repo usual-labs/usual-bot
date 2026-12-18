@@ -92,7 +92,7 @@ struct FirstRunFlow<Options: View>: View {
                 link: (title: "Open Nous Portal", url: FirstRunLinks.nousPortal))
         case .server:
             return ConnectNote(
-                text: "Once Hermes runs on your server, paste its address.",
+                text: "Once Hermes runs on your computer, paste its address.",
                 link: (title: "Open the Guide", url: FirstRunLinks.hermesGuide))
         }
     }

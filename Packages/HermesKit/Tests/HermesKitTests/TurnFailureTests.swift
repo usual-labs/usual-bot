@@ -51,7 +51,7 @@ struct TurnFailureTests {
                 ])))
         #expect(failure.action(now: now) == .updateKey)
         #expect(
-            failure.hint(opensHermes: false) == "Replace OPENROUTER_API_KEY in Hermes on your gateway, then try again.")
+            failure.hint(opensHermes: false) == "Replace OPENROUTER_API_KEY in Hermes, then try again.")
         #expect(failure.hint(opensHermes: true) == nil)
     }
 

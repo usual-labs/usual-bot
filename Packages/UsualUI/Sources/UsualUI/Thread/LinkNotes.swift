@@ -176,7 +176,7 @@ struct SlowLoadingNote: View {
     var body: some View {
         Group {
             if isShown {
-                Text("\(name)'s chat is still loading. The network is slow, so this can take a minute.")
+                Text("\(name)'s chat is still loading. The network is slow.")
                     .scaledFont(size: 13)
                     .foregroundStyle(Theme.secondaryInk)
                     .multilineTextAlignment(.center)

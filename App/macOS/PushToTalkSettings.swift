@@ -67,12 +67,12 @@
             guard let chosen = key.key else {
                 return String(
                     localized:
-                        "Hold a key to talk to a Bot from any app; let go to send. Usual Bot watches only that key, and the microphone is on only while you hold it."
+                        "Hold a key in any app to talk to a Bot; let go to send. The mic is on only while you hold it."
                 )
             }
             var text = String(
                 localized:
-                    "Hold \(chosen.shortLabel) and talk, then let go to send. Esc cancels. Voice › Dictation sets who hears you."
+                    "Hold \(chosen.shortLabel) and talk; let go to send. Esc cancels."
             )
             if chosen == .fn {
                 text += " "

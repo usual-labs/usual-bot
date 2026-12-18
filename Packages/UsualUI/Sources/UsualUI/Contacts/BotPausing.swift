@@ -102,7 +102,7 @@ enum PauseWording {
         }
         return String(
             localized:
-                "Stops its reply, helpers, background commands and routines until you resume. It still answers messages, here and from messaging apps. /pause in any chat holds the whole gateway."
+                "Stops its reply, helpers, background commands and routines until you resume. It still answers messages. /pause pauses the whole gateway."
         )
     }
 

@@ -405,7 +405,7 @@ struct CanonicalCallTests {
             _ = try await sent
             Issue.record("The refusal should reach the chat")
         } catch {
-            #expect(ChatThread.rewindRefusal(error).hasPrefix("it was summarised"))
+            #expect(ChatThread.rewindRefusal(error).hasPrefix("it was summarized"))
         }
         #expect(gateway.socket.sent.count == 2)
     }

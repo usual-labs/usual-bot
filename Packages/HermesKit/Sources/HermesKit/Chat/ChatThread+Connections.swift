@@ -231,7 +231,7 @@ enum ConnectorErrors {
         switch code {
         case 4031:
             return String(
-                localized: "This gateway doesn't offer connected apps. They come with a Nous Portal account in Hermes.")
+                localized: "Connected apps need a Nous Portal account in Hermes.")
         case 4032: return String(localized: "Sign in to the Nous Portal in the Hermes app first, then try again.")
         case 4030: return String(localized: "Your Nous Portal account isn't allowed to manage connected apps.")
         case 4002: return String(localized: "Hermes can't do that for this app right now.")

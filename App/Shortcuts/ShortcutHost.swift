@@ -67,7 +67,7 @@ final class ShortcutHost {
             throw ShortcutFailure(
                 String(
                     localized:
-                        "Usual Bot is locked, so it can't give you the answer here. Open Usual Bot and unlock it, then try again."
+                        "Usual Bot is locked. Unlock it, then try again."
                 ))
         }
     }

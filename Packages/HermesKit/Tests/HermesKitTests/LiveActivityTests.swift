@@ -25,10 +25,10 @@ struct LiveActivityTests {
     @Test func compressionShowsUntilHermesSaysItIsDone() {
         var state = running()
         state.apply(event("status.update", ["kind": "compressing", "text": "🗜 compressing 40 messages"]))
-        #expect(state.live.status == "Compressing the conversation…")
+        #expect(state.live.status == "Summarizing the chat…")
         // The spinner's frames keep arriving meanwhile, and mustn't end the phase.
         state.apply(event("thinking.delta", ["text": "(◕‿◕) pondering"]))
-        #expect(state.live.status == "Compressing the conversation…")
+        #expect(state.live.status == "Summarizing the chat…")
         state.apply(event("status.update", ["kind": "ready", "text": "ready"]))
         #expect(state.live.status == nil)
     }

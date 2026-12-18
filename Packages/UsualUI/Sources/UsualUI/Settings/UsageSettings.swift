@@ -48,7 +48,7 @@ struct UsageSettings: View {
             }
         case .unsupported:
             Section {
-                Text("Update Hermes on your gateway to see usage.")
+                Text("Update Hermes to see usage.")
                     .foregroundStyle(Theme.secondaryInk)
             }
         case .failed(let reason):
@@ -212,7 +212,7 @@ private struct ReportSections: View {
         } footer: {
             if advanced {
                 Text(
-                    "Each chat counts on the day it began. Chats begun before this period are left out."
+                    "Each chat counts on the day it began, so older chats are left out."
                 )
             }
         }

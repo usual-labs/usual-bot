@@ -26,7 +26,7 @@ extension AppModel {
         case .online: return nil
         case .connecting: return String(localized: "Connecting to the gateway. Try again in a moment.")
         case .offline:
-            return String(localized: "You're offline. Bots can be made and changed once the gateway is back.")
+            return String(localized: "Offline. Make or change Bots when the gateway is back.")
         }
     }
 

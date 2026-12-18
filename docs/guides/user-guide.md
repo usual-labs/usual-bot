@@ -462,13 +462,13 @@ sending also puts the keyboard away; tap the message box to write again.
   can be shared but not viewed.
 - **Audio and video.** Voice replies (Hermes's text to speech), audio files and videos play in the
   chat or room, one at a time; leaving the chat stops them. A voice memo has its waveform, a speed
-  button and, when Hermes sent the words it spoke, **Show transcript**. A video plays in place;
+  button and, when Hermes sent the words it spoke, **Show Transcript**. A video plays in place;
   use its full-screen button for more room. **…** shares the file, or saves it on the Mac. The
   app downloads each file before it plays and deletes the copies when you sign out or quit; a file
   that isn't downloaded yet while you're offline says so. Types this device can't play (such as
   WebM) can still be shared.
 - **While the Bot works.** The line above the box says what it's doing: reading, running a
-  command, waiting on its provider or compressing the conversation. In the Advanced view, if it
+  command, waiting on its provider or summarizing the chat. In the Advanced view, if it
   keeps a to-do list or hands work to helpers, a line such as "2 of 5 done" or "2 helpers working" shows that; click it to
   see each one. A helper left working in the background stays listed after the reply until it
   finishes, and the Bot's row in the list says how many helpers are working.
@@ -740,7 +740,7 @@ After **Allow in This Chat**, a line above the message box says what you allowed
 You've Allowed**, which is also in the chat's **…** menu on iPhone, under **View › What You've
 Allowed…** on the Mac, and on the Bot's profile as **Allowed**. It lists:
 
-- **In this chat:** what you allowed for this chat. Hermes keeps these until the chat is compressed
+- **In this chat:** what you allowed for this chat. Hermes keeps these until the chat is summarized
   or the gateway restarts, and can't take one back sooner, so there's no Turn off. **✕** on the line
   only hides it; **Show Above the Message Box** brings it back. The list is gone after the app
   quits, though Hermes may still allow those commands until then.
@@ -849,7 +849,7 @@ Bot's name above the chat):
   the gateway restarts, Hermes doesn't know it again until the Bot's next reply, so it shows the
   last figure this device saw. The Simple view calls it **Chat memory** and says only how full it
   is, with **Make Room** (Compress) once it's nearly full.
-  **Compress** summarises older messages to free space; it stands out once the context is 70%
+  **Compress** summarizes older messages to free space; it stands out once the context is 70%
   full, and waits while the Bot is replying. A note in the chat says what it did. On iPhone, tap
   **Context** to see the numbers and **Compress Chat**.
 

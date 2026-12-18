@@ -244,7 +244,7 @@ extension ChatThread {
         let reason = AppModel.describe(error)
         if reason.contains("compacted:") {
             return String(
-                localized: "it was summarised, so the chat can't go back to it.")
+                localized: "it was summarized, so the chat can't go back to it.")
         }
         if reason.contains("no longer in session history") {
             return String(localized: "it's no longer in the chat on the gateway.")

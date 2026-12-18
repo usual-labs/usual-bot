@@ -310,7 +310,7 @@ private struct CallSettingsPanel: View {
             }
             if gateway {
                 Text(
-                    "Voice, speed and language are set in Hermes. Your voice goes to its speech provider, which may bill for it."
+                    "Set voice, speed and language in Hermes. Its provider may charge you."
                 )
                 .scaledFont(size: 12)
                 .foregroundStyle(Theme.secondaryInk)

@@ -75,7 +75,7 @@ struct ContextGauge: View {
                     if thread.isCompressing {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.mini)
-                            Text("Compressing… summarizing older messages.")
+                            Text("Summarizing older messages…")
                         }
                     } else {
                         details
@@ -118,7 +118,7 @@ struct ContextGauge: View {
             "\(ChatThread.tokens(usage.input)) in, \(ChatThread.tokens(usage.output)) out, ^[\(usage.calls) call](inflect: true)"
         )
         guard usage.compressions > 0 else { return totals }
-        return Text("\(totals) · compressed ^[\(usage.compressions) time](inflect: true)")
+        return Text("\(totals) · summarized ^[\(usage.compressions) time](inflect: true)")
     }
 
     @ViewBuilder private var compressButton: some View {

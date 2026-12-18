@@ -254,7 +254,7 @@ private struct PinnedBar: View {
             }
             .buttonStyle(.clickable)
             .accessibilityHint(
-                order.count > 1 ? Text("Shows it, then the next pin") : Text("Shows it in the conversation"))
+                order.count > 1 ? Text("Shows it, then the next pin") : Text("Shows it in the chat"))
             Button {
                 unpin(pin)
             } label: {

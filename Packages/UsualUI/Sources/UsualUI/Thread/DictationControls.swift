@@ -105,10 +105,10 @@ struct MicButton: View {
         .accessibilityLabel(Text(label))
         .accessibilityActions {
             if let talk, !dictation.isActive {
-                Button("Talk, then send", action: talk.begin)
+                Button("Talk, Then Send", action: talk.begin)
             }
             if let talk, talking {
-                Button("Cancel without sending", action: talk.cancel)
+                Button("Cancel Without Sending", action: talk.cancel)
             }
         }
     }

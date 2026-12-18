@@ -47,7 +47,7 @@
                 Text("Quick Message")
             } footer: {
                 Text(
-                    "Click it and press new keys with ⌃, ⌥ or ⌘. The default is ⌥Space, or ⌃⌥Space if macOS needs it."
+                    "Click it, then press new keys with ⌃, ⌥ or ⌘. ⌥Space is the default."
                 )
             }
             .onChange(of: scenePhase) { _, phase in

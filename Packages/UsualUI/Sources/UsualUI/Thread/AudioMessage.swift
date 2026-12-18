@@ -134,7 +134,7 @@ struct AudioMessage: View {
 
     private func transcriptView(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button(showsTranscript ? "Hide transcript" : "Show transcript") {
+            Button(showsTranscript ? "Hide Transcript" : "Show Transcript") {
                 withAnimation(.easeOut(duration: 0.15)) { showsTranscript.toggle() }
             }
             .buttonStyle(.clickable(.borderless))

@@ -105,19 +105,19 @@ extension ChatThread {
             if let summary = result["summary"] {
                 // The canonical protocol's receipt: a summary in words rather than token counts.
                 if summary["noop"]?.boolValue == true {
-                    state.addNotice(String(localized: "There was nothing to compress yet."))
+                    state.addNotice(String(localized: "There was nothing to summarize yet."))
                 } else if summary["aborted"]?.boolValue == true {
                     state.addNotice(
-                        String(localized: "Couldn't compress: no summary could be written, so nothing changed."))
+                        String(localized: "Couldn't summarize the chat. Nothing changed."))
                 } else {
                     state.addNotice(
-                        summary["headline"]?.stringValue?.nonBlank ?? String(localized: "Compressed the conversation."))
+                        summary["headline"]?.stringValue?.nonBlank ?? String(localized: "Summarized the chat."))
                 }
                 await loadUsage()
                 return
             }
             guard result["status"]?.stringValue == "compressed", (result["removed"]?.intValue ?? 0) > 0 else {
-                state.addNotice(String(localized: "There was nothing to compress yet."))
+                state.addNotice(String(localized: "There was nothing to summarize yet."))
                 return
             }
             let before = result["before_tokens"]?.intValue ?? 0
@@ -125,10 +125,10 @@ extension ChatThread {
             state.addNotice(
                 String(
                     localized:
-                        "Compressed the conversation from about \(Self.tokens(before)) to \(Self.tokens(after)) tokens."
+                        "Summarized the chat from about \(Self.tokens(before)) to \(Self.tokens(after)) tokens."
                 ))
         } catch {
-            state.addNotice(String(localized: "Couldn't compress: \(AppModel.describe(error))"))
+            state.addNotice(String(localized: "Couldn't summarize: \(AppModel.describe(error))"))
         }
     }
 

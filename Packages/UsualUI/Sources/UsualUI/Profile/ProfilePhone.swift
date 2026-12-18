@@ -238,7 +238,7 @@
                                 ProgressView()
                                 Text(
                                     advanced
-                                        ? LocalizedStringKey("Compressing… summarizing older messages.")
+                                        ? LocalizedStringKey("Summarizing older messages…")
                                         : "Making room…"
                                 )
                                 .foregroundStyle(Theme.secondaryInk)
@@ -268,7 +268,7 @@
                 LabeledContent("Written by the model", value: ChatThread.tokens(usage.output))
                 LabeledContent("Calls", value: usage.calls.formatted())
                 if usage.compressions > 0 {
-                    LabeledContent("Compressed") { Text("^[\(usage.compressions) time](inflect: true)") }
+                    LabeledContent("Summarized") { Text("^[\(usage.compressions) time](inflect: true)") }
                 }
             } header: {
                 ProfileSectionHeader("This Chat So Far")

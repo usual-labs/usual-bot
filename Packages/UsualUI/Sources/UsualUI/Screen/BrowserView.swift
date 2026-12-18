@@ -144,7 +144,7 @@ struct BrowserView: View {
                     Text("\(contact.name) used a browser this window can't show")
                         .scaledFont(size: 15, weight: .semibold)
                     Text(
-                        "Only your real browser profile shows here, and Hermes used a fresh one. The gateway's agent log says why: look for “real-profile unavailable”."
+                        "Only your real profile shows here. Hermes's log says why: look for “real-profile unavailable”."
                     )
                     .scaledFont(size: 13)
                     .foregroundStyle(.white.opacity(0.75))

@@ -269,14 +269,14 @@ public final class RoutineList {
                 features.stop = false
                 outcomes[routine.id] = RunOutcome(
                     succeeded: false,
-                    message: String(localized: "This gateway can't stop a run. Hermes 0.22.6 and later can."))
+                    message: String(localized: "Stopping a run needs Hermes 0.22.6 or later."))
                 return
             } catch GatewayError.http(status: 405, _) {
                 stopping.remove(routine.id)
                 features.stop = false
                 outcomes[routine.id] = RunOutcome(
                     succeeded: false,
-                    message: String(localized: "This gateway can't stop a run. Hermes 0.22.6 and later can."))
+                    message: String(localized: "Stopping a run needs Hermes 0.22.6 or later."))
                 return
             } catch {
                 stopping.remove(routine.id)
