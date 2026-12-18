@@ -44,7 +44,7 @@ struct RoutineRunView: View {
             if let preview = run.preview {
                 AgentBubble { MarkdownView(preview) }
             }
-            Text("A script ran for this one. The gateway sends only the start of what it printed.")
+            Text("A script ran. This is the start of what it printed.")
                 .scaledFont(size: 12.5)
                 .foregroundStyle(Theme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)

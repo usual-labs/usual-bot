@@ -117,16 +117,16 @@ struct AppAddSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let place = entry.url ?? entry.command {
-                Text(entry.url != nil ? "Connects to \(place)" : "Runs \(place) on the gateway's machine")
+                Text(entry.url != nil ? "Connects to \(place)" : "Runs \(place) on the gateway")
                     .scaledFont(size: 12.5)
                     .foregroundStyle(Theme.secondaryInk)
                     .textSelection(.enabled)
             }
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                if entry.usesSignIn { Text("After adding it, sign in with its provider in your browser.") }
-                if entry.needsInstall { Text("The gateway fetches and builds it first, which can take a few minutes.") }
-                if entry.installed { Text("It's already added. Adding it again replaces its settings.") }
+                if entry.usesSignIn { Text("Sign in in your browser after adding it.") }
+                if entry.needsInstall { Text("Adding it can take a few minutes.") }
+                if entry.installed { Text("Already added. Adding it again replaces its settings.") }
             }
         }
         if !entry.requiredEnv.isEmpty {
@@ -146,7 +146,7 @@ struct AppAddSheet: View {
             } header: {
                 Text("Keys")
             } footer: {
-                Text("Keys go to the gateway and are saved there. This device doesn't keep them.")
+                Text("Saved on the gateway, not this device.")
             }
         }
     }
@@ -171,7 +171,7 @@ struct AppAddSheet: View {
             }
         } footer: {
             if draft.kind == .program {
-                Text("The gateway runs this program on its machine, with Hermes's permissions. Add only one you trust.")
+                Text("It runs on the gateway with Hermes's permissions. Add only one you trust.")
             }
         }
         if draft.kind == .web {
@@ -188,8 +188,8 @@ struct AppAddSheet: View {
                 }
             } footer: {
                 switch draft.auth {
-                case .token: Text("The token goes to the gateway and is saved there. This device doesn't keep it.")
-                case .signIn: Text("After adding it, sign in with its provider in your browser.")
+                case .token: Text("Saved on the gateway, not this device.")
+                case .signIn: Text("Sign in in your browser after adding it.")
                 case .none: EmptyView()
                 }
             }

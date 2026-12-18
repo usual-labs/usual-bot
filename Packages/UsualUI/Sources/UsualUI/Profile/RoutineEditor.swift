@@ -75,7 +75,7 @@ struct RoutineEditor: View {
     @ViewBuilder private var whatToDo: some View {
         if let routine, routine.worksWithoutPrompt, routine.prompt.trimmingCharacters(in: .whitespaces).isEmpty {
             field("What to do") {
-                Text("This routine runs a script or skills set up in Hermes. Change those in Hermes.")
+                Text("Runs a script or skills set up in Hermes. Change them there.")
                     .scaledFont(size: 13.5)
                     .foregroundStyle(Theme.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
@@ -93,7 +93,7 @@ struct RoutineEditor: View {
                     .overlay(alignment: .topLeading) {
                         if draft.prompt.isEmpty {
                             // TextEditor has no prompt of its own.
-                            Text("Say it as you would to \(agentName), like “Check our dependencies for updates”.")
+                            Text("Like “Check our dependencies for updates”")
                                 .scaledFont(size: 14)
                                 .foregroundStyle(.tertiary)
                                 .padding(.horizontal, 5)
@@ -151,7 +151,7 @@ struct RoutineEditor: View {
             if choice.preset == .custom {
                 VaultTextField(title: "Like every 2h or weekdays at 9am", text: $custom, isLiteral: true)
                 Text(
-                    "Examples: “every 30m”, “every monday 9am”, “weekdays at 9am”, a cron expression like “0 9 * * 1-5”, or once with “in 2h”."
+                    "Also “every monday 9am”, “in 2h” to run once, or cron like “0 9 * * 1-5”."
                 )
                 .scaledFont(size: 12)
                 .foregroundStyle(Theme.secondaryInk)

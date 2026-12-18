@@ -234,7 +234,7 @@ struct RoutineChangeTests {
         await routines.refresh()
         routines.runNow(routines.routines[0])
         try await waitUntilOnMain { routines.outcomes["a1b2c3d4e5f6"] != nil }
-        #expect(routines.outcomes["a1b2c3d4e5f6"]?.message == "It's already running. Check Past Runs soon.")
+        #expect(routines.outcomes["a1b2c3d4e5f6"]?.message == "It's already running. Check Runs soon.")
     }
 
     @Test func aRunsPreviewIsntHermessCronInstructions() throws {

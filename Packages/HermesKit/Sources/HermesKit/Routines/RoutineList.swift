@@ -212,7 +212,7 @@ public final class RoutineList {
                 await refresh()
             } catch GatewayError.http(status: 409, _) {
                 outcomes[routine.id] = RunOutcome(
-                    succeeded: false, message: String(localized: "It's already running. Check Past Runs soon."))
+                    succeeded: false, message: String(localized: "It's already running. Check Runs soon."))
             } catch GatewayError.timedOut, GatewayError.unreachable, GatewayError.cancelled {
                 outcomes[routine.id] = RunOutcome(
                     succeeded: false,
@@ -338,7 +338,7 @@ public final class RoutineList {
         if routine.lastRunCancelled {
             return RunOutcome(succeeded: true, message: String(localized: "It was stopped before it finished."))
         }
-        return RunOutcome(succeeded: true, message: String(localized: "Finished. The result is in Past Runs."))
+        return RunOutcome(succeeded: true, message: String(localized: "Finished. The result is in Runs."))
     }
 
     /// Reads the list from the gateway now, whether or not a `refresh` is under way, and throws if

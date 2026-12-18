@@ -209,11 +209,11 @@ struct CreatedFromTemplate: View {
         skill.isOff
             ? String(
                 localized:
-                    "It uses the “\(skill.name)” skill, which is turned off for \(agentName). Turn it on under Skills, or it runs without it."
+                    "Needs the “\(skill.name)” skill, which is off for \(agentName). Turn it on in Skills, or it runs without it."
             )
             : String(
                 localized:
-                    "It uses the “\(skill.name)” skill, which \(agentName) doesn't have. Add it in Hermes, or it runs without it."
+                    "Needs the “\(skill.name)” skill, which \(agentName) doesn't have. Add it in Hermes, or it runs without it."
             )
     }
 }

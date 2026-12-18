@@ -59,7 +59,7 @@ struct RoutineTemplateForm: View {
                     }
                 } footer: {
                     Text(
-                        "\(agentName) gets instructions written from your answers. You can read and change them once it's created."
+                        "Your answers become \(agentName)'s instructions, which you can change later."
                     )
                 }
             }

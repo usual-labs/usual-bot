@@ -43,7 +43,7 @@ struct RoutinesView: View {
                 case .ready:
                     if list.routines.isEmpty {
                         Text(
-                            "No routines yet. A routine has \(agentName) do something on a schedule, like every weekday at 9."
+                            "No routines yet. A routine has \(agentName) do something on a schedule."
                         )
                         .foregroundStyle(.secondary)
                     }
@@ -163,7 +163,7 @@ struct RoutineRow: View {
             }
             .buttonStyle(.clickable)
             .accessibilityElement(children: .combine)
-            .accessibilityHint(Text("Shows the routine, its past runs and what you can change"))
+            .accessibilityHint(Text("Shows the routine and its runs"))
             Toggle(isOn: Binding(get: { routine.isOn }, set: { list.setOn($0, for: routine) })) {
                 Text(routine.title(in: list.profile))
             }

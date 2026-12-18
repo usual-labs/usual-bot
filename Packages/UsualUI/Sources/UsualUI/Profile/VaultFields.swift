@@ -58,7 +58,7 @@ struct UnencryptedConsent: View {
         VStack(alignment: .leading, spacing: 8) {
             Label {
                 Text(
-                    "This gateway uses plain http, so this could be read on the network. It's safe only inside a tunnel such as Tailscale."
+                    "Plain http, so others on the network could read this. Safe only inside a tunnel like Tailscale."
                 )
                 .scaledFont(size: 12.5)
                 .foregroundStyle(Theme.needsYouInk)
