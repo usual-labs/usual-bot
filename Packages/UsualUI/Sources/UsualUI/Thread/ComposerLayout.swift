@@ -7,6 +7,14 @@ import SwiftUI
 /// identity, so the field keeps its focus and `+` its open picker as it changes.
 struct ComposerLayout: Layout {
     var expanded: Bool
+    /// Text taller than this in the one row has wrapped there, and gets the expanded layout too.
+    /// Decided from the text as it is now, at the one row's width: a draft cut back to one line,
+    /// sent or swapped for another lands in the right layout with nothing to reset. Measured at
+    /// that width even while expanded, so the wider row can't unwrap it and flip back. `nil`
+    /// doesn't check.
+    var expandsAbove: CGFloat?
+    /// Room added before the text when wrapping expands it: the field's own padding is the one row's.
+    var wrappedIndent: CGFloat = 0
     var spacing: CGFloat = 8
     var rowSpacing: CGFloat = 4
 
@@ -50,8 +58,11 @@ struct ComposerLayout: Layout {
             expanded
             ? width
             : max(0, width - leading.width - trailing.width - spacing * CGFloat(inRow - 1))
-        let text = fitting(.text, textWidth)
-        if expanded {
+        var text = fitting(.text, textWidth)
+        let wraps = !expanded && expandsAbove.map { text.height > $0 } == true
+        let indent = wraps ? wrappedIndent : 0
+        if wraps { text = fitting(.text, width - indent) }
+        if expanded || wraps {
             let fillX = hasLeading ? leading.width + spacing : 0
             let fillWidth = max(0, width - fillX - trailing.width - spacing)
             let fill = fitting(.fill, fillWidth)
@@ -59,7 +70,7 @@ struct ComposerLayout: Layout {
             let height = text.height + rowSpacing + row
             let frames = roles.map { role -> CGRect in
                 switch role {
-                case .text: CGRect(x: 0, y: 0, width: width, height: text.height)
+                case .text: CGRect(x: indent, y: 0, width: width - indent, height: text.height)
                 case .fill:
                     CGRect(x: fillX, y: height - (row + fill.height) / 2, width: fillWidth, height: fill.height)
                 case .leading:

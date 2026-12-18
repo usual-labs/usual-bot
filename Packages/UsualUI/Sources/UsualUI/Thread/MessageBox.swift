@@ -4,8 +4,9 @@ import SwiftUI
 /// The rounded message box shared by chats and rooms: a growing text field, Send, and Stop while
 /// something runs and the box is empty. In rooms, typing `@` suggests members to mention. On
 /// iPhone a chat's box opens up while you type: the text gets its own row, and its buttons a row
-/// below it. The mic stays beside Send with text in the box, as in Grok's app; the chat's model,
-/// thinking and context are in the agent's profile.
+/// below it. Text that wraps keeps that layout with the keys down too. The mic stays beside Send
+/// with text in the box, as in Grok's app; the chat's model, thinking and context are in the
+/// agent's profile.
 struct MessageBox: View {
     /// The chat or room this box writes to. The Mac shows the next one in the same pane, and the
     /// box goes with it.
@@ -114,7 +115,8 @@ struct MessageBox: View {
 
     /// The text gets the box's whole width and the buttons move to a row below it: while you
     /// dictate, so the words show above the waveform; on iPhone while you type in a chat; and on
-    /// the Mac once your text wraps.
+    /// the Mac once your text wraps. On iPhone a chat's wrapped text also expands it, in the
+    /// layout itself (`expandsAbove`).
     private var expanded: Bool {
         #if os(iOS)
             dictation.isActive || voiceNotes.isRecording || open && opensForTyping
@@ -122,6 +124,26 @@ struct MessageBox: View {
             dictation.isActive || voiceNotes.isRecording || hasWrapped
         #endif
     }
+
+    #if os(iOS)
+        /// Between one line of the field and two, at this text size.
+        @ScaledMetric(relativeTo: .body) private var oneLineAndAHalf: CGFloat = 44
+    #endif
+
+    /// iPhone chats: a draft that wraps beside the buttons keeps the text's own row with the keys
+    /// down too, so a tap in or out of the box doesn't re-wrap it or change the box's height. Not
+    /// for an empty box, whose placeholder can wrap at large text.
+    private var expandsAbove: CGFloat? {
+        #if os(iOS)
+            opensForTyping && !text.isEmpty ? oneLineAndAHalf : nil
+        #else
+            nil
+        #endif
+    }
+
+    /// The text's leading room: its own when expanded, else beside `+`, or from the box's edge.
+    private static let expandedLeading: CGFloat = 8
+    private var fieldLeading: CGFloat { expanded ? Self.expandedLeading : (attaching == nil ? 12 : 0) }
 
     var body: some View {
         // One container: the menus above the box, the box and its glass buttons are drawn together.
@@ -299,7 +321,10 @@ struct MessageBox: View {
                     }
                 }
                 // At accessibility text sizes the text always gets the whole width.
-                ComposerLayout(expanded: expanded || dynamicTypeSize.isAccessibilitySize) {
+                ComposerLayout(
+                    expanded: expanded || dynamicTypeSize.isAccessibilitySize, expandsAbove: expandsAbove,
+                    wrappedIndent: Self.expandedLeading - fieldLeading
+                ) {
                     if dictation.isActive {
                         // ✕, then your voice, then Stop and Send.
                         DictationCancelButton(dictation: dictation)
@@ -499,7 +524,7 @@ struct MessageBox: View {
             return .handled
         }
         .onSubmit { submit() }
-        .padding(.leading, expanded ? 8 : (attaching == nil ? 12 : 0))
+        .padding(.leading, fieldLeading)
         #if os(macOS)
             // Clear of the scroll knob, and as far from the box's edge as the leading side.
             .padding(.trailing, expanded ? 8 : 0)
