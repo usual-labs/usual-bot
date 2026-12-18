@@ -34,14 +34,14 @@ struct DeleteBotSheet: View {
         Form {
             Section {
                 Text(
-                    "This deletes \(contact.name)'s Hermes profile from the gateway, with everything in it: its chats, routines, skills, memory, vault, keys and apps. It goes from every app, and it can't be undone."
+                    "Deletes \(contact.name) from the gateway and every app, with its chats, routines, skills, memory, vault, keys and apps. This can't be undone."
                 )
                 if let note = Self.activityNote(for: contact) {
                     Text(note)
                 }
                 if !rooms.isEmpty {
                     Text(
-                        "It stays listed in \(rooms.map(\.name).formatted(.list(type: .and))), but can't answer there any more. Delete a room to be rid of it."
+                        "It stays listed in \(rooms.map(\.name).formatted(.list(type: .and))) but can't answer there."
                     )
                 }
             }

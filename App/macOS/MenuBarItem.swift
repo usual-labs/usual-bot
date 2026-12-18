@@ -196,7 +196,7 @@
             let paused = model.pausedBotCount
             pauseAll.isHidden = !model.isSignedIn || model.everyBotPaused
             resumeAll.isHidden = !model.isSignedIn || paused == 0
-            resumeAll.title = String(localized: "Resume All (\(paused) Paused)")
+            resumeAll.title = String(localized: "Resume All (\(paused))")
             // The menu enables an item by its action, so one without is greyed out.
             let free = model.pausingUnavailable == nil && model.pauses.busy.isEmpty
             pauseAll.action = free ? #selector(pauseEveryBot) : nil

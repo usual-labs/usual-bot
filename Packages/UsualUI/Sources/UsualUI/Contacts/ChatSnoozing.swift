@@ -23,14 +23,14 @@ extension ChatSnoozing {
     /// so it has neither.
     @MainActor @ViewBuilder func menuItems(for contact: Contact) -> some View {
         if contact.snoozedUntil != nil {
-            Button("Bring Back Now", systemImage: "sunrise") { wakeAnnounced(contact) }
+            Button("Bring Back", systemImage: "sunrise") { wakeAnnounced(contact) }
         } else if !contact.isPinned {
             Menu("Snooze", systemImage: "moon.zzz") {
                 ForEach(ChatSnoozes.Length.allCases, id: \.self) { length in
                     Button(SnoozeWording.choice(length)) { snoozeAnnounced(contact, length) }
                 }
                 Divider()
-                Text("Snoozes stay on this device")
+                Text("On this device only")
             }
         }
     }
@@ -58,7 +58,7 @@ extension EnvironmentValues {
 enum SnoozeWording {
     static func choice(_ length: ChatSnoozes.Length) -> String {
         switch length {
-        case .hour: String(localized: "For an Hour")
+        case .hour: String(localized: "For 1 Hour")
         case .tomorrow: String(localized: "Until Tomorrow")
         case .nextWeek: String(localized: "Until Next Week")
         }
@@ -106,7 +106,7 @@ extension View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text(
-                "It comes back at the top when the time is up, or sooner if it needs you. Snoozes stay on this device."
+                "It comes back when the time is up, or sooner if it needs you. On this device only."
             )
         }
     }

@@ -1313,7 +1313,7 @@ read at Hermes `2bd378ed1b`.
   (`AppModel.watchSnoozes`, which follows the snoozed chats' activity), not only an alert: none
   comes for a chat on screen or a computer ask.
 - **Pinned chats can't be snoozed**: a pin says keep it in view. A snoozed chat's menu offers only
-  Bring Back Now (and read state, and the Bot's items), not Pin or sections, and it can't be dragged.
+  Bring Back (and read state, and the Bot's items), not Pin or sections, and it can't be dragged.
 - **The Unread filter keeps the open chat**, so reading it doesn't pull it from under you, and chats
   that need you. It's per device (`@AppStorage`), and ⌘1 to ⌘9 count only what it shows.
 - **Mark All as Read includes rooms and snoozed chats.** A room's Mark as Read is this device's

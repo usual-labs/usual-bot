@@ -205,14 +205,14 @@ listed in it until you unpin it.
 ### Snoozing a chat
 
 Snooze a chat to put it away until later: right-click it on the Mac, or touch and hold it on
-iPhone, and choose **Snooze**, then **For an Hour**, **Until Tomorrow** (9 AM) or **Until Next
+iPhone, and choose **Snooze**, then **For 1 Hour**, **Until Tomorrow** (9 AM) or **Until Next
 Week** (Monday, 9 AM). On iPhone you can also swipe the row left and tap **Snooze**.
 
 - A snoozed chat leaves its section for **Snoozed**, folded at the end of the list, which says
   until when for each.
 - It comes back at the top of its section when the time is up, or sooner if it needs you, such as
   an approval or a question.
-- **Bring Back Now** in its menu brings it back early.
+- **Bring Back** in its menu brings it back early.
 - Snoozes stay on this device: your other devices and the Hermes desktop app don't see them, and
   notifications for a snoozed chat still come. Search still finds a snoozed chat, and Quick
   Message still lists it. Pinned chats can't be snoozed, and the Mac's narrow rail leaves snoozed

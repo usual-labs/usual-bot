@@ -116,7 +116,7 @@ struct GatewayChoices: View {
             Button("Add Gateway…", systemImage: "plus") { model.addGateway() }
                 .disabled(!model.canAddGateway)
             if !model.canAddGateway {
-                Text("Usual Bot connects to two gateways at most.")
+                Text("Two gateways at most.")
             }
         }
     }

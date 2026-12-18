@@ -62,20 +62,13 @@ struct ContactList: View {
             if filtering, matching.isEmpty {
                 ContentUnavailableView {
                     Label("No Unread Chats", systemImage: "checkmark.circle")
-                } description: {
-                    Text("You've read everything.")
                 } actions: {
                     Button("Show All Chats") { unreadOnly.wrappedValue = false }
                         .buttonStyle(.clickable(.bordered))
                 }
             } else if matching.isEmpty, messages.isEmpty, status != .searching, !contacts.isEmpty {
                 ContentUnavailableView {
-                    Label("No Results", systemImage: "magnifyingglass")
-                } description: {
-                    Text(
-                        searchesMessages
-                            ? "No chats or messages match “\(term)”" : "No chats match “\(term)”"
-                    )
+                    Label("Nothing matches “\(term)”", systemImage: "magnifyingglass")
                 }
             } else {
                 list(blocks(of: matching), snoozed: snoozed(in: matching), byID: byID)

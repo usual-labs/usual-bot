@@ -313,8 +313,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .accessibilityValue(needsUpdate ? Text("Update available") : Text(verbatim: ""))
                 .tip(
                     needsUpdate
-                        ? "Plugins: an update to the Usual Bot plugin is available"
-                        : "Plugins: the Usual Bot plugin, and a Bot's browser and computer")
+                        ? "Plugins: update available"
+                        : "Plugins: Usual Bot's, browser and computer")
         }
     #endif
 
@@ -332,7 +332,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .tip(
                     unread > 0
                         ? "Routines: \(unread) unread in the Inbox"
-                        : "Routines: every Bot's, and when they run",
+                        : "Routines: every Bot's",
                     shortcut: TipShortcut("r", modifiers: [.command, .shift]).spoken())
         }
     #endif
@@ -1065,7 +1065,7 @@ struct ContactsSplitView<Footer: View>: View {
         } else {
             ContentUnavailableView(
                 "No chat selected", systemImage: "bubble.left.and.bubble.right",
-                description: Text("Pick a Bot or a room from the list.")
+                description: Text("Pick one from the list.")
             )
             .paneChrome()
         }

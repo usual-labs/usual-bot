@@ -61,7 +61,7 @@ private struct RoomEditor: ViewModifier {
                 // cleared `edit` already.
                 Button("Rename") { rename(contact) }.disabled(!canRename)
             } message: { _ in
-                Text("Only the name changes. Its messages, Bots and settings stay as they are.")
+                Text("Only the name changes.")
             }
             .confirmationDialog(
                 "Delete “\(deleting?.name ?? "")”?",
@@ -72,7 +72,7 @@ private struct RoomEditor: ViewModifier {
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
                 Text(
-                    "The room and its messages will be gone for good, and any Bot still answering stops. The Bots themselves aren't affected."
+                    "Its messages go too, and any reply stops. This can't be undone. The Bots stay."
                 )
             }
             .alert(
