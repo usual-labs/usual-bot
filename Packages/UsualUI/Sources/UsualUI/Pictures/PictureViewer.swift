@@ -307,7 +307,7 @@ struct PictureViewer: View {
     private var chrome: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                PictureViewerButton(title: "Close", systemImage: "xmark", action: close)
+                PictureViewerButton(title: "Close", systemImage: "xmark", shortcut: .escape, action: close)
                     .keyboardShortcut(.cancelAction)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: current.name)
@@ -378,7 +378,7 @@ struct PictureViewer: View {
         if current.itemID != nil {
             PictureViewerButton(title: "Show in Chat", systemImage: "text.bubble") { showInChat(current) }
         }
-        PictureViewerButton(title: "Copy", systemImage: "doc.on.doc") {
+        PictureViewerButton(title: "Copy", systemImage: "doc.on.doc", shortcut: TipShortcut("c")) {
             guard let shown else { return }
             PictureActions.copy(shown.data, name: current.name)
             tell(String(localized: "Copied"))
@@ -405,13 +405,21 @@ struct PictureViewer: View {
     @ViewBuilder private var stepButtons: some View {
         #if os(macOS)
             HStack {
-                PictureViewerButton(title: "Previous Picture", systemImage: "chevron.left") { step(-1) }
-                    .opacity(index > 0 ? 1 : 0)
-                    .disabled(index == 0)
+                PictureViewerButton(
+                    title: "Previous Picture", systemImage: "chevron.left",
+                    shortcut: TipShortcut(.leftArrow, modifiers: []),
+                    tipShown: index > 0
+                ) { step(-1) }
+                .opacity(index > 0 ? 1 : 0)
+                .disabled(index == 0)
                 Spacer()
-                PictureViewerButton(title: "Next Picture", systemImage: "chevron.right") { step(1) }
-                    .opacity(index < pictures.count - 1 ? 1 : 0)
-                    .disabled(index >= pictures.count - 1)
+                PictureViewerButton(
+                    title: "Next Picture", systemImage: "chevron.right",
+                    shortcut: TipShortcut(.rightArrow, modifiers: []),
+                    tipShown: index < pictures.count - 1
+                ) { step(1) }
+                .opacity(index < pictures.count - 1 ? 1 : 0)
+                .disabled(index >= pictures.count - 1)
             }
             .padding(.horizontal, 16)
         #endif
@@ -470,29 +478,6 @@ struct PictureViewer: View {
             return true
         }
     #endif
-}
-
-/// A round glass button over the picture.
-struct PictureViewerButton: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) { Self.icon(systemImage) }
-            .buttonStyle(.clickable)
-            .help(title)
-            .accessibilityLabel(Text(title))
-    }
-
-    static func icon(_ systemImage: String) -> some View {
-        Image(systemName: systemImage)
-            .zoomedFont(size: 15, weight: .semibold)
-            .foregroundStyle(.white)
-            .zoomedFrame(width: 38, height: 38)
-            .glassEffect(.regular, in: Circle())
-            .contentShape(Circle())
-    }
 }
 
 #if os(macOS)

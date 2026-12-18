@@ -78,6 +78,7 @@ private struct LockCovering: ViewModifier {
             .disabled(lock.isLocked)
             .accessibilityHidden(lock.isLocked)
             .environment(\.appIsLocked, lock.isLocked)
+            .coversTooltips(lock.isLocked)
             .overlay {
                 if lock.isLocked { AppLockCover(lock: lock).appPreferences() }
             }

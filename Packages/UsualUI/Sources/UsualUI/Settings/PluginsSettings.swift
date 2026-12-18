@@ -138,7 +138,7 @@ private struct PluginRow: View {
         } action: {
             action
         }
-        .help(problem ?? restartProblem ?? "")
+        .tip(problem ?? restartProblem ?? "")
     }
 
     private var line: Text {

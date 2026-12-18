@@ -89,7 +89,7 @@ struct VaultView: View {
         } label: {
             Label("New Item", systemImage: "plus")
         }
-        .help("New Item")
+        .tip("New Item")
     }
 
     private var managers: some View {
@@ -175,14 +175,14 @@ private struct VaultItemRow: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(.secondary)
-                    .help("Edit \(item.label)")
+                    .tip("Edit \(item.label)")
             }
             if item.isRemovable {
                 Button("Remove \(item.label)", systemImage: "trash", role: .destructive, action: remove)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(.secondary)
-                    .help("Remove \(item.label)")
+                    .tip("Remove \(item.label)")
             } else {
                 Text(manager)
                     .zoomedFont(.subheadline)

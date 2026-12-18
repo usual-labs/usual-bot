@@ -7,7 +7,7 @@
         /// drag its leading edge to resize it. Its width is kept under `widthKey`.
         func sidePanel(
             isPresented: Bool, widthKey: String, idealWidth: CGFloat, widthRange: ClosedRange<CGFloat>,
-            closeTitle: LocalizedStringKey, close: @escaping () -> Void, @ViewBuilder panel: () -> some View
+            closeTitle: String.LocalizationValue, close: @escaping () -> Void, @ViewBuilder panel: () -> some View
         ) -> some View {
             modifier(
                 SidePanel(
@@ -24,7 +24,7 @@
         let isPresented: Bool
         @AppStorage var width: Double
         let widthRange: ClosedRange<CGFloat>
-        let closeTitle: LocalizedStringKey
+        let closeTitle: String.LocalizationValue
         let close: () -> Void
         let panel: Panel
 
@@ -77,8 +77,8 @@
         private var closeButton: some View {
             Button(action: close) { SidePanelIcon(systemName: "xmark") }
                 .buttonStyle(.clickable)
-                .help(Text(closeTitle))
-                .accessibilityLabel(Text(closeTitle))
+                .tip(closeTitle)
+                .accessibilityLabel(Text(String(localized: closeTitle)))
                 .sidePanelTopRow()
         }
 

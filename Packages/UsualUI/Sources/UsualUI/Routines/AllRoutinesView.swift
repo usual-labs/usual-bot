@@ -184,7 +184,7 @@ struct AllRoutinesView: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .clickable()
-            .help("New Routine for \(group.contact.name)")
+            .tip("New Routine for \(group.contact.name)")
             .disabled(group.list.phase != .ready)
         }
         .textCase(nil)

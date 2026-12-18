@@ -29,7 +29,7 @@ struct AppsView: View {
             } header: {
                 ProfileSectionHeader("Connected") {
                     Button("New App", systemImage: "plus") { isAdding = true }
-                        .help("New App")
+                        .tip("New App")
                         .disabled(list.phase != .ready)
                 }
             } footer: {
@@ -149,7 +149,7 @@ private struct AppRow: View {
                 Text("Plugin")
                     .zoomedFont(.subheadline)
                     .foregroundStyle(.secondary)
-                    .help(Text("Comes with the \(server.plugin ?? "") plugin, so it can't be changed here"))
+                    .tip("Comes with the \(server.plugin ?? "") plugin, so it can't be changed here")
             } else {
                 Toggle(
                     isOn: Binding(

@@ -17,7 +17,7 @@ struct ModelButton: View {
 
     var body: some View {
         button
-            .help("Model for this chat")
+            .tip("Model for this chat")
             .accessibilityLabel(Text("Model: \(ModelControls.short(model.name))"))
             .accessibilityHint(Text("Shows the models you can switch this chat to"))
             .popover(isPresented: $isOpen, arrowEdge: .bottom) {
@@ -256,7 +256,7 @@ struct ModelList: View {
                 .buttonStyle(.clickable(.glass))
                 .controlSize(.small)
                 .lineLimit(1)
-                .help("Use \(ModelControls.short(model.name)) in \(agentName)'s other chats, routines and rooms too")
+                .tip("Use \(ModelControls.short(model.name)) in \(agentName)'s other chats, routines and rooms too")
             }
         }
         .padding(10)
