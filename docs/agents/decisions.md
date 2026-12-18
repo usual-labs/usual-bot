@@ -1136,6 +1136,8 @@ read at Hermes `2bd378ed1b`.
     ends too soon below the row, the chat goes to the end.
   - Mac: the label sits about 12 pt under what covers the top, the header's fade or a bar pinned under
     it, worked out each time the row is placed, so a bar that comes or goes keeps the rule.
+  - Not covered on the Mac: a chat that catches up instead of loading in full ends at the end, as
+    before.
 - **iPhone: where the line goes comes from the read time, as in Telegram and Matrix.** The read
   time a chat had as it came on screen unattached (`readBeforeLoad`) is kept for its first load,
   an attach or a catch-up: replies newer than it get the line, so a notification tapped before
@@ -1144,9 +1146,13 @@ read at Hermes `2bd378ed1b`.
 - **iPhone moves by offset to where the NEW line says it's laid out** (`phoneOpening`), 4 pt under
   the bar, and holds it there until anything else moves the chat: a touch, a send, Jump to Latest,
   VoiceOver, the keys, the keyboard. Earlier messages wait meanwhile: loading them above moved the
-  line 3,000 pt. A move not seen to land after 10 tries goes to the end.
+  line 3,000 pt. A move not seen to land after 10 timed tries, one every 0.2 s, goes to the end,
+  unless the line is on screen or the chat reached it since that load. A touch before the line is
+  laid out ends the opening.
   - Traps: a move asked for in the first layout is dropped; a move by ID put the line 11–12 pt
     under the bar; reading the scroll state inside its own change crashed (overlapping access).
+- iPhone: the kept read time goes with a load that fails, and takes a later read from another
+  device.
 
 ## Bot pictures
 

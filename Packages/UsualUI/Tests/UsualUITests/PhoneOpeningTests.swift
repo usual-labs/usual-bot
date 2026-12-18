@@ -105,6 +105,53 @@ struct PhoneOpeningTests {
         #expect(state.opening.held == nil)
     }
 
+    /// Only the timed retries count toward giving up: moves asked for by reports don't.
+    @Test func onlyTimedRetriesCount() {
+        var state = ConversationScrollState()
+        _ = report(&state, viewport(2_300), spot: row)
+        _ = state.newLineLaidOut(at: 1_000, spot: row)
+        for _ in 0...ConversationOpening.maxAsks { #expect(state.lineMove(counts: false) == 996) }
+        #expect(state.opening.isAsking)
+    }
+
+    /// A second load with a line, after the first reached its line: a move that never lands goes
+    /// to the end, as the first would have.
+    @Test func aSecondLineLoadThatNeverLandsGoesToTheEnd() {
+        var state = landed()
+        state.loadLeftLine()
+        _ = state.reload(1)
+        _ = report(&state, viewport(296, height: 3_600), spot: row)
+        _ = state.newLineLaidOut(at: 1_000, spot: row)
+        for _ in 0..<ConversationOpening.maxAsks { #expect(state.lineMove() == 996) }
+        #expect(state.lineMove() == 2_900)
+        #expect(state.followsEnd)
+    }
+
+    /// Touched before the line was laid out: the first moment is over, and the line's report
+    /// doesn't move the chat under the finger.
+    @Test func aTouchBeforeTheLineEndsTheFirstMoment() {
+        var state = ConversationScrollState()
+        _ = report(&state, viewport(2_300), spot: row)
+        _ = state.scrollingByHand(true, touching: true)
+        #expect(state.opening.due == nil)
+        _ = state.scrollingByHand(false)
+        #expect(state.newLineLaidOut(at: 1_000, spot: row) == nil)
+        #expect(!state.opening.isAsking)
+    }
+
+    /// Without the late line (the Mac), a load goes to the end, as any load, from wherever the
+    /// chat was.
+    @Test func aLoadWithoutALineLoadGoesToTheEnd() {
+        var state = ConversationScrollState()
+        _ = report(&state, viewport(2_300), spot: none)
+        _ = state.scrollingByHand(true, touching: true)
+        _ = report(&state, viewport(1_000), spot: none)
+        _ = state.scrollingByHand(false)
+        #expect(!state.followsEnd)
+        #expect(state.reload(1) == 2_300)
+        #expect(state.followsEnd)
+    }
+
     /// Held at the line, nothing comes in above it to move it; a touch lets earlier messages come.
     @Test func earlierMessagesWaitWhileTheLineIsHeld() {
         var state = landed()

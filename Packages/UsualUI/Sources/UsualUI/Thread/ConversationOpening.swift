@@ -65,7 +65,7 @@ struct ConversationOpening {
     /// iPhone: a report has shown the chat at `held`; `sawLine` once one has since the moment.
     fileprivate var atLine = false
     fileprivate var sawLine = false
-    /// iPhone: moves made to the line since the moment, up to `maxAsks`.
+    /// iPhone: timed moves made to the line since the moment (`lineMove`), up to `maxAsks`.
     fileprivate var asks = 0
     static let maxAsks = 10
     /// iPhone: the NEW line's top in the content, as last laid out; forgotten when a load asks
@@ -124,7 +124,8 @@ struct ConversationOpening {
         keepsRow = false
         moved = true
         held = nil
-        if due == .lineLoad { due = nil }
+        // iPhone: a moment still waiting for the line to be laid out would move it under the finger.
+        if due == .lineLoad || due == .first { due = nil }
     }
 
     /// A jump to a named message wins over every moment of the opening.
@@ -150,6 +151,7 @@ extension ConversationOpening {
         lineTop = nil
         held = nil
         asks = 0
+        sawLine = false
         return true
     }
 }
@@ -219,11 +221,12 @@ extension ConversationScrollState {
     /// iPhone: the move to the line to make now, while it hasn't landed. The scroll view drops one
     /// asked for in its first layout, as it puts the content at its end then
     /// (`defaultScrollAnchor`), so it's made after the pass that asked, and again until a report
-    /// shows it. After `maxAsks` it's given up: with the line out of sight and never reached, the
-    /// chat goes to the end, as a load always did; otherwise it stays.
-    mutating func lineMove() -> CGFloat? {
+    /// shows it. `counts` for the timed retries only, one every 0.2 s, so after `maxAsks` of them
+    /// (about 2 s) it's given up: with the line out of sight and never reached since the moment,
+    /// the chat goes to the end, as a load always did; otherwise it stays.
+    mutating func lineMove(counts: Bool = true) -> CGFloat? {
         guard let held = opening.held, !opening.atLine, !isScrollingByHand, let viewport else { return nil }
-        opening.asks += 1
+        if counts { opening.asks += 1 }
         guard opening.asks > ConversationOpening.maxAsks else { return held }
         let shown = opening.lineTop.map { $0 >= viewport.offset && $0 < viewport.offset + viewport.height } ?? false
         opening.held = nil

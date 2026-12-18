@@ -469,14 +469,24 @@ struct ConversationScroll<Content: View>: View {
         }
 
         /// Puts the NEW line under the bar, without animation, once this pass is over, and again
-        /// while it hasn't landed (`lineMove`), also when no report comes to say. Once a turn.
-        private func moveToLine() {
-            guard scroll.opening.isAsking, !tracker.lineMoveQueued else { return }
+        /// while it hasn't landed (`lineMove`), also when no report comes to say. Once a turn, and
+        /// one timed retry at a time: only those count toward giving up.
+        private func moveToLine(timed: Bool = false) {
+            guard scroll.opening.isAsking else { return }
+            if timed { tracker.lineMoveTimed = true }
+            guard !tracker.lineMoveQueued else { return }
             tracker.lineMoveQueued = true
             DispatchQueue.main.async {
                 tracker.lineMoveQueued = false
-                apply { $0.lineMove() }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { moveToLine() }
+                let counts = tracker.lineMoveTimed
+                tracker.lineMoveTimed = false
+                apply { $0.lineMove(counts: counts) }
+                guard !tracker.lineRetryQueued else { return }
+                tracker.lineRetryQueued = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                    tracker.lineRetryQueued = false
+                    moveToLine(timed: true)
+                }
             }
         }
 

@@ -124,6 +124,8 @@ extension ChatThread {
             self.markedUnreadAt = nil
             returnPoint = nil
         }
+        // Read there before the load lands: no line above what was read.
+        if let since = readBeforeLoad { readBeforeLoad = max(since, date) }
         guard date > lastViewed ?? .distantPast else { return }
         lastViewed = date
         let newer = state.items.filter { item in
