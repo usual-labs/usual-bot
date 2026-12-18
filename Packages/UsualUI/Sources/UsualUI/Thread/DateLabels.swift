@@ -72,6 +72,8 @@ struct DateLabel: View {
 
 /// The NEW line above the first reply you hadn't read when you opened the chat or room.
 struct NewMessagesLine: View {
+    @Environment(\.newLineReport) private var report
+
     var body: some View {
         HStack(spacing: 12) {
             rule
@@ -83,6 +85,16 @@ struct NewMessagesLine: View {
             rule
         }
         .padding(.top, 8)
+        .background {
+            // Measured afresh for each load that leaves a line, even where it was before.
+            if let report {
+                Color.clear
+                    .id(report.generation)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .named(FoldReveal.space)).minY
+                    } action: { report.laidOut($0) }
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("New messages"))
         .accessibilityAddTraits(.isHeader)
@@ -91,4 +103,17 @@ struct NewMessagesLine: View {
     private var rule: some View {
         Rectangle().fill(Theme.newLine.opacity(0.6)).frame(height: 1)
     }
+}
+
+/// iPhone: where the NEW line says it was laid out, in the conversation's content
+/// (`FoldReveal.space`), for the chat to open at it (`ConversationScrollState.phoneOpening`).
+/// `generation` is the chat's `lineLoads`, so each load that leaves a line measures it again.
+struct NewLineReport {
+    var generation: Int
+    var laidOut: (CGFloat) -> Void
+}
+
+extension EnvironmentValues {
+    /// `nil` outside an iPhone conversation.
+    @Entry var newLineReport: NewLineReport? = nil
 }

@@ -57,6 +57,12 @@ struct NewLineKeeper {
         placed = true
     }
 
+    /// The chat's first load since it came on screen brought `count` replies after `lastViewed`,
+    /// its read time then (`ChatThread.placeLineAfterLoad`): the line goes above the first.
+    mutating func loaded(unread count: Int, since lastViewed: Date) {
+        cameOnScreen(unread: count, since: lastViewed)
+    }
+
     mutating func wentOffScreen() {
         placed = false
         isOpen = false

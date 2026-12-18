@@ -228,7 +228,7 @@ struct ConversationScrollState {
     /// Where to scroll so what was at the bottom of the screen stays there, when only the space
     /// for the conversation changed. Following the end, `correction` already shows the end.
     private func keepingBottom(from previous: ConversationViewport, to viewport: ConversationViewport) -> CGFloat? {
-        guard !followsEnd, !isScrollingByHand, heightBeforeAbove == nil, movingAbove == nil,
+        guard !followsEnd, !isScrollingByHand, heightBeforeAbove == nil, movingAbove == nil, !opening.isAsking,
             viewport.contentHeight == previous.contentHeight, viewport.height != previous.height
         else { return nil }
         let offset = min(max(previous.offset + previous.height - viewport.height, 0), viewport.end)
@@ -245,7 +245,8 @@ struct ConversationScrollState {
     /// the main thread, which a mouse's wheel is scrolled from, so the rest wait for the scroll
     /// to pause.
     var nearsTop: Bool {
-        guard let viewport, let above, heightBeforeAbove == nil, movingAbove == nil, !isTouching else { return false }
+        guard let viewport, let above, heightBeforeAbove == nil, movingAbove == nil, !isTouching, !opening.isAsking
+        else { return false }
         return above < viewport.height * (isScrollingByHand ? min(reach, 1) : reach)
     }
 
@@ -335,8 +336,9 @@ struct ConversationScrollState {
         arrivalToGlide = false
         afterSend = false
         guard load != jumpedLoad else { return nil }
-        // The opening's own load places the chat itself (`ConversationOpening`).
-        if opening.reloaded(load) { return nil }
+        // The opening's own load places the chat itself (`ConversationOpening`); on iPhone, the
+        // load that left a NEW line (`loadLeftLine`).
+        if opening.reloaded(load) || opening.due == .lineLoad { return nil }
         followsEnd = true
         return correction
     }

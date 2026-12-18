@@ -1121,24 +1121,40 @@ read at Hermes `2bd378ed1b`.
   on a chat doesn't mark replies read.
 - A gateway answering 400, 404, 405 or 422, or a record without `last_read_at`, turns sharing off
   until the next connection. Marks then stay on this device.
-- **On the Mac, a chat or room with new messages opens at the first one**, with the NEW line near
-  the top: a Bot's reply is often taller than the screen and reads from its start. When all that's
-  new fits with the end, it opens at the end, as before. iPhone opens at the end, as before.
+- **A chat or room with new messages opens at the first one**, with the NEW line near the top: a
+  Bot's reply is often taller than the screen and reads from its start. When all that's new fits
+  with the end, it opens at the end, as before.
   - The rule: after each moment the chat rests at the NEW line or at the end, never in between and
     never one then the other. The moments: the first layout; the first layout of the load the chat
     was loading as it opened (its saved copy, then the gateway's); a kept chat shown again after
     replies came. Anything you do before that load (a scroll by any means, a send, even one kept
     for later, Jump to latest, an edit of the draft) sends it to the end, as any load.
-  - Decide in the layout that places the rows. Reports bring the size and the top separately:
+  - Mac: decide in the layout that places the rows. Reports bring the size and the top separately:
     openings taken from them missed, came late, or said "held" with the line off screen.
-  - The row stays pinned until you move the chat, the keys and VoiceOver included, so a message
+  - Mac: the row stays pinned until you move the chat, the keys and VoiceOver included, so a message
     above it growing can't push the line down. When the content, with the space kept under it,
     ends too soon below the row, the chat goes to the end.
-  - The label sits about 12 pt under what covers the top, the header's fade or a bar pinned under
+  - Mac: the label sits about 12 pt under what covers the top, the header's fade or a bar pinned under
     it, worked out each time the row is placed, so a bar that comes or goes keeps the rule.
-  - Traps for iPhone: a first position by ID left the chat at the top of its page, and a move by
-    ID asked for inside the scroll state's change crashed (overlapping access).
-  - Not covered: a chat that catches up instead of loading in full ends at the end, as before.
+- **Where the line goes comes from the read time, as in Telegram and Matrix.** A chat remembers the
+  read time it had as it came on screen (`readBeforeLoad`), since coming on screen marks it read.
+  Its first load after that, an attach or a catch-up, is the opening's own: replies in it newer
+  than that time get the line. That covers every way in whose copy lacked the reply: a
+  notification tapped before iOS woke the app for it, a cold launch from the offline cache, a stale
+  saved copy. A reply you watch arrive, a send, or leaving the chat drops the time. Mark as
+  Unread's message keeps its line. `lineLoads` counts the loads that leave a line.
+- **iPhone decides from where the NEW line says it's laid out** (`phoneOpening`), once both it
+  and the scroll view have reported, and moves there by offset, without animation, the line 4 pt
+  under whatever covers the top. Asking for the move decides: the chat stops following the end,
+  and until the move lands no report moves it, makes it follow the end or adds messages above.
+  After a load that left a line it opens there again, unless you touched, sent or used Jump to
+  Latest since it opened.
+  - Traps: a first position by ID left the chat at the top of its page; a move by ID put the line
+    11–12 pt under the bar; a report from before the landing still shows the end, and letting it
+    turn following on sent the chat back; reading the scroll state inside its own change crashed
+    (overlapping access).
+  - The Mac's scroll doesn't use `lineLoads`: a load that places the line there draws it, but the
+    chat stays at the end.
 
 ## Bot pictures
 

@@ -564,8 +564,9 @@ sending also puts the keyboard away; tap the message box to write again.
   offer it; a room with unread replies offers **Mark as Read**, which clears its count on this
   device.
 - **The NEW line.** Open a chat or room with replies you haven't read and a blue **NEW** line
-  sits above the first of them, or above the message you marked unread from, and on the Mac the
-  chat opens there. It stays put while you read, and coming back to the window or the app moves it only if
+  sits above the first of them, or above the message you marked unread from, and the chat opens
+  there, also from a notification, and when the replies arrive just after the chat opens. When
+  everything new fits on the screen, the chat opens at the end. It stays put while you read, and coming back to the window or the app moves it only if
   more replies came meanwhile. Open the chat again with nothing new and it's gone. On the Mac, the
   last eight chats you looked at stay as you left them: going back to one keeps its line, and so
   does opening it in a window of its own. Replies that came meanwhile move the line and the chat

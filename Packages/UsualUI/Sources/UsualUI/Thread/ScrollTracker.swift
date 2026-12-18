@@ -18,6 +18,12 @@ import SwiftUI
     var jumpShown: Int?
     /// A jump is moving the scroll view now.
     var isShowing = false
+    #if os(iOS)
+        /// The chat's `lineLoads` already taken (`takeLineLoad`); `nil` until it appears.
+        var lineLoads: Int?
+        /// A move to the NEW line waits for the pass to end (`queueLineMove`).
+        var lineMoveQueued = false
+    #endif
     #if os(macOS)
         let link = TranscriptScrollLink()
         var chromeQueued = false

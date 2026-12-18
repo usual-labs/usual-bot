@@ -48,7 +48,7 @@ struct TranscriptView: View, @MainActor Equatable {
             },
             earlier: { window.showEarlier($0, in: items, including: target) },
             hasEarlier: { window.start(in: items, including: target) > 0 },
-            opening: openingSpot, loading: isLoading, held: heldByYou
+            opening: openingSpot, loading: isLoading, held: heldByYou, lineLoads: thread.lineLoads
         ) {
             if let banner = thread.banner {
                 NoticeLine(text: banner)
@@ -126,7 +126,7 @@ struct TranscriptView: View, @MainActor Equatable {
     }
 
     /// Mac: what the opening reads (`ConversationScroll.loading`, `held`). Not read on iPhone,
-    /// where the chat opens at the end and isn't drawn again as they change.
+    /// which opens at a load's line by `ChatThread.lineLoads` and isn't drawn again as they change.
     private var isLoading: Bool {
         #if os(macOS)
             thread.isOpening

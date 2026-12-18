@@ -82,6 +82,23 @@ extension ChatThread {
         return newLines.opening(unread: unreadCount, since: lastViewed)
     }
 
+    /// The chat's first load since it came on screen, an attach or a catch-up after a drop, is the
+    /// one opening it: replies in it newer than the read time the chat had then are new, though
+    /// coming on screen marked them read, and the NEW line goes above the first. Shown from a copy
+    /// that lacked them (a notification tapped before the app was woken for it, a cold launch, a
+    /// stale saved copy), the chat had no line and opened at the end. A reply you watched arrive
+    /// or a message you sent drops that read time (`readBeforeLoad`), as does leaving the chat,
+    /// and so does this load; Mark as Unread's message keeps its line. `lineLoads` counts the
+    /// loads that leave a line, which iPhone opens at.
+    func placeLineAfterLoad() {
+        guard let since = readBeforeLoad, isVisible else { return }
+        readBeforeLoad = nil
+        guard newLine?.isReturnPoint != true else { return }
+        let news = state.items.count { $0.isNews && ($0.date ?? .distantPast) > since }
+        if news > 0 { newLines.loaded(unread: news, since: since) }
+        if newLine != nil { lineLoads += 1 }
+    }
+
     /// The chat on screen picked again, in the sidebar or from its tile: for one marked unread,
     /// that's opening it, as in Messages. Otherwise nothing, as a click picks the chat it opens
     /// twice (as it's pressed and as it's let go), and opening it again would clear its NEW line.
