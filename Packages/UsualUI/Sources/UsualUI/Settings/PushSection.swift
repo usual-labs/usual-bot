@@ -24,8 +24,8 @@ struct PushSection: View {
             case .loading:
                 Text("Checking your gateway…").foregroundStyle(Theme.secondaryInk)
             case .notInstalled:
-                Text("Your gateway doesn't have the Usual Bot plugin yet.")
-                Link("How to install it", destination: Self.guide)
+                Text("Needs the Usual Bot plugin on your gateway.")
+                Link("How to Install", destination: Self.guide)
             case .failed(let reason):
                 Text(reason).foregroundStyle(Theme.danger)
                 Button("Try Again") { Task { await push.refresh() } }
@@ -36,7 +36,7 @@ struct PushSection: View {
             Text("Push")
         } footer: {
             Text(
-                "Reach this device even when Usual Bot is closed. Your gateway seals each notification for this device alone; Usual's relay and Apple only pass it on."
+                "Alerts even when Usual Bot is closed. Only this device can read them; Usual and Apple just pass them on."
             )
         }
         .onChange(of: choices) { _, choices in
@@ -52,7 +52,7 @@ struct PushSection: View {
                 Text("Bots on this device")
             } footer: {
                 Text(
-                    "Turning a Bot off here keeps it quiet on this device only. To mute a Bot or room everywhere, or hear from it only when it needs you, use Notifications in its profile or its menu."
+                    "Off keeps a Bot quiet on this device only. To mute it everywhere, use Notifications in its menu."
                 )
             }
         }
@@ -60,10 +60,10 @@ struct PushSection: View {
 
     @ViewBuilder private var ready: some View {
         if isOffHere {
-            Text("Notifications from this gateway are off. Turn them on in Settings › Gateway.")
+            Text("This gateway's notifications are off in Settings › Gateway.")
                 .foregroundStyle(Theme.secondaryInk)
         } else if !push.isAvailable {
-            Text("This copy of Usual Bot can't receive push notifications. The TestFlight version can.")
+            Text("This copy can't get push notifications. The TestFlight version can.")
                 .foregroundStyle(Theme.secondaryInk)
         } else if !push.isConnected {
             Text("Adding this device to your gateway…").foregroundStyle(Theme.secondaryInk)
@@ -78,9 +78,9 @@ struct PushSection: View {
             .disabled(isBusy)
         }
         if needsUpdate, !isOffHere {
-            Text("Update the Usual Bot plugin on this gateway so its notifications open the right chat.")
+            Text("Update the Usual Bot plugin so notifications open the right chat.")
                 .foregroundStyle(Theme.secondaryInk)
-            Link("How to update it", destination: Self.guide)
+            Link("How to Update", destination: Self.guide)
         }
         if let result { Text(result).foregroundStyle(Theme.secondaryInk) }
         if let problem { Text(problem).foregroundStyle(Theme.danger) }

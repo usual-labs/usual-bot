@@ -97,7 +97,7 @@ struct ModelSections: View {
                 Section { ProfileLoading() }
             case .unsupported:
                 Section {
-                    Text("This Hermes can't change its model from here. Update Hermes to add it.")
+                    Text("Update Hermes to change its model here.")
                         .foregroundStyle(Theme.secondaryInk)
                 }
             case .failed(let message):

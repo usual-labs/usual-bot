@@ -303,7 +303,7 @@ Pause a Bot when it's doing the wrong thing, or while you're away: right-click i
 Moving from OpenClaw, Grok Bot, OpenBot, Claude Code, Codex or Cursor? Hermes's own importer
 (`hermes migrate`) brings over your Bots, what they know about you, their skills and their
 routines. Your main Bot (Hermes, the `default` profile) runs it in its chat, so you see each
-command and approve it as usual. Open it from Settings › Gateway › **Bring over another bot**,
+command and approve it as usual. Open it from Settings › Gateway › **Bring Over Another Bot**,
 or on the Mac from **File › Bring Over from Another Bot…**.
 
 - **Grok Bot** keeps everything in its cloud account and has no export button, so each Bot packs
@@ -1032,7 +1032,7 @@ says so.
 - Watching is all you can do for now: the page doesn't take clicks or typing.
 - When the Bot's browser isn't open, the view says so and picks the page up as soon as the Bot
   browses again.
-- **Picture.** Settings › General › Bot's Browser sets how the page reaches this device, for every
+- **Picture.** Settings › General › Watching a Bot's browser sets how the page reaches this device, for every
   Bot: **Picture quality** (Data Saver, Standard or Best, which is lossless) and **Pixel density**
   (2× is sharper on Retina screens and uses about four times the data). Neither changes the Bot's
   browser or the screenshots it takes.
@@ -1588,7 +1588,7 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
 - **Worth doing** lists only what's missing, each with one button. A yellow dot on the Gateway tab
   (Mac), on the gear at the foot of the sidebar (Mac) and by your gateway at the top of Settings
   (iPhone) says something's there.
-  - **Notifications with the app closed** installs the [Usual Bot plugin](#the-usual-bot-plugin),
+  - **Notifications with Usual Bot closed** installs the [Usual Bot plugin](#the-usual-bot-plugin),
     or updates it. Hermes installs it into every Bot from Usual Bot's GitHub. If Hermes says it
     needs a restart, Usual Bot restarts it and waits for it to come back; a Hermes that can't be
     restarted from the app says to restart it yourself.
@@ -1683,13 +1683,13 @@ they change.
   yourself). Scan the code in WhatsApp › Settings › Linked Devices › Link a Device, then
   **Connect**; Hermes restarts. The first time, Hermes may take a few minutes to fetch what it
   needs.
-- **Other apps** (under **More apps**) need details only you have, so **Set up with Hermes…**
+- **Other apps** (under **More apps**) need details only you have, so **Set Up with Hermes…**
   opens [Ask Hermes](#ask-hermes) on a message asking your main Bot to walk you through
   it. You can change it before **Send**.
 - **Apps from Hermes's catalog**, such as Feishu / Lark, show under **More apps** on Hermes 1.0.
   **Install…** asks first, then Hermes adds the app from its plugin catalog and turns it on. It
-  moves to **Your apps** as "Setup isn't finished", with **Set up with Hermes…** to have your main
-  Bot finish it. When Hermes has catalog installs turned off, **Set up with Hermes…** asks your
+  moves to **Your apps** as "Setup isn't finished", with **Set Up with Hermes…** to have your main
+  Bot finish it. When Hermes has catalog installs turned off, **Set Up with Hermes…** asks your
   main Bot instead.
 - **Waiting for your OK:** when someone messages one of your Bots on an app and isn't allowed
   yet, Hermes gives them a code and the request shows here, and in **Waiting on you** (sidebar,

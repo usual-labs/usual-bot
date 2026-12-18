@@ -51,7 +51,7 @@ struct MessagingAppsSections: View {
                 }
             case .unsupported:
                 Section {
-                    Text("This Hermes can't list its messaging apps. Update Hermes to manage them here.")
+                    Text("Update Hermes to manage messaging apps here.")
                         .foregroundStyle(Theme.secondaryInk)
                 }
             case .failed(let reason):
@@ -116,7 +116,7 @@ struct MessagingAppsSections: View {
                         ForEach(others) { platform in
                             LabeledContent(platform.name) {
                                 // Ask Hermes's sheet says what's wrong when the main Bot can't take it.
-                                Button("Set up with Hermes…") {
+                                Button("Set Up with Hermes…") {
                                     model.askHermes(
                                         AppModel.messagingSetupRequest(for: platform), command: "hermes gateway setup")
                                 }
@@ -141,7 +141,7 @@ struct MessagingAppsSections: View {
         if Self.builtIn.contains(platform.id), let connect = MessagingSetup.Platform(rawValue: platform.id) {
             return MessagingPlatformRow.Finish(title: "Connect…") { dialogs.connecting = connect }
         }
-        return MessagingPlatformRow.Finish(title: "Set up with Hermes…") {
+        return MessagingPlatformRow.Finish(title: "Set Up with Hermes…") {
             model.askHermes(AppModel.messagingSetupRequest(for: platform), command: "hermes gateway setup")
         }
     }
@@ -155,7 +155,7 @@ struct MessagingAppsSections: View {
                 Button("Install…") { dialogs.installing = app }
                     .disabled(!online || apps.installing != nil)
             } else {
-                Button("Set up with Hermes…") {
+                Button("Set Up with Hermes…") {
                     model.askHermes(
                         AppModel.messagingInstallRequest(for: app), command: "hermes plugins install \(app.name)")
                 }

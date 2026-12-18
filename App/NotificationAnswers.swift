@@ -128,7 +128,7 @@ extension AgentNotifications {
                 String(localized: "Already answered"),
                 String(
                     localized:
-                        "\(who) isn't waiting on this any more: it was answered on another device, timed out or was withdrawn. Your answer wasn't sent."
+                        "\(who) isn't waiting on this any more. Your answer wasn't sent."
                 ),
                 about: chat, on: gateway)
         case .failed(let reason):

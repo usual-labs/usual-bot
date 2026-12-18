@@ -170,7 +170,7 @@ public struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Add Gateway")
                             if !model.canAddGateway {
-                                Text("Usual Bot connects to two gateways at most.")
+                                Text("Two gateways at most.")
                                     .scaledFont(size: 14)
                                     .foregroundStyle(Theme.secondaryInk)
                             }
@@ -298,7 +298,7 @@ public struct SettingsView: View {
             Link("Licenses and Credits", destination: URL(string: "https://github.com/usual-labs/usual-bot#license")!)
                 .foregroundStyle(Theme.ink)
             ReportProblemButton()
-            Text("An independent app, not made by, affiliated with or endorsed by Nous Research.")
+            Text("Not made by, affiliated with or endorsed by Nous Research.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -361,33 +361,41 @@ private struct GeneralSettings: View {
             Text("Appearance")
         } footer: {
             #if os(macOS)
-                Text("Makes everything in the window bigger or smaller. ⌘+ and ⌘− do it too, and ⌘0 goes back to 100%.")
+                Text("⌘+ and ⌘− zoom too. ⌘0 goes back to 100%.")
             #endif
         }
+        // A line under each control, rather than one footer for all of them.
         Section {
-            Toggle("Show routine results in full", isOn: $showsRoutineResults)
-                .toggleStyle(.systemSwitch)
-            Toggle("Show link previews", isOn: $showsLinkPreviews)
-                .toggleStyle(.systemSwitch)
+            Toggle(isOn: $showsRoutineResults) {
+                Text("Show routine results in full")
+                #if os(macOS)
+                    Text("Otherwise each is one line you click to read.")
+                #else
+                    Text("Otherwise each is one line you tap to read.")
+                #endif
+            }
+            .toggleStyle(.systemSwitch)
+            Toggle(isOn: $showsLinkPreviews) {
+                Text("Show link previews")
+                #if os(macOS)
+                    Text("This Mac fetches them, so each linked site sees your address.")
+                #else
+                    Text("This iPhone fetches them, so each linked site sees your address.")
+                #endif
+            }
+            .toggleStyle(.systemSwitch)
             #if os(macOS)
-                Picker("Send messages with", selection: $commandReturn) {
+                Picker(selection: $commandReturn) {
                     Text("Return").tag(false)
                     Text("⌘Return").tag(true)
+                } label: {
+                    Text("Send messages with")
+                    Text("⇧Return adds a line. Quick Message sends with Return; ⌘Return opens the chat.")
                 }
                 .clickable()
             #endif
         } header: {
             Text("Chat")
-        } footer: {
-            #if os(macOS)
-                Text(
-                    "With routine results not in full, each one is a line you click to read. Link previews are fetched by this Mac from each site a reply links to, which sees your address. Shift-Return always adds a new line. Quick Message uses Return to send and ⌘Return to open the full chat."
-                )
-            #else
-                Text(
-                    "With routine results not in full, each one is a line you tap to read. Link previews are fetched by this iPhone from each site a reply links to, which sees your address."
-                )
-            #endif
         }
     }
 }

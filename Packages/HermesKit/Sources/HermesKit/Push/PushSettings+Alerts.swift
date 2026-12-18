@@ -45,18 +45,18 @@ extension PushSettings {
         if phase == .notInstalled {
             return String(
                 localized:
-                    "This applies to this device only. Install the Usual Bot plugin on your gateway to keep it the same on every device."
+                    "On this device only. Install the Usual Bot plugin to use it on every device."
             )
         }
         if phase == .ready, isActive {
             return String(
                 localized:
-                    "This applies to this device only: your gateway's Usual Bot plugin is older. Update it to keep it the same on every device. Until then, what the gateway still sends here arrives quietly, without a sound or banner."
+                    "On this device only. Update the Usual Bot plugin to use it on every device. Until then, muted notifications arrive here quietly."
             )
         }
         return String(
             localized:
-                "This applies to this device only. Update the Usual Bot plugin on your gateway to keep it the same on every device."
+                "On this device only. Update the Usual Bot plugin to use it on every device."
         )
     }
 

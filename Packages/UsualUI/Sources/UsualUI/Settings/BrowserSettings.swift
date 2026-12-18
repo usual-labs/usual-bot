@@ -8,23 +8,26 @@ struct BrowserSettings: View {
 
     var body: some View {
         Section {
-            Picker("Picture quality", selection: $quality) {
+            Picker(selection: $quality) {
                 Text("Data Saver").tag(BrowserPicture.Quality.dataSaver.rawValue)
                 Text("Standard").tag(BrowserPicture.Quality.standard.rawValue)
                 Text("Best").tag(BrowserPicture.Quality.best.rawValue)
+            } label: {
+                Text("Picture quality")
+                Text("Best is lossless and uses several times the data.")
             }
             .clickable()
-            Picker("Pixel density", selection: $density) {
+            Picker(selection: $density) {
                 Text("1×").tag(1)
                 Text("2×").tag(2)
+            } label: {
+                Text("Pixel density")
+                Text("2× is sharper on high-resolution screens and uses about 4× the data.")
             }
             .clickable()
         } header: {
-            Text("Bot's Browser")
-        } footer: {
-            Text(
-                "For watching a Bot's browser on this device. Best is lossless and several times bigger than Standard. 2× makes text sharper on high-resolution screens and uses about four times the data. Neither changes the Bot's browser."
-            )
+            // Says these change only the picture here, not the Bot's browser.
+            Text("Watching a Bot's browser")
         }
     }
 }

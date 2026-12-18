@@ -54,7 +54,7 @@ private struct UpdatedTip: View {
                     .foregroundStyle(Theme.secondaryInk)
                     .macTip("Close", hint: false)
             }
-            Text("Get the next one by itself: turn on Automatic Updates.")
+            Text("Turn on Automatic Updates to get the next one by itself.")
                 .foregroundStyle(Theme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Show Me", action: showMe)
@@ -64,7 +64,7 @@ private struct UpdatedTip: View {
         .modifier(BannerGlass())
         // One element for VoiceOver, its two buttons as actions.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(title) Get the next one by itself: turn on Automatic Updates."))
+        .accessibilityLabel(Text("\(title) Turn on Automatic Updates to get the next one by itself."))
         .accessibilityAction(named: "Show Me", showMe)
         .accessibilityAction(named: "Close", update.dismissTip)
     }
