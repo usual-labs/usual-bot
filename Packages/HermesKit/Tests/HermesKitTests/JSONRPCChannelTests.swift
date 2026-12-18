@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import HermesKit
@@ -199,14 +200,33 @@ func waitUntilOnMain(_ condition: @escaping @MainActor () -> Bool) async throws 
     throw WaitTimedOut()
 }
 
-/// Polls `condition` until it holds, failing after five seconds.
+/// Polls `condition` until it holds, failing after five seconds of the main actor's turns.
+///
+/// What a test waits for here is mostly started on the main actor (a chat sending its request, a
+/// read's task), and a full run queues seconds of other tests' work there: more than 25 s at once
+/// on a busy Mac. So the limit counts turns the main actor gave, as `waitUntilOnMain` does, while
+/// the condition is still checked off it, every 5 ms, for tests that must answer quickly.
 func waitUntil(_ condition: @escaping @Sendable () -> Bool) async throws {
-    for _ in 0..<waitPolls {
+    let turns = MainTurns()
+    let counting = Task { @MainActor in
+        while !Task.isCancelled {
+            turns.count.withLock { $0 += 1 }
+            // sleep-ok: a turn of the main actor every poll, which is what the limit counts
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+    defer { counting.cancel() }
+    while turns.count.withLock({ $0 }) < waitPolls {
         if condition() { return }
         // sleep-ok: the poll behind every wait in these tests
         try await Task.sleep(for: .milliseconds(5))
     }
+    if condition() { return }
     throw WaitTimedOut()
+}
+
+private final class MainTurns: Sendable {
+    let count = Mutex(0)
 }
 
 /// Five seconds of polls. A second wasn't enough with every suite running at once on a busy Mac.
