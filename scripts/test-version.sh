@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tests scripts/version.sh, and changelog.sh's --file, in throwaway repositories. A fake `gh` answers
-# `gh pr view <n>` with the description written for pull request n, so nothing reaches GitHub.
+# `gh pr view <n>` with the description written for pull request n, so nothing reaches GitHub. An
+# issue's number is in $PULLS/issues; GH_FAIL=1 makes every call fail, as when signed out.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
@@ -16,7 +17,19 @@ mkdir "$work/bin"
 cat > "$work/bin/gh" <<'EOF'
 #!/bin/sh
 # gh pr view <n> --json body --jq .body
-cat "$PULLS/$3"
+if [ -n "${GH_FAIL:-}" ]; then
+    echo "To get started with GitHub CLI, please run:  gh auth login" >&2
+    exit 1
+fi
+case "$1" in
+    pr) [ -f "$PULLS/$3" ] || { echo "no pull requests found for branch \"$3\"" >&2; exit 1; }
+        cat "$PULLS/$3" ;;
+    # gh api repos/{owner}/{repo}/issues/<n> --jq 'has("pull_request")'
+    api) n=${2##*/}
+        if grep -qx "$n" "$PULLS/issues" 2>/dev/null; then echo false
+        elif [ -f "$PULLS/$n" ]; then echo true
+        else echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi ;;
+esac
 EOF
 chmod +x "$work/bin/gh"
 PATH="$work/bin:$PATH"
@@ -74,6 +87,10 @@ expect() {
 }
 
 next() { (cd "$repo" && scripts/version.sh); }
+# The version, or "exit <status> <the last line on stderr>".
+outcome() {
+    if out=$(cd "$repo" && scripts/version.sh 2> "$work/err"); then echo "$out"; else echo "exit $? $(tail -n 1 "$work/err")"; fi
+}
 
 # Today's tags: v0.7.0, then uploads of 0.8.0 tagged only testflight/<build>.
 legacy() {
@@ -160,6 +177,31 @@ upload 0.8.4
 git -C "$repo" checkout -q main
 expect "a version tagged on another line is refused" \
     "exit 1 v0.8.4 is already a tag, on a commit HEAD doesn't reach. Upload from that line, or set VERSION_BUMP." next
+
+fresh gh-fails
+upload 0.8.3
+merge added
+export GH_FAIL=1
+expect "gh failing stops it, with no version" \
+    "exit 1 Couldn't read the pull requests' changelog entries, so no version was worked out and nothing was built or uploaded." \
+    outcome
+unset GH_FAIL
+
+fresh issue-number
+upload 0.8.3
+echo 7 > "$PULLS/issues"
+git -C "$repo" commit -q --allow-empty -m "Fix the thing from an issue (#7)"
+merge fixed
+expect "an issue's number in a subject counts as a commit without a pull request" 0.8.4 next
+expect "and changelog.sh names it" "  Fix the thing from an issue (#7) (#7 is an issue)" \
+    sh -c "cd '$repo' && scripts/changelog.sh 2>&1 >/dev/null | tail -n 1"
+
+fresh no-such-number
+upload 0.8.3
+git -C "$repo" commit -q --allow-empty -m "Something (#99)"
+expect "a number that's neither stops it" \
+    "exit 1 Couldn't read the pull requests' changelog entries, so no version was worked out and nothing was built or uploaded." \
+    outcome
 
 fresh empty
 merge fixed

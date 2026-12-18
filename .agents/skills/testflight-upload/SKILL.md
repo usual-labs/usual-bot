@@ -62,7 +62,8 @@ It needs a Mac with:
    for it.
 8. In `$WT`, run `scripts/changelog.sh --what-to-test --since "$PREV" > "$TMP/what-to-test.txt"`.
    Use its output as it is: don't reword, add or drop lines. Keep what it printed on stderr for the
-   report.
+   report. If it exited non-zero, skip step 9 and report beta review as not submitted, with its
+   last stderr line: the build and tag stand.
 9. Run `gh workflow run beta-review.yml -R usual-labs/usual-bot --ref main -f build="$BUILD" -f submit=true -f what_to_test="$(cat "$TMP/what-to-test.txt")"`.
    A few seconds later, get its run ID with
    `gh run list -R usual-labs/usual-bot --workflow beta-review.yml --limit 1 --json databaseId -q '.[0].databaseId'`.

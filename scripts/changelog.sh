@@ -58,7 +58,9 @@ done
 if [ -n "$file" ]; then
     # Versions in order, oldest first: "X Y Z tag". Tags that aren't X.Y.Z are left out.
     prefix=$(scripts/version.sh --prefix)
-    tags=$(git tag --list "$prefix*" | while IFS= read -r tag; do
+    # Listed on their own first, so a git failure stops this instead of reading as no tags.
+    tags=$(git tag --list "$prefix*")
+    tags=$(printf '%s\n' "$tags" | while IFS= read -r tag; do
         printf '%s\n' "${tag#"$prefix"}" |
             sed -nE "s/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/\1 \2 \3 $prefix&/p"
     done | sort -k1,1n -k2,2n -k3,3n)
@@ -105,7 +107,17 @@ git log --first-parent --reverse --format=%s "$since..$until" | while IFS= read 
         printf '  %s\n' "$subject" >> "$work/direct"
         continue
     fi
-    body=$(gh pr view "$pr" --json body --jq .body < /dev/null)
+    if ! body=$(gh pr view "$pr" --json body --jq .body < /dev/null); then
+        # A "(#N)" that names an issue, not a pull request, is a commit without one. Anything else,
+        # such as gh signed out or rate limited, stops here: a missed Added entry would pick the
+        # wrong version.
+        if [ "$(gh api "repos/{owner}/{repo}/issues/$pr" --jq 'has("pull_request")' < /dev/null 2> /dev/null)" = false ]; then
+            printf '  %s (#%s is an issue)\n' "$subject" "$pr" >> "$work/direct"
+            continue
+        fi
+        echo "Couldn't read pull request #$pr's changelog entry with gh." >&2
+        exit 1
+    fi
     printf '%s\n' "$body" | tr -d '\r' | awk -v pr="$pr" -v dir="$work" '
         # Drops HTML comments, which may span lines: the template explains itself in one.
         function uncommented(s,    out, at) {

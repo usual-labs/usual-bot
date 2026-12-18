@@ -52,13 +52,17 @@ fi
 # One line per upload reachable from HEAD: major minor patch build tag. Uploads until 0.8.0 were
 # tagged only testflight/<build>, with the version in Config/Shared.xcconfig on that commit; reading
 # them keeps the first tagged version above the 0.8.0 builds already out, and sorts below it.
+# The tags are listed on their own first, so a git failure stops this script instead of reading as
+# no tags.
+tagged=$(git tag --merged HEAD --list "$prefix*")
+legacy=$(git tag --merged HEAD --list 'testflight/*')
 uploads() {
-    git tag --merged HEAD --list "$prefix*" | while IFS= read -r tag; do
+    printf '%s\n' "$tagged" | while IFS= read -r tag; do
         version=${tag#"$prefix"}
         is_version "$version" || continue
         printf '%s 99999999999999 %s\n' "$(printf '%s' "$version" | tr . ' ')" "$tag"
     done
-    git tag --merged HEAD --list 'testflight/*' | while IFS= read -r tag; do
+    printf '%s\n' "$legacy" | while IFS= read -r tag; do
         build=${tag#testflight/}
         case "$build" in '' | *[!0-9]*) continue ;; esac
         version=$(git show "$tag:Config/Shared.xcconfig" 2>/dev/null |
@@ -85,7 +89,12 @@ fi
 
 # The pull requests with an Added entry since the last upload, such as "#201 #203". changelog.sh
 # names on stderr those without any entry.
-added=$(scripts/changelog.sh --since "$since" --added | tr '\n' ' ' | sed 's/ $//')
+# Its own command, not part of a pipeline, so that its failure stops this one.
+if ! added=$(scripts/changelog.sh --since "$since" --added); then
+    echo "Couldn't read the pull requests' changelog entries, so no version was worked out and nothing was built or uploaded." >&2
+    exit 1
+fi
+added=$(printf '%s' "$added" | tr '\n' ' ')
 if [ -n "$added" ]; then
     bump=minor reason="Added entries in $added"
 else
