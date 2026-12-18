@@ -281,7 +281,6 @@ public final class ChatThread {
             markViewed()
             #if DEBUG
                 comeBackInDemo()
-                loadInDemo()
             #endif
         }
     }
@@ -1307,44 +1306,6 @@ public final class ChatThread {
             sessionID = nil
             detachedAt = .now
             demoComesBack = true
-        }
-
-        /// Temporary: the demo's gateway copy, loaded a moment after the chat comes on screen,
-        /// through the real attach or catch-up (`DemoOpening`).
-        @ObservationIgnored var demoLoad: (after: Duration, history: [HistoryMessage], catchUp: Bool)?
-
-        func showDemoSavedCopy(
-            _ saved: [HistoryMessage], readUpTo: Date?, then history: [HistoryMessage], after: Duration, catchUp: Bool
-        ) {
-            state = ThreadState(history: saved, running: false)
-            sessionID = nil
-            if let readUpTo {
-                lastViewed = readUpTo
-                unreadCount = 0
-            }
-            demoLoad = (after, history, catchUp)
-        }
-
-        func loadInDemo() {
-            guard let load = demoLoad else { return }
-            demoLoad = nil
-            Task { [weak self] in
-                try? await Task.sleep(for: load.after)
-                guard let self else { return }
-                print("[NewLine] demo \(load.catchUp ? "catch-up" : "attach") for \(contactID)")
-                if load.catchUp, let reply = load.history.last?.text {
-                    let events = [
-                        ("message.start", JSONValue.object([:])), ("message.delta", ["text": .string(reply)]),
-                        ("message.complete", ["text": .string(reply), "status": "complete"]),
-                    ].enumerated().map { GatewayEvent(type: $1.0, sessionID: "sample", seq: $0 + 1, payload: $1.1) }
-                    rejoin(
-                        BotChat.Opened(sessionID: "sample", history: [], running: false, historyOmitted: true),
-                        missed: events)
-                } else {
-                    attach(
-                        BotChat.Opened(sessionID: "sample", history: load.history, running: false, historyOmitted: false))
-                }
-            }
         }
 
         func comeBackInDemo() {
