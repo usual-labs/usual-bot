@@ -189,15 +189,19 @@ struct JSONRPCChannelTests {
     }
 }
 
-/// Polls a main-actor `condition` until it holds, failing after five seconds.
+/// Polls a main-actor `condition` until it holds, failing after five seconds. A wait that gives up
+/// names its line and what `seen` says then, so a CI log says which wait it was.
 @MainActor
-func waitUntilOnMain(_ condition: @escaping @MainActor () -> Bool) async throws {
+func waitUntilOnMain(
+    seen: @MainActor () -> String = { "" }, sourceLocation: SourceLocation = #_sourceLocation,
+    _ condition: @escaping @MainActor () -> Bool
+) async throws {
     for _ in 0..<waitPolls {
         if condition() { return }
         // sleep-ok: the poll behind every wait in these tests
         try await Task.sleep(for: .milliseconds(5))
     }
-    throw WaitTimedOut()
+    throw WaitTimedOut(at: sourceLocation, seen: seen())
 }
 
 /// Polls `condition` until it holds, failing after five seconds of the main actor's turns.
@@ -206,7 +210,10 @@ func waitUntilOnMain(_ condition: @escaping @MainActor () -> Bool) async throws 
 /// read's task), and a full run queues seconds of other tests' work there: more than 25 s at once
 /// on a busy Mac. So the limit counts turns the main actor gave, as `waitUntilOnMain` does, while
 /// the condition is still checked off it, every 5 ms, for tests that must answer quickly.
-func waitUntil(_ condition: @escaping @Sendable () -> Bool) async throws {
+func waitUntil(
+    seen: @Sendable () -> String = { "" }, sourceLocation: SourceLocation = #_sourceLocation,
+    _ condition: @escaping @Sendable () -> Bool
+) async throws {
     let turns = MainTurns()
     let counting = Task { @MainActor in
         while !Task.isCancelled {
@@ -222,7 +229,7 @@ func waitUntil(_ condition: @escaping @Sendable () -> Bool) async throws {
         try await Task.sleep(for: .milliseconds(5))
     }
     if condition() { return }
-    throw WaitTimedOut()
+    throw WaitTimedOut(at: sourceLocation, seen: seen())
 }
 
 private final class MainTurns: Sendable {
@@ -235,5 +242,9 @@ private let waitPolls = 1000
 /// Thrown, not just recorded: a test that went on past a wait indexed requests that never came
 /// (`ScriptedGateway.answer`) and crashed the whole run.
 struct WaitTimedOut: Error, CustomStringConvertible {
-    var description: String { "Condition never became true" }
+    var at: SourceLocation
+    var seen = ""
+    var description: String {
+        "Condition never became true at \(at.fileName):\(at.line)" + (seen.isEmpty ? "" : ". Then: \(seen)")
+    }
 }
