@@ -42,10 +42,10 @@ struct GrokBotSteps: View {
                         files
                     }
                 } header: {
-                    Text("Three steps. Nothing changes in Grok Bot.").textCase(nil)
+                    Text("Nothing changes in Grok Bot.").textCase(nil)
                 } footer: {
                     #if os(macOS)
-                        Text("You can also drop the files here.")
+                        Text("Or drop the files here.")
                     #endif
                 }
             }

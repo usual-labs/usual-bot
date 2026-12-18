@@ -197,7 +197,7 @@ If it answers without sign-in, the card says to turn on Web Access. Nothing is s
      Add iPhone…** (see below).
    - **Type it.** The port is part of the address, for example `100.101.102.103:9120` or
      `https://hermes.example.com`. Without a scheme, private and tailnet addresses use `http` and
-     everything else `https`. Then **Sign in with browser**.
+     everything else `https`. Then **Sign In with Browser**.
 2. Usual Bot checks the gateway and opens its sign-in page: on the Mac in your default browser, so
    saved passwords and existing sign-ins carry over; on iPhone in a sign-in sheet. Sign in there as
    you would in the official app.

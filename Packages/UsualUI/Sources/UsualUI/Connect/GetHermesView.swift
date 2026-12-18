@@ -30,7 +30,7 @@
                 }
                 Section {
                     step(1, Text("Download Hermes"), Text("From Nous Research"), downloads: true)
-                    step(2, Text("Open it and choose how to power it"), Text("“Free, start now” is fine to begin"))
+                    step(2, Text("Open it and choose how to power it"), Text("“Free, start now” is fine"))
                     step(3, Text("In Hermes, turn on Web Access"), Text("Settings › Web Access › Start"))
                 } footer: {
                     status
@@ -96,7 +96,7 @@
                     Text("Hermes is running. Turn on Web Access to connect.")
                 case .nothing, nil:
                     ProgressView().controlSize(.small)
-                    Text("Looking for Hermes on this Mac. We'll connect when it's ready.")
+                    Text("Looking for Hermes on this Mac. Connects once it's ready.")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -140,7 +140,7 @@
         }
 
         private var copyTitle: LocalizedStringKey {
-            copied ? "Copied" : "Using Terminal? Copy the install command"
+            copied ? "Copied" : "Copy Install Command for Terminal"
         }
 
         private func copyCommand() {

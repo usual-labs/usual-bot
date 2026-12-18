@@ -8,7 +8,7 @@ it.
 
 ## Connecting and signing in
 
-### "Can't reach the gateway" / "Can't reach … It's a Tailscale address"
+### "Can't reach the gateway" / "Can't reach … Check that Tailscale is on and signed in."
 
 The device can't open a connection to the address you entered.
 

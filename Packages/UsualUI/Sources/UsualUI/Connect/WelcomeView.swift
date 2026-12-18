@@ -116,7 +116,7 @@ struct WelcomeView: View {
                     Button("Connect", action: connect)
                         .buttonStyle(.inkProminent)
                         .buttonBorderShape(.capsule)
-                        .accessibilityHint(Text("Signs in to the Hermes on this Mac in your browser"))
+                        .accessibilityHint(Text("Signs in with your browser"))
                 }
             }
             .padding(.vertical, 4)
@@ -124,7 +124,7 @@ struct WelcomeView: View {
 
         @ViewBuilder private var detail: some View {
             if !local.canSignIn {
-                Text("Turn on Web Access first: in Hermes, Settings › Web Access › Start.")
+                Text("In Hermes: Settings › Web Access › Start.")
             } else if let version = local.version {
                 Text("Hermes \(version)")
             } else {

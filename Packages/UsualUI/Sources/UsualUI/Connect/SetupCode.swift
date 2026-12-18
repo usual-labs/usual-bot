@@ -48,7 +48,7 @@ enum SetupCode {
     }
 
     static var noCode: String {
-        String(localized: "There's no code in that picture. Try one where the whole code shows.")
+        String(localized: "No code in that picture. Try one showing the whole code.")
     }
 }
 
@@ -115,7 +115,7 @@ struct SetupConfirmation: ViewModifier {
                 text += "\n\n"
                 text += String(
                     localized:
-                        "It uses plain http, so others on the same network could read what you send. Add it only if you trust this network."
+                        "It uses plain http: others on this network could read what you send. Add it only on a network you trust."
                 )
             }
         case .switchTo:
@@ -123,10 +123,10 @@ struct SetupConfirmation: ViewModifier {
         case .inUse:
             return String(localized: "This device is already connected to \(address).")
         case .full:
-            return String(localized: "Usual Bot connects to two gateways at most. Sign out of one in Settings first.")
+            return String(localized: "Two gateways at most. Sign out of one in Settings first.")
         }
         if let name = setup.name {
-            text += "\n\n" + String(localized: "The code calls it “\(name)”, the name it will have on this device.")
+            text += "\n\n" + String(localized: "The code names it “\(name)”.")
         }
         return text
     }
