@@ -97,7 +97,7 @@ struct WaitingEntryRow: View {
         }
         .buttonStyle(.clickable(.plain))
         #if os(macOS)
-            .help("Approvals, questions and sign-ins waiting on you")
+            .tip("Approvals, questions and sign-ins waiting on you")
         #endif
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Waiting on you"))

@@ -197,6 +197,7 @@ struct ReplyChip: View {
             .buttonStyle(.clickable(.borderless))
             .foregroundStyle(.secondary)
             .keyboardShortcut(escapes && finder?.isFinding != true ? .cancelAction : nil)
+            .macTip(cancelLabel, shortcut: escapes && finder?.isFinding != true ? .escape : nil, hint: false)
             .accessibilityLabel(Text(cancelLabel))
         }
         .padding(.leading, 12)

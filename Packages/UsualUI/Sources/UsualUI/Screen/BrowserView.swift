@@ -62,6 +62,7 @@ struct BrowserView: View {
                         .labelStyle(.iconOnly)
                         .buttonStyle(.clickable(.borderless))
                         .zoomedFrame(width: 32, height: 32)
+                        .macTip("Close", hint: false)
                 }
                 pill
                 if let page = browser.page, browser.connection == .live { tab(page) }

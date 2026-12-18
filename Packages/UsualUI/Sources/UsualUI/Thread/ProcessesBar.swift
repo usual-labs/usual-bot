@@ -41,7 +41,7 @@ struct ProcessesBar: View {
                 .scaledFont(size: 12, weight: .semibold)
                 .fixedSize()
                 .disabled(!thread.isAttached)
-                .help(Text("Stops it, and tells the Bot."))
+                .tip("Stops it, and tells the Bot.")
                 .accessibilityLabel(Text("Stop what's running in the background"))
             }
         }
@@ -158,11 +158,10 @@ private struct ProcessRow: View {
                         .scaledFont(size: 12, weight: .semibold)
                         .fixedSize()
                         .disabled(!thread.isAttached)
-                        .help(
-                            Text(
-                                thread.isAttached
-                                    ? String(localized: "Stops it, and tells the Bot.")
-                                    : String(localized: "Reconnect to stop it"))
+                        .tip(
+                            thread.isAttached
+                                ? String(localized: "Stops it, and tells the Bot.")
+                                : String(localized: "Reconnect to stop it")
                         )
                         .accessibilityLabel(Text("Stop \(process.title)"))
                 }

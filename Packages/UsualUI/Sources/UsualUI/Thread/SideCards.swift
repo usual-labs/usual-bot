@@ -29,7 +29,7 @@ struct SideQuestionCard: View {
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(Text("Dismiss the side question"))
-                .help("Dismiss the side question")
+                .tip("Dismiss the side question")
             }
             switch question.answer {
             case .waiting:
@@ -81,7 +81,7 @@ struct BackgroundTasksBar: View {
         .padding(.horizontal, 14)
         .zoomedFrame(minHeight: 34)
         .glassEffect(.regular, in: Capsule())
-        .help(tasks.map(\.task).joined(separator: "\n"))
+        .tip(tasks.map(\.task).joined(separator: "\n"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(summary))
     }

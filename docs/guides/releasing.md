@@ -96,8 +96,10 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
 
    The **Beta Review** workflow does the external part: it sets What to Test, adds the newest
    processed build (or the one you name) to the external group and submits it for review. With
-   **Submit** off it only says what it would do. A named build that's still processing is waited
-   for, up to an hour, so it can run straight after an upload. From a terminal:
+   **Submit** off it only says what it would do. A named build is waited for until App Store
+   Connect lists it as processed and ready for review, up to an hour, so it can run straight after
+   an upload. Both apps are handled at once; when either isn't submitted, the run fails with a line
+   saying which build and why. From a terminal:
 
    ```sh
    gh workflow run beta-review.yml -f submit=true -f what_to_test="$(scripts/changelog.sh --what-to-test --since <last upload's commit>)"

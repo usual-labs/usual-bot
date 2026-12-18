@@ -101,7 +101,7 @@ struct MicButton: View {
             .sensoryFeedback(trigger: holding) { _, holding in holding ? .start : nil }
             .sensoryFeedback(.warning, trigger: slidAway) { _, away in away }
         #endif
-        .help(label)
+        .tip(label, shortcut: shortcut)
         .accessibilityLabel(Text(label))
         .accessibilityActions {
             if let talk, !dictation.isActive {
@@ -119,6 +119,15 @@ struct MicButton: View {
         #endif
         if talking { return "arrow.up" }
         return dictation.isActive ? "stop.fill" : "mic.fill"
+    }
+
+    /// ⌘D starts and stops dictation (`DictateKey`), but doesn't send what talking said.
+    private var shortcut: TipShortcut? {
+        #if os(macOS)
+            talking ? nil : .dictate
+        #else
+            nil
+        #endif
     }
 
     private var label: String {
@@ -192,7 +201,7 @@ struct DictationCancelButton: View {
             ComposerGlyph(systemImage: "xmark", scale: 12)
         }
         .composerGlass()
-        .help(label)
+        .tip(label)
         .accessibilityLabel(Text(label))
     }
 

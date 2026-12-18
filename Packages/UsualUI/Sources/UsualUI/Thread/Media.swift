@@ -304,7 +304,7 @@ struct MediaViewer: View {
                 if let file {
                     ToolbarItem(placement: .primaryAction) {
                         ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") }
-                            .help("Share")
+                            .tip("Share")
                     }
                 }
                 #if os(macOS)

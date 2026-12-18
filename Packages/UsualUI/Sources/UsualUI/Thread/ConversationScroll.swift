@@ -714,7 +714,7 @@ private struct JumpToLatestButton: View {
                         .allowsHitTesting(false)
                 }
             }
-            .help("Jump to latest message")
+            .tip("Jump to latest message")
             .accessibilityLabel(Text("Jump to latest message"))
             .accessibilityValue(hasNew ? Text("New messages") : Text(""))
     }

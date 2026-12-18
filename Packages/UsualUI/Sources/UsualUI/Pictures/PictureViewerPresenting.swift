@@ -28,6 +28,7 @@ private struct PictureViewerPresenting: ViewModifier {
             .environment(\.pictureViewing, library.map { _ in PictureViewing { open($0, $1) } })
             .onChange(of: showing?.id) { isShown = showing != nil }
             #if os(macOS)
+                .coversTooltips(showing != nil)
                 .overlay {
                     ZStack {
                         // A new viewer for each opening: another picture opened over this one

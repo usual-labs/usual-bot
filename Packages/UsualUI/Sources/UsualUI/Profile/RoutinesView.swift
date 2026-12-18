@@ -57,7 +57,7 @@ struct RoutinesView: View {
             } header: {
                 ProfileSectionHeader("Scheduled") {
                     Button("New Routine", systemImage: "plus") { show(.new) }
-                        .help("New Routine")
+                        .tip("New Routine")
                         .disabled(list.phase != .ready)
                 }
             } footer: {

@@ -155,7 +155,8 @@ private struct QueuedMessageRow: View {
     }
 
     private func button(
-        _ systemImage: String, _ label: LocalizedStringKey, hint: LocalizedStringKey, action: @escaping () -> Void
+        _ systemImage: String, _ label: String.LocalizationValue, hint: LocalizedStringKey,
+        action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
@@ -166,8 +167,9 @@ private struct QueuedMessageRow: View {
         }
         .buttonStyle(.clickable(.borderless))
         .foregroundStyle(.secondary)
-        .help(Text(label))
-        .accessibilityLabel(Text(label))
+        // Its own hint for VoiceOver.
+        .tip(label, hint: false)
+        .accessibilityLabel(Text(String(localized: label)))
         .accessibilityHint(Text(hint))
     }
 }

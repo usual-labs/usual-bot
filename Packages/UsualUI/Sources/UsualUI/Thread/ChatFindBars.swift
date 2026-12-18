@@ -136,8 +136,11 @@ private struct FindBar: View {
                     .lineLimit(1)
                     .fixedSize()
                     .accessibilityHidden(true)
-                stepButton("chevron.up", String(localized: "Earlier Match"), by: 1)
-                stepButton("chevron.down", String(localized: "Later Match"), by: -1)
+                // ⌘G and ⇧⌘G are Find Next and Find Previous in the menu bar, which step the same way.
+                stepButton("chevron.up", String(localized: "Earlier Match"), shortcut: TipShortcut("g"), by: 1)
+                stepButton(
+                    "chevron.down", String(localized: "Later Match"),
+                    shortcut: TipShortcut("g", modifiers: [.command, .shift]), by: -1)
                 Button("Done") { finder.close() }
                     .buttonStyle(.clickable(.borderless))
                     .scaledFont(size: 13, weight: .medium)
@@ -162,7 +165,7 @@ private struct FindBar: View {
 
     private var title: LocalizedStringKey { isRoom ? "Find in this room" : "Find in this chat" }
 
-    private func stepButton(_ symbol: String, _ label: String, by step: Int) -> some View {
+    private func stepButton(_ symbol: String, _ label: String, shortcut: TipShortcut, by step: Int) -> some View {
         Button {
             finder.step(by: step)
         } label: {
@@ -175,7 +178,7 @@ private struct FindBar: View {
         .buttonStyle(.clickable(.borderless))
         .foregroundStyle(Theme.ink)
         .disabled(finder.matches.isEmpty)
-        .tip(label)
+        .tip(label, shortcut: shortcut)
         .accessibilityLabel(Text(label))
     }
 }
@@ -204,6 +207,7 @@ private struct BackFromQuote: View {
                     .touchTarget(width: 26, height: 30)
             }
             .buttonStyle(.clickable)
+            .macTip("Stay here", hint: false)
             .accessibilityLabel(Text("Stay here"))
         }
         .foregroundStyle(Theme.ink)

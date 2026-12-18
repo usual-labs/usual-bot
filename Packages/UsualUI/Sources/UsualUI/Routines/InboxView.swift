@@ -195,7 +195,7 @@ struct InboxResultView: View {
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(Theme.ink)
                     .disabled(!canSend)
-                    .help("Send")
+                    .tip("Send")
             }
         }
         .padding(.horizontal, 16)

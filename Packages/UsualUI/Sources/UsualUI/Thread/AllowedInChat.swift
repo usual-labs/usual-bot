@@ -29,6 +29,7 @@ struct AllowedInChat: View {
             }
             .buttonStyle(.clickable(.borderless))
             .foregroundStyle(.secondary)
+            .macTip("Hide", hint: false)
             .accessibilityLabel(Text("Hide"))
             .accessibilityHint(Text("What you allowed stays allowed."))
         }

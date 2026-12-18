@@ -52,6 +52,7 @@ private struct UpdatedTip: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(Theme.secondaryInk)
+                    .macTip("Close", hint: false)
             }
             Text("Want the next one without tapping? Turn on Automatic Updates.")
                 .foregroundStyle(Theme.secondaryInk)

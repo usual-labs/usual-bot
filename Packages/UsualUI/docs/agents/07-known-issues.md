@@ -488,12 +488,9 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   tile (`hoverHighlight`) still lights under those, as before. It's an overlay on the window's
   content, not a child window, so it inherits the zoom and appearance, and only the row whose card
   shows reports where it is.
-- **`.help` tooltips in the window's content may not show.** In December 2026, with a synthetic
-  pointer resting 3–4 s and the app active, the chat header's buttons and name, the message box's
-  Stop and the rail's avatars (which now show a card instead) showed no tooltip, in builds from before and after that month's
-  checkup fixes; the window toolbar's Search and `tip()` (the hover bar's Reply) did. Earlier the
-  same day content tooltips came and went. Not tried with a real mouse; cause not found. Check
-  `AXHelp` to see a tooltip is set, and a real hover to see it shows.
+- **SwiftUI's `.help` tooltips in the window's content didn't always show** (December 2026,
+  synthetic pointer: the chat header, Stop, the rail's avatars), while AppKit's own did; cause not
+  found. The app uses `tip` instead (components.md), except in the window toolbar.
 
 ## Lists and text
 

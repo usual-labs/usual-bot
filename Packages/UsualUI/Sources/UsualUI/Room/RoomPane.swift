@@ -51,7 +51,7 @@ struct RoomPane: View {
             )
             .chatBars(chat: contact.id, measured: tookComposer) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
-                    .help("Room Details (⌘I)")
+                    .tip("Room Details", shortcut: .profile.spoken())
                     .accessibilityHint(Text("Shows the room's members"))
             } actions: {
                 #if os(iOS)
