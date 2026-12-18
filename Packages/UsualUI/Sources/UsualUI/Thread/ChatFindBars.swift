@@ -112,6 +112,7 @@ private struct FindBar: View {
                     .accessibilityHidden(true)
                 TextField(title, text: $finder.query)
                     .textFieldStyle(.plain)
+                    .textInputTint()
                     .autocorrectionDisabled()
                     #if os(iOS)
                         .textInputAutocapitalization(.never)

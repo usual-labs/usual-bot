@@ -56,6 +56,7 @@ private struct RoomEditor: ViewModifier {
                 presenting: renaming
             ) { contact in
                 TextField("Room name", text: $name)
+                    .textInputTint()
                 Button("Cancel", role: .cancel) {}
                 // The room comes with the alert: by the time a button runs, closing it may have
                 // cleared `edit` already.

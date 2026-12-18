@@ -103,6 +103,7 @@ struct ReplyField: View {
         private var field: some View {
             TextField("Reply", text: $note, axis: .vertical)
                 .textFieldStyle(.plain)
+                .textInputTint()
                 .scaledFont(size: 14)
                 .lineLimit(1...6)
                 .onSubmit(submit)

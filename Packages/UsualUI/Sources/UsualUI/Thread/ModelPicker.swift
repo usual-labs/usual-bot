@@ -151,6 +151,7 @@ struct ModelList: View {
             TextField("Search models", text: $query, prompt: Text("Search models"))
                 .labelsHidden()
                 .textFieldStyle(.plain)
+                .textInputTint()
                 .multilineTextAlignment(.leading)
                 .focused($searchFocused)
                 .accessibilityLabel(Text("Search models"))

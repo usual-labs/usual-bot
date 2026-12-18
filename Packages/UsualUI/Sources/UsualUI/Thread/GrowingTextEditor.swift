@@ -61,6 +61,7 @@ struct GrowingTextHeight: Equatable {
                 maxLines: maxLines, inset: spacing)
             let scrolls = metrics.scrolls(content: layout.contentHeight ?? 0)
             TextEditor(text: $text)
+                .textInputTint()
                 .scrollContentBackground(.hidden)
                 // `.never`: `.hidden` still shows the system's scroller when a mouse is connected.
                 .scrollIndicators(.never)

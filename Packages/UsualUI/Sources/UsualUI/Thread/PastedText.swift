@@ -235,6 +235,7 @@ private struct PastedTextSheet: View {
     var body: some View {
         NavigationStack {
             TextEditor(text: $text)
+                .textInputTint()
                 .font(.system(.callout, design: .monospaced))
                 .scrollContentBackground(.hidden)
                 .padding(8)

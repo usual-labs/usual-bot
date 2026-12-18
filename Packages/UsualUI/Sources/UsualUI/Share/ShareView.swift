@@ -122,6 +122,7 @@ public struct ShareView: View {
                         .foregroundStyle(Theme.needsYouInk)
                 }
                 TextField("Add a message", text: $note, axis: .vertical)
+                    .textInputTint()
                     .lineLimit(1...5)
             }
             Section {
