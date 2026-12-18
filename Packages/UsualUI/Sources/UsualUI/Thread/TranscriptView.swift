@@ -80,7 +80,11 @@ struct TranscriptView: View, @MainActor Equatable {
         .environment(\.waitingAsks, thread.waitingAsks)
         .onAppear { window.hold(items) }
         .modifier(WhenShown(waiting: waiting, agentName: agentName, opened: opened))
-        .modifier(ReplyHaptic(replies: items.count(where: \.isBotReply), load: thread.transcriptLoad))
+        .modifier(
+            ConversationHaptics(
+                sends: thread.sends, replies: items.count(where: \.isBotReply), running: thread.state.isRunning,
+                load: thread.transcriptLoad)
+        )
         .onChange(of: thread.transcriptLoad) { window.reset(items) }
         .onChange(of: items.isEmpty) { window.reset(items) }
         .onChange(of: jump ?? returnJump, initial: true) { _, jump in if let jump { target = jump.itemID } }

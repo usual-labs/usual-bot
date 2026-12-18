@@ -215,6 +215,20 @@ struct RoomThreadTests {
         ],
     ]
 
+    @Test func aSentMessageCountsOnceAndAnEmptyOneDoesNot() async throws {
+        let (room, gateway) = try await open()
+        async let synced: Void = room.sync()
+        _ = try await gateway.answer(
+            0, method: "groups.log", result: ["events": [], "cursor": 0, "latest_seq": 0, "has_more": false])
+        _ = try await gateway.answer(1, method: "groups.state", result: idle)
+        await synced
+        #expect(room.canSend)
+        room.send("  ")
+        #expect(room.sends == 0)
+        room.send("Hi both")
+        #expect(room.sends == 1)
+    }
+
     @Test func syncReadsTheLogThenTheStatus() async throws {
         let (room, gateway) = try await open()
         async let synced: Void = room.sync()

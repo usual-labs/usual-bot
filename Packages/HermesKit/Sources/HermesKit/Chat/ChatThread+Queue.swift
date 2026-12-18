@@ -107,7 +107,7 @@ extension ChatThread {
     public func enqueue(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canQueue, !text.isEmpty, !text.hasPrefix("/") else { return send(text) }
-        messageSent?()
+        noteSent()
         // Behind what was written offline, which joins the same queue once it goes.
         if holdForLater(text) { return }
         enqueue(QueuedMessage(id: UUID().uuidString, text: text))
@@ -141,6 +141,7 @@ extension ChatThread {
             guard await takeBack(item) else { return }
             guard !item.files.isEmpty, !isDemo else { return send(isDemo ? item.shown : item.text) }
             guard let sessionID, let channel = channel() else { return }
+            noteSent()
             state.sendLocally(item.shown)
             await submit(item.text, sessionID: sessionID, channel: channel, extra: item.submitParams)
         }
@@ -185,7 +186,7 @@ extension ChatThread {
     /// A message you send while the gateway holds the queue: it lets the held ones go, and they go
     /// first, so it waits behind them in the queue instead of showing as sent.
     func sendBehindHeld(_ text: String) {
-        messageSent?()
+        noteSent()
         gatewayHoldsQueue = false
         enqueue(QueuedMessage(id: UUID().uuidString, text: text))
         #if DEBUG
