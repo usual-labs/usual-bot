@@ -456,6 +456,8 @@ public final class ChatThread {
     /// errors, such as a Bot deleted or a sign-in gone, show with Try Again.
     private func openFailed(_ error: any Error) {
         Self.log.error("Chat open failed: \(AppModel.describe(error), privacy: .public)")
+        // A load much later mustn't place a line from this read time.
+        readBeforeLoad = nil
         guard let gatewayError = error as? GatewayError, [.timedOut, .disconnected].contains(gatewayError) else {
             phase = .failed(AppModel.describe(error))
             loadingSince = nil

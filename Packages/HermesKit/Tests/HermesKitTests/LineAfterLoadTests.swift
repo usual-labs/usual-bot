@@ -171,6 +171,40 @@ struct LineAfterLoadTests {
         #expect(thread.lineLoads == 0)
     }
 
+    /// The Mac doesn't place a line from a late load: none, and not a line load, so the
+    /// conversation goes to the end as any load does.
+    @Test func theMacPlacesNoLineAfterALoad() async throws {
+        let gateway = ScriptedGateway()
+        let thread = await thread(gateway)
+        thread.placesLineAfterLoad = false
+        thread.isVisible = true
+        try await load(thread, on: gateway, resumed(newer: 2))
+        #expect(thread.newLine == nil)
+        #expect(thread.lineLoads == 0)
+    }
+
+    /// A load that fails drops the read time: a much later one mustn't place a line from it.
+    @Test func aFailedLoadKeepsNoReadTime() async throws {
+        let gateway = ScriptedGateway()
+        let thread = await thread(gateway)
+        thread.isVisible = true
+        #expect(thread.readBeforeLoad == readUpTo)
+        thread.open(knownID: "stored-1", dialect: .legacy)
+        _ = try await gateway.answer(0, method: "session.resume", error: (4001, "no such session"))
+        try await waitUntilOnMain { !thread.isOpening }
+        #expect(thread.readBeforeLoad == nil)
+    }
+
+    /// Read on another device before the load lands: the line goes above what came after that.
+    @Test func aReadElsewhereBeforeTheLoadMovesTheLine() async throws {
+        let gateway = ScriptedGateway()
+        let thread = await thread(gateway)
+        thread.isVisible = true
+        thread.adoptRead(at: Date(timeIntervalSince1970: 1_250))
+        try await load(thread, on: gateway, resumed(newer: 2))
+        #expect(lineItem(thread) == .assistant("New 2"))
+    }
+
     /// A reply that arrives while you look at the chat isn't new: no line, as before, and the
     /// read time is dropped.
     @Test func aReplyYouWatchArriveIsNotNew() {

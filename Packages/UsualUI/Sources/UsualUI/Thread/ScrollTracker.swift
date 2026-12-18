@@ -23,6 +23,10 @@ import SwiftUI
         var lineLoads: Int?
         /// A move to the NEW line waits for the pass to end (`moveToLine`).
         var lineMoveQueued = false
+        /// The move queued is a timed retry, which counts (`lineMove`).
+        var lineMoveTimed = false
+        /// A timed retry of the move is waiting: one at a time.
+        var lineRetryQueued = false
     #endif
     #if os(macOS)
         let link = TranscriptScrollLink()
