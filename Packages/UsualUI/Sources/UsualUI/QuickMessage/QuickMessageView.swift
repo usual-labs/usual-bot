@@ -109,7 +109,7 @@ public struct QuickMessageView: View {
             }
             .onChange(of: screen?.clips.count ?? 0) { before, after in
                 guard after > before else { return }
-                AccessibilityNotification.Announcement(String(localized: "Added. It sends with your message.")).post()
+                AccessibilityNotification.Announcement(String(localized: "Added to your message")).post()
             }
         #endif
         .appPreferences()
@@ -305,7 +305,7 @@ public struct QuickMessageView: View {
                     .scaledFont(size: 15, weight: .semibold)
                     .foregroundStyle(Theme.ink)
                 if contact.pausedSince != nil {
-                    Text("Paused. What you send still reaches it.")
+                    Text("Paused. Messages still reach it.")
                         .scaledFont(size: 12.5)
                         .foregroundStyle(Theme.secondaryInk)
                         .lineLimit(1)
@@ -321,7 +321,7 @@ public struct QuickMessageView: View {
                 openChat(contact.id)
             } label: {
                 HStack(spacing: 8) {
-                    Text("Open chat")
+                    Text("Open Chat")
                     KeyCap(key: "⌘↵")
                 }
             }

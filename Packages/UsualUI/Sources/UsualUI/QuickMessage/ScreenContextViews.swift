@@ -126,7 +126,7 @@
             }
             .buttonStyle(.clickable)
             .accessibilityLabel(Text(Self.accessibilityName(clip)))
-            .accessibilityHint(isShown ? Text("Hides it") : Text("Shows it before you send"))
+            .accessibilityHint(isShown ? Text("Hides it") : Text("Shows it"))
             .accessibilityAddTraits(isShown ? .isSelected : [])
             .task(id: clip.id) {
                 if case .picture(let data) = clip.content { thumbnail = NSImage(data: data) }
@@ -144,7 +144,7 @@
             switch clip.content {
             case .picture:
                 clip.source.map { String(localized: "Picture of the \($0) window") }
-                    ?? String(localized: "Picture of an area of the screen")
+                    ?? String(localized: "Picture of a screen area")
             case .text(let text):
                 clip.source.map { String(localized: "Text selected in \($0): \(firstLine(text))") }
                     ?? String(localized: "Selected text: \(firstLine(text))")
@@ -267,12 +267,12 @@
             case .screenRecording:
                 String(
                     localized:
-                        "To add a picture, macOS asks to let Usual Bot record the screen. It takes one only when you ask, and sends it only to your gateway."
+                        "macOS will ask to let Usual Bot record the screen. It takes a picture only when you ask, for your gateway only."
                 )
             case .accessibility:
                 String(
                     localized:
-                        "To add the text you selected, macOS asks to let Usual Bot use Accessibility. It reads the selection only when you ask."
+                        "macOS will ask to let Usual Bot use Accessibility. It reads the selection only when you ask."
                 )
             }
         }
@@ -282,12 +282,12 @@
             case .screenRecording:
                 String(
                     localized:
-                        "Screen Recording is off for Usual Bot. Turn it on in System Settings › Privacy & Security › Screen & System Audio Recording, then try again. macOS may ask to reopen Usual Bot first."
+                        "Turn on Screen Recording for Usual Bot, then try again. macOS may ask to reopen it first."
                 )
             case .accessibility:
                 String(
                     localized:
-                        "Accessibility is off for Usual Bot. Turn it on in System Settings › Privacy & Security › Accessibility, then try again."
+                        "Turn on Accessibility for Usual Bot, then try again."
                 )
             }
         }

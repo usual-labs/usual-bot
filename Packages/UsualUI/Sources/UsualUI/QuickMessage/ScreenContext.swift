@@ -124,7 +124,7 @@ public struct ScreenGrabFailure: LocalizedError, Sendable {
         guard clips.count < Self.maxClips else {
             status = .problem(
                 String(
-                    localized: "A quick message takes up to \(Self.maxClips) of these. Remove one to add another."))
+                    localized: "Up to \(Self.maxClips) per message. Remove one to add another."))
             return
         }
         switch grabber.access(grab.permission) {
@@ -175,7 +175,7 @@ public struct ScreenGrabFailure: LocalizedError, Sendable {
                 status = .problem(
                     String(
                         localized:
-                            "The selection is long, so only its first \(Self.maxTextLength) characters were added."
+                            "Only the first \(Self.maxTextLength) characters were added."
                     ))
             }
             clips.append(clip)

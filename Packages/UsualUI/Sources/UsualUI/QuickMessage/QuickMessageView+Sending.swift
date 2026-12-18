@@ -86,9 +86,9 @@ extension QuickMessageView {
             switch readiness(of: contact) {
             case .ready: picturesProblem(pictures, room: room, contact: contact)
             case .opening:
-                String(localized: "The chat with \(contact.name) is still opening. Send again in a moment.")
+                String(localized: "\(contact.name)'s chat is still opening. Send again in a moment.")
             case .holds:
-                String(localized: "You're offline, so it didn't send. Send it again once Usual Bot reconnects.")
+                String(localized: "Not sent: you're offline. Send again once Usual Bot reconnects.")
             case .blocked(let reason): reason
             }
         if let reason {
@@ -112,7 +112,7 @@ extension QuickMessageView {
             }
             uploading = false
             guard went else {
-                report(String(localized: "It didn't send. It's still here, so you can try again."))
+                report(String(localized: "Not sent. Try again."))
                 return
             }
             if sent == nil { sent = Sent(contactID: contact.id, start: start) }
@@ -131,7 +131,7 @@ extension QuickMessageView {
             guard room.takesFiles else {
                 return String(
                     localized:
-                        "This gateway's rooms take text only. Remove the picture or pasted text to send to \(contact.name)."
+                        "This gateway's rooms take text only. Remove the picture or pasted text."
                 )
             }
             return RoomThread.filesProblem(pictures)
@@ -139,7 +139,7 @@ extension QuickMessageView {
         let thread = model.thread(for: contact)
         if thread.canSendAttachments { return nil }
         return thread.state.isRunning
-            ? String(localized: "Files wait for \(contact.name)'s reply to finish. Send again once it has.")
+            ? String(localized: "Files can't go during \(contact.name)'s reply. Send again after it.")
             : String(localized: "\(contact.name) can't take files right now. Send again in a moment.")
     }
 
@@ -156,9 +156,9 @@ extension QuickMessageView {
         let note =
             held
             ? String(
-                localized: "You're offline, so it waits in \(contact.name)'s chat and sends once Usual Bot reconnects.")
+                localized: "You're offline. Queued in \(contact.name)'s chat.")
             : String(
-                localized: "You're offline, and commands need the gateway. Send it again once Usual Bot reconnects.")
+                localized: "Commands need a connection. Send it again once Usual Bot reconnects.")
         problem = note
         AccessibilityNotification.Announcement(note).post()
         return held

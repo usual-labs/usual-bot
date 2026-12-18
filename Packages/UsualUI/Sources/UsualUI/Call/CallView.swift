@@ -72,7 +72,7 @@ struct CallBar: View {
                     if call is GatewayCall {
                         Button("Use On-device") { Task { await useOnDevice() } }
                             .buttonStyle(.clickable(.glass))
-                            .accessibilityHint(Text("Continues this call with this device's speech"))
+                            .accessibilityHint(Text("Goes on with this device's speech"))
                     }
                 }
                 .padding(16)
@@ -175,7 +175,7 @@ struct CallBar: View {
         case .listening: call.muted ? String(localized: "Muted") : String(localized: "Listening")
         case .thinking:
             call.thread.approvals.isEmpty && call.thread.secrets.isEmpty
-                ? String(localized: "Thinking") : String(localized: "Waiting for your OK in the chat")
+                ? String(localized: "Thinking") : String(localized: "Needs your OK in the chat")
         case .speaking: String(localized: "\(contact.name) is speaking")
         case .ended: String(localized: "Call ended")
         case .failed(let message): message
@@ -310,7 +310,7 @@ private struct CallSettingsPanel: View {
             }
             if gateway {
                 Text(
-                    "Voice, speed and language are set on your gateway in Hermes. Your voice goes to the gateway's speech providers, which may bill for it."
+                    "Voice, speed and language are set in Hermes. Your voice goes to its speech provider, which may bill for it."
                 )
                 .scaledFont(size: 12)
                 .foregroundStyle(Theme.secondaryInk)
@@ -327,7 +327,7 @@ private struct CallSettingsPanel: View {
                         .foregroundStyle(Theme.secondaryInk)
                 }
                 .zoomedFrame(minHeight: 40)
-                Text("GPT-Live's voice is set on the gateway. OpenAI bills the call's minutes.")
+                Text("Voice set on the gateway. OpenAI bills by the minute.")
                     .scaledFont(size: 12)
                     .foregroundStyle(Theme.secondaryInk)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -397,7 +397,7 @@ private struct TranscriptPanel: View {
     var body: some View {
         Group {
             if call.transcript.isEmpty, call.heard.isEmpty {
-                Text("No speech transcribed yet")
+                Text("Nothing said yet")
                     .scaledFont(size: 14)
                     .foregroundStyle(Theme.secondaryInk)
                     .frame(maxWidth: .infinity)

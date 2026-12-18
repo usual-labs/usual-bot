@@ -137,7 +137,7 @@ struct MicButton: View {
         #endif
         if talking { return String(localized: "Stop and send") }
         if dictation.isListening { return String(localized: "Stop dictation") }
-        return throughGateway ? String(localized: "Dictate through your gateway") : String(localized: "Dictate")
+        return throughGateway ? String(localized: "Dictate with your gateway") : String(localized: "Dictate")
     }
 
     #if os(iOS)

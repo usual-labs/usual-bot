@@ -312,8 +312,8 @@ struct MessageBox: View {
                         // message, or, with no queue, for the reply to end.
                         Text(
                             queue != nil
-                                ? "These wait in the queue with your message, and go when the reply ends."
-                                : "Files go once the reply ends. Stop it to send them now."
+                                ? "Queued with your message until the reply ends."
+                                : "Files go when the reply ends. Stop it to send now."
                         )
                         .scaledFont(size: 12)
                         .foregroundStyle(Theme.secondaryInk)
@@ -618,11 +618,10 @@ struct MessageBox: View {
                     RoundButton(
                         systemImage: "text.line.last.and.arrowtriangle.forward",
                         label: String(localized: "Queue"),
-                        help: String(localized: "Send when this reply ends"), shortcut: queueShortcut,
+                        help: String(localized: "Sends when this reply ends"), shortcut: queueShortcut,
                         prominent: queuesOnly
                     ) { submit(queueing: true) }
                     .disabled(!canSubmit)
-                    .accessibilityHint(Text("Sends your message when this reply ends"))
                 }
                 if !queuesOnly {
                     RoundButton(systemImage: "arrow.up", label: String(localized: "Send"), shortcut: sendShortcut) {
@@ -802,7 +801,7 @@ struct MessageBox: View {
         selection = TextSelection(
             insertionPoint: text.index(text.startIndex, offsetBy: min(pasted.cursor, text.count)))
         AccessibilityNotification.Announcement(
-            String(localized: "The long text you pasted is attached as a file. Command-Z puts it back in the message.")
+            String(localized: "Long paste added as a file. Command-Z puts it back.")
         ).post()
     }
 

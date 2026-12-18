@@ -75,10 +75,10 @@ public final class PushToTalk {
         words = ""
         // A call, or the message box's dictation, has the microphone; it would hear you twice.
         if ReadAloud.shared.inCall {
-            return show(.problem(String(localized: "You're in a call, so push to talk waits until it ends.")))
+            return show(.problem(String(localized: "You're in a call. Try again after it.")))
         }
         if !Dictation.active.subtracting([ObjectIdentifier(dictation)]).isEmpty {
-            return show(.problem(String(localized: "You're dictating in a message box. Finish that first.")))
+            return show(.problem(String(localized: "Finish dictating in the message box first.")))
         }
         let contact: Contact
         switch chosenRecipient() {
@@ -88,10 +88,10 @@ public final class PushToTalk {
                 .problem(
                     String(
                         localized:
-                            "The Bot chosen for Push to Talk isn't here any more. Choose another in Settings › General."
+                            "The Bot for Push to Talk is gone. Choose another in Settings › General."
                     )))
         case .noBots:
-            return show(.problem(String(localized: "There's no Bot to talk to yet. Add one in Usual Bot first.")))
+            return show(.problem(String(localized: "No Bot to talk to yet. Add one first.")))
         }
         let throughGateway = defaults.string(forKey: DictationSettings.engineKey) == DictationSettings.gateway
         if Dictation.permissionsUndecided(speech: !throughGateway) {
@@ -194,7 +194,7 @@ public final class PushToTalk {
         }
         let message = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty, let contact = recipient else {
-            return show(.problem(String(localized: "Nothing was heard, so nothing was sent.")))
+            return show(.problem(String(localized: "Nothing heard, so nothing sent.")))
         }
         if model.room(for: contact) == nil { model.openThread(for: contact) }
         let press = press
@@ -226,10 +226,10 @@ public final class PushToTalk {
             model.thread(for: contact).send(message)
             let name = contact.name
             let note = String(
-                localized: "You're offline, so it waits in \(name)'s chat and sends once Usual Bot reconnects.")
+                localized: "You're offline. Queued in \(name)'s chat.")
             show(.sent(note: note))
         case .opening:
-            show(.problem(String(localized: "\(contact.name)'s chat didn't open in time, so this didn't send.")))
+            show(.problem(String(localized: "Not sent: \(contact.name)'s chat didn't open in time.")))
         case .blocked(let reason):
             show(.problem(reason))
         }

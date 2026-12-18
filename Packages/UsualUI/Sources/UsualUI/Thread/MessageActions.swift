@@ -287,7 +287,6 @@ struct MessageRow<Content: View>: View {
         .buttonBorderShape(.capsule)
         .controlSize(.small)
         .tint(Theme.ink)
-        .tip("Stop reading this message aloud")
         .transition(.opacity)
     }
 

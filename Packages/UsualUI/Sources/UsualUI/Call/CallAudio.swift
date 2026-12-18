@@ -140,7 +140,7 @@ final class CallAudio: @unchecked Sendable {
     static var stopped: String {
         String(
             localized:
-                "The microphone stopped and couldn't start again. If a phone call or another app is using it, end that and call again."
+                "The microphone stopped. If another call or app is using it, end that and call again."
         )
     }
 

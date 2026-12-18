@@ -195,7 +195,7 @@ struct PastedTextTile: View {
         .buttonStyle(.clickable)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Pasted text, \(summary.size): \(summary.firstLine)"))
-        .accessibilityHint(Text("Opens it to read, change, or put back in your message"))
+        .accessibilityHint(Text("Opens it to read, change or put back"))
         .sheet(isPresented: $open) {
             PastedTextSheet(text: String(decoding: attachment.data, as: UTF8.self), save: save, putBack: putBack)
         }
@@ -261,7 +261,6 @@ private struct PastedTextSheet: View {
                             dismiss()
                         }
                         .buttonStyle(.clickable(.bordered))
-                        .accessibilityHint(Text("Removes the attachment and puts the text in the message box"))
                         Spacer(minLength: 0)
                     }
                     .padding(12)

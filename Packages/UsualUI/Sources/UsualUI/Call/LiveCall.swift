@@ -69,7 +69,7 @@ final class LiveCall: CallEngine {
     func start() async {
         guard phase == .starting else { return }
         guard await AVAudioApplication.requestRecordPermission() else {
-            phase = .failed(String(localized: "The microphone is off for Usual Bot. Turn it on in Settings › Privacy."))
+            phase = .failed(String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy."))
             return
         }
         #if os(iOS)
@@ -145,7 +145,7 @@ final class LiveCall: CallEngine {
             let name = message["name"] as? String ?? ""
             phase = .failed(
                 name == "NotAllowedError"
-                    ? String(localized: "The microphone is off for Usual Bot. Turn it on in Settings › Privacy.")
+                    ? String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy.")
                     : String(localized: "The call couldn't start: \(message["message"] as? String ?? "")"))
             run("close()")
         case "closed":
