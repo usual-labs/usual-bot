@@ -245,7 +245,7 @@ struct ConnectView<Options: View>: View {
     private var signInButton: some View {
         let empty = model.gatewayInput.trimmingCharacters(in: .whitespaces).isEmpty
         return Button(action: signIn) {
-            Text("Sign in with browser")
+            Text("Sign In with Browser")
                 .font(.body.weight(.semibold))
                 .frame(maxWidth: .infinity)
         }
@@ -259,7 +259,7 @@ struct ConnectView<Options: View>: View {
                 // it, at its size, `Theme.secondaryInk` on `Theme.selection`: 5.4:1 dark, 5.6:1
                 // light. VoiceOver still hears the button below, dimmed.
                 if empty {
-                    Text("Sign in with browser")
+                    Text("Sign In with Browser")
                     .font(.body.weight(.semibold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.secondaryInk)

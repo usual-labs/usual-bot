@@ -85,7 +85,7 @@ struct FirstRunFlow<Options: View>: View {
         case .hermes:
             return nil
         case .moving:
-            return ConnectNote(text: "Connect to Hermes first. Then bring your bot over.")
+            return ConnectNote(text: "Connect to Hermes, then bring your bot over.")
         case .cloud:
             return ConnectNote(
                 text: "Paste your Hermes Cloud machine's address from Nous Portal.",

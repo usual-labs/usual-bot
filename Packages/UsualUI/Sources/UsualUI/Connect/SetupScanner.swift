@@ -57,7 +57,7 @@
                 .alert("The Camera Isn't Available", isPresented: $cameraUnavailable) {
                     Button("OK", role: .cancel) {}
                 } message: {
-                    Text("This iPhone doesn't let Usual Bot use the camera right now. Type the address instead.")
+                    Text("Usual Bot can't use the camera right now. Type the address instead.")
                 }
             }
         }
@@ -140,7 +140,7 @@
         }
 
         private static var hint: String {
-            String(localized: "Point the camera at the code from Usual Bot › Add iPhone on your Mac.")
+            String(localized: "Point at the code in Usual Bot › Add iPhone on your Mac.")
         }
 
         private func read(_ payload: String) {

@@ -172,7 +172,7 @@ struct CloudMachinesTests {
             address: try GatewayAddress(parsing: "https://night.hermes.example.com"), state: .asleep)
         await model.addCloudMachine(asleep)
 
-        #expect(model.cloudMachines.problem == "Usual Bot connects to two gateways at most.")
+        #expect(model.cloudMachines.problem == "Two gateways at most. Sign out of one first.")
         #expect(!http.requests.contains { $0.url?.path.hasPrefix("/api/cloud/agents") == true })
         #expect(model.gateways.count == 2)
     }

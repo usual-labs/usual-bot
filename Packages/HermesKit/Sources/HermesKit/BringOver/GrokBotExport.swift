@@ -35,7 +35,7 @@ public enum GrokBotExport {
             case .credentials(let keys):
                 String(
                     localized:
-                        "Hermes won't take this: it has keys or passwords in it (\(keys.prefix(3).joined(separator: ", "))). Ask the Bot to export again without them."
+                        "This has keys or passwords in it (\(keys.prefix(3).joined(separator: ", "))). Ask the Bot to export again without them."
                 )
             case .unsupportedVersion: String(localized: "This export is a newer kind Hermes can't read yet.")
             }

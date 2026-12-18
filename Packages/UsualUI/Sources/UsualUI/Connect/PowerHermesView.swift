@@ -35,7 +35,7 @@ struct PowerHermesView: View {
                             .padding(.top, 14)
                     }
                     if !isOnline {
-                        Text("You're offline. You can do this when Hermes is back.")
+                        Text("You're offline. Try again when Hermes is back.")
                             .scaledFont(size: 14)
                             .foregroundStyle(Theme.secondaryInk)
                             .padding(.top, 14)

@@ -278,7 +278,7 @@ enum GatewayListError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .alreadyConnected: String(localized: "You're already connected to this gateway.")
-        case .full: String(localized: "Usual Bot connects to two gateways at most.")
+        case .full: String(localized: "Two gateways at most. Sign out of one first.")
         }
     }
 }

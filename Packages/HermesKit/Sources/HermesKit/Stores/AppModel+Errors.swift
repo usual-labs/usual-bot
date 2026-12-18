@@ -7,7 +7,7 @@ extension AppModel {
         if case .unreachable = error as? GatewayError, gateway.isTailnet {
             return String(
                 localized:
-                    "Can't reach \(gateway.displayName). It's a Tailscale address, so check that Tailscale is on and signed in on this device."
+                    "Can't reach \(gateway.displayName). Check that Tailscale is on and signed in."
             )
         }
         return describe(error)

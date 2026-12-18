@@ -33,9 +33,6 @@ struct LocalBotPage: View {
                         detail: source == .openClaw
                             ? Text("You'll see everything first, and choose whether keys come too.")
                             : Text("You'll see everything before it's written."))
-                } header: {
-                    Text("Hermes reads \(source.name)'s files, so both need to be on the same computer.")
-                        .textCase(nil)
                 }
                 if model.isSignedIn { MainBotNotice(model: model) }
                 if let problem = progress.problem {
@@ -98,8 +95,6 @@ struct WrittenDownPage: View {
                             text: BringOverMessage.writeItDown, label: Text("Copy the message for your old bot"))
                     }
                     BringOverStep(number: 3, isDone: hasAnswer, title: Text("Add what it writes"))
-                } header: {
-                    Text("Your old bot writes down what it knows.").textCase(nil)
                 }
                 Section {
                     TextField(

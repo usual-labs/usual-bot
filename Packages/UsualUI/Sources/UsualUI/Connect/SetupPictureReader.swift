@@ -39,7 +39,7 @@
                 return read(url)
             }
             guard let data = board.data(forType: .png) ?? board.data(forType: .tiff) else {
-                problem = String(localized: "There's no picture to paste. Copy a picture of the code first.")
+                problem = String(localized: "No picture to paste. Copy a picture of the code first.")
                 return
             }
             read(data)
