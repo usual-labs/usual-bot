@@ -90,7 +90,7 @@ struct CloudMachinesSection: View {
             if let problem = cloud.problem {
                 Text(problem).foregroundStyle(Theme.danger)
             } else if atLimit {
-                Text("Usual Bot connects to two gateways at most. Sign out of one to add a machine.")
+                Text("Two gateways at most. Sign out of one to add a machine.")
             }
         }
     }

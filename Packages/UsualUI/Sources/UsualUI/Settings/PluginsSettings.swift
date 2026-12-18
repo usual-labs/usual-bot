@@ -24,7 +24,7 @@ struct PluginsSettings: View {
                     .task(id: Check(bots: bots.map(\.id), count: checks)) { await refresh(bots) }
             }
         } else {
-            Section { Text("You're not connected to Hermes. Sign in from the main window.") }
+            Section { Text("Not connected to a gateway. Sign in from the main window.") }
         }
     }
 
@@ -155,12 +155,6 @@ private struct PluginRow: View {
         }
         if case .failed(let message) = push.phase {
             return Text(message).foregroundStyle(Theme.danger)
-        }
-        if push.phase == .ready {
-            return Text(
-                "Notifications, the browser view and private key cards. One copy, linked into every Bot, including new ones."
-            )
-            .foregroundStyle(Theme.secondaryInk)
         }
         return Text("Notifications, the browser view and private key cards.").foregroundStyle(Theme.secondaryInk)
     }

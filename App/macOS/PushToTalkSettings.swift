@@ -49,7 +49,7 @@
             if !key.isAllowed {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(
-                        "Usual Bot needs Input Monitoring to notice the key while you're in other apps. Turn on Usual Bot in System Settings › Privacy & Security › Input Monitoring, then come back."
+                        "Needs Input Monitoring to notice the key in other apps."
                     )
                     .foregroundStyle(Theme.danger)
                     Button("Open Input Monitoring") { key.openSystemSettings() }
@@ -57,7 +57,7 @@
                 }
             } else if !key.isWatching {
                 Text(
-                    "Input Monitoring is on, but macOS hasn't let Usual Bot watch the key yet. Quit and reopen Usual Bot."
+                    "Input Monitoring is on. Quit and reopen Usual Bot to use the key."
                 )
                 .foregroundStyle(Theme.danger)
             }
@@ -67,18 +67,18 @@
             guard let chosen = key.key else {
                 return String(
                     localized:
-                        "Hold a key to talk to a Bot from any app, and let go to send. Choosing a key asks for Input Monitoring, so Usual Bot can notice it while you're in other apps; it watches only for that key, and the microphone is on only while you hold it."
+                        "Hold a key to talk to a Bot from any app; let go to send. Usual Bot watches only that key, and the microphone is on only while you hold it."
                 )
             }
             var text = String(
                 localized:
-                    "Hold \(chosen.shortLabel) and talk, then let go to send. Esc, another key or a click cancels. Speech is heard as dictation is, set in Voice. The reply arrives in the chat, the Quick Message panel and notifications."
+                    "Hold \(chosen.shortLabel) and talk, then let go to send. Esc cancels. Voice › Dictation sets who hears you."
             )
             if chosen == .fn {
                 text += " "
                 text += String(
                     localized:
-                        "If holding Fn also opens emoji or dictation, set System Settings › Keyboard › Press 🌐 key to Do Nothing."
+                        "If Fn also opens emoji or dictation, set System Settings › Keyboard › Press 🌐 key to Do Nothing."
                 )
             }
             return text

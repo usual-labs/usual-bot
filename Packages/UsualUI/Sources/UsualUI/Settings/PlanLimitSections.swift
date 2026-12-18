@@ -14,7 +14,7 @@ struct PlanLimitSections: View {
                 Text("\(account.provider.name) subscription")
             } footer: {
                 Text(
-                    "Used by \(account.bots.map(\.name).formatted(.list(type: .and))). The numbers come from \(account.provider.name) through your gateway, and can be a few minutes old."
+                    "Used by \(account.bots.map(\.name).formatted(.list(type: .and))). Can be a few minutes old."
                 )
             }
         }

@@ -42,13 +42,13 @@ struct UsageSettings: View {
                 case (.signedIn, .offline):
                     Text("You're offline. Usage loads when the gateway is back.").foregroundStyle(Theme.secondaryInk)
                 default:
-                    Text("You're not connected to a gateway. Sign in from the main window.")
+                    Text("Not connected to a gateway. Sign in from the main window.")
                         .foregroundStyle(Theme.secondaryInk)
                 }
             }
         case .unsupported:
             Section {
-                Text("This gateway's Hermes doesn't report usage. Updating Hermes on the gateway adds it.")
+                Text("Update Hermes on your gateway to see usage.")
                     .foregroundStyle(Theme.secondaryInk)
             }
         case .failed(let reason):
@@ -60,13 +60,10 @@ struct UsageSettings: View {
         case .ready:
             if usage.bots.isEmpty {
                 Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("No usage yet").font(.headline).foregroundStyle(Theme.ink)
-                            .refreshMark(usage.isRefreshing)
-                        Text("No Bot used any tokens in the last \(usage.period.rawValue) days.")
-                            .foregroundStyle(Theme.secondaryInk)
-                    }
-                    .padding(.vertical, 4)
+                    Text("No usage in the last \(usage.period.rawValue) days").font(.headline)
+                        .foregroundStyle(Theme.ink)
+                        .refreshMark(usage.isRefreshing)
+                        .padding(.vertical, 4)
                 } footer: {
                     notes(usage)
                 }
@@ -105,7 +102,7 @@ struct UsageSettings: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text(
-                    "A Bot's usage covers its chats, routines, helpers and any other apps it talks in. Room replies count toward the Bot that wrote them."
+                    "Includes each Bot's routines, helpers, rooms and messaging apps."
                 )
                 notes(usage)
             }
@@ -215,7 +212,7 @@ private struct ReportSections: View {
         } footer: {
             if advanced {
                 Text(
-                    "Hermes files a conversation's tokens under the day it began, and leaves out one that began before this period."
+                    "Each chat counts on the day it began. Chats begun before this period are left out."
                 )
             }
         }
@@ -230,7 +227,7 @@ private struct ReportSections: View {
         } footer: {
             if !report.jobs.isEmpty {
                 Text(
-                    "The rest is background work Hermes does beside your chats with a side model. It isn't split by day, so the chart leaves it out."
+                    "The rest is Hermes's background work, which the chart leaves out."
                 )
             }
         }

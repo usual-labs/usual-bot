@@ -61,7 +61,7 @@ struct GatewaySettings: View {
             CloudMachinesSection(model: model)
             gatewayRows(gateway)
         } else {
-            Section { Text("You're not connected to a gateway. Sign in from the main window.") }
+            Section { Text("Not connected to a gateway. Sign in from the main window.") }
         }
     }
 
@@ -194,7 +194,7 @@ struct GatewaySettings: View {
             } header: {
                 Text("Gateways")
             } footer: {
-                if !model.canAddGateway { Text("Usual Bot connects to two gateways at most.") }
+                if !model.canAddGateway { Text("Two gateways at most.") }
             }
         #endif
         Section {
@@ -207,7 +207,7 @@ struct GatewaySettings: View {
                 }
                 Toggle("Notifications", isOn: notifies(saved))
                 if model.pushPluginNeedsUpdate {
-                    Text("Update the Usual Bot plugin on this gateway so its notifications open the right chat.")
+                    Text("Update the Usual Bot plugin so notifications open the right chat.")
                         .foregroundStyle(Theme.secondaryInk)
                 }
             }
@@ -234,7 +234,7 @@ struct GatewaySettings: View {
                 if let url = URL(string: "hermes://open/settings"),
                     NSWorkspace.shared.urlForApplication(toOpen: url) != nil
                 {
-                    Link("Open Hermes for advanced settings", destination: url)
+                    Link("Open Hermes for More Settings", destination: url)
                 }
             #endif
         } header: {

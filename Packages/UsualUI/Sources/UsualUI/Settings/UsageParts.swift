@@ -22,7 +22,7 @@ enum UsageKind: CaseIterable, Identifiable {
         case .reused:
             String(
                 localized:
-                    "The chat so far and the Bot's instructions, sent again with each step. Providers charge less for it."
+                    "The chat so far and the Bot's instructions, sent again each step. Usually cheaper."
             )
         }
     }

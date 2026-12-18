@@ -32,7 +32,7 @@ struct NotificationSettings: View {
                     Text("Notifications are off")
                         .font(.headline)
                         .foregroundStyle(Theme.ink)
-                    Text("Turn them on for Usual Bot in \(Self.settingsName), or none of the alerts below can appear.")
+                    Text("Turn them on for Usual Bot in \(Self.settingsName).")
                         .foregroundStyle(Theme.secondaryInk)
                 }
                 Button("Open \(Self.settingsName)", action: openSystemSettings)
@@ -41,15 +41,11 @@ struct NotificationSettings: View {
         Section {
             Toggle("Messages and replies", isOn: $messages)
             Toggle("When a Bot needs you", isOn: $needsYou)
-            Toggle("Background task completions", isOn: $tasks)
+            Toggle("Finished background tasks", isOn: $tasks)
             Toggle("Play a sound", isOn: $sound).disabled(!anyEnabled)
             Toggle("Show previews", isOn: $previews).disabled(!anyEnabled)
         } header: {
             Text("Alerts")
-        } footer: {
-            Text(
-                "Alerts appear unless you're reading that chat. Hiding previews keeps what Bots say and ask for out of new notifications."
-            )
         }
         // On the top section: a list loads lower ones only when they scroll into view, and the
         // row above needs the permission straight away.
@@ -83,16 +79,8 @@ struct NotificationSettings: View {
             }
             if let problem { Text(problem).foregroundStyle(Theme.danger) }
         }
-        #if os(iOS)
-            Section {
-                Text(
-                    "Without push, iPhone alerts aren't instant: the connection closes soon after you leave the app, and iOS decides when Usual Bot can check for new messages, which can take hours."
-                )
-                .foregroundStyle(Theme.secondaryInk)
-            }
-        #endif
         Section {
-            Text("Your device's notification settings and Focus can also silence alerts.")
+            Text("Focus and system settings can also silence alerts.")
                 .foregroundStyle(Theme.secondaryInk)
         }
     }

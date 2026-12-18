@@ -40,14 +40,14 @@
                 if let problem = controller.keyboardShortcut.problem {
                     Text(problem).foregroundStyle(Theme.danger)
                 } else if !controller.keyboardShortcut.isEnabled {
-                    Text("Shortcut disabled. You can still open Quick Message from the menu bar.")
+                    Text("Shortcut off. Quick Message is still in the menu bar.")
                         .foregroundStyle(Theme.secondaryInk)
                 }
             } header: {
                 Text("Quick Message")
             } footer: {
                 Text(
-                    "Click the shortcut and press a new combination with Control, Option or Command. Escape cancels. The default is ⌥Space, or ⌃⌥Space if macOS requires it."
+                    "Click it and press new keys with ⌃, ⌥ or ⌘. The default is ⌥Space, or ⌃⌥Space if macOS needs it."
                 )
             }
             .onChange(of: scenePhase) { _, phase in

@@ -51,7 +51,7 @@ struct PauseAllSection: View {
                 if let reason = pausing.unavailable { Text(reason) }
                 Text(PauseWording.explanation(advanced: advanced))
                 Text(
-                    "Once every Bot is paused, Pause Every Bot also stops new helpers from starting anywhere on the gateway, until you resume a Bot or the gateway restarts."
+                    "Pausing every Bot also stops new helpers on the gateway, until you resume one or it restarts."
                 )
             }
         }

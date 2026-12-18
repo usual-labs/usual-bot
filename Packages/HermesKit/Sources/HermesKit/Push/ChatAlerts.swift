@@ -137,7 +137,7 @@ extension ChatAlerts.Level {
         switch self {
         case .all: String(localized: "Every reply and message, and whenever it needs you.")
         case .needsYou:
-            String(localized: "Approvals, questions, sign-ins and secrets it asks for, and a run that failed.")
+            String(localized: "Approvals, questions, sign-ins, secrets and failed runs.")
         case .nothing: String(localized: "No notifications. The chat still shows what's new.")
         }
     }

@@ -37,7 +37,7 @@ extension AppModel {
             }
             guard gateway == activeGateway?.id else {
                 return String(
-                    localized: "It's from another gateway than the one Usual Bot has open. Open it to answer.")
+                    localized: "It's from your other gateway. Open it to answer.")
             }
         } else if gateways.count > 1 {
             // An older plugin's: it doesn't say which gateway's `default` it means.
@@ -73,7 +73,7 @@ extension AppModel {
                             return .failed(
                                 String(
                                     localized:
-                                        "\(contact.name) is waiting on a question. Open the chat to answer it; your message is in its message box."
+                                        "\(contact.name) is waiting on a question. Your message is in its message box."
                                 ))
                         }
                         return await Self.finish(by: deadline) { await chatThread.answer(response) }
@@ -95,15 +95,15 @@ extension AppModel {
             // sleep-ok: waits for the link and the chat, as `warmUp` does.
             try? await Task.sleep(for: .milliseconds(250))
         }
-        let reason = String(localized: "Usual Bot couldn't reach your gateway in time.")
+        let reason = String(localized: "Couldn't reach your gateway in time.")
         guard case .reply(let text) = response else { return .failed(reason) }
         // A Bot's chat that's reconnecting keeps it in its outbox, which sends it once it's back.
         if threads[chat]?.holdForLater(text) == true {
-            let waiting = String(localized: "It's waiting in the chat and sends once you're connected.")
+            let waiting = String(localized: "It's queued and sends once you're connected.")
             return .failed(reason + " " + waiting)
         }
         keepUnsent(text, in: chat)
-        return .failed(reason + " " + String(localized: "Your message is waiting in the chat's message box."))
+        return .failed(reason + " " + String(localized: "Your message is in the chat's message box."))
     }
 
     /// Runs the answer's last call, but says how it went by `deadline` at the latest: iOS gives an

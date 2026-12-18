@@ -314,7 +314,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .tip(
                     needsUpdate
                         ? "Plugins: update available"
-                        : "Plugins: Usual Bot's, browser and computer")
+                        : "Plugins, and a Bot's browser and computer")
         }
     #endif
 
