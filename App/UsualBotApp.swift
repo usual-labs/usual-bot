@@ -29,7 +29,6 @@ struct UsualBotApp: App {
         @State private var systemSignIn = WebAuthSignInPresenter()
         @State private var tailnetSignIn: TailnetSignInPresenter
         @State private var backgroundLink: BackgroundLink
-        @State private var replyActivities: ReplyActivities
         /// Covers the app while it's locked, and in the app switcher.
         @State private var lockCover: LockCover
         @Environment(\.scenePhase) private var scenePhase
@@ -186,14 +185,11 @@ struct UsualBotApp: App {
             _lockedSheets = State(initialValue: LockedSheets(lock: model.lock))
         #else
             AgentNotifications.shared.watch(model, showApp: {})
-            let replyActivities = ReplyActivities(model: model)
-            _replyActivities = State(initialValue: replyActivities)
             let backgroundLink = BackgroundLink(
                 model: model,
                 suspend: {
                     tailscale.suspend()
-                    // Nothing follows a reply from here on, and nothing updates the widgets.
-                    replyActivities.letGo()
+                    // Nothing updates the widgets from here on.
                     glance.flush()
                 })
             _backgroundLink = State(initialValue: backgroundLink)
@@ -251,7 +247,6 @@ struct UsualBotApp: App {
                     // iOS suspends a backgrounded app's sockets; reconnect on return instead.
                     .onChange(of: scenePhase) { _, phase in
                         backgroundLink.sceneChanged(to: phase)
-                        replyActivities.sceneChanged(foreground: phase == .active)
                         // Back from another app, where you may have shared something to a Bot.
                         if phase == .active {
                             model.lookForSharedItems()

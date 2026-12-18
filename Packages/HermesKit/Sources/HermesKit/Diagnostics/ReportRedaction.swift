@@ -18,7 +18,7 @@ public enum ReportRedaction {
     /// The first word of every line `Trace` logs today (`connect.socket`, `link.dropped`). A line
     /// added later under a new word stays out of reports until it's listed here.
     static let keptEvents: Set<String> = [
-        "app", "cache", "chat", "connect", "frame", "glance", "launch", "link", "live_activity", "mac", "media",
+        "app", "cache", "chat", "connect", "frame", "glance", "launch", "link", "mac", "media",
         "network", "notification", "presence", "push", "read", "resume", "roster", "rpc", "socket", "stt", "tts",
         "turn", "upload",
     ]

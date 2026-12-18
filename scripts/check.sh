@@ -19,7 +19,7 @@ xcode() {
 
 checks() {
     xcode
-    swift format lint --strict --recursive App NotificationService ShareExtension Widgets Shared Packages scripts/fixtures
+    swift format lint --strict --recursive App NotificationService ShareExtension Widgets Packages scripts/fixtures
     scripts/check-test-waits.sh
     scripts/check-shortcuts.sh
     scripts/test-version.sh

@@ -2004,7 +2004,7 @@ read at Hermes `2bd378ed1b`.
   `clear`; it ignores the alternate screen and scroll regions, so `vim`, `top` and `less` don't draw.
   It's dark in light mode too, because shells colour for a dark background.
 
-## Waiting on you, widgets and Live Activities
+## Waiting on you and widgets
 
 - **One list, every surface.** The ⌥Space panel's rows (`WaitingOnYou.rows`) are the only source:
   the sidebar's **Waiting on you** (above the chats on the Mac and in the iPhone list, opening
@@ -2023,30 +2023,26 @@ read at Hermes `2bd378ed1b`.
 - **The notification extension doesn't update the snapshot.** It has no App Group (see Gateways),
   and adding one means new provisioning profiles for every build; a push also says only that one
   chat has news, not who waits. The widget catches up when the app runs.
-- **Bots' avatars are drawn by the app for the widgets and the Live Activity** (`AvatarSnapshot`,
-  `GlanceStore.writePicture`). The extension doesn't link UsualUI's art, and a Live Activity's
-  attributes can't hold a picture (4 KB). So `GlanceWatcher` draws each Bot's avatar as the app
-  shows it (its picture, its character, or Hermes's mark) as a 132-pixel PNG, light and dark, in
-  `Glance/Pictures/`. It draws every Bot, not only the glance's: a Live Activity can be any Bot's,
-  and it stays after the Bot stops working. A Bot is drawn again only when its picture, colour or
+- **Bots' avatars are drawn by the app for the widgets** (`AvatarSnapshot`,
+  `GlanceStore.writePicture`). The extension doesn't link UsualUI's art. So `GlanceWatcher` draws
+  each Bot's avatar as the app shows it (its picture, its character, or Hermes's mark) as a
+  132-pixel PNG, light and dark, in `Glance/Pictures/`. It draws every Bot, not only the glance's,
+  so a Bot's picture is there when it joins. A Bot is drawn again only when its picture, colour or
   main-Bot status changes, four a pass, so a launch with many Bots doesn't stall. Rooms keep their
   colour with two people. Without a file (no App Group, as in an unsigned build, or a Bot not drawn
   yet) the extension draws the colour and initial, as before.
 - **The demo writes the snapshot only when asked** (`USUALBOT_DEMO_WIDGETS=1` or `--demo-widgets`),
   as with sharing: a development build signed for the same team shares the App Group with the
   installed app, and its demo Bots would show in the real widgets until the real app wrote again.
-- **A reply's Live Activity is local only.** `ReplyActivities` starts one when a reply begins in
-  the Bot Chat on screen (so a message you just sent there), updates it while the app runs and
-  ends it when the reply ends, or when `BackgroundLink` lets go of the gateway, saying to open the
-  app. ActivityKit push updates were left out on purpose: their payload goes to APNs in the clear
-  and would pass through Usual's relay readable, which breaks the sealed-push rule (Notifications).
-  A stale date two minutes ahead, pushed on every minute, covers an app iOS ended without warning.
-  Its Stop is a `LiveActivityIntent`, which iOS runs in the app; it stops the reply as the chat's
-  Stop does.
-- **No Live Activity for rooms or calls.** Room members reply on hidden sessions, several at once,
-  and the app learns of them from the roster. A voice call hangs up when the app leaves the
-  screen, and iOS doesn't show an app's own Live Activity while it's in front, so one would never
-  be seen.
+- **No Live Activities.** The iPhone had one for a reply you sent (December 2026) and it was
+  removed. Only the app's own link to the gateway fed it, and iOS lets that go about 25 seconds
+  after you leave the app, so the card ended saying to open the app and sat on the Lock Screen
+  behind the reply's notification, which already brings the text and the approve buttons: several
+  cards stacked up, most saying only "Open Usual Bot to see the reply". One driven by the gateway
+  would need ActivityKit push updates, whose payload goes to APNs in the clear, so the Bot's status
+  would pass through Usual's relay readable (Notifications), and it still couldn't show the reply.
+  A call's card would never be seen: a call hangs up when the app leaves the screen, and iOS
+  doesn't show an app's own Live Activity while it's in front.
 - **The menu bar shows a count only while something waits,** like the sidebar, and builds its rows
   when the menu opens. Its count comes from `GlanceWatcher`, which coalesces changes, so a reply
   streaming doesn't touch the status item (see the known issue on `MenuBarExtra`).
@@ -2504,8 +2500,7 @@ read at Hermes `2bd378ed1b`.
 - **Mac:** the ⌥Space panel and the push-to-talk key ask before they open or listen, and the
   panel doesn't count as being away; the menu bar keeps
   its count but swaps "Waiting on you" for an Unlock item, as the rows name commands.
-- **Other processes are left as they are.** Widgets and the reply Live Activity hold names and
-  states, never message text (`Glance`); the share extension lists only names. The notification
+- **Other processes are left as they are.** Widgets hold names and states, never message text (`Glance`); the share extension lists only names. The notification
   extension doesn't strip text while the lock is on: it can't tell whether the device is unlocked,
   and the system's Show Previews: When Unlocked does exactly that, so Settings › Privacy points
   there and to the app's own Show previews.
@@ -2550,9 +2545,9 @@ sections above; where the web can't, web.md › Not on the web says so.
   posts (text, photo, the author's picture, counts), in light and dark. Not seen: the Mac, a video,
   a reply, a quoted post, and X refusing or limiting the requests.
 
-- Bots' avatars from the app were seen in the Dynamic Island's compact view in the Simulator, with
-  a locally signed build of the demo (`--demo-widgets`). Not seen: the expanded and Lock Screen
-  views, the Home Screen and Mac widgets, an uploaded picture, and a real iPhone.
+- Bots' avatars from the app were seen only in the Simulator, with a locally signed build of the
+  demo (`--demo-widgets`), in a view since removed. Not seen: the Home Screen and Mac widgets, an
+  uploaded picture, and a real iPhone.
 
 - Hermes Cloud machines were written from the 1.0 source without building or running anything (the
   batch's rule); `CloudMachinesTests` were written but not run. Unchecked on a real gateway: the
@@ -2683,11 +2678,10 @@ sections above; where the web can't, web.md › Not on the web says so.
   tagged notification reaching a device and opening on the other gateway, the subtitle naming the
   gateway, clears scoped to one gateway, and the new-notification dot from real notifications.
 
-- Waiting on you everywhere, the widgets and the reply Live Activity were written without
-  building or running them (December 2026, a batch built and tested together afterwards). Not
-  run: any of it, the widget extension on either platform, `privacySensitive` on a locked iPhone's
-  Lock Screen, the Stop intent from a Live Activity, and Xcode-managed signing making the
-  `.Widgets` App ID with the App Group.
+- Waiting on you everywhere and the widgets were written without building or running them
+  (December 2026, a batch built and tested together afterwards). Not run: any of it, the widget
+  extension on either platform, `privacySensitive` on a locked iPhone's Lock Screen, and
+  Xcode-managed signing making the `.Widgets` App ID with the App Group.
 - Sending from the share sheet (2026-12) was written without building or running anything: not
   run in the Simulator, on an iPhone or on the Mac, and never against a gateway. Unverified: the
   extension's memory with a 10 MB file or a large HEIC, the two processes renewing a sign-in at

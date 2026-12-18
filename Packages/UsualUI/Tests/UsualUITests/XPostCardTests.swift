@@ -4,7 +4,7 @@ import Testing
 
 @testable import UsualUI
 
-/// What a post on X's card says, and the avatars drawn for the widgets and the Live Activity.
+/// What a post on X's card says, and the avatars drawn for the widgets.
 @MainActor
 struct XPostCardTests {
     private let now = Date(timeIntervalSince1970: 1_797_346_931)
