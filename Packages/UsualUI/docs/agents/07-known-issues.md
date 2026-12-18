@@ -468,9 +468,16 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   then: hiding a chat you had just opened left nothing open (December 2026, two runs of four). What
   such a closure reads must live in a reference every copy shares (`OpenChat`); writing
   `selection` from it works.
+- **Not seen with a real pointer: the rail's hover card** (`RailHoverCard`, December 2026). The
+  card was seen only forced on in the demo by a Debug-only launch argument, since dropped: its
+  look, place and two-line cut in light and dark, a room, a name alone and a row near the window's
+  bottom. Its timing and what puts it away (`RailHover`) have unit tests. Not seen: the 0.15 s wait
+  and the switch between avatars under a moving pointer, and a click, scroll, key, context menu or
+  drag putting it away. It's an overlay on the window's content, not a child window, so it
+  inherits the zoom and appearance, and only the row whose card shows reports where it is.
 - **`.help` tooltips in the window's content may not show.** In December 2026, with a synthetic
   pointer resting 3–4 s and the app active, the chat header's buttons and name, the message box's
-  Stop and the rail's avatars showed no tooltip, in builds from before and after that month's
+  Stop and the rail's avatars (which now show a card instead) showed no tooltip, in builds from before and after that month's
   checkup fixes; the window toolbar's Search and `tip()` (the hover bar's Reply) did. Earlier the
   same day content tooltips came and went. Not tried with a real mouse; cause not found. Check
   `AXHelp` to see a tooltip is set, and a real hover to see it shows.
