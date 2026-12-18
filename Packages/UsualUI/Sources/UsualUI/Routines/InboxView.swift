@@ -39,7 +39,7 @@ struct InboxList: View {
                 #endif
             }
         } footer: {
-            Text("Routines set to send results to the Inbox file them here.")
+            Text("Results from routines that post to the Inbox.")
         }
         // Every 30 seconds while it shows: a result filed, or read on another device.
         .task {
@@ -205,9 +205,9 @@ struct InboxResultView: View {
     }
 
     private var prompt: String {
-        if !isOnline { return String(localized: "Offline. Reply when the link is back.") }
+        if !isOnline { return String(localized: "Offline. Reply when the gateway is back.") }
         if chat.result.running { return String(localized: "Still running. Reply when it's done.") }
-        return String(localized: "Reply to carry this run on with \(agentName)")
+        return String(localized: "Reply to continue with \(agentName)")
     }
 
     private var canSend: Bool {

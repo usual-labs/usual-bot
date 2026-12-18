@@ -87,7 +87,7 @@ private struct ApplyNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Saved. New chats with \(agentName) get it.")
+            Text("Saved. \(agentName) gets it in its next session.")
             if list.canApplyNow {
                 Text(
                     "Apply it to use it in the open chat now. The next reply costs more."

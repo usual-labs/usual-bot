@@ -135,7 +135,7 @@ struct AskHermesSheet: View {
     private var status: AnyView? {
         switch model.mainBotState {
         case .ready(let bot):
-            guard model.link.isOnline else { return AnyView(Text("Hermes is offline. Send once it's back.")) }
+            guard model.link.isOnline else { return AnyView(Text("The gateway is offline. Send once it's back.")) }
             // A reply running: the message waits in the chat's queue (`sendFromShortcut`).
             guard model.thread(for: bot).canQueue else { return nil }
             return AnyView(Text("\(bot.name) is replying. Your message goes next."))
@@ -161,7 +161,7 @@ struct AskHermesSheet: View {
                         #endif
                 })
         case .missing:
-            return AnyView(Text("Your main Bot isn't here yet. Try again once your Bots load."))
+            return AnyView(Text("Your main Bot hasn't loaded yet. Try again soon."))
         }
     }
 

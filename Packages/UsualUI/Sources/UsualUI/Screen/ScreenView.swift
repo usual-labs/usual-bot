@@ -106,12 +106,12 @@ struct ScreenView: View {
             Button("Hand Back") { Task { await screen.handBack() } }
                 .buttonStyle(.clickable(.bordered))
                 .disabled(screen.isBusy || !isOnline)
-                .accessibilityHint(Text("Gives control of the computer back to \(contact.name)"))
+                .accessibilityHint(Text("Gives the computer back to \(contact.name)"))
         } else {
             Button("Take Over") { Task { await screen.takeOver() } }
                 .buttonStyle(.inkProminent)
                 .disabled(screen.isBusy || !isOnline || screen.connection != .live)
-                .accessibilityHint(Text("Lets you use the computer; \(contact.name) waits until you hand it back"))
+                .accessibilityHint(Text("Lets you use the computer until you hand it back"))
         }
     }
 
@@ -119,7 +119,7 @@ struct ScreenView: View {
     private var lines: [String] {
         var lines: [String] = []
         if !isOnline {
-            lines.append(String(localized: "Offline. The screen may be out of date until the gateway is back."))
+            lines.append(String(localized: "Offline. The screen may be out of date."))
         }
         if let notice = screen.notice { lines.append(notice) }
         if let reason = screen.lease?.reason, !reason.isEmpty, screen.lease?.holder == .human {
@@ -127,13 +127,13 @@ struct ScreenView: View {
         }
         if screen.control == .you {
             if thread?.state.isRunning == true {
-                lines.append(String(localized: "\(contact.name) waits to use the computer until you hand it back."))
+                lines.append(String(localized: "\(contact.name) waits until you hand it back."))
             }
             if screen.isUnencrypted {
                 lines.append(
                     String(
                         localized:
-                            "This gateway's connection isn't encrypted, so others on your network could see what you type."
+                            "Not encrypted, so others on your network could see what you type."
                     ))
             }
         }
@@ -154,7 +154,7 @@ struct ScreenView: View {
                 Text(
                     status.blocker
                         ?? String(
-                            localized: "Turn it on to watch what \(contact.name) does, and take over when it needs you."
+                            localized: "Turn it on to watch \(contact.name) and take over when it needs you."
                         )
                 )
                 .scaledFont(size: 13)

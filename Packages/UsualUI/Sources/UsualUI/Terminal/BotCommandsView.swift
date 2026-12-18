@@ -16,7 +16,7 @@
         var body: some View {
             let commands = state?.commands ?? []
             if commands.isEmpty {
-                Text("\(agentName) hasn't run any commands in this chat.")
+                Text("No commands in this chat yet.")
                     .font(font)
                     .foregroundStyle(TerminalStyle.secondaryInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

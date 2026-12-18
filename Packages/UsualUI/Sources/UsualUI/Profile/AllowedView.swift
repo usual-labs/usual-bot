@@ -99,7 +99,7 @@ private struct AllowedSections: View {
     @ViewBuilder private func inThisChat(_ thread: ChatThread) -> some View {
         Section {
             if thread.allowedInChat.isEmpty {
-                Text("None yet. Allow on a card adds one here.")
+                Text("None yet. Allow in This Chat on a card adds one here.")
                     .foregroundStyle(.secondary)
             }
             ForEach(thread.allowedInChat, id: \.self) { command in

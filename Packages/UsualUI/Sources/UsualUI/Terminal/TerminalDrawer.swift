@@ -170,18 +170,18 @@
 
         @ViewBuilder private var shell: some View {
             if !isOnline, terminal.connection != .live {
-                note("You're offline. The shell opens when the gateway is back.")
+                note("Offline. The shell opens when the gateway is back.")
             } else {
                 switch terminal.availability {
                 case .unknown:
                     ProgressView().controlSize(.small)
                 case .noPlugin:
                     note(
-                        "Your gateway's usual-bot plugin has no shell yet.",
-                        detail: "Update it from Plugins, the puzzle piece in the sidebar, then restart the gateway.")
+                        "The usual-bot plugin needs an update for a shell.",
+                        detail: "Update it in Plugins, the puzzle piece in the sidebar, then restart the gateway.")
                 case .sandboxed(let backend):
                     note(
-                        "\(contact.name) runs its commands in \(backend), not on the gateway's computer, so there's no shell to open here.",
+                        "\(contact.name) runs commands in \(backend), so there's no shell here.",
                         detail: "\(contact.name)'s Commands shows what it ran.")
                 case .available:
                     connected

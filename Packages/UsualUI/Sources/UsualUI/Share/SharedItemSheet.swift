@@ -28,11 +28,11 @@ struct SharedItemSheet: View {
                             .foregroundStyle(Theme.needsYouInk)
                     }
                 } footer: {
-                    Text("It goes in the message box, for you to add to and send.")
+                    Text("It goes in the message box for you to send.")
                 }
                 Section {
                     if contacts.isEmpty {
-                        Text("No Bots yet. Make one, then choose it here.")
+                        Text("No Bots yet. Make one first.")
                             .foregroundStyle(Theme.secondaryInk)
                     }
                     ForEach(contacts) { contact in

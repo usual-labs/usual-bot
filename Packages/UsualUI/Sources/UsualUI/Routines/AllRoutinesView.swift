@@ -59,7 +59,7 @@ struct AllRoutinesView: View {
                 .labelsHidden()
                 if !isOnline {
                     Label(
-                        "Offline. These are the routines as last seen; they update when the gateway is back.",
+                        "Offline. These may be out of date.",
                         systemImage: "wifi.slash"
                     )
                     .scaledFont(size: 12.5)
@@ -104,8 +104,8 @@ struct AllRoutinesView: View {
         let count = groups.flatMap(\.list.routines).filter { $0.lastRunFailed || $0.lastRunBlocked }.count
         switch count {
         case 0: return nil
-        case 1: return String(localized: "1 routine went wrong last time. It's marked in red below.")
-        default: return String(localized: "\(count) routines went wrong last time. They're marked in red below.")
+        case 1: return String(localized: "1 routine went wrong last time, marked in red.")
+        default: return String(localized: "\(count) routines went wrong last time, marked in red.")
         }
     }
 
@@ -119,7 +119,7 @@ struct AllRoutinesView: View {
                     Text(failure).foregroundStyle(Theme.secondaryInk)
                 } else {
                     Text(
-                        "No routines yet. Open a Bot and add one, or ask it in chat, like “every weekday at 9, check my inbox”."
+                        "No routines yet. Add one on a Bot's page, or ask the Bot in chat."
                     )
                     .foregroundStyle(Theme.secondaryInk)
                 }
@@ -147,7 +147,7 @@ struct AllRoutinesView: View {
                     Button {
                         open(OpenRoutine(contactID: group.id, page: .new))
                     } label: {
-                        Label("New routine for \(group.contact.name)", systemImage: "plus")
+                        Label("New Routine for \(group.contact.name)", systemImage: "plus")
                     }
                     .buttonStyle(.clickable)
                 }

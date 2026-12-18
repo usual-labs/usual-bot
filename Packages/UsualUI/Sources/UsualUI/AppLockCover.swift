@@ -49,9 +49,9 @@ extension AppLockCover {
     /// The lock is on but the device has no passcode now, so there's nothing to ask for.
     fileprivate static var noPasscode: LocalizedStringKey {
         #if os(macOS)
-            return "This Mac has no login password, so Unlock opens Usual Bot without asking."
+            return "This Mac has no login password, so Unlock doesn't ask."
         #else
-            return "This iPhone has no passcode, so Unlock opens Usual Bot without asking."
+            return "This iPhone has no passcode, so Unlock doesn't ask."
         #endif
     }
 }

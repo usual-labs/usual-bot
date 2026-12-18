@@ -203,13 +203,13 @@ struct LibraryView: View {
         if listed.isEmpty {
             ContentUnavailableView(
                 "Nothing Here Yet", systemImage: "photo.on.rectangle.angled",
-                description: Text("Files, images and links from your chats and rooms show here."))
+                description: Text("Files, images and links from chats and rooms show here."))
         } else if shown.isEmpty, !query.trimmingCharacters(in: .whitespaces).isEmpty {
             ContentUnavailableView.search(text: query)
         } else if shown.isEmpty {
             ContentUnavailableView(
                 "No Matches", systemImage: "line.3.horizontal.decrease",
-                description: Text("Nothing here matches. Choose All or All Chats to see more."))
+                description: Text("Choose All or All Chats to see more."))
         }
     }
 
@@ -218,7 +218,7 @@ struct LibraryView: View {
         if contents.isOffline {
             return String(
                 localized:
-                    "Not connected, so this shows only what's on this device. Older files and links come back when you're online."
+                    "Offline, so only what's on this device shows."
             )
         }
         let partial = contents.partial.filter { chat == nil || $0 == chat }.compactMap { names[$0]?.name }
@@ -226,7 +226,7 @@ struct LibraryView: View {
         let list = partial.formatted(.list(type: .and))
         return String(
             localized:
-                "Older messages in \(list) aren't loaded on this device yet, so their older files and links aren't here."
+                "Older files and links in \(list) aren't loaded yet."
         )
     }
 
