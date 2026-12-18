@@ -155,7 +155,8 @@ sign out of one first. When Hermes isn't signed in to Nous, the section is one l
 Hermes…**, which asks your main Bot to sign in. Before Hermes 1.0 it doesn't show.
 
 On the Mac, press the sidebar button or drag the sidebar narrower and it becomes a rail of avatars, with a line under
-the pinned chats and between sections.
+the pinned chats and between sections. Rest the pointer on an avatar and a card beside it shows the chat's name
+and its last message; move down the rail to read the next.
 
 ### Pinned chats
 
