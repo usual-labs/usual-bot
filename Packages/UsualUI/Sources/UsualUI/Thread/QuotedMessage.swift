@@ -226,7 +226,6 @@ struct ReplyChip: View {
                 .buttonStyle(.clickable)
                 .tip(note.isEmpty ? "Reply to this quote" : "Change your reply")
                 .accessibilityLabel(Text(note.isEmpty ? text : "\(text). Your reply: \(note)"))
-                .accessibilityHint(Text(note.isEmpty ? "Replies to this quote" : "Changes your reply"))
         } else {
             words
         }

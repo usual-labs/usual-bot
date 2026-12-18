@@ -133,10 +133,7 @@ struct BarStrip<Bar: View>: View {
         .buttonStyle(.clickable)
         .glassEffect(.regular.interactive(), in: Capsule())
         .macTip(isOpen ? "Show fewer" : "Show \(count) more", hint: false)
-        .accessibilityLabel(isOpen ? Text("Show fewer") : Text("\(count) more"))
-        .accessibilityHint(
-            isOpen
-                ? Text("Hides the other bars above the message box")
-                : Text("Shows the other bars above the message box"))
+        .accessibilityLabel(isOpen ? Text("Show fewer") : Text("Show \(count) more"))
+        .accessibilityHint(Text("Bars above the message box"))
     }
 }

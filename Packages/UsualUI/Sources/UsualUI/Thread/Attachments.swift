@@ -114,7 +114,7 @@ struct AttachButton: View {
                 .menuStyle(.button)
                 .menuIndicator(.hidden)
                 .composerGlass()
-                .tip("Attach files or record a voice note", hint: false)
+                .tip("Attach files or a voice note", hint: false)
                 .accessibilityLabel(Text("Attach"))
             } else {
                 Button {
@@ -137,7 +137,7 @@ struct AttachButton: View {
                 if ScannedDocument.isSupported {
                     Button("Scan Document", systemImage: "doc.viewfinder") { scanning = true }
                 }
-                Button("Choose File", systemImage: "folder") { choosingFiles = true }
+                Button("Choose Files…", systemImage: "folder") { choosingFiles = true }
                 if let voiceNote {
                     Divider()
                     Button("Record Voice Note", systemImage: "waveform", action: voiceNote)
@@ -294,9 +294,9 @@ struct AttachmentChips: View {
                 .touchTarget(width: 26, height: 26)
         }
         .buttonStyle(.clickable)
-        .tip("Mark up \(attachment.name)", hint: false)
+        .tip("Mark Up \(attachment.name)", hint: false)
         .accessibilityLabel(Text("Mark Up \(attachment.name)"))
-        .accessibilityHint(Text("Draw on it and add numbered notes before it goes"))
+        .accessibilityHint(Text("Draw on it and add numbered notes"))
     }
 
     /// Puts the marked-up copy where the picture was, or the original back when the marks were

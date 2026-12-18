@@ -259,7 +259,7 @@ final class Dictation {
                     ? Self.describe(error)
                     : String(
                         localized:
-                            "Dictation couldn't start: speech recognition isn't available on this device right now."))
+                            "Dictation isn't available on this device right now."))
         } else if isListening {
             state = .idle
         }
@@ -292,11 +292,11 @@ final class Dictation {
                 SFSpeechRecognizer.requestAuthorization { @Sendable status in continuation.resume(returning: status) }
             }
             guard status == .authorized else {
-                return String(localized: "Speech recognition is off for Usual Bot. Turn it on in Settings › Privacy.")
+                return String(localized: "Turn on Speech Recognition for Usual Bot in Settings › Privacy.")
             }
         }
         guard await AVAudioApplication.requestRecordPermission() else {
-            return String(localized: "The microphone is off for Usual Bot. Turn it on in Settings › Privacy.")
+            return String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy.")
         }
         return nil
     }
@@ -472,7 +472,7 @@ struct DictationProblem: View {
                 Button("Use On-device", action: useOnDevice)
                     .buttonStyle(.clickable(.bordered))
                     .controlSize(.small)
-                    .accessibilityHint(Text("Transcribes this recording on this device"))
+                    .accessibilityHint(Text("Transcribes it on this device"))
             }
             Button("Dismiss", systemImage: "xmark", action: dismiss)
                 .labelStyle(.iconOnly)
@@ -538,7 +538,7 @@ struct CallStartButton: View {
             ComposerGlyph(systemImage: "waveform", prominent: true)
         }
         .composerGlass(prominent: true)
-        .tip("Start a voice call")
+        .tip("Start a voice call", hint: false)
         .accessibilityLabel(Text("Start a voice call"))
     }
 }

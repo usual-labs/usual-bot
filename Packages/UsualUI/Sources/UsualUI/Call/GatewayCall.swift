@@ -197,7 +197,7 @@ final class GatewayCall: CallEngine {
         }
         guard phase == .thinking else { return }
         guard thread.canSend else {
-            fail(String(localized: "The chat isn't connected, so the call can't go on. Try again when it's back."))
+            fail(String(localized: "The chat disconnected. Call again when it's back."))
             return
         }
         transcript.append(VoiceCall.Line(fromYou: true, text: words))
@@ -293,7 +293,7 @@ final class GatewayCall: CallEngine {
             fail(
                 String(
                     localized:
-                        "The gateway's voice came back as noise, so the call stopped it. Try again, or use On-device."))
+                        "The gateway's voice came back as noise. Try again, or use On-device."))
             return nil
         }
     }
@@ -311,7 +311,7 @@ final class GatewayCall: CallEngine {
                     guard !Task.isCancelled else { return }
                     if phase == .thinking { phase = .speaking }
                     guard audio?.play(clip: clip.audio, fileExtension: clip.fileExtension) == true else {
-                        fail(String(localized: "The gateway's voice came back in a format this device can't play."))
+                        fail(String(localized: "The gateway's voice came in a format this device can't play."))
                         return
                     }
                 } catch {

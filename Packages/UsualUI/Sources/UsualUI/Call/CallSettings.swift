@@ -37,7 +37,7 @@ enum CallSettings {
             return .unavailable(
                 String(
                     localized:
-                        "GPT-Live can't start: \(status?.reason ?? String(localized: "the gateway didn't answer")). Choose On-device in the call settings to talk anyway."
+                        "GPT-Live can't start: \(status?.reason ?? String(localized: "the gateway didn't answer")). Choose On-device in call settings."
                 ))
         default:
             return status?.mode == "gpt-live" && status?.available == true ? .gptLive : .onDevice

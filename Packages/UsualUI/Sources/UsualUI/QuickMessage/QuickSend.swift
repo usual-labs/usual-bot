@@ -18,7 +18,7 @@ enum QuickSend: Equatable {
         if case .offline = link {
             if canHold { return .holds }
             return .blocked(
-                String(localized: "You're offline, so this didn't send. Send it again once Usual Bot reconnects."))
+                String(localized: "Not sent: you're offline. Send again once Usual Bot reconnects."))
         }
         if let failure { return .blocked(failure) }
         if roomServiceStopped {
@@ -38,7 +38,7 @@ struct QuickSendStatus: View {
         if let waitingFor {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Opening the chat with \(waitingFor). Your message sends when it's ready.")
+                Text("Opening \(waitingFor)'s chat. Sends when it's ready.")
                 Spacer(minLength: 8)
                 Button("Cancel", action: cancel)
                     .buttonStyle(.clickable)

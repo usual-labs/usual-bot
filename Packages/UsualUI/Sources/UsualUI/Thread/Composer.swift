@@ -54,8 +54,8 @@ struct Composer: View {
                 // go ahead of what does.
                 Text(
                     thread.canHold
-                        ? LocalizedStringKey("Files can't wait to send. They stay here until you're connected.")
-                        : LocalizedStringKey("Files go once the messages waiting in the chat have sent.")
+                        ? LocalizedStringKey("Files stay here until you're connected.")
+                        : LocalizedStringKey("Files go after the queued messages.")
                 )
                 .scaledFont(size: 12)
                 .foregroundStyle(Theme.secondaryInk)
@@ -252,14 +252,14 @@ struct Composer: View {
     /// With a goal at work, the box's Stop ends only the reply: the goal bar's Stop Goal ends the goal.
     private var stopLabel: String {
         thread.goalPhase == .working
-            ? String(localized: "Stop this reply. The goal carries on.") : String(localized: "Stop \(agentName)")
+            ? String(localized: "Stop the reply, not the goal") : String(localized: "Stop \(agentName)")
     }
 
     private var placeholder: String {
         // The word the gateway's capsule, the chat's header and the profile use meanwhile.
         if !thread.isAttached {
             return thread.canHold
-                ? String(localized: "Connecting… Messages wait to send") : String(localized: "Connecting…")
+                ? String(localized: "Connecting… Messages queue") : String(localized: "Connecting…")
         }
         if let approval = thread.approvals.first { return ApprovalKeys.placeholder(for: approval) }
         if thread.questionTheBoxAnswers != nil { return String(localized: "Answer \(agentName)") }

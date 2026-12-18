@@ -114,7 +114,7 @@ import SwiftUI
                     guard type == AVAudioSession.InterruptionType.began.rawValue else { return }
                     MainActor.assumeIsolated {
                         self?.stopEarly(
-                            String(localized: "Recording stopped for a call or another app. What you said is kept."))
+                            String(localized: "Stopped for a call or another app. The recording is kept."))
                     }
                 },
                 center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) {
@@ -122,7 +122,7 @@ import SwiftUI
                     MainActor.assumeIsolated {
                         self?.stopEarly(
                             String(
-                                localized: "Recording stopped when Usual Bot left the screen. What you said is kept."))
+                                localized: "Stopped when Usual Bot left the screen. The recording is kept."))
                     }
                 },
             ]
@@ -160,7 +160,7 @@ import SwiftUI
         defer { try? FileManager.default.removeItem(at: recording.file) }
         guard length >= 0.5, let data = try? Data(contentsOf: recording.file) else {
             problem = Problem(
-                message: String(localized: "That was too short to keep. Record again and say a little more."),
+                message: String(localized: "Too short to keep. Record a little more."),
                 showsSettings: false)
             add = nil
             return
@@ -170,7 +170,7 @@ import SwiftUI
         transcribe(note)
         add?([note])
         add = nil
-        AccessibilityNotification.Announcement(String(localized: "Voice note added. Send it when you're ready.")).post()
+        AccessibilityNotification.Announcement(String(localized: "Voice note added")).post()
     }
 
     /// Stops and throws the recording away.
@@ -190,7 +190,7 @@ import SwiftUI
     /// Starts on the Bot's speech-to-text as soon as the note is made, so it's usually back by Send.
     private func transcribe(_ note: Attachment) {
         guard let transcriber else {
-            transcripts[note.id] = .failed(String(localized: "There's no gateway to transcribe it."))
+            transcripts[note.id] = .failed(String(localized: "No gateway to transcribe it."))
             return
         }
         let id = note.id
@@ -290,7 +290,7 @@ struct VoiceNoteStopButton: View {
         .disabled(recorder.phase != .recording)
         .tip("Stop recording", hint: false)
         .accessibilityLabel(Text("Stop recording"))
-        .accessibilityHint(Text("Adds the voice note to your message"))
+        .accessibilityHint(Text("Adds it to your message"))
     }
 }
 
@@ -339,8 +339,8 @@ struct VoiceNoteTile: View {
         switch transcript {
         case .pending: String(localized: "Transcribing…")
         case .heard(let words): "\u{201C}\(words)\u{201D}"
-        case .silent: String(localized: "No words were heard, so it goes as audio only.")
-        case .failed(let why): String(localized: "Not transcribed yet: \(why) Sending tries again.")
+        case .silent: String(localized: "No words heard. It goes as audio only.")
+        case .failed(let why): String(localized: "Not transcribed: \(why) Send tries again.")
         case nil: nil
         }
     }

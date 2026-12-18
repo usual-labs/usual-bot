@@ -129,15 +129,15 @@ struct GatewaySpeechTests {
         #expect(
             problem(
                 .http(status: 400, message: "No TTS provider available. Enable Edge TTS with: pip install edge-tts"))
-                == "This gateway has no text-to-speech set up. Set one up in Hermes, or use On-device.")
+                == "No text-to-speech on this gateway. Set one up in Hermes, or use On-device.")
         #expect(
             problem(.http(status: 404, message: "Not Found"))
-                == "Update Hermes on your gateway to use Gateway calls, or use On-device.")
+                == "Update Hermes to use Gateway calls, or use On-device.")
         #expect(
             problem(.http(status: 400, message: "TTS configuration error (openai): bad voice"))
                 == "The gateway couldn't speak the reply: TTS configuration error (openai): bad voice")
-        #expect(problem(.unreachable("offline")).hasPrefix("Your gateway isn't reachable"))
-        #expect(problem(.disconnected).hasPrefix("Your gateway isn't reachable"))
+        #expect(problem(.unreachable("offline")).hasPrefix("Can't reach your gateway"))
+        #expect(problem(.disconnected).hasPrefix("Can't reach your gateway"))
     }
 
     @Test func callsSayWhatDictationSaysAboutSpeechToText() {
@@ -147,8 +147,10 @@ struct GatewaySpeechTests {
                 == GatewayTranscriber.problem(for: off, use: .dictation))
         #expect(
             GatewayTranscriber.problem(for: GatewayError.http(status: 404, message: "Not Found"), use: .call)
-                == "Update Hermes on your gateway to use Gateway calls, or use On-device.")
-        #expect(GatewayTranscriber.problem(for: GatewayError.disconnected, use: .call).hasPrefix("Your gateway isn't"))
+                == "Update Hermes to use Gateway calls, or use On-device.")
+        #expect(
+            GatewayTranscriber.problem(for: GatewayError.disconnected, use: .call).hasPrefix("Can't reach your gateway")
+        )
         // Dictation keeps its own words for a lost gateway.
         #expect(GatewayTranscriber.problem(for: GatewayError.disconnected).hasPrefix("The gateway couldn't transcribe"))
     }

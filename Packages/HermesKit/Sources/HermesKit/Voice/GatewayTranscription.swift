@@ -95,17 +95,17 @@ public final class GatewayTranscriber {
             let detail = message ?? ""
             if detail.localizedCaseInsensitiveContains("stt is disabled") {
                 return String(
-                    localized: "Speech-to-text is off on this gateway. Turn it on in Hermes, or use On-device.")
+                    localized: "Speech-to-text is off. Turn it on in Hermes, or use On-device.")
             }
             if detail.localizedCaseInsensitiveContains("no stt provider") {
                 return String(
-                    localized: "This gateway has no speech-to-text set up. Set one up in Hermes, or use On-device.")
+                    localized: "No speech-to-text on this gateway. Set one up in Hermes, or use On-device.")
             }
             // A route this Hermes doesn't have answers FastAPI's plain "Not Found".
             if status == 404, message == nil || detail == "Not Found" {
                 return use == .call
-                    ? String(localized: "Update Hermes on your gateway to use Gateway calls, or use On-device.")
-                    : String(localized: "Update Hermes on your gateway to use Gateway dictation, or use On-device.")
+                    ? String(localized: "Update Hermes to use Gateway calls, or use On-device.")
+                    : String(localized: "Update Hermes to use Gateway dictation, or use On-device.")
             }
             if !detail.isEmpty { return String(localized: "The gateway couldn't transcribe that: \(detail)") }
         }
@@ -118,7 +118,7 @@ public final class GatewayTranscriber {
         case .unreachable, .disconnected, .timedOut:
             String(
                 localized:
-                    "Your gateway isn't reachable, so the call can't go on. Use On-device, or try again when it's back."
+                    "Can't reach your gateway. Use On-device, or try again when it's back."
             )
         default: nil
         }

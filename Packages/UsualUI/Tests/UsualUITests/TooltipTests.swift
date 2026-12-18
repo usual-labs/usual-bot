@@ -73,8 +73,8 @@ struct TooltipTests {
         #expect(TipShortcut.said("Send", .send(commandReturn: false)) == "Send")
         #expect(TipShortcut.said("Stop", TipShortcut.stop.spoken()) == "Stop (⌘.)")
         #expect(
-            TipShortcut.said("Send when this reply ends", .queue(commandReturn: false))
-                == "Send when this reply ends (⌥Return)")
+            TipShortcut.said("Sends when this reply ends", .queue(commandReturn: false))
+                == "Sends when this reply ends (⌥Return)")
         #expect(TipShortcut.said("Close", nil) == "Close")
     }
 
