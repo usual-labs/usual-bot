@@ -175,6 +175,15 @@ public final class ChatThread {
     var alertWithdrawn: ((String) -> Void)?
     /// Set by the app: you sent a message here (the share sheet's order and suggestions).
     var messageSent: (() -> Void)?
+    /// How many messages you've sent here, counted once each by `noteSent()` whichever way they
+    /// went. The iPhone taps for each (`ConversationHaptics`).
+    public private(set) var sends = 0
+
+    /// You sent a message here.
+    func noteSent() {
+        sends += 1
+        messageSent?()
+    }
     /// The requests already alerted about. The gateway sends waiting ones again on every attach.
     var announcedRequests: Set<String> = []
     /// Background tasks' answers, also kept apart from the transcript: the gateway's copy of the
@@ -805,7 +814,11 @@ public final class ChatThread {
             state.addNotice(notice)
             return
         }
-        if holdForLater(text) { return }
+        if holdForLater(text) {
+            // A command offline goes back in the box instead.
+            if !text.hasPrefix("/") { noteSent() }
+            return
+        }
         // Your Stop holds the queue: this lets it go, and goes after it. Commands run as usual.
         if canSend, queueHeldByStop, !state.isRunning, !text.isEmpty, !text.hasPrefix("/"),
             questionTheBoxAnswers == nil
@@ -813,20 +826,26 @@ public final class ChatThread {
             return sendBehindHeld(text)
         }
         #if DEBUG
-            if canSend, runDemoGoalCommand(text) { return }
+            if canSend, runDemoGoalCommand(text) {
+                noteSent()
+                return
+            }
             if playsDemoReplies, canSend, !text.isEmpty, !state.isRunning {
                 state.sendLocally(text)
-                messageSent?()
+                noteSent()
                 playDemoReply()
                 return
             }
             // Nor one to steer: the message shows, as it would.
             if playsDemoReplies, canSend, !text.isEmpty, channel() == nil {
+                noteSent()
                 state.steerLocally(text)
                 return
             }
         #endif
         guard canSend, !text.isEmpty, let sessionID, let channel = channel() else { return }
+        // Commands, side questions and answers too: what you wrote went.
+        noteSent()
         if let question = Self.sideQuestion(in: text) {
             askOnTheSide(question)
             return
@@ -849,7 +868,6 @@ public final class ChatThread {
             answer(prompt, with: [prompt.questions[0].id: [text]])
             return
         }
-        messageSent?()
         if state.isRunning {
             steer(text, sessionID: sessionID, channel: channel)
             return
@@ -874,7 +892,7 @@ public final class ChatThread {
         #if DEBUG
             // No gateway to upload to: the files show by name, and queued ones wait as on one.
             if isDemo {
-                messageSent?()
+                noteSent()
                 guard queueing else {
                     sendDemo(text, attachments: attachments)
                     return true
@@ -907,7 +925,7 @@ public final class ChatThread {
         for (ref, attachment) in zip(sent, attachments) where ref.kind == .image {
             sentImages[ref.path] = attachment.data
         }
-        messageSent?()
+        noteSent()
         // Still running once the files are up: they wait with the message. Ended meanwhile: they
         // go now, as between turns, unless your Stop holds the queue: then they go after it.
         if queueing, canQueue {

@@ -113,6 +113,15 @@ public final class RoomThread {
     var alertWithdrawn: ((String) -> Void)?
     /// Set by the app: you sent a message here (the share sheet's order and suggestions).
     var messageSent: (() -> Void)?
+    /// How many messages you've sent here, counted once each by `noteSent()` whichever way they
+    /// went. The iPhone taps for each (`ConversationHaptics`).
+    public private(set) var sends = 0
+
+    /// You sent a message here.
+    func noteSent() {
+        sends += 1
+        messageSent?()
+    }
 
     private var lastViewed: Date?
     private var syncing = false
@@ -387,6 +396,7 @@ public final class RoomThread {
     private func startSending(_ text: String) -> Task<Bool, Never>? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if isSample, !text.isEmpty {
+            noteSent()
             postSample(text, files: [])
             return Task { true }
         }
@@ -394,7 +404,7 @@ public final class RoomThread {
         let clientID = UUID().uuidString.lowercased()
         let message = PendingMessage(id: clientID, text: text, eventID: Self.userEventID(clientID))
         pending.append(message)
-        messageSent?()
+        noteSent()
         return Task {
             do {
                 _ = try await channel.call(
