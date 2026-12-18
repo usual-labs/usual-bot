@@ -292,7 +292,9 @@
 
         func body(content: Content) -> some View {
             content
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: { frame in
                     if enabled { hover?.region.pill = frame }
                 }
                 .onDisappear { hover?.region.pill = nil }
