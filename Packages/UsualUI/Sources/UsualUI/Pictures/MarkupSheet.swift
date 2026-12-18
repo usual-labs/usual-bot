@@ -198,6 +198,7 @@ struct MarkupSheet: View {
                                 text: Binding(get: { pin.note }, set: { markup.setNote($0, for: pin.id) })
                             )
                             .textFieldStyle(.roundedBorder)
+                            .textInputTint()
                             .focused($focusedPin, equals: pin.id)
                             .accessibilityLabel(Text("Pin \(index + 1)"))
                         }

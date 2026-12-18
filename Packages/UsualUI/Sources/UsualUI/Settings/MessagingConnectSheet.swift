@@ -108,6 +108,7 @@ struct MessagingConnectSheet: View {
                 if let linkedName { Text("Linked: \(linkedName)") } else { Text("Linked.") }
                 if platform == .telegram {
                     TextField("Your Telegram user ID", text: $userIDs, prompt: Text("123456789"))
+                        .textInputTint()
                         .onAppear { if userIDs.isEmpty, let ownerID { userIDs = ownerID } }
                 }
             } footer: {
@@ -155,8 +156,10 @@ struct MessagingConnectSheet: View {
         } else {
             Section {
                 SecureField("Bot token", text: $token)
+                    .textInputTint()
                     .autocorrectionDisabled()
                 TextField("Your Telegram user ID", text: $userIDs, prompt: Text("123456789"))
+                    .textInputTint()
             } footer: {
                 Text("Get a token from @BotFather in Telegram. Only these IDs can message the bot.")
             }

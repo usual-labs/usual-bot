@@ -147,6 +147,7 @@ private struct BotEditor: ViewModifier {
         content
             .alert("Rename Bot", isPresented: asking { if case .rename = $0 { true } else { false } }) {
                 TextField("Bot name", text: $name)
+                    .textInputTint()
                 Button("Cancel", role: .cancel) {}
                 Button("Rename") { rename() }.disabled(!canRename)
             } message: {
