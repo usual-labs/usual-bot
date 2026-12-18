@@ -45,7 +45,7 @@ import SwiftUI
                 } else {
                     ContentUnavailableView(
                         "Not signed in", systemImage: "clock",
-                        description: Text("Sign in to a gateway in the main window to see its routines."))
+                        description: Text("Sign in from the main window to see routines."))
                 }
             }
             .appPreferences()

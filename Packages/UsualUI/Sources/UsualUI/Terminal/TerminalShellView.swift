@@ -70,7 +70,7 @@
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Shell"))
             .accessibilityValue(Text(verbatim: String(screen.text.suffix(400))))
-            .accessibilityHint(Text("Type to send keys to the shell"))
+            .accessibilityHint(Text("Typing goes to the shell"))
         }
     }
 

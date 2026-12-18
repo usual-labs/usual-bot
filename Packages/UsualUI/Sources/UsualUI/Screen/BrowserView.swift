@@ -69,7 +69,7 @@ struct BrowserView: View {
                 Spacer(minLength: 0)
             }
             if !isOnline {
-                Text("Offline. The page may be out of date until the gateway is back.")
+                Text("Offline. The page may be out of date.")
                     .scaledFont(size: 12)
                     .foregroundStyle(Theme.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
@@ -141,16 +141,16 @@ struct BrowserView: View {
         case .waiting:
             VStack(spacing: 6) {
                 if browsedUnseen {
-                    Text("\(contact.name) browsed in a browser this window can't show")
+                    Text("\(contact.name) used a browser this window can't show")
                         .scaledFont(size: 15, weight: .semibold)
                     Text(
-                        "Hermes uses a fresh browser when it can't open your real profile, and only that profile shows here. The gateway's agent log says why: look for “real-profile unavailable”."
+                        "Only your real browser profile shows here, and Hermes used a fresh one. The gateway's agent log says why: look for “real-profile unavailable”."
                     )
                     .scaledFont(size: 13)
                     .foregroundStyle(.white.opacity(0.75))
                 } else {
                     Text("\(contact.name)'s browser isn't open").scaledFont(size: 15, weight: .semibold)
-                    Text("It opens when \(contact.name) browses the web, and shows here as it does.")
+                    Text("It shows here when \(contact.name) browses the web.")
                         .scaledFont(size: 13)
                         .foregroundStyle(.white.opacity(0.75))
                 }
@@ -207,7 +207,7 @@ struct BrowserView: View {
         func makeUIView(context: Context) -> CanvasScrollView {
             CanvasScrollView(
                 label: String(localized: "\(name)'s browser"),
-                hint: String(localized: "Pinch to zoom in on the page."))
+                hint: String(localized: "Pinch to zoom."))
         }
 
         func updateUIView(_ view: CanvasScrollView, context: Context) {

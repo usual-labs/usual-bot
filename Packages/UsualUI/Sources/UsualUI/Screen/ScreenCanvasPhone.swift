@@ -47,7 +47,7 @@
                 twoFingers.isEnabled = controlling
                 picture.accessibilityHint =
                     controlling
-                    ? String(localized: "Tap to click, drag to drag, two fingers to scroll.")
+                    ? String(localized: "Tap to click, drag, or scroll with two fingers.")
                     : String(localized: "Take over to use the computer.")
             }
         }

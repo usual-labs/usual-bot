@@ -94,7 +94,7 @@ struct ErrorCodeLine: View {
             .accessibilityLabel(copied ? Text("Copied") : Text("Copy error code"))
             if let reportProblem {
                 Button("Report a Problem…") { reportProblem(code) }
-                    .accessibilityHint(Text("Opens a report with this code, for you to read before sending"))
+                    .accessibilityHint(Text("Opens a report with this code to read before sending"))
             }
         }
         .scaledFont(size: 12)
@@ -116,7 +116,7 @@ struct ReportProblemButton: View {
         if let reportProblem {
             Button("Report a Problem…") { reportProblem() }
                 .foregroundStyle(Theme.ink)
-                .accessibilityHint(Text("Shows everything a report would include, for you to read before sending"))
+                .accessibilityHint(Text("Shows what a report includes, to read before sending"))
         }
     }
 }

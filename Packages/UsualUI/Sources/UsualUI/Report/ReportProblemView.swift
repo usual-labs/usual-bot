@@ -40,7 +40,7 @@ struct ReportProblemView: View {
             } header: {
                 Text("What happened")
             } footer: {
-                Text("What you did, and what you expected instead. This goes as you write it.")
+                Text("What you did and what you expected. It goes as you wrote it.")
             }
             screenshotSection
             included
@@ -88,7 +88,7 @@ struct ReportProblemView: View {
                 Text("Screenshot")
             } footer: {
                 Text(
-                    "It shows what was in the window, chats included, and goes as it is: nothing is taken out of it. Share and Save include it; a GitHub issue doesn't."
+                    "It shows the window, chats included, with nothing taken out. Share and Save include it; a GitHub issue doesn't."
                 )
             }
         }
@@ -118,15 +118,15 @@ struct ReportProblemView: View {
         } header: {
             Text("What's included")
         } footer: {
-            Text("This is all of it, besides your words and the screenshot if you include it.")
+            Text("That's all of it, besides your words and the screenshot.")
         }
     }
 
     private var leftOut: some View {
         Section("What's left out") {
             Label("Messages, Bot and chat names, and file names", systemImage: "text.bubble")
-            Label("Your gateway's address: only what kind of address it is", systemImage: "network")
-            Label("Sign-in tokens, and anything that identifies a chat, a reply or a device", systemImage: "key")
+            Label("Your gateway's address, all but what kind it is", systemImage: "network")
+            Label("Sign-in tokens, and IDs of chats, replies and devices", systemImage: "key")
         }
         .foregroundStyle(Theme.ink)
     }
@@ -163,17 +163,17 @@ struct ReportProblemView: View {
                 copiedForIssue = !issue.carriesReport
                 openURL(issue.url)
             }
-            .accessibilityHint(Text("Opens a new issue in the browser, filled in, for you to read and submit"))
+            .accessibilityHint(Text("Opens a filled-in issue in your browser to read and submit"))
         } header: {
             Text("Send it yourself")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if copiedForIssue {
-                    Text("The report was too long for a link, so it's copied: paste it into the issue.")
+                    Text("Too long for a link, so it's copied. Paste it into the issue.")
                         .foregroundStyle(Theme.ink)
                 }
                 Text(
-                    "Nothing leaves this device until you choose here. Opening a GitHub issue puts the report in the link, so GitHub gets it and your browser's history keeps it even before you submit, and once submitted anyone can read it. Usual Bot is an independent app, not made by Nous Research, so report Hermes's own problems to Hermes."
+                    "Nothing leaves this device until you choose here. A GitHub issue puts the report in its link, so GitHub and your browser history get it before you submit, and anyone can read it after. Usual Bot isn't made by Nous Research: report Hermes's own problems to Hermes."
                 )
             }
         }

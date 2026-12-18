@@ -14,16 +14,16 @@
                     Section("Essentials") {
                         row("Search", keys: ["⌘K"])
                         row("Library", keys: ["⇧⌘L"])
-                        row("Find in the open chat", keys: ["⌘F"])
+                        row("Find in chat", keys: ["⌘F"])
                         row("New Bot", keys: ["⌘N"])
                         row("New Room", keys: ["⇧⌘N"])
                         row(
                             "Send", hint: commandReturn ? "↵ for a new line" : "⇧↵ for a new line",
                             keys: [commandReturn ? "⌘↵" : "↵"])
                         if let quickMessage {
-                            row("Quick message, from any app", hint: "Change it in Settings", keys: [quickMessage])
+                            row("Quick Message from any app", hint: "Change it in Settings", keys: [quickMessage])
                         } else {
-                            row("Quick message, from any app", hint: "Off. Turn it on in Settings", keys: [])
+                            row("Quick Message from any app", hint: "Off. Turn it on in Settings", keys: [])
                         }
                         row("Settings", keys: ["⌘,"])
                         row("Keyboard shortcuts", keys: ["⌘/"])
@@ -44,7 +44,7 @@
                         row("Back / forward", keys: ["⌘[", "⌘]"])
                         row("Previous / next chat", keys: ["⌃⇧Tab", "⌃Tab"])
                         row("Go to chat", keys: ["⌘1–9"])
-                        row("Every Bot's routines", keys: ["⇧⌘R"])
+                        row("Routines", keys: ["⇧⌘R"])
                         row("Collapse sidebar", keys: ["⌃⌘S"])
                     }
                     Section("Window") {

@@ -59,7 +59,7 @@ struct ComputerAskCard: View {
         Button("Skip") { thread.skipComputerAsk() }
             .frame(maxWidth: fill ? .infinity : nil)
             .cardButton(fill: fill)
-            .accessibilityHint(Text("Puts this away. Nothing is sent to \(contact.name)."))
+            .accessibilityHint(Text("Hides this. Nothing is sent to \(contact.name)."))
         // Says what it does: it sends a message, which starts a reply.
         Button("Tell \(contact.name) to Carry On", action: finish)
             .frame(maxWidth: fill ? .infinity : nil)
@@ -70,7 +70,7 @@ struct ComputerAskCard: View {
         Button("Open Screen", action: openScreen)
             .frame(maxWidth: fill ? .infinity : nil)
             .cardButton(prominent: true, fill: fill)
-            .accessibilityHint(Text("Shows \(contact.name)'s screen live, where you can take over"))
+            .accessibilityHint(Text("Shows \(contact.name)'s screen live, to watch or take over"))
     }
 
     /// Hands control back if you have it, then tells the Bot to carry on. A hand back that fails

@@ -206,14 +206,14 @@ public struct ShareView: View {
         case .saved(let reason):
             message(
                 "tray.and.arrow.down", String(localized: "Open Usual Bot to send it"),
-                [reason, String(localized: "It's saved on this device, and Usual Bot sends it when you open it.")]
+                [reason, String(localized: "It's saved here and goes when you open Usual Bot.")]
                     .compactMap { $0 }.joined(separator: " "))
         case .unconfirmed(let name):
             message(
                 "questionmark.circle", String(localized: "It may not have reached \(name)"),
                 String(
                     localized:
-                        "Your gateway stopped answering as it went. Check \(name)'s chat. Usual Bot keeps a copy in case you need to send it again."
+                        "The gateway stopped answering. Check \(name)'s chat; Usual Bot keeps a copy."
                 ))
         }
     }
@@ -288,7 +288,7 @@ public struct ShareView: View {
             // Saved without a chat, for Send to, saying why: sent again blindly, it could come twice.
             content.problems.append(
                 String(
-                    localized: "This may be in \(contact.name)'s chat already. Check there before you send it again."))
+                    localized: "This may already be in \(contact.name)'s chat. Check before sending again."))
             _ = try? container?.add(content, note: note)
             show(.unconfirmed(contact.name))
         }
