@@ -42,21 +42,40 @@
             #expect(clock.openness(at: now) == 1)
         }
 
-        @Test func theButtonsAtTheTrailingEndKeepTheirPlaceBesideThePanel() async {
-            let clock = SlideClock(presented: true, duration: 0.4)
-            clock.panelDistance = 390
-            clock.chatDistance = 195
-            let now = CACurrentMediaTime()
-            clock.turn(to: false, at: now)
-            clock.begin()
-            await waitFor { clock.progress(at: CACurrentMediaTime()) > 0 }
-            // Laid out at the closed chat's end, 390 right of where they sat open; the chat moves
-            // them half of that, the edge the rest, so they stay beside the panel all the way.
-            for step in 0...8 {
-                let time = CACurrentMediaTime() + Double(step) * 0.05
-                let buttons = 390 + clock.chatOffset(at: time) + clock.edgeOffset(at: time)
-                #expect(abs(buttons - clock.panelOffset(at: time)) < 0.001)
-            }
+        @Test func theFrameAfterTheTurnsHasAlreadyMoved() {
+            let clock = SlideClock(presented: false, duration: 0.4)
+            clock.turn(to: true, at: 10)
+            // The turn's frame is done at 20: the next frame, however soon, has moved by a frame
+            // of the curve. Started at 20, it read about no time and drew where the turn's had.
+            clock.startAfterTurn(at: 20)
+            let frame = CGFloat(SlideClock.curve.value(at: SlideClock.frameInterval / 0.4))
+            #expect(abs(clock.progress(at: 20) - frame) < 0.0001)
+            #expect(frame > 0.01)
+        }
+
+        @Test func theSlideEndsFromItsOwnStart() {
+            let clock = SlideClock(presented: false, duration: 0.4)
+            #expect(clock.remaining(at: 0) == nil)
+            clock.turn(to: true, at: 10)
+            // Not started yet, however long since the turn: all of it still to go.
+            #expect(clock.remaining(at: 30) == 0.4)
+            clock.startSlide(at: 30)
+            #expect(abs(clock.remaining(at: 30.1)! - 0.3) < 0.0001)
+            #expect(clock.remaining(at: 31) == 0)
+        }
+
+        @Test func closingTheMessageBoxBesideThePanelKeepsItsCaret() {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 800, height: 400), styleMask: [.titled], backing: .buffered,
+                defer: false)
+            let root = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 400))
+            window.contentView = root
+            let panel = NSView(frame: NSRect(x: 500, y: 0, width: 300, height: 400))
+            let inside = NSView(frame: NSRect(x: 520, y: 20, width: 200, height: 22))
+            let reaching = NSView(frame: NSRect(x: 100, y: 20, width: 600, height: 22))
+            for view in [panel, inside, reaching] { root.addSubview(view) }
+            #expect(LetsGoOfFocus.holds(inside, panel: panel))
+            #expect(!LetsGoOfFocus.holds(reaching, panel: panel))
         }
 
         @Test func turningBackMidwayStartsFromWhereItIs() {

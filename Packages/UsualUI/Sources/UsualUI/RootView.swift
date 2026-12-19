@@ -654,7 +654,7 @@ struct ContactsSplitView<Footer: View>: View {
                     .frame(width: sidebarWidth)
                     .overlay(alignment: .trailing) { resizeEdge }
                     // Over the chat: as a side panel closes, the chat slides in from a little
-                    // past the list's edge (`PanelSlide`).
+                    // past the list's edge (`SlideClock`).
                     .zIndex(1)
                 detailPane
             }
@@ -949,7 +949,8 @@ struct ContactsSplitView<Footer: View>: View {
             Rectangle()
                 .fill(Color.primary.opacity(0.001))
                 // Inside the list's edge: the list is drawn over the chat (for a side panel's
-                // slide), and the chat keeps its clicks.
+                // slide), and the chat keeps its clicks. No wider: the list's scroll knob sits
+                // a few points in from that edge.
                 .zoomedFrame(width: 4)
                 .pointerStyle(.frameResize(position: .trailing))
                 .gesture(

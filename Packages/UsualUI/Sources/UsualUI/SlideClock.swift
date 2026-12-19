@@ -59,14 +59,19 @@
         /// Starts the frames, once the one that turned has been drawn.
         func begin() {
             guard pending else { return }
-            // A frame back: started at the hop's own time, the next frame read about no time slid
-            // and drew where the turn's frame had, so nothing moved until the one after. One
-            // frame of the curve at most ahead of a slide that starts as the turn's frame ends.
-            DispatchQueue.main.async { [self] in startSlide(at: CACurrentMediaTime() - Self.frameInterval) }
+            DispatchQueue.main.async { [self] in startAfterTurn(at: CACurrentMediaTime()) }
+        }
+
+        /// The turn's frame is done at `time`. Starts the slide a frame back: started at `time`,
+        /// the next frame read about no time slid and drew where the turn's had, so nothing moved
+        /// until the one after. One frame of the curve at most ahead of a slide that starts as the
+        /// turn's frame ends.
+        func startAfterTurn(at time: CFTimeInterval) {
+            startSlide(at: time - Self.frameInterval)
         }
 
         /// The shortest time between two frames on the main screen.
-        private static var frameInterval: CFTimeInterval { NSScreen.main?.minimumRefreshInterval ?? 1.0 / 60 }
+        static var frameInterval: CFTimeInterval { NSScreen.main?.minimumRefreshInterval ?? 1.0 / 60 }
 
         /// Starts the slide's time at `time`, if it's turned and not started yet.
         func startSlide(at time: CFTimeInterval) {
@@ -91,6 +96,17 @@
             _ = arrivals
             return pending
         }
+
+        /// How long the slide has left at `time`: all of it while it hasn't started, nil when
+        /// it isn't sliding.
+        func remaining(at time: CFTimeInterval) -> TimeInterval? {
+            guard pending else { return nil }
+            guard let start else { return duration }
+            return max(0, start + duration - time)
+        }
+
+        /// The slide's time has started.
+        var hasStarted: Bool { start != nil }
 
         /// How far towards `presented` things are at `time`, 0 to 1.
         func progress(at time: CFTimeInterval) -> CGFloat {

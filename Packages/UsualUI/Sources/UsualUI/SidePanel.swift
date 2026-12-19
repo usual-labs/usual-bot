@@ -221,9 +221,12 @@
         /// second later so what you do next doesn't meet those frames. A new turn cancels it.
         private func settle() async {
             if clock.isSliding {
-                // The slide starts a frame after the turn.
-                try? await Task.sleep(for: .seconds(clock.duration + 0.1))
-                guard !Task.isCancelled else { return }
+                // Timed from the slide's own start, which comes from a block queued after the
+                // turn: timed from here, a late start snapped the slide to its end.
+                while let left = clock.remaining(at: CACurrentMediaTime()), left > 0 {
+                    try? await Task.sleep(for: .seconds(left + 0.02))
+                    guard !Task.isCancelled else { return }
+                }
                 clock.finish()
             }
             guard settled != isPresented else {
@@ -320,7 +323,7 @@
 
     /// While the panel closes, gives up the keyboard if it's somewhere in the panel, so typing
     /// goes to the message box again (`typingFocuses`).
-    private struct LetsGoOfFocus: NSViewRepresentable {
+    struct LetsGoOfFocus: NSViewRepresentable {
         let closing: Bool
 
         func makeNSView(context: Context) -> NSView { NSView() }
@@ -329,8 +332,14 @@
             guard closing, let window = view.window, let responder = window.firstResponder as? NSView,
                 responder !== window.contentView, responder.window === window
             else { return }
-            let panel = view.convert(view.bounds, to: nil)
-            if panel.intersects(responder.convert(responder.bounds, to: nil)) { window.makeFirstResponder(nil) }
+            if Self.holds(responder, panel: view) { window.makeFirstResponder(nil) }
+        }
+
+        /// Whether the panel holds `responder`. Inside, not just over: in a window too narrow for
+        /// the chat to move, the message box reaches under the panel, and closing it mustn't take
+        /// the caret from there. SwiftUI's fields aren't under this view, so it goes by rect.
+        static func holds(_ responder: NSView, panel: NSView) -> Bool {
+            panel.convert(panel.bounds, to: nil).contains(responder.convert(responder.bounds, to: nil))
         }
     }
 
