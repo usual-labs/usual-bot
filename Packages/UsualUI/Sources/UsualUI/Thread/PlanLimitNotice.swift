@@ -34,7 +34,7 @@ struct PlanLimitNotice: View {
                     }
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(.secondary)
-                    .macTip("Hide this warning", hint: false)
+                    .macTip("Hide", hint: false)
                     .accessibilityLabel(Text("Hide this warning"))
                 }
             }

@@ -17,6 +17,6 @@ struct CopyButton: View {
         }
         .buttonStyle(.clickable(.bordered))
         .controlSize(.small)
-        .tip("Copy these commands")
+        .accessibilityHint(Text("Copy these commands"))
     }
 }

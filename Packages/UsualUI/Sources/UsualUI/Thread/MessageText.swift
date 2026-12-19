@@ -116,7 +116,7 @@
             .buttonStyle(.clickable)
             .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
             .fixedSize()
-            .tip("Reply to the selected words")
+            .accessibilityHint(Text("Reply to the selected words"))
             .accessibilityLabel(Text("Reply"))
         }
     }

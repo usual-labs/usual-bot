@@ -127,7 +127,6 @@ struct ContextGauge: View {
         }
         .controlSize(.small)
         .disabled(!thread.canCompress)
-        .tip("Summarise the older part of this chat so the Bot has room again")
         .accessibilityHint(Text("Summarises older messages so the Bot has room again"))
         if filling {
             button.buttonStyle(.clickable(.glassProminent)).tint(Theme.needsYouInk)
@@ -173,7 +172,8 @@ struct ThinkingControl: View {
                     }
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(Theme.secondaryInk)
-                    .tip("Make this \(agentName)'s default thinking")
+                    .tip("Make Default", hint: false)
+                    .accessibilityHint(Text("Make this \(agentName)'s default thinking"))
                     .accessibilityLabel(Text("Make Default for \(agentName)"))
                 }
             }
@@ -193,7 +193,7 @@ struct ThinkingControl: View {
                     .opacity(shown == nil && draft == nil ? 0.6 : 1)
                     .labelsHidden()
                     .controlSize(.small)
-                    .tip("How hard the Bot thinks in this chat")
+                    .accessibilityHint(Text("How hard the Bot thinks in this chat"))
                     .accessibilityValue(Text(ModelControls.levelName(shown)))
                     Text(ModelControls.name(of: highest)).zoomedFont(.caption).foregroundStyle(Theme.secondaryInk)
                         .accessibilityHidden(true)
@@ -236,7 +236,7 @@ struct PromptCacheLine: View {
             }
             .zoomedFont(.caption)
             .foregroundStyle(Theme.secondaryInk)
-            .tip("While the prompt is cached, the next message costs less and starts sooner")
+            .accessibilityHint(Text("While the prompt is cached, the next message costs less and starts sooner"))
         }
     }
 

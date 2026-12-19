@@ -212,7 +212,7 @@ public struct WaitingRow: View {
                     .tip("Skips it. \(row.contact.name) is told and carries on.")
                     .disabled(!online)
                 Button("Allow Once") { answer(.once) }.defaultAnswerButton()
-                    .tip("This time only.")
+                    .accessibilityHint(Text("This time only."))
                     .disabled(!online)
             case .retry(let retry):
                 Button("Open") { openChat(row.contact.id) }.buttonStyle(.clickable(.bordered))

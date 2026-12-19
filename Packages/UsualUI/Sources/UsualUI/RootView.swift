@@ -312,10 +312,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     }
                 }
                 .accessibilityValue(needsUpdate ? Text("Update available") : Text(verbatim: ""))
-                .tip(
-                    needsUpdate
-                        ? "Plugins: update available"
-                        : "Plugins, and a Bot's browser and computer")
+                .tip("Plugins")
         }
     #endif
 
@@ -330,11 +327,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 .foregroundStyle(Theme.secondaryInk)
                 .zoomedFrame(width: 32, height: 32)
                 .inboxBadge(unread)
-                .tip(
-                    unread > 0
-                        ? "Routines: \(unread) unread in the Inbox"
-                        : "Routines: every Bot's",
-                    shortcut: TipShortcut("r", modifiers: [.command, .shift]).spoken())
+                .tip("Routines", shortcut: TipShortcut("r", modifiers: [.command, .shift]).spoken())
         }
     #endif
 

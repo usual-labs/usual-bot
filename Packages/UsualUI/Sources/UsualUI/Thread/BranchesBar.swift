@@ -102,7 +102,7 @@ private struct BranchRow: View {
                 .buttonStyle(.clickable(.borderless))
                 .scaledFont(size: 12, weight: .semibold)
                 .fixedSize()
-                .tip("Copies the branch name, to check it out on another computer.")
+                .accessibilityHint(Text("Copies the branch name, to check it out on another computer."))
                 .accessibilityLabel(Text("Copy \(name)"))
             }
         }

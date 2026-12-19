@@ -101,7 +101,12 @@ struct MicButton: View {
             .sensoryFeedback(trigger: holding) { _, holding in holding ? .start : nil }
             .sensoryFeedback(.warning, trigger: slidAway) { _, away in away }
         #endif
-        .tip(label, shortcut: shortcut)
+        // Its name alone; VoiceOver hears whether it goes through the gateway.
+        .tip(
+            throughGateway && !talking && !dictation.isListening ? String(localized: "Dictate") : label,
+            shortcut: shortcut, hint: false
+        )
+        .accessibilityHint(Text(verbatim: TipShortcut.said(label, shortcut)))
         .accessibilityLabel(Text(label))
         .accessibilityActions {
             if let talk, !dictation.isActive {

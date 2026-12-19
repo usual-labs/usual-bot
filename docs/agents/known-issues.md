@@ -172,6 +172,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   and chat windows show the sheet (`asksHermes(model:)`), and only the key one. With the ⌥Space
   panel, Routines or Report a Problem in front, the request waits and shows once a host window
   becomes key. Unverified whether that reads as a delay; add the modifier to a window that needs it.
+- **A tooltip broke inside its words, open (build 202612182230, one zoom step up).** "Dictat / e"
+  over the mic, "Settin / gs" over Settings, "Routines: every Bot's" a word per line. The lead was a
+  size left over from the tooltip before (`TooltipPanel` reuses one hosting controller), but tests
+  on the panel didn't show it: measured after a shorter tip, the same tip twice, after `setFrame`,
+  ordered in off screen, across a run loop, inside another hosting view's update, and drawn to a
+  bitmap, each gave its own size and one clean line. The tests had no `NSApp` and no pointer, which
+  the app has. Next: catch it in the app and log `measure`'s size next to the panel's frame.
 
 ## Gateway
 

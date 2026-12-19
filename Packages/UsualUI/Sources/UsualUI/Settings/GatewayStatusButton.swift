@@ -8,6 +8,7 @@ struct GatewayStatusButton<More: View>: View {
     let gateway: GatewayAddress
     @ViewBuilder let more: () -> More
     @State private var confirmsSignOut = false
+    @State private var labelIsCut = false
     @Environment(\.reportProblem) private var reportProblem
 
     var body: some View {
@@ -32,6 +33,7 @@ struct GatewayStatusButton<More: View>: View {
                 Text(label)
                     .foregroundStyle(Theme.secondaryInk)
                     .lineLimit(1)
+                    .readsCutShort($labelIsCut)
                 if hasNews { NewsDot() }
                 #if os(macOS)
                     Spacer(minLength: 0)
@@ -53,8 +55,8 @@ struct GatewayStatusButton<More: View>: View {
         .buttonStyle(.plain)
         .clickable()
         .menuIndicator(.hidden)
-        // The label cuts a long address short; the tooltip has all of it.
-        .tip(String("\(name) · \(statusText)"))
+        // The label cuts a long address short; then the tooltip has all of it.
+        .tip(labelIsCut ? String("\(name) · \(statusText)") : "", hint: false)
         .accessibilityLabel(Text("Gateway \(name), \(statusText)"))
         .accessibilityValue(hasNews ? Text("New notifications on your other gateway") : Text(""))
         .signOutConfirmation(isPresented: $confirmsSignOut, name: name, signOut: model.signOut)

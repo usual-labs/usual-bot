@@ -175,14 +175,14 @@ private struct VaultItemRow: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(.secondary)
-                    .tip("Edit \(item.label)")
+                    .tip("Edit", hint: false)
             }
             if item.isRemovable {
                 Button("Remove \(item.label)", systemImage: "trash", role: .destructive, action: remove)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(.secondary)
-                    .tip("Remove \(item.label)")
+                    .tip("Remove", hint: false)
             } else {
                 Text(manager)
                     .zoomedFont(.subheadline)

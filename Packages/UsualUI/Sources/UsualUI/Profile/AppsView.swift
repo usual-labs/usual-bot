@@ -149,7 +149,7 @@ private struct AppRow: View {
                 Text("Plugin")
                     .zoomedFont(.subheadline)
                     .foregroundStyle(.secondary)
-                    .tip("From the \(server.plugin ?? "") plugin, so it can't be changed here")
+                    .accessibilityHint(Text("From the \(server.plugin ?? "") plugin, so it can't be changed here"))
             } else {
                 Toggle(
                     isOn: Binding(

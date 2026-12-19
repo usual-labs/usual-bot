@@ -17,7 +17,7 @@ struct ModelButton: View {
 
     var body: some View {
         button
-            .tip("Model for this chat")
+            .accessibilityHint(Text("Model for this chat"))
             .accessibilityLabel(Text("Model: \(ModelControls.short(model.name))"))
             .accessibilityHint(Text("Shows the models you can switch this chat to"))
             .popover(isPresented: $isOpen, arrowEdge: .bottom) {

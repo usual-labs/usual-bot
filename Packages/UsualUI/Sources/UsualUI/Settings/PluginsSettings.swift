@@ -53,19 +53,22 @@ struct PluginsCardRow<Status: View, Action: View>: View {
     let symbol: String
     let title: LocalizedStringKey
     let line: Text
-    /// An error shows in one line, with all of it on hover.
+    /// An error shows in one line, with all of it on hover when it's cut short.
     let lines: Int
+    /// All of an error's words, for that hover.
+    let whole: String?
     let status: Status
     let action: Action
 
     init(
-        symbol: String, title: LocalizedStringKey, line: Text, lines: Int = 2,
+        symbol: String, title: LocalizedStringKey, line: Text, lines: Int = 2, whole: String? = nil,
         @ViewBuilder status: () -> Status, @ViewBuilder action: () -> Action
     ) {
         self.symbol = symbol
         self.title = title
         self.line = line
         self.lines = lines
+        self.whole = whole
         self.status = status()
         self.action = action()
     }
@@ -83,6 +86,7 @@ struct PluginsCardRow<Status: View, Action: View>: View {
                     line
                         .scaledFont(size: 13)
                         .lineLimit(lines)
+                        .tipWhenCut(whole ?? "")
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 action
@@ -132,13 +136,12 @@ private struct PluginRow: View {
     var body: some View {
         PluginsCardRow(
             symbol: "puzzlepiece.extension", title: "Usual Bot plugin", line: line,
-            lines: (problem ?? restartProblem) != nil ? 1 : 2
+            lines: (problem ?? restartProblem) != nil ? 1 : 2, whole: problem ?? restartProblem
         ) {
             status
         } action: {
             action
         }
-        .tip(problem ?? restartProblem ?? "")
     }
 
     private var line: Text {

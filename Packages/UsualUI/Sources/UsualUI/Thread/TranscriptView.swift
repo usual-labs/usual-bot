@@ -740,7 +740,7 @@ struct UserBubbleContent: View {
                 line.contentShape(Rectangle())
             }
             .buttonStyle(.clickable)
-            .tip("Show the quoted message")
+            .accessibilityHint(Text("Show the quoted message"))
         } else {
             line
         }

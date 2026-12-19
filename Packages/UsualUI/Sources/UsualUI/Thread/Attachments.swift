@@ -114,7 +114,7 @@ struct AttachButton: View {
                 .menuStyle(.button)
                 .menuIndicator(.hidden)
                 .composerGlass()
-                .tip("Attach files or a voice note", hint: false)
+                .tip("Attach", hint: false)
                 .accessibilityLabel(Text("Attach"))
             } else {
                 Button {
@@ -294,7 +294,7 @@ struct AttachmentChips: View {
                 .touchTarget(width: 26, height: 26)
         }
         .buttonStyle(.clickable)
-        .tip("Mark Up \(attachment.name)", hint: false)
+        .tip("Mark Up", hint: false)
         .accessibilityLabel(Text("Mark Up \(attachment.name)"))
         .accessibilityHint(Text("Draw on it and add numbered notes"))
     }
@@ -376,7 +376,6 @@ struct AttachmentTile: View {
                     named
                 }
                 .buttonStyle(.clickable)
-                .tip("Open \(name)", hint: false)
                 .accessibilityHint(Text("Opens it in the viewer"))
             } else {
                 named

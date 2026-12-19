@@ -85,7 +85,8 @@ struct RunningSection: View {
             .buttonStyle(.clickable(.borderless))
             .fixedSize()
             .disabled(!thread.isAttached)
-            .tip("Stops it, and tells the Bot.")
+            .tip(thread.isAttached ? "" : String(localized: "Reconnect to stop it"), hint: false)
+            .accessibilityHint(Text("Stops it, and tells the Bot."))
             .accessibilityLabel(Text("Stop what's running in the background"))
         }
     }
