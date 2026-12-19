@@ -737,9 +737,7 @@ public final class AppModel {
                 }
                 // Simple doesn't show a command's or helpers' notice in the chat, so the row shows
                 // the newest message instead. The row keeps its time and place.
-                if !isAdvancedView, contact.preview.map(GatewayTurn.isWorkPreview) == true, let line = summary.line {
-                    contact.preview = line.text
-                }
+                if hidesWorkPreview(contact) { contact.preview = summary.line?.text ?? contact.details?.description }
                 // The row names what's at work besides the reply: helpers, and between replies the
                 // commands left running. Not when that would hide a reply you haven't read.
                 if contact.activity == .working, thread.unreadCount == 0, !thread.isMarkedUnread,
@@ -753,6 +751,9 @@ public final class AppModel {
                 contact.activity = room.activity
                 contact.unreadCount = room.unreadCount
                 contact.preview = room.preview ?? contact.preview
+            } else if hidesWorkPreview(contact) {
+                // Never opened here: no message to show, so what a silent reply shows.
+                contact.preview = contact.details?.description
             }
             // Snoozed, unless it needs you; a chat that came back keeps its place at the top.
             if contact.activity != .needsYou { contact.snoozedUntil = snoozes.until[contact.id] }
@@ -766,6 +767,11 @@ public final class AppModel {
             }
             return contact
         }
+    }
+
+    /// Whether the row's preview is a command's or helpers' notice the Simple view leaves out.
+    private func hidesWorkPreview(_ contact: Contact) -> Bool {
+        !isAdvancedView && contact.preview.map(GatewayTurn.isWorkPreview) == true
     }
 
     /// What a working Bot's row says besides its last message: in the Advanced view its helpers,

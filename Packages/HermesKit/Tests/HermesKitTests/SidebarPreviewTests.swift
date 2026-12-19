@@ -88,6 +88,28 @@ struct SidebarPreviewTests {
         #expect(model.sidebarContacts.first?.preview == "Backups verified.")
     }
 
+    @Test func simpleNeverShowsABackgroundCommandsNoticeForAChatNotOpenedHere() {
+        let model = model(history: [])
+        model.threads["atlas"] = nil
+        model.contacts[0].preview = Contact.plainPreview(processPreview)
+        model.contacts[0].details = AgentDetails(profile: "atlas", description: "Keeps the backups")
+
+        model.isAdvancedView = true
+        #expect(model.sidebarContacts.first?.preview == "Background command finished")
+        model.isAdvancedView = false
+        // What a silent reply shows: the Bot's description, at the roster's time.
+        let row = model.sidebarContacts.first
+        #expect(row?.preview == "Keeps the backups")
+        #expect(row?.lastActive == rosterTime)
+        // Opened, but no message read yet: the same.
+        model.threads["atlas"] = ChatThread.sample("atlas", state: ThreadState(history: [], running: false))
+        #expect(model.sidebarContacts.first?.preview == "Keeps the backups")
+        // No description: nothing.
+        model.threads["atlas"] = nil
+        model.contacts[0].details = nil
+        #expect(model.sidebarContacts.first?.preview == nil)
+    }
+
     @Test func withoutTheChatAMessageSentWhileItWorkedSaysSo() {
         #expect(Contact.plainPreview(steerPreview) == GatewayTurn.steerPreview)
     }
