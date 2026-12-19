@@ -93,6 +93,21 @@ struct UsualBotApp: App {
             let newer = ProcessInfo.processInfo.arguments.contains("--demo-update")
             let updated = ProcessInfo.processInfo.arguments.contains("--demo-updated")
             if demo, newer || updated { model.showDemoUpdate(newer: newer, updated: updated) }
+            // --demo-quotes leaves two quotes waiting in the open chat's message box, for screenshots
+            // of the box: getting them there through a message's menu needs the pointer.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-quotes") {
+                let chat = UserDefaults.standard.string(forKey: AppModel.selectedContactKey) ?? "forge"
+                model.drafts[quotes: chat] = [
+                    DraftQuote(
+                        author: "Forge", excerpt: "The migration adds a column and backfills it in batches of 500.",
+                        mention: nil, lines: ["The migration adds a column and backfills it in batches of 500."],
+                        note: ""),
+                    DraftQuote(
+                        author: "Forge", excerpt: "It needs about four minutes of write lock on the orders table.",
+                        mention: nil, lines: ["It needs about four minutes of write lock on the orders table."],
+                        note: "Can we do this at night?"),
+                ]
+            }
             // --demo-link-down and --demo-no-network show the demo as a bad network would.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-link-down") {
                 model.showDemoLinkDown(hasNetwork: true)
