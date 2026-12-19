@@ -106,7 +106,6 @@ struct MessageRow<Content: View>: View {
     /// The pointer is over the message, or left it a moment ago (on its way to the bar).
     @State private var overMessage = false
     @State private var overBar = false
-    @Environment(\.appearsActive) private var appearsActive
     @Environment(\.colorScheme) private var colorScheme
     @State private var leaving: Task<Void, Never>?
     @State private var picking = false
@@ -120,6 +119,7 @@ struct MessageRow<Content: View>: View {
     #endif
 
     var body: some View {
+        let _ = PerfCounts.rowBodyRan(item.id)
         row
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(author))
@@ -332,18 +332,21 @@ struct MessageRow<Content: View>: View {
 
         @ViewBuilder private var barSlot: some View {
             if let actions {
-                // A window behind others still tracks the pointer passing over it.
-                let shown = picking || (appearsActive && (overMessage || overBar))
+                let hovered = picking || overMessage || overBar
                 ZStack {
                     // Made only while shown: its menu and popover for every message held up
-                    // opening a long chat.
-                    if shown {
-                        bar(actions)
-                            .onPointer { overBar = $0 }
-                            .transition(.opacity)
+                    // opening a long chat. A window behind others still tracks the pointer passing
+                    // over it, so the bar also waits for the window to be active; only the row
+                    // under the pointer reads that (`WhileActive`).
+                    if hovered {
+                        WhileActive(always: picking, animation: .easeOut(duration: 0.12)) {
+                            bar(actions)
+                                .onPointer { overBar = $0 }
+                        }
+                        .transition(.opacity)
                     }
                 }
-                .animation(.easeOut(duration: 0.12), value: shown)
+                .animation(.easeOut(duration: 0.12), value: hovered)
                 // Room for all three buttons and the time, so every reply wraps at the same width.
                 // A fixed size, so the bar coming and going as the pointer passes doesn't lay the
                 // conversation out again.

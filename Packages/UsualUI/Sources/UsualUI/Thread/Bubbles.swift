@@ -94,14 +94,33 @@ private func cardButtonSize(fill: Bool) -> ControlSize {
 private struct HoverHighlight<Highlight: Shape>: ViewModifier {
     let shape: Highlight
     @State private var isHovering = false
-    /// A window behind others still tracks the pointer passing over it.
-    @Environment(\.appearsActive) private var appearsActive
 
     func body(content: Content) -> some View {
         content
-            .background(isHovering && appearsActive ? Theme.selection.opacity(0.5) : .clear, in: shape)
+            .background {
+                // A window behind others still tracks the pointer passing over it.
+                if isHovering { WhileActive { shape.fill(Theme.selection.opacity(0.5)) } }
+            }
             .animation(.easeOut(duration: 0.1), value: isHovering)
             .onHover { isHovering = $0 }
+    }
+}
+
+/// Shows `content` only while the window is active, or `always`. Only this view reads whether the
+/// window is active: read by every row, a ⌘-Tab away or back ran every message's body in every
+/// kept chat, and the sidebar's rows, before the window's next frame.
+struct WhileActive<Content: View>: View {
+    var always = false
+    var animation: Animation?
+    @ViewBuilder let content: Content
+    @Environment(\.appearsActive) private var appearsActive
+
+    var body: some View {
+        let shown = always || appearsActive
+        ZStack {
+            if shown { content.transition(.opacity) }
+        }
+        .animation(animation, value: shown)
     }
 }
 

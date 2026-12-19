@@ -496,7 +496,9 @@ struct ContactsSplitView<Footer: View>: View {
         @State private var selection: Contact.ID?
         @State private var showsProfile = false
     #endif
-    @State private var isLooking = false
+    /// Whether you're at the window. Not state the body reads: as that, every ⌘-Tab away and back
+    /// ran the whole window's body before its next frame.
+    @State private var looking = Unobserved(false)
     @Environment(\.pushSettings) private var pushSettings
     @Environment(\.gatewayOnline) private var isOnline
     @Environment(\.botPausing) private var botPausing
@@ -515,6 +517,9 @@ struct ContactsSplitView<Footer: View>: View {
 
     var body: some View {
         content
+            #if DEBUG && os(macOS)
+                .standInActive()
+            #endif
             .pictureViewer(
                 library: library, chatName: { id in contacts.first { $0.id == id }?.name ?? "" },
                 isShown: $showsPicture
@@ -555,24 +560,21 @@ struct ContactsSplitView<Footer: View>: View {
             .onChange(of: contacts.map(\.id)) {
                 if let selection, currentID(selection) != selection { self.selection = currentID(selection) }
             }
-            .tracksLooking($isLooking)
-            .onChange(of: selection, initial: true) { _, selected in
+            .tracksLooking(Binding(get: { looking.value }, set: lookingChanged))
+            .onChange(of: selection, initial: true) { old, selected in
+                if old != selected { FrameMark.untilFrame("chat.switch") }
                 openChat.id = selected
                 #if os(iOS)
                     // A profile pushed over the last chat mustn't open over the next.
                     showsProfile = false
                 #endif
-                select(isLooking ? selected : nil)
+                select(looking.value ? selected : nil)
                 if jump?.contactID != selected { jump = nil }
                 if findingTask != nil || finding != nil, findingContact != selected { stopFinding() }
                 // Leaving a chat stops what played in it.
                 MediaPlayback.shared.stop(in: "window")
             }
             .onChange(of: query) { search.lookUp(query) }
-            .onChange(of: isLooking) { _, looking in
-                select(looking ? selection : nil)
-                focused(looking)
-            }
             .onChange(of: requested, initial: true) { _, requested in
                 guard let requested else { return }
                 selection = currentID(requested)
@@ -636,10 +638,17 @@ struct ContactsSplitView<Footer: View>: View {
         return { selection = departure.settle(open.id) }
     }
 
+    private func lookingChanged(_ now: Bool) {
+        guard now != looking.value else { return }
+        looking.value = now
+        select(now ? selection : nil)
+        focused(now)
+    }
+
     /// The list's selection, where picking the chat already open opens it again (`ChatPicking`).
     private var picking: Binding<Contact.ID?> {
         ChatPicking.binding($selection) { id in
-            select(isLooking ? id : nil)
+            select(looking.value ? id : nil)
             if let contact = contacts.first(where: { $0.id == id }) { thread(contact)?.openedAgain() }
         }
     }
@@ -661,6 +670,7 @@ struct ContactsSplitView<Footer: View>: View {
             // The rail's card for the chat under the pointer, over the conversation.
             .railHoverCards()
             .animation(.smooth(duration: 0.25), value: showsRail)
+            .onChange(of: showsRail) { _, rail in FrameMark.untilFrame(rail ? "sidebar.fold" : "sidebar.unfold") }
             // Search and New ride in the window's toolbar, beside the window buttons; the toolbar
             // also gives the title area its height. Anything drawn under it is hidden.
             .sidebarToolbar(

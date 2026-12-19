@@ -189,6 +189,7 @@ struct ThreadPane: View {
             .task(id: contact.id) { open() }
             .onChange(of: contact.id, initial: true) {
                 recent.value.use(contact.id)
+                PerfCounts.keptChats = recent.value.ids.count
                 sights.show(contact.id, of: recent.value.ids)
             }
             // Whether the agent has a computer or browser to show, asked again once the gateway is back.
