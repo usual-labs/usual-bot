@@ -73,6 +73,7 @@ struct ProfilePanel: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(.smooth(duration: 0.2), value: thread?.runningProcesses.isEmpty)
             .overlay(alignment: .topLeading) { backButton }
             .overlay(alignment: .topTrailing) { editMenu }
             .onExitCommand(perform: page == nil ? nil : { goBack() })
@@ -88,6 +89,7 @@ struct ProfilePanel: View {
             // top, then Settings rows. Its name moves into the bar once the top scrolls away.
             List { overview }
                 .listStyle(.insetGrouped)
+                .animation(.smooth(duration: 0.2), value: thread?.runningProcesses.isEmpty)
                 // Next Up's switches: the app's ink tint draws them white in dark mode.
                 .toggleStyle(.systemSwitch)
                 .navigationTitle(contact.name)
@@ -159,6 +161,7 @@ struct ProfilePanel: View {
                     .padding(.bottom, -8)
                 #endif
         }
+        if let thread { RunningSection(thread: thread) }
         #if os(iOS)
             if let description = contact.details?.description {
                 Section { ProfileAbout(description: description) }

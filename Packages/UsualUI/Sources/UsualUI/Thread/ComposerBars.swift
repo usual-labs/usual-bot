@@ -62,6 +62,12 @@ enum ComposerBar: Hashable {
         }
     }
 
+    /// Commands the Bot left running have a bar only in the Advanced view. The Simple view says so
+    /// under the chat's name (`NameLine`), and Stop is on the Bot's profile (`RunningSection`).
+    static func showsProcesses(running: Bool, advanced: Bool) -> Bool {
+        running && advanced
+    }
+
     /// `bars` in their order, side questions keeping theirs among themselves.
     static func ordered(_ bars: [ComposerBar], onPhone: Bool) -> [ComposerBar] {
         bars.enumerated()

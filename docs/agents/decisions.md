@@ -29,7 +29,10 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   It replaced the tool activity switch. The Vault stays a main profile row in both; Skills, Allowed
   and Machine fold under the profile's Advanced row in Simple, still reachable. Simple describes an
   approval from Hermes's label (`ApprovalPrompt.plainWords`); a label no rule knows shows as written,
-  so a new Hermes rule is never hidden, only less plain.
+  so a new Hermes rule is never hidden, only less plain. Simple has no bar for background commands
+  (the developer's call, December 2026: it took room for something you rarely act on): the chat's
+  name says "Working" under it (with the time on the Mac, dropped when the window is too narrow),
+  and Stop is in a Running section first on the Bot's profile, shown in both views.
 - Fast mode isn't built. Only a message that starts with a command runs it; a `/skill` later in the
   text is sent as written, as in the official app.
 
