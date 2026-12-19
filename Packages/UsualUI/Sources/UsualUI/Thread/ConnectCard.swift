@@ -98,9 +98,9 @@ struct ConnectCard: View {
         let notes = request.targets.compactMap(\.instructions)
         if let first = notes.first { return "\(first)" }
         if request.targets.allSatisfy({ $0.kind == .mcp }) {
-            return "You sign in on the app's page. The sign-in stays on your gateway."
+            return "You sign in on its own page. The sign-in stays on your gateway."
         }
-        return "You sign in on the app's page. The account stays in your Nous Portal."
+        return "You sign in on its own page. The account stays in your Nous Portal."
     }
 
     @ViewBuilder private var listBody: some View {

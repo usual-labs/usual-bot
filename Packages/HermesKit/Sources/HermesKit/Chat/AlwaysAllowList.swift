@@ -84,7 +84,8 @@ public final class AlwaysAllowList {
             guard let current = try await read(auth) else {
                 isOldFormat = true
                 rules = []
-                problem = String(localized: "These rules are saved in an older form. Change them in config.yaml.")
+                // The page already says the rules are in an older form, and where to change them.
+                problem = nil
                 return false
             }
             // Already gone, by hand or from another app.

@@ -179,11 +179,11 @@ extension AppModel {
         while !thread.hasFullHistory {
             if thread.historyOmitted {
                 return String(
-                    localized: "\(contact.name)'s chat is too long to load here, so this message can't be shown.")
+                    localized: "This message is too far back in \(contact.name)'s chat to load here.")
             }
             if case .failed(let problem) = thread.phase { return problem }
             if case .offline = link {
-                return String(localized: "Usual Bot isn't connected to the gateway, so it can't load this message yet.")
+                return String(localized: "Not connected to the gateway, so this message can't load yet.")
             }
             guard ContinuousClock.now < deadline else {
                 return String(localized: "\(contact.name)'s chat is taking too long to load. Try again in a moment.")

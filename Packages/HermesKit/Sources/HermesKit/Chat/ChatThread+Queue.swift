@@ -261,7 +261,7 @@ extension ChatThread {
             queue[index].isHeld = true
             queue[index].admissionID = nil
             state.addNotice(
-                String(localized: "Couldn't queue it on the gateway, so it waits here: \(AppModel.describe(error))"))
+                String(localized: "The gateway couldn't queue it, so it's queued here: \(AppModel.describe(error))"))
             return error
         }
     }

@@ -91,7 +91,7 @@ struct VaultListTests {
         async let failed: Void = list.refresh()
         _ = try await gateway.answer(0, method: "vault.list", error: (-32601, "unknown method: vault.list"))
         await failed
-        #expect(list.phase == .failed("This gateway's Hermes has no credential vault. Update Hermes on it."))
+        #expect(list.phase == .failed("Update Hermes to use the vault."))
 
         let offline = VaultList(profile: "scout", channel: { nil }, gatewayIsUnencrypted: { false })
         await offline.refresh()

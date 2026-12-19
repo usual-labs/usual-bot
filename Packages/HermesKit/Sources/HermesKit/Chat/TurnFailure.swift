@@ -243,17 +243,17 @@ public struct TurnFailure: Equatable, Sendable {
         case .signIn(let apiKey, let keyName):
             if opensHermes { return nil }
             if apiKey, let keyName {
-                return String(localized: "Replace \(keyName) in Hermes on your gateway, then try again.")
+                return String(localized: "Replace \(keyName) in Hermes, then try again.")
             }
             return apiKey
-                ? String(localized: "Replace the key in Hermes on your gateway, then try again.")
-                : String(localized: "Sign in again in Hermes on your gateway, then try again.")
+                ? String(localized: "Replace the key in Hermes, then try again.")
+                : String(localized: "Sign in again in Hermes, then try again.")
         case .billing(let url):
             return url == nil ? String(localized: "Add credit with the provider, or switch to another model.") : nil
         case .noModel:
             return opensHermes ? nil : String(localized: "Sign in or add a key in Hermes, then try again.")
         case .model where code == "context_overflow" || code == "payload_too_large":
-            return String(localized: "Switch to a bigger model, or compress the chat in its profile.")
+            return String(localized: "Switch to a bigger model, or summarise the chat in its profile.")
         default:
             return nil
         }
@@ -278,7 +278,7 @@ extension TurnFailure {
     static func roomReason(_ code: String?) -> String? {
         switch code ?? "" {
         case "provider_auth_or_access":
-            String(localized: "its provider turned down its sign-in or key. Sign in again in Hermes on your gateway.")
+            String(localized: "its provider turned down its sign-in or key. Sign in again in Hermes.")
         case "provider_quota_limit": String(localized: "its provider is out of credit or quota.")
         case "provider_rate_limit": String(localized: "its provider's limit is used up for now. Try again later.")
         case "provider_server_error": String(localized: "its provider couldn't answer just now. Try again.")

@@ -1129,7 +1129,7 @@ public final class ChatThread {
                 state.addNotice(
                     String(
                         localized:
-                            "Hermes couldn't confirm the agent took in your message. If the reply misses it, send it again."
+                            "The Bot may have missed your message. If its reply ignores it, send it again."
                     ))
                 return true
             default:

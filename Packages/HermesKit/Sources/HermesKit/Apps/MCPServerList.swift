@@ -291,7 +291,7 @@ public final class MCPServerList {
         }
         notice = nil
         problem = String(
-            localized: "“\(name)” didn't show up. The gateway may still be fetching it, or it failed there.")
+            localized: "“\(name)” didn't show up. It may still be loading, or it failed.")
     }
 
     /// Clears the notice and problem, say when a sheet opens.

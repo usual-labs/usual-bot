@@ -75,7 +75,7 @@ extension ChatThread {
 
     struct ExportUnsupported: LocalizedError {
         var errorDescription: String? {
-            String(localized: "This gateway's Hermes can't export chats. Update Hermes on it to export.")
+            String(localized: "Update Hermes to export chats.")
         }
     }
 }

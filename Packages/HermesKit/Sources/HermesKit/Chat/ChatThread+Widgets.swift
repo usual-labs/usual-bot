@@ -33,7 +33,7 @@ extension ChatThread {
         if state.isRunning {
             guard queuesOnGateway else {
                 return .undelivered(
-                    .busy, String(localized: "The agent is still replying. Try again when it's done."))
+                    .busy, String(localized: "The Bot is still replying. Try again when it's done."))
             }
             let item = QueuedMessage(id: Self.widgetPrefix + UUID().uuidString, text: prompt, isFromWidget: true)
             queue.append(item)

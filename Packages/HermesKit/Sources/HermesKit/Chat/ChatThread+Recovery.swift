@@ -112,7 +112,7 @@ extension ChatThread {
             state.addNotice(
                 String(
                     localized:
-                        "Usual Bot went offline as “\(task.task)” was starting; if no answer comes, start it again."))
+                        "Usual Bot went offline as “\(task.task)” started. If no answer comes, start it again."))
         }
         backgroundTasks.removeAll { $0.id.hasPrefix("local-") && unanswered.contains($0.id) }
     }

@@ -224,7 +224,7 @@ private struct OutlineKey: Equatable {
             NavigationStack {
                 List {
                     if !hasAll {
-                        Text("Only the newest messages are loaded on this device, so earlier days aren't listed.")
+                        Text("Earlier days aren't listed: only recent messages are loaded here.")
                             .scaledFont(size: 13)
                             .foregroundStyle(Theme.secondaryInk)
                     }

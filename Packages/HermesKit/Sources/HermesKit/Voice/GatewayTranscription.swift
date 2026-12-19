@@ -99,7 +99,7 @@ public final class GatewayTranscriber {
             }
             if detail.localizedCaseInsensitiveContains("no stt provider") {
                 return String(
-                    localized: "No speech-to-text on this gateway. Set one up in Hermes, or use On-device.")
+                    localized: "Hermes has no speech-to-text. Set one up there, or use On-device.")
             }
             // A route this Hermes doesn't have answers FastAPI's plain "Not Found".
             if status == 404, message == nil || detail == "Not Found" {

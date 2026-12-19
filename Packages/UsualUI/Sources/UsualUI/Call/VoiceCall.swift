@@ -178,7 +178,7 @@ final class VoiceCall {
         return .fail(
             String(
                 localized:
-                    "Speech recognition couldn't start (\(error.localizedDescription)). Turn on Dictation in \(settings), or choose another language in call settings."
+                    "Speech recognition couldn't start (\(error.localizedDescription)). Turn on Dictation in \(settings), or pick another language."
             ))
     }
 

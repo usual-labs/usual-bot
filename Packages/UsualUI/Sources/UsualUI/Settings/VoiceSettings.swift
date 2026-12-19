@@ -36,8 +36,8 @@ struct VoiceSettings: View {
         } footer: {
             Text(
                 engine == CallSettings.gateway
-                    ? "Your voice goes to your gateway's speech services, which may cost money. Its voice is set in Hermes."
-                    : "Automatic uses GPT-Live when your gateway is set to it, else On-device. GPT-Live needs an OpenAI key on your gateway, and OpenAI bills the minutes."
+                    ? "Your voice goes to your gateway's speech service, which may charge you."
+                    : "Automatic uses GPT-Live if your gateway has it, else On-device. GPT-Live needs an OpenAI key, and OpenAI bills by the minute."
             )
         }
         Section {

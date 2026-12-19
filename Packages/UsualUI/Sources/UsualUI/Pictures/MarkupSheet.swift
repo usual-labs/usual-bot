@@ -166,7 +166,7 @@ struct MarkupSheet: View {
 
     @ViewBuilder private var notes: some View {
         if renderFailed {
-            Text("The marks couldn't be drawn into the picture. Try Done again, or Cancel to send it as it is.")
+            Text("Couldn't add the marks. Try Done again, or Cancel to send it without them.")
                 .scaledFont(size: 12.5)
                 .foregroundStyle(Theme.secondaryInk)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -176,7 +176,7 @@ struct MarkupSheet: View {
             Text(
                 tool == .pin
                     ? "Tap the picture to drop a numbered pin, then write what it's about."
-                    : "Draw on the picture, or pick Pin to drop numbered notes. The notes go with the picture as text."
+                    : "Draw, or pick Pin to add numbered notes. Notes go with the picture as text."
             )
             .scaledFont(size: 12.5)
             .foregroundStyle(Theme.secondaryInk)

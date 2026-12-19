@@ -156,7 +156,7 @@ extension ChatThread {
     static var reclaimedNotice: String {
         String(
             localized:
-                "Hermes closed this chat on the gateway, so it's reconnecting. Your messages are safe; a reply that was running may have stopped."
+                "Hermes closed this chat, so it's reconnecting. A running reply may have stopped."
         )
     }
 

@@ -51,7 +51,7 @@ extension ChatThread {
         let name = String(text.prefix { !$0.isWhitespace }).lowercased()
         guard typedNotInMessenger.contains(name) else { return nil }
         return String(
-            localized: "Usual Bot keeps one chat with each Bot, so \(name) doesn't work here. Nothing was sent.")
+            localized: "\(name) doesn't work here: it's one chat per Bot. Nothing was sent.")
     }
 
     /// Loads the `/` menu: the agent's skills, its quick and plugin commands, and Hermes's

@@ -129,7 +129,7 @@ struct GatewaySpeechTests {
         #expect(
             problem(
                 .http(status: 400, message: "No TTS provider available. Enable Edge TTS with: pip install edge-tts"))
-                == "No text-to-speech on this gateway. Set one up in Hermes, or use On-device.")
+                == "Hermes has no text-to-speech. Set one up there, or use On-device.")
         #expect(
             problem(.http(status: 404, message: "Not Found"))
                 == "Update Hermes to use Gateway calls, or use On-device.")

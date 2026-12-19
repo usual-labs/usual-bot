@@ -65,7 +65,7 @@ enum BotMetaWrite {
             if result["applied"]?["ui_meta_conflicts"] != nil { continue }
             guard result["applied"]?["ui_meta"]?.boolValue == true else {
                 throw GatewayError.rpc(
-                    code: 0, message: String(localized: "The gateway didn't save it. Update Hermes and try again."))
+                    code: 0, message: String(localized: "Hermes didn't save it. Update Hermes and try again."))
             }
             return
         }

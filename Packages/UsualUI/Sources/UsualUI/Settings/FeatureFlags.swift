@@ -24,7 +24,7 @@ struct FeatureFlag: Identifiable, Sendable {
         #endif
         return FeatureFlag(
             key: "labs.chatOutline", title: "Show an outline beside long chats",
-            detail: "A slim rail marks each day and each of your messages; click one to go there.",
+            detail: "A rail marks each day and your messages. Click one to go there.",
             isAvailable: mac)
     }()
 

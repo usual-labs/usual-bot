@@ -40,7 +40,7 @@ public struct LiveActivity: Equatable, Sendable {
 
     /// What the turn is waiting on, when that's something other than the model thinking.
     public var status: String? {
-        compressing ? String(localized: "Compressing the conversation…") : wait
+        compressing ? String(localized: "Summarising the chat…") : wait
     }
 
     /// The latest line of the agent's reasoning, when Hermes is set to share it.

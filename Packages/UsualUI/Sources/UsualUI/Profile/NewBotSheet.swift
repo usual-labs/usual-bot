@@ -233,7 +233,7 @@ struct NewBotSheet: View {
             notes.append(
                 String(
                     localized:
-                        "\(name) is ready but can't reply yet: it has no model. Choose one in the Hermes app."
+                        "\(name) is ready but has no model yet. Choose one in the Hermes app."
                 ))
         }
         if bot.pictureFailed {

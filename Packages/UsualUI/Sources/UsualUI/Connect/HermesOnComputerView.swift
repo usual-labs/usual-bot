@@ -27,7 +27,7 @@
                     FirstRunButton(title: Text("Hermes Cloud"), line: Text("Paste its address from Nous Portal")) {
                         enterAddress(.cloud)
                     }
-                    FirstRunButton(title: Text("My own server"), line: Text("Follow the guide")) {
+                    FirstRunButton(title: Text("Another computer"), line: Text("Follow the guide")) {
                         openURL(FirstRunLinks.hermesGuide)
                         enterAddress(.server)
                     }

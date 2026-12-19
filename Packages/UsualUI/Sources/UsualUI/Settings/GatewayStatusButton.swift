@@ -135,7 +135,7 @@ struct NewsDot: View {
 /// What signing out does, under the button and in its confirmation.
 struct SignOutNote: View {
     var body: some View {
-        Text("Signing out removes this gateway's saved sign-in and cached chats from this device.")
+        Text("Removes this gateway's sign-in and cached chats from this device.")
     }
 }
 
@@ -148,10 +148,8 @@ extension AppModel.Link {
             return dialect == .canonical
                 ? String(localized: "Connected")
                 : String(
-                    localized: """
-                        Connected to the dashboard, so routines and other Bots can't post in chats. \
-                        Connect to the gateway's web app instead.
-                        """)
+                    localized:
+                        "Connected to the dashboard, so routines and other Bots can't post. Use the web app instead.")
         case .connecting: return String(localized: "Connecting…")
         case .offline(let reason): return reason
         }

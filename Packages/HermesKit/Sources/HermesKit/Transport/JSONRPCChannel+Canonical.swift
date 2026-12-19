@@ -29,12 +29,12 @@ struct CanonicalRefusal: Error, Equatable {
         case "launch_credentials_unavailable":
             return String(localized: "Hermes has no working sign-in for that model's provider.")
         case "runtime_coordination_required":
-            return String(localized: "The gateway can't run rooms right now. Restart Hermes and try again.")
+            return String(localized: "Hermes can't run rooms right now. Restart it and try again.")
         case "unsupported_command": return detail ?? String(localized: "Hermes doesn't run that command here.")
         case "export_too_large": return String(localized: "This chat is too long for Hermes to export.")
         case "invalid_params":
             return detail.map { String(localized: "Hermes didn't accept the request: \($0)") }
-                ?? String(localized: "Hermes didn't accept the request. Updating Usual Bot or Hermes may fix it.")
+                ?? String(localized: "Hermes didn't accept the request. Try updating Usual Bot or Hermes.")
         default:
             return detail ?? String(localized: "Hermes refused: \(reason.replacingOccurrences(of: "_", with: " ")).")
         }

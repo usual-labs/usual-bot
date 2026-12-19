@@ -61,7 +61,7 @@ struct RoutinesView: View {
                         .disabled(list.phase != .ready)
                 }
             } footer: {
-                Text("You can also ask \(agentName) in chat, like “every Monday at 9, check our dependencies”.")
+                Text("Or ask \(agentName) in chat, like “every Monday at 9, check our dependencies”.")
             }
         }
         #if DEBUG

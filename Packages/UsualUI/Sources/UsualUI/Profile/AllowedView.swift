@@ -121,7 +121,7 @@ private struct AllowedSections: View {
             ProfileSectionHeader("In This Chat")
         } footer: {
             Text(
-                "These last until the chat is compressed or the gateway restarts, and can't be removed sooner."
+                "These last until the gateway restarts or the chat is summarised."
             )
         }
     }
@@ -129,7 +129,7 @@ private struct AllowedSections: View {
     @ViewBuilder private var rules: some View {
         if list.isOldFormat {
             Text(
-                "These rules are in an older form Usual Bot can't show. Hermes still uses them: see command_allowlist in \(agentName)'s config.yaml."
+                "These rules are in an older form. Hermes still uses them: see command_allowlist in config.yaml."
             )
             .foregroundStyle(.secondary)
         } else if list.rules.isEmpty {

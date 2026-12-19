@@ -51,7 +51,7 @@ extension AppModel {
     public func locate(_ request: MessageRequest) async -> MessageLocation {
         let gone = MessageLocation.unavailable(String(localized: "That message is no longer here."))
         let offline = MessageLocation.unavailable(
-            String(localized: "Usual Bot isn't connected to the gateway, so it can't load this message yet."))
+            String(localized: "Not connected to the gateway, so this message can't load yet."))
         let deadline = ContinuousClock.now + .seconds(30)
         // Opened before this device has listed the gateway's chats: they come with the first roster.
         while contacts.isEmpty {

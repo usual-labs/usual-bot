@@ -32,7 +32,7 @@ enum PlayableText {
     }
 
     static let unplayable = String(
-        localized: "Usual Bot can't play this type of file. Share it to open it in another app.")
+        localized: "Usual Bot can't play this file. Share it to open it elsewhere.")
     static let didNotPlay = String(localized: "Couldn't play this file. Share it to open it in another app.")
 
     /// `0:07`, `12:30`, `1:02:03`.

@@ -210,7 +210,7 @@ public final class VaultList {
     /// An error in words for the UI, with no secret in it.
     private static func message(for error: any Error, removing secrets: [String] = []) -> String {
         if case .rpc(-32601, _) = error as? GatewayError {
-            return String(localized: "This gateway's Hermes has no credential vault. Update Hermes on it.")
+            return String(localized: "Update Hermes to use the vault.")
         }
         return VaultRedaction.scrub(AppModel.describe(error), removing: secrets)
     }

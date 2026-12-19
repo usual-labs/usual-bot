@@ -22,7 +22,7 @@ public enum ShortcutProblem: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .signedOut:
-            String(localized: "Usual Bot isn't signed in to a gateway. Open Usual Bot and sign in, then try again.")
+            String(localized: "Usual Bot isn't signed in. Open it and sign in, then try again.")
         case .offline(let reason):
             String(localized: "Usual Bot couldn't reach your gateway, so nothing was sent. \(reason)")
         case .noSuchChat:
@@ -45,16 +45,16 @@ public enum ShortcutProblem: Error, Equatable, LocalizedError {
         case .otherGateway(let name?):
             String(
                 localized:
-                    "That's on your other gateway, \(name). Switch to it in Usual Bot, then try again. Nothing was sent."
+                    "That's on your other gateway, \(name). Switch to it, then try again. Nothing was sent."
             )
         case .otherGateway(nil):
             String(
                 localized:
-                    "That was on a gateway this device isn't signed in to any more. Choose again in the shortcut.")
+                    "That gateway isn't signed in on this device. Choose again in the shortcut.")
         case .behindUnsent(let name):
             String(
                 localized:
-                    "Your message to \(name) is waiting behind one that didn't send. Open the chat to send them.")
+                    "Queued behind a message that didn't send. Open the chat to send both.")
         }
     }
 }

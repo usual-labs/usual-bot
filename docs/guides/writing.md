@@ -7,16 +7,21 @@ Every word in the app should help someone act. When in doubt, cut.
 2. **No how-it-works in the Simple view.** What Hermes or the gateway does inside, what a plugin or
    token is, why iOS behaves as it does: leave it out. If someone needs it to act, it's one clause;
    if it's background, it goes in the user guide or stays in the Advanced view.
-3. **One name per thing:** chat (not conversation), Bot (not agent or bot), gateway (not server).
-   "Hermes" only for the software you install or update. "Usual Bot", not "the app" or "we".
+3. **One name per thing:** chat (not conversation or thread), Bot (not agent or bot), gateway (not
+   server). "Hermes" only for the software you install or update, and not both for one thing in one
+   line: "Update Hermes", not "Update Hermes on your gateway". "Usual Bot", not "the app" or "we".
+   Another product's bot (Telegram's, or the one you're moving from) stays lowercase.
 4. **One word for a message that hasn't gone yet:** Queued.
-5. **Buttons and menu items are Title Case** ("Allow Once", "Don't Allow"). Everything else is a
-   sentence.
-6. **Small places get few words.** A footnote under a card, a tooltip or a line in the message box is
+5. **Buttons and menu items are Title Case** ("Allow Once", "Don't Allow"). Everything else,
+   picker options included, is a sentence.
+6. **A command keeps Hermes's spelling** (`/compress`); the sentence around it uses the plain word.
+   Summarise the chat, not compress or compact it.
+7. **Small places get few words.** A footnote under a card, a tooltip or a line in the message box is
    a handful of words, not a sentence with clauses.
-7. **Never drop a warning** that stops someone losing work or leaking something ("This can't be
+8. **Never drop a warning** that stops someone losing work or leaking something ("This can't be
    undone", "others on your network could read this"). Shorten it instead.
-8. **Symbols as the Mac shows them** (⌘Z) in visible text. VoiceOver text spells them out.
+9. **Symbols as the Mac shows them** (⌘Z) in visible text. VoiceOver text spells them out.
+10. **British spelling:** summarise, cancelled, colour, behaviour.
 
 Tooltips, VoiceOver labels and hints use the same words as what's shown. When two lines on one card
 say the same thing, keep one.

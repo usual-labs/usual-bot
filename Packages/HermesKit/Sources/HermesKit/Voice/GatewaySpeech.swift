@@ -93,7 +93,7 @@ public final class GatewaySpeaker {
             let detail = message ?? ""
             if detail.localizedCaseInsensitiveContains("no tts provider") {
                 return String(
-                    localized: "No text-to-speech on this gateway. Set one up in Hermes, or use On-device.")
+                    localized: "Hermes has no text-to-speech. Set one up there, or use On-device.")
             }
             if status == 404, message == nil || detail == "Not Found" {
                 return String(localized: "Update Hermes to use Gateway calls, or use On-device.")

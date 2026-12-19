@@ -267,7 +267,7 @@
             case .screenRecording:
                 String(
                     localized:
-                        "macOS will ask to let Usual Bot record the screen. It takes a picture only when you ask, for your gateway only."
+                        "macOS will ask to let Usual Bot record the screen. It only takes a picture when you ask."
                 )
             case .accessibility:
                 String(
@@ -282,7 +282,7 @@
             case .screenRecording:
                 String(
                     localized:
-                        "Turn on Screen Recording for Usual Bot, then try again. macOS may ask to reopen it first."
+                        "Turn on Screen Recording for Usual Bot, then try again."
                 )
             case .accessibility:
                 String(

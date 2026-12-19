@@ -120,7 +120,7 @@ extension AppModel {
                 returnToSendTo(
                     item,
                     String(
-                        localized: "\(target.name) isn't on the gateway in use, so it wasn't sent. Pick a chat for it.")
+                        localized: "\(target.name) isn't on this gateway, so it wasn't sent. Pick a chat for it.")
                 )
                 continue
             }

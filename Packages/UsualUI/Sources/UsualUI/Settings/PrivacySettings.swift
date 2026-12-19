@@ -65,7 +65,7 @@ struct PrivacySettings: View {
                 "Quick Message and the menu bar lock too. Replies and queued messages carry on while it's locked.")
         #else
             return Text(
-                "Replies and queued messages carry on while it's locked, and the app switcher shows no chats.")
+                "Replies and queued messages carry on. The App Switcher hides your chats.")
         #endif
     }
 

@@ -144,12 +144,9 @@ import HermesKit
             let alert = UIAlertController(
                 title: String(localized: "Sign in with Google in Safari"),
                 message: String(
-                    localized: """
-                        Google doesn't allow signing in inside apps, so this gateway's sign-in opens \
-                        in Safari, which reaches your tailnet only through the Tailscale VPN. Turn \
-                        the VPN on in the Tailscale app and sign in again. Once you're signed in, \
-                        you can turn it off.
-                        """),
+                    localized:
+                        "Safari needs the Tailscale VPN to reach your gateway. Turn it on in Tailscale, then sign in again."
+                ),
                 preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
             sheet?.dismiss(animated: true) { Self.topViewController()?.present(alert, animated: true) }

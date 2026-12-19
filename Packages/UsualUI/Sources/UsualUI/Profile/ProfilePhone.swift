@@ -238,7 +238,7 @@
                                 ProgressView()
                                 Text(
                                     advanced
-                                        ? LocalizedStringKey("Compressing… summarizing older messages.")
+                                        ? LocalizedStringKey("Summarising older messages…")
                                         : "Making room…"
                                 )
                                 .foregroundStyle(Theme.secondaryInk)
@@ -268,7 +268,7 @@
                 LabeledContent("Written by the model", value: ChatThread.tokens(usage.output))
                 LabeledContent("Calls", value: usage.calls.formatted())
                 if usage.compressions > 0 {
-                    LabeledContent("Compressed") { Text("^[\(usage.compressions) time](inflect: true)") }
+                    LabeledContent("Summarised") { Text("^[\(usage.compressions) time](inflect: true)") }
                 }
             } header: {
                 ProfileSectionHeader("This Chat So Far")
@@ -295,7 +295,7 @@
             }
             let what = String(
                 localized:
-                    "Hermes summarizes older messages. You still see them here."
+                    "Hermes summarises older messages. You still see them here."
             )
             return filling ? String(localized: "Filling up. \(what)") : what
         }
