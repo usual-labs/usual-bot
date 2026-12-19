@@ -30,14 +30,15 @@ struct BrowserSettings: View {
     }
 
     /// A menu with its name and a grey line. iPhone's form put such a menu on a line of its own
-    /// under them, so there it sits on the right, centred on both, as a switch does. The Mac's
-    /// `SettingsRowStyle` already does that.
+    /// under them (`LabeledContent` too), so there it sits on the right, centred on both, as a
+    /// switch does. The Mac's `SettingsRowStyle` already does that.
     @ViewBuilder private func row<Value: Hashable>(
         selection: Binding<Value>, name: Text, line: Text, @ViewBuilder options: () -> some View
     ) -> some View {
         #if os(iOS)
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
+                // 4 pt is the gap a switch's two-line label leaves between them (iOS 26).
+                VStack(alignment: .leading, spacing: 4) {
                     name
                     line.font(.subheadline).foregroundStyle(.secondary)
                 }
