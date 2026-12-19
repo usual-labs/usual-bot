@@ -486,23 +486,31 @@ struct ThreadPane: View {
     /// own: bare, a new identity reached the header and message box modified onto `content`, and
     /// every switch built them again too.
     private var keptTranscripts: some View {
-        ForEach(keptChats, id: \.contact.id) { chat in
+        let chats = keptChats
+        let hidden = chats.map(\.contact.id).filter { $0 != contact.id }
+        return ForEach(chats, id: \.contact.id) { chat in
             let shown = chat.contact.id == contact.id
-            KeptTranscript(
-                chat: chat, sight: sights.sight(of: chat.contact.id, shown: shown),
-                composerRoom: composerRooms.room(for: chat.contact.id),
-                jump: shown ? jump ?? finder.jump : nil,
-                actions: actions(contact: chat.contact, thread: chat.thread),
-                editing: shown ? editing : nil,
-                jumped: { [finder] in
-                    jumped()
-                    finder.jumpTaken()
-                }
-            )
-            // Only what it shows: the pane hands down new closures on every update, and each
-            // would have built every kept chat's transcript again.
-            .equatable()
+            HeldWidth(order: hidden.firstIndex(of: chat.contact.id)) {
+                keptTranscript(chat, shown: shown)
+            }
         }
+    }
+
+    private func keptTranscript(_ chat: KeptChat, shown: Bool) -> some View {
+        KeptTranscript(
+            chat: chat, sight: sights.sight(of: chat.contact.id, shown: shown),
+            composerRoom: composerRooms.room(for: chat.contact.id),
+            jump: shown ? jump ?? finder.jump : nil,
+            actions: actions(contact: chat.contact, thread: chat.thread),
+            editing: shown ? editing : nil,
+            jumped: { [finder] in
+                jumped()
+                finder.jumpTaken()
+            }
+        )
+        // Only what it shows: the pane hands down new closures on every update, and each would
+        // have built every kept chat's transcript again.
+        .equatable()
     }
 
     private func tookComposer(_ measure: ComposerMeasure) {
@@ -605,6 +613,9 @@ struct NamePill: View {
                         .keyboardShortcut("i", modifiers: .command)
                     #else
                         .buttonStyle(.clickable)
+                        // It sits in the window's top strip, where a press that moved a little
+                        // dragged the window as well as opening the panel.
+                        .keepsWindowStill()
                     #endif
             } else {
                 label
@@ -776,6 +787,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                         .overlay(alignment: .trailing) {
                             HStack(spacing: 8) { actions }.padding(.trailing, ThreadPane.composerMargin)
                                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { actionsWidth = $0 }
+                                // At the chat's trailing end: with a side panel's edge as it slides.
+                                .slidesWithPanelEdge()
                         }
                         // Centres the name on the line of the window buttons and the sidebar's.
                         .padding(.top, ThreadPane.barEdgeMargin)

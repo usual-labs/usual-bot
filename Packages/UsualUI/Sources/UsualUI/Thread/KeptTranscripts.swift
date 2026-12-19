@@ -45,6 +45,53 @@ struct RecentChats: Equatable {
     }
 }
 
+/// Mac: while a side panel opens or closes, the chats kept out of sight keep the width they had
+/// (`width`), so the first frame lays out only the chat on screen. The first `released` of them,
+/// in the order they're kept, have taken the new width since.
+struct PanelHold: Equatable {
+    let width: CGFloat
+    let released: Int
+}
+
+extension EnvironmentValues {
+    @Entry var panelHold: PanelHold? = nil
+}
+
+/// A kept transcript at the width a side panel's slide holds it to (`PanelHold`), or at the
+/// pane's. `order` is its place among the chats kept out of sight; `nil` on screen, which is
+/// never held. A view of its own, so a change to the hold runs this body and not the pane's.
+struct HeldWidth<Content: View>: View {
+    let order: Int?
+    @ViewBuilder let content: Content
+    @Environment(\.panelHold) private var hold
+
+    var body: some View {
+        WidthHold(width: width) { content }
+    }
+
+    private var width: CGFloat? {
+        guard let order, let hold, order >= hold.released else { return nil }
+        return hold.width
+    }
+}
+
+/// Offers its one view `width`, or its own width with none, and takes the room it's offered
+/// either way: a held chat wider than the pane mustn't widen the pane.
+private struct WidthHold: Layout {
+    let width: CGFloat?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard width != nil else { return subviews.first?.sizeThatFits(proposal) ?? .zero }
+        return proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(
+            at: bounds.origin, anchor: .topLeading,
+            proposal: ProposedViewSize(width: width ?? bounds.width, height: bounds.height))
+    }
+}
+
 /// A chat kept out of sight: the contact and the chat behind it.
 struct KeptChat {
     let contact: Contact

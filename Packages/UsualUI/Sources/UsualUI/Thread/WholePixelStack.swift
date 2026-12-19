@@ -50,7 +50,11 @@ struct WholePixelStack: Layout {
             anchor?.top(
                 of: rows.map { $0[RowIdentity.self] }, at: placed.tops, height: placed.height, padding: padding,
                 hold: hold) ?? padding
-        return CGSize(width: sizes.map(\.width).max() ?? 0, height: top + placed.height + padding)
+        // As wide as offered, even when a row is wider: as wide as its widest row, the column
+        // was centred wider than the chat, and every row lost its leading edge, a wide table's
+        // first column with it. Such a row runs past the trailing edge instead.
+        return CGSize(
+            width: proposal.width ?? sizes.map(\.width).max() ?? 0, height: top + placed.height + padding)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

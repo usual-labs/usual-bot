@@ -476,8 +476,10 @@ struct ContactsSplitView<Footer: View>: View {
         /// decides is state.
         @State private var windowWidth = WindowWidth()
         @State private var windowRoom = WindowRoom()
-        /// The open profile or room panel's usual width; 0 with none.
-        @State private var panelWidth: CGFloat = 0
+        /// The open profile or room panel's usual width; 0 with none. Unobserved: what it decides
+        /// is state (`windowRoom`, and the window's minimum width in `RoomForPanel`), so opening a
+        /// panel doesn't run this body.
+        @State private var panelWidth = Unobserved<CGFloat>(0)
         @State private var showsPalette = false
         @State private var showsShortcuts = false
         /// Back and Forward through the chats you opened.
@@ -490,7 +492,6 @@ struct ContactsSplitView<Footer: View>: View {
         @State private var commandHeld = false
         /// The open chat, reopened at the next launch.
         @AppStorage(AppModel.selectedContactKey) private var selection: Contact.ID?
-        @AppStorage("showsProfile") private var showsProfile = false
     #else
         @State private var selection: Contact.ID?
         @State private var showsProfile = false
@@ -652,6 +653,9 @@ struct ContactsSplitView<Footer: View>: View {
                     .environment(\.chatShortcuts, commandHeld ? ChatOrder.numbered(shownChats.map(\.id)) : [:])
                     .frame(width: sidebarWidth)
                     .overlay(alignment: .trailing) { resizeEdge }
+                    // Over the chat: as a side panel closes, the chat slides in from a little
+                    // past the list's edge (`SlideClock`).
+                    .zIndex(1)
                 detailPane
             }
             // The rail's card for the chat under the pointer, over the conversation.
@@ -670,15 +674,19 @@ struct ContactsSplitView<Footer: View>: View {
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             // Room for the open panel too: without it, a narrow window's panel pushes the sidebar
             // and the chat off its sides.
-            .frame(minWidth: railWidth + zoomed(Self.chatMinWidth) + panelWidth)
-            .onPreferenceChange(OpenPanelWidth.self) { panelWidth = $0 }
+            .modifier(
+                RoomForPanel(base: railWidth + zoomed(Self.chatMinWidth)) {
+                    panelWidth.value = $0
+                    measureRoom()
+                }
+            )
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.width
             } action: {
                 windowWidth.value = $0
                 measureRoom()
             }
-            .onChange(of: [wantedWidth, panelWidth, zoomed(Self.chatMinWidth)]) { measureRoom() }
+            .onChange(of: [wantedWidth, zoomed(Self.chatMinWidth)]) { measureRoom() }
             .focusedSceneValue(\.windowCommands, windowCommands)
             .zoomKeys($zoomLevel, enabled: !showsPicture)
             .onChange(of: selection, initial: true) { _, selected in history.value.visit(selected) }
@@ -826,7 +834,7 @@ struct ContactsSplitView<Footer: View>: View {
 
         private func measureRoom() {
             let width = windowWidth.value
-            func fits(_ list: Double) -> Bool { width - list - panelWidth >= zoomed(Self.chatMinWidth) }
+            func fits(_ list: Double) -> Bool { width - list - panelWidth.value >= zoomed(Self.chatMinWidth) }
             let measured = WindowRoom(
                 fitsWanted: width == 0 || fits(wantedWidth), fitsFullList: fits(zoomed(Self.fullWidth)))
             if measured != windowRoom { windowRoom = measured }
@@ -940,8 +948,10 @@ struct ContactsSplitView<Footer: View>: View {
         private var resizeEdge: some View {
             Rectangle()
                 .fill(Color.primary.opacity(0.001))
-                .zoomedFrame(width: 8)
-                .offset(x: 4)
+                // Inside the list's edge: the list is drawn over the chat (for a side panel's
+                // slide), and the chat keeps its clicks. No wider: the list's scroll knob sits
+                // a few points in from that edge.
+                .zoomedFrame(width: 4)
                 .pointerStyle(.frameResize(position: .trailing))
                 .gesture(
                     DragGesture(minimumDistance: 1, coordinateSpace: .global)
@@ -1018,45 +1028,20 @@ struct ContactsSplitView<Footer: View>: View {
                 skills: skills, planLimits: planLimits, jump: jump(in: contact), jumped: { jump = nil },
                 requestedFile: requestedFile, openedRequestedFile: openedRequestedFile)
         } else if let contact = contacts.first(where: { $0.id == selection }) {
-            let panel = profile(contact) { showsProfile = false }
-            ThreadPane(
-                contact: contact, members: members(of: contact), thread: thread(contact),
-                open: { open(contact) }, toggleProfile: panel.map { _ in { showsProfile.toggle() } },
-                jump: jump(in: contact), jumped: { jump = nil },
-                kept: { id in
-                    contacts.first { $0.id == id && $0.kind == .agent }.flatMap { kept in
-                        thread(kept).map { KeptChat(contact: kept, thread: $0) }
-                    }
-                }
-            )
-            .fileViewer(
-                in: contact.id, otherPanel: $showsProfile, requested: requestedFile,
-                openedRequested: openedRequestedFile
-            )
             #if os(macOS)
-                .sidePanel(
-                    isPresented: showsProfile && panel != nil, widthKey: "profileWidth", idealWidth: ProfilePanel.width,
-                    widthRange: ProfilePanel.width...480, closeTitle: "Close Profile"
-                ) {
-                    showsProfile = false
-                } panel: {
-                    panel
+                ProfileSide(profile: { profile(contact, $0) }) { showsProfile, toggle in
+                    chat(contact, toggleProfile: toggle, showsProfile: showsProfile)
                 }
-                .focusedSceneValue(
-                    \.chatPanel,
-                    panel.map { _ in
-                        ChatPanelCommand(title: showsProfile ? "Hide Profile" : "Show Profile") {
-                            showsProfile.toggle()
-                        }
-                    })
             #else
-                // Pushed from the chat, as in Grok's phone app. Not an inspector: its content sits
-                // in the chat's navigation stack, so its toolbar joins the chat's bar.
-                .navigationDestination(
-                    isPresented: Binding(get: { showsProfile && panel != nil }, set: { showsProfile = $0 })
-                ) {
-                    panel
-                }
+                let panel = profile(contact) { showsProfile = false }
+                chat(contact, toggleProfile: panel.map { _ in { showsProfile.toggle() } }, showsProfile: $showsProfile)
+                    // Pushed from the chat, as in Grok's phone app. Not an inspector: its content
+                    // sits in the chat's navigation stack, so its toolbar joins the chat's bar.
+                    .navigationDestination(
+                        isPresented: Binding(get: { showsProfile && panel != nil }, set: { showsProfile = $0 })
+                    ) {
+                        panel
+                    }
             #endif
         } else {
             ContentUnavailableView(
@@ -1065,6 +1050,24 @@ struct ContactsSplitView<Footer: View>: View {
             )
             .paneChrome()
         }
+    }
+
+    /// A Bot's chat, and the file it has open beside it.
+    private func chat(_ contact: Contact, toggleProfile: (() -> Void)?, showsProfile: Binding<Bool>) -> some View {
+        ThreadPane(
+            contact: contact, members: members(of: contact), thread: thread(contact),
+            open: { open(contact) }, toggleProfile: toggleProfile,
+            jump: jump(in: contact), jumped: { jump = nil },
+            kept: { id in
+                contacts.first { $0.id == id && $0.kind == .agent }.flatMap { kept in
+                    thread(kept).map { KeptChat(contact: kept, thread: $0) }
+                }
+            }
+        )
+        .fileViewer(
+            in: contact.id, otherPanel: showsProfile, requested: requestedFile,
+            openedRequested: openedRequestedFile
+        )
     }
 
     private func show(_ hit: MessageHit) {
