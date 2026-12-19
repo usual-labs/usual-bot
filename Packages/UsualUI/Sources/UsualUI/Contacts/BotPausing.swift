@@ -102,7 +102,8 @@ enum PauseWording {
         }
         return String(
             localized:
-                "Stops its reply, helpers, background commands and routines until you resume. It still answers messages. /pause pauses the whole gateway."
+                // The word joiner keeps the command whole: lines broke after its slash.
+                "Stops what it's doing now: its reply, helpers, background commands and routines. It still answers new messages. To pause the whole gateway, send /\u{2060}pause."
         )
     }
 

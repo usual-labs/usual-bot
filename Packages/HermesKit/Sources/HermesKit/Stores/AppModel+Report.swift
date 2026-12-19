@@ -62,8 +62,8 @@ extension AppModel {
             lines.append(String(localized: "Hermes version not known"))
         }
         switch link {
-        case .online(.canonical): lines.append(String(localized: "Protocol: the Webapp's"))
-        case .online(.legacy): lines.append(String(localized: "Protocol: the dashboard's"))
+        case .online(.canonical): lines.append(String(localized: "Connected through the Webapp"))
+        case .online(.legacy): lines.append(String(localized: "Connected through the dashboard"))
         case .connecting, .offline: break
         }
         var calls: [String] = []

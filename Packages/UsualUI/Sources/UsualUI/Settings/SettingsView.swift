@@ -218,6 +218,12 @@ public struct SettingsView: View {
                     Image(systemName: "checkmark")
                         .foregroundStyle(Theme.ink)
                         .accessibilityLabel(Text("In use"))
+                } else if hasNews {
+                    // Room for the row in use's checkmark and chevron, so the two rows' dots line up.
+                    Image(systemName: "checkmark").hidden()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .hidden()
                 }
             }
             .padding(.vertical, 4)

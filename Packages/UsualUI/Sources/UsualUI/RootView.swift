@@ -111,7 +111,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if case .signedOut = model.session, !model.isRestoring {
-                        settingsButton.padding(16)
+                        // 8 pt from the top, so it centres on Back's row in the first-run screens.
+                        settingsButton.padding(.horizontal, 16).padding(.top, 8)
                     }
                 }
             #endif

@@ -34,7 +34,7 @@ struct AppsView: View {
                 }
             } footer: {
                 Text(
-                    "Other services \(agentName) can use in chat, run on your gateway."
+                    "Other services \(agentName) can use in chat. They run on your gateway."
                 )
             }
             if let connectors { ConnectorsSection(list: connectors, agentName: agentName) }

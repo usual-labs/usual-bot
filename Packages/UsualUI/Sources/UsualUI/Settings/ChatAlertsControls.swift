@@ -38,19 +38,41 @@ struct ChatAlertsSection: View {
                             Button("Unmute") { save { try await push.mute(contact.id, for: nil) } }
                                 .buttonStyle(.clickable(.borderless))
                         } label: {
-                            Label(rules.summary(at: context.date) ?? "", systemImage: "bell.slash")
-                                .foregroundStyle(Theme.ink)
+                            #if os(iOS)
+                                // No symbol, so it starts where Notify Me does.
+                                Text(rules.summary(at: context.date) ?? "").foregroundStyle(Theme.ink)
+                            #else
+                                Label(rules.summary(at: context.date) ?? "", systemImage: "bell.slash")
+                                    .foregroundStyle(Theme.ink)
+                            #endif
                         }
                     }
                 } else {
-                    Menu {
-                        ForEach(ChatAlerts.MuteLength.allCases, id: \.self) { length in
-                            Button(length.title) { save { try await push.mute(contact.id, for: length) } }
+                    #if os(iOS)
+                        // A row like Notify Me's: its name, then its state and the menu's arrows.
+                        LabeledContent {
+                            Menu {
+                                muteLengths(push)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text("Off")
+                                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                                }
+                            }
+                            .accessibilityLabel(Text("Mute"))
+                            .accessibilityValue(Text("Off"))
+                        } label: {
+                            // The menu says it to VoiceOver, as "Mute, Off".
+                            Text("Mute").accessibilityHidden(true)
                         }
-                    } label: {
-                        Label("Mute", systemImage: "bell.slash")
-                    }
-                    .clickable()
+                    #else
+                        Menu {
+                            muteLengths(push)
+                        } label: {
+                            Label("Mute", systemImage: "bell.slash")
+                        }
+                        .clickable()
+                    #endif
                 }
                 if let problem {
                     Text(problem).foregroundStyle(Theme.danger)
@@ -61,6 +83,12 @@ struct ChatAlertsSection: View {
                 Text(footer(push, rules: rules, locked: locked))
             }
             .disabled(locked || isSaving)
+        }
+    }
+
+    @ViewBuilder private func muteLengths(_ push: PushSettings) -> some View {
+        ForEach(ChatAlerts.MuteLength.allCases, id: \.self) { length in
+            Button(length.title) { save { try await push.mute(contact.id, for: length) } }
         }
     }
 

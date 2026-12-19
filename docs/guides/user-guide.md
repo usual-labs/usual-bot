@@ -1588,7 +1588,7 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
 - **Worth doing** lists only what's missing, each with one button. A yellow dot on the Gateway tab
   (Mac), on the gear at the foot of the sidebar (Mac) and by your gateway at the top of Settings
   (iPhone) says something's there.
-  - **Notifications with Usual Bot closed** installs the [Usual Bot plugin](#the-usual-bot-plugin),
+  - **Push notifications** installs the [Usual Bot plugin](#the-usual-bot-plugin),
     or updates it. Hermes installs it into every Bot from Usual Bot's GitHub. If Hermes says it
     needs a restart, Usual Bot restarts it and waits for it to come back; a Hermes that can't be
     restarted from the app says to restart it yourself.

@@ -93,6 +93,8 @@ struct GatewaySwitchingTests {
         model.signOut()
         #expect(model.gateways.isEmpty)
         #expect(model.session == .signedOut)
+        // The connect screen starts empty, not with the forgotten gateway's address.
+        #expect(model.gatewayInput.isEmpty)
     }
 
     @Test func addingAGatewayYouHaveSaysSoAndCancelGoesBack() async throws {

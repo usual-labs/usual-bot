@@ -136,25 +136,28 @@ private struct AllowedSections: View {
             Text("None. Always Allow on a card adds one here.").foregroundStyle(.secondary)
         }
         ForEach(list.rules) { rule in
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            #if os(iOS)
+                // Remove beside the rule only, so the line under it takes the row's width: kept
+                // clear for Remove all the way down, it left one word on a line of its own.
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: rule.pattern)
-                        .scaledFont(size: 13.5, design: .monospaced)
-                        .lineLimit(3)
-                    Text(rule.covers)
-                        .zoomedFont(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        pattern(rule)
+                        Spacer(minLength: 0)
+                        removeButton(rule)
+                    }
+                    covers(rule)
                 }
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                Button("Remove") { removing = rule }
-                    .buttonStyle(.clickable(.borderless))
-                    .foregroundStyle(Theme.danger)
-                    .disabled(!isOnline || isRemoving)
-                    .accessibilityLabel(Text("Remove “\(rule.pattern)”"))
-                    .accessibilityHint(Text("\(agentName) will ask again before running it."))
-            }
+            #else
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        pattern(rule)
+                        covers(rule)
+                    }
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 0)
+                    removeButton(rule)
+                }
+            #endif
         }
         if !isOnline, !list.rules.isEmpty {
             Text("Rules can be removed once the gateway is back.").foregroundStyle(.secondary)
@@ -162,6 +165,28 @@ private struct AllowedSections: View {
         if let problem = list.problem {
             Text(problem).foregroundStyle(Theme.danger)
         }
+    }
+
+    private func pattern(_ rule: AlwaysAllowList.Rule) -> some View {
+        Text(verbatim: rule.pattern)
+            .scaledFont(size: 13.5, design: .monospaced)
+            .lineLimit(3)
+    }
+
+    private func covers(_ rule: AlwaysAllowList.Rule) -> some View {
+        Text(rule.covers)
+            .zoomedFont(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func removeButton(_ rule: AlwaysAllowList.Rule) -> some View {
+        Button("Remove") { removing = rule }
+            .buttonStyle(.clickable(.borderless))
+            .foregroundStyle(Theme.danger)
+            .disabled(!isOnline || isRemoving)
+            .accessibilityLabel(Text("Remove “\(rule.pattern)”"))
+            .accessibilityHint(Text("\(agentName) will ask again before running it."))
     }
 
     private func remove(_ rule: AlwaysAllowList.Rule) {

@@ -61,7 +61,7 @@ struct GatewaySettings: View {
             CloudMachinesSection(model: model)
             gatewayRows(gateway)
         } else {
-            Section { Text("Not connected to a gateway. Sign in from the main window.") }
+            NotConnectedSection()
         }
     }
 

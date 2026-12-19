@@ -1,6 +1,10 @@
 import HermesKit
 import SwiftUI
 
+#if os(iOS)
+    import VisionKit
+#endif
+
 /// Find your Hermes: pick it from the machines the app found (the tailnet's on iPhone, this
 /// Mac's on the Mac), scan its code (iPhone) or read it from a picture (Mac), or type its
 /// address, then finish signing in in the browser. `options` are the app's own settings for
@@ -83,7 +87,12 @@ struct ConnectView<Options: View>: View {
                     .focused($addressFocused)
                     .onSubmit(signIn)
                 } header: {
-                    Text("Or type its address")
+                    // "Or" only after another way in above it.
+                    if typing {
+                        Text("Hermes address")
+                    } else {
+                        Text("Or type its address")
+                    }
                 } footer: {
                     if let problem = model.problem {
                         VStack(alignment: .leading, spacing: 6) {
@@ -209,7 +218,7 @@ struct ConnectView<Options: View>: View {
                 // Without the mark, Back or Cancel keeps 20 pt from the title.
                 .padding(.top, typing && hasTopAction ? 14 : 0)
             // The Welcome screen's reason for sending you here replaces the usual line.
-            Text(note?.text ?? "Pick it, scan it or type it.")
+            Text(note?.text ?? waysLine)
                 .scaledFont(size: 14)
                 .foregroundStyle(Theme.secondaryInk)
                 .multilineTextAlignment(.center)
@@ -226,6 +235,22 @@ struct ConnectView<Options: View>: View {
     }
 
     private var isAdding: Bool { model.returnGatewayID != nil }
+
+    /// The ways in this screen shows right now, and no others.
+    private var waysLine: LocalizedStringKey {
+        #if os(iOS)
+            if typing { return "Type its address." }
+            let picks = model.hermesFinder.map { $0.isAvailable && !$0.found.isEmpty } ?? false
+            switch (picks, DataScannerViewController.isSupported) {
+            case (true, true): return "Pick it, scan it or type it."
+            case (true, false): return "Pick it or type its address."
+            case (false, true): return "Scan its code or type its address."
+            case (false, false): return "Look on your tailnet or type its address."
+            }
+        #else
+            return "Pick it, scan it or type it."
+        #endif
+    }
 
     /// Back, or Add Gateway's Cancel while typing.
     private var hasTopAction: Bool { back != nil || (typing && isAdding && !isSigningIn) }

@@ -728,6 +728,8 @@ private struct JumpToLatestButton: View {
                 .buttonStyle(.clickable(.glass))
                 .buttonBorderShape(.circle)
                 .controlSize(.large)
+                // Solid under the glass, as on the Mac: the text it floats over showed through.
+                .background(Theme.bubble, in: Circle())
         #else
             Button(action: action) {
                 Image(systemName: "arrow.down")

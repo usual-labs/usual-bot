@@ -121,7 +121,7 @@ struct AccountsSection: View {
         } header: {
             Text("Accounts")
         } footer: {
-            Text("You sign in in the browser. Hermes keeps the sign-in.")
+            Text("Sign in with your browser. Hermes keeps the sign-in.")
         }
     }
 }

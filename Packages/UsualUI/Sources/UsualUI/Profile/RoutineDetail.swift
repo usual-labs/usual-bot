@@ -133,7 +133,7 @@ struct RoutineDetail: View {
 
     private func statusSuffix(_ routine: Routine) -> String {
         let status = RoutineStatus.status(for: routine, failure: false)
-        return status.isEmpty ? "" : " · " + status
+        return status.isEmpty ? "" : RoutineStatus.separator + status
     }
 
     private func fact(_ label: LocalizedStringKey, _ value: String) -> some View {
@@ -221,9 +221,7 @@ struct RoutineDetail: View {
     private func pastRuns(_ routine: Routine) -> some View {
         Section {
             if let next = RoutineDescriptions.nextRun(routine) {
-                Label(next, systemImage: "clock")
-                    .scaledFont(size: 13.5)
-                    .foregroundStyle(Theme.secondaryInk)
+                NextRunRow(text: next)
             }
             if let runs {
                 if runs.isEmpty {

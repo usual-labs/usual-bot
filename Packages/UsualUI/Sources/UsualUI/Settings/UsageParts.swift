@@ -115,7 +115,11 @@ struct UsageTotals: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption).foregroundStyle(Theme.secondaryInk)
             Text(value).font(.title2.weight(.semibold)).foregroundStyle(Theme.ink).monospacedDigit()
-            if let note { Text(note).font(.caption2).foregroundStyle(Theme.secondaryInk) }
+            if let note {
+                // On one line, into the empty space under the next column: wrapped on iPhone, it
+                // made this column taller than the others.
+                Text(note).font(.caption2).foregroundStyle(Theme.secondaryInk).fixedSize()
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -161,7 +165,13 @@ struct UsageChart: View {
             .chartXAxis {
                 AxisMarks(values: xValues) { _ in
                     AxisGridLine().foregroundStyle(Theme.border)
-                    AxisValueLabel(format: xFormat).foregroundStyle(Theme.secondaryInk)
+                    #if os(iOS)
+                        // A day's name under the middle of its bar, not at its left edge.
+                        AxisValueLabel(format: xFormat, centered: period == .week)
+                            .foregroundStyle(Theme.secondaryInk)
+                    #else
+                        AxisValueLabel(format: xFormat).foregroundStyle(Theme.secondaryInk)
+                    #endif
                 }
             }
             .chartYAxis(advanced ? .automatic : .hidden)

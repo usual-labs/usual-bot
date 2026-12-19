@@ -151,6 +151,10 @@ private struct FindBar: View {
             .padding(.leading, 12)
             .padding(.trailing, 10)
             .zoomedFrame(height: 34)
+            #if os(iOS)
+                // Solid under the glass: the message scrolling behind showed through the words.
+                .background(Theme.bubble, in: Capsule())
+            #endif
             .glassBehind(in: Capsule())
             if partial {
                 Text("Finds only the messages loaded on this device.")
