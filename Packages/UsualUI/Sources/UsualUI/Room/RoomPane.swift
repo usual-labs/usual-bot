@@ -122,7 +122,7 @@ struct RoomPane: View {
                 )
                 .sidePanel(
                     isPresented: showsInfo, widthKey: "roomDetailsWidth", idealWidth: Self.panelWidth,
-                    widthRange: 260...400, closeTitle: "Close Room Details"
+                    widthRange: 260...400, closeTitle: "Close Room Details", keepsBuilt: true
                 ) {
                     showsInfo = false
                 } panel: {

@@ -59,6 +59,10 @@ struct ProfilePanel: View {
     @Environment(\.botEditing) private var botEditing
     /// Where the Machine page finds the Bot's computer.
     @Environment(\.screens) private var screens
+    #if os(macOS)
+        /// Closed, the Mac's panel stays built (`sidePanel`'s `keepsBuilt`).
+        @Environment(\.sidePanelShown) private var shown
+    #endif
 
     /// The Mac panel's width until you drag it, and the narrowest it goes.
     static let width: CGFloat = 390
@@ -83,7 +87,14 @@ struct ProfilePanel: View {
             }
             .onChange(of: page) { routinePage = nil }
             .botEditor($botEdit)
-            .task(id: "\(contact.id) \(isOnline)") { await loadCounts() }
+            // Each time it opens: a panel kept built while closed reads them again too.
+            .task(id: "\(contact.id) \(isOnline) \(shown)") {
+                guard shown else { return }
+                // After the panel's slide: started with it, the reads' updates held up its frames.
+                try? await Task.sleep(for: .seconds(SidePanelMotion.duration))
+                guard !Task.isCancelled else { return }
+                await loadCounts()
+            }
         #else
             // Pushed from the chat and laid out like a contact's info page: the Bot centred at the
             // top, then Settings rows. Its name moves into the bar once the top scrolls away.

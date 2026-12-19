@@ -77,6 +77,27 @@
         }
     }
 
+    extension View {
+        /// In the strip under the window's toolbar, a press here is this view's and never drags
+        /// the window: there, the window server starts a drag in the window's drag region before
+        /// the app hears of the click, and SwiftUI left a button's area in it.
+        func keepsWindowStill() -> some View {
+            background(KeepsWindowStill().accessibilityHidden(true))
+        }
+    }
+
+    private struct KeepsWindowStill: NSViewRepresentable {
+        func makeNSView(context: Context) -> KeepsWindowStillView { KeepsWindowStillView() }
+        func updateNSView(_ view: KeepsWindowStillView, context: Context) {}
+    }
+
+    /// Leaves the window's drag region, which AppKit makes from views that can move the window,
+    /// and takes no clicks itself: they go on to SwiftUI's view over it.
+    final class KeepsWindowStillView: NSView {
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
     private struct TitleBarSpace: NSViewRepresentable {
         func makeNSView(context: Context) -> TitleBarSpaceView { TitleBarSpaceView() }
         func updateNSView(_ view: TitleBarSpaceView, context: Context) {}

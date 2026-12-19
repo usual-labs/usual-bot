@@ -3,10 +3,14 @@
     import HermesKit
     import QuartzCore
 
-    /// `USUALBOT_PANEL_BENCH=<file>`: opens two other chats and comes back, so the Mac keeps three
-    /// built as you would, then opens and closes the profile panel twenty times, as a click on the
-    /// Bot's name does. For each it writes how long the first frame took, the longest gap between
-    /// frames, and the main thread's CPU time in the second after. Then the app quits.
+    /// `USUALBOT_PANEL_BENCH=<file>`: opens up to seven other chats and comes back, so the Mac keeps
+    /// as many built as it would after a while of use, then opens and closes the profile panel
+    /// twenty times, as a click on the Bot's name does. For each it writes how long the first and
+    /// second frames took from the toggle, the longest gap between frames in the slide (after the
+    /// first frame) and in the rest of the second, and the
+    /// main thread's CPU time in the second after; then the median and worst of each for opens and
+    /// closes. Then the app quits. The first frame shows where the slide starts, so the second is
+    /// the first that has moved; with no slide on the chat, the first has moved already.
     /// `USUALBOT_PANEL_BENCH_WIDTH=<points>` sets the window's width first: a window too narrow for
     /// the sidebar, chat and panel also folds the sidebar to the rail.
     ///
@@ -26,7 +30,8 @@
                     try? "no chat to open\n".write(toFile: path, atomically: true, encoding: .utf8)
                     return
                 }
-                let others = agents.filter { $0 != shown }.prefix(2)
+                // The chat on screen and seven before it are what the Mac keeps (`RecentChats`).
+                let others = agents.filter { $0 != shown }.prefix(7)
                 // Each chat gets time to open; then back to the one you started in.
                 for (index, id) in (others + [shown]).enumerated() {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2 * Double(index)) {
@@ -40,9 +45,13 @@
             }
         }
 
-        private static let toggles = 20
+        /// `USUALBOT_PANEL_BENCH_TOGGLES=<count>`, for stills: one open and one close is 2.
+        private static let toggles =
+            ProcessInfo.processInfo.environment["USUALBOT_PANEL_BENCH_TOGGLES"].flatMap(Int.init) ?? 20
+        /// `USUALBOT_PANEL_SLOW`, which slows the slide for stills (`SidePanelMotion`).
+        private static let slower = ProcessInfo.processInfo.environment["USUALBOT_PANEL_SLOW"].flatMap(Double.init) ?? 1
         /// The slide is 0.4 s; this leaves time for what it sets off.
-        private static let settle: CFTimeInterval = 1
+        private static let settle: CFTimeInterval = 1 * slower
         /// What the profile's state is stored in (`ContactsSplitView`); a click on the name sets it.
         private static let profileKey = "showsProfile"
         private let path: String
@@ -51,7 +60,15 @@
         private var cpuAtToggle: Double = 0
         private var lastFrame: CFTimeInterval = 0
         private var firstFrame: CFTimeInterval?
+        private var secondFrame: CFTimeInterval?
+        private var results:
+            [(opening: Bool, first: Double, second: Double, longest: Double, after: Double, cpu: Double)] = []
+        /// The slide's 0.4 s and a frame.
+        private static let slide: CFTimeInterval = 0.45 * slower
+        /// The longest gap between frames during the slide, after its first frame.
         private var longest: CFTimeInterval = 0
+        /// The longest after the slide, in the rest of the second.
+        private var longestAfter: CFTimeInterval = 0
         private var lines: [String] = []
         private var step = 0
 
@@ -77,14 +94,16 @@
         private func next() {
             guard step < Self.toggles else {
                 try?
-                    (([BenchWindow.note(NSApp.windows.first(where: \.isVisible))] + lines).joined(separator: "\n")
-                    + "\n").write(toFile: path, atomically: true, encoding: .utf8)
+                    (([BenchWindow.note(NSApp.windows.first(where: \.isVisible))] + lines + summary).joined(
+                        separator: "\n") + "\n").write(toFile: path, atomically: true, encoding: .utf8)
                 exit(0)
             }
             let opening = step % 2 == 0
             step += 1
             firstFrame = nil
+            secondFrame = nil
             longest = 0
+            longestAfter = 0
             let now = CACurrentMediaTime()
             toggledAt = now
             lastFrame = now
@@ -100,14 +119,41 @@
             if firstFrame == nil {
                 firstFrame = now - toggledAt
             } else {
-                longest = max(longest, now - lastFrame)
+                if secondFrame == nil { secondFrame = now - toggledAt }
+                if lastFrame - toggledAt < Self.slide {
+                    longest = max(longest, now - lastFrame)
+                } else {
+                    longestAfter = max(longestAfter, now - lastFrame)
+                }
             }
-            guard now - toggledAt >= Self.settle, let firstFrame else { return }
+            guard now - toggledAt >= Self.settle, let firstFrame, let secondFrame else { return }
+            let cpu = Self.mainThreadCPU() - cpuAtToggle
+            results.append(
+                (step % 2 == 1, firstFrame * 1000, secondFrame * 1000, longest * 1000, longestAfter * 1000, cpu * 1000))
             lines[lines.count - 1] += String(
-                format: " first frame %.0f ms, longest gap %.0f ms, main thread %.0f ms", firstFrame * 1000,
-                longest * 1000, (Self.mainThreadCPU() - cpuAtToggle) * 1000)
+                format:
+                    " first frame %.0f ms, second frame %.0f ms, longest gap %.0f ms in the slide, %.0f ms after, "
+                    + "main thread %.0f ms",
+                firstFrame * 1000, secondFrame * 1000, longest * 1000, longestAfter * 1000, cpu * 1000)
             self.toggledAt = nil
             next()
+        }
+
+        /// The median and worst of each measure, for opens and for closes.
+        private var summary: [String] {
+            [true, false].map { opening in
+                let runs = results.filter { $0.opening == opening }
+                func spread(_ values: [Double]) -> String {
+                    let sorted = values.sorted()
+                    guard let worst = sorted.last else { return "-" }
+                    return String(format: "%.0f/%.0f", sorted[sorted.count / 2], worst)
+                }
+                return
+                    "\(opening ? "opens" : "closes") (median/worst, ms): first frame \(spread(runs.map(\.first))), "
+                    + "second frame \(spread(runs.map(\.second))), longest gap in the slide \(spread(runs.map(\.longest))), "
+                    + "after \(spread(runs.map(\.after))), "
+                    + "main thread \(spread(runs.map(\.cpu)))"
+            }
         }
 
         /// The main thread's CPU time so far, in seconds.
