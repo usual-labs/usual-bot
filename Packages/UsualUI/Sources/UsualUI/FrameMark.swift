@@ -8,7 +8,15 @@ import SwiftUI
 
 /// Timings to the frame that shows a change (`Trace`, category `perf`): from a click, a key or the
 /// app turning active to the end of the run-loop turn whose frame went to the screen. Cheap enough
-/// to stay on in Release; every line holds durations and counts only.
+/// to stay on in Release; every line holds durations and counts only (`ms`, `kept`, `row_bodies`).
+///
+/// - `app.active`, `app.resign` (Mac): from AppKit's will-become or will-resign active.
+/// - `chat.switch`: from the click or key that changed the open chat, or from the change.
+/// - `panel.profile_open`, `panel.profile_close` (Mac): the toggle's own update, from the click or
+///   key to the first frame after it. The slide starts a turn later (`SlideClock`), so this isn't
+///   the first frame that has moved; `USUALBOT_PANEL_BENCH` measures that. Only a toggle marks: going
+///   from a room to a chat with the profile already open shows it with no mark.
+/// - `sidebar.fold`, `sidebar.unfold` (Mac): from the click or key, or from the change when a resize folded it.
 @MainActor public enum FrameMark {
     /// Runs `work` once the frame being built now has been handed to the screen: after Core
     /// Animation's commit, at the end of this turn of the main run loop, or the next one if this
@@ -54,7 +62,7 @@ import SwiftUI
         private static let inputs: Set<NSEvent.EventType> = [.leftMouseDown, .leftMouseUp, .keyDown, .rightMouseDown]
     #endif
 
-    private static var waiting: [@MainActor () -> Void] = []
+    static var waiting: [@MainActor () -> Void] = []
     private static var observer: CFRunLoopObserver?
 
     private static func installIfNeeded() {
@@ -69,12 +77,21 @@ import SwiftUI
         self.observer = observer
     }
 
-    private static func runWaiting() {
-        guard !waiting.isEmpty else { return }
-        let due = waiting
-        waiting = []
-        for work in due { work() }
+    /// Runs what's waiting, and what that queues: opening the chat on screen marks it read, which
+    /// waits for the frame too, and the read mark mustn't wait for whatever wakes the run loop next
+    /// (seconds, say the next roster read). Work still queued after `passes` rounds, as work that
+    /// queues itself would be, wakes the run loop for the next turn instead of holding this one.
+    static func runWaiting() {
+        for _ in 0..<passes {
+            guard !waiting.isEmpty else { return }
+            let due = waiting
+            waiting = []
+            for work in due { work() }
+        }
+        if !waiting.isEmpty { CFRunLoopWakeUp(CFRunLoopGetMain()) }
     }
+
+    static let passes = 8
 }
 
 /// Counts for the timing marks: plain integers, so counting costs nothing worth turning off.
