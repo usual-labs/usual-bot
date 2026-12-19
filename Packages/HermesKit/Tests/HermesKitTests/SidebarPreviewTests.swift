@@ -110,6 +110,71 @@ struct SidebarPreviewTests {
         #expect(model.sidebarContacts.first?.preview == nil)
     }
 
+    /// The roster's preview as the gateway makes it: lines joined by spaces, cut at 80.
+    private func rosterPreview(_ text: String) -> String {
+        let joined = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return joined.count > 80 ? joined.prefix(80) + "..." : joined
+    }
+
+    /// Hermes's notices (`format_process_notification`), with a process id as long as its real ones.
+    private func processNotice(_ status: String) -> String {
+        "[IMPORTANT: Background process proc_0123456789ab \(status).\nCommand: rsync -a ~/Photos /Volumes/Backup\nOutput:\nsent 12 bytes]"
+    }
+
+    @Test func aBackgroundCommandsPreviewSaysHowItEnded() {
+        let cases = [
+            ("completed normally (exit code 0)", "Background command finished"),
+            ("exited (exit code 23)", "Background command failed"),
+            ("exited (exit code -9)", "Background command failed"),
+            ("terminated by user (exit code -15, SIGTERM)", "Background command stopped"),
+            ("terminated by Hermes (exit code 143, SIGTERM)", "Background command stopped"),
+            ("marked lost because the process backend disappeared (exit code ?)", "Background command failed"),
+        ]
+        for (status, preview) in cases {
+            #expect(Contact.plainPreview(rosterPreview(processNotice(status))) == preview, "\(status)")
+        }
+        let watched =
+            "[IMPORTANT: Background process proc_0123456789ab matched watch pattern \"READY\".\nCommand: npm run dev"
+        #expect(Contact.plainPreview(rosterPreview(watched)) == "Background command printed what it watches for")
+        let heartbeat =
+            "[Background process proc_0123456789ab heartbeat #3 — still running after 5m (next in 300s when there"
+        #expect(Contact.plainPreview(rosterPreview(heartbeat)) == "Background command still running")
+    }
+
+    @Test func aBackgroundCommandsPreviewCutBeforeItsOutcomeDoesNotGuess() {
+        // A cut inside the exit code still says enough.
+        #expect(
+            Contact.plainPreview("[IMPORTANT: Background process proc_0123456789ab completed normally (exit co...")
+                == "Background command finished")
+        #expect(
+            Contact.plainPreview("[IMPORTANT: Background process proc_0123456789ab exited (exit code -...")
+                == "Background command failed")
+        // A longer id, or a cut before the outcome: no guess.
+        #expect(
+            Contact.plainPreview("[IMPORTANT: Background process proc_0123456789abcdef0123456789abcdef comp...")
+                == "Background command update")
+    }
+
+    @Test func simpleHidesEveryBackgroundCommandsPreviewAndAdvancedShowsHowItEnded() {
+        let model = model(history: [message("assistant", "Backups verified.", minutesAfterRoster: -2)])
+        let notices = [
+            (processNotice("exited (exit code 23)"), "Background command failed"),
+            (processNotice("terminated by user (exit code -15, SIGTERM)"), "Background command stopped"),
+            ("[IMPORTANT: Background process proc_0123456789ab compl...", "Background command update"),
+            (
+                "[ASYNC DELEGATION TASK FAILED — d1, task 2/3] One subagent in a background fan-out",
+                "A background helper failed"
+            ),
+        ]
+        for (notice, preview) in notices {
+            model.contacts[0].preview = Contact.plainPreview(rosterPreview(notice))
+            model.isAdvancedView = true
+            #expect(model.sidebarContacts.first?.preview == preview)
+            model.isAdvancedView = false
+            #expect(model.sidebarContacts.first?.preview == "Backups verified.")
+        }
+    }
+
     @Test func withoutTheChatAMessageSentWhileItWorkedSaysSo() {
         #expect(Contact.plainPreview(steerPreview) == GatewayTurn.steerPreview)
     }

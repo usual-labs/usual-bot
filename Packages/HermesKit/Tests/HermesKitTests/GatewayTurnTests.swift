@@ -61,6 +61,14 @@ struct GatewayTurnTests {
             ])
     }
 
+    @Test func oneHelperOfABatchFailingSaysSo() {
+        let text = "[ASYNC DELEGATION TASK FAILED — d1, task 2/3]\nOne subagent in a background fan-out failed."
+        #expect(
+            contents([HistoryMessage(role: "user", text: text, displayKind: "async_delegation_complete")]) == [
+                .result(title: "A background helper failed", detail: "One subagent in a background fan-out failed.")
+            ])
+    }
+
     @Test func anInternalNotificationIsAResult() {
         let text = "Cronjob finished.\n\n\(Self.footer)"
         #expect(

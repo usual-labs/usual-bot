@@ -7,6 +7,26 @@ import Synchronization
 public struct ProcessReport: Equatable, Sendable {
     public enum Outcome: Equatable, Sendable {
         case finished, failed, stopped, matched, running
+
+        /// What happened, without the command: the chat's line puts the command after it, and the
+        /// chat list shows it alone. The list has no exit code, so its words are these.
+        public var title: String {
+            switch self {
+            case .finished: String(localized: "Background command finished")
+            case .failed: String(localized: "Background command failed")
+            case .stopped: String(localized: "Background command stopped")
+            case .matched: String(localized: "Background command printed what it watches for")
+            case .running: String(localized: "Background command still running")
+            }
+        }
+
+        /// Every wording `title` has, for telling a list preview of one apart.
+        static var titles: [String] { [finished, failed, stopped, matched, running].map(\.title) }
+
+        public func title(exitCode: Int?) -> String {
+            guard self == .failed, let exitCode else { return title }
+            return String(localized: "Background command failed with exit code \(exitCode)")
+        }
     }
 
     public let outcome: Outcome
@@ -32,20 +52,41 @@ public struct ProcessReport: Equatable, Sendable {
             ([String(lines[commandLine].dropFirst("Command: ".count))] + lines[(commandLine + 1)..<outputLine])
             .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         let output = lines[(outputLine + 1)...].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        let exitCode = Pattern.first(#"\(exit code (-?\d+)"#, in: head).flatMap { Int($0) }
-        let outcome: Outcome =
-            if head.contains(" matched watch pattern") {
-                .matched
-            } else if head.contains(" heartbeat #") {
-                .running
-            } else if head.contains(" terminated by ") {
-                .stopped
-            } else if exitCode == 0 {
-                .finished
-            } else {
-                .failed
-            }
+        let exitCode = Self.exitCode(in: head)
+        // A whole first line always says how it ended; without an exit code, as failed.
+        let outcome = Self.outcome(head: head, exitCode: exitCode) ?? .failed
         return ProcessReport(outcome: outcome, exitCode: exitCode, command: command, output: output)
+    }
+
+    /// How it ended, from a first line that may be cut anywhere, as the gateway's chat list preview
+    /// is (at 80 characters, the process id taking half): `nil` when what's left doesn't say.
+    /// `text` starts at `Background process `, with or without Hermes's `[IMPORTANT: ` or `[`.
+    /// Hermes writes `completed normally`, `exited`, `terminated by …`, `marked lost …`, then the exit
+    /// code (`_completion_status`), or `matched watch pattern` or `heartbeat #` instead.
+    static func outcome(ofFirstLine text: String) -> Outcome? {
+        let head = firstLine(of: text)
+        return outcome(head: head, exitCode: exitCode(in: head))
+    }
+
+    private static func outcome(head: String, exitCode: Int?) -> Outcome? {
+        if head.contains(" matched watch pattern") { return .matched }
+        if head.contains(" heartbeat #") { return .running }
+        if head.contains(" terminated by ") { return .stopped }
+        if let exitCode { return exitCode == 0 ? .finished : .failed }
+        // The exit code was cut off. A cut one is still right: no other code starts with 0.
+        if head.contains(" completed normally") { return .finished }
+        if head.contains(" exited") || head.contains(" marked lost") { return .failed }
+        return nil
+    }
+
+    private static func exitCode(in head: String) -> Int? {
+        Pattern.first(#"\(exit code (-?\d+)"#, in: head).flatMap { Int($0) }
+    }
+
+    /// The gateway's preview has its lines joined by spaces: there the head runs into `Command:`.
+    private static func firstLine(of text: String) -> String {
+        let line = text.prefix { !$0.isNewline }
+        return String(line.range(of: " Command: ").map { line[..<$0.lowerBound] } ?? line)
     }
 }
 

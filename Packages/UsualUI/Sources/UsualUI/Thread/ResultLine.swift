@@ -51,19 +51,9 @@ private struct ProcessResultLine: View {
 
     private var title: String {
         let command = report.command.split(separator: "\n").first.map(String.init) ?? ""
+        // The outcome's words are the chat list's too (`ProcessReport.Outcome.title`).
+        let outcome = report.outcome.title(exitCode: report.exitCode)
         return [outcome, command].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    private var outcome: String {
-        switch report.outcome {
-        case .finished: String(localized: "Background command finished")
-        case .failed:
-            report.exitCode.map { String(localized: "Background command failed with exit code \($0)") }
-                ?? String(localized: "Background command failed")
-        case .stopped: String(localized: "Background command stopped")
-        case .matched: String(localized: "Background command printed what it watches for")
-        case .running: String(localized: "Background command still running")
-        }
     }
 
     private var symbol: String {
