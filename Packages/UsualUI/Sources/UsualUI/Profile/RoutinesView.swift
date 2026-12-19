@@ -175,9 +175,12 @@ struct RoutineRow: View {
 
 /// "Weekdays at 8:00 AM · next tomorrow", with a failed last run in red and its reason after.
 enum RoutineStatus {
+    /// " · " with a no-break space before the dot, so a line never starts with it.
+    static let separator = "\u{00A0}· "
+
     static func text(for routine: Routine, isRunning: Bool, now: Date = .now) -> Text {
         let schedule = Text(schedule(of: routine)).foregroundStyle(Theme.secondaryInk)
-        let dot = Text(" · ").foregroundStyle(Theme.secondaryInk)
+        let dot = Text(verbatim: separator).foregroundStyle(Theme.secondaryInk)
         if isRunning { return Text("\(schedule)\(dot)\(Text("Running now…").foregroundStyle(Theme.ink))") }
         let status = status(for: routine, now: now)
         guard !status.isEmpty else { return schedule }
@@ -203,14 +206,14 @@ enum RoutineStatus {
         if failure, routine.lastRunBlocked {
             let blocked = routine.lastError.map { String(localized: "Last run didn't start: \($0)") }
             return [blocked ?? String(localized: "Last run didn't start"), next].compactMap { $0 }.joined(
-                separator: " · ")
+                separator: separator)
         }
         if failure, routine.lastRunFailed {
             let failed = routine.lastError.map { String(localized: "Last run failed: \($0)") }
-            return [failed ?? String(localized: "Last run failed"), next].compactMap { $0 }.joined(separator: " · ")
+            return [failed ?? String(localized: "Last run failed"), next].compactMap { $0 }.joined(separator: separator)
         }
         if failure, routine.deliveryError != nil {
-            return [String(localized: "Last result wasn't posted"), next].compactMap { $0 }.joined(separator: " · ")
+            return [String(localized: "Last result wasn't posted"), next].compactMap { $0 }.joined(separator: separator)
         }
         return next ?? ""
     }

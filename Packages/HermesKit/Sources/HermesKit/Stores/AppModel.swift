@@ -514,6 +514,8 @@ public final class AppModel {
         } else {
             gatewayList.activeAddress = nil
             forgetRemembered()
+            // The gateway's gone, so its address mustn't read as filled in on the connect screen.
+            gatewayInput = ""
             session = .signedOut
         }
     }

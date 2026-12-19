@@ -42,7 +42,7 @@ struct UsageSettings: View {
                 case (.signedIn, .offline):
                     Text("You're offline. Usage loads when the gateway is back.").foregroundStyle(Theme.secondaryInk)
                 default:
-                    Text("Not connected to a gateway. Sign in from the main window.")
+                    NotConnectedRow()
                         .foregroundStyle(Theme.secondaryInk)
                 }
             }

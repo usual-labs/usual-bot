@@ -115,7 +115,7 @@ private struct SourceDetail: View {
                         openURL(url)
                         dismiss()
                     }
-                    .buttonStyle(.clickable(.borderedProminent))
+                    .phoneInkProminent()
                 }
             }
         }

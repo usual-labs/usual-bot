@@ -76,20 +76,38 @@ struct ReportProblemView: View {
         if let picture {
             Section {
                 Toggle("Include this screenshot", isOn: $includesScreenshot)
-                picture
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxHeight: 220)
-                    .frame(maxWidth: .infinity)
-                    .opacity(includesScreenshot ? 1 : 0.4)
-                    .accessibilityLabel(Text("Screenshot of the window"))
-                    .accessibilityValue(includesScreenshot ? Text("Included") : Text("Not included"))
+                #if os(iOS)
+                    // Dimmed, a screenshot of a dark screen looked the same as when it goes.
+                    if includesScreenshot {
+                        picture
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxHeight: 220)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityLabel(Text("Screenshot of the screen"))
+                    }
+                #else
+                    picture
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxHeight: 220)
+                        .frame(maxWidth: .infinity)
+                        .opacity(includesScreenshot ? 1 : 0.4)
+                        .accessibilityLabel(Text("Screenshot of the window"))
+                        .accessibilityValue(includesScreenshot ? Text("Included") : Text("Not included"))
+                #endif
             } header: {
                 Text("Screenshot")
             } footer: {
-                Text(
-                    "It shows the window, chats included, with nothing taken out. Share and Save include it; a GitHub issue doesn't."
-                )
+                #if os(iOS)
+                    Text(
+                        "It shows the screen, chats included, with nothing taken out. Share and Save include it; a GitHub issue doesn't."
+                    )
+                #else
+                    Text(
+                        "It shows the window, chats included, with nothing taken out. Share and Save include it; a GitHub issue doesn't."
+                    )
+                #endif
             }
         }
     }
@@ -124,8 +142,8 @@ struct ReportProblemView: View {
 
     private var leftOut: some View {
         Section("What's left out") {
-            Label("Messages, Bot and chat names, and file names", systemImage: "text.bubble")
-            Label("Your gateway's address, all but what kind it is", systemImage: "network")
+            Label("Your messages, and the names of Bots, chats and files", systemImage: "text.bubble")
+            Label("Your gateway's address. Only its kind is sent.", systemImage: "network")
             Label("Sign-in tokens, and IDs of chats, replies and devices", systemImage: "key")
         }
         .foregroundStyle(Theme.ink)

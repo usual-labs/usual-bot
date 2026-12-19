@@ -43,3 +43,20 @@ extension Theme {
     /// A Mac prominent button's fill: ink, and in dark mode a grey white text reads on.
     static let prominent = Color(light: 0x1C1C1C, dark: 0x636366)
 }
+
+extension View {
+    /// A prominent button under the ink tint that the Mac draws as it always has: iPhone takes
+    /// `.inkProminent`, as `.borderedProminent` there draws white on near-white ink in dark mode.
+    /// `clickable` adds the Mac's pointing hand.
+    @ViewBuilder func phoneInkProminent(clickable: Bool = true) -> some View {
+        #if os(iOS)
+            buttonStyle(.inkProminent)
+        #else
+            if clickable {
+                buttonStyle(.clickable(.borderedProminent))
+            } else {
+                buttonStyle(.borderedProminent)
+            }
+        #endif
+    }
+}

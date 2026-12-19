@@ -68,7 +68,7 @@ struct WorthDoingRow: View {
 
     private var title: String {
         switch row {
-        case .notifications: String(localized: "Notifications with Usual Bot closed")
+        case .notifications: String(localized: "Push notifications")
         case .hermesUpdate(let version, _):
             version.map { String(localized: "Hermes \($0) is out") } ?? String(localized: "A Hermes update is out")
         case .thisMacOnly: String(localized: "iPhone can't connect")

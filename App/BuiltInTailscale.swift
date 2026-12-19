@@ -124,17 +124,21 @@
         var body: some View {
             Section("Tailscale") {
                 Toggle(
-                    "Built-in Tailscale",
                     isOn: Binding(
                         get: { tailscale.isOn },
                         set: {
                             tailscale.setOn($0)
                             reconnect()
-                        }))
+                        })
+                ) {
+                    Text("Built-in Tailscale")
+                    // The switch's grey line, not a row of its own.
+                    if !tailscale.isOn {
+                        Text("Off: a tailnet gateway needs the Tailscale VPN.")
+                    }
+                }
                 if tailscale.isOn {
                     state
-                } else {
-                    Text("Off: a tailnet gateway needs the Tailscale VPN")
                 }
                 if let problem = tailscale.problem {
                     Text(problem)

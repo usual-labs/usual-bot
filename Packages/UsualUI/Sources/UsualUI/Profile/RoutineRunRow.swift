@@ -6,6 +6,9 @@ import SwiftUI
 struct RunRow: View {
     let run: RoutineRun
     let open: () -> Void
+    /// iPhone: every run's symbol, and the next run's clock (`NextRunRow`), in one column, so their
+    /// words start at one x. The symbols differ in width.
+    @ScaledMetric(relativeTo: .body) private var symbolWidth: CGFloat = 18
 
     var body: some View {
         Button(action: open) {
@@ -13,6 +16,9 @@ struct RunRow: View {
                 Image(systemName: RoutineDescriptions.symbol(run.status))
                     .scaledFont(size: 13, weight: .semibold)
                     .foregroundStyle(RoutineDescriptions.wentWrong(run.status) ? Theme.danger : Theme.secondaryInk)
+                    #if os(iOS)
+                        .frame(width: symbolWidth)
+                    #endif
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(RoutineDescriptions.outcome(run))
@@ -42,6 +48,30 @@ struct RunRow: View {
         .buttonStyle(.clickable)
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(run.isScriptOnly ? "Shows what it printed" : "Opens what was said in this run"))
+    }
+}
+
+/// When it runs next, above the runs. On iPhone its clock sits in the runs' symbol column; the
+/// form's own label put the words further right.
+struct NextRunRow: View {
+    let text: String
+    @ScaledMetric(relativeTo: .body) private var symbolWidth: CGFloat = 18
+
+    var body: some View {
+        #if os(iOS)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "clock")
+                    .scaledFont(size: 13, weight: .semibold)
+                    .frame(width: symbolWidth)
+                    .accessibilityHidden(true)
+                Text(text).scaledFont(size: 13.5)
+            }
+            .foregroundStyle(Theme.secondaryInk)
+        #else
+            Label(text, systemImage: "clock")
+                .scaledFont(size: 13.5)
+                .foregroundStyle(Theme.secondaryInk)
+        #endif
     }
 }
 

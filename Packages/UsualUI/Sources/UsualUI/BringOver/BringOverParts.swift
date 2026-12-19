@@ -81,7 +81,7 @@ struct HermesStep: View {
                 HStack(spacing: 8) {
                     if let connect {
                         Button("Connect", action: connect)
-                            .buttonStyle(.clickable(.borderedProminent))
+                            .phoneInkProminent()
                     }
                     if let getHermes {
                         Button("Get Hermes", action: getHermes)

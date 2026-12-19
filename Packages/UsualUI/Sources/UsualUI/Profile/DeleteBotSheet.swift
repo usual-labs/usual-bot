@@ -26,7 +26,8 @@ struct DeleteBotSheet: View {
         #if os(macOS)
             .zoomedFrame(width: 440, height: 340)
         #else
-            .presentationDetents([.medium, .large])
+            // Tall enough for the name field with the keyboard up; medium cut it off.
+            .presentationDetents([.large])
         #endif
     }
 
@@ -65,6 +66,10 @@ struct DeleteBotSheet: View {
                 }
             }
         }
+        #if os(iOS)
+            // A sheet's form leaves a header's worth of space above a first section with none.
+            .contentMargins(.top, 8, for: .scrollContent)
+        #endif
     }
 
     /// What deleting it now would cut short, if anything.

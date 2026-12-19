@@ -213,7 +213,7 @@ private struct MessagingRequestsSection: View {
                         HStack(spacing: 8) {
                             Button("Deny") { apps.deny(request) }
                             Button("Approve") { Task { await apps.approve(request) } }
-                                .buttonStyle(.borderedProminent)
+                                .phoneInkProminent(clickable: false)
                         }
                         .disabled(!online || apps.busy.contains(request.id))
                     } label: {
