@@ -2,13 +2,15 @@
     import AppKit
     import HermesKit
     import QuartzCore
+    import UsualUI
 
     /// `USUALBOT_PANEL_BENCH=<file>`: opens up to seven other chats and comes back, so the Mac keeps
     /// as many built as it would after a while of use, then opens and closes the profile panel
     /// twenty times, as a click on the Bot's name does. For each it writes how long the first and
     /// second frames took from the toggle, the longest gap between frames in the slide (after the
     /// first frame) and in the rest of the second, and the
-    /// main thread's CPU time in the second after; then the median and worst of each for opens and
+    /// main thread's CPU time in the second after, when the slide's time started (`SlideTrace`: the
+    /// toggle's own update done) and the first frame that has moved; then the median and worst of each for opens and
     /// closes. Then the app quits. The first frame shows where the slide starts, so the second is
     /// the first that has moved; with no slide on the chat, the first has moved already.
     /// `USUALBOT_PANEL_BENCH_WIDTH=<points>` sets the window's width first: a window too narrow for
@@ -62,7 +64,16 @@
         private var firstFrame: CFTimeInterval?
         private var secondFrame: CFTimeInterval?
         private var results:
-            [(opening: Bool, first: Double, second: Double, longest: Double, after: Double, cpu: Double)] = []
+            [(
+                opening: Bool, first: Double, second: Double, longest: Double, after: Double, cpu: Double,
+                start: Double, moved: Double
+            )] = []
+        /// When the slide's time started (the turn's frame done), from `SlideTrace`.
+        private var startedAt: CFTimeInterval?
+        /// When an offset was first worked out past the start, and the first frame at or after it:
+        /// the first frame that has moved.
+        private var movedAt: CFTimeInterval?
+        private var movedFrame: CFTimeInterval?
         /// The slide's 0.4 s and a frame.
         private static let slide: CFTimeInterval = 0.45 * slower
         /// The longest gap between frames during the slide, after its first frame.
@@ -86,6 +97,14 @@
             }
             UserDefaults.standard.set(false, forKey: Self.profileKey)
             if let window = view.window { BenchWindow.prepare(window) }
+            SlideTrace.mark = { [weak self] event, time in
+                guard let self, self.toggledAt != nil else { return }
+                switch event {
+                case "start": if self.startedAt == nil { self.startedAt = time }
+                case "moved": if self.movedAt == nil { self.movedAt = time }
+                default: break
+                }
+            }
             link = view.displayLink(target: self, selector: #selector(frame(_:)))
             link?.add(to: .main, forMode: .common)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.next() }
@@ -102,6 +121,9 @@
             step += 1
             firstFrame = nil
             secondFrame = nil
+            startedAt = nil
+            movedAt = nil
+            movedFrame = nil
             longest = 0
             longestAfter = 0
             let now = CACurrentMediaTime()
@@ -116,6 +138,7 @@
             let now = CACurrentMediaTime()
             defer { lastFrame = now }
             guard let toggledAt else { return }
+            if movedFrame == nil, let movedAt, now >= movedAt { movedFrame = now - toggledAt }
             if firstFrame == nil {
                 firstFrame = now - toggledAt
             } else {
@@ -128,13 +151,18 @@
             }
             guard now - toggledAt >= Self.settle, let firstFrame, let secondFrame else { return }
             let cpu = Self.mainThreadCPU() - cpuAtToggle
+            let start = ((startedAt ?? toggledAt) - toggledAt) * 1000
+            let moved = (movedFrame ?? 0) * 1000
             results.append(
-                (step % 2 == 1, firstFrame * 1000, secondFrame * 1000, longest * 1000, longestAfter * 1000, cpu * 1000))
+                (
+                    step % 2 == 1, firstFrame * 1000, secondFrame * 1000, longest * 1000, longestAfter * 1000,
+                    cpu * 1000, start, moved
+                ))
             lines[lines.count - 1] += String(
                 format:
                     " first frame %.0f ms, second frame %.0f ms, longest gap %.0f ms in the slide, %.0f ms after, "
-                    + "main thread %.0f ms",
-                firstFrame * 1000, secondFrame * 1000, longest * 1000, longestAfter * 1000, cpu * 1000)
+                    + "main thread %.0f ms, slide's time started %.0f ms, first moved frame %.0f ms",
+                firstFrame * 1000, secondFrame * 1000, longest * 1000, longestAfter * 1000, cpu * 1000, start, moved)
             self.toggledAt = nil
             next()
         }
@@ -152,7 +180,8 @@
                     "\(opening ? "opens" : "closes") (median/worst, ms): first frame \(spread(runs.map(\.first))), "
                     + "second frame \(spread(runs.map(\.second))), longest gap in the slide \(spread(runs.map(\.longest))), "
                     + "after \(spread(runs.map(\.after))), "
-                    + "main thread \(spread(runs.map(\.cpu)))"
+                    + "main thread \(spread(runs.map(\.cpu))), slide's time started \(spread(runs.map(\.start))), "
+                    + "first moved frame \(spread(runs.map(\.moved)))"
             }
         }
 

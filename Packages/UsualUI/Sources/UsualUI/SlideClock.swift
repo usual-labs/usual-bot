@@ -25,6 +25,10 @@
         /// Turned, and not yet arrived.
         @ObservationIgnored private var pending = false
         @ObservationIgnored let duration: TimeInterval
+        #if DEBUG
+            /// The bench has heard of this slide's first step.
+            @ObservationIgnored private var moved = false
+        #endif
 
         init(presented: Bool, duration: TimeInterval = SidePanelMotion.duration) {
             self.presented = presented
@@ -46,17 +50,31 @@
             }
             pending = true
             from = presented ? openness : 1 - openness
+            #if DEBUG
+                moved = false
+                SlideTrace.mark?("turn", time)
+            #endif
         }
 
         /// Starts the frames, once the one that turned has been drawn.
         func begin() {
             guard pending else { return }
-            DispatchQueue.main.async { [self] in startSlide(at: CACurrentMediaTime()) }
+            // A frame back: started at the hop's own time, the next frame read about no time slid
+            // and drew where the turn's frame had, so nothing moved until the one after. One
+            // frame of the curve at most ahead of a slide that starts as the turn's frame ends.
+            DispatchQueue.main.async { [self] in startSlide(at: CACurrentMediaTime() - Self.frameInterval) }
         }
+
+        /// The shortest time between two frames on the main screen.
+        private static var frameInterval: CFTimeInterval { NSScreen.main?.minimumRefreshInterval ?? 1.0 / 60 }
 
         /// Starts the slide's time at `time`, if it's turned and not started yet.
         func startSlide(at time: CFTimeInterval) {
-            if pending, start == nil { start = time }
+            guard pending, start == nil else { return }
+            start = time
+            #if DEBUG
+                SlideTrace.mark?("start", CACurrentMediaTime())
+            #endif
         }
 
         /// The slide is over; what reads the clock stops ticking.
@@ -79,6 +97,12 @@
             guard pending else { return 1 }
             guard let start else { return from }
             let elapsed = min(1, max(0, (time - start) / duration))
+            #if DEBUG
+                if elapsed > 0, !moved {
+                    moved = true
+                    SlideTrace.mark?("moved", time)
+                }
+            #endif
             return from + (1 - from) * CGFloat(Self.curve.value(at: elapsed))
         }
 
@@ -118,6 +142,14 @@
     /// The clock that drives a view's frames, and whether its chat is laid out for an open panel:
     /// equal while that's unchanged, so a view reading it hears the turn in the update that makes
     /// it.
+    #if DEBUG
+        /// For `USUALBOT_PANEL_BENCH`: when a slide turned, when its time started, and when an
+        /// offset was first worked out past where it started ("turn", "start", "moved").
+        public enum SlideTrace {
+            @MainActor public static var mark: ((String, CFTimeInterval) -> Void)?
+        }
+    #endif
+
     struct SlideClockValue: Equatable {
         let clock: SlideClock
         let presented: Bool
