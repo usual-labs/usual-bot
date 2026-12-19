@@ -429,6 +429,11 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   strip of it read as a grey band across the window's top, so `HeaderGlass` draws the colour under
   it there instead, under the same mask: text fades into the pane without blur. `.clear` glass
   stays clear in an inactive window, but its look in the window you're at wasn't compared.
+- **A system see-through fill (`.fill.tertiary` and kin) all but vanishes on the message box's
+  glass in dark mode,** and looks stronger in a screenshot than on screen. A card or chip in the box
+  takes solid `Theme` colours with a `Theme.border` hairline, as the quote card does. An inactive
+  window's grey haze is lighter than the box you type in (#393939 against about #101010), so judge
+  a background-only capture by the colours, not by eye.
 - **Hand-made blur behind the bars was tried and dropped (November 2026).** SwiftUI materials turn
   opaque grey in an inactive window; in `.withinWindow` mode `.contentBackground` and `.sheet` are a
   plain fill with no blur (read as a white shadow); Core Image `backgroundFilters` don't see SwiftUI

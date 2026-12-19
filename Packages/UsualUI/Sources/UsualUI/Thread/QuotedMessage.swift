@@ -195,7 +195,7 @@ struct ReplyChip: View {
                     .touchTarget(width: 24, height: 24)
             }
             .buttonStyle(.clickable(.borderless))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.secondaryInk)
             .keyboardShortcut(escapes && finder?.isFinding != true ? .cancelAction : nil)
             .macTip("Cancel", shortcut: escapes && finder?.isFinding != true ? .escape : nil, hint: false)
             .accessibilityLabel(Text(cancelLabel))
@@ -204,7 +204,14 @@ struct ReplyChip: View {
         .padding(.trailing, 4)
         .padding(.vertical, note.isEmpty ? 0 : 6)
         .zoomedFrame(minHeight: 34)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        // Solid, with a hairline: the system's see-through fill all but vanished on the box's
+        // glass in dark mode. The fill is what shows in dark mode, the hairline in light.
+        .background(Theme.floating, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.border, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
     }
 
     @ViewBuilder private var label: some View {
