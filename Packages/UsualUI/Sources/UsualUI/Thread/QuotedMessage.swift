@@ -204,12 +204,13 @@ struct ReplyChip: View {
         .padding(.trailing, 4)
         .padding(.vertical, note.isEmpty ? 0 : 6)
         .zoomedFrame(minHeight: 34)
-        // Solid, with a hairline: the system's see-through fill all but vanished on the box's
-        // glass in dark mode. The fill is what shows in dark mode, the hairline in light.
-        .background(Theme.floating, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        // A lighter step over whatever colour the box's glass has (`Theme.cardOnGlass`): the
+        // system's fill all but vanished there in dark mode, and a solid grey was darker than the
+        // box in a window you aren't at. The hairline gives the edge in light mode.
+        .background(Theme.cardOnGlass, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Theme.border, lineWidth: 1)
+                .strokeBorder(Theme.cardOnGlassEdge, lineWidth: 1)
                 .allowsHitTesting(false)
         }
     }

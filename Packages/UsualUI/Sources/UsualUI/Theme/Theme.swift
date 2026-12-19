@@ -51,6 +51,13 @@ public enum Theme {
     /// A conversation's column, and the message box under it.
     static let columnWidth: CGFloat = 960
     public static let border = Color(light: 0xE6E6E6, dark: 0x2E2E2E)
+    /// A card on the message box's glass, such as a quote waiting to send, and its edge. The box's
+    /// colour moves with what's behind it and whether its window is the one you're at (#101010 to
+    /// #393939 in dark mode), so these are see-through: a solid grey was lighter than the box on one
+    /// and darker on another. Plain colours, not system fills, which the glass draws as vibrancy.
+    /// 11 % white keeps `secondaryInk` at 3:1 on the card over the lightest box.
+    static let cardOnGlass = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkOpacity: 0.11)
+    static let cardOnGlassEdge = Color(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.10, darkOpacity: 0.10)
     /// Off-white and a mid grey in dark mode, as measured in Grok's Mac app: pure white on these
     /// near-black surfaces made regular text look bold. The grey still reads at 4.5:1 or more on
     /// every surface here, the glass message box included.
