@@ -24,7 +24,7 @@ struct LibraryButton: View {
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(Theme.secondaryInk)
                     .zoomedFrame(width: 32, height: 32)
-                    .tip("Library: files, images and links from your chats", shortcut: .library.spoken())
+                    .tip("Library", shortcut: .library.spoken())
                 #endif
                 .accessibilityHint(Text("Files, images and links from your chats"))
         }

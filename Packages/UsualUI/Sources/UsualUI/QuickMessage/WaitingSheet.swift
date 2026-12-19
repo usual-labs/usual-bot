@@ -97,10 +97,14 @@ struct WaitingEntryRow: View {
         }
         .buttonStyle(.clickable(.plain))
         #if os(macOS)
-            .tip("Approvals, questions and sign-ins")
+            // In the rail it's only the hand; wider, it says it.
+            .tip(compact ? String(localized: "Waiting on you") : "", hint: false)
         #endif
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Waiting on you"))
+        #if os(macOS)
+            .accessibilityHint(Text("Approvals, questions and sign-ins"))
+        #endif
         .accessibilityValue(Text("\(entry.count) waiting"))
         .accessibilityAddTraits(.isButton)
     }

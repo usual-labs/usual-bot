@@ -27,7 +27,6 @@ struct RoomReplyQuote: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.clickable)
-        .tip("Show the message this answers", hint: false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Answering \(author): \(text)"))
         .accessibilityHint(Text("Shows that message"))
@@ -83,11 +82,7 @@ private struct RoomFileTile: View {
         }
         .buttonStyle(.clickable)
         .disabled(!room.opensFiles || loading)
-        .tip(
-            room.opensFiles
-                ? String(localized: "Open \(file.name)") : String(localized: "This gateway can't send files back"),
-            hint: false
-        )
+        .tip(room.opensFiles ? "" : String(localized: "This gateway can't send files back"), hint: false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(file.kind == .image ? "Image \(file.name)" : "File \(file.name)"))
         .accessibilityHint(room.opensFiles ? Text("Opens it") : Text(""))

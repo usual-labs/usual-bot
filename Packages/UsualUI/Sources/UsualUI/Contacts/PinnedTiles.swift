@@ -141,7 +141,6 @@ private struct PinnedTile: View {
             .buttonStyle(.clickable)
         #endif
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .tip(contact.name)
     }
 
     private var avatar: some View {

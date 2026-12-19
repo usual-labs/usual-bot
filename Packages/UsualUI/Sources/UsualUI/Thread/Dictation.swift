@@ -538,7 +538,7 @@ struct CallStartButton: View {
             ComposerGlyph(systemImage: "waveform", prominent: true)
         }
         .composerGlass(prominent: true)
-        .tip("Start a voice call", hint: false)
+        .tip("Voice Call", hint: false)
         .accessibilityLabel(Text("Start a voice call"))
     }
 }

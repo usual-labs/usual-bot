@@ -206,7 +206,7 @@ private struct HelperDetails: View {
                         .scaledFont(size: 12, weight: .semibold)
                         .foregroundStyle(Theme.danger)
                         .fixedSize()
-                        .tip("Stops this helper. The others and the reply go on.")
+                        .accessibilityHint(Text("Stops this helper. The others and the reply go on."))
                         .accessibilityLabel(Text("Stop \(helper.goal)"))
                 }
             }

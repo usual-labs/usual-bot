@@ -83,7 +83,7 @@ struct SaveShareMenu: View {
         #endif
         .menuIndicator(.hidden)
         .fixedSize()
-        .tip("Share or save \(name)")
+        .tip("Share or Save", hint: false)
         .accessibilityLabel(Text("Share or save \(name)"))
         #if os(macOS)
             .fileExporter(

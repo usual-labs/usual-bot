@@ -26,7 +26,7 @@
             .menuIndicator(.hidden)
             .fixedSize()
             .disabled(screen.status == .grabbing)
-            .tip("Add what's on screen", hint: false)
+            .tip("Add Screen", hint: false)
             .accessibilityLabel(Text("Add what's on screen"))
         }
 

@@ -17,25 +17,27 @@ enum TooltipPlacement {
     static let margin: CGFloat = 4
 
     /// Centred above `anchor`, or above `clearing`'s top when it's higher, such as the message
-    /// box's, so the tooltip doesn't cover the box. Below the control when there's no room above,
-    /// and nudged sideways to stay inside `bounds` (the window).
+    /// box and the bars over it, so the tooltip covers none of them. Below the control when
+    /// there's no room above, beside it when there's none below either, and nudged sideways to
+    /// stay inside `bounds` (the window). Over the control only when nothing else fits.
     static func frame(size: CGSize, anchor: CGRect, clearing: CGRect? = nil, within bounds: CGRect) -> CGRect {
         let inside = bounds.insetBy(dx: margin, dy: margin)
         let top = max(anchor.maxY, clearing?.maxY ?? anchor.maxY)
         let above = top + gap
         let below = anchor.minY - gap - size.height
-        let y: CGFloat
-        if above + size.height <= inside.maxY {
-            y = above
-        } else if below >= inside.minY {
-            y = below
-        } else {
-            // Room on neither side: over the control, as high as fits.
-            y = max(min(above, inside.maxY - size.height), inside.minY)
+        let centred = max(min(anchor.midX - size.width / 2, inside.maxX - size.width), inside.minX)
+        func placed(x: CGFloat, y: CGFloat) -> CGRect {
+            CGRect(x: x, y: y, width: size.width, height: size.height)
         }
-        let centred = anchor.midX - size.width / 2
-        let x = max(min(centred, inside.maxX - size.width), inside.minX)
-        return CGRect(x: x, y: y, width: size.width, height: size.height)
+        if above + size.height <= inside.maxY { return placed(x: centred, y: above) }
+        if below >= inside.minY { return placed(x: centred, y: below) }
+        let level = max(min(anchor.midY - size.height / 2, inside.maxY - size.height), inside.minY)
+        let before = anchor.minX - gap - size.width
+        if before >= inside.minX { return placed(x: before, y: level) }
+        let after = anchor.maxX + gap
+        if after + size.width <= inside.maxX { return placed(x: after, y: level) }
+        // Room nowhere: over the control, as high as fits.
+        return placed(x: centred, y: max(min(above, inside.maxY - size.height), inside.minY))
     }
 }
 

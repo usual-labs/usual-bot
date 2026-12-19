@@ -197,7 +197,7 @@ struct ReplyChip: View {
             .buttonStyle(.clickable(.borderless))
             .foregroundStyle(.secondary)
             .keyboardShortcut(escapes && finder?.isFinding != true ? .cancelAction : nil)
-            .macTip(cancelLabel, shortcut: escapes && finder?.isFinding != true ? .escape : nil, hint: false)
+            .macTip("Cancel", shortcut: escapes && finder?.isFinding != true ? .escape : nil, hint: false)
             .accessibilityLabel(Text(cancelLabel))
         }
         .padding(.leading, 12)
@@ -224,7 +224,7 @@ struct ReplyChip: View {
         if let edit {
             Button(action: edit) { words.contentShape(Rectangle()) }
                 .buttonStyle(.clickable)
-                .tip(note.isEmpty ? "Reply to this quote" : "Change your reply")
+                .accessibilityHint(note.isEmpty ? Text("Reply to this quote") : Text("Change your reply"))
                 .accessibilityLabel(Text(note.isEmpty ? text : "\(text). Your reply: \(note)"))
         } else {
             words

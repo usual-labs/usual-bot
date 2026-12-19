@@ -259,7 +259,7 @@ struct ProfilePanel: View {
                 }
                 .buttonStyle(.clickable)
                 .keyboardShortcut("[", modifiers: .command)
-                .tip(titleText, shortcut: TipShortcut("["))
+                .tip("Back", shortcut: TipShortcut("["), hint: false)
                 .accessibilityLabel(title)
                 .padding(.top, 9)
                 .padding(.leading, 8)

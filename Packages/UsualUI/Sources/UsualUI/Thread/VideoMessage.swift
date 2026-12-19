@@ -110,7 +110,6 @@ struct VideoMessage: View {
         .buttonStyle(.clickable)
         .accessibilityLabel(Text("Play video"))
         .accessibilityValue(Text("\(name), \(PlayableText.spokenTime(video.duration))"))
-        .tip("Play \(name)")
     }
 
     private var problem: String? {

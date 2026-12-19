@@ -90,7 +90,7 @@ extension View {
 
     final class TooltipAnchorView: NSView {
         var content = TooltipContent(text: "", shortcut: nil, zoom: 1)
-        /// The box whose top a tooltip clears, such as the message box.
+        /// The box whose top a tooltip clears, such as the message box with the bars over it.
         weak var clearance: TooltipClearance?
 
         /// Clicks go to the control it's behind.
@@ -118,8 +118,8 @@ extension View {
         var screenFrame: CGRect? { window?.convertToScreen(convert(bounds, to: nil)) }
     }
 
-    /// A container, such as the message box, whose controls show their tooltips over its top edge
-    /// rather than over the box itself.
+    /// A container, such as the message box with the bars over it, whose controls show their
+    /// tooltips over its top edge rather than over the box itself or the bar above a control.
     @MainActor final class TooltipClearance {
         weak var view: NSView?
 

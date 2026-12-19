@@ -63,7 +63,7 @@ private struct SkillRow: View {
                 .accessibilityElement(children: .combine)
                 Toggle(isOn: isOn) { Text(skill.name) }.labelsHidden()
             }
-            .tip(origin)
+            .accessibilityHint(Text(origin))
         #else
             // The form styles the second line as the row's subtitle.
             Toggle(isOn: isOn) {

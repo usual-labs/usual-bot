@@ -370,7 +370,6 @@ struct MessageBox: View {
                 .onTapGesture { focused = true }
             #endif
             .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
-            .tooltipClearance()
         }
     }
 
@@ -892,6 +891,7 @@ private struct RoundButton: View {
         }
         .composerGlass(prominent: prominent)
         .accessibilityLabel(Text(label))
-        .tip(help ?? label, shortcut: shortcut)
+        .tip(label, shortcut: shortcut, hint: false)
+        .accessibilityHint(Text(verbatim: TipShortcut.said(help ?? label, shortcut)))
     }
 }

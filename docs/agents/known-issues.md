@@ -172,6 +172,21 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   and chat windows show the sheet (`asksHermes(model:)`), and only the key one. With the ⌥Space
   panel, Routines or Report a Problem in front, the request waits and shows once a host window
   becomes key. Unverified whether that reads as a delay; add the modifier to a window that needs it.
+- **A tooltip broke inside its words, not reproduced (build 202612182230, one zoom step up).** In
+  four screenshots ("Dictat / e", "Settin / gs", "Routines: every Bot's" a word per line, "Reply to
+  the / selected / words") each bubble had the width and height of another, one-line tooltip:
+  about 85–105 pt wide whatever its words, and overlapping its own control because it was placed
+  for a shorter label. It spilled into the panel's 12 pt shadow room rather than being clipped. Not
+  on every tooltip, so a sequence sets it off. Tests on the panel never showed it: a long tip after
+  a short one, after `hide()`, fading or not, across a run loop, inside another hosting view's
+  update, with `NSApplication.shared`, drawn to a bitmap. They had no pointer and no window on
+  screen. The guard (December 2026): `TooltipPanel.show` builds a new hosting view for each
+  tooltip, so no size can be left from another, and on the next main-queue turn `settle` measures
+  the drawn view again, sets the frame again if it's more than a point off, and records it:
+  `/usr/bin/log show --last 1d --predicate 'subsystem == "UsualBot" AND category == "tooltip"'`
+  (zsh's own `log` is a builtin). Each line gives the size it had and the size it needed, the zoom,
+  a character count and whether it came from a hover or new words on a tooltip that was up; never
+  the words. A line means the new view wasn't enough, and its sizes say how far off it was.
 
 ## Gateway
 

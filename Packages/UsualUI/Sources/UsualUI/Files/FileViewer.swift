@@ -133,7 +133,7 @@ struct FileViewer: View {
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .tip(file.name)
+                    .tipWhenCut(file.name)
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
@@ -152,7 +152,7 @@ struct FileViewer: View {
                 HStack(spacing: 8) {
                     ShareLink(item: copy) { SidePanelIcon(systemName: "square.and.arrow.up") }
                         .buttonStyle(.clickable)
-                        .tip("Share \(file.name)")
+                        .tip("Share", hint: false)
                         .accessibilityLabel(Text("Share \(file.name)"))
                     Button {
                         guard let data = try? Data(contentsOf: copy) else { return }
@@ -162,7 +162,7 @@ struct FileViewer: View {
                         SidePanelIcon(systemName: "square.and.arrow.down")
                     }
                     .buttonStyle(.clickable)
-                    .tip("Save \(file.name)…")
+                    .tip("Save…", hint: false)
                     .accessibilityLabel(Text("Save \(file.name)…"))
                 }
                 .sidePanelTopRow(beforeClose: true)

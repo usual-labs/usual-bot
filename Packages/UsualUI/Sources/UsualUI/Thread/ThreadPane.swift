@@ -154,6 +154,9 @@ struct ThreadPane: View {
                     }
                 }
                 .animation(.smooth(duration: 0.25), value: thread?.computerAsk?.id)
+                // The box's tooltips and the bars' go over the top bar: one sitting on the box's top
+                // edge covered the bar there, such as its Stop right over the mic.
+                .tooltipClearance()
             }
             // Drop files anywhere on the chat to attach them.
             .onDrop(of: [.fileURL, .image], isTargeted: $isDropTarget) { providers in
@@ -323,7 +326,6 @@ struct ThreadPane: View {
         let workingSince = thread?.runningProcesses.map(\.startedAt).min()
         if let toggleProfile {
             NamePill(contact: contact, members: members, note: note, workingSince: workingSince, action: toggleProfile)
-                .tip("\(contact.name)'s Profile", shortcut: .profile.spoken())
                 .accessibilityHint(Text("Shows routines and details"))
         } else {
             NamePill(contact: contact, members: members, note: note, workingSince: workingSince)
@@ -384,10 +386,11 @@ struct ThreadPane: View {
                 LiveButton("Terminal", systemImage: "apple.terminal", working: working, isOn: showsTerminal) {
                     showsTerminal.toggle()
                 }
-                .tip(
+                .tip(showsTerminal ? "Hide Terminal" : "Show Terminal", shortcut: .terminal, hint: false)
+                .accessibilityHint(
                     working
-                        ? "\(contact.name) is running a command" : showsTerminal ? "Hide Terminal" : "Show Terminal",
-                    shortcut: .terminal
+                        ? Text("\(contact.name) is running a command")
+                        : showsTerminal ? Text("Hide Terminal") : Text("Show Terminal")
                 )
                 .accessibilityLabel(Text("\(contact.name)'s Terminal"))
             }
@@ -404,7 +407,10 @@ struct ThreadPane: View {
         if let screen, screen.hasScreen {
             let working = thread?.state.isUsingComputer == true
             LiveButton("Computer", systemImage: "display", working: working, action: openComputer)
-                .tip(working ? "\(contact.name) is using its computer" : "\(contact.name)'s Computer")
+                .tip("Computer", hint: false)
+                .accessibilityHint(
+                    working ? Text("\(contact.name) is using its computer") : Text("\(contact.name)'s Computer")
+                )
                 .accessibilityLabel(Text("\(contact.name)'s Computer"))
         }
     }
@@ -435,7 +441,8 @@ struct ThreadPane: View {
                     showsBrowser = true
                 #endif
             }
-            .tip(working ? "\(contact.name) is browsing" : "\(contact.name)'s Browser")
+            .tip("Browser", hint: false)
+            .accessibilityHint(working ? Text("\(contact.name) is browsing") : Text("\(contact.name)'s Browser"))
             .accessibilityLabel(Text("\(contact.name)'s Browser"))
         }
     }

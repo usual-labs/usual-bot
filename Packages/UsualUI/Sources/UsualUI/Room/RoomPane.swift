@@ -51,7 +51,6 @@ struct RoomPane: View {
             )
             .chatBars(chat: contact.id, measured: tookComposer) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
-                    .tip("Room Details", shortcut: .profile.spoken())
                     .accessibilityHint(Text("Shows the room's members"))
             } actions: {
                 #if os(iOS)
@@ -90,6 +89,8 @@ struct RoomPane: View {
                             .environment(\.chatFinder, finder)
                         }
                     }
+                    // The box's tooltips go over the notice above it too, as a chat's go over its bars.
+                    .tooltipClearance()
                     // The box stays as you go from room to room; the next room's notice isn't news.
                     .transaction(value: contact.id) { $0.animation = nil }
                     .animation(.smooth(duration: 0.2), value: planLimits?.warning(for: members))

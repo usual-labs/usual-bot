@@ -669,7 +669,6 @@ private struct NewMessagesPill: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.clickable)
-            .tip("Jump to latest message", hint: false)
             .accessibilityLabel(Text("Jump to latest message"))
             .accessibilityValue(Text("^[\(count) new message](inflect: true)"))
             Button(action: dismiss) {
@@ -714,7 +713,7 @@ private struct JumpToLatestButton: View {
                         .allowsHitTesting(false)
                 }
             }
-            .tip("Jump to latest message")
+            .tip("Jump to Latest", hint: false)
             .accessibilityLabel(Text("Jump to latest message"))
             .accessibilityValue(hasNew ? Text("New messages") : Text(""))
     }

@@ -128,7 +128,7 @@ struct GoalBar: View {
         .scaledFont(size: 12, weight: .semibold)
         .fixedSize()
         .disabled(!isReady(action))
-        .tip(thread.isAttached ? action.hint : String(localized: "Reconnect to change the goal"))
+        .tip(thread.isAttached ? "" : String(localized: "Reconnect to change the goal"), hint: false)
         .accessibilityLabel(Text(action.spokenLabel))
         .accessibilityHint(Text(thread.isAttached ? action.hint : String(localized: "Not while offline")))
     }

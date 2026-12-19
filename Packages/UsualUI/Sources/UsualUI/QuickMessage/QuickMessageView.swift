@@ -490,6 +490,7 @@ private struct RecipientButton: View {
     let members: [Contact]
     let isSelected: Bool
     let pick: () -> Void
+    @State private var nameIsCut = false
 
     var body: some View {
         Button(action: pick) {
@@ -506,14 +507,15 @@ private struct RecipientButton: View {
                     .scaledFont(size: 12)
                     .foregroundStyle(isSelected ? Theme.ink : Theme.secondaryInk)
                     .lineLimit(1)
+                    .readsCutShort($nameIsCut)
                     .zoomedFrame(maxWidth: 64)
             }
             .zoomedFrame(width: 64)
             .contentShape(Rectangle())
         }
         .buttonStyle(.clickable)
-        // The name under the picture is cut short past 64 pt.
-        .tip(contact.name)
+        // The name under the picture is cut short past 64 pt; then the tooltip has all of it.
+        .tip(nameIsCut ? contact.name : "", hint: false)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

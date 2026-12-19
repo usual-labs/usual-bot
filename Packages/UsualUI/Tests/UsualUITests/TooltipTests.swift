@@ -58,6 +58,38 @@ struct TooltipTests {
         #expect(frame.maxY <= tiny.maxY - TooltipPlacement.margin)
     }
 
+    @Test func neverCoversItsOwnControlWithNoRoomAboveOrBelow() {
+        let short = CGRect(x: 0, y: 0, width: 1000, height: 40)
+        let button = CGRect(x: 500, y: 5, width: 30, height: 30)
+        let frame = TooltipPlacement.frame(size: size, anchor: button, within: short)
+        #expect(!frame.intersects(button))
+        #expect(frame.maxX == button.minX - TooltipPlacement.gap)
+        // At the window's left edge it goes on the right instead.
+        let left = CGRect(x: 10, y: 5, width: 30, height: 30)
+        let after = TooltipPlacement.frame(size: size, anchor: left, within: short)
+        #expect(after.minX == left.maxX + TooltipPlacement.gap)
+    }
+
+    @Test func clearsTheBarOverTheMessageBox() {
+        // A bar's Stop sits right over the mic; the clearance is the box and its bars together.
+        let box = CGRect(x: 200, y: 20, width: 600, height: 60)
+        let stop = CGRect(x: 740, y: box.maxY + 6, width: 50, height: 26)
+        let group = box.union(stop.insetBy(dx: 0, dy: -4))
+        let mic = CGRect(x: 730, y: 30, width: 30, height: 30)
+        let frame = TooltipPlacement.frame(size: size, anchor: mic, clearing: group, within: window)
+        #expect(!frame.intersects(stop))
+        #expect(!frame.intersects(mic))
+    }
+
+    @Test func aNameIsCutOnlyWhenItNeedsMoreRoomThanItHas() {
+        #expect(CutShort.isCut(shown: 60, whole: 92))
+        #expect(!CutShort.isCut(shown: 92, whole: 92))
+        // Rounding isn't cutting.
+        #expect(!CutShort.isCut(shown: 92, whole: 92.4))
+        // Not laid out yet.
+        #expect(!CutShort.isCut(shown: 0, whole: 92))
+    }
+
     @Test func aPopoverIsBoundByTheWindowItHangsFrom() {
         let popover = CGRect(x: 300, y: 300, width: 200, height: 120)
         #expect(TooltipPlacement.bounds(window: popover, parent: window, screen: nil) == window)
