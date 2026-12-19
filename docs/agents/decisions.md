@@ -884,8 +884,9 @@ read at Hermes `2bd378ed1b`.
   The lines Stop writes itself (the demo's "You stopped …", "Couldn't stop …", and a helper's) are
   `.viewNotice`, with a form that names no command or goal; lines written before it stay as they
   were in both views. Another Bot's lost or failed answer is also a process notice, but it reads as `.botAnswer` and stays. If the chat list's preview is
-  that notice ("Background command finished"), Simple shows the chat's newest message instead,
-  once the chat has been opened or cached on this device. Between replies the sidebar names the command (Advanced)
+  that notice ("Background command finished"), Simple shows the chat's newest message instead.
+  Before the chat has been opened or cached on this device there is none, so the row shows what a
+  silent reply does: the Bot's description, or nothing. The row keeps the roster's time. Between replies the sidebar names the command (Advanced)
   or says "Working in the background" (Simple), but not over a reply you haven't read. Not run against a real
   gateway: Stop, and the Webapp's `started_epoch` and `output_tail` fields (read from its source).
 - **Routines come from `live_execution` in `/api/cron/jobs?profile=all`,** one call for every Bot,
