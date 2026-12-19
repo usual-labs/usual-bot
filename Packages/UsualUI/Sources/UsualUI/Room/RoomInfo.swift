@@ -45,6 +45,10 @@ struct RoomPanel: View {
     @State private var edit: RoomEdit?
     @State private var showsSettings = false
     @State private var changesMembers = false
+    #if os(macOS)
+        /// Closed, the Mac's panel stays built (`sidePanel`'s `keepsBuilt`).
+        @Environment(\.sidePanelShown) private var shown
+    #endif
 
     var body: some View {
         ProfileForm(top: nil) {
@@ -91,7 +95,20 @@ struct RoomPanel: View {
                 ) { try await editing.updateMembers(room, $0) }
             }
         }
+        #if os(macOS)
+            // Kept built while closed: what was under way goes with the close, or another room.
+            .onChange(of: shown) { if !shown { putAway() } }
+            .onChange(of: room.id) { putAway() }
+        #endif
     }
+
+    #if os(macOS)
+        private func putAway() {
+            edit = nil
+            showsSettings = false
+            changesMembers = false
+        }
+    #endif
 
     /// The room's picture, name, size and purpose, centred.
     private var header: some View {

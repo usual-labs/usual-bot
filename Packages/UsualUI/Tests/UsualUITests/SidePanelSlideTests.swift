@@ -1,5 +1,6 @@
 #if os(macOS)
     import AppKit
+    import QuartzCore
     import SwiftUI
     import Testing
 
@@ -9,8 +10,8 @@
     /// keep their width until the slide is over, and the conversation stays as wide as the chat.
     @MainActor struct SidePanelSlideTests {
         @Test func theChatStartsWhereItWasAndEndsInPlace() {
-            let opening = { PanelSlide(progress: $0, opening: true, distance: 195).offset }
-            let closing = { PanelSlide(progress: $0, opening: false, distance: 195).offset }
+            let opening = { SlideClock.offset(openness: $0, presented: true, distance: 195) }
+            let closing = { SlideClock.offset(openness: $0, presented: false, distance: 195) }
             #expect(opening(0) == 195)
             #expect(opening(1) == 0)
             #expect(closing(1) == -195)
@@ -18,6 +19,86 @@
             // Turned back halfway, the chat is where it was: its width moved the column as far
             // the other way.
             #expect(opening(0.5) - closing(0.5) == 195)
+        }
+
+        @Test func theSlideWaitsForTheFrameThatTurnedThenArrives() async {
+            let clock = SlideClock(presented: false, duration: 0.4)
+            clock.panelDistance = 390
+            clock.chatDistance = 195
+            let now = CACurrentMediaTime()
+            clock.turn(to: true, at: now)
+            // Laid out open already, everything still where it was.
+            #expect(clock.panelOffset(at: now + 1) == 390)
+            #expect(clock.chatOffset(at: now + 1) == 195)
+            #expect(clock.edgeOffset(at: now + 1) == 195)
+            clock.begin()
+            #expect(clock.isSliding)
+            await waitFor { clock.progress(at: CACurrentMediaTime()) > 0 }
+            let later = CACurrentMediaTime() + 1
+            #expect(clock.panelOffset(at: later) == 0)
+            #expect(clock.chatOffset(at: later) == 0)
+            clock.finish()
+            #expect(!clock.isSliding)
+            #expect(clock.openness(at: now) == 1)
+        }
+
+        @Test func theButtonsAtTheTrailingEndKeepTheirPlaceBesideThePanel() async {
+            let clock = SlideClock(presented: true, duration: 0.4)
+            clock.panelDistance = 390
+            clock.chatDistance = 195
+            let now = CACurrentMediaTime()
+            clock.turn(to: false, at: now)
+            clock.begin()
+            await waitFor { clock.progress(at: CACurrentMediaTime()) > 0 }
+            // Laid out at the closed chat's end, 390 right of where they sat open; the chat moves
+            // them half of that, the edge the rest, so they stay beside the panel all the way.
+            for step in 0...8 {
+                let time = CACurrentMediaTime() + Double(step) * 0.05
+                let buttons = 390 + clock.chatOffset(at: time) + clock.edgeOffset(at: time)
+                #expect(abs(buttons - clock.panelOffset(at: time)) < 0.001)
+            }
+        }
+
+        @Test func turningBackMidwayStartsFromWhereItIs() async {
+            let clock = SlideClock(presented: false, duration: 0.4)
+            clock.panelDistance = 390
+            let now = CACurrentMediaTime()
+            clock.turn(to: true, at: now)
+            clock.begin()
+            await waitFor { clock.progress(at: CACurrentMediaTime()) > 0 }
+            let midway = CACurrentMediaTime() + 0.1
+            let open = clock.openness(at: midway)
+            #expect(open > 0 && open < 1)
+            clock.turn(to: false, at: midway)
+            #expect(abs(clock.openness(at: midway) - open) < 0.001)
+        }
+
+        @Test func reduceMotionGoesStraightThere() {
+            let clock = SlideClock(presented: false, duration: 0.4)
+            clock.panelDistance = 390
+            let now = CACurrentMediaTime()
+            clock.turn(to: true, at: now, animated: false)
+            clock.begin()
+            #expect(!clock.isSliding)
+            #expect(clock.panelOffset(at: now) == 0)
+        }
+
+        @Test func aClosedKeptPanelIsInert() async {
+            let toggle = PanelToggle()
+            let log = PanelLog()
+            let host = Host(KeptPanelHost(toggle: toggle, log: log))
+            toggle.open = true
+            await waitFor { log.polling && log.shown == true }
+            #expect(log.enabled == true)
+
+            toggle.open = false
+            await waitFor { log.shown == false }
+            #expect(log.enabled == false)
+            #expect(!log.polling)
+
+            toggle.open = true
+            await waitFor { log.shown == true && log.polling }
+            #expect(log.enabled == true)
         }
 
         @Test func aWideChatsColumnMovesHalfThePanel() {
@@ -78,7 +159,65 @@
             #expect(view.hitTest(NSPoint(x: 50, y: 15)) == nil)
         }
 
+        /// Waits for `done`, for at most three seconds, with the main queue free: the slide starts
+        /// from a block queued there, and the panel settles in a task on the main actor.
+        private func waitFor(_ done: () -> Bool) async {
+            let limit = Date().addingTimeInterval(3)
+            while !done(), Date() < limit {
+                // sleep-ok: polls with a deadline, so the main queue can run what the panel queued.
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+        }
+
         // MARK: - Hosting
+
+        @MainActor @Observable final class PanelToggle {
+            var open = false
+        }
+
+        @MainActor final class PanelLog {
+            var enabled: Bool?
+            var shown: Bool?
+            /// A page's poll, running until it's let go of.
+            var polling = false
+        }
+
+        /// A chat with a kept panel whose content reports what it hears.
+        struct KeptPanelHost: View {
+            let toggle: PanelToggle
+            let log: PanelLog
+
+            var body: some View {
+                Color.clear
+                    .sidePanel(
+                        isPresented: toggle.open, widthKey: "SidePanelSlideTests.width", idealWidth: 200,
+                        widthRange: 200...300, closeTitle: "Close", keepsBuilt: true
+                    ) {
+                    } panel: {
+                        Probe(log: log)
+                    }
+                    .frame(width: 800, height: 400)
+            }
+        }
+
+        struct Probe: View {
+            let log: PanelLog
+            @Environment(\.isEnabled) private var enabled
+            @Environment(\.sidePanelShown) private var shown
+
+            var body: some View {
+                Color.clear
+                    .onChange(of: enabled, initial: true) { log.enabled = enabled }
+                    .onChange(of: shown, initial: true) { log.shown = shown }
+                    .task(id: shown) {
+                        guard shown else { return }
+                        log.polling = true
+                        // sleep-ok: stands in for a page's poll, which runs until it's cancelled.
+                        try? await Task.sleep(for: .seconds(60))
+                        log.polling = false
+                    }
+            }
+        }
 
         @MainActor final class Widths {
             var shown: CGFloat = -1

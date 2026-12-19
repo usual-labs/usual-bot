@@ -787,6 +787,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                         .overlay(alignment: .trailing) {
                             HStack(spacing: 8) { actions }.padding(.trailing, ThreadPane.composerMargin)
                                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { actionsWidth = $0 }
+                                // At the chat's trailing end: with a side panel's edge as it slides.
+                                .slidesWithPanelEdge()
                         }
                         // Centres the name on the line of the window buttons and the sidebar's.
                         .padding(.top, ThreadPane.barEdgeMargin)

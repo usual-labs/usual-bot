@@ -86,6 +86,8 @@ struct ProfilePanel: View {
                 routinePage = nil
             }
             .onChange(of: page) { routinePage = nil }
+            // Closed, it's inert and opens again at the overview; a page polling its Bot stops.
+            .onChange(of: shown) { if !shown { page = nil } }
             .botEditor($botEdit)
             // Each time it opens: a panel kept built while closed reads them again too.
             .task(id: "\(contact.id) \(isOnline) \(shown)") {

@@ -1,4 +1,5 @@
 #if os(macOS)
+    import AppKit
     import SwiftUI
 
     extension View {
@@ -32,9 +33,9 @@
             #endif
             return 0.4
         }()
-        /// An ease-out quartic: most of the way in the first few frames, then a long settle.
-        /// Measured against Grok's Mac app, whose panel follows nearly the same path.
-        static var curve: Animation { .timingCurve(0.25, 1, 0.5, 1, duration: duration) }
+        // An ease-out quartic: most of the way in the first few frames, then a long settle.
+        // Measured against Grok's Mac app, whose panel follows nearly the same path
+        // (`SlideClock.curve`).
 
         /// How far the leading edge of the chat's centred column (`column` wide at most, inside
         /// the chat's margins) moves as a panel `panel` wide takes room from a chat `whole` wide.
@@ -44,47 +45,32 @@
         }
     }
 
-    /// Moves the chat beside a side panel from where it was laid out before the panel opened or
-    /// closed to where it is now. `progress` runs from 0 to 1 as the panel opens and back as it
-    /// closes; the chat already has its new width, so it starts `distance` from its place.
-    struct PanelSlide: GeometryEffect {
-        var progress: CGFloat
-        let opening: Bool
-        let distance: CGFloat
-
-        var animatableData: CGFloat {
-            get { progress }
-            set { progress = newValue }
-        }
-
-        var offset: CGFloat { opening ? distance * (1 - progress) : -distance * progress }
-
-        func effectValue(size: CGSize) -> ProjectionTransform {
-            ProjectionTransform(CGAffineTransform(translationX: offset, y: 0))
-        }
-    }
-
     extension EnvironmentValues {
         /// `false` in a side panel kept built while it's closed (`keepsBuilt`).
         @Entry var sidePanelShown = true
     }
 
-    /// Its content while the panel is open; closed, it stays as it was, however its inputs change.
+    /// The panel's content, unchanged while it's closed however its inputs change, and while it
+    /// slides: each frame of the slide hands it the same value again.
     private struct WhileOpen<Content: View>: View, @MainActor Equatable {
         let open: Bool
+        let frozen: Bool
         let content: Content
 
         var body: some View { content }
 
-        static func == (lhs: Self, rhs: Self) -> Bool { !lhs.open && !rhs.open }
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.open == rhs.open && lhs.frozen && rhs.frozen }
     }
 
-    /// A kept panel once it has slid away: not seen, clicked or read by VoiceOver.
+    /// A kept panel once it has slid away: inert. Not seen, clicked, read by VoiceOver or reached
+    /// by the keyboard, and its key equivalents don't act; what's in it hears `sidePanelShown`
+    /// and lets go of its pages and their polling.
     private struct PutAway: ViewModifier {
         let away: Bool
 
         func body(content: Content) -> some View {
             content
+                .disabled(away)
                 .opacity(away ? 0 : 1)
                 .allowsHitTesting(!away)
                 .accessibilityHidden(away)
@@ -94,7 +80,8 @@
     /// Not SwiftUI's `.inspector`. On the Mac that's an AppKit split view: it slides at an even
     /// speed on its own curve, lays the chat out again on every frame, and froze for up to 100 ms
     /// mid-slide. Here the chat takes its new width at once and is laid out once, and then it and
-    /// the panel slide together, as pictures, on a curve that starts fast and settles.
+    /// the panel slide together, as pictures, on a curve that starts fast and settles
+    /// (`SlideClock`). With Reduce Motion they go to their places at once.
     private struct SidePanel<Panel: View>: ViewModifier {
         let isPresented: Bool
         @AppStorage var width: Double
@@ -114,9 +101,15 @@
         @State private var settled: Bool
         /// How many of those have taken the new width since.
         @State private var released = 0
+        @State private var clock: SlideClock
+        /// The panel as it was last open: what slides away as it closes, when what's given then
+        /// is already empty (a file's panel).
+        @State private var lastPanel = Unobserved<Panel?>(nil)
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         /// A side panel around this one's: a chat's file panel is inside its profile panel.
         @Environment(\.panelHold) private var outerHold
+        @Environment(\.slideClock) private var outerClock
 
         init(
             isPresented: Bool, width: AppStorage<Double>, widthRange: ClosedRange<CGFloat>,
@@ -130,58 +123,81 @@
             self.close = close
             self.panel = panel
             _settled = State(initialValue: isPresented)
+            _clock = State(initialValue: SlideClock(presented: isPresented))
         }
 
         func body(content: Content) -> some View {
-            content
-                // The chat takes its new width at once. Animated, the whole conversation was laid
-                // out again and scrolled back to its end on every frame of the slide.
-                .animation(nil, value: isPresented)
-                .environment(\.panelHold, hold)
-                // Then it moves from where it was to where it now is, with the panel: an offset,
-                // not a layout. Outside the chat, so its own `nil` animation doesn't stop it.
-                .modifier(PanelSlide(progress: isPresented ? 1 : 0, opening: isPresented, distance: chatShift))
-                .animation(SidePanelMotion.curve, value: isPresented)
-                // Not animated: the chat's width.
-                .padding(.trailing, isPresented ? shownWidth : 0)
-                .overlay(alignment: .trailing) {
-                    Group {
-                        if isPresented || built {
-                            panelColumn
-                                // Kept built: closed, it waits just past the trailing edge.
-                                .offset(x: isPresented ? 0 : shownWidth)
-                                .modifier(PutAway(away: !isPresented && settled == isPresented))
-                                .transition(.move(edge: .trailing))
+            // The chat takes its new width in this update; the slide starts from where it was.
+            let _ = turn()
+            let column = panelColumn
+            TimelineView(.animation(paused: !clock.isSliding)) { _ in
+                let now = CACurrentMediaTime()
+                content
+                    // No animation reaches the chat's width: animated, the whole conversation was
+                    // laid out again and scrolled back to its end on every frame of the slide.
+                    .animation(nil, value: isPresented)
+                    .environment(\.panelHold, hold)
+                    .environment(\.slideClock, childClock)
+                    // An offset, not a layout: the chat moves as a picture.
+                    .offset(x: clock.chatOffset(at: now))
+                    .padding(.trailing, isPresented ? shownWidth : 0)
+                    .overlay(alignment: .trailing) {
+                        if isPresented || built || clock.isSliding {
+                            // Closed and kept built, it waits just past the trailing edge.
+                            column.offset(x: clock.panelOffset(at: now))
                         }
                     }
-                    // On the panel's container: attached to the transition alone, the animation
-                    // never ran, and the panel appeared and went at once.
-                    .animation(SidePanelMotion.curve, value: isPresented)
-                }
-                // The panel slides in over the chat's ground, not the window's own lighter grey.
-                .background { Theme.pane.ignoresSafeArea() }
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { wholeWidth = $0 }
-                .task(id: isPresented) { await settle() }
-                .onChange(of: isPresented) { if isPresented, keepsBuilt { built = true } }
-                // Combined, not set: a chat has its file panel inside its profile panel, and the
-                // closed one's 0 would hide the open one's width.
-                .transformPreference(OpenPanelWidth.self) { $0 = max($0, isPresented ? shownWidth : 0) }
+            }
+            // The panel slides in over the chat's ground, not the window's own lighter grey.
+            .background { Theme.pane.ignoresSafeArea() }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { wholeWidth = $0 }
+            .task(id: isPresented) { await settle() }
+            .onChange(of: isPresented) {
+                if isPresented, keepsBuilt { built = true }
+                clock.begin()
+            }
+            // Combined, not set: a chat has its file panel inside its profile panel, and the
+            // closed one's 0 would hide the open one's width.
+            .transformPreference(OpenPanelWidth.self) { $0 = max($0, isPresented ? shownWidth : 0) }
         }
+
+        private func turn() {
+            clock.panelDistance = shownWidth
+            clock.chatDistance = chatShift
+            clock.turn(to: isPresented, at: CACurrentMediaTime(), animated: !reduceMotion)
+            if isPresented { lastPanel.value = panel }
+        }
+
+        /// Slid away, and not on its way back.
+        private var away: Bool { !isPresented && !clock.isSliding }
 
         private var panelColumn: some View {
             // Unchanged while it's closed: a kept profile mustn't be built again for each chat
             // you go to with it closed.
-            WhileOpen(open: isPresented, content: panel)
-                .equatable()
-                .environment(\.sidePanelShown, isPresented)
-                .frame(width: shownWidth)
-                .frame(maxHeight: .infinity)
-                // Content wider than the panel mustn't spill over the chat; it still reaches up
-                // under the window's toolbar.
-                .mask { Rectangle().ignoresSafeArea(.container, edges: .top) }
-                .background { Theme.window.ignoresSafeArea() }
-                .overlay(alignment: .leading) { edge }
-                .overlay(alignment: .topTrailing) { closeButton }
+            WhileOpen(
+                open: isPresented, frozen: !isPresented || clock.isSliding,
+                content: isPresented ? panel : lastPanel.value ?? panel
+            )
+            .equatable()
+            .environment(\.sidePanelShown, !away)
+            .frame(width: shownWidth)
+            .frame(maxHeight: .infinity)
+            // Content wider than the panel mustn't spill over the chat; it still reaches up
+            // under the window's toolbar.
+            .mask { Rectangle().ignoresSafeArea(.container, edges: .top) }
+            .background { Theme.window.ignoresSafeArea() }
+            .overlay(alignment: .leading) { edge }
+            .overlay(alignment: .topTrailing) { closeButton }
+            .modifier(PutAway(away: away))
+            // Typing goes back to the message box, as when the panel went with its close.
+            .background { LetsGoOfFocus(closing: !isPresented).accessibilityHidden(true) }
+        }
+
+        /// The clock what's inside reads: this panel's while it's open or sliding, or the one
+        /// around it.
+        private var childClock: SlideClockValue? {
+            guard isPresented || clock.isSliding else { return outerClock }
+            return SlideClockValue(clock: clock, presented: isPresented)
         }
 
         /// How far the chat's column moves as the panel opens or closes: its leading edge, as the
@@ -201,12 +217,20 @@
             return PanelHold(width: wholeWidth - (settled ? shownWidth : 0), released: released)
         }
 
+        /// Ends the slide, then lets the chats kept out of sight take the new width, half a
+        /// second later so what you do next doesn't meet those frames. A new turn cancels it.
         private func settle() async {
+            if clock.isSliding {
+                // The slide starts a frame after the turn.
+                try? await Task.sleep(for: .seconds(clock.duration + 0.1))
+                guard !Task.isCancelled else { return }
+                clock.finish()
+            }
             guard settled != isPresented else {
                 released = 0
                 return
             }
-            try? await Task.sleep(for: .seconds(SidePanelMotion.duration + 0.05))
+            try? await Task.sleep(for: .seconds(0.5))
             for count in 1...RecentChats.limit {
                 guard !Task.isCancelled else { return }
                 released = count
@@ -291,6 +315,22 @@
                 .zoomedFrame(width: Self.size, height: Self.size)
                 .contentShape(Circle())
                 .glassEffect(.regular.interactive(), in: Circle())
+        }
+    }
+
+    /// While the panel closes, gives up the keyboard if it's somewhere in the panel, so typing
+    /// goes to the message box again (`typingFocuses`).
+    private struct LetsGoOfFocus: NSViewRepresentable {
+        let closing: Bool
+
+        func makeNSView(context: Context) -> NSView { NSView() }
+
+        func updateNSView(_ view: NSView, context: Context) {
+            guard closing, let window = view.window, let responder = window.firstResponder as? NSView,
+                responder !== window.contentView, responder.window === window
+            else { return }
+            let panel = view.convert(view.bounds, to: nil)
+            if panel.intersects(responder.convert(responder.bounds, to: nil)) { window.makeFirstResponder(nil) }
         }
     }
 

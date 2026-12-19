@@ -1,0 +1,147 @@
+#if os(macOS)
+    import AppKit
+    import SwiftUI
+
+    /// One side panel's slide, read on every frame by everything that moves with it: the chat,
+    /// the panel, and the round buttons at the chat's trailing end (`slidesWithPanelEdge`). Each
+    /// works out where it is from the same start and the same curve, so nothing drifts. With
+    /// SwiftUI animations instead, the buttons in the header's bar started theirs later than the
+    /// chat's and slid under the panel, and the panel's glass buttons didn't show mid-slide.
+    @MainActor @Observable final class SlideClock {
+        /// Counts the slides that have ended, so what reads `isSliding` hears the end. The start
+        /// needs no signal: `turn` runs in the body that turns, so its frames start in that same
+        /// update, without a second one.
+        private var arrivals = 0
+        /// Whether the panel is open, or opening: the chat is laid out for this already.
+        @ObservationIgnored private(set) var presented: Bool
+        /// How far the panel moves (its width), and how far the chat's column does.
+        @ObservationIgnored var panelDistance: CGFloat = 0
+        @ObservationIgnored var chatDistance: CGFloat = 0
+        /// Progress towards `presented` when the slide began; above 0 when it turned back midway.
+        @ObservationIgnored private var from: CGFloat = 1
+        /// When the slide began: just after the frame that laid the chat out at its new width, so
+        /// that frame's work isn't counted as time already slid.
+        @ObservationIgnored private var start: CFTimeInterval?
+        /// Turned, and not yet arrived.
+        @ObservationIgnored private var pending = false
+        @ObservationIgnored let duration: TimeInterval
+
+        init(presented: Bool, duration: TimeInterval = SidePanelMotion.duration) {
+            self.presented = presented
+            self.duration = duration
+        }
+
+        /// The panel opens or closes. The chat takes its new layout now, so the slide starts from
+        /// where things look at `time`: the place it was in, or halfway if it turns back. Idempotent,
+        /// so a view's body can call it.
+        func turn(to presented: Bool, at time: CFTimeInterval, animated: Bool = true) {
+            guard presented != self.presented else { return }
+            let openness = openness(at: time)
+            self.presented = presented
+            start = nil
+            guard animated else {
+                pending = false
+                from = 1
+                return
+            }
+            pending = true
+            from = presented ? openness : 1 - openness
+        }
+
+        /// Starts the frames, once the one that turned has been drawn.
+        func begin() {
+            guard pending else { return }
+            DispatchQueue.main.async { [self] in
+                if pending, start == nil { start = CACurrentMediaTime() }
+            }
+        }
+
+        /// The slide is over; what reads the clock stops ticking.
+        func finish() {
+            pending = false
+            start = nil
+            from = 1
+            arrivals += 1
+        }
+
+        /// Whether it's still on its way (and a moment after, until `finish`); what reads the clock
+        /// ticks only then.
+        var isSliding: Bool {
+            _ = arrivals
+            return pending
+        }
+
+        /// How far towards `presented` things are at `time`, 0 to 1.
+        func progress(at time: CFTimeInterval) -> CGFloat {
+            guard pending else { return 1 }
+            guard let start else { return from }
+            let elapsed = min(1, max(0, (time - start) / duration))
+            return from + (1 - from) * CGFloat(Self.curve.value(at: elapsed))
+        }
+
+        /// How open the panel looks at `time`: 0 closed, 1 open.
+        func openness(at time: CFTimeInterval) -> CGFloat {
+            let progress = progress(at: time)
+            return presented ? progress : 1 - progress
+        }
+
+        /// The panel's offset from its open place.
+        func panelOffset(at time: CFTimeInterval) -> CGFloat {
+            panelDistance * (1 - openness(at: time))
+        }
+
+        /// The chat's offset from where it's laid out: it starts where it was before the turn.
+        func chatOffset(at time: CFTimeInterval) -> CGFloat {
+            Self.offset(openness: openness(at: time), presented: presented, distance: chatDistance)
+        }
+
+        /// What sits at the chat's trailing end moves beyond the chat, as far as the panel's edge.
+        func edgeOffset(at time: CFTimeInterval) -> CGFloat {
+            Self.offset(
+                openness: openness(at: time), presented: presented, distance: panelDistance - chatDistance)
+        }
+
+        /// Laid out for an open panel, a view `distance` further while it's closed; laid out for
+        /// a closed one, `distance` back while it's open.
+        nonisolated static func offset(openness: CGFloat, presented: Bool, distance: CGFloat) -> CGFloat {
+            presented ? distance * (1 - openness) : -distance * openness
+        }
+
+        /// `SidePanelMotion.curve`'s path.
+        static let curve = UnitCurve.bezier(
+            startControlPoint: UnitPoint(x: 0.25, y: 1), endControlPoint: UnitPoint(x: 0.5, y: 1))
+    }
+
+    /// The clock that drives a view's frames, and whether its chat is laid out for an open panel:
+    /// equal while that's unchanged, so a view reading it hears the turn in the update that makes
+    /// it.
+    struct SlideClockValue: Equatable {
+        let clock: SlideClock
+        let presented: Bool
+
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.clock === rhs.clock && lhs.presented == rhs.presented }
+    }
+
+    extension EnvironmentValues {
+        @Entry var slideClock: SlideClockValue? = nil
+    }
+
+    extension View {
+        /// At the chat's trailing end: moves with the side panel's edge as it opens or closes,
+        /// further than the chat does.
+        func slidesWithPanelEdge() -> some View {
+            modifier(SlidesWithPanelEdge())
+        }
+    }
+
+    private struct SlidesWithPanelEdge: ViewModifier {
+        @Environment(\.slideClock) private var slide
+
+        func body(content: Content) -> some View {
+            let clock = slide?.clock
+            TimelineView(.animation(paused: clock?.isSliding != true)) { _ in
+                content.offset(x: clock?.edgeOffset(at: CACurrentMediaTime()) ?? 0)
+            }
+        }
+    }
+#endif

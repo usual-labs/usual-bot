@@ -948,8 +948,9 @@ struct ContactsSplitView<Footer: View>: View {
         private var resizeEdge: some View {
             Rectangle()
                 .fill(Color.primary.opacity(0.001))
-                .zoomedFrame(width: 8)
-                .offset(x: 4)
+                // Inside the list's edge: the list is drawn over the chat (for a side panel's
+                // slide), and the chat keeps its clicks.
+                .zoomedFrame(width: 4)
                 .pointerStyle(.frameResize(position: .trailing))
                 .gesture(
                     DragGesture(minimumDistance: 1, coordinateSpace: .global)
