@@ -113,7 +113,9 @@ struct Composer: View {
         }
         if thread.goal != nil, thread.goalPhase != nil { bars.append(.goal) }
         if !thread.backgroundTasks.isEmpty { bars.append(.backgroundTasks) }
-        if !thread.runningProcesses.isEmpty { bars.append(.processes) }
+        if ComposerBar.showsProcesses(running: !thread.runningProcesses.isEmpty, advanced: advanced) {
+            bars.append(.processes)
+        }
         // Branches and allow rules are the Advanced view's: the rules stay in the Bot's Allowed page.
         if advanced, thread.showsBranches { bars.append(.branches) }
         for question in thread.sideQuestions {

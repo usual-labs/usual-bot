@@ -320,12 +320,13 @@ struct ThreadPane: View {
     /// The name opens the profile, as a contact's name does in Messages.
     @ViewBuilder private var namePill: some View {
         let note = linkStatus.note(catchingUp: thread?.isCatchingUp ?? false)
+        let workingSince = thread?.runningProcesses.map(\.startedAt).min()
         if let toggleProfile {
-            NamePill(contact: contact, members: members, note: note, action: toggleProfile)
+            NamePill(contact: contact, members: members, note: note, workingSince: workingSince, action: toggleProfile)
                 .tip("\(contact.name)'s Profile", shortcut: .profile.spoken())
                 .accessibilityHint(Text("Shows routines and details"))
         } else {
-            NamePill(contact: contact, members: members, note: note)
+            NamePill(contact: contact, members: members, note: note, workingSince: workingSince)
         }
     }
 
@@ -561,9 +562,12 @@ struct NamePill: View {
     let members: [Contact]
     /// The link's state, under the name once it has held a moment (`delayedLinkNote`).
     var note: LinkNote? = nil
+    /// When the oldest of the commands the Bot left running started, while any run.
+    var workingSince: Date? = nil
     var action: (() -> Void)?
     @State private var shownNote: LinkNote?
     @Environment(\.botPausing) private var pausing
+    @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     // On iPhone as tall as the bar's glass buttons beside it; on the Mac as tall as the sidebar's
     // Search and New Room, on the same line as them.
@@ -608,7 +612,13 @@ struct NamePill: View {
         .accessibilityAddTraits(.isHeader)
         .accessibilityShowsLargeContentViewer()
         .delayedLinkNote(note, into: $shownNote)
-        .animation(.smooth(duration: 0.2), value: shownNote)
+        .animation(.smooth(duration: 0.2), value: line)
+    }
+
+    private var line: NameLine? {
+        NameLine.choose(
+            link: shownNote, paused: contact.kind == .agent && pausing?.pauses.isPaused(contact.id) == true,
+            workingSince: workingSince, advanced: advanced)
     }
 
     /// On the Mac a click opens or closes the side panel a moment after the button lets go. In the
@@ -634,14 +644,20 @@ struct NamePill: View {
                     .scaledFont(size: Self.nameSize, weight: Self.nameWeight)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                if let shownNote {
-                    LinkNoteLine(note: shownNote, size: Self.noteSize)
+                switch line {
+                case .link(let note):
+                    LinkNoteLine(note: note, size: Self.noteSize)
                         .transition(.opacity)
-                } else if contact.kind == .agent, pausing?.pauses.isPaused(contact.id) == true {
+                case .paused:
                     Text("Paused")
                         .scaledFont(size: Self.noteSize)
                         .foregroundStyle(Theme.secondaryInk)
                         .lineLimit(1)
+                case .working(let since):
+                    WorkingNameLine(since: since, size: Self.noteSize)
+                        .transition(.opacity)
+                case nil:
+                    EmptyView()
                 }
             }
         }
@@ -673,6 +689,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     #if os(macOS)
         /// Mac: how far down the header's fade reaches (`HeaderFade`).
         @State private var fade = HeaderFade()
+        /// Mac: how wide the buttons at the header's trailing end are, with their margin.
+        @State private var actionsWidth: CGFloat = 0
     #endif
     /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
     @State private var bottomInset: CGFloat = 0
@@ -743,10 +761,14 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                 .safeAreaBar(edge: .top, spacing: 0) {
                     // Right-click the name: Open in New Window and Copy Link, as on its sidebar row.
                     top.contextMenu { ChatLinkItems(chat: chat, divided: false) }
+                        // Kept clear of the buttons on both sides, so it stays centred: in a narrow
+                        // window the name's second line drops its time rather than reach them.
+                        .padding(.horizontal, actionsWidth + 8)
                         .frame(maxWidth: .infinity)
                         // In a row: an overlay alone would stack the actions on top of each other.
                         .overlay(alignment: .trailing) {
                             HStack(spacing: 8) { actions }.padding(.trailing, ThreadPane.composerMargin)
+                                .onGeometryChange(for: CGFloat.self, of: \.size.width) { actionsWidth = $0 }
                         }
                         // Centres the name on the line of the window buttons and the sidebar's.
                         .padding(.top, ThreadPane.barEdgeMargin)

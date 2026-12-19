@@ -38,8 +38,9 @@ In the Simple view:
 - A Bot asking to run a command says what the command does, such as "Deletes files", with **Show
   Command** for the command itself. It offers **Don't Allow** and **Allow Once**; **More** has
   **Allow in This Chat** and **Always Allow**, each saying what it covers.
-- Something a Bot left running says "Working in the background", how long, and **Stop**, which
-  stops all of it. The Bot's row in the chat list says the same between replies. If one fails
+- Something a Bot left running says "Working" under the chat's name (on the Mac with how long).
+  Tap the name: the Bot's profile starts with **Running**, how long, and **Stop**, which stops all
+  of it. The Bot's row in the chat list says "Working in the background" between replies. If one fails
   and the Bot says nothing about it, the chat says "A background task failed".
 - A Bot's profile keeps **Skills**, **Allowed** and **Machine** under **Advanced**, and calls the
   context **Chat memory**: how full the chat is, with **Make Room** once it's nearly full.
@@ -361,7 +362,7 @@ The goal, the queue, background work and notices sit in bars above the message b
 share one strip: the most important bar shows, and **+N** beside it shows the rest. Each keeps its
 own buttons and ✕. First comes something waiting on you (the Bot asking you to its computer, an
 answered side question), then the connection note, a paused Bot, running work (the queue, `/bg`
-tasks, the goal, background commands) and last the notices (a plan limit, what you allowed in this
+tasks, the goal, and in the Advanced view background commands) and last the notices (a plan limit, what you allowed in this
 chat). The Mac shows them stacked. Opening a fold near the bottom of a chat scrolls it into sight.
 
 On the Mac, a chat with messages you haven't read opens at the first of them, with the **NEW** line
