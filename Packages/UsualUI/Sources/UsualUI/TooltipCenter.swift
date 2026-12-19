@@ -1,6 +1,7 @@
 #if os(macOS)
     import AppKit
     import SwiftUI
+    import os
 
     /// The app's one tooltip on the Mac. Each `tip` puts a `TooltipAnchorView` behind its control;
     /// the anchor tells this when the pointer comes and goes, and this shows the label in a panel
@@ -13,6 +14,8 @@
         private var machine: TooltipMachine<TooltipAnchorView>!
         private var monitor: Any?
         private lazy var panel = TooltipPanel()
+        /// Set while a tooltip that's up shows new words, for `TooltipPanel`'s record.
+        private var showingChange = false
 
         private init() {
             machine = TooltipMachine(
@@ -28,7 +31,7 @@
                         guard let window = anchor.window, let frame = anchor.screenFrame else { return }
                         panel.show(
                             anchor.content, at: frame, clearing: anchor.clearance?.screenFrame, over: window,
-                            fading: fading)
+                            fading: fading, changed: showingChange)
                     },
                     dismiss: { [unowned self] in panel.hide() },
                     monitor: { [unowned self] in setMonitoring($0) }))
@@ -48,7 +51,11 @@
 
         func entered(_ view: TooltipAnchorView) { machine.entered(view) }
         func exited(_ view: TooltipAnchorView) { machine.exited(view) }
-        func changed(_ view: TooltipAnchorView) { machine.changed(view) }
+        func changed(_ view: TooltipAnchorView) {
+            showingChange = true
+            machine.changed(view)
+            showingChange = false
+        }
 
         /// Words to show, in the key window or a popover over it (the reactions picker isn't key),
         /// and the pointer still on the control.
@@ -76,13 +83,26 @@
     }
 
     /// The window a tooltip is drawn in.
-    private final class TooltipPanel: NSPanel {
+    final class TooltipPanel: NSPanel {
         /// Room around the label for its shadow.
         static let inset: CGFloat = 12
         /// The widest a label grows before it wraps, at actual size.
         static let maxWidth: CGFloat = 280
+        private static let log = Logger(subsystem: "UsualBot", category: "tooltip")
 
-        private let host = NSHostingController(rootView: TooltipLabel(content: .init(text: "", shortcut: nil, zoom: 1)))
+        /// What's up now, to check once it's drawn.
+        private struct Shown {
+            let host: NSHostingController<TooltipLabel>
+            let content: TooltipContent
+            let anchor: CGRect
+            let clearing: CGRect?
+            let bounds: CGRect
+            let changed: Bool
+        }
+
+        private var shown: Shown?
+        /// Tests order the panel behind everything, so nothing comes to the front.
+        var ordersFront = true
 
         init() {
             super.init(
@@ -95,8 +115,6 @@
             hidesOnDeactivate = false
             animationBehavior = .none
             collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
-            host.sizingOptions = []
-            contentView = host.view
             // Not read out: VoiceOver has the same words as the control's hint.
             setAccessibilityElement(false)
         }
@@ -104,39 +122,81 @@
         override var canBecomeKey: Bool { false }
         override var canBecomeMain: Bool { false }
 
-        func show(_ content: TooltipContent, at anchor: CGRect, clearing: CGRect?, over window: NSWindow, fading: Bool)
-        {
-            host.rootView = TooltipLabel(content: content)
+        /// Each tooltip gets a hosting view of its own, measured with nothing but its own words: one
+        /// shared view, measured as its words were swapped, is the likeliest way a label could get
+        /// the size of the one before, which showed as words broken across lines (December 2026,
+        /// not reproduced; `known-issues.md`). `changed`: new words on a tooltip that was up.
+        func show(
+            _ content: TooltipContent, at anchor: CGRect, clearing: CGRect?, over window: NSWindow, fading: Bool,
+            changed: Bool = false
+        ) {
+            let host = NSHostingController(rootView: TooltipLabel(content: content))
+            host.sizingOptions = []
             appearance = window.effectiveAppearance
-            let inset = Self.inset
-            let fitted = host.sizeThatFits(
-                in: CGSize(width: Self.maxWidth * content.zoom + inset * 2, height: .greatestFiniteMagnitude))
-            let size = CGSize(width: ceil(fitted.width) - inset * 2, height: ceil(fitted.height) - inset * 2)
+            contentView = host.view
             let bounds = TooltipPlacement.bounds(
                 window: window.frame, parent: window.parent?.frame, screen: window.screen?.frame)
-            let label = TooltipPlacement.frame(size: size, anchor: anchor, clearing: clearing, within: bounds)
-            setFrame(label.insetBy(dx: -inset, dy: -inset), display: true)
+            let shown = Shown(
+                host: host, content: content, anchor: anchor, clearing: clearing, bounds: bounds, changed: changed)
+            self.shown = shown
+            place(shown, size: Self.measure(host, content))
             if parent !== window {
                 parent?.removeChildWindow(self)
                 level = window.level
                 window.addChildWindow(self, ordered: .above)
             }
-            guard fading else {
-                alphaValue = 1
-                orderFront(nil)
-                return
+            alphaValue = fading ? 0 : 1
+            if ordersFront { orderFront(nil) } else { orderBack(nil) }
+            if fading {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.12
+                    animator().alphaValue = 1
+                }
             }
-            alphaValue = 0
-            orderFront(nil)
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.12
-                animator().alphaValue = 1
-            }
+            DispatchQueue.main.async { [weak self] in self?.settle(host) }
         }
 
         func hide() {
+            shown = nil
             parent?.removeChildWindow(self)
             orderOut(nil)
+        }
+
+        /// Once it's up: the label measured again in the view it's drawn in. A frame more than a
+        /// point off is set again, and recorded with sizes and counts, never the words. Nothing
+        /// when the tooltip went or another took its place. Returns the size it set, if any.
+        @discardableResult func settle(_ host: NSViewController) -> CGSize? {
+            guard let shown, shown.host === host else { return nil }
+            let needed = Self.measure(shown.host, shown.content)
+            let inset = Self.inset
+            let had = CGSize(width: frame.width - inset * 2, height: frame.height - inset * 2)
+            guard abs(needed.width - had.width) > 1 || abs(needed.height - had.height) > 1 else { return nil }
+            place(shown, size: needed)
+            Self.log.notice(
+                """
+                Tooltip resized after showing: \(Int(had.width), privacy: .public)×\(Int(had.height), privacy: .public) \
+                to \(Int(needed.width), privacy: .public)×\(Int(needed.height), privacy: .public), \
+                zoom \(Double(shown.content.zoom), privacy: .public), \
+                \(shown.content.text.count + (shown.content.shortcut?.count ?? 0), privacy: .public) characters, \
+                \(shown.changed ? "new words" : "hover", privacy: .public)
+                """)
+            return needed
+        }
+
+        /// The current tooltip's host, for tests.
+        var shownHost: NSViewController? { shown?.host }
+
+        private func place(_ shown: Shown, size: CGSize) {
+            let label = TooltipPlacement.frame(
+                size: size, anchor: shown.anchor, clearing: shown.clearing, within: shown.bounds)
+            setFrame(label.insetBy(dx: -Self.inset, dy: -Self.inset), display: true)
+        }
+
+        /// The label's size, without its shadow's room.
+        private static func measure(_ host: NSHostingController<TooltipLabel>, _ content: TooltipContent) -> CGSize {
+            let fitted = host.sizeThatFits(
+                in: CGSize(width: maxWidth * content.zoom + inset * 2, height: .greatestFiniteMagnitude))
+            return CGSize(width: ceil(fitted.width) - inset * 2, height: ceil(fitted.height) - inset * 2)
         }
     }
 
