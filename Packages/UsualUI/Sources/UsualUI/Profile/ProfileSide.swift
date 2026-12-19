@@ -23,6 +23,10 @@
                 } panel: {
                     panel
                 }
+                // The toggle's own update, not the slide's first moved frame (`FrameMark`).
+                .onChange(of: showsProfile) { _, open in
+                    FrameMark.untilFrame(open ? "panel.profile_open" : "panel.profile_close")
+                }
                 .focusedSceneValue(
                     \.chatPanel,
                     panel.map { _ in

@@ -60,18 +60,33 @@ public final class AppModel {
     public var visibleContactID: Contact.ID? {
         didSet {
             showVisibleChat()
-            if let visibleContactID { alertsCleared?(visibleContactID) }
-            // A room reads its messages with the roster, which comes often while one is on screen.
-            if let visibleContactID, visibleContactID != oldValue, rooms[visibleContactID] != nil { readRosterSoon() }
-            if visibleContactID != oldValue {
-                reportFocus()
-                // The pane opens its chat only as it appears: one still on screen when you come
-                // back to the app (the notification shade cleared this) would wait for the roster.
-                attachVisibleChat()
-                readBotDeliveries()
+            let shown = visibleContactID
+            let changed = shown != oldValue
+            guard shown != nil || changed else { return }
+            if changed { reportFocusWhenDrawn() }
+            // Every ⌘-Tab away and back sets this; the window's next frame needs only the chat's
+            // own state, set above.
+            whenDrawn { [weak self] in
+                guard let self else { return }
+                if let shown { alertsCleared?(shown) }
+                // A room reads its messages with the roster, which comes often while one is on screen.
+                if let shown, changed, rooms[shown] != nil { readRosterSoon() }
+                if changed {
+                    // The pane opens its chat only as it appears: one still on screen when you come
+                    // back to the app (the notification shade cleared this) would wait for the roster.
+                    attachVisibleChat()
+                    readBotDeliveries()
+                }
             }
         }
     }
+    /// Runs what's given after the frame being drawn has gone to the screen (`whenDrawn`). The app
+    /// sets it; without it, that work runs at once.
+    @ObservationIgnored public var afterFrame: (@MainActor (@escaping @MainActor () -> Void) -> Void)?
+    /// A `reportFocusWhenDrawn()` is waiting for the frame.
+    @ObservationIgnored var focusReportWaiting = false
+    /// How many times `reportFocus()` ran, for tests.
+    @ObservationIgnored var focusReports = 0
     /// Chats on screen in Mac windows of their own (`ChatWindow`), by window, while you're at the
     /// app. Their replies don't count as unread either.
     public internal(set) var windowChats: [String: Contact.ID] = [:] {
@@ -601,9 +616,22 @@ public final class AppModel {
         isForeground && (id == visibleContactID || windowChats.values.contains(id))
     }
 
+    /// Shows the chat on screen as read again, and every other as not on screen: one that already
+    /// isn't is left alone, so the chats out of sight don't hear of it.
     private func showVisibleChat() {
-        for (id, thread) in threads { thread.isVisible = isShown(id) }
-        for (id, room) in rooms { room.isVisible = isShown(id) }
+        for (id, thread) in threads {
+            let shown = isShown(id)
+            if shown || thread.isVisible { thread.isVisible = shown }
+        }
+        for (id, room) in rooms {
+            let shown = isShown(id)
+            if shown || room.isVisible { room.isVisible = shown }
+        }
+    }
+
+    /// Work the window's next frame doesn't need: telling the gateway and Notification Center.
+    func whenDrawn(_ work: @escaping @MainActor () -> Void) {
+        if let afterFrame { afterFrame(work) } else { work() }
     }
 
     /// Connects, refreshes the roster every few seconds, and reconnects with backoff when the
@@ -814,7 +842,7 @@ public final class AppModel {
         thread.storedAnswer = { [weak self] taskID in await self?.storedAnswer(taskID: taskID, profile: id) }
         thread.gateway = { [weak self] in self?.auth?.gateway }
         thread.replayEpoch = replayEpoch
-        thread.wasRead = { [weak self] in self?.readSync.markRead(id) }
+        thread.wasRead = { [weak self] in self?.whenDrawn { self?.readSync.markRead(id) } }
         thread.earlyEvents = { [weak self] session in self?.earlyEvents.removeValue(forKey: session) ?? [] }
         thread.openEnded = { [weak self] in
             self?.traceOpened(id)

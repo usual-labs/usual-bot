@@ -120,6 +120,9 @@ struct UsualBotApp: App {
         #endif
         _model = State(initialValue: model)
         QuickActions.model = model
+        // What the gateway and Notification Center are told of the chat on screen waits for the
+        // window's next frame.
+        model.afterFrame = { FrameMark.afterCommit($0) }
         let glance = GlanceWatcher(model: model, store: glanceStore)
         _glance = State(initialValue: glance)
         model.messageSent = { contact, conversation, picture in
@@ -131,6 +134,7 @@ struct UsualBotApp: App {
                 ScrollBench.startIfAsked()
                 SwitchBench.startIfAsked(model: model)
                 PanelBench.startIfAsked(model: model)
+                LookBench.startIfAsked(model: model)
                 ReplyBench.startIfAsked(model: model)
             #endif
             #if DEBUG
@@ -159,6 +163,7 @@ struct UsualBotApp: App {
                 MainActor.assumeIsolated { model.drafts.save() }
             }
             PowerTrace.start()
+            ActivationTrace.start()
             // Back from another app, where you may have shared something to a Bot.
             NotificationCenter.default.addObserver(
                 forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main

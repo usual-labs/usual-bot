@@ -5,6 +5,7 @@ extension AppModel {
     /// Tells the push plugin which chat you're reading, and what the chats are called. Its
     /// presence names one chat: the one in the window in front, a chat's own or the main one.
     func reportFocus() {
+        focusReports += 1
         guard isSignedIn else { return }
         let names = Dictionary(contacts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let visible = keyChatWindow.flatMap { windowChats[$0] } ?? visibleContactID
@@ -44,7 +45,18 @@ extension AppModel {
     public func setWindowFocused(_ focused: Bool, window: String = "main") {
         if focused { focusedWindows.insert(window) } else { focusedWindows.remove(window) }
         push.isWindowFocused = !focusedWindows.isEmpty
-        reportFocus()
+        reportFocusWhenDrawn()
+    }
+
+    /// `reportFocus()` after the window's next frame, once however often it's asked for before
+    /// then: coming back to the app asks twice, for the chat on screen and for the window.
+    func reportFocusWhenDrawn() {
+        guard !focusReportWaiting else { return }
+        focusReportWaiting = true
+        whenDrawn { [weak self] in
+            self?.focusReportWaiting = false
+            self?.reportFocus()
+        }
     }
 
     /// The quick panel takes the keyboard without making the app active.

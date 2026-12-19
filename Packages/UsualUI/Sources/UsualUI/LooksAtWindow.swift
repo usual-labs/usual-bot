@@ -38,9 +38,18 @@ private struct LooksAtWindow: ViewModifier {
                     update()
                 }
             #endif
+            #if DEBUG && os(macOS)
+                .onChange(of: StandInActive.shared.active) { update() }
+            #endif
     }
 
     private func update() {
+        #if DEBUG && os(macOS)
+            if let active = StandInActive.shared.active {
+                isLooking = active
+                return
+            }
+        #endif
         #if os(macOS)
             isLooking = scenePhase == .active && NSApp.isActive && !screenIsAsleep && !isLocked
         #else
@@ -54,3 +63,26 @@ private struct LooksAtWindow: ViewModifier {
         }
     #endif
 }
+
+#if DEBUG && os(macOS)
+    /// For `USUALBOT_LOOK_BENCH`: the app turning inactive and active again, without coming to the
+    /// front. Set, it stands in for both the window's active look (`appearsActive`, below the main
+    /// window's root) and whether you're at the window; `nil` leaves both to macOS.
+    @MainActor @Observable public final class StandInActive {
+        public static let shared = StandInActive()
+        public var active: Bool?
+    }
+
+    extension View {
+        /// Below here, `appearsActive` is `StandInActive`'s while it's set.
+        func standInActive() -> some View { modifier(StandInActiveLook()) }
+    }
+
+    private struct StandInActiveLook: ViewModifier {
+        @Environment(\.appearsActive) private var appearsActive
+
+        func body(content: Content) -> some View {
+            content.environment(\.appearsActive, StandInActive.shared.active ?? appearsActive)
+        }
+    }
+#endif
