@@ -71,6 +71,7 @@ public struct SettingsView: View {
             // system's own colour (`SystemSwitchStyle`).
             .tint(Theme.ink)
             .toggleStyle(.systemSwitch)
+            .labeledContentStyle(SettingsRowStyle())
             .asksHermes(model: model)
             .appPreferences(zooms: false)
             .reportsProblems(model: model)
@@ -335,10 +336,13 @@ private struct GeneralSettings: View {
             }
             .clickable()
             #if os(macOS)
-                Picker("Zoom", selection: $zoom) {
+                Picker(selection: $zoom) {
                     ForEach(Zoom.levels.indices, id: \.self) { level in
                         Text(verbatim: Zoom.percent(level)).tag(level)
                     }
+                } label: {
+                    Text("Zoom")
+                    Text("⌘+ and ⌘− zoom too. ⌘0 goes back to 100%.")
                 }
                 .clickable()
             #else
@@ -359,10 +363,6 @@ private struct GeneralSettings: View {
             #endif
         } header: {
             Text("Appearance")
-        } footer: {
-            #if os(macOS)
-                Text("⌘+ and ⌘− zoom too. ⌘0 goes back to 100%.")
-            #endif
         }
         // A line under each control, rather than one footer for all of them.
         Section {
