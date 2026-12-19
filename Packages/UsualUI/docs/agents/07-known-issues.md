@@ -554,6 +554,11 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 
 ## Message box
 
+- **On Mac, Return can commit marked text and fire `onSubmit` in the same press.** By then the
+  field editor has cleared its mark. Check the editor in the box's own window at key-down and
+  leave that Return to the input method. Sending from `onSubmit` as well sends the draft early.
+  Keypad Enter (`\u{3}`) also used to send through `onSubmit`. It needs its own handler because
+  SwiftUI's `.return` misses it and keypad Enter must never answer an approval.
 - **iOS fires `onSubmit` for a Return `onKeyPress` handled.** `MessageBox` notes when Return picked from a menu (`pickedAt`) and ignores a submit within 0.3 s.
 - **Replacing `text` keeps the old selection.** Go through `MessageBox.replaceText(with:)` so the cursor lands at the end.
 - **Moving a view between stacks resets it.** The field would lose focus and `+` would drop an open picker. `ComposerLayout` repositions the same subviews; keep views that hold focus or presentation state in one place in the hierarchy.

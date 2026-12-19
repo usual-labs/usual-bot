@@ -10,15 +10,26 @@
     extension View {
         /// Mac: typing in this window while nothing else takes text, after you clicked a Bot in the
         /// sidebar or the conversation, moves to the field, so you don't click it first.
-        func typingFocuses(_ focused: FocusState<Bool>.Binding, enabled: Bool = true) -> some View {
+        func typingFocuses(
+            _ focused: FocusState<Bool>.Binding, enabled: Bool = true, input: TypingFocus.Input? = nil
+        ) -> some View {
             background(
-                TypingFocus(focused: focused, enabled: enabled).frame(width: 0, height: 0).accessibilityHidden(true))
+                TypingFocus(focused: focused, enabled: enabled, input: input)
+                    .frame(width: 0, height: 0).accessibilityHidden(true))
         }
     }
 
     struct TypingFocus: NSViewRepresentable {
         let focused: FocusState<Bool>.Binding
         let enabled: Bool
+        let input: Input?
+
+        /// Read the editor in the field's own window at key-down, before AppKit commits the text.
+        @MainActor final class Input {
+            fileprivate weak var view: NSView?
+
+            var isComposing: Bool { TypingFocus.isComposing(in: view?.window) }
+        }
 
         /// When keys were last moved into a field and sent again. A key sent again was typed
         /// somewhere else, so it mustn't act on the field's shortcuts (an approval's 1 and 2).
@@ -31,12 +42,15 @@
 
         /// Whether the key window's field is in the middle of composing (Japanese, Chinese): a
         /// Return or digit then finishes the text, and must not act on anything else.
-        @MainActor static var isComposing: Bool {
-            (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() == true
+        @MainActor static var isComposing: Bool { isComposing(in: NSApp.keyWindow) }
+
+        @MainActor private static func isComposing(in window: NSWindow?) -> Bool {
+            (window?.firstResponder as? NSTextView)?.hasMarkedText() == true
         }
 
         func makeNSView(context: Context) -> NSView {
             let view = NSView()
+            input?.view = view
             context.coordinator.view = view
             context.coordinator.focused = focused
             context.coordinator.enabled = enabled

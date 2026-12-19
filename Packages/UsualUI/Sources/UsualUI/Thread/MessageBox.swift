@@ -50,6 +50,7 @@ struct MessageBox: View {
 
     #if os(macOS)
         @AppStorage(AppPreferences.commandReturnKey) private var commandReturn = false
+        @State private var input = TypingFocus.Input()
         @Environment(\.messageBoxTakesTyping) private var takesTypingHere
         /// The terminal drawer's shell, when focused, takes the keys it's typed and pasted itself.
         @FocusedValue(\.shellHasFocus) private var shellHasFocus
@@ -163,7 +164,7 @@ struct MessageBox: View {
             #if os(macOS)
                 .animation(.smooth(duration: 0.25), value: expanded)
                 .onAppear { focused = true }
-                .typingFocuses($focused, enabled: takesTyping)
+                .typingFocuses($focused, enabled: takesTyping, input: input)
                 .pastesAttachments(enabled: attaching != nil && takesTyping, focused: focused) {
                     attaching?.attachments.append(contentsOf: $0)
                 }
@@ -480,7 +481,7 @@ struct MessageBox: View {
             !voiceNotes.isRecording
         else { return nil }
         #if os(macOS)
-            if TypingFocus.isComposing || TypingFocus.justRedirected { return nil }
+            if input.isComposing || TypingFocus.justRedirected { return nil }
         #endif
         return approvalKeys
     }
@@ -513,6 +514,9 @@ struct MessageBox: View {
         .focused($focused)
         // Menu completion wins over sending. A handled key can still trigger onSubmit on iOS.
         .onKeyPress(.return, phases: .down) { press in
+            #if os(macOS)
+                guard !input.isComposing else { return .ignored }
+            #endif
             if Self.bare(press), keysGoToApproval?.pickDefault() == true { return .handled }
             if !press.modifiers.contains(.shift), pickHighlighted() == .handled { return .handled }
             #if os(macOS)
@@ -546,7 +550,17 @@ struct MessageBox: View {
             closeMenu()
             return .handled
         }
-        .onSubmit { submit() }
+        #if os(macOS)
+            // Keypad Enter used to submit through onSubmit. It isn't Return's approval shortcut.
+            .onKeyPress(KeyEquivalent("\u{3}"), phases: .down) { press in
+                guard Self.bare(press), !input.isComposing else { return .ignored }
+                submit()
+                return .handled
+            }
+        #else
+            // On Mac, onSubmit can fire after the same key commits the marked text.
+            .onSubmit { submit() }
+        #endif
         .padding(.leading, fieldLeading)
         #if os(macOS)
             // Clear of the scroll knob, and as far from the box's edge as the leading side.
