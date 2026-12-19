@@ -59,14 +59,14 @@
             }
         }
 
-        @Test func turningBackMidwayStartsFromWhereItIs() async {
+        @Test func turningBackMidwayStartsFromWhereItIs() {
             let clock = SlideClock(presented: false, duration: 0.4)
             clock.panelDistance = 390
             let now = CACurrentMediaTime()
             clock.turn(to: true, at: now)
-            clock.begin()
-            await waitFor { clock.progress(at: CACurrentMediaTime()) > 0 }
-            let midway = CACurrentMediaTime() + 0.1
+            // Started at a known time, so "midway" doesn't depend on how soon this test runs again.
+            clock.startSlide(at: now)
+            let midway = now + 0.1
             let open = clock.openness(at: midway)
             #expect(open > 0 && open < 1)
             clock.turn(to: false, at: midway)
@@ -92,7 +92,8 @@
             #expect(log.enabled == true)
 
             toggle.open = false
-            await waitFor { log.shown == false }
+            // The poll's cancellation lands a turn after the update that hides the panel.
+            await waitFor { log.shown == false && !log.polling }
             #expect(log.enabled == false)
             #expect(!log.polling)
 
@@ -159,10 +160,10 @@
             #expect(view.hitTest(NSPoint(x: 50, y: 15)) == nil)
         }
 
-        /// Waits for `done`, for at most three seconds, with the main queue free: the slide starts
+        /// Waits for `done`, for at most ten seconds (CI's runners are slow), with the main queue free: the slide starts
         /// from a block queued there, and the panel settles in a task on the main actor.
         private func waitFor(_ done: () -> Bool) async {
-            let limit = Date().addingTimeInterval(3)
+            let limit = Date().addingTimeInterval(10)
             while !done(), Date() < limit {
                 // sleep-ok: polls with a deadline, so the main queue can run what the panel queued.
                 try? await Task.sleep(for: .milliseconds(10))

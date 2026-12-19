@@ -51,9 +51,12 @@
         /// Starts the frames, once the one that turned has been drawn.
         func begin() {
             guard pending else { return }
-            DispatchQueue.main.async { [self] in
-                if pending, start == nil { start = CACurrentMediaTime() }
-            }
+            DispatchQueue.main.async { [self] in startSlide(at: CACurrentMediaTime()) }
+        }
+
+        /// Starts the slide's time at `time`, if it's turned and not started yet.
+        func startSlide(at time: CFTimeInterval) {
+            if pending, start == nil { start = time }
         }
 
         /// The slide is over; what reads the clock stops ticking.
