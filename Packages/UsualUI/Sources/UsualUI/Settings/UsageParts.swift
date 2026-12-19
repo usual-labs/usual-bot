@@ -59,7 +59,7 @@ extension UsageReport.BackgroundJob {
     /// Hermes's names for its side models' jobs (`auxiliary` tasks), in words.
     var title: String {
         switch name {
-        case "compression": String(localized: "Summarizing long chats")
+        case "compression": String(localized: "Summarising long chats")
         case "title_generation": String(localized: "Naming chats")
         case "vision": String(localized: "Looking at images")
         case "session_search": String(localized: "Searching past chats")

@@ -1129,7 +1129,7 @@ public final class ChatThread {
                 state.addNotice(
                     String(
                         localized:
-                            "The Bot may have missed your message. If its reply does, send it again."
+                            "The Bot may have missed your message. If its reply ignores it, send it again."
                     ))
                 return true
             default:

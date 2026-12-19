@@ -121,7 +121,7 @@ private struct AllowedSections: View {
             ProfileSectionHeader("In This Chat")
         } footer: {
             Text(
-                "These last until the gateway restarts or the chat is summarized."
+                "These last until the gateway restarts or the chat is summarised."
             )
         }
     }

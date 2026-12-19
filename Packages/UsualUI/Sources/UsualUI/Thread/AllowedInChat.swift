@@ -15,9 +15,9 @@ struct AllowedInChat: View {
             if let open {
                 Button(action: open) { line }
                     .buttonStyle(.clickable)
-                    .tip("Lasts until the gateway restarts or the chat is summarized.")
+                    .tip("Lasts until the gateway restarts or the chat is summarised.")
             } else {
-                line.tip("Lasts until the gateway restarts or the chat is summarized.")
+                line.tip("Lasts until the gateway restarts or the chat is summarised.")
             }
             Spacer(minLength: 0)
             Button(action: hide) {

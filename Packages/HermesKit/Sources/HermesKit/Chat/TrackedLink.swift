@@ -157,7 +157,7 @@ public struct TrackedLinkStatus: Equatable, Sendable {
         case .unstarted: String(localized: "To do")
         case .started: String(localized: "In progress")
         case .completed: String(localized: "Done")
-        case .canceled: String(localized: "Canceled")
+        case .canceled: String(localized: "Cancelled")
         }
     }
 }

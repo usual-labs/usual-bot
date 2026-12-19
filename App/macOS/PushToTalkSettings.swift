@@ -67,7 +67,7 @@
             guard let chosen = key.key else {
                 return String(
                     localized:
-                        "Hold a key in any app to talk to a Bot; let go to send. The mic is on only while you hold it."
+                        "Hold a key in any app to talk to a Bot; let go to send. Usual Bot watches only that key, and the mic is on only while you hold it."
                 )
             }
             var text = String(

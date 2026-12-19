@@ -27,7 +27,7 @@ The device can't open a connection to the address you entered.
 You entered `http://` with a public address. Usual Bot only sends a sign-in over plain `http` to
 private and Tailscale addresses. Put the gateway behind `https`, or reach it over Tailscale.
 
-### "Can't sign in here. Update Hermes and set up a sign-in."
+### "This gateway has no browser sign-in. Update Hermes."
 
 The gateway's `/api/status` doesn't list `native_pkce` in `auth_flows`. Either Hermes on the
 gateway is too old, or it has no interactive sign-in set up (a username and password, or OAuth). Update Hermes and set up a sign-in; see

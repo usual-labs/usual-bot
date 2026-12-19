@@ -253,7 +253,7 @@ public struct TurnFailure: Equatable, Sendable {
         case .noModel:
             return opensHermes ? nil : String(localized: "Sign in or add a key in Hermes, then try again.")
         case .model where code == "context_overflow" || code == "payload_too_large":
-            return String(localized: "Switch to a bigger model, or summarize the chat in its profile.")
+            return String(localized: "Switch to a bigger model, or summarise the chat in its profile.")
         default:
             return nil
         }

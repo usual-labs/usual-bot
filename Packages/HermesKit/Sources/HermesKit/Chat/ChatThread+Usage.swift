@@ -105,19 +105,19 @@ extension ChatThread {
             if let summary = result["summary"] {
                 // The canonical protocol's receipt: a summary in words rather than token counts.
                 if summary["noop"]?.boolValue == true {
-                    state.addNotice(String(localized: "There was nothing to summarize yet."))
+                    state.addNotice(String(localized: "There was nothing to summarise yet."))
                 } else if summary["aborted"]?.boolValue == true {
                     state.addNotice(
-                        String(localized: "Couldn't summarize the chat. Nothing changed."))
+                        String(localized: "Couldn't summarise the chat. Nothing changed."))
                 } else {
                     state.addNotice(
-                        summary["headline"]?.stringValue?.nonBlank ?? String(localized: "Summarized the chat."))
+                        summary["headline"]?.stringValue?.nonBlank ?? String(localized: "Summarised the chat."))
                 }
                 await loadUsage()
                 return
             }
             guard result["status"]?.stringValue == "compressed", (result["removed"]?.intValue ?? 0) > 0 else {
-                state.addNotice(String(localized: "There was nothing to summarize yet."))
+                state.addNotice(String(localized: "There was nothing to summarise yet."))
                 return
             }
             let before = result["before_tokens"]?.intValue ?? 0
@@ -125,10 +125,10 @@ extension ChatThread {
             state.addNotice(
                 String(
                     localized:
-                        "Summarized the chat from about \(Self.tokens(before)) to \(Self.tokens(after)) tokens."
+                        "Summarised the chat from about \(Self.tokens(before)) to \(Self.tokens(after)) tokens."
                 ))
         } catch {
-            state.addNotice(String(localized: "Couldn't summarize: \(AppModel.describe(error))"))
+            state.addNotice(String(localized: "Couldn't summarise: \(AppModel.describe(error))"))
         }
     }
 
