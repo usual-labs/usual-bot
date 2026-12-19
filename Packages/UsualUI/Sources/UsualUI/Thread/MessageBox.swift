@@ -550,9 +550,15 @@ struct MessageBox: View {
             closeMenu()
             return .handled
         }
-        #if os(iOS)
-            // On Mac the key handler owns sending. A Return left to the input method can
-            // also fire onSubmit after the field has committed its marked text.
+        #if os(macOS)
+            // Keypad Enter used to submit through onSubmit. It isn't Return's approval shortcut.
+            .onKeyPress(KeyEquivalent("\u{3}"), phases: .down) { press in
+                guard Self.bare(press), !input.isComposing else { return .ignored }
+                submit()
+                return .handled
+            }
+        #else
+            // On Mac, onSubmit can fire after the same key commits the marked text.
             .onSubmit { submit() }
         #endif
         .padding(.leading, fieldLeading)
