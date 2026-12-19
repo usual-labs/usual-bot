@@ -730,8 +730,10 @@ struct ContactsSplitView<Footer: View>: View {
                         ToolbarItem(placement: .topBarTrailing) { unreadMenu }
                         if routineGroups != nil {
                             ToolbarItem(placement: .topBarTrailing) {
+                                // The bar item's own badge. With `inboxBadge`'s overlay the bar
+                                // drew the clock but never ran the action, so Routines never opened.
                                 Button("Routines", systemImage: "clock") { showsRoutines = true }
-                                    .inboxBadge(inbox?.unreadCount ?? 0)
+                                    .badge(inbox?.unreadCount ?? 0)
                             }
                         }
                         ToolbarItem(placement: .topBarTrailing) { newButton }
