@@ -17,24 +17,40 @@ struct RunningSection: View {
     var body: some View {
         if let since = processes.map(\.startedAt).min() {
             Section {
-                LabeledContent {
-                    stop
-                } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(BackgroundProcess.plainSummary).foregroundStyle(Theme.ink)
-                            detail(since: since)
+                #if os(iOS)
+                    LabeledContent {
+                        stop
+                    } label: {
+                        Label {
+                            lines(since: since)
+                        } icon: {
+                            PulsingDot().frame(width: iconWidth)
                         }
-                    } icon: {
-                        PulsingDot()
-                            #if os(iOS)
-                                .frame(width: iconWidth)
-                            #endif
                     }
-                }
+                #else
+                    // The panel's This Chat rows have no icon column, so a Label's would indent the
+                    // text past theirs: the dot starts where their text does. A Label and
+                    // LabeledContent also hold the dot and Stop to the first line; they centre on
+                    // both, as on iPhone.
+                    HStack(spacing: 8) {
+                        PulsingDot()
+                        lines(since: since)
+                        Spacer(minLength: 8)
+                        stop
+                    }
+                    // As tall as the row was as a LabeledContent, so nothing below it moves.
+                    .padding(.vertical, 1)
+                #endif
             } header: {
                 ProfileSectionHeader("Running")
             }
+        }
+    }
+
+    private func lines(since: Date) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(BackgroundProcess.plainSummary).foregroundStyle(Theme.ink)
+            detail(since: since)
         }
     }
 
