@@ -85,8 +85,7 @@
             let panel = self.panel ?? makePanel()
             hosting?.rootView = view(shownAt: .now)
             // The zoom may have changed since the panel was last open.
-            hosting?.view.frame = NSRect(origin: .zero, size: Self.size)
-            panel.setContentSize(Self.size)
+            panel.resizeHostedContent(to: Self.size)
             place(panel)
             // The shortcut fires while another app is active: order the panel in regardless,
             // then take the keyboard without activating Usual Bot.
@@ -149,9 +148,8 @@
             panel.hasShadow = false
             let hosting = NSHostingController(rootView: view(shownAt: .now))
             hosting.sizingOptions = []
-            hosting.view.frame = NSRect(origin: .zero, size: Self.size)
-            panel.contentViewController = hosting
-            panel.setContentSize(Self.size)
+            // Kept alive by `self.hosting`; its view sits inside a plain content view.
+            panel.holdHostingView(hosting.view, size: Self.size)
             panel.onResignKey = { [weak self] in
                 guard let self, self.holds == 0 else { return }
                 self.close()

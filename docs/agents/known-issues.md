@@ -186,6 +186,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   `/usr/bin/log show --last 1d --predicate 'subsystem == "UsualBot" AND category == "tooltip"'`
   (zsh's own `log` is a builtin), with sizes, the zoom, a character count and hover or new words;
   never the words. A line there now means something else moved the frame.
+  The same resize also crashed the app: on macOS 27.2.1 (December 2026, six reports, never on
+  27.3) `NSHostingView.updateConstraints` → `updateWindowContentSizeExtremaIfNecessary` threw from
+  `_postWindowNeedsUpdateConstraints`. So a small window of ours never has a SwiftUI hosting view
+  (or a hosting controller) as its content: the ⌥Space panel and push-to-talk's pill go through
+  `NSWindow.holdHostingView`, the tooltip does the same by hand.
 
 ## Gateway
 

@@ -159,7 +159,6 @@
             self.keyName = keyName
             hosting = NSHostingController(rootView: PushToTalkPill(talk: talk, keyName: keyName))
             hosting.sizingOptions = []
-            hosting.view.frame = NSRect(origin: .zero, size: Self.size)
             // Borderless and non-activating, it can't take the keyboard from the app you're in.
             panel = NSPanel(
                 contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.nonactivatingPanel, .borderless],
@@ -172,8 +171,7 @@
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = false
-            panel.contentViewController = hosting
-            panel.setContentSize(Self.size)
+            panel.holdHostingView(hosting.view, size: Self.size)
         }
 
         /// Placed when it appears, then left where it is until it goes.
