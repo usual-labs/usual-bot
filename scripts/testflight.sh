@@ -11,6 +11,14 @@
 #   --check      signs and exports into build/TestFlight without uploading
 #   mac, iphone  only that one; both by default
 #
+# An upload App Store Connect turns away because it's busy updating the app is tried again a few
+# times over 15 minutes (scripts/upload-retry.sh). Any other failed upload doesn't stop the other
+# platform's: the script says which platform wasn't uploaded and exits non-zero at the end. Each
+# upload that went through logs "Uploaded Usual Bot <version> (<build>) for <platform>".
+#
+# To upload only the platform that's missing under the version and build the other one has, from
+# the same commit: TESTFLIGHT_VERSION=0.9.1 TESTFLIGHT_BUILD=202612192230 scripts/testflight.sh iphone
+#
 # The version comes from the vX.Y.Z tags and the merged pull requests (scripts/version.sh); the
 # testflight-upload skill tags the commit with it afterwards. VERSION_BUMP=minor or major raises it.
 #
@@ -27,6 +35,7 @@ set -eu
 . "$(dirname "$0")/low-priority.sh"
 cd "$(dirname "$0")/.."
 . scripts/xcode.sh
+. scripts/upload-retry.sh
 
 destination=upload
 if [ "${1:-}" = --check ]; then
@@ -37,10 +46,14 @@ platforms="${1:-mac iphone}"
 team="${DEVELOPMENT_TEAM:?Set DEVELOPMENT_TEAM to your team ID.}"
 # The bundle ID App Store Connect knows the app by.
 prefix="${BUNDLE_ID_PREFIX:-labs.usual}"
-version=$(scripts/version.sh)
+version=${TESTFLIGHT_VERSION:-$(scripts/version.sh)}
 # Apple wants a larger build number on every upload, and on the Mac across versions too; the time
-# gives one.
-build=$(date -u +%Y%m%d%H%M)
+# gives one. The two platforms count builds apart, so one can take the other's number later.
+build=${TESTFLIGHT_BUILD:-$(date -u +%Y%m%d%H%M)}
+echo "$version" | grep -qxE '[0-9]+\.[0-9]+\.[0-9]+' ||
+    { echo "TESTFLIGHT_VERSION is X.Y.Z, not $version." >&2; exit 64; }
+echo "$build" | grep -qxE '[0-9]{12}' ||
+    { echo "TESTFLIGHT_BUILD is 12 digits, such as 202612192230, not $build." >&2; exit 64; }
 out=build/TestFlight
 profiles="${SIGNING_PROFILES:-}"
 mkdir -p "$out"
@@ -95,9 +108,21 @@ if [ -n "$profiles" ]; then
         trap 'rm -rf "$keys"' EXIT
         mkdir -p "$keys"
         cp "$key" "$keys/ApiKey_$key_id.p8"
+        export API_PRIVATE_KEYS_DIR="$keys"
     fi
 fi
 
+# Exports the archive with the options, and with destination upload, uploads it too. Starts afresh
+# each time, so it can be tried again.
+export_archive() {
+    rm -rf "$out/$platform"
+    xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/$platform" \
+        -exportOptionsPlist "$options" "$@"
+}
+
+# The platforms not uploaded, and the exit code of the last that failed.
+missing=""
+upload_status=0
 for platform in $platforms; do
     case "$platform" in
         mac) generic='generic/platform=macOS' type=macos ext=provisionprofile ;;
@@ -158,18 +183,32 @@ EOF
         -destination "$generic" -archivePath "$archive" "$@" \
         DEVELOPMENT_TEAM="$team" BUNDLE_ID_PREFIX="$prefix" USUAL_PUSH=YES USUAL_UPDATES=YES \
         MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build"
+    status=0
     if [ -n "$profiles" ]; then
-        xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/$platform" \
-            -exportOptionsPlist "$options"
+        export_archive
         if [ "$destination" = upload ]; then
             package=$(find "$out/$platform" -maxdepth 1 \( -name '*.ipa' -o -name '*.pkg' \) | head -n 1)
             [ -n "$package" ] || fail "The export made no .ipa or .pkg."
             # altool wants an issuer ID even for an individual key, and ignores it.
-            API_PRIVATE_KEYS_DIR="$keys" xcrun altool --upload-app -f "$package" -t "$type" \
-                --api-key "$key_id" --api-issuer 00000000-0000-0000-0000-000000000000
+            upload_retrying xcrun altool --upload-app -f "$package" \
+                -t "$type" --api-key "$key_id" --api-issuer 00000000-0000-0000-0000-000000000000 ||
+                status=$?
         fi
+    elif [ "$destination" = upload ]; then
+        # The export uploads.
+        upload_retrying export_archive -allowProvisioningUpdates || status=$?
     else
-        xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/$platform" \
-            -exportOptionsPlist "$options" -allowProvisioningUpdates
+        export_archive -allowProvisioningUpdates
+    fi
+    if [ "$status" -ne 0 ]; then
+        echo "The $platform upload failed (exit $status)."
+        missing="$missing $platform"
+        upload_status=$status
+    elif [ "$destination" = upload ]; then
+        echo "Uploaded Usual Bot $version ($build) for $platform"
     fi
 done
+if [ -n "$missing" ]; then
+    echo "Not uploaded:$missing. Usual Bot $version ($build)."
+    exit "$upload_status"
+fi
