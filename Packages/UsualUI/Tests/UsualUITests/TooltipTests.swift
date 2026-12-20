@@ -35,7 +35,8 @@ struct TooltipTests {
     @Test func clearsTheMessageBoxTop() {
         let box = CGRect(x: 200, y: 20, width: 600, height: 120)
         let send = CGRect(x: 760, y: 30, width: 30, height: 30)
-        let frame = TooltipPlacement.frame(size: size, anchor: send, clearing: box, within: window)
+        let frame = TooltipPlacement.frame(
+            size: size, anchor: send, clearing: [.init(frame: box, always: true)], within: window)
         #expect(frame.minY == box.maxY + TooltipPlacement.gap)
         #expect(frame.midX == send.midX)
     }
@@ -46,7 +47,8 @@ struct TooltipTests {
         let short = CGRect(x: 0, y: 0, width: 1000, height: 200)
         let box = CGRect(x: 200, y: 40, width: 600, height: 150)
         let send = CGRect(x: 760, y: 50, width: 30, height: 30)
-        let frame = TooltipPlacement.frame(size: size, anchor: send, clearing: box, within: short)
+        let frame = TooltipPlacement.frame(
+            size: size, anchor: send, clearing: [.init(frame: box, always: true)], within: short)
         #expect(frame.maxY == send.minY - TooltipPlacement.gap)
     }
 
@@ -76,9 +78,58 @@ struct TooltipTests {
         let stop = CGRect(x: 740, y: box.maxY + 6, width: 50, height: 26)
         let group = box.union(stop.insetBy(dx: 0, dy: -4))
         let mic = CGRect(x: 730, y: 30, width: 30, height: 30)
-        let frame = TooltipPlacement.frame(size: size, anchor: mic, clearing: group, within: window)
+        let frame = TooltipPlacement.frame(
+            size: size, anchor: mic, clearing: [.init(frame: box, always: true), .init(frame: group)], within: window)
         #expect(!frame.intersects(stop))
         #expect(!frame.intersects(mic))
+        #expect(frame.minY == group.maxY + TooltipPlacement.gap)
+    }
+
+    /// The box with a goal bar, then a queue of three messages over it, as December 2026's showed.
+    private let box = CGRect(x: 200, y: 20, width: 600, height: 60)
+    private func queueRow(_ index: Int) -> CGRect {
+        // The card's rows are 30 pt apart, the first 34 pt under the card's top at 230.
+        CGRect(x: 740, y: 230 - 34 - 26 - CGFloat(index) * 30, width: 26, height: 26)
+    }
+    private var bars: CGRect { CGRect(x: 200, y: 20, width: 600, height: 250) }
+
+    @Test func aQueuedMessagesButtonsTipSitsByIt() {
+        // Lower rows are further from the bars' top than `reach`: the tooltip goes right over the
+        // button, over the row above, not up over the chat.
+        for index in 1...2 {
+            let button = queueRow(index)
+            let frame = TooltipPlacement.frame(
+                size: size, anchor: button, clearing: [.init(frame: bars)], within: window)
+            #expect(frame.minY == button.maxY + TooltipPlacement.gap)
+            #expect(frame.midX == button.midX)
+        }
+    }
+
+    @Test func aTipWithinReachStillClearsTheBars() {
+        // Its top 34 pt under the bars' top: the tooltip goes over them, as before.
+        let button = CGRect(x: 740, y: bars.maxY - 34 - 26, width: 26, height: 26)
+        let frame = TooltipPlacement.frame(size: size, anchor: button, clearing: [.init(frame: bars)], within: window)
+        #expect(frame.minY == bars.maxY + TooltipPlacement.gap)
+    }
+
+    @Test func reachGrowsWithTheZoom() {
+        // 50 pt under the bars' top: too far at 100%, within reach at 150%.
+        let button = CGRect(x: 740, y: bars.maxY - 50 - 26, width: 26, height: 26)
+        let actual = TooltipPlacement.frame(size: size, anchor: button, clearing: [.init(frame: bars)], within: window)
+        #expect(actual.minY == button.maxY + TooltipPlacement.gap)
+        let zoomed = TooltipPlacement.frame(
+            size: size, anchor: button, clearing: [.init(frame: bars)], zoom: 1.5, within: window)
+        #expect(zoomed.minY == bars.maxY + TooltipPlacement.gap)
+    }
+
+    @Test func theMessageBoxsOwnButtonsClearItHoweverTallItIs() {
+        // Ten lines of text over the send button; only a far bar over them is left alone.
+        let tall = CGRect(x: 200, y: 20, width: 600, height: 240)
+        let send = CGRect(x: 760, y: 30, width: 30, height: 30)
+        let group = tall.union(CGRect(x: 200, y: 400, width: 600, height: 40))
+        let frame = TooltipPlacement.frame(
+            size: size, anchor: send, clearing: [.init(frame: tall, always: true), .init(frame: group)], within: window)
+        #expect(frame.minY == tall.maxY + TooltipPlacement.gap)
     }
 
     @Test func aNameIsCutOnlyWhenItNeedsMoreRoomThanItHas() {

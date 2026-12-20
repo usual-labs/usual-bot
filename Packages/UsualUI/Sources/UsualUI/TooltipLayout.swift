@@ -15,14 +15,36 @@ enum TooltipPlacement {
     static let gap: CGFloat = 6
     /// The least a tooltip keeps from the edges it stays inside.
     static let margin: CGFloat = 4
+    /// The most a box that isn't `always` cleared may lift a tooltip, at actual size: about one
+    /// bar over the message box, such as the one whose Stop sits right over the mic. A tooltip
+    /// lifted further would sit over the chat, far from what it names, as a queued message's
+    /// buttons' did (December 2026), so it stays by its control.
+    static let reach: CGFloat = 40
 
-    /// Centred above `anchor`, or above `clearing`'s top when it's higher, such as the message
-    /// box and the bars over it, so the tooltip covers none of them. Below the control when
-    /// there's no room above, beside it when there's none below either, and nudged sideways to
-    /// stay inside `bounds` (the window). Over the control only when nothing else fits.
-    static func frame(size: CGSize, anchor: CGRect, clearing: CGRect? = nil, within bounds: CGRect) -> CGRect {
+    /// A box whose top a tooltip goes over rather than cover it.
+    struct Clearing: Equatable {
+        var frame: CGRect
+        /// Cleared however far its top is, as the message box is for its own buttons; otherwise
+        /// only within `reach`.
+        var always = false
+    }
+
+    /// Centred above `anchor`, or above the boxes in `clearing` (the innermost first), such as the
+    /// message box and the bars over it, so the tooltip covers none of them. Each box lifts it
+    /// only while it's `always` or its top is within `reach` of where the tooltip would sit:
+    /// past that the tooltip stays just over the control, covering the row above while the
+    /// pointer rests there. Below the control when there's no room above, beside it when there's
+    /// none below either, and nudged sideways to stay inside `bounds` (the window). Over the
+    /// control only when nothing else fits.
+    static func frame(
+        size: CGSize, anchor: CGRect, clearing: [Clearing] = [], zoom: CGFloat = 1, within bounds: CGRect
+    ) -> CGRect {
         let inside = bounds.insetBy(dx: margin, dy: margin)
-        let top = max(anchor.maxY, clearing?.maxY ?? anchor.maxY)
+        var top = anchor.maxY
+        for box in clearing where box.frame.maxY > top {
+            guard box.always || box.frame.maxY - top <= reach * zoom else { break }
+            top = box.frame.maxY
+        }
         let above = top + gap
         let below = anchor.minY - gap - size.height
         let centred = max(min(anchor.midX - size.width / 2, inside.maxX - size.width), inside.minX)

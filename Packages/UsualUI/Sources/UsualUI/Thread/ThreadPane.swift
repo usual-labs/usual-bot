@@ -155,7 +155,8 @@ struct ThreadPane: View {
                 }
                 .animation(.smooth(duration: 0.25), value: thread?.computerAsk?.id)
                 // The box's tooltips and the bars' go over the top bar: one sitting on the box's top
-                // edge covered the bar there, such as its Stop right over the mic.
+                // edge covered the bar there, such as its Stop right over the mic. Only within
+                // reach: a tooltip from far down the bars stays by its control.
                 .tooltipClearance()
             }
             // Drop files anywhere on the chat to attach them.
