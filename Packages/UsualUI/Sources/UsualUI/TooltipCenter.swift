@@ -13,7 +13,7 @@
 
         private var machine: TooltipMachine<TooltipAnchorView>!
         private var monitor: Any?
-        private lazy var panel = TooltipPanel()
+        fileprivate lazy var panel = TooltipPanel()
         /// Set while a tooltip that's up shows new words, for `TooltipPanel`'s record.
         private var showingChange = false
 
@@ -47,6 +47,9 @@
                     }
                 }
             }
+            #if DEBUG
+                showNamed()
+            #endif
         }
 
         func entered(_ view: TooltipAnchorView) { machine.entered(view) }
@@ -81,6 +84,39 @@
             }
         }
     }
+
+    #if DEBUG
+        extension TooltipCenter {
+            /// `USUALBOT_SHOW_TOOLTIP=<words>`: shows the tooltip with those words once a control
+            /// with them is on screen, without the pointer, for stills taken from outside the app
+            /// (`screencapture -l`). It stays until the pointer brings another.
+            fileprivate func showNamed(tries: Int = 60) {
+                guard let words = ProcessInfo.processInfo.environment["USUALBOT_SHOW_TOOLTIP"], tries > 0 else {
+                    return
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        func find(_ view: NSView) -> TooltipAnchorView? {
+                            if let anchor = view as? TooltipAnchorView, anchor.content.text == words,
+                                !anchor.isHiddenOrHasHiddenAncestor
+                            {
+                                return anchor
+                            }
+                            return view.subviews.lazy.compactMap(find).first
+                        }
+                        let anchor = NSApp.windows.lazy.filter(\.isVisible).compactMap { $0.contentView.flatMap(find) }
+                            .first
+                        guard let anchor, let window = anchor.window, let frame = anchor.screenFrame else {
+                            return self.showNamed(tries: tries - 1)
+                        }
+                        self.panel.show(
+                            anchor.content, at: frame, clearing: anchor.clearing, over: window, fading: false)
+                    }
+                }
+            }
+        }
+    #endif
 
     /// The window a tooltip is drawn in.
     final class TooltipPanel: NSPanel {
