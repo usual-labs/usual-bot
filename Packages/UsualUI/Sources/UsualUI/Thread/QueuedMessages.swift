@@ -51,6 +51,16 @@ struct QueuedMessages: View {
         .accessibilityLabel(Text("Queued messages"))
     }
 
+    /// Why Send Now is off, for its tooltip on the Mac: nothing on the screen says it. `nil` when
+    /// it works.
+    static func sendNowOff(_ thread: ChatThread, _ message: QueuedMessage) -> String.LocalizationValue? {
+        if thread.isHeldByStop(message) { return "Resume or your next message sends them, in order." }
+        if !message.files.isEmpty, thread.state.isRunning {
+            return "Sends when the reply ends. A running reply can't take files."
+        }
+        return nil
+    }
+
     private var resume: some View {
         Button("Resume") { thread.resumeQueue() }
             .buttonStyle(.clickable(.borderless))
@@ -131,7 +141,7 @@ private struct QueuedMessageRow: View {
                 ) { thread.edit(message) }
                 .disabled(!ready || !message.canEdit)
                 button(
-                    "arrow.up", "Send Now",
+                    "arrow.up", "Send Now", tip: ready ? QueuedMessages.sendNowOff(thread, message) : nil,
                     hint: thread.isHeldByStop(message)
                         ? "Resume sends them in order"
                         : !thread.state.isRunning
@@ -154,22 +164,47 @@ private struct QueuedMessageRow: View {
         return Text("Queued message: \(text)")
     }
 
+    /// `tip`: the Mac's tooltip when it isn't the label, such as why the button is off. iPhone
+    /// shows no tooltip, and VoiceOver hears `hint`.
     private func button(
-        _ systemImage: String, _ label: String.LocalizationValue, hint: LocalizedStringKey,
-        action: @escaping () -> Void
+        _ systemImage: String, _ label: String.LocalizationValue, tip: String.LocalizationValue? = nil,
+        hint: LocalizedStringKey, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .zoomedFont(size: 11, weight: .semibold)
-                .zoomedFrame(width: 26, height: 26)
-                .contentShape(Rectangle())
-                .touchTarget(width: 26, height: 26)
+            QueuedActionGlyph(systemImage: systemImage)
         }
         .buttonStyle(.clickable(.borderless))
-        .foregroundStyle(.secondary)
-        // Its own hint for VoiceOver.
-        .tip(label, hint: false)
+        // Its own hint for VoiceOver. A disabled control keeps its tooltip: it's an AppKit view
+        // behind the button, which SwiftUI's `disabled` doesn't reach.
+        .tip(Self.platformTip(label, tip), hint: false)
         .accessibilityLabel(Text(String(localized: label)))
         .accessibilityHint(Text(hint))
+    }
+
+    private static func platformTip(
+        _ label: String.LocalizationValue, _ tip: String.LocalizationValue?
+    ) -> String.LocalizationValue {
+        #if os(macOS)
+            tip ?? label
+        #else
+            label
+        #endif
+    }
+}
+
+/// A queued message's action. The Mac's borderless buttons don't dim a label given its own
+/// colour, so an action that's off looked the same as one that works.
+private struct QueuedActionGlyph: View {
+    let systemImage: String
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .zoomedFont(size: 11, weight: .semibold)
+            .foregroundStyle(.secondary)
+            .opacity(isEnabled ? 1 : 0.4)
+            .zoomedFrame(width: 26, height: 26)
+            .contentShape(Rectangle())
+            .touchTarget(width: 26, height: 26)
     }
 }
