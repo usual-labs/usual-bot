@@ -6,6 +6,7 @@ extension AppModel {
     /// presence names one chat: the one in the window in front, a chat's own or the main one.
     func reportFocus() {
         focusReports += 1
+        isUserAway = awayNow()
         guard isSignedIn else { return }
         let names = Dictionary(contacts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let visible = keyChatWindow.flatMap { windowChats[$0] } ?? visibleContactID
@@ -24,8 +25,10 @@ extension AppModel {
             var shown = [visibleContactID].compactMap(\.self)
             for id in windowChats.values.sorted() where !shown.contains(id) { shown.append(id) }
             // The contract takes at most 16 (`maxItems`); more and the whole report is refused.
+            // Away from this Mac, nothing on screen is being read.
+            let reading = isFocused && !isUserAway
             let sessions: [JSONValue] =
-                isFocused ? shown.compactMap { threads[$0]?.sessionID }.prefix(16).map { .string($0) } : []
+                reading ? shown.compactMap { threads[$0]?.sessionID }.prefix(16).map { .string($0) } : []
             // Saying "none" again changes nothing.
             guard !sessions.isEmpty || lastActivityHadSessions else { return }
             lastActivityHadSessions = !sessions.isEmpty
@@ -34,6 +37,31 @@ extension AppModel {
             ]
             Task { _ = try? await channel.call("client.activity", params: report) }
         #endif
+    }
+
+    /// Looks every couple of seconds whether you've stepped away from this Mac or come back
+    /// (`UserIdle`), so a reply that lands while you're away stays unread, and the first input after
+    /// reads the chat on screen. Only on the Mac: an iPhone showing the app is in your hand.
+    public func watchAway() {
+        #if os(macOS)
+            awayNow = { UserIdle.isAway }
+            awayWatch?.cancel()
+            awayWatch = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(2))
+                    guard let self else { return }
+                    checkAway()
+                }
+            }
+        #endif
+    }
+
+    /// Takes in whether you're away now, and tells the gateway when that changed.
+    func checkAway() {
+        let away = awayNow()
+        guard away != isUserAway else { return }
+        isUserAway = away
+        reportFocus()
     }
 
     /// Whether you're at the app, on any of its surfaces. The chat on screen doesn't notify while

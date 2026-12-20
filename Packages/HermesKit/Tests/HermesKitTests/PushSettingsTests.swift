@@ -89,7 +89,8 @@ struct PushSettingsTests {
         #expect(UsualPlugin.isOlder("0.5.1"))
         #expect(UsualPlugin.isOlder(nil))
         #expect(UsualPlugin.isOlder("0.20.0"))
-        #expect(!UsualPlugin.isOlder("0.21.0"))
+        #expect(UsualPlugin.isOlder("0.21.0"))
+        #expect(!UsualPlugin.isOlder("0.21.1"))
         #expect(!UsualPlugin.isOlder(UsualPlugin.version))
     }
 
@@ -270,6 +271,25 @@ struct PushSettingsTests {
         await push.report(visible: nil, names: [:])
         let sent = presence(requests)
         #expect(sent.count == 2)
+        #expect(sent.last?.contains(#""active":false"#) == true)
+    }
+
+    /// A Mac left with the app in front and a chat on screen: you aren't reading it, so your
+    /// other devices still hear about it.
+    @Test func aFocusedMacYouWalkedAwayFromSaysNoChatIsOpen() async throws {
+        let (push, _, requests) = try await makeModel(
+            settings: #"{"devices":[{"id":"dev1","relay":"https://relay.example.com"}]}"#)
+        await push.refresh()
+        var away = false
+        push.isAway = { away }
+        push.isWindowFocused = true
+        await push.report(visible: "forge", names: [:])
+        away = true
+        await push.report(visible: "forge", names: [:])
+        let sent = presence(requests)
+        #expect(sent.count == 2)
+        #expect(sent.first?.contains(#""chat":"forge""#) == true)
+        #expect(sent.last?.contains(#""chat""#) == false)
         #expect(sent.last?.contains(#""active":false"#) == true)
     }
 

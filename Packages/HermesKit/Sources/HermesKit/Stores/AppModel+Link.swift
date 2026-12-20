@@ -96,7 +96,7 @@ extension AppModel {
     /// only from the roster read (`refreshRooms`), so it comes often while one is on screen or at work.
     var rosterWatchesRooms: Bool {
         rooms.contains { id, room in
-            room.phase != .ready || !room.pushesChanges && (isShown(id) || room.activity != .idle)
+            room.phase != .ready || !room.pushesChanges && (isOnScreen(id) || room.activity != .idle)
         }
     }
 

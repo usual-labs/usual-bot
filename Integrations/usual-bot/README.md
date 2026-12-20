@@ -164,7 +164,7 @@ Under `/api/plugins/usual-bot`, behind the gateway's sign-in, like the app's:
   load: browsers renew it, and the plugin forgets a browser whose subscription ended. Answers `200`
   with the device as `/settings` lists it, or `400 {"detail": "…"}` for an endpoint that isn't
   `https://`, keys that aren't a P-256 point and a 16-byte secret, or relay keys in the same body.
-- `GET /settings` answers `{"version": "0.21.0", "devices": [...]}`; find yours by `id`. A browser's
+- `GET /settings` answers `{"version": "0.21.1", "devices": [...]}`; find yours by `id`. A browser's
   entry has `platform`, `name`, `gateway`, `always`, `message`, `needs_you`, `previews`, `sound` and
   `muted`, never its subscription.
 - `DELETE /devices/<id>` answers `{"ok": true}`. Send it when the browser signs out of that gateway
@@ -172,7 +172,8 @@ Under `/api/plugins/usual-bot`, behind the gateway's sign-in, like the app's:
 - `PUT /presence` with `{"device": "<id>", "chat": "<chat>" | null, "active": true | false,
   "names": {"forge": "Forge", "room:abc": "Design"}}`, as the Apple apps send it. `chat` is the
   chat on screen while the tab is in front, else `null`; `active` is true while the tab is in front
-  and you've used it in the last minute. Send it every few seconds while either holds (the plugin
+  and you've used it in the last minute. A chat sent with `active: false` isn't read: it holds no
+  push and takes down no notification on other devices (0.21.1 and later). Send it every few seconds while either holds (the plugin
   forgets after 15 seconds), and once when both stop. `names` is how notifications title each chat;
   send it when it changes, or leave it out.
 - `POST /test` with `{"device": "<id>"}` sends this browser a test notification. Answers

@@ -264,8 +264,10 @@ public final class PushSettings {
     /// forgets both after a few seconds, so this repeats while either holds. Leaving is said once.
     func report(visible: Contact.ID?, names: [String: String]) async {
         await connectIfNeeded()
-        let chat = isFocused ? visible : nil
         let active = isFocused && !isAway()
+        // A chat left in front of a Mac you walked away from isn't being read: your other devices
+        // still hear about it.
+        let chat = active ? visible : nil
         let changed = names != lastNames
         guard isActive, !isReporting,
             chat != nil || active || reportedChat != .some(chat) || reportedActive != active || changed,

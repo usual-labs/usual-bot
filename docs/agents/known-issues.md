@@ -451,6 +451,17 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   with `ChatAlerts` by hand, as the extension doesn't link HermesKit); they still show in
   Notification Center and on the Lock Screen's list. Unverified on a device: how macOS shows a
   `passive` notification.
+- **A chat on screen counts as read only while you're at the device.** A Mac app left in front of
+  an idle Mac kept naming its chat in presence and writing read times, so the plugin held every
+  push for it ("held: open on a device") and your other devices cleared it. Away (`UserIdle`: no
+  input for 60 s, or the screen locked, the display asleep or the screen saver on) now takes the
+  chat off screen in `AppModel.isShown`, for chats, chat windows and rooms alike, and presence
+  names a chat only while `active`. The plugin (0.21.1) checks too: `is_open`, `read_since` and
+  `read_on` skip a report with `active: false`, so an older app gets the fix from the plugin alone,
+  and a report without `active` (apps before it) still counts as read. The app notices away and
+  back by looking every 2 s, so the first input reads the chat up to 2 s later. A browser tab in
+  front but idle a minute (`active: false`) no longer holds pushes either. Not checked on a real
+  gateway or a real idle Mac.
 - **A mute's end is the device's clock and time zone.** "Until tomorrow morning" is 8:00 where you
   set it; another device in another time zone shows the same moment in its own time.
 
