@@ -52,7 +52,8 @@ It needs a Mac with:
 5. In `$WT`, run `scripts/testflight.sh > "$TMP/upload.log" 2>&1` in the background and wait for it
    to exit. It works out the version, logging which rule picked it in a line starting
    `Usual Bot <version> is the next`, then archives and uploads the Mac and iPhone apps, usually in
-   10 to 30 minutes; allow an hour. Each platform that went up logs a line
+   10 to 30 minutes; allow 90 minutes, since a busy App Store Connect can add
+   15 minutes of waiting and four more tries. Each platform that went up logs a line
    `Uploaded Usual Bot <version> (<build>) for <platform>`.
 6. If it exited non-zero, skip to Reporting: a **half upload** when the log has one `Uploaded`
    line, an **upload failure** when it has none.
@@ -118,6 +119,9 @@ both apps, since both now have that build.
   - "Not tagged, so the next nightly uploads both apps again, under the same version unless an
     Added entry merges first. To finish this one sooner, ask for it to be finished."
   - Internal testers on the platform that went up have the build already.
+  - "Before finishing it, check App Store Connect for the missing platform's build <BUILD>: an
+    upload Apple answered as busy may have gone through, and then the retry is refused as a
+    duplicate and the platform reads missing when it's up."
 - **Upload failed:** the exit code and the matching lines from
   `grep -iE 'error|failed|ITMS' "$TMP/upload.log"`. No tag was made, so the next upload takes the
   same version. `errSecInteractionNotAllowed`, or another keychain or codesign error, means the Mac

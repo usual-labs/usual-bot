@@ -12,8 +12,9 @@
 #   mac, iphone  only that one; both by default
 #
 # An upload App Store Connect turns away because it's busy updating the app is tried again a few
-# times over 15 minutes (scripts/upload-retry.sh). Any other failed upload doesn't stop the other
-# platform's: the script says which platform wasn't uploaded and exits non-zero at the end. Each
+# times over 15 minutes (scripts/upload-retry.sh). A failed upload doesn't stop the other
+# platform's: the script says which platform wasn't uploaded and exits non-zero at the end. A
+# failed archive, or a failed export before altool's upload, still stops it at once. Each
 # upload that went through logs "Uploaded Usual Bot <version> (<build>) for <platform>".
 #
 # To upload only the platform that's missing under the version and build the other one has, from
