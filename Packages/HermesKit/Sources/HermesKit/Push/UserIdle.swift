@@ -23,6 +23,9 @@ enum UserIdle {
 
     static var isAway: Bool {
         #if os(macOS)
+            #if DEBUG
+                if pretendsAway { return true }
+            #endif
             watchScreen()
             return !screenOff.isEmpty || seconds > after
         #else
@@ -35,6 +38,13 @@ enum UserIdle {
         static var seconds: TimeInterval {
             CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
         }
+
+        #if DEBUG
+            /// `-UsualBotPretendAway YES` at launch: you count as away from this Mac the whole time,
+            /// so the chat on screen stays unread and the gateway hears none open, without
+            /// leaving the Mac idle for a minute. Debug builds only.
+            static let pretendsAway = UserDefaults.standard.bool(forKey: "UsualBotPretendAway")
+        #endif
 
         /// Starts listening for the screen going off and on, once.
         private static func watchScreen() {
