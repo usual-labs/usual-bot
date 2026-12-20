@@ -6,7 +6,7 @@ extension AppModel {
     /// presence names one chat: the one in the window in front, a chat's own or the main one.
     func reportFocus() {
         focusReports += 1
-        isUserAway = awayNow()
+        lookAtIdle()
         guard isSignedIn else { return }
         let names = Dictionary(contacts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let visible = keyChatWindow.flatMap { windowChats[$0] } ?? visibleContactID
@@ -44,7 +44,7 @@ extension AppModel {
     /// reads the chat on screen. Only on the Mac: an iPhone showing the app is in your hand.
     public func watchAway() {
         #if os(macOS)
-            awayNow = { UserIdle.isAway }
+            idleNow = { UserIdle.now }
             awayWatch?.cancel()
             awayWatch = Task { [weak self] in
                 while !Task.isCancelled {
@@ -58,10 +58,25 @@ extension AppModel {
 
     /// Takes in whether you're away now, and tells the gateway when that changed.
     func checkAway() {
-        let away = awayNow()
-        guard away != isUserAway else { return }
-        isUserAway = away
-        reportFocus()
+        if lookAtIdle() { reportFocus() }
+    }
+
+    /// Whether you're using this Mac, and reading the chat on screen, as of now. Says whether
+    /// either changed.
+    @discardableResult
+    private func lookAtIdle() -> Bool {
+        let idle = idleNow()
+        let changed = idle.isAway != isIdle || idle.isAwayFromReading != isUserAway
+        isIdle = idle.isAway
+        isUserAway = idle.isAwayFromReading
+        return changed
+    }
+
+    /// Whether a local alert about `chat` would only repeat what's on screen: a reply in the chat in
+    /// front of you, even after you've stepped away. Its unread count still rises; a push about it
+    /// is kept quiet the same way (`isReading`).
+    public func keepsQuiet(_ alert: AgentAlert, chat: Contact.ID) -> Bool {
+        alert.kind == .message && isReading(chat)
     }
 
     /// Whether you're at the app, on any of its surfaces. The chat on screen doesn't notify while

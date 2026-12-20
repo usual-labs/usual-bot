@@ -129,7 +129,9 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         // Another chat speaks up even while you're in the app; the one on screen never raises an alert.
         // A chat's level and mute (`ChatAlerts`) hold here too: with an older plugin they're this
         // device's alone, and its own alerts are where they work.
-        guard Self.isWanted(alert.kind), !Self.pushCovers(alert, model, chat: contact.id),
+        // A reply in the chat in front of you, even once you've stepped away: no banner or sound.
+        guard Self.isWanted(alert.kind), model?.keepsQuiet(alert, chat: contact.id) != true,
+            !Self.pushCovers(alert, model, chat: contact.id),
             model?.activeGateway?.notifies != false,
             model?.push.allows(contact.id, needsYou: alert.needsYou) != false
         else { return }

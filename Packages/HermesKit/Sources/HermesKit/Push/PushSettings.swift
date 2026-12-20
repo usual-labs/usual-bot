@@ -50,8 +50,11 @@ public final class PushSettings {
     public var isFocused: Bool { isWindowFocused || isPanelOpen }
     var isWindowFocused = false
     var isPanelOpen = false
-    /// You've left this device alone a while, though the app is still in front. Tests set it.
+    /// You've left this device alone a while, though the app is still in front: it doesn't hear
+    /// first. Tests set it.
     @ObservationIgnored var isAway: @MainActor () -> Bool = { UserIdle.isAway }
+    /// Longer still: you aren't reading the chat on screen either (`UserIdle.readingAfter`).
+    @ObservationIgnored var isAwayFromReading: @MainActor () -> Bool = { UserIdle.isAwayFromReading }
 
     /// The gateway pushes here, so this device's own alerts would say it twice.
     public var isActive: Bool { phase == .ready && isConnected }
@@ -264,10 +267,13 @@ public final class PushSettings {
     /// forgets both after a few seconds, so this repeats while either holds. Leaving is said once.
     func report(visible: Contact.ID?, names: [String: String]) async {
         await connectIfNeeded()
-        let active = isFocused && !isAway()
         // A chat left in front of a Mac you walked away from isn't being read: your other devices
         // still hear about it.
-        let chat = active ? visible : nil
+        let reading = isFocused && visible != nil && !isAwayFromReading()
+        let chat = reading ? visible : nil
+        // A chat you're reading keeps this device in use, or the plugin would let its pushes
+        // through (`is_open` skips `active: false`).
+        let active = reading || isFocused && !isAway()
         let changed = names != lastNames
         guard isActive, !isReporting,
             chat != nil || active || reportedChat != .some(chat) || reportedActive != active || changed,

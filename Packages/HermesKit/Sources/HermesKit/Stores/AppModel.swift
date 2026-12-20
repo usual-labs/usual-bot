@@ -87,8 +87,9 @@ public final class AppModel {
     @ObservationIgnored var focusReportWaiting = false
     /// How many times `reportFocus()` ran, for tests.
     @ObservationIgnored var focusReports = 0
-    /// You've stepped away from this Mac, though the app may still be in front (`UserIdle`): the
-    /// chat on screen isn't being read, so it isn't marked read and the gateway hears none open.
+    /// You've stepped away from this Mac, though the app may still be in front
+    /// (`UserIdle.readingAfter`, or the screen off): the chat on screen isn't being read, so it
+    /// isn't marked read and the gateway hears none open.
     /// The first input after it reads the chat on screen, as opening it does.
     public internal(set) var isUserAway = false {
         didSet {
@@ -97,8 +98,11 @@ public final class AppModel {
             showVisibleChat()
         }
     }
-    /// Whether you're away now: `UserIdle` once the app calls `watchAway()`; tests drive it.
-    @ObservationIgnored var awayNow: @MainActor () -> Bool = { false }
+    /// How long you've left this Mac alone, and whether its screen is off: `UserIdle` once the app
+    /// calls `watchAway()`; tests drive it.
+    @ObservationIgnored var idleNow: @MainActor () -> UserIdle.State = { .here }
+    /// Not using this Mac (`UserIdle.after`), as last looked: it doesn't hear first.
+    @ObservationIgnored var isIdle = false
     @ObservationIgnored var awayWatch: Task<Void, Never>?
     /// Chats on screen in Mac windows of their own (`ChatWindow`), by window, while you're at the
     /// app. Their replies don't count as unread either.
@@ -292,8 +296,9 @@ public final class AppModel {
         let push = PushSettings(
             auth: { [weak self] in self?.auth }, relay: { [weak self] in self?.relay },
             gateway: { [weak self] in self?.activeGateway }, defaults: defaults)
-        // One rule for away: what marks chats read here is what the gateway hears.
-        push.isAway = { [weak self] in self?.isUserAway ?? false }
+        // What marks chats read here is what the gateway hears.
+        push.isAway = { [weak self] in self?.isIdle ?? false }
+        push.isAwayFromReading = { [weak self] in self?.isUserAway ?? false }
         return push
     }()
     /// This device's entry in Usual's push relay.

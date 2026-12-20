@@ -5,7 +5,7 @@ import Testing
 
 /// A Mac you walked away from, with the app in front and a chat on screen, isn't reading it: what
 /// lands meanwhile is unread there too, and isn't marked read for your other devices. The first
-/// input after reads it, as opening it does. The idle clock is driven here (`awayNow`).
+/// input after reads it, as opening it does. The idle clock is driven here (`idleNow`).
 @MainActor
 @Suite("Away from the Mac")
 struct AwayTests {
@@ -13,8 +13,13 @@ struct AwayTests {
         var count = 0
     }
 
+    /// The idle clock: seconds since the last input, and whether the screen is off.
     private final class Clock {
-        var away = false
+        var idle = UserIdle.State.here
+        var away: Bool {
+            get { idle.isAwayFromReading }
+            set { idle = newValue ? UserIdle.State(seconds: 121) : .here }
+        }
     }
 
     private func makeModel() -> (AppModel, Clock) {
@@ -24,7 +29,7 @@ struct AwayTests {
             cache: OfflineCache(directory: .temporaryDirectory.appending(path: UUID().uuidString)),
             makeSocket: { _ in FakeSocket() })
         let clock = Clock()
-        model.awayNow = { clock.away }
+        model.idleNow = { clock.idle }
         model.setWindowFocused(true)
         return (model, clock)
     }
@@ -134,23 +139,116 @@ struct AwayTests {
         #expect(room.newLine != nil)
     }
 
-    @Test func theRoomIsStillKeptUpToDateWhileAway() {
+    @Test func theRoomIsStillKeptUpToDateWhileAway() async throws {
         let (model, clock) = makeModel()
-        model.visibleContactID = "room-x"
+        let gateway = ScriptedGateway()
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
+        await channel.start()
+        let summary = try #require(RoomSummary(room))
+        let id = Contact(room: summary).id
+        model.rooms[id] = RoomThread(summary: summary, channel: { channel })
+        model.visibleContactID = id
         clock.away = true
         model.checkAway()
-        #expect(!model.isShown("room-x"))
-        #expect(model.isOnScreen("room-x"))
+        #expect(!model.isShown(id))
+        // Rooms moved on the gateway: the one on screen reads again though no one's reading it.
+        model.roomsChanged([:])
+        _ = try await gateway.answer(0, method: "groups.log", result: ["events": [], "has_more": false])
+    }
+
+    // MARK: - How long counts as away
+
+    @Test func readingLastsTwoMinutesAndHearingFirstOne() {
+        let (model, clock) = makeModel()
+        var seen: [(idle: Bool, away: Bool)] = []
+        for seconds in [59.0, 61, 119, 121] {
+            clock.idle = UserIdle.State(seconds: seconds)
+            model.checkAway()
+            seen.append((model.push.isAway(), model.isUserAway))
+        }
+        #expect(seen.map { $0.idle } == [false, true, true, true])
+        #expect(seen.map { $0.away } == [false, false, false, true])
+    }
+
+    @Test func aScreenThatsOffIsAwayAtOnce() {
+        let (model, clock) = makeModel()
+        clock.idle = UserIdle.State(seconds: 1, screenOff: true)
+        model.checkAway()
+        #expect(model.isUserAway)
+        #expect(model.push.isAway())
+    }
+
+    @Test func aChatYouWatchForOverAMinuteStaysRead() {
+        let (model, clock) = makeModel()
+        let (thread, reads) = chatOnScreen(in: model)
+        clock.idle = UserIdle.State(seconds: 119)
+        model.checkAway()
+        reply(thread, "Done")
+        #expect(thread.unreadCount == 0)
+        #expect(reads.count == 1)
+    }
+
+    // MARK: - The screen coming back
+
+    @Test func anOffWithNoOnEndsAtTheNextInput() {
+        var screen = ScreenOff()
+        screen.went(.saver, off: true)
+        screen.looked(idleSeconds: 300, isLocked: { false })
+        screen.looked(idleSeconds: 302, isLocked: { false })
+        #expect(screen.isOff)
+        // Input: the idle time went back.
+        screen.looked(idleSeconds: 0.5, isLocked: { false })
+        #expect(!screen.isOff)
+    }
+
+    @Test func inputAtTheLockScreenKeepsTheLock() {
+        var screen = ScreenOff()
+        screen.went(.saver, off: true)
+        screen.went(.locked, off: true)
+        screen.looked(idleSeconds: 300, isLocked: { true })
+        screen.looked(idleSeconds: 1, isLocked: { true })
+        #expect(screen.reasons == [.locked])
+        screen.looked(idleSeconds: 3, isLocked: { false })
+        screen.looked(idleSeconds: 0.2, isLocked: { false })
+        #expect(!screen.isOff)
+    }
+
+    @Test func unlockingOrWakingClearsTheScreenSaverAndSleep() {
+        var screen = ScreenOff()
+        screen.went(.saver, off: true)
+        screen.went(.asleep, off: true)
+        screen.went(.locked, off: true)
+        screen.went(.locked, off: false)
+        #expect(!screen.isOff)
+        screen.went(.saver, off: true)
+        screen.went(.asleep, off: false)
+        #expect(!screen.isOff)
+    }
+
+    // MARK: - This Mac's own alerts
+
+    @Test func aReplyInTheChatInFrontRaisesNoAlertHereEvenWhenAway() {
+        let (model, clock) = makeModel()
+        let (thread, _) = chatOnScreen(in: model)
+        clock.away = true
+        model.checkAway()
+        reply(thread, "Done")
+        #expect(thread.unreadCount == 1)
+        let message = AgentAlert(id: "a", kind: .message, subtitle: nil, preview: "Done")
+        let needs = AgentAlert(id: "b", kind: .needsYou, subtitle: nil, preview: "Allow?")
+        #expect(model.keepsQuiet(message, chat: "forge"))
+        #expect(!model.keepsQuiet(needs, chat: "forge"))
+        #expect(!model.keepsQuiet(message, chat: "atlas"))
     }
 
     @Test func theGatewayHearsNoChatWhileAway() {
         let (model, clock) = makeModel()
         clock.away = true
         model.checkAway()
-        #expect(model.push.isAway())
+        #expect(model.push.isAwayFromReading())
         clock.away = false
         model.checkAway()
-        #expect(!model.push.isAway())
+        #expect(!model.push.isAwayFromReading())
     }
 
     // MARK: - Rooms
