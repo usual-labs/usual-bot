@@ -25,6 +25,7 @@ checks() {
     scripts/check-text-tint.sh
     scripts/check-shortcuts.sh
     scripts/test-version.sh
+    scripts/test-upload-retry.sh
     python3 -m unittest discover -s Integrations/usual-bot/tests
     swift test --package-path Packages/HermesKit
     swift test --package-path Packages/UsualUI

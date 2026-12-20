@@ -84,6 +84,17 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
    number, and uploads them. It needs `gh`, signed in, to read the pull requests. `--check` signs and
    exports into `build/TestFlight` without uploading; `mac` or `iphone` does one.
 
+   The first upload of a new version makes App Store Connect create it, and the other platform's
+   upload a few minutes later can be turned away with "This resource is currently being updated.
+   An update initiated by another request is still in progress." The script waits that out,
+   trying again after 1, 2, 4 and 8 minutes. Any other failed upload doesn't stop the other
+   platform's, and the script ends with `Not uploaded: <platform>`. To upload only that platform
+   under the version and build the other already has, from the same commit:
+
+   ```sh
+   TESTFLIGHT_VERSION=<version> TESTFLIGHT_BUILD=<build> DEVELOPMENT_TEAM=<team ID> scripts/testflight.sh iphone
+   ```
+
    The workflow and the script don't tag the commit. After either, tag it with the version and build
    the log's `Usual Bot <version> (<build>)` line names, and push the tag, or the next upload takes
    the same version:

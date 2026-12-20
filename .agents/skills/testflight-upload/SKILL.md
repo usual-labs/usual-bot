@@ -30,7 +30,8 @@ It needs a Mac with:
   changes must not ship, and others may be editing it.
 - Stop only processes you started.
 - Don't retry a failed step. Report it as below. An upload that worked still counts when beta review
-  fails.
+  fails. `scripts/testflight.sh` itself tries an upload again, for up to 15 minutes, when App Store
+  Connect says it's busy updating the app; don't run it again on top of that.
 - Submitting for beta review is part of this skill. Being asked to run it is the go-ahead.
 - A major version, or a minor one without an `Added` entry, only when you're asked for it: then set
   `VERSION_BUMP=major` (or `minor`) for step 5's script and nothing else.
@@ -51,9 +52,12 @@ It needs a Mac with:
 5. In `$WT`, run `scripts/testflight.sh > "$TMP/upload.log" 2>&1` in the background and wait for it
    to exit. It works out the version, logging which rule picked it in a line starting
    `Usual Bot <version> is the next`, then archives and uploads the Mac and iPhone apps, usually in
-   10 to 30 minutes; allow an hour.
-6. If it exited non-zero, skip to Reporting.
-7. Set `VERSION` and `BUILD` from the log's `Usual Bot <version> (<build>) for mac` line. In `$WT`,
+   10 to 30 minutes; allow 90 minutes, since a busy App Store Connect can add
+   15 minutes of waiting and four more tries. Each platform that went up logs a line
+   `Uploaded Usual Bot <version> (<build>) for <platform>`.
+6. If it exited non-zero, skip to Reporting: a **half upload** when the log has one `Uploaded`
+   line, an **upload failure** when it has none.
+7. Set `VERSION` and `BUILD` from the log's `Uploaded Usual Bot <version> (<build>) for` lines. In `$WT`,
    tag the commit with the script, which names the tag and puts the build in its message, and push
    that tag from `REPO`:
    `TAG=$(scripts/version.sh --tag "$VERSION" "$BUILD") && git -C "$REPO" push origin "refs/tags/$TAG"`.
@@ -77,6 +81,16 @@ It needs a Mac with:
 11. Always, after gathering what Reporting needs:
     `git -C "$REPO" worktree remove --force "$WT" && rm -rf "$TMP"`.
 
+## Finishing a half upload
+
+Only when asked, and only if no upload has been tagged since the half upload's (`scripts/version.sh
+--last` is still older than its commit): otherwise a later version has both apps and there's
+nothing to finish. Take `SHA`, `VERSION`, `BUILD` and the missing platform from the half upload's
+report. Do steps 2 to 4 with that `SHA` instead of `origin/main`'s, then step 5 with
+`TESTFLIGHT_VERSION="$VERSION" TESTFLIGHT_BUILD="$BUILD" scripts/testflight.sh <platform>`, which
+archives and uploads only that platform. Then steps 6 to 11 as usual: the tag and beta review cover
+both apps, since both now have that build.
+
 ## Reporting
 
 - **Uploaded:**
@@ -98,6 +112,16 @@ It needs a Mac with:
   have the build already.
 - **Web image failed:** report it as above. Nothing is undone, and the TestFlight upload stands. A
   maintainer can run it again from the run's page.
+- **Half upload** (one platform up, the other not): don't tag and don't ask for beta review.
+  - First line, plain: "iPhone app not uploaded. Usual Bot 0.9.1 (202612192230), abc1234, is on
+    TestFlight for the Mac only." (or the other way round).
+  - The exit code and the matching lines from `grep -iE 'error|failed|ITMS' "$TMP/upload.log"`.
+  - "Not tagged, so the next nightly uploads both apps again, under the same version unless an
+    Added entry merges first. To finish this one sooner, ask for it to be finished."
+  - Internal testers on the platform that went up have the build already.
+  - "Before finishing it, check App Store Connect for the missing platform's build <BUILD>: an
+    upload Apple answered as busy may have gone through, and then the retry is refused as a
+    duplicate and the platform reads missing when it's up."
 - **Upload failed:** the exit code and the matching lines from
   `grep -iE 'error|failed|ITMS' "$TMP/upload.log"`. No tag was made, so the next upload takes the
   same version. `errSecInteractionNotAllowed`, or another keychain or codesign error, means the Mac
