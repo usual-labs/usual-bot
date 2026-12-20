@@ -370,6 +370,8 @@ struct MessageBox: View {
                 .onTapGesture { focused = true }
             #endif
             .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
+            // The box's own tooltips go over its top, however tall it is, not over its text.
+            .tooltipClearance(always: true)
         }
     }
 

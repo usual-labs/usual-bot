@@ -90,7 +90,8 @@ extension View {
 
     final class TooltipAnchorView: NSView {
         var content = TooltipContent(text: "", shortcut: nil, zoom: 1)
-        /// The box whose top a tooltip clears, such as the message box with the bars over it.
+        /// The innermost box whose top a tooltip clears, such as the message box; the boxes around
+        /// it, such as the box with the bars over it, are its `enclosing` ones.
         weak var clearance: TooltipClearance?
 
         /// Clicks go to the control it's behind.
@@ -116,12 +117,23 @@ extension View {
 
         /// The control's frame on screen.
         var screenFrame: CGRect? { window?.convertToScreen(convert(bounds, to: nil)) }
+
+        /// The boxes the tooltip clears, the innermost first, on screen.
+        var clearing: [TooltipPlacement.Clearing] {
+            sequence(first: clearance, next: { $0?.enclosing }).compactMap { box in
+                box?.screenFrame.map { TooltipPlacement.Clearing(frame: $0, always: box?.always == true) }
+            }
+        }
     }
 
     /// A container, such as the message box with the bars over it, whose controls show their
     /// tooltips over its top edge rather than over the box itself or the bar above a control.
     @MainActor final class TooltipClearance {
         weak var view: NSView?
+        /// Cleared however far its top is from the control (`TooltipPlacement.Clearing`).
+        var always = false
+        /// The box around this one whose top a tooltip may clear too.
+        weak var enclosing: TooltipClearance?
 
         var screenFrame: CGRect? {
             guard let view, let window = view.window else { return nil }
@@ -143,30 +155,40 @@ extension View {
             transformEnvironment(\.tooltipsCovered) { $0 = $0 || covered }
         }
 
-        /// The controls inside show their tooltips above this view's top edge.
-        func tooltipClearance() -> some View { modifier(ClearsTooltips()) }
+        /// The controls inside show their tooltips above this view's top edge: `always`, as the
+        /// message box does for its own buttons, or only when that's within
+        /// `TooltipPlacement.reach` of where the tooltip would be, as for the bars over the box.
+        func tooltipClearance(always: Bool = false) -> some View { modifier(ClearsTooltips(always: always)) }
     }
 
     private struct ClearsTooltips: ViewModifier {
+        let always: Bool
         @State private var clearance = TooltipClearance()
+        @Environment(\.tooltipClearance) private var enclosing
 
         func body(content: Content) -> some View {
             content
                 .environment(\.tooltipClearance, clearance)
-                .background(ClearanceView(clearance: clearance))
+                .background(ClearanceView(clearance: clearance, always: always, enclosing: enclosing))
         }
     }
 
     private struct ClearanceView: NSViewRepresentable {
         let clearance: TooltipClearance
+        let always: Bool
+        let enclosing: TooltipClearance?
 
         func makeNSView(context: Context) -> NSView {
             let view = PassThroughView()
-            clearance.view = view
+            updateNSView(view, context: context)
             return view
         }
 
-        func updateNSView(_ view: NSView, context: Context) { clearance.view = view }
+        func updateNSView(_ view: NSView, context: Context) {
+            clearance.view = view
+            clearance.always = always
+            clearance.enclosing = enclosing
+        }
 
         private final class PassThroughView: NSView {
             override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -174,7 +196,7 @@ extension View {
     }
 #else
     extension View {
-        func tooltipClearance() -> some View { self }
+        func tooltipClearance(always: Bool = false) -> some View { self }
         func coversTooltips(_ covered: Bool) -> some View { self }
     }
 #endif

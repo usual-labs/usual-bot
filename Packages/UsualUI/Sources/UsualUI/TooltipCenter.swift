@@ -30,7 +30,7 @@
                     present: { [unowned self] anchor, fading in
                         guard let window = anchor.window, let frame = anchor.screenFrame else { return }
                         panel.show(
-                            anchor.content, at: frame, clearing: anchor.clearance?.screenFrame, over: window,
+                            anchor.content, at: frame, clearing: anchor.clearing, over: window,
                             fading: fading, changed: showingChange)
                     },
                     dismiss: { [unowned self] in panel.hide() },
@@ -95,7 +95,7 @@
             let host: NSHostingController<TooltipLabel>
             let content: TooltipContent
             let anchor: CGRect
-            let clearing: CGRect?
+            let clearing: [TooltipPlacement.Clearing]
             let bounds: CGRect
             let changed: Bool
         }
@@ -117,29 +117,39 @@
             collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
             // Not read out: VoiceOver has the same words as the control's hint.
             setAccessibilityElement(false)
+            // The label's view goes inside a plain one, never as the content view itself: SwiftUI
+            // sizes a window whose content view is its own hosting view to what it thinks the
+            // label needs, which at a zoom other than 100% came out a few points narrow and broke
+            // a word across lines, and it did so again after `settle` set it right (December
+            // 2026, seen in the app only, never in tests).
+            contentView = NSView(frame: .zero)
+            contentView?.autoresizesSubviews = true
         }
 
         override var canBecomeKey: Bool { false }
         override var canBecomeMain: Bool { false }
 
-        /// Each tooltip gets a hosting view of its own, measured with nothing but its own words: one
-        /// shared view, measured as its words were swapped, is the likeliest way a label could get
-        /// the size of the one before, which showed as words broken across lines (December 2026,
-        /// not reproduced; `known-issues.md`). `changed`: new words on a tooltip that was up.
+        /// Each tooltip gets a hosting view of its own, measured with nothing but its own words.
+        /// `changed`: new words on a tooltip that was up.
         func show(
-            _ content: TooltipContent, at anchor: CGRect, clearing: CGRect?, over window: NSWindow, fading: Bool,
-            changed: Bool = false
+            _ content: TooltipContent, at anchor: CGRect, clearing: [TooltipPlacement.Clearing], over window: NSWindow,
+            fading: Bool, changed: Bool = false
         ) {
             let host = NSHostingController(rootView: TooltipLabel(content: content))
             host.sizingOptions = []
             appearance = window.effectiveAppearance
-            contentView = host.view
+            self.shown?.host.view.removeFromSuperview()
             let bounds = TooltipPlacement.bounds(
                 window: window.frame, parent: window.parent?.frame, screen: window.screen?.frame)
             let shown = Shown(
                 host: host, content: content, anchor: anchor, clearing: clearing, bounds: bounds, changed: changed)
             self.shown = shown
             place(shown, size: Self.measure(host, content))
+            if let container = contentView {
+                host.view.frame = container.bounds
+                host.view.autoresizingMask = [.width, .height]
+                container.addSubview(host.view)
+            }
             if parent !== window {
                 parent?.removeChildWindow(self)
                 level = window.level
@@ -157,6 +167,8 @@
         }
 
         func hide() {
+            // The label's view goes with its controller, not left in the panel until the next one.
+            shown?.host.view.removeFromSuperview()
             shown = nil
             parent?.removeChildWindow(self)
             orderOut(nil)
@@ -188,15 +200,23 @@
 
         private func place(_ shown: Shown, size: CGSize) {
             let label = TooltipPlacement.frame(
-                size: size, anchor: shown.anchor, clearing: shown.clearing, within: shown.bounds)
+                size: size, anchor: shown.anchor, clearing: shown.clearing, zoom: shown.content.zoom,
+                within: shown.bounds)
             setFrame(label.insetBy(dx: -Self.inset, dy: -Self.inset), display: true)
         }
 
-        /// The label's size, without its shadow's room.
-        private static func measure(_ host: NSHostingController<TooltipLabel>, _ content: TooltipContent) -> CGSize {
+        /// The label's size, without its shadow's room, offered `width` (its widest by default).
+        private static func measure(
+            _ host: NSHostingController<TooltipLabel>, _ content: TooltipContent, width: CGFloat? = nil
+        ) -> CGSize {
             let fitted = host.sizeThatFits(
-                in: CGSize(width: maxWidth * content.zoom + inset * 2, height: .greatestFiniteMagnitude))
+                in: CGSize(width: (width ?? maxWidth * content.zoom) + inset * 2, height: .greatestFiniteMagnitude))
             return CGSize(width: ceil(fitted.width) - inset * 2, height: ceil(fitted.height) - inset * 2)
+        }
+
+        /// The label's size in a hosting view of its own, for tests.
+        static func measure(_ content: TooltipContent, width: CGFloat? = nil) -> CGSize {
+            measure(NSHostingController(rootView: TooltipLabel(content: content)), content, width: width)
         }
     }
 
@@ -209,6 +229,8 @@
                 Text(verbatim: content.text)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    // However little room it's offered, a word stays whole.
+                    .frame(minWidth: TooltipLabel.longestWord(content), alignment: .leading)
                 if let shortcut = content.shortcut {
                     Text(verbatim: shortcut)
                         .foregroundStyle(Theme.secondaryInk)
@@ -230,6 +252,17 @@
             }
             .padding(TooltipPanel.inset)
             .accessibilityHidden(true)
+        }
+
+        /// The widest word's width at the label's size, rounded up, and no wider than a label
+        /// grows: a longer word, such as a link, wraps where it must.
+        static func longestWord(_ content: TooltipContent) -> CGFloat {
+            let font = NSFont.systemFont(ofSize: 12 * content.zoom)
+            let widest =
+                content.text.split(whereSeparator: \.isWhitespace).map {
+                    (String($0) as NSString).size(withAttributes: [.font: font]).width
+                }.max() ?? 0
+            return min(ceil(widest), TooltipPanel.maxWidth * content.zoom)
         }
     }
 #endif
