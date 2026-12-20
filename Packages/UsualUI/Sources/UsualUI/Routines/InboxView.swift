@@ -225,6 +225,8 @@ struct InboxResultView: View {
 /// The Inbox's unread count on the Routines buttons; nothing when all is read.
 struct InboxBadge: View {
     let count: Int
+    /// In a row or the sidebar's capsule, not over a button's corner.
+    var inline = false
 
     var body: some View {
         if count > 0 {
@@ -235,7 +237,7 @@ struct InboxBadge: View {
                 .padding(.horizontal, 4)
                 .zoomedFrame(minWidth: 15, minHeight: 15)
                 .background(Theme.newPill, in: Capsule())
-                .offset(x: 4, y: -4)
+                .offset(x: inline ? 0 : 4, y: inline ? 0 : -4)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }

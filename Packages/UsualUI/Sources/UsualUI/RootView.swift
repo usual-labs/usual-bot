@@ -8,13 +8,13 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
     let presenter: any SignInPresenter
     /// Settings on the connect screen, between the address and Sign In.
     let connectOptions: () -> ConnectOptions
-    /// More items for the gateway menu, after the gateway's status.
+    /// More controls for Settings' Gateway page on iPhone, such as Tailscale. The Mac has none.
     let gatewayMenu: () -> GatewayMenu
     @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
     #if os(macOS)
         @Environment(\.openSettings) private var openSettings
         @Environment(\.openWindow) private var openWindow
-        /// The plugin, browser and computer, from the footer's puzzle-piece button.
+        /// The plugin, browser and computer, from Usual Bot › Plugins….
         @State private var showsPlugins = false
         @State private var pluginChecks = 0
         /// What the Plugins sheet asked Hermes, opened once the sheet has gone: the Mac shows one
@@ -62,6 +62,14 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                         }
                     }
                     .zoomedFrame(width: 520, height: 400)
+                }
+            #endif
+            #if os(macOS)
+                // Usual Bot › Plugins…
+                .onChange(of: model.requestedPlugins, initial: true) { _, asked in
+                    guard asked else { return }
+                    model.requestedPlugins = false
+                    showsPlugins = true
                 }
             #endif
             #if os(macOS) && DEBUG
@@ -184,24 +192,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 requestedInbox: $model.requestedInbox
             ) { compact in
                 #if os(macOS)
-                    // The connection in a capsule, then Plugins and Settings in circles. The rail
-                    // keeps only Settings (the developer's call); Search and New stay in the menu
-                    // bar, with their shortcuts.
-                    GlassEffectContainer(spacing: 8) {
-                        HStack(spacing: 8) {
-                            if !compact {
-                                GatewayStatusButton(model: model, gateway: gateway, more: gatewayMenu)
-                                    .padding(.horizontal, 14)
-                                    .zoomedFrame(height: ThreadPane.barItemHeight)
-                                    .glassEffect(.regular.interactive(), in: Capsule())
-                                LibraryButton().roundGlass()
-                                pluginsButton.roundGlass()
-                                routinesButton.roundGlass()
-                            }
-                            settingsButton.roundGlass()
-                        }
-                    }
-                    .fixedSize(horizontal: compact, vertical: false)
+                    SidebarFooter(model: model, gateway: gateway, compact: compact, showSettings: showSettings)
                 #else
                     // As in Grok's phone app, one round button; the gateway's state is its dot, and
                     // the rest of it is at the top of Settings.
@@ -292,68 +283,18 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
         #endif
     }
 
-    #if os(macOS)
-        /// A yellow dot when the gateway's plugin is older than this build's, where the sheet
-        /// offers Update.
-        private var pluginsButton: some View {
-            let needsUpdate = model.push.needsUpdate
-            return Button("Plugins", systemImage: "puzzlepiece.extension") { showsPlugins = true }
+    #if os(iOS)
+        /// Over the connect screen; signed in, Settings is the chat list's gear.
+        private var settingsButton: some View {
+            Button("Settings", systemImage: "gearshape", action: showSettings)
                 .labelStyle(.iconOnly)
-                .buttonStyle(.clickable(.borderless))
-                .foregroundStyle(Theme.secondaryInk)
-                .zoomedFrame(width: 32, height: 32)
-                .overlay(alignment: .bottomTrailing) {
-                    if needsUpdate {
-                        Circle()
-                            .fill(Theme.updateDot)
-                            .zoomedFrame(width: 8, height: 8)
-                            .offset(x: -5, y: -5)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .accessibilityValue(needsUpdate ? Text("Update available") : Text(verbatim: ""))
-                .tip("Plugins")
-        }
-    #endif
-
-    #if os(macOS)
-        /// Every Bot's routines, in a window of their own (`RoutinesWindow`), with the Inbox's
-        /// unread count.
-        private var routinesButton: some View {
-            let unread = model.inbox.unreadCount
-            return Button("Routines", systemImage: "clock") { openWindow(id: RoutinesWindow.id) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.clickable(.borderless))
-                .foregroundStyle(Theme.secondaryInk)
-                .zoomedFrame(width: 32, height: 32)
-                .inboxBadge(unread)
-                .tip("Routines", shortcut: TipShortcut("r", modifiers: [.command, .shift]).spoken())
-        }
-    #endif
-
-    private var settingsButton: some View {
-        Button("Settings", systemImage: "gearshape", action: showSettings)
-            .labelStyle(.iconOnly)
-            #if os(macOS)
-                .buttonStyle(.clickable(.borderless))
-                .foregroundStyle(Theme.secondaryInk)
-                .zoomedFrame(width: 32, height: 32)
-                // Settings › Gateway has something worth doing.
-                .overlay(alignment: .bottomTrailing) {
-                    if model.isSignedIn, model.worthDoingCount > 0 {
-                        WorthDoingMark(count: model.worthDoingCount)
-                        .offset(x: -5, y: -5)
-                        .allowsHitTesting(false)
-                    }
-                }
-            #else
                 // It floats over the connect screen.
                 .buttonStyle(.clickable(.glass))
                 .buttonBorderShape(.circle)
                 .controlSize(.large)
-            #endif
-            .tip("Settings", shortcut: .settings)
-    }
+                .tip("Settings", shortcut: .settings)
+        }
+    #endif
 
     #if os(iOS)
         /// A toolbar item, which the bar draws in glass; the gateway's state is its dot.
@@ -808,8 +749,8 @@ struct ContactsSplitView<Footer: View>: View {
     }
 
     #if os(macOS)
-        /// The footer (the connection and Settings, each in its own glass); in the rail, Expand
-        /// Sidebar above Settings, in a circle of its own.
+        /// The footer (the connection and Needs You, each in its own glass); in the rail, Expand
+        /// Sidebar above Needs You, in a circle of its own.
         private func sidebarFooter(compact: Bool) -> some View {
             VStack(spacing: 8) {
                 if compact, canLeaveRail {
@@ -819,7 +760,8 @@ struct ContactsSplitView<Footer: View>: View {
                         .buttonStyle(.clickable(.borderless))
                         .foregroundStyle(Theme.secondaryInk)
                         .zoomedFrame(width: 32, height: 32)
-                        .roundGlass()
+                        .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
+                        .glassEffect(.regular.interactive(), in: Circle())
                 }
                 if !compact, let update { UpdateBanner(update: update) }
                 footer(compact)
@@ -1242,17 +1184,6 @@ struct ContactsSplitView<Footer: View>: View {
                     }
                 }
             }
-        }
-    }
-#endif
-
-#if os(macOS)
-    extension View {
-        /// A round glass button as tall as the header's: the sidebar footer's Settings and the
-        /// rail's Expand Sidebar.
-        fileprivate func roundGlass() -> some View {
-            zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
-                .glassEffect(.regular.interactive(), in: Circle())
         }
     }
 #endif

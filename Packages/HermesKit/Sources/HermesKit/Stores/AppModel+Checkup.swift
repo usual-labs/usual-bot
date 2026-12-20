@@ -150,5 +150,12 @@ extension AppModel {
         public func showDemoUpdate(newer: Bool, updated: Bool) {
             update = AppUpdate.demo(newer: newer, updated: updated)
         }
+
+        /// `--demo-needs-none`, `--demo-needs-one` and `--demo-needs-several`: how much the Mac
+        /// sidebar's Needs You lists, on either demo gateway.
+        public func showDemoNeeds(_ needs: GatewayCheckup.DemoNeeds) {
+            checkup.demoNeeds = needs
+            checkup.showDemo()
+        }
     #endif
 }

@@ -1,33 +1,18 @@
 import HermesKit
 import SwiftUI
 
-/// Which gateway, whether it's reachable, switching to the other one, and sign-out: the Mac
-/// sidebar's footer. `more` adds items to its menu, such as the app's Tailscale.
-struct GatewayStatusButton<More: View>: View {
+/// Which gateway and whether it's reachable, in the Mac sidebar footer's capsule: a press opens
+/// its menu (`FooterMenu`). The Inbox's unread count sits at its right end, so it shows without the
+/// menu open.
+struct GatewayStatusButton: View {
     let model: AppModel
     let gateway: GatewayAddress
-    @ViewBuilder let more: () -> More
-    @State private var confirmsSignOut = false
+    let isOpen: Bool
+    let action: () -> Void
     @State private var labelIsCut = false
-    @Environment(\.reportProblem) private var reportProblem
 
     var body: some View {
-        Menu {
-            Section(name) {
-                Text(statusText)
-                if !link.isOnline, let code = model.linkCode {
-                    Button("Copy Error Code \(code.rawValue)", systemImage: "doc.on.doc") {
-                        ReportPasteboard.copy(code.rawValue)
-                    }
-                    if let reportProblem {
-                        Button("Report a Problem…", systemImage: "exclamationmark.bubble") { reportProblem(code) }
-                    }
-                }
-            }
-            GatewayChoices(model: model)
-            more()
-            Button("Sign Out…", role: .destructive) { confirmsSignOut = true }
-        } label: {
+        Button(action: action) {
             HStack(spacing: 8) {
                 Circle().fill(dotColor).zoomedFrame(width: 8, height: 8)
                 Text(label)
@@ -35,36 +20,33 @@ struct GatewayStatusButton<More: View>: View {
                     .lineLimit(1)
                     .readsCutShort($labelIsCut)
                 if hasNews { NewsDot() }
-                #if os(macOS)
-                    Spacer(minLength: 0)
-                #endif
+                Spacer(minLength: 0)
+                InboxBadge(count: unread, inline: true)
             }
-            #if os(macOS)
-                .scaledFont(size: 12.5)
-                .zoomedFrame(minHeight: 28)
-            #else
-                .scaledFont(size: 15)
-                .padding(.horizontal, 4)
-                // The navigation bar would otherwise squeeze the address down to "…".
-                .fixedSize()
-            #endif
+            .scaledFont(size: 12.5)
+            .zoomedFrame(minHeight: 28)
             .contentShape(Rectangle())
         }
-        .menuStyle(.button)
-        // Plain: a Mac menu in a system style flattens its label to a title, losing the dot.
-        .buttonStyle(.plain)
-        .clickable()
-        .menuIndicator(.hidden)
+        .buttonStyle(.clickable)
         // The label cuts a long address short; then the tooltip has all of it.
         .tip(labelIsCut ? String("\(name) · \(statusText)") : "", hint: false)
         .accessibilityLabel(Text("Gateway \(name), \(statusText)"))
-        .accessibilityValue(hasNews ? Text("New notifications on your other gateway") : Text(""))
-        .signOutConfirmation(isPresented: $confirmsSignOut, name: name, signOut: model.signOut)
+        .accessibilityValue(value)
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
+        .accessibilityHint(Text("Shows the gateway, Routines and Settings"))
     }
 
     private var link: AppModel.Link { model.link }
     private var name: String { model.activeGateway?.displayName ?? gateway.displayName }
     private var hasNews: Bool { !model.gatewaysWithNews.isEmpty }
+    private var unread: Int { model.inbox.unreadCount }
+
+    private var value: Text {
+        var parts: [String] = []
+        if unread > 0 { parts.append(String(localized: "\(unread) unread in the Inbox")) }
+        if hasNews { parts.append(String(localized: "New notifications on your other gateway")) }
+        return Text(verbatim: parts.joined(separator: ", "))
+    }
 
     private var label: String {
         switch link {
@@ -90,36 +72,6 @@ extension View {
             Button("Sign Out", role: .destructive, action: signOut)
         } message: {
             SignOutNote()
-        }
-    }
-}
-
-/// Each gateway, a check on the one in use: choosing another switches to it. Then Add Gateway,
-/// until there are as many as the app takes.
-struct GatewayChoices: View {
-    let model: AppModel
-
-    var body: some View {
-        Section("Gateways") {
-            ForEach(model.gateways) { gateway in
-                // A toggle, so the menu draws its own checkmark beside the one in use: a Mac menu
-                // left out a Label's checkmark image.
-                Toggle(
-                    isOn: Binding(
-                        get: { gateway.id == model.activeGateway?.id },
-                        set: { _ in model.switchTo(gateway.id) })
-                ) {
-                    Text(gateway.displayName)
-                    if gateway.id != model.activeGateway?.id, model.gatewaysWithNews.contains(gateway.id) {
-                        Text("New notifications")
-                    }
-                }
-            }
-            Button("Add Gateway…", systemImage: "plus") { model.addGateway() }
-                .disabled(!model.canAddGateway)
-            if !model.canAddGateway {
-                Text("Two gateways at most.")
-            }
         }
     }
 }

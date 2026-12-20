@@ -1,0 +1,103 @@
+#if os(macOS)
+    import HermesKit
+    import SwiftUI
+
+    /// The round button's list: what's worth doing on the gateway, each with its button, then what
+    /// to set up, in quieter grey. A press puts a message in the main Bot's box (`NeedsYou.draft`);
+    /// the row stays until what it says changes.
+    struct NeedsYouList: View {
+        let model: AppModel
+        let items: [NeedsYouItem]
+        let highlighted: String?
+        let highlight: (String?) -> Void
+        let press: (NeedsYouItem) -> Void
+
+        var body: some View {
+            PopUpPanel {
+                let worth = items.filter { !$0.isSetUp }
+                let setUp = items.filter(\.isSetUp)
+                if items.isEmpty {
+                    Text(model.link.isOnline ? "Nothing needs you." : "Can't check Hermes while it's offline.")
+                        .scaledFont(size: 13)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .padding(.horizontal, 11)
+                        .zoomedFrame(minHeight: 36)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                ForEach(worth) { row($0) }
+                if !worth.isEmpty, !setUp.isEmpty { PopUpSeparator() }
+                ForEach(setUp) { row($0) }
+            }
+        }
+
+        private func row(_ item: NeedsYouItem) -> some View {
+            PopUpButton(id: item.id, highlighted: highlighted, highlight: highlight, action: { press(item) }) {
+                PopUpRowLayout(height: 36) {
+                    Image(systemName: symbol(item))
+                } label: {
+                    Text(title(item)).foregroundStyle(Theme.ink)
+                } detail: {
+                    if item.isSetUp {
+                        Text("Set Up").zoomedFrame(width: 71)
+                    } else {
+                        Text(verb(item))
+                            .foregroundStyle(Theme.ink)
+                            .zoomedFrame(width: 71, height: 22)
+                            .background(Theme.ink.opacity(0.075), in: RoundedRectangle(cornerRadius: 6))
+                    }
+                }
+            }
+            .accessibilityLabel(Text(title(item)))
+            .accessibilityHint(Text(hint(item)))
+            .accessibilityAddTraits(.isButton)
+        }
+
+        // MARK: - Words
+
+        private func title(_ item: NeedsYouItem) -> String {
+            switch item {
+            case .worthDoing(.hermesUpdate(let version, _)):
+                version.map { String(localized: "Hermes \($0) is out") } ?? String(localized: "A Hermes update is out")
+            case .worthDoing(.notifications): String(localized: "Usual Bot plugin")
+            case .worthDoing(.pluginUpdates):
+                pluginUpdates > 0
+                    ? String(AttributedString(localized: "^[\(pluginUpdates) plugin update](inflect: true)").characters)
+                    : String(localized: "A plugin needs a look")
+            case .worthDoing(.configProblems(let count)):
+                String(AttributedString(localized: "^[\(count) config problem](inflect: true)").characters)
+            case .worthDoing(.thisMacOnly): String(localized: "iPhone can't connect")
+            case .browser: String(localized: "Bot's Browser")
+            }
+        }
+
+        private var pluginUpdates: Int { model.checkup.plugins.rows.count { !$0.needsFixing } }
+
+        /// The row's button. Every one drafts a message, except How, which opens the guide.
+        private func verb(_ item: NeedsYouItem) -> LocalizedStringKey {
+            switch item {
+            case .worthDoing(.notifications(let isUpdate)): isUpdate ? "Update" : "Install"
+            case .worthDoing(.pluginUpdates): pluginUpdates > 0 ? "Update" : "Fix"
+            case .worthDoing(.configProblems): "Fix"
+            case .worthDoing(.thisMacOnly): "How"
+            default: "Update"
+            }
+        }
+
+        private func hint(_ item: NeedsYouItem) -> String {
+            item == .worthDoing(.thisMacOnly)
+                ? String(localized: "Opens the guide on reaching Hermes from your iPhone")
+                : String(localized: "Puts a message for your main Bot in its message box, for you to send")
+        }
+
+        private func symbol(_ item: NeedsYouItem) -> String {
+            switch item {
+            case .worthDoing(.hermesUpdate): "arrow.down.circle"
+            case .worthDoing(.notifications): "bell"
+            case .worthDoing(.pluginUpdates): "puzzlepiece.extension"
+            case .worthDoing(.configProblems): "exclamationmark.triangle"
+            case .worthDoing(.thisMacOnly): "iphone"
+            case .browser: "globe"
+            }
+        }
+    }
+#endif

@@ -359,6 +359,12 @@ struct ChatHistory: Equatable {
                         openSettings()
                     }
                     .disabled(model?.isSignedIn != true)
+                    // The plugin, the Bot's browser and computer. Shown in the main window.
+                    Button("Plugins…") {
+                        model?.requestedPlugins = true
+                        BringOverWindow.showMain(openWindow)
+                    }
+                    .disabled(model?.isSignedIn != true)
                     // The Hermes in use as a code for the iPhone to scan.
                     Button("Add iPhone…") { openWindow(id: AddPhoneWindow.id) }
                         .disabled(model?.isSignedIn != true)

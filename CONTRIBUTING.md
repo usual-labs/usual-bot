@@ -137,7 +137,7 @@ Debug builds read these environment variables:
 | `--demo-quotes`, with the demo | Leaves two quotes waiting in the open chat's message box (`-selectedContact`, or Forge), one with a reply to it. |
 | `--demo-first-run` | Runs the demo signed out, on the Welcome screen. On the Mac a made-up "Hermes is on this Mac" card shows, and Get Hermes keeps looking. Any sign-in enters the demo. Never connects. |
 | `--demo-youre-in`, with the demo | Opens on "You're in", as after a gateway's first sign-in. It asks for Simple or Advanced only while neither is stored. |
-| `USUALBOT_DEMO_PLUGIN_UPDATE=1`, with the demo | The gateway has an older Usual Bot plugin: the Mac sidebar's Plugins button shows its yellow dot and the Plugins sheet offers Update. |
+| `USUALBOT_DEMO_PLUGIN_UPDATE=1`, with the demo | The gateway has an older Usual Bot plugin: the Mac sidebar's Needs You list offers Update and the Plugins sheet does too. |
 | `USUALBOT_SHOW_TOOLTIP=<words>` | Shows the tooltip with those words (`Library`, `Attach`) once a control with them is on screen, without the pointer, so `screencapture -l` can take it from outside the app (Mac). The first match wins; it stays until the pointer brings another. |
 | `USUALBOT_SHOW_QUICK_PANEL=1` | Opens the ⌥Space panel shortly after launch (Mac). |
 | `USUALBOT_OPEN_PLUGINS=1` | Opens the Plugins sheet shortly after sign-in (Mac, Debug builds). |

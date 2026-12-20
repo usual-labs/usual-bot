@@ -89,8 +89,7 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   chat and goes to the message. The gateway's search doesn't cover rooms, and a chat too long for
   the gateway to send can't be opened at an older message.
 - The **Library** gathers the files, images and links from all your chats and rooms, newest
-  first. On the Mac, open it with the Library button at the bottom of the sidebar or
-  **Window › Library** (⇧⌘L); on iPhone, with the Library button at the top of the chat list. Pick
+  first. On the Mac, open it with **Window › Library** (⇧⌘L); on iPhone, with the Library button at the top of the chat list. Pick
   Images, Files or Links, pick one chat, or search by name or address. Double-click an item on the
   Mac to open it in its app, or press Space to Quick Look it; on iPhone, tap it to Quick Look it,
   then share it or save it to Files. Links open in your browser. **Show in Chat**, in each item's
@@ -102,8 +101,11 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   lists them too.
 - On the Mac, **Go › Back** (⌘[) and **Forward** (⌘]) step through the chats and rooms you opened,
   as a browser steps through pages, skipping any you've deleted or hidden since.
-- The dot at the bottom of the sidebar shows the connection. Click it to see the gateway, switch to
-  your other gateway, add one, or sign out. On iPhone the dot sits on the settings gear at the top
+- The capsule at the bottom of the Mac sidebar shows the connection. Click it for a menu: the
+  gateway and its state, **Gateways…** (Settings › Gateway, to switch to your other gateway, add one
+  or sign out), **Routines** and **Settings**. A blue count at its right end is the Routines Inbox's
+  unread results. Beside it, the round **Needs You** button lists what needs doing on your gateway,
+  with a yellow count; see [Needs You](#needs-you-mac). On iPhone the dot sits on the settings gear at the top
   left; tap it to open Settings, where your gateways come first, and tap the one in use for its details, Built-in Tailscale and
   Sign Out.
 
@@ -123,8 +125,8 @@ A chat on the gateway that isn't in use offers to switch to it.
 ### Two gateways
 
 Usual Bot signs in to two gateways and uses one at a time: the sidebar, search, Quick Message and
-sharing show only the one in use. Switch from the gateway's menu at the bottom of the Mac sidebar,
-or from the top of Settings (on the Mac, its Gateway tab). The gateway you leave disconnects; a
+sharing show only the one in use. Switch from the top of Settings (on the Mac, its Gateway tab, which
+**Gateways…** in the sidebar capsule's menu opens). The gateway you leave disconnects; a
 reply still running there carries on. Each gateway reopens the chat you left open in it.
 
 The other gateway still notifies you, with its name under the Bot's, and tapping a notification
@@ -919,10 +921,10 @@ the reminder to write like a chat.
 
 ### The Plugins sheet (Mac)
 
-**Plugins**, the puzzle piece at the foot of the sidebar, is one card with three rows: the Usual Bot
-plugin, Bot's Browser and Bot's Computer. Each says where it stands and has at most one button.
-**Check Again** looks again; **Done** closes it. A yellow dot on the puzzle piece means a plugin
-update is waiting.
+**Plugins…**, in the Usual Bot menu, is one card with three rows: the Usual Bot plugin, Bot's
+Browser and Bot's Computer. Each says where it stands and has at most one button. **Check Again**
+looks again; **Done** closes it. When a plugin update is waiting, **Needs You** in the sidebar lists
+it.
 
 - **Usual Bot plugin** shows Installed, Update available, Older version, Not installed, or the
   error Hermes gave. **Install** or **Update** asks once, then has Hermes install one copy, in
@@ -942,6 +944,21 @@ update is waiting.
 The plugin replaces the two older ones, `usual-push` and `usual-browser`, and keeps your devices.
 [Settings › Gateway](#settings--gateway) offers the same install on Mac and iPhone, and restarts
 Hermes when it needs to.
+
+## Needs You (Mac)
+
+The round button beside the gateway's capsule, at the bottom of the sidebar, lists what needs you
+on the gateway in use, with a yellow count of what's worth doing: a Hermes update, the Usual Bot
+plugin missing or older than the app's, other plugins' updates and config problems. Below a line,
+in grey and not counted, it offers **Set Up** for Bot's Browser when no Bot browses signed in as
+you. With nothing there it says "Nothing needs you."; offline it can't check, and says so.
+
+**Update**, **Install**, **Fix** and **Set Up** don't change anything themselves. Each puts a
+message in your main Bot's message box, after anything you'd typed, and opens its chat, for you to
+read, change and send. An update or install asks the Bot to say what will stop and for how long
+before it restarts Hermes, wait for your OK, and check afterwards. The row stays until what it says
+changes. With no main Bot in the sidebar, Ask Hermes opens on the message instead. **iPhone can't
+connect** links to [how to reach Hermes from your iPhone](#reach-hermes-from-your-iphone).
 
 ## Ask Hermes
 
@@ -1018,7 +1035,7 @@ that runs out of sight on your gateway (Hermes' `browser.use_real_profile`). Wit
 [Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway, its chat
 shows a **Browser** button (a globe) beside **Computer**, with a green dot while the Bot is browsing.
 
-On the Mac, **Plugins** (the puzzle piece at the foot of the sidebar) helps set it up. Its Bot's
+On the Mac, **Plugins…** in the Usual Bot menu helps set it up. Its Bot's
 Browser row says Off, the Bots that browse signed in as you (by name for one or two), or "Needs
 the plugin". **Set Up…** asks "Who can browse signed in as you?" and lists every Bot, with the ones
 that do now checked and marked On. They get your browser's sign-ins, so check only Bots you trust
@@ -1183,7 +1200,7 @@ button (or Esc, or ⌘[) returns to the profile.
     how long it took. A run that failed or didn't start is red. A run opens to what the Bot said;
     one that only ran a script shows the start of what it printed.
   - You can still ask the Bot in the chat, for example "every Monday at 9, check our dependencies".
-- **Every Bot's routines** are in one place too: the clock button in the Mac sidebar's footer (or
+- **Every Bot's routines** are in one place too: **Routines** in the Mac sidebar capsule's menu (or
   Go › Routines, ⇧⌘R) opens a Routines window, and on iPhone it's the clock button above the chat
   list. **List** groups them by Bot, the soonest to run first, and says at the top when any went
   wrong last time. **Week** shows the next seven days, each with the routines that run on it and
@@ -1590,7 +1607,7 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
 - **Working** lists what works: the model your main Bot uses, and on the Mac, whether your iPhone
   can connect.
 - **Worth doing** lists only what's missing, each with one button. A yellow dot on the Gateway tab
-  (Mac), on the gear at the foot of the sidebar (Mac) and by your gateway at the top of Settings
+  (Mac), the yellow count on **Needs You** in the sidebar (Mac) and a dot by your gateway at the top of Settings
   (iPhone) says something's there.
   - **Push notifications** installs the [Usual Bot plugin](#the-usual-bot-plugin),
     or updates it. Hermes installs it into every Bot from Usual Bot's GitHub. If Hermes says it
