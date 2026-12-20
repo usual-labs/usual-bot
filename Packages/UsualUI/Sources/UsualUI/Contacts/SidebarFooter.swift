@@ -63,6 +63,9 @@
             // Signing out, switching gateways or folding into the rail takes what it was about away.
             .onChange(of: compact) { close() }
             .onChange(of: model.activeGateway?.id) { close() }
+            #if DEBUG
+                .task { await openForStills() }
+            #endif
         }
 
         private var count: Int { NeedsYou.count(in: model) }
@@ -171,6 +174,23 @@
             guard let view = box.view, view.window === event.window else { return false }
             return view.bounds.contains(view.convert(event.locationInWindow, from: nil))
         }
+
+        #if DEBUG
+            /// `USUALBOT_OPEN_FOOTER=menu`, `needs-you` or `draft` (the list's first row pressed),
+            /// shortly after sign-in, for stills taken from outside the app (`screencapture -l`).
+            private func openForStills() async {
+                let asked = ProcessInfo.processInfo.environment["USUALBOT_OPEN_FOOTER"]
+                guard let asked, model.isSignedIn else { return }
+                // sleep-ok: once the window has settled, as `USUALBOT_OPEN_PLUGINS` waits.
+                try? await Task.sleep(for: .seconds(2))
+                switch asked {
+                case "menu": open = .menu
+                case "needs-you": open = .needsYou
+                case "draft": if let first = NeedsYou.items(in: model).first { press(first) }
+                default: break
+                }
+            }
+        #endif
     }
 
     /// The round button: a checklist, with the yellow count at its top right while anything is

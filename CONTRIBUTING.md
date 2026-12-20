@@ -138,6 +138,9 @@ Debug builds read these environment variables:
 | `--demo-first-run` | Runs the demo signed out, on the Welcome screen. On the Mac a made-up "Hermes is on this Mac" card shows, and Get Hermes keeps looking. Any sign-in enters the demo. Never connects. |
 | `--demo-youre-in`, with the demo | Opens on "You're in", as after a gateway's first sign-in. It asks for Simple or Advanced only while neither is stored. |
 | `USUALBOT_DEMO_PLUGIN_UPDATE=1`, with the demo | The gateway has an older Usual Bot plugin: the Mac sidebar's Needs You list offers Update and the Plugins sheet does too. |
+| `--demo-needs-none`, `--demo-needs-one` or `--demo-needs-several`, with the demo | What the Mac sidebar's Needs You lists, on both demo gateways: nothing ("Nothing needs you.", no count), Hermes 0.23.7 alone, or everything the demo's checkup has (the plugin missing, Hermes 0.23.7, a config problem and a plugin update), as without a switch. |
+| `--demo-home`, with the demo | Opens on the Home gateway, whose main Bot is Hermes, so Needs You's messages go into a chat rather than Ask Hermes's sheet. |
+| `USUALBOT_OPEN_FOOTER=menu`, `needs-you` or `draft` | Shortly after sign-in, opens the Mac sidebar capsule's menu or the Needs You list, or presses the list's first row, for stills taken with `screencapture -l` (Mac, Debug builds). |
 | `USUALBOT_SHOW_TOOLTIP=<words>` | Shows the tooltip with those words (`Library`, `Attach`) once a control with them is on screen, without the pointer, so `screencapture -l` can take it from outside the app (Mac). The first match wins; it stays until the pointer brings another. |
 | `USUALBOT_SHOW_QUICK_PANEL=1` | Opens the ⌥Space panel shortly after launch (Mac). |
 | `USUALBOT_OPEN_PLUGINS=1` | Opens the Plugins sheet shortly after sign-in (Mac, Debug builds). |

@@ -157,5 +157,10 @@ extension AppModel {
             checkup.demoNeeds = needs
             checkup.showDemo()
         }
+
+        /// `--demo-home`: the demo opens on its Home gateway, whose main Bot is Hermes.
+        public func showDemoHome() {
+            switchTo("demo-home")
+        }
     #endif
 }
