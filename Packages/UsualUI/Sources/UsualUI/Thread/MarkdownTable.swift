@@ -68,6 +68,7 @@ struct MarkdownTableView: View {
     @Environment(\.messageTextSize) private var messageSize
     /// On a card in a split reply: the table takes the reply's width (`ReplyParts`).
     @Environment(\.stretchesToReplyWidth) private var stretches
+    @Environment(\.tablesMatchBubbles) private var matchesBubbles
     @State private var moreToTheRight = false
     /// Find's phrase, for the headers: on the Mac they're drawn as `Text`, not text views, which
     /// mark their own.
@@ -120,11 +121,11 @@ struct MarkdownTableView: View {
             .mask {
                 HStack(spacing: 0) {
                     Rectangle()
-                    // Past the inset, over at least a column gap's worth of the table: a cut
+                    // Mac: past the inset, over at least a column gap's worth of the table: a cut
                     // landing in a gap, 28 pt in all faded only empty space, and the table showed
-                    // no sign it went on.
+                    // no sign it went on. iPhone keeps its 28 (`tablesMatchBubbles`).
                     LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: moreToTheRight ? inset + 36 : 0)
+                        .frame(width: moreToTheRight ? (matchesBubbles ? inset + 36 : 28) : 0)
                 }
             }
         }
@@ -132,7 +133,7 @@ struct MarkdownTableView: View {
 
     private func layout(narrowestIsIdeal: Bool, scrolling: Bool = false) -> TableLayout {
         var layout = fit.layout(
-            columns: table.alignments.count, narrowestIsIdeal: narrowestIsIdeal, scrolling: scrolling)
+            columns: table.alignments.count, narrowestIsIdeal: narrowestIsIdeal, scrolling: scrolling, inset: inset)
         layout.fillsPlacedWidth = stretches && fit == .card && !scrolling
         return layout
     }
@@ -277,6 +278,9 @@ enum TableFit: Equatable {
     /// On its own card: columns take the room they need before anything wraps. The card is a
     /// bubble wide at most (`TableCard`), so a wider table wraps, then scrolls.
     case card
+    /// iPhone's card (`tablesMatchBubbles`): as `card`, and never narrower than `minimumWidth` (a
+    /// bubble's widest) when it's offered that much.
+    case cardAtLeast(minimumWidth: CGFloat)
     /// The expanded view: widths worked out once (`TableMeasures`) for both parts it draws apart,
     /// the pinned header row and the rows, so their columns line up; nothing is measured to lay
     /// them out.
@@ -284,8 +288,9 @@ enum TableFit: Equatable {
 }
 
 extension TableFit {
-    /// The layout a table drawn this way gets: `scrolling` for its sideways-scrolling form.
-    func layout(columns: Int, narrowestIsIdeal: Bool, scrolling: Bool = false) -> TableLayout {
+    /// The layout a table drawn this way gets: `scrolling` for its sideways-scrolling form,
+    /// `inset` the room at either side inside it.
+    func layout(columns: Int, narrowestIsIdeal: Bool, scrolling: Bool = false, inset: CGFloat = 0) -> TableLayout {
         switch self {
         case .inline:
             return TableLayout(columns: columns, narrowestIsIdeal: narrowestIsIdeal)
@@ -293,6 +298,10 @@ extension TableFit {
             // Scrolling, a column keeps today's cap, so one long cell wraps rather than running on.
             return TableLayout(
                 columns: columns, narrowestIsIdeal: narrowestIsIdeal, capped: scrolling, fillsWhenWrapping: !scrolling)
+        case .cardAtLeast(let minimumWidth):
+            return TableLayout(
+                columns: columns, narrowestIsIdeal: narrowestIsIdeal, capped: scrolling,
+                minimumWidth: scrolling ? 0 : max(0, minimumWidth - 2 * inset))
         case .fixed(let widths):
             return TableLayout(columns: columns, narrowestIsIdeal: narrowestIsIdeal, fixed: widths)
         }
@@ -332,6 +341,9 @@ struct TableLayout: Layout {
     /// In a split reply, placed at the reply's width, the last column takes what's over
     /// (`ReplyParts`); measured, the table is its own width.
     var fillsPlacedWidth = false
+    /// Offered more than its columns need, the table is this wide at most what's offered, its last
+    /// column taking what's over (`TableFit.cardAtLeast`).
+    var minimumWidth: CGFloat = 0
     var fixed: [CGFloat]? = nil
 
     static let widest: CGFloat = 280
@@ -376,6 +388,7 @@ struct TableLayout: Layout {
         if let fixed { return fixed }
         let widths = Self.widths(
             ideal: ideal, capped: capped, minimums: minimums, narrowestIsIdeal: narrowestIsIdeal, offered: offered)
+        if minimumWidth > 0 { return Self.widened(widths, to: minimumWidth, offered: offered) }
         guard fillsWhenWrapping, let offered, widths != ideal.map({ $0.rounded(.up) }) else { return widths }
         return Self.widened(widths, to: .infinity, offered: offered)
     }

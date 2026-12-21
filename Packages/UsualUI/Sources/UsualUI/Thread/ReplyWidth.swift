@@ -15,6 +15,28 @@ import SwiftUI
 extension EnvironmentValues {
     /// Inside a reply split around a table: its bubbles and cards fill the width they're placed at.
     @Entry var stretchesToReplyWidth = false
+    /// Whether a reply's tables keep to its bubbles: a card no wider than a bubble, and one width
+    /// for the reply's bubbles and cards (`ReplyParts`). A value the layout reads, so tests on the
+    /// Mac can lay out iPhone's rule too.
+    @Entry var tablesMatchBubbles = SplitReply.tablesMatchBubbles
+}
+
+extension SplitReply {
+    /// The Mac only (the developer's call, December 2026). On iPhone a bubble is the screen less
+    /// 44 pt, and a card that narrow broke its columns' words ("Cos…", "productio / n"), so iPhone
+    /// keeps the rule it had: a card at least a bubble's 560 pt, the row's whole width on a phone,
+    /// its bubbles each as wide as their words. iPhone is to be decided apart, with pictures.
+    #if os(macOS)
+        nonisolated static let tablesMatchBubbles = true
+    #else
+        nonisolated static let tablesMatchBubbles = false
+    #endif
+
+    /// How a split reply stacks its parts: one width for them all (`ReplyParts`), or iPhone's,
+    /// each its own, one under the next.
+    static func parts(_ matchesBubbles: Bool) -> AnyLayout {
+        matchesBubbles ? AnyLayout(ReplyParts()) : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+    }
 }
 
 /// A split reply's parts, one under the next, each as wide as the widest of them.

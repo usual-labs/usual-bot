@@ -58,6 +58,7 @@ struct SplitReply: View {
     /// The message's item when search just jumped to it, to outline the part that matched.
     var found: Int? = nil
     @Environment(\.detectedText) private var detectedText
+    @Environment(\.tablesMatchBubbles) private var matchesBubbles
     private var foundWords = FoundWords()
 
     init(text: String, joinsAbove: Bool = false, joinsBelow: Bool = false, found: Int? = nil) {
@@ -93,8 +94,8 @@ struct SplitReply: View {
         let foundAt = ReplySegment.found(in: segments, matching: highlight.map { h in { !h.ranges(in: $0).isEmpty } })
         let outlined = { (index: Int) in found != nil && foundAt.outlined.contains(index) ? found : nil }
         let firstText = segments.firstIndex { if case .text = $0 { true } else { false } }
-        // Its bubbles and cards share one width, the widest of theirs (`ReplyParts`).
-        return ReplyParts {
+        let parts = Self.parts(matchesBubbles)
+        return parts {
             ForEach(segments.indices, id: \.self) { index in
                 Group {
                     switch segments[index] {
@@ -115,7 +116,7 @@ struct SplitReply: View {
                 }
                 .padding(.top, index == 0 ? 0 : Self.cardGap)
             }
-            .environment(\.stretchesToReplyWidth, true)
+            .environment(\.stretchesToReplyWidth, matchesBubbles)
         }
         .detectedTextActions(items)
     }
@@ -209,11 +210,13 @@ struct TableCard: View {
     @Environment(\.messageTextSize) private var messageSize
     @Environment(\.tableViewing) private var viewing
     @Environment(\.bubblesOnGlass) private var onGlass
+    @Environment(\.tablesMatchBubbles) private var matchesBubbles
     #if os(macOS)
         @Environment(\.windowZoom) private var windowZoom
         @Environment(\.messageMenu) private var messageMenu
     #endif
-    @Zoomed private var maximum = Theme.bubbleWidth
+    /// The Mac's widest card (`tablesMatchBubbles`); iPhone's narrowest.
+    @Zoomed private var bubble = Theme.bubbleWidth
     @Zoomed private var top = Self.topRoom
     @Zoomed private var bottom = Self.bottomRoom
     @Zoomed private var button: CGFloat = 28
@@ -245,9 +248,9 @@ struct TableCard: View {
 
     var body: some View {
         Group {
-            if framed {
-                // As wide as a reply's bubble can be, and as far from the right on iPhone.
-                UpToWidth(maximum: maximum) { card }.padding(.trailing, Theme.agentSideRoom)
+            if framed, matchesBubbles {
+                // As wide as a reply's bubble can be.
+                UpToWidth(maximum: bubble) { card }.padding(.trailing, Theme.agentSideRoom)
             } else {
                 card
             }
@@ -265,7 +268,8 @@ struct TableCard: View {
 
     private var card: some View {
         MarkdownTableView(
-            table: shown, sort: sort, styled: styled, fit: framed ? .card : .inline,
+            table: shown, sort: sort, styled: styled,
+            fit: framed ? (matchesBubbles ? .card : .cardAtLeast(minimumWidth: bubble)) : .inline,
             inset: inset, onSort: { sort = TableSort.next(after: sort, column: $0) }
         )
         .padding(.top, top)

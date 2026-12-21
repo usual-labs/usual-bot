@@ -27,3 +27,6 @@ Add only actionable observations with impact, rough effort, affected area and st
 - **Reduce Motion for the Mac's terminal drawer** (open, small). It slides whatever the setting; the side panels don't slide with Reduce Motion on. A fade, or no animation, would suit it better.
 - **One reply as several bubbles** (open, small). A long reply is one bubble. Splitting it at block boundaries would read better.
 - **Reaction pills are 26 pt tall on iPhone** (open, small). `MessageRow.reactionPills` sits close under the bubble, so a larger hit area there would overlap the next message; it needs spacing decided with the transcript layout.
+- **A table column never narrower than its longest word** (open, small). `TableLayout` narrows a column to 90 pt, so a long word breaks mid-word ("productio / n"); scrolling sideways instead would keep words whole.
+- **Share a stretched table's extra width across its columns** (open, small). A narrow table stretched to its reply (`ReplyParts`, `TableLayout.fillsPlacedWidth`) gives all the extra to its last column.
+- **iPhone's Copy and Expand on a table card overlap** (open, small). Their tap areas overlap by 16 pt at the card's top right.

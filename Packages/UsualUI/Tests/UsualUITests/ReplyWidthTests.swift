@@ -57,10 +57,12 @@
         private struct Parts: View {
             let text: String
             let frames: Frames
+            var matchesBubbles = true
 
             var body: some View {
                 let segments = ReplySegment.split(MarkdownBlock.blocks(of: text))
-                ReplyParts {
+                let layout = SplitReply.parts(matchesBubbles)
+                layout {
                     ForEach(segments.indices, id: \.self) { index in
                         Group {
                             switch segments[index] {
@@ -71,8 +73,9 @@
                         .modifier(Probe(frames: frames, index: index))
                         .padding(.top, index == 0 ? 0 : SplitReply.cardGap)
                     }
-                    .environment(\.stretchesToReplyWidth, true)
+                    .environment(\.stretchesToReplyWidth, matchesBubbles)
                 }
+                .environment(\.tablesMatchBubbles, matchesBubbles)
                 .modifier(Probe(frames: frames, index: nil))
             }
         }
@@ -97,9 +100,11 @@
             return host
         }
 
-        private func parts(_ text: String, width: CGFloat = 592, zoom: DynamicTypeSize = .large) -> [CGRect] {
+        private func parts(
+            _ text: String, width: CGFloat = 592, zoom: DynamicTypeSize = .large, matchesBubbles: Bool = true
+        ) -> [CGRect] {
             let frames = Frames()
-            _ = layOut(Parts(text: text, frames: frames), width: width, zoom: zoom)
+            _ = layOut(Parts(text: text, frames: frames, matchesBubbles: matchesBubbles), width: width, zoom: zoom)
             return frames.sorted
         }
 
@@ -164,6 +169,35 @@
 
         @Test func at125PercentTheyShareA700PtBubble() {
             expectOneEdge(parts(Self.wide, width: 743, zoom: .xxLarge), width: 700)
+        }
+
+        // MARK: - iPhone, as on `main`
+
+        /// iPhone's rule (`tablesMatchBubbles` off), laid out here with the Mac's sizes: a phone's
+        /// row (370 pt on a 402 pt screen) and a room member's (332). Each card is the row's whole
+        /// width, as it is on `main` (at least a bubble's 560, at most what's offered), and each
+        /// text bubble as wide as its own words.
+        @Test func iPhoneKeepsMainsCardsAndBubbles() {
+            for (text, width) in [(Self.wide, 370), (Self.narrowUnderText, 370), (Self.wide, 332)] {
+                let shown = parts(text, width: CGFloat(width), matchesBubbles: false)
+                let segments = ReplySegment.split(MarkdownBlock.blocks(of: text))
+                for (part, segment) in zip(shown, segments) {
+                    #expect(part.minX == 0)
+                    switch segment {
+                    case .table: #expect(part.width == CGFloat(width))
+                    case .text(let run):
+                        let alone = Frames()
+                        _ = layOut(
+                            AgentBubble { MarkdownView(blocks: run) }.modifier(Probe(frames: alone, index: nil)),
+                            width: CGFloat(width))
+                        #expect(part.width == alone.whole.width)
+                    }
+                }
+            }
+        }
+
+        @Test func iPhonesTableOnlyReplyIsTheRowsWidth() {
+            #expect(parts(Self.onlyNarrow, width: 370, matchesBubbles: false).map(\.width) == [370])
         }
 
         /// The width of `text` in a bubble on its own.
