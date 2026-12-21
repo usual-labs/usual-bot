@@ -221,10 +221,6 @@ struct MessageRow<Content: View>: View {
                 #endif
                 // A reply split around a table marks its first text bubble's middle (`SplitReply`).
                 .alignmentGuide(.messageMiddle) { $0[explicit: .messageMiddle] ?? $0[VerticalAlignment.center] }
-                #if os(macOS)
-                    // Its table cards may reach into the hover bar's slot, and the outer margin.
-                    .environment(\.messageOverhang, isMine || actions == nil ? 0 : barWidth + 12)
-                #endif
             if isReading { stopReadingPill.padding(.leading, bubbleInset) }
             if !item.reactions.isEmpty { reactionPills }
         }
