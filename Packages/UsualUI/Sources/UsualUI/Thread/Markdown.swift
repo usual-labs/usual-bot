@@ -27,16 +27,22 @@ enum MarkdownBlock: Equatable {
     /// reply being written), and parsing every message each time made long chats slow.
     @MainActor static func blocks(of markdown: String) -> [MarkdownBlock] {
         if let blocks = parsed.value(markdown) { return blocks }
+        parses += 1
         let blocks = parse(markdown)
         parsed.keep(blocks, for: markdown)
         return blocks
     }
 
     @MainActor private static var parsed = RecentCache<String, [MarkdownBlock]>(limit: 500)
+    /// How many times `blocks(of:)` parsed rather than remembered, for tests to count.
+    @MainActor private(set) static var parses = 0
 
     /// Splits a reply into blocks: `MEDIA:` lines (Hermes's line-level file delivery) become media
     /// blocks, `::preview` lines widgets, and everything between them is Markdown.
     static func parse(_ markdown: String) -> [MarkdownBlock] {
+        #if DEBUG
+            ParseCounts.shared.add(markdown)
+        #endif
         // "\r\n" is one Character in Swift, so splitting on "\n" alone wouldn't find its lines.
         let markdown = markdown.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         var blocks: [MarkdownBlock] = []
@@ -241,6 +247,18 @@ enum MarkdownBlock: Equatable {
     }
 }
 
+#if DEBUG
+    /// Tests: how many times each text was parsed, whoever parsed it.
+    final class ParseCounts: @unchecked Sendable {
+        static let shared = ParseCounts()
+        private let lock = NSLock()
+        private var counts: [String: Int] = [:]
+
+        func add(_ text: String) { lock.withLock { counts[text, default: 0] += 1 } }
+        func count(_ text: String) -> Int { lock.withLock { counts[text, default: 0] } }
+    }
+#endif
+
 /// Renders a Markdown reply, block by block.
 struct MarkdownView: View {
     let blocks: [MarkdownBlock]
@@ -413,8 +431,9 @@ struct MarkdownView: View {
         case .image(let url, let alt):
             ReplyImage(source: .web(url), name: alt.isEmpty ? url.lastPathComponent : alt)
         case .table(let table):
-            ReplyTable(table: table) { styled($0, weight: $1) }
-                .tint(Theme.link)
+            // In a chat a reply's tables are cards of their own beside its bubbles (`SplitReply`);
+            // here, in a document or a routine's output, the table keeps its buttons without one.
+            TableCard(table: table, framed: false)
         case .widget(let directive):
             InlineWidget(directive: directive)
         case .math(let source):
@@ -422,13 +441,24 @@ struct MarkdownView: View {
         }
     }
 
-    /// Gives bold, italic and inline-code runs their own fonts, and underlines links (which take
-    /// the tint's colour). Text draws Markdown's bold and italic only while no explicit font is
-    /// set, and the chat always sets one.
+    /// Gives bold, italic and inline-code runs their own fonts (`MarkdownStyle`), and on iPhone
+    /// marks Find's phrase.
     private func styled(
         _ text: AttributedString, size: CGFloat? = nil, weight: Font.Weight = .regular
     ) -> AttributedString {
-        let size = size ?? messageSize
+        var text = MarkdownStyle.styled(text, size: size ?? messageSize, weight: weight)
+        #if os(iOS)
+            if let highlight = foundWords.highlight { text = highlight.marked(text) }
+        #endif
+        return text
+    }
+}
+
+enum MarkdownStyle {
+    /// Gives bold, italic and inline-code runs their own fonts, and underlines links (which take
+    /// the tint's colour). Text draws Markdown's bold and italic only while no explicit font is
+    /// set, and the chat always sets one.
+    static func styled(_ text: AttributedString, size: CGFloat, weight: Font.Weight = .regular) -> AttributedString {
         var text = text.underliningLinks()
         for (inline, range) in text.runs[\.inlinePresentationIntent] {
             guard let inline, !inline.isEmpty else { continue }
@@ -443,9 +473,6 @@ struct MarkdownView: View {
             if inline.contains(.emphasized) { font = font.italic() }
             text[range].font = font
         }
-        #if os(iOS)
-            if let highlight = foundWords.highlight { text = highlight.marked(text) }
-        #endif
         return text
     }
 }

@@ -395,6 +395,7 @@
                         + dated(opsChat, from: ago(6 * 60 + 4), to: ago(6 * 60))
                         + dated(DemoTappableText.turn, from: ago(4 * 60 + 2), to: ago(4 * 60))
                         + dated(DemoWidget.diskTurn, from: ago(3 * 60 + 2), to: ago(3 * 60))
+                        + dated(DemoWideTable.turn, from: ago(2 * 60 + 2), to: ago(2 * 60))
                         + dated(DemoMedia.voiceMemoTurn, from: ago(5), to: ago(4)), running: false))
             threads["ops"]?.state.addBackgroundResult(
                 task: "Check last night's backups on all three servers",

@@ -1,0 +1,192 @@
+import SwiftUI
+
+/// A reply's table opened to read: over the window on the Mac (a sheet on a dark scrim, Close at
+/// the top right, a pill with Zoom Out, Zoom In and Copy at the bottom), full screen on iPhone.
+/// The cells wrap to the sheet's width, the header row stays put while the rows scroll, and a
+/// click on a header sorts by its column.
+struct TableViewer: View {
+    let showing: TableShowing
+    let close: () -> Void
+
+    @State var sort: TableSort?
+    @State var zoom: TableZoom
+    /// How far the rows are scrolled, which the header row is drawn down by to stay at the top.
+    @State private var scrolled: CGFloat = 0
+    @State private var copied = false
+    #if os(macOS)
+        /// When the press on the scrim began (`NSEvent.timestamp`), and when the window last came
+        /// forward or a menu ended: a click that did either doesn't close.
+        @State var press: TimeInterval?
+        @State var quietSince: TimeInterval = 0
+        @State var closeFrame: CGRect = .zero
+        @State var sheetFrame: CGRect = .zero
+    #endif
+
+    init(showing: TableShowing, close: @escaping () -> Void) {
+        self.showing = showing
+        self.close = close
+        _sort = State(initialValue: showing.request.sort)
+        var zoom = TableZoom(home: showing.request.level)
+        #if DEBUG
+            // `--demo-table-zoom 2`: opened that many steps in, for stills taken from outside.
+            for _ in 0..<max(0, UserDefaults.standard.integer(forKey: "demo-table-zoom")) { zoom.zoomIn() }
+        #endif
+        _zoom = State(initialValue: zoom)
+    }
+
+    var table: MarkdownTable { showing.request.table }
+    var shown: MarkdownTable { table.shown(sortedBy: sort) }
+    /// The text's size, which the gaps and padding follow.
+    private var textSize: CGFloat { showing.request.textSize * zoom.scale }
+    private var ratio: CGFloat { textSize / Theme.messageSize }
+
+    #if os(macOS)
+        static let sheetMargin = EdgeInsets(top: 56, leading: 34, bottom: 8, trailing: 34)
+        static let tableInset: CGFloat = 32
+        static let tableTop: CGFloat = 24
+        static let pillButton: CGFloat = 36
+    #else
+        static let tableInset: CGFloat = 16
+        static let tableTop: CGFloat = 8
+        static let pillButton: CGFloat = 44
+    #endif
+    /// The pill's height, and the room under the last row so it scrolls clear of the pill.
+    static var pillHeight: CGFloat { pillButton + 8 }
+    static let pillGap: CGFloat = 16
+    /// Under the pill's glass, so its glyphs read at 4.5:1 over the rows that scroll beneath.
+    static let pillBacking = Theme.bubble.opacity(0.85)
+
+    var body: some View {
+        #if os(macOS)
+            macBody
+        #else
+            phoneBody
+        #endif
+    }
+
+    // MARK: - The table
+
+    func rows(bottom: CGFloat) -> some View {
+        let gap = TableLayout.gap * ratio
+        return ScrollView(.vertical) {
+            MarkdownTableView(
+                table: shown, sort: sort, styled: { MarkdownStyle.styled($0, size: textSize, weight: $1) },
+                fit: .expanded(minimums: TableWords.minimums(shown, size: textSize, gap: gap)),
+                inset: Self.tableInset, gap: gap, cellPadding: 6 * ratio,
+                onSort: { sort = TableSort.next(after: sort, column: $0) },
+                headerOffset: max(0, scrolled), headerFill: Theme.bubble, headerInk: Theme.secondaryInk,
+                selectable: false
+            )
+            .padding(.bottom, bottom)
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { _, offset in
+            scrolled = offset
+        }
+        #if DEBUG
+            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "demo-table-end") ? .bottom : .top)
+        #endif
+        .environment(\.messageTextSize, textSize)
+        .foregroundStyle(Theme.ink)
+        .tint(Theme.link)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Table"))
+    }
+
+    // MARK: - The pill
+
+    var pill: some View {
+        HStack(spacing: 4) {
+            pillButton("Zoom Out", "minus.magnifyingglass", TipShortcut("-")) { zoom.zoomOut() }
+                .disabled(!zoom.canZoomOut)
+            pillButton("Zoom In", "plus.magnifyingglass", TipShortcut("+")) { zoom.zoomIn() }
+                .disabled(!zoom.canZoomIn)
+            Rectangle().fill(Theme.secondaryInk.opacity(0.35)).frame(width: 1, height: 20)
+            pillButton(copied ? "Copied" : "Copy Table", copied ? "checkmark" : "doc.on.doc", TipShortcut("c")) {
+                copy()
+            }
+        }
+        .padding(4)
+        .glassEffect(.regular, in: Capsule())
+        .background(Self.pillBacking, in: Capsule())
+        // One shape for the pill: a near miss between two buttons is the pill's.
+        .contentShape(Capsule())
+    }
+
+    private func pillButton(
+        _ title: String.LocalizationValue, _ systemImage: String, _ shortcut: TipShortcut,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .zoomedFont(size: 15, weight: .semibold)
+                .foregroundStyle(Theme.ink)
+                .zoomedFrame(width: Self.pillButton, height: Self.pillButton)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.clickable)
+        .tip(String(localized: title), shortcut: shortcut)
+        .accessibilityLabel(Text(String(localized: title)))
+    }
+
+    var closeButton: some View {
+        PictureViewerButton(title: "Close", systemImage: "xmark", shortcut: .escape, action: close)
+            .keyboardShortcut(.cancelAction)
+    }
+
+    @ViewBuilder var menu: some View {
+        Button("Copy Table", systemImage: "doc.on.doc", action: copy)
+        Button("Copy as CSV") { Clipboard.copy(shown.csv) }
+        Button("Copy as Markdown") { Clipboard.copy(shown.markdown) }
+        Divider()
+        Button("Zoom In", systemImage: "plus.magnifyingglass") { zoom.zoomIn() }.disabled(!zoom.canZoomIn)
+        Button("Zoom Out", systemImage: "minus.magnifyingglass") { zoom.zoomOut() }.disabled(!zoom.canZoomOut)
+    }
+
+    func copy() {
+        TableClipboard.copy(shown)
+        copied = true
+        AccessibilityNotification.Announcement(String(localized: "Copied")).post()
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copied = false
+        }
+    }
+
+    // MARK: - iPhone
+
+    #if os(iOS)
+        private var phoneBody: some View {
+            GeometryReader { proxy in
+                VStack(spacing: 0) {
+                    HStack {
+                        Spacer()
+                        closeButton
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    rows(bottom: Self.pillHeight + 32)
+                        .padding(.top, Self.tableTop)
+                        .overlay(alignment: .bottom) { pill.padding(.bottom, 8) }
+                        // A pinch steps the zoom, as ⌘+ and ⌘− do on the Mac.
+                        .simultaneousGesture(
+                            MagnifyGesture().onEnded { value in
+                                if value.magnification > 1.15 { zoom.zoomIn() }
+                                if value.magnification < 0.87 { zoom.zoomOut() }
+                            })
+                }
+                .onAppear {
+                    let width = proxy.size.width - 2 * Self.tableInset
+                    zoom = TableZoom.opening(home: zoom.home) { scale in
+                        let size = showing.request.textSize * scale
+                        let gap = TableLayout.gap * size / Theme.messageSize
+                        return TableWords.minimums(table, size: size, gap: gap).reduce(0, +) <= width
+                    }
+                }
+            }
+            .background(Theme.bubble.ignoresSafeArea())
+            .accessibilityAction(.escape, close)
+        }
+    #endif
+}

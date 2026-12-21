@@ -451,6 +451,8 @@ struct ContactsSplitView<Footer: View>: View {
     @State private var jump: MessageJump?
     /// The picture viewer is open, and takes the keys.
     @State private var showsPicture = false
+    /// A table is open over the window, and takes the keys.
+    @State private var showsTable = false
     /// Loading a chat to find a message the gateway found, or why it couldn't be shown.
     @State private var finding: FindingNotice.State?
     @State private var findingTask: Task<Void, Never>?
@@ -469,6 +471,7 @@ struct ContactsSplitView<Footer: View>: View {
                 jump = MessageJump(contactID: contactID, itemID: itemID)
                 selection = contactID
             }
+            .tableViewer(isShown: $showsTable)
             .tint(Theme.ink)
             .environment(\.roomEditing, roomEditing)
             .environment(\.readMarking, readMarking)
@@ -639,11 +642,11 @@ struct ContactsSplitView<Footer: View>: View {
             }
             .onChange(of: [wantedWidth, zoomed(Self.chatMinWidth)]) { measureRoom() }
             .focusedSceneValue(\.windowCommands, windowCommands)
-            .zoomKeys($zoomLevel, enabled: !showsPicture)
+            .zoomKeys($zoomLevel, enabled: !showsPicture && !showsTable)
             .onChange(of: selection, initial: true) { _, selected in history.value.visit(selected) }
             .sheet(isPresented: $showsShortcuts) { KeyboardShortcutsSheet() }
             .tracksCommandHeld($commandHeld)
-            .environment(\.messageBoxTakesTyping, !showsPalette && !showsPicture)
+            .environment(\.messageBoxTakesTyping, !showsPalette && !showsPicture && !showsTable)
             .coversTooltips(showsPalette)
             .overlay {
                 if showsPalette {

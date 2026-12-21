@@ -404,8 +404,13 @@ read at Hermes `2bd378ed1b`.
   placeholder of its height, as widgets do, in rooms and the ⌥Space panel too.
 - **JSON trees** are native, parsed by the app's own reader so keys keep their written order
   (`JSONSerialization` doesn't); over 200 KB a block stays code.
-- **Tables** sort numbers as numbers (past "~", "$" and thousands commas) before words, empty cells
-  last; copying takes the order shown.
+- **Tables** sit on a card of their own between a reply's bubbles (December 2026, the developer's
+  call: a table read cramped inside a bubble). A click on a column's header sorts by it, again
+  reverses, a third time goes back to the Bot's order; numbers sort as numbers (past "~", "$" and
+  thousands commas) before words, empty cells last. Copy takes the order shown and puts HTML,
+  tab-separated text and Markdown on the pasteboard at once, so a spreadsheet or Notes gets a table
+  and a text field gets Markdown. The sort isn't kept: it goes with the card, and the expanded view
+  starts from the card's sort without handing its own back.
 - **Sources come from the turn's tool events.** `web_search`'s `data.web` and `web_extract`'s
   `results` on `tool.complete`, and `browser_navigate`'s `url`, are kept on the step (excerpts cut to
   1,200 characters: steps go in the offline cache). History keeps a call's arguments but not its

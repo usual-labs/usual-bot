@@ -154,6 +154,8 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.showAllowed) private var showAllowed
         /// An open picture: View's zoom items zoom it instead of the window.
         @FocusedValue(\.pictureZoom) private var pictureZoom
+        /// An open table: View's zoom items zoom it instead of the window.
+        @FocusedValue(\.tableZoom) private var tableZoom
         @FocusedValue(\.chatLink) private var chatLink
         @Environment(\.openWindow) private var openWindow
         @Environment(\.openSettings) private var openSettings
@@ -276,7 +278,17 @@ struct ChatHistory: Equatable {
             }
             CommandGroup(after: .toolbar) {
                 Divider()
-                if let picture = pictureZoom?.zoom {
+                if let table = tableZoom?.zoom {
+                    Button("Actual Size") { table.wrappedValue.reset() }
+                        .keyboardShortcut("0")
+                        .disabled(table.wrappedValue.isHome)
+                    Button("Zoom In") { table.wrappedValue.zoomIn() }
+                        .keyboardShortcut("+")
+                        .disabled(!table.wrappedValue.canZoomIn)
+                    Button("Zoom Out") { table.wrappedValue.zoomOut() }
+                        .keyboardShortcut("-")
+                        .disabled(!table.wrappedValue.canZoomOut)
+                } else if let picture = pictureZoom?.zoom {
                     Button("Actual Size") { picture.wrappedValue = PictureZoom() }
                         .keyboardShortcut("0")
                         .disabled(!picture.wrappedValue.isZoomed)

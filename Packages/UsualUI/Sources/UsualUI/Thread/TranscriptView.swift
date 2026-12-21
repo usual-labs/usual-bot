@@ -547,7 +547,7 @@ struct ItemView: View, Equatable {
                 detectsText: !isWriting
             ) {
                 VStack(alignment: .leading, spacing: 8) {
-                    AgentBubble(joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found) { MarkdownView(text) }
+                    SplitReply(text: text, joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found)
                         .environment(\.spokenTexts, spokenTexts)
                     LinkPreviewRow(text: text, excluding: sources)
                     if !sources.isEmpty { SourcesRow(sources: sources) }
@@ -568,12 +568,10 @@ struct ItemView: View, Equatable {
                         Text(author?.name ?? id)
                             .scaledFont(size: 12.5, weight: .semibold)
                             .foregroundStyle(author.map { MemberColor.color(for: $0.contact) } ?? Theme.secondaryInk)
-                        AgentBubble(found: found) {
-                            MarkdownView(text)
-                                // Files a member names live in its own profile.
-                                .environment(
-                                    \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
-                        }
+                        SplitReply(text: text, found: found)
+                            // Files a member names live in its own profile.
+                            .environment(
+                                \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
                         // A pull request's state is asked of the Bot that wrote it.
                         LinkPreviewRow(text: text)
                             .environment(\.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
@@ -619,7 +617,7 @@ struct ItemView: View, Equatable {
                     }
                     .scaledFont(size: 12.5, weight: .medium)
                     .foregroundStyle(Theme.secondaryInk)
-                    AgentBubble { MarkdownView(result) }
+                    SplitReply(text: result)
                 }
             }
         }
