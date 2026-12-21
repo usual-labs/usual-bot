@@ -172,9 +172,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     hits: { model.searchMessages($0) }, status: { model.messageSearchStatus($0) },
                     lookUp: { model.lookUpMessages($0) }, locate: { await model.locate($0) },
                     loadedLinked: { model.loadedItem(for: $0) }, locateLinked: { await model.locate($0) }),
-                library: LibraryReading(
-                    contents: { model.library() }, revision: { model.libraryRevision() },
-                    roomFile: { try await model.libraryData($0) }, pictures: { model.pictures(in: $0) }),
+                library: LibraryReading(model),
                 profile: { contact, close in
                     guard contact.kind == .agent else { return nil }
                     return ProfilePanel(

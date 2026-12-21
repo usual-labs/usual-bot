@@ -22,6 +22,11 @@ struct PictureViewerButton: View {
             .foregroundStyle(.white)
             .zoomedFrame(width: 38, height: 38)
             .glassEffect(.regular, in: Circle())
+            #if os(macOS)
+                // Under the glass, so the white glyph still reads over a bright picture zoomed in
+                // beneath the bar.
+                .background(Theme.pictureButtonBacking, in: Circle())
+            #endif
             .contentShape(Circle())
     }
 }
