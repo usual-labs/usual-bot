@@ -188,5 +188,23 @@
             #expect(frames.agent.width == 700)
             #expect(frames.card.width == 700)
         }
+
+        /// The chat rail's marks, wherever it shows, keep off the column, and so off your bubbles'
+        /// right ends, at every zoom. Checked at the narrowest chat it shows in, where the room
+        /// beside the column is least, and wider.
+        @Test func theRailShowsOnlyBesideTheColumn() {
+            #expect(ChatRail.fits(chat: 908, zoom: .large))
+            #expect(!ChatRail.fits(chat: 907, zoom: .large))
+            for zoom in Zoom.levels {
+                let narrowest = Theme.zoomed(Theme.columnWidth, for: zoom) + 140
+                #expect(ChatRail.fits(chat: narrowest, zoom: zoom))
+                #expect(!ChatRail.fits(chat: narrowest - 1, zoom: zoom))
+                for chat in [narrowest, narrowest + 120, 1800] {
+                    let column = layOut(chat: chat, zoom: zoom).column
+                    let marksLeft = chat - ChatRail.edgeRoom - ChatRail.marksWidth(zoom)
+                    #expect(marksLeft >= column.maxX, "\(zoom) at \(chat) pt")
+                }
+            }
+        }
     }
 #endif
