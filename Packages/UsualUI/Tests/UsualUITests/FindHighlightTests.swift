@@ -7,7 +7,7 @@ import Testing
 
 @MainActor
 struct FindHighlightTests {
-    @Test func theFinderHighlightsTheCurrentMessageStronglyAndTheRestSoftly() {
+    @Test func theFinderHighlightsTheCurrentMessageStronglyAndTheRestSoftly() async {
         let finder = ChatFinder()
         finder.show("forge")
         let items = [
@@ -20,6 +20,7 @@ struct FindHighlightTests {
         finder.open()
         finder.query = "deploy"
         finder.queryChanged()
+        await finder.searched()
         #expect(finder.highlight(of: 2) == FindHighlight(query: "deploy", isCurrent: true))
         #expect(finder.highlight(of: 0) == FindHighlight(query: "deploy", isCurrent: false))
         #expect(finder.highlight(of: 1) == nil)
@@ -32,6 +33,9 @@ struct FindHighlightTests {
         finder.query = "site"
         #expect(finder.highlight(of: 2)?.query == "deploy")
         finder.queryChanged()
+        // Until the search answers, the marks are still the last query's.
+        #expect(finder.highlight(of: 2)?.query == "deploy")
+        await finder.searched()
         #expect(finder.highlight(of: 2) == nil)
         #expect(finder.highlight(of: 0) == FindHighlight(query: "site", isCurrent: true))
         finder.close()

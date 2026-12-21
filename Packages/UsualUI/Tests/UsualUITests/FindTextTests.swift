@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import HermesKit
@@ -19,82 +20,175 @@ struct FindTextTests {
         return finder
     }
 
-    private func counted(_ query: String, in finder: ChatFinder) -> [Int] {
+    private func counted(_ query: String, in finder: ChatFinder) async -> [Int] {
         finder.query = query
         finder.queryChanged()
+        await finder.searched()
         return finder.matches
     }
 
     // MARK: The five ways the two read different text
 
-    @Test func yourBubbleIsFoundAsTyped() {
+    @Test func yourBubbleIsFoundAsTyped() async {
         let finder = makeFinder(items([.user("run `make test` again")]))
-        #expect(counted("make test again", in: finder).isEmpty)
-        #expect(counted("`make test` again", in: finder) == [0])
+        #expect(await counted("make test again", in: finder).isEmpty)
+        #expect(await counted("`make test` again", in: finder) == [0])
     }
 
-    @Test func codeIsFoundAsShown() {
+    @Test func codeIsFoundAsShown() async {
         let finder = makeFinder(items([.assistant("```python\ndef __init__(self):\n    pass\n```")]))
-        #expect(counted("def init", in: finder).isEmpty)
-        #expect(counted("def __init__", in: finder) == [0])
+        #expect(await counted("def init", in: finder).isEmpty)
+        #expect(await counted("def __init__", in: finder) == [0])
     }
 
-    @Test func aQuoteOfTwoParagraphsIsTwo() {
+    @Test func aQuoteOfTwoParagraphsIsTwo() async {
         let finder = makeFinder(items([.assistant("Notes:\n\n> We ship Friday.\n>\n> Then we rest.")]))
-        #expect(counted("friday. then", in: finder).isEmpty)
-        #expect(counted("then we rest", in: finder) == [0])
+        #expect(await counted("friday. then", in: finder).isEmpty)
+        #expect(await counted("then we rest", in: finder) == [0])
     }
 
-    @Test func aFileBetweenTwoLinesPartsThem() {
+    @Test func aFileBetweenTwoLinesPartsThem() async {
         let finder = makeFinder(items([.assistant("Here's the chart\nMEDIA:/x.png\nas promised")]))
-        #expect(counted("chart as promised", in: finder).isEmpty)
-        #expect(counted("as promised", in: finder) == [0])
+        #expect(await counted("chart as promised", in: finder).isEmpty)
+        #expect(await counted("as promised", in: finder) == [0])
     }
 
-    @Test func italicsAndEscapesAreFoundAsDrawn() {
+    @Test func italicsAndEscapesAreFoundAsDrawn() async {
         let finder = makeFinder(
             items([.assistant("This is *not* what we shipped"), .assistant("Use \\*stars\\* here")]))
-        #expect(counted("is not what", in: finder) == [0])
-        #expect(counted("*stars* here", in: finder) == [1])
+        #expect(await counted("is not what", in: finder) == [0])
+        #expect(await counted("*stars* here", in: finder) == [1])
     }
 
-    @Test func aPhraseAcrossTwoTableCellsIsntFound() {
+    @Test func aPhraseAcrossTwoTableCellsIsntFound() async {
         let finder = makeFinder(items([.assistant("| Name | Size |\n|---|---|\n| milk | large |")]))
-        #expect(counted("milk large", in: finder).isEmpty)
-        #expect(counted("name size", in: finder).isEmpty)
-        #expect(counted("milk · large", in: finder).isEmpty)
-        #expect(counted("large", in: finder) == [0])
+        #expect(await counted("milk large", in: finder).isEmpty)
+        #expect(await counted("name size", in: finder).isEmpty)
+        #expect(await counted("milk · large", in: finder).isEmpty)
+        #expect(await counted("large", in: finder) == [0])
     }
 
-    @Test func whatYouQuotedIsNotFoundInYourMessage() {
+    @Test func whatYouQuotedIsNotFoundInYourMessage() async {
         let finder = makeFinder(
             items([
                 .assistant("The invoice run is on Tuesday."),
                 .user("> Ledger: The invoice run is on Tuesday.\n\nMove it to Wednesday"),
             ]))
-        #expect(counted("on tuesday", in: finder) == [0])
-        #expect(counted("to wednesday", in: finder) == [1])
+        #expect(await counted("on tuesday", in: finder) == [0])
+        #expect(await counted("to wednesday", in: finder) == [1])
     }
 
     // MARK: Cost
 
-    @Test func eachReplyIsParsedOnceAndTypingParsesNothing() {
-        // More than `MarkdownBlock.blocks` remembers, so a second read would parse again.
+    @Test func findParsesEachReplyOnceOffTheMainThreadAndTypingParsesNothing() async {
         let count = 600
         let id = UUID().uuidString
         var chat = items((0..<count).map { .assistant("Reply \($0) of \(id) about the **plan**") })
         let finder = makeFinder(chat)
         finder.items = { chat }
-        let before = MarkdownBlock.parses
-        #expect(counted("the plan", in: finder).count == count)
-        #expect(MarkdownBlock.parses - before == count)
-        #expect(counted("about the pl", in: finder).count == count)
-        #expect(counted("reply 12 of", in: finder) == [12])
-        #expect(MarkdownBlock.parses - before == count)
+        #expect(await counted("the plan", in: finder).count == count)
+        #expect(await finder.messagesRead().all == count)
+        // Each keystroke after the first search reads nothing.
+        #expect(await counted("about the pl", in: finder).count == count)
+        #expect(await counted("reply 12 of", in: finder) == [12])
+        #expect(await finder.messagesRead().all == count)
         // A new reply is the only one read again.
         chat.append(TranscriptItem(id: count, content: .assistant("One more \(id) about the plan")))
         finder.itemsChanged()
-        #expect(MarkdownBlock.parses - before == count + 1)
+        await finder.searched()
+        #expect(await finder.messagesRead().all == count + 1)
+        // None of it on the main thread.
+        #expect(await finder.messagesRead().onMain == 0)
+    }
+
+    @Test func aRowIsToldOnlyWhenItsOwnMarkChanges() async {
+        let chat = items([
+            .assistant("ship the beta"), .assistant("nothing here"), .assistant("ship the beta again"),
+        ])
+        let finder = makeFinder(chat)
+        // Rows read their marks as they're built.
+        _ = (0..<3).map { finder.highlight(of: $0) }
+        final class Told: Sendable { let items = Mutex<Set<Int>>([]) }
+        let told = Told()
+        func watch() {
+            for item in 0..<3 {
+                withObservationTracking {
+                    _ = finder.highlight(of: item)
+                    _ = finder.mark(of: item)
+                } onChange: {
+                    told.items.withLock { _ = $0.insert(item) }
+                }
+            }
+        }
+        watch()
+        _ = await counted("ship the", in: finder)
+        #expect(told.items.withLock { $0 } == [0, 2])
+        told.items.withLock { $0 = [] }
+        watch()
+        // Another query that finds the same messages tells them (their marks' words change),
+        // and never the message in between.
+        _ = await counted("the beta", in: finder)
+        #expect(!told.items.withLock { $0 }.contains(1))
+        told.items.withLock { $0 = [] }
+        watch()
+        // Stepping tells the two whose strength changes. The first Return shows the newest match,
+        // as typing was about to; the next steps.
+        finder.step(by: 1)
+        told.items.withLock { $0 = [] }
+        watch()
+        finder.step(by: 1)
+        #expect(told.items.withLock { $0 } == [0, 2])
+        told.items.withLock { $0 = [] }
+        watch()
+        finder.close()
+        #expect(told.items.withLock { $0 } == [0, 2])
+    }
+
+    @Test func aNewerQueryWinsAndTheBarSaysItsSearching() async {
+        let finder = makeFinder(items((0..<300).map { .assistant("Note \($0) on the plan") }))
+        finder.query = "note 7 on"
+        finder.queryChanged()
+        // The chat hasn't been read yet.
+        #expect(finder.countText == "Searching…")
+        finder.query = "note 12 on"
+        finder.queryChanged()
+        await finder.searched()
+        #expect(finder.matches == [12])
+        #expect(finder.highlight(of: 12)?.query == "note 12 on")
+        #expect(finder.highlight(of: 7) == nil)
+        #expect(finder.countText == "1 of 1")
+        // Read now: the next query doesn't say it's searching.
+        finder.query = "note 3 on"
+        finder.queryChanged()
+        #expect(finder.countText != "Searching…")
+        await finder.searched()
+    }
+
+    @Test func aParagraphWithMathsIsFoundByItsWords() async {
+        let text = "We use reciprocal rank fusion, so $r$ is a page's rank in list $i$ and nothing else."
+        let finder = makeFinder(items([.assistant(text)]))
+        #expect(await counted("reciprocal rank fusion", in: finder) == [0])
+        #expect(await counted("a page's rank in list", in: finder) == [0])
+        // A phrase through a formula isn't, as it can't be marked there.
+        #expect(await counted("so r is", in: finder).isEmpty)
+        let html = MathText.html(paragraph: text, find: ("rank in list", "S"))
+        #expect(html.contains("<mark style=\"S\">rank in list</mark>"))
+        #expect(MathText.html(paragraph: text) == MathText.html(paragraph: text, find: nil))
+    }
+
+    @Test func routineResultsAndBackgroundTasksAreFoundAsShown() async {
+        let long = (1...30).map { "Line \($0) of the batch report" }.joined(separator: "\n")
+        let finder = makeFinder(
+            items([
+                .routine(name: "Deck", output: "Deck batch 6 is merged."),
+                .background(task: "build", result: "The **build** passed on the second try."),
+                .routine(name: "Report", output: long),
+            ]))
+        #expect(await counted("deck batch 6 is merged", in: finder) == [0])
+        #expect(await counted("build passed on", in: finder) == [1])
+        // A long result shows its start: what's under Show All isn't counted.
+        #expect(await counted("line 2 of the", in: finder) == [2])
+        #expect(await counted("line 29 of the", in: finder).isEmpty)
     }
 
     // MARK: Counted if and only if marked
@@ -104,45 +198,86 @@ struct FindTextTests {
         /// build them: your bubble's words (`UserBubbleContent`), a reply's runs of paragraphs,
         /// headings, list items and quotes in one text view each (`MarkdownView`), code and each
         /// table cell.
-        private func drawnTexts(_ item: TranscriptItem) -> [NSAttributedString] {
+        private func drawnTexts(_ item: TranscriptItem) -> [Drawn] {
             switch item.content {
             case .user(let text):
-                let (withQuote, attachments) = AttachmentRef.split(text)
-                let spoken =
-                    attachments.contains { VoiceNote.isVoiceNote($0.path) }
-                    ? VoiceNote.split(withQuote).text : withQuote
-                return QuotedMessage.parts(spoken).compactMap { part in
-                    if case .text(let words) = part { RichText.mine(words, size: 15) } else { nil }
+                return UserBubbleContent.split(text).parts.compactMap { part in
+                    if case .text(let words) = part { .text(RichText.mine(words, size: 15)) } else { nil }
                 }
-            case .assistant(let text), .member(_, let text):
-                var drawn: [NSAttributedString] = []
-                var flow: [MarkdownBlock] = []
-                func endFlow() {
-                    if !flow.isEmpty { drawn.append(RichText.reply(flow, size: 15)) }
-                    flow = []
-                }
-                for block in MarkdownBlock.parse(text) {
-                    switch block {
-                    case .paragraph, .heading, .listItem, .quote:
-                        flow.append(block)
-                    case .code(let language, let code):
-                        endFlow()
-                        if language?.lowercased() != "mermaid" {
-                            drawn.append(RichText.string(for: .code(code, size: 13)))
-                        }
-                    case .table(let table):
-                        endFlow()
-                        for cell in table.header + table.rows.joined() {
-                            drawn.append(RichText.cell(cell, size: 15, isHeader: false, alignment: .leading))
-                        }
-                    default:
-                        endFlow()
-                    }
-                }
-                endFlow()
-                return drawn
+            case .routine(_, let output):
+                return output.isEmpty ? [] : reply(ReportPeek.peek(output))
+            case .assistant(let text), .member(_, let text), .background(_, let text):
+                return reply(text)
             default:
                 return []
+            }
+        }
+
+        /// A reply as `MarkdownView` draws it on the Mac.
+        private func reply(_ text: String) -> [Drawn] {
+            var drawn: [Drawn] = []
+            var flow: [MarkdownBlock] = []
+            func endFlow() {
+                if !flow.isEmpty { drawn.append(.text(RichText.reply(flow, size: 15))) }
+                flow = []
+            }
+            for block in MarkdownBlock.parse(text) {
+                switch block {
+                case .paragraph, .heading, .listItem, .quote:
+                    flow.append(block)
+                case .code(let language, let code):
+                    endFlow()
+                    if language?.lowercased() != "mermaid" {
+                        drawn.append(.text(RichText.string(for: .code(code, size: 13))))
+                    }
+                case .table(let table):
+                    endFlow()
+                    for cell in table.header + table.rows.joined() {
+                        drawn.append(.text(RichText.cell(cell, size: 15, isHeader: false, alignment: .leading)))
+                    }
+                case .math(let source) where !source.display:
+                    endFlow()
+                    drawn.append(.maths(source.text))
+                default:
+                    endFlow()
+                }
+            }
+            endFlow()
+            return drawn
+        }
+
+        /// Something the Mac draws with words Find marks: a text view's text, or a paragraph with
+        /// maths in it set in a web page.
+        private enum Drawn {
+            case text(NSAttributedString)
+            case maths(String)
+
+            /// Its words, as a reader sees them.
+            var words: String {
+                switch self {
+                case .text(let text): text.string
+                case .maths(let markdown): Self.pageWords(MathText.html(paragraph: markdown))
+                }
+            }
+
+            /// What's marked in it for `query`.
+            func marks(_ query: String) -> [String] {
+                switch self {
+                case .text(let text):
+                    return FindHighlight(query: query, isCurrent: true).ranges(in: text)
+                        .map { (text.string as NSString).substring(with: $0) }
+                case .maths(let markdown):
+                    let html = MathText.html(paragraph: markdown, find: (query, "M"))
+                    return html.matches(of: /<mark style="M">(.*?)<\/mark>/).map { Self.pageWords(String($0.output.1)) }
+                }
+            }
+
+            /// A page's HTML as words: formulas and tags out, entities back.
+            static func pageWords(_ html: String) -> String {
+                html.replacing(/<span class="m"[^>]*>.*?<\/span>/, with: " ").replacing(/<br>/, with: "\n")
+                    .replacing(/<[^>]+>/, with: "").replacingOccurrences(of: "&lt;", with: "<")
+                    .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&quot;", with: "\"")
+                    .replacingOccurrences(of: "&amp;", with: "&")
             }
         }
 
@@ -168,6 +303,11 @@ struct FindTextTests {
             .member(id: "atlas", text: "جلسه‌ی فردا ساعت ده است"),
             .assistant("Use \\*stars\\* here"),
             .assistant("# Plan\nShip it\n\nA line\nthat wraps"),
+            .assistant("We use reciprocal rank fusion, so $r$ is a page's rank in list $i$ and nothing else."),
+            .assistant("Straße und Grüße an alle, die ﬁle ist da"),
+            .assistant("👍🏽 yes, and 👍 yes"),
+            .routine(name: "Deck", output: "Deck batch 6 is merged."),
+            .background(task: "build", result: "The **build** passed on the second try."),
         ]
 
         private static let phrases = [
@@ -175,14 +315,15 @@ struct FindTextTests {
             "friday. then", "then we rest", "chart as promised", "as promised", "here the second", "milk large",
             "name size", "ship the beta", "the staging notes", "buy milk buy", "1. first", "• buy", "first step",
             "launch is go", "🚀 launch", "family plan", "فردا ساعت", "*stars* here", "stars here", "plan ship",
-            "line that wraps",
+            "line that wraps", "reciprocal rank fusion", "a page's rank in list", "so r is", "se", "se an alle",
+            "il", "straße", "grüße an alle", "👍 yes", "👍🏽 yes", "deck batch 6 is merged", "build passed on",
         ]
 
         /// Phrases from what's drawn: a message's first words, its last, and the last word of
         /// one text with the first of the next, which Find mustn't count unless it can mark it.
-        private func phrases(from drawn: [[NSAttributedString]]) -> [String] {
+        private func phrases(from drawn: [[Drawn]]) -> [String] {
             drawn.flatMap { texts -> [String] in
-                let words = texts.map { $0.string.split(whereSeparator: \.isWhitespace).map(String.init) }
+                let words = texts.map { $0.words.split(whereSeparator: \.isWhitespace).map(String.init) }
                 var found: [String] = []
                 if let first = words.first(where: { !$0.isEmpty }) {
                     found.append(first.prefix(3).joined(separator: " "))
@@ -198,12 +339,13 @@ struct FindTextTests {
             .filter { $0.trimmingCharacters(in: .whitespaces).count >= MessageSearch.minimumLength }
         }
 
-        @Test func aMessageIsCountedExactlyWhenAMarkLandsInIt() {
+        @Test func aMessageIsCountedExactlyWhenAMarkLandsInIt() async {
             let model = AppModel.demo()
             let chats =
                 model.threads.values.map(\.state.items) + model.rooms.values.map(\.state.items)
                 + [items(Self.madeUp)]
             var checked = 0
+            var counted = 0
             for chat in chats where !chat.isEmpty {
                 let finder = makeFinder(chat)
                 let drawn = Dictionary(uniqueKeysWithValues: chat.map { ($0.id, drawnTexts($0)) })
@@ -211,12 +353,10 @@ struct FindTextTests {
                 let sampled = stride(from: 0, to: chat.count, by: max(chat.count / 20, 1)).map { chat[$0] }
                 let queries = Set(Self.phrases + phrases(from: sampled.compactMap { drawn[$0.id] }))
                 for query in queries.sorted() {
-                    let found = Set(counted(query, in: finder))
-                    let highlight = FindHighlight(query: query, isCurrent: true)
+                    let found = Set(await self.counted(query, in: finder))
+                    counted += found.count
                     for item in chat {
-                        let marks = (drawn[item.id] ?? []).flatMap { text in
-                            highlight.ranges(in: text).map { (text.string as NSString).substring(with: $0) }
-                        }
+                        let marks = (drawn[item.id] ?? []).flatMap { $0.marks(query) }
                         #expect(
                             found.contains(item.id) == !marks.isEmpty,
                             "\"\(query)\" in \(item.content): counted \(found.contains(item.id)), marks \(marks)")
@@ -228,6 +368,8 @@ struct FindTextTests {
                 }
             }
             #expect(checked > 50_000)
+            // A Find that counts and marks nothing would pass the rest.
+            #expect(counted > 1_000)
         }
     #endif
 }

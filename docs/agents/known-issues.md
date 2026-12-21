@@ -542,6 +542,14 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **"Tomorrow" in an old message means tomorrow from now.** `NSDataDetector` takes no reference
   date, so a relative date in a reply from last week is read against today when you tap it. The
   event sheet shows the date before anything is saved.
+- **Find's jump to a match far up a long chat takes seconds** (measured headless on the demo's
+  Scribe, December 2026: about 1.5 s to a match some 800 rows up, while matching takes 0.3 s at
+  most). The transcript shows a window of rows, and `TranscriptWindow.showEarlier(including:)`
+  widens it down to the match, so every row between is built and laid out (`WholePixelStack`
+  isn't lazy). Fixing it takes showing a window around the match apart from the newest rows (the
+  older-messages idea in `improvement-ideas.md`), not more work in Find.
+- **A JSON block switched to its tree is counted by Find with nothing marked:** Find reads the
+  block as written.
 - **A detected item split by formatting isn't underlined** (`Thursday at **3 PM**`): it's found in
   the Markdown and marked by its words in the drawn text, which differ there. VoiceOver still
   offers its actions.

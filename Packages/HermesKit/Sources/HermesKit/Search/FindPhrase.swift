@@ -56,6 +56,8 @@ public struct FindPhrase: Sendable {
 
     /// Every place the phrase is in `text`, a text a message draws on its own, in order and apart.
     /// `text` is what's drawn, its Markdown already gone, so a phrase across bold and plain is whole.
+    /// A place counts only where it folds to the phrase, as counting reads it: `range(of:)` alone
+    /// takes "👍" for "👍🏽".
     public func ranges(in text: String) -> [Range<String.Index>] {
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
         var found: [Range<String.Index>] = []
@@ -63,7 +65,9 @@ public struct FindPhrase: Sendable {
         while from < text.endIndex,
             let first = text.range(of: words[0], options: options, range: from..<text.endIndex)
         {
-            if let end = rest(after: first.upperBound, in: text, options: options) {
+            if let end = rest(after: first.upperBound, in: text, options: options),
+                Self.paragraphs(of: String(text[first.lowerBound..<end])) == [folded]
+            {
                 found.append(first.lowerBound..<end)
                 from = end
             } else {

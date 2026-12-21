@@ -17,8 +17,8 @@ public enum ChatFind {
     }
 
     /// One chat's messages ready to find in. Each message's texts are read once, and again only
-    /// when it changes: a chat's items change as a reply is written, which would otherwise read
-    /// every message again (`MarkdownBlock.blocks` keeps only the latest 500 parses).
+    /// when it changes: a chat's items change as a reply is written, and reading all of them
+    /// again each time cost a long chat's Find a parse of every message.
     public struct Index: Sendable {
         /// Enough to tell a transcript changed: items are appended, removed or renumbered.
         private struct Signature: Equatable, Sendable {
@@ -27,39 +27,58 @@ public enum ChatFind {
             let last: Int?
         }
 
+        /// A message's texts as drawn, and folded (`FindPhrase.paragraphs(of:)`) for a fast
+        /// first look.
+        private struct Read: Sendable {
+            let content: TranscriptItem.Content
+            let texts: [String]
+            let paragraphs: [[UInt8]]
+        }
+
         private var signature: Signature?
-        /// The messages Find looks in, oldest first, with their texts folded
-        /// (`FindPhrase.paragraphs(of:)`).
-        private var messages: [(id: Int, paragraphs: [[UInt8]])] = []
-        private var read: [Int: (content: TranscriptItem.Content, paragraphs: [[UInt8]])] = [:]
+        /// The messages Find looks in, oldest first.
+        private var messages: [(id: Int, read: Read)] = []
+        private var read: [Int: Read] = [:]
+        /// How many messages the last call read, rather than kept from before.
+        public private(set) var lastRead = 0
 
         public init() {}
 
         /// The items holding the phrase `query` (`FindPhrase`) in one of their `texts`, newest
         /// first: Find starts at the bottom of the chat, and each step goes further back. `texts`
         /// gives the texts a message draws, each as it's drawn and marked; none for what Find
-        /// skips. Empty for a query too short to search with.
+        /// skips. A message counts only where `FindPhrase.ranges` finds the phrase, which is
+        /// what's marked: folding alone would count "se" in "Straße", which folds to "strasse".
+        /// Empty for a query too short to search with.
         public mutating func matches(
             _ query: String, in items: [TranscriptItem], texts: (TranscriptItem) -> [String]
         ) -> [Int] {
+            lastRead = 0
             guard let phrase = FindPhrase(query) else { return [] }
             let now = Signature(count: items.count, first: items.first?.id, last: items.last?.id)
             if now != signature {
                 signature = now
-                var kept: [Int: (content: TranscriptItem.Content, paragraphs: [[UInt8]])] = [:]
+                var kept: [Int: Read] = [:]
                 messages = items.compactMap { item in
-                    let paragraphs =
-                        if let known = read[item.id], known.content == item.content {
-                            known.paragraphs
-                        } else {
-                            texts(item).flatMap(FindPhrase.paragraphs(of:))
-                        }
-                    kept[item.id] = (item.content, paragraphs)
-                    return paragraphs.isEmpty ? nil : (item.id, paragraphs)
+                    let known: Read
+                    if let old = read[item.id], old.content == item.content {
+                        known = old
+                    } else {
+                        let drawn = texts(item)
+                        known = Read(
+                            content: item.content, texts: drawn, paragraphs: drawn.flatMap(FindPhrase.paragraphs(of:)))
+                        lastRead += 1
+                    }
+                    kept[item.id] = known
+                    return known.texts.isEmpty ? nil : (item.id, known)
                 }
                 read = kept
             }
-            return messages.reversed().filter { phrase.matches(folded: $0.paragraphs) }.map(\.id)
+            return messages.reversed().filter { message in
+                phrase.matches(folded: message.read.paragraphs)
+                    && message.read.texts.contains { !phrase.ranges(in: $0).isEmpty }
+            }
+            .map(\.id)
         }
     }
 

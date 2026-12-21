@@ -1404,13 +1404,27 @@ read at Hermes `2bd378ed1b`.
   and Hebrew vowel marks, as `range(of:)` does). The count and steps stay by message.
 - **Find counts in the text it marks.** Each message gives the texts it draws on its own, with
   their characters as drawn (`FindText`): a reply's paragraphs, headings, list items and quotes
-  each, from the same remembered parse the view uses; each table cell; code as shown; your
-  bubble's words as typed. Counting in search's plain text instead counted messages with nothing
-  marked in them (your backticks, code's underscores, a file line between two lines, a quote of
-  two paragraphs) and missed phrases on screen (`*italics*`, escapes). The phrase stays within
-  one of those texts and doesn't cross a blank line; the Mac's text view of a reply marks within
-  each block (`RichText.findable`), not in a list's markers. `FindTextTests` checks the two agree
-  over the demo's chats and rooms; a new kind of text Find marks needs adding to `FindText`.
+  each; each table cell; code as shown; a paragraph with maths by its words between the formulas
+  (the formulas aren't findable, and a phrase through one is neither counted nor marked); your
+  bubble's words as split for the bubble (`UserBubbleContent.split`); a background task's result;
+  a routine's peek while routine results are shown. Counting in search's plain text instead
+  counted messages with nothing marked in them (your backticks, code's underscores, a file line
+  between two lines, a quote of two paragraphs) and missed phrases on screen (`*italics*`,
+  escapes). A message counts only where a place folds back to the phrase: `range(of:)` alone
+  matches "se" in "Straße" through its folding while the folded bytes don't line up, and takes
+  "👍" for "👍🏽". The phrase stays within one of those texts and doesn't cross a blank line; the
+  Mac's text view of a reply marks within each block (`RichText.findable`), not in a list's
+  markers. `FindTextTests` checks the two agree over the demo's chats and rooms; a new kind of
+  text Find marks needs adding to `FindText`.
+- **Find never works on the main thread in proportion to the chat.** It parses each message once,
+  off the main thread, into its own index (`FindIndex`, kept per message and its text, for as
+  long as the bar is open), not through the view's 500-parse cache, which a long chat overflows:
+  the first query once parsed every reply on the main thread. A newer query cancels the one
+  running, the bar says "Searching…" until the first answers, and each row observes only its own
+  mark (`RowMark`), so a keystroke redraws the rows whose marks changed. `os.Logger` category
+  `find` logs `find.index` and `find.query` with milliseconds and counts only, never the query or
+  text. What's left is the jump: reaching a match far up builds and lays out every row from it
+  down (`known-issues.md`).
 - **Matches are marked in the words and in the margin.** The phrase is tinted where each kind of
   message draws it (`FindHighlight`: bubbles, the Mac's text views, tables, code, quotes), and a
   bar beside the message (`FindMark`) shows which messages match while scrolling past; the shown

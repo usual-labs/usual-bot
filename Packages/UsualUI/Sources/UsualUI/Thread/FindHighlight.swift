@@ -34,6 +34,17 @@ struct FindHighlight: Equatable {
         }
     #endif
 
+    /// The marks' look in a web page: a paragraph with maths in it (`MathText.html`).
+    func css(in environment: EnvironmentValues) -> String {
+        func rgba(_ color: Color) -> String {
+            let resolved = color.resolve(in: environment)
+            let channels = [resolved.red, resolved.green, resolved.blue].map { String(Int(($0 * 255).rounded())) }
+            return "rgba(\(channels.joined(separator: ",")),\(resolved.opacity))"
+        }
+        let ink = isCurrent ? "color:\(rgba(Theme.findCurrentInk));" : "color:inherit;"
+        return "background:\(rgba(fill));\(ink)border-radius:2px"
+    }
+
     /// `text` with the phrase tinted, for a `Text`.
     func marked(_ text: AttributedString) -> AttributedString {
         let plain = String(text.characters)

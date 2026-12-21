@@ -679,8 +679,10 @@ These work the same in a chat and a room.
   a line break but not from one paragraph, list item or table cell into the next. It starts at the
   newest. Return or ⌘G goes further back, Shift-Return or ⇧⌘G forward, and the arrows in the bar do
   the same; the message shown is outlined for a moment. Escape or **Done** closes it and clears the
-  marks. It looks in what you and the Bots wrote, as search does, not
-  in tool lines, command output or a reply's quote. To search all your chats at once, use ⌘K (or
+  marks. It looks in what you and the Bots wrote, as search does, including a routine's result
+  while routine results are shown and the words around maths (not the formulas), and not in tool
+  lines, command output or a reply's quote. In a long chat the bar says "Searching…" for a moment
+  the first time. To search all your chats at once, use ⌘K (or
   search on iPhone).
 - **Days and your messages.** On the Mac, with **Show an outline beside long chats** on in Settings ›
   General › Labs (it's off at first: in a long chat its marks crowd together), and when the window

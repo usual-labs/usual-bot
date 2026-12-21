@@ -80,6 +80,30 @@ struct ChatFindTests {
         #expect(MessageSearch.fold("Café") == "cafe")
     }
 
+    @Test func aMessageCountsOnlyWhereThePhraseCanBeMarked() {
+        // "ß" folds to "ss" and "ﬁ" to "fi": half of either is in the folded text, never marked.
+        let chat = items([.assistant("Straße"), .assistant("Grüße an alle"), .assistant("die ﬁle")])
+        var index = ChatFind.Index()
+        #expect(index.matches("se", in: chat, texts: asWritten).isEmpty)
+        #expect(marked("se", in: "Straße").isEmpty)
+        #expect(index.matches("se an alle", in: chat, texts: asWritten).isEmpty)
+        #expect(index.matches("il", in: chat, texts: asWritten).isEmpty)
+        // Whole, they're found and marked.
+        #expect(index.matches("straße", in: chat, texts: asWritten) == [0])
+        #expect(index.matches("grüße an alle", in: chat, texts: asWritten) == [1])
+        #expect(marked("grüße an alle", in: "Grüße an alle") == ["Grüße an alle"])
+    }
+
+    @Test func aSkinToneIsPartOfItsEmoji() {
+        let chat = items([.assistant("👍🏽 yes"), .assistant("👍 yes")])
+        var index = ChatFind.Index()
+        // `range(of:)` takes one for the other; Find doesn't count or mark either for the other.
+        #expect(index.matches("👍 yes", in: chat, texts: asWritten) == [1])
+        #expect(index.matches("👍🏽 yes", in: chat, texts: asWritten) == [0])
+        #expect(marked("👍 yes", in: "👍🏽 yes, 👍 yes") == ["👍 yes"])
+        #expect(marked("👍🏽 yes", in: "👍🏽 yes, 👍 yes") == ["👍🏽 yes"])
+    }
+
     @Test func aPhraseRunsOverALineBreakAndAnyWhiteSpace() {
         let chat = items([.assistant("We ship the\nbeta build today"), .user("ship the   beta")])
         var index = ChatFind.Index()

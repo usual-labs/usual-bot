@@ -115,6 +115,13 @@ struct DiagramBlock: View {
 /// a paragraph to the paragraph as Markdown shows it, formulas as written.
 struct MathBlock: View {
     let source: MathSource
+    /// Find's phrase, marked in the page's words (`MathText.words`).
+    private var foundWords = FoundWords()
+    @Environment(\.self) private var environment
+
+    init(source: MathSource) {
+        self.source = source
+    }
 
     var body: some View {
         if source.display {
@@ -124,7 +131,8 @@ struct MathBlock: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Formula"))
         } else {
-            RenderedBlock(kind: .paragraph(MathText.html(paragraph: source.text))) {
+            let find = foundWords.highlight.map { ($0.query, $0.css(in: environment)) }
+            RenderedBlock(kind: .paragraph(MathText.html(paragraph: source.text, find: find))) {
                 MarkdownView(blocks: MarkdownBlock.plainBlocks(source.text))
             }
         }
