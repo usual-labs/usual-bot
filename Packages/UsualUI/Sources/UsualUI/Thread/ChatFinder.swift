@@ -181,11 +181,19 @@ import os
         while isPending, let search { await search.value }
     }
 
+    /// Tests hear each row built (`true`) or taken away, by the pane's finder (a room's is its
+    /// own), its chat and its item.
+    static var heard: ((ChatFinder, Contact.ID, Int, Bool) -> Void)?
+
     /// A row of `chat` was built (`shown`) or taken away.
     func row(_ item: Int, in chat: Contact.ID?, shown: Bool) {
         guard let chat = chat ?? self.chat else { return }
+        Self.heard?(self, chat, item, shown)
         if shown { built[chat, default: []].insert(item) } else { built[chat]?.remove(item) }
     }
+
+    /// The rows of `chat` built now, for tests.
+    func builtRows(in chat: Contact.ID) -> Set<Int> { built[chat] ?? [] }
 
     private func isBuilt(_ item: Int) -> Bool {
         chat.flatMap { built[$0]?.contains(item) } ?? false

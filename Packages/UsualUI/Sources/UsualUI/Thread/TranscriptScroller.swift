@@ -38,6 +38,8 @@
         var shownAgain: () -> Void = {}
         /// Moved by the keys or VoiceOver (`TranscriptScrollView.movedByOthers`).
         var movedByOthers: () -> Void = {}
+        /// End or ⌘↓ (`TranscriptScrollView.toNewest`).
+        var toNewest: () -> Void = {}
         @ViewBuilder let content: Content
         /// The conversation's environment, for the messages' own hosting view
         /// (`handsOnEnvironment`).
@@ -72,6 +74,7 @@
             view.clicked = clicked
             view.shownAgain = shownAgain
             view.movedByOthers = movedByOthers
+            view.toNewest = toNewest
             context.coordinator.host?.rootView = root(for: view, context)
             view.follow(context.environment.conversationSight)
             view.fade = fade

@@ -346,6 +346,24 @@
         }
         private var isRewrapping = false
 
+        /// End and ⌘↓ in a message you selected words in go to the newest message, as anywhere else
+        /// in the conversation (`TranscriptScrollView.scrollToEndOfDocument`), not to this one's end.
+        override func scrollToEndOfDocument(_ sender: Any?) {
+            if let conversation = enclosingScrollView as? TranscriptScrollView {
+                conversation.scrollToEndOfDocument(sender)
+            } else {
+                super.scrollToEndOfDocument(sender)
+            }
+        }
+
+        override func moveToEndOfDocument(_ sender: Any?) {
+            if let conversation = enclosingScrollView as? TranscriptScrollView {
+                conversation.scrollToEndOfDocument(sender)
+            } else {
+                super.moveToEndOfDocument(sender)
+            }
+        }
+
         override func scrollToVisible(_ rect: NSRect) -> Bool {
             isRewrapping ? false : super.scrollToVisible(rect)
         }

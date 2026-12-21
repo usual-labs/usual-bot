@@ -400,6 +400,49 @@ struct ConversationScrollTests {
         #expect(!state.hasNewBelow)
     }
 
+    /// After a jump far up, the end of what's built isn't the conversation's: scrolling down to
+    /// it doesn't follow it, the way back stays, and later messages are asked for.
+    @Test func theEndOfAWindowShortOfTheNewestIsntTheEnd() {
+        var state = ConversationScrollState(reach: 3)
+        state.leaveEnd(atReload: 0)
+        state.endIsBuilt = false
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 1_000))
+        #expect(state.isAwayFromEnd)
+        #expect(state.nearsBottom)
+        state.addingBelow()
+        // Asked once: the next lot waits for this one to be measured.
+        #expect(!state.nearsBottom)
+        // They came in below: nothing moves for them.
+        #expect(state.update(.init(contentHeight: 3_400, height: 700, offset: 1_000)) == nil)
+        #expect(state.nearsBottom)
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 3_400, height: 700, offset: 2_700))
+        _ = state.scrollingByHand(false)
+        #expect(!state.followsEnd)
+        #expect(state.isAwayFromEnd)
+        // The newest built: the end is the conversation's again.
+        state.endIsBuilt = true
+        _ = state.scrollingByHand(true)
+        _ = state.scrollingByHand(false)
+        #expect(state.followsEnd)
+        #expect(!state.nearsBottom)
+    }
+
+    /// A lot that changed no height (rows that show nothing) stops being waited for.
+    @Test func laterMessagesThatChangedNoHeightStopBeingWaitedFor() {
+        var state = ConversationScrollState(reach: 3)
+        state.leaveEnd(atReload: 0)
+        state.endIsBuilt = false
+        _ = state.update(.init(contentHeight: 3_000, height: 700, offset: 2_000))
+        state.addingBelow()
+        #expect(!state.nearsBottom)
+        let waited = state.addedBelow()
+        #expect(waited)
+        #expect(state.nearsBottom)
+        let waitedAgain = state.addedBelow()
+        #expect(!waitedAgain)
+    }
+
     @Test func aMessageFoundBySearchOffersTheWayBack() {
         var state = ConversationScrollState()
         state.leaveEnd(atReload: 0)

@@ -54,6 +54,12 @@ struct ConversationScrollState {
     private var lastSent: MessageCount?
     /// Your messages kept to send later, as last counted.
     private var lastHeld: Int?
+    /// The newest messages are built: `false` after a jump far up (`TranscriptWindow.go`), until
+    /// scrolling down reaches them. The end of the content isn't the conversation's then, so it
+    /// isn't followed, and the way back shows. Said before each change.
+    var endIsBuilt = true
+    /// The content's height when later messages were added below it, until they're measured.
+    private var heightBeforeBelow: CGFloat?
     /// The content's height when earlier messages were added above it, until they're measured.
     private var heightBeforeAbove: CGFloat?
     /// The scroll view leaves what's shown where it is as they come in (the Mac's), so there's
@@ -108,7 +114,7 @@ struct ConversationScrollState {
     /// Away from the newest message, so a button offers the way back.
     var isAwayFromEnd: Bool {
         guard !followsEnd, let viewport else { return false }
-        return !viewport.isWithinReachOfEnd
+        return !endIsBuilt || !viewport.isWithinReachOfEnd
     }
 
     var chrome: ConversationChrome {
@@ -134,6 +140,7 @@ struct ConversationScrollState {
             arrivalToGlide = false
             sentToShow = false
         }
+        if let before = heightBeforeBelow, viewport.contentHeight != before { heightBeforeBelow = nil }
         if let target = gliding, abs(viewport.offset - target) <= 1 { gliding = nil }
         // A glide the scroll view didn't draw isn't coming: where it stopped is corrected as any
         // other move is, as before.
@@ -270,6 +277,49 @@ struct ConversationScrollState {
         }
     #endif
 
+    /// How much of the conversation is built below what's shown.
+    private var below: CGFloat? {
+        viewport.map { $0.contentHeight - $0.offset - $0.height }
+    }
+
+    /// The newest messages aren't built (`endIsBuilt`) and fewer than `reach` screens of later
+    /// ones are ready below, so more should be built. They come in below what's shown, so
+    /// nothing moves for them; a scroll under way gets them within a screen of the bottom, as
+    /// earlier ones near the top.
+    var nearsBottom: Bool {
+        guard !endIsBuilt, let viewport, let below, heightBeforeBelow == nil, !isTouching else { return false }
+        return below < viewport.height * (isScrollingByHand ? min(reach, 1) : reach)
+    }
+
+    /// Later messages are wanted only to have more ready (`earlierIsSpare`).
+    var laterIsSpare: Bool {
+        guard let viewport, let below else { return false }
+        return below >= viewport.height
+    }
+
+    /// How many later messages to add at once: a page for a scroll under way, as earlier ones;
+    /// otherwise a few, which are spare.
+    var laterLot: Int {
+        #if os(macOS)
+            isScrollingByHand ? TranscriptWindow.page : TranscriptWindow.spare
+        #else
+            TranscriptWindow.page
+        #endif
+    }
+
+    /// Later messages are being added below what's shown. No more are wanted until these are
+    /// measured (`nearsBottom`).
+    mutating func addingBelow() {
+        heightBeforeBelow = viewport?.contentHeight
+    }
+
+    /// The messages being added below changed no height: stop waiting for them. `false` when
+    /// they were measured already.
+    mutating func addedBelow() -> Bool {
+        defer { heightBeforeBelow = nil }
+        return heightBeforeBelow != nil
+    }
+
     /// Earlier messages are wanted but nothing on screen is missing: following the end over a full
     /// screen. Building them can wait, so opening a chat draws its newest page first.
     var earlierCanWait: Bool {
@@ -320,7 +370,8 @@ struct ConversationScrollState {
         if scrolling {
             followsEnd = false
         } else if wasScrolling {
-            followsEnd = viewport?.isNearEnd ?? true
+            // The end of what's built after a jump far up isn't the conversation's.
+            followsEnd = endIsBuilt && viewport?.isNearEnd ?? true
         }
         return correction
     }
@@ -331,6 +382,7 @@ struct ConversationScrollState {
         // The reload shows the newest page again, so a page being added is gone; with the same
         // newest messages no new height would ever say it arrived, and scrolling up would stop.
         heightBeforeAbove = nil
+        heightBeforeBelow = nil
         movingAbove = nil
         gliding = nil
         arrivalToGlide = false
