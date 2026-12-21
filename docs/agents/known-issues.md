@@ -190,7 +190,7 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   `USUALBOT_SHOW_TOOLTIP`. The label's view now sits inside a plain content view, and its text
   is never narrower than its longest word (`TooltipLabel.longestWord`). The tests can't show
   SwiftUI's resize, so they check the structure that stops it and the floor; `settle` still
-  records any frame more than a point off:
+  records any frame short of the label or more than a point too big:
   `/usr/bin/log show --last 1d --predicate 'subsystem == "UsualBot" AND category == "tooltip"'`
   (zsh's own `log` is a builtin), with sizes, the zoom, a character count and hover or new words;
   never the words. A line there now means something else moved the frame.
@@ -204,6 +204,18 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   the demo, not its 720 × 680; the pill 420 × 93, not 480 × 120). `FitsWindow` and `WindowFit` do
   that from our code now, on the next run-loop turn after a layout reports a change. Without them
   the card is cut off at the top and bottom.
+- **Text lays out to whole pixels, so a label's width depends on the scale** (December 2026). The
+  same tooltip is a point wider at 1x than at 2x ("Reply to the selected words ⌘L" at 110%:
+  239.2 pt at 1x, 238.2 at 2x, so 240 and 239 rounded up). A hosting view outside a window and one
+  in a window can lay out at different scales, so the size measured before showing and the one
+  once drawn disagreed by a point; `settle` ignored a point either way, so a label could be drawn
+  a point narrower than its words and wrap. On this Mac (one 1x display) the tooltip tests failed
+  that way for a morning, with the off-screen test window apparently laid out at another scale
+  than a windowless view; the display state that caused it wasn't caught. `TooltipLabel` now sets
+  its `displayScale` (the control's window's, or the tests' own 2), and `settle` grows a frame
+  that's any amount short. Any test measuring text should set the scale the same way. The same
+  morning `NSScreen.minimumRefreshInterval` read 0 once; `SlideClock.frameInterval(screen:)` falls
+  back to 1/60 for that.
 
 ## Gateway
 

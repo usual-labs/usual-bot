@@ -169,12 +169,14 @@
         override var canBecomeMain: Bool { false }
 
         /// Each tooltip gets a hosting view of its own, measured with nothing but its own words.
-        /// `changed`: new words on a tooltip that was up.
+        /// `changed`: new words on a tooltip that was up. `scale`: the pixels per point it's laid
+        /// out for, the window's by default.
         func show(
             _ content: TooltipContent, at anchor: CGRect, clearing: [TooltipPlacement.Clearing], over window: NSWindow,
-            fading: Bool, changed: Bool = false
+            fading: Bool, changed: Bool = false, scale: CGFloat? = nil
         ) {
-            let host = NSHostingController(rootView: TooltipLabel(content: content))
+            let host = NSHostingController(
+                rootView: TooltipLabel(content: content, scale: scale ?? window.backingScaleFactor))
             host.sizingOptions = []
             appearance = window.effectiveAppearance
             self.shown?.host.view.removeFromSuperview()
@@ -221,7 +223,9 @@
             let needed = Self.measure(shown.host, shown.content)
             let inset = Self.inset
             let had = CGSize(width: frame.width - inset * 2, height: frame.height - inset * 2)
-            guard abs(needed.width - had.width) > 1 || abs(needed.height - had.height) > 1 else { return nil }
+            // Any point short breaks the words; a point spare is only room.
+            let short = needed.width > had.width || needed.height > had.height
+            guard short || abs(needed.width - had.width) > 1 || abs(needed.height - had.height) > 1 else { return nil }
             place(shown, size: needed)
             Self.log.notice(
                 """
@@ -253,15 +257,19 @@
             return CGSize(width: ceil(fitted.width) - inset * 2, height: ceil(fitted.height) - inset * 2)
         }
 
-        /// The label's size in a hosting view of its own, for tests.
-        static func measure(_ content: TooltipContent, width: CGFloat? = nil) -> CGSize {
-            measure(NSHostingController(rootView: TooltipLabel(content: content)), content, width: width)
+        /// The label's size in a hosting view of its own at `scale`, for tests.
+        static func measure(_ content: TooltipContent, scale: CGFloat, width: CGFloat? = nil) -> CGSize {
+            measure(NSHostingController(rootView: TooltipLabel(content: content, scale: scale)), content, width: width)
         }
     }
 
     /// A small solid label, legible over anything: `floating` with a hairline and a soft shadow.
     private struct TooltipLabel: View {
         let content: TooltipContent
+        /// Text lays out to whole pixels, so a label is a point narrower or wider at 2x than at 1x.
+        /// Set rather than inherited: a hosting view outside a window and one inside it can
+        /// otherwise disagree, and the label measured before it's shown wouldn't fit once drawn.
+        let scale: CGFloat
 
         var body: some View {
             HStack(alignment: .firstTextBaseline, spacing: 6 * content.zoom) {
@@ -291,6 +299,7 @@
             }
             .padding(TooltipPanel.inset)
             .accessibilityHidden(true)
+            .environment(\.displayScale, scale)
         }
 
         /// The widest word's width at the label's size, rounded up, and no wider than a label

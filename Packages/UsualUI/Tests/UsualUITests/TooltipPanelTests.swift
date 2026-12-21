@@ -9,6 +9,9 @@
         private let more = TooltipContent(text: "More", shortcut: nil, zoom: 1.1)
         private let reply = TooltipContent(text: "Reply to the selected words", shortcut: "⌘L", zoom: 1.1)
         private let anchor = CGRect(x: -19600, y: -19800, width: 30, height: 30)
+        /// Set, not the test window's: an off-screen window takes its scale from whatever displays
+        /// the Mac has at the moment, and text is a point wider at 1x than at 2x.
+        private let scale: CGFloat = 2
 
         private func window() -> NSWindow {
             let window = NSWindow(
@@ -28,7 +31,7 @@
         /// The frame `words` gets in a panel that has shown nothing else.
         private func alone(_ words: TooltipContent, over window: NSWindow) -> CGRect {
             let panel = panel()
-            panel.show(words, at: anchor, clearing: [], over: window, fading: false)
+            panel.show(words, at: anchor, clearing: [], over: window, fading: false, scale: scale)
             defer { panel.hide() }
             return panel.frame
         }
@@ -37,9 +40,9 @@
             let window = window()
             defer { window.orderOut(nil) }
             let panel = panel()
-            panel.show(more, at: anchor, clearing: [], over: window, fading: false)
+            panel.show(more, at: anchor, clearing: [], over: window, fading: false, scale: scale)
             let first = panel.shownHost
-            panel.show(reply, at: anchor, clearing: [], over: window, fading: false, changed: true)
+            panel.show(reply, at: anchor, clearing: [], over: window, fading: false, changed: true, scale: scale)
             #expect(panel.frame == alone(reply, over: window))
             // One line: as tall as the short one.
             #expect(panel.frame.height == alone(more, over: window).height)
@@ -51,9 +54,9 @@
             let window = window()
             defer { window.orderOut(nil) }
             let panel = panel()
-            panel.show(more, at: anchor, clearing: [], over: window, fading: true)
+            panel.show(more, at: anchor, clearing: [], over: window, fading: true, scale: scale)
             panel.hide()
-            panel.show(reply, at: anchor, clearing: [], over: window, fading: true)
+            panel.show(reply, at: anchor, clearing: [], over: window, fading: true, scale: scale)
             #expect(panel.frame == alone(reply, over: window))
             panel.hide()
         }
@@ -62,7 +65,7 @@
             let window = window()
             defer { window.orderOut(nil) }
             let panel = panel()
-            panel.show(reply, at: anchor, clearing: [], over: window, fading: false)
+            panel.show(reply, at: anchor, clearing: [], over: window, fading: false, scale: scale)
             let right = panel.frame
             let host = try #require(panel.shownHost)
             // Right already: nothing to do.
@@ -72,6 +75,44 @@
             #expect(panel.settle(host) != nil)
             #expect(panel.frame == right)
             panel.hide()
+        }
+
+        @Test func settlingGrowsATipOnePointTooNarrow() throws {
+            // A label measured at another scale than the window it's drawn in came out a point
+            // narrow, which settling let stand: "Reply to the selected / words" (December 2026).
+            let window = window()
+            defer { window.orderOut(nil) }
+            let panel = panel()
+            panel.show(reply, at: anchor, clearing: [], over: window, fading: false, scale: scale)
+            let right = panel.frame
+            let host = try #require(panel.shownHost)
+            panel.setFrame(
+                CGRect(x: right.minX, y: right.minY, width: right.width - 1, height: right.height), display: false)
+            #expect(panel.settle(host) != nil)
+            #expect(panel.frame.size == right.size)
+            // A point wider is left alone: the words fit.
+            panel.setFrame(
+                CGRect(x: right.minX, y: right.minY, width: right.width + 1, height: right.height), display: false)
+            #expect(panel.settle(host) == nil)
+            panel.hide()
+        }
+
+        @Test(arguments: [1, 2] as [CGFloat])
+        func theLabelIsMeasuredAtTheScaleItsDrawnAt(scale: CGFloat) throws {
+            // Whatever the window's own scale, measured before showing and again once drawn agree.
+            let window = window()
+            defer { window.orderOut(nil) }
+            let panel = panel()
+            panel.show(reply, at: anchor, clearing: [], over: window, fading: false, scale: scale)
+            let host = try #require(panel.shownHost)
+            #expect(panel.frame.width == TooltipPanel.measure(reply, scale: scale).width + TooltipPanel.inset * 2)
+            #expect(panel.settle(host) == nil)
+            panel.hide()
+        }
+
+        @Test func aLabelIsAPointWiderAtOneX() {
+            // Why the scale is set: the same words, a point apart.
+            #expect(TooltipPanel.measure(reply, scale: 1).width == TooltipPanel.measure(reply, scale: 2).width + 1)
         }
 
         /// Real labels, and one that needs two lines.
@@ -87,11 +128,13 @@
             defer { window.orderOut(nil) }
             let panel = panel()
             for zoom in Self.zooms {
-                let oneLine = TooltipPanel.measure(TooltipContent(text: "More", shortcut: nil, zoom: zoom)).height
+                let oneLine = TooltipPanel.measure(
+                    TooltipContent(text: "More", shortcut: nil, zoom: zoom), scale: scale
+                ).height
                 for (text, shortcut) in Self.labels {
                     let words = TooltipContent(text: text, shortcut: shortcut, zoom: zoom)
-                    panel.show(words, at: anchor, clearing: [], over: window, fading: false)
-                    let fresh = TooltipPanel.measure(words)
+                    panel.show(words, at: anchor, clearing: [], over: window, fading: false, scale: scale)
+                    let fresh = TooltipPanel.measure(words, scale: scale)
                     let inset = TooltipPanel.inset
                     #expect(panel.frame.width == fresh.width + inset * 2, "\(text) at \(zoom)")
                     #expect(panel.frame.height == fresh.height + inset * 2, "\(text) at \(zoom)")
@@ -106,12 +149,14 @@
         @Test func aWordIsNeverBrokenHoweverLittleRoomItsOffered() {
             // The panel once got 93 pt for "Library ⇧⌘L" at 110%, which needs 101: "Librar / y".
             for zoom in Self.zooms {
-                let oneLine = TooltipPanel.measure(TooltipContent(text: "More", shortcut: nil, zoom: zoom)).height
+                let oneLine = TooltipPanel.measure(
+                    TooltipContent(text: "More", shortcut: nil, zoom: zoom), scale: scale
+                ).height
                 for (text, shortcut) in Self.labels where !text.contains(" ") {
                     let words = TooltipContent(text: text, shortcut: shortcut, zoom: zoom)
-                    let needs = TooltipPanel.measure(words)
+                    let needs = TooltipPanel.measure(words, scale: scale)
                     for short in [needs.width - 1, needs.width - 8, needs.width / 2] {
-                        let squeezed = TooltipPanel.measure(words, width: short)
+                        let squeezed = TooltipPanel.measure(words, scale: scale, width: short)
                         #expect(squeezed.height == oneLine, "\(text) at \(zoom) in \(short)")
                         #expect(squeezed.width >= needs.width - 1, "\(text) at \(zoom) in \(short)")
                     }
@@ -126,7 +171,7 @@
             defer { window.orderOut(nil) }
             let panel = panel()
             let words = TooltipContent(text: "Library", shortcut: "⇧⌘L", zoom: 1.1)
-            panel.show(words, at: anchor, clearing: [], over: window, fading: false)
+            panel.show(words, at: anchor, clearing: [], over: window, fading: false, scale: scale)
             let host = try #require(panel.shownHost)
             #expect(panel.contentView !== host.view)
             #expect(host.view.superview === panel.contentView)
@@ -146,9 +191,9 @@
             let window = window()
             defer { window.orderOut(nil) }
             let panel = panel()
-            panel.show(more, at: anchor, clearing: [], over: window, fading: false)
+            panel.show(more, at: anchor, clearing: [], over: window, fading: false, scale: scale)
             let host = try #require(panel.shownHost)
-            panel.show(reply, at: anchor, clearing: [], over: window, fading: false, changed: true)
+            panel.show(reply, at: anchor, clearing: [], over: window, fading: false, changed: true, scale: scale)
             #expect(host.view.superview == nil)
             let current = try #require(panel.shownHost)
             panel.hide()
@@ -160,9 +205,9 @@
             let window = window()
             defer { window.orderOut(nil) }
             let panel = panel()
-            panel.show(reply, at: anchor, clearing: [], over: window, fading: false)
+            panel.show(reply, at: anchor, clearing: [], over: window, fading: false, scale: scale)
             let old = try #require(panel.shownHost)
-            panel.show(more, at: anchor, clearing: [], over: window, fading: false)
+            panel.show(more, at: anchor, clearing: [], over: window, fading: false, scale: scale)
             let shown = panel.frame
             #expect(panel.settle(old) == nil)
             #expect(panel.frame == shown)
