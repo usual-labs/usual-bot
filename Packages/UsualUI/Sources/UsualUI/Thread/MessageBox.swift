@@ -47,6 +47,8 @@ struct MessageBox: View {
     var approvalKeys: ApprovalKeys?
     let send: (String) -> Void
     let stop: () -> Void
+    /// The time, for the moment after a menu pick (`pickedAt`); tests stop it.
+    var now: () -> Date = { .now }
 
     #if os(macOS)
         @AppStorage(AppPreferences.commandReturnKey) private var commandReturn = false
@@ -58,7 +60,8 @@ struct MessageBox: View {
     #endif
     /// The menu row Return picks.
     @State private var highlighted = 0
-    /// When Return last picked from the menu: the field may still submit for that same press.
+    /// When Return last picked from the menu, or (iPhone) added a line: the field may still
+    /// submit for that same press, and a Return straight after a pick mustn't send what you picked.
     @State private var pickedAt: Date?
     /// Escape closes the menu until you type again.
     @State private var dismissedText: String?
@@ -492,10 +495,17 @@ struct MessageBox: View {
         press.modifiers.subtracting([.capsLock, .numericPad]).isEmpty
     }
 
+    #if os(macOS)
+        /// Keypad Enter, or Fn-Return on a laptop, which arrives as Enter with Fn held.
+        static func enter(_ press: KeyPress) -> Bool {
+            press.modifiers.subtracting([.capsLock, .numericPad, .function]).isEmpty
+        }
+    #endif
+
     private func pickHighlighted() -> KeyPress.Result {
         guard !menu.isEmpty else { return .ignored }
         pick(menu[min(highlighted, menu.count - 1)])
-        pickedAt = .now
+        pickedAt = now()
         return .handled
     }
 
@@ -528,12 +538,13 @@ struct MessageBox: View {
                 } else {
                     insertLineBreak()
                 }
-                pickedAt = .now
+                // No `pickedAt` here: the Mac doesn't submit again for a handled key, and a second
+                // message sent at once must go.
                 return .handled
             #else
                 guard press.modifiers.contains(.shift) else { return .ignored }
                 insertLineBreak()
-                pickedAt = .now
+                pickedAt = now()
                 return .handled
             #endif
         }
@@ -554,7 +565,7 @@ struct MessageBox: View {
         #if os(macOS)
             // Keypad Enter used to submit through onSubmit. It isn't Return's approval shortcut.
             .onKeyPress(KeyEquivalent("\u{3}"), phases: .down) { press in
-                guard Self.bare(press), !input.isComposing else { return .ignored }
+                guard Self.enter(press), !input.isComposing else { return .ignored }
                 submit()
                 return .handled
             }
@@ -740,7 +751,7 @@ struct MessageBox: View {
     private func submit(queueing: Bool = false) {
         // Return with a menu open picks its row. On iPhone the field submits for the same press
         // after the key handler picked, which must not send the command you just picked.
-        if let pickedAt, Date.now.timeIntervalSince(pickedAt) < 0.3 {
+        if let pickedAt, now().timeIntervalSince(pickedAt) < 0.3 {
             self.pickedAt = nil
             return
         }
