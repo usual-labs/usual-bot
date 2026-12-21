@@ -1,10 +1,11 @@
 import Foundation
 
-/// Finding words in the open chat or room, and the message a quote or a pin points at. It reads
-/// the same text as search across chats (`MessageSearch`): yours and the agents', not tool steps,
-/// command output or Hermes's notes, and not a reply's quote, which is another message.
+/// Finding a phrase in the open chat or room, and the message a quote or a pin points at. Find
+/// reads what each message draws, as the app gives it (`Index`); quotes, pins and the rail read
+/// the plain text search across chats does (`MessageSearch.plain`).
 public enum ChatFind {
-    /// What Find looks in: the message as a reader sees it, on one line. `nil` for what it skips.
+    /// A message as a reader sees it, on one line, for the rail. `nil` for what it skips: tool
+    /// steps, command output and Hermes's notes.
     public static func plain(of item: TranscriptItem) -> String? {
         switch item.content {
         case .user(let text), .assistant(let text), .member(_, let text):
@@ -15,59 +16,85 @@ public enum ChatFind {
         }
     }
 
-    /// One chat's messages ready to search, built again only when its transcript changes.
+    /// One chat's messages ready to find in. Each message's texts are read once, and again only
+    /// when it changes: a chat's items change as a reply is written, and reading all of them
+    /// again each time cost a long chat's Find a parse of every message.
     public struct Index: Sendable {
-        /// Enough to tell a transcript changed: the text of a message never changes in place.
+        /// Enough to tell a transcript changed: items are appended, removed or renumbered.
         private struct Signature: Equatable, Sendable {
             let count: Int
             let first: Int?
             let last: Int?
         }
 
+        /// A message's texts as drawn, and folded (`FindPhrase.paragraphs(of:)`) for a fast
+        /// first look.
+        private struct Read: Sendable {
+            let content: TranscriptItem.Content
+            let texts: [String]
+            let paragraphs: [[UInt8]]
+        }
+
         private var signature: Signature?
-        private var messages: [(id: Int, folded: [UInt8])] = []
+        /// The messages Find looks in, oldest first.
+        private var messages: [(id: Int, read: Read)] = []
+        private var read: [Int: Read] = [:]
+        /// How many messages the last call read, rather than kept from before.
+        public private(set) var lastRead = 0
 
         public init() {}
 
-        /// The items holding every word of `query`, newest first: Find starts at the bottom of the
-        /// chat, and each step goes further back. Empty for a query too short to search with.
-        public mutating func matches(_ query: String, in items: [TranscriptItem]) -> [Int] {
-            guard let search = MessageSearch(query) else { return [] }
+        /// The items holding the phrase `query` (`FindPhrase`) in one of their `texts`, newest
+        /// first: Find starts at the bottom of the chat, and each step goes further back. `texts`
+        /// gives the texts a message draws, each as it's drawn and marked; none for what Find
+        /// skips. A message counts only where `FindPhrase.ranges` finds the phrase, which is
+        /// what's marked: folding alone would count "se" in "Straße", which folds to "strasse".
+        /// Empty for a query too short to search with. `stop` is asked between messages while a
+        /// chat is read: once it says so, the call ends with nothing found, keeping what it read
+        /// for the next call to start from.
+        public mutating func matches(
+            _ query: String, in items: [TranscriptItem], texts: (TranscriptItem) -> [String],
+            stop: () -> Bool = { false }
+        ) -> [Int] {
+            lastRead = 0
+            guard let phrase = FindPhrase(query) else { return [] }
             let now = Signature(count: items.count, first: items.first?.id, last: items.last?.id)
             if now != signature {
-                signature = now
-                messages = items.compactMap { item in
-                    ChatFind.plain(of: item).map { (item.id, Array(MessageSearch.fold($0).utf8)) }
+                var kept: [Int: Read] = [:]
+                var found: [(id: Int, read: Read)] = []
+                for item in items {
+                    if stop() {
+                        read.merge(kept) { $1 }
+                        return []
+                    }
+                    let known: Read
+                    if let old = read[item.id], old.content == item.content {
+                        known = old
+                    } else {
+                        let drawn = texts(item)
+                        known = Read(
+                            content: item.content, texts: drawn, paragraphs: drawn.flatMap(FindPhrase.paragraphs(of:)))
+                        lastRead += 1
+                    }
+                    kept[item.id] = known
+                    if !known.texts.isEmpty { found.append((item.id, known)) }
                 }
+                signature = now
+                messages = found
+                read = kept
             }
-            return messages.reversed().filter { search.matches(folded: $0.folded) }.map(\.id)
+            return messages.reversed().filter { message in
+                phrase.matches(folded: message.read.paragraphs)
+                    && message.read.texts.contains { !phrase.ranges(in: $0).isEmpty }
+            }
+            .map(\.id)
         }
     }
 
-    /// Where each word of `query` is in `text`, as a message shows it, to mark there: every place,
-    /// ignoring case and accents as `matches` does, in order, with words that overlap as one.
-    /// `text` is what's drawn, its Markdown already gone, so a word split by formatting is whole.
+    /// Where the phrase `query` is in `text`, a text a message draws on its own, to mark there:
+    /// each whole place, in order (`FindPhrase.ranges`). Nothing for a query too short to find with.
     public static func ranges(of query: String, in text: String) -> [Range<String.Index>] {
-        guard let search = MessageSearch(query) else { return [] }
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
-        var found: [Range<String.Index>] = []
-        for word in Set(search.words) {
-            var from = text.startIndex
-            while from < text.endIndex, let range = text.range(of: word, options: options, range: from..<text.endIndex)
-            {
-                found.append(range)
-                from = range.upperBound
-            }
-        }
-        var merged: [Range<String.Index>] = []
-        for range in found.sorted(by: { $0.lowerBound < $1.lowerBound }) {
-            if let last = merged.last, range.lowerBound <= last.upperBound {
-                merged[merged.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound)
-            } else {
-                merged.append(range)
-            }
-        }
-        return merged
+        FindPhrase(query)?.ranges(in: text) ?? []
     }
 
     // MARK: - Quotes

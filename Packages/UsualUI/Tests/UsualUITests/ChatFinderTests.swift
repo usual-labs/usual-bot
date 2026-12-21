@@ -22,7 +22,7 @@ struct ChatFinderTests {
         return finder
     }
 
-    @Test func findStartsAtTheNewestMatchAndStepsBackRoundAndForward() {
+    @Test func findStartsAtTheNewestMatchAndStepsBackRoundAndForward() async {
         let finder = finder([
             item(0, .user("deploy the site")), item(1, .assistant("Deployed.")),
             item(2, .user("deploy again")), item(3, .assistant("Deploying now")),
@@ -30,6 +30,7 @@ struct ChatFinderTests {
         finder.open()
         finder.query = "deploy"
         finder.queryChanged()
+        await finder.searched()
         #expect(finder.matches == [3, 2, 1, 0])
         #expect(finder.countText == "1 of 4")
         #expect(finder.mark(of: 3) == .current)
@@ -50,11 +51,12 @@ struct ChatFinderTests {
         #expect(finder.countText.isEmpty)
     }
 
-    @Test func noMatchesSaysSoAndAnotherChatClosesTheBar() {
+    @Test func noMatchesSaysSoAndAnotherChatClosesTheBar() async {
         let finder = finder([item(0, .user("hello there"))])
         finder.open()
         finder.query = "goodbye"
         finder.queryChanged()
+        await finder.searched()
         #expect(finder.countText == "No matches")
         finder.show("atlas")
         #expect(!finder.isFinding)

@@ -1,4 +1,5 @@
 import Foundation
+import HermesKit
 
 /// Maths in a reply, typeset by KaTeX in a web view (`RenderedBlock`). `display`: a formula on its
 /// own lines (`$$…$$` or `\[…\]`), whose `text` is the TeX. Otherwise a paragraph with `$…$` or
@@ -193,24 +194,33 @@ enum MathText {
     // MARK: - The page's HTML
 
     /// A paragraph as HTML for the page: bold, italic, code, struck-out and links from its
-    /// Markdown, and each formula as an element KaTeX fills in.
-    static func html(paragraph markdown: String) -> String {
-        let chars = Array(markdown)
-        let spans = spans(in: markdown)
-        // Formulas are swapped for markers Markdown leaves alone, so `a_1*b*` stays TeX.
-        var marked = ""
-        var at = 0
-        for (index, span) in spans.enumerated() {
-            marked += String(chars[at..<span.range.lowerBound]) + "\u{E000}\(index)\u{E001}"
-            at = span.range.upperBound
-        }
-        marked += String(chars[at...])
-        let options = AttributedString.MarkdownParsingOptions(
-            interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
-        let parsed = (try? AttributedString(markdown: marked, options: options)) ?? AttributedString(marked)
+    /// Markdown, and each formula as an element KaTeX fills in. `find`: Find's phrase, marked in
+    /// the words between the formulas (`words(paragraph:)`) with `style` on each `<mark>`.
+    static func html(paragraph markdown: String, find: (query: String, style: String)? = nil) -> String {
+        let (parsed, spans) = parsed(paragraph: markdown)
+        let marks = find.map { marks(of: $0.query, in: parsed) } ?? []
+        let open = find.map { "<mark style=\"\(escaped($0.style))\">" } ?? ""
         var html = ""
+        var offset = 0
         for run in parsed.runs {
-            var piece = escaped(String(parsed[run.range].characters)).replacingOccurrences(of: "\n", with: "<br>")
+            let characters = Array(parsed[run.range].characters)
+            // The run's words, the phrase's parts in it marked.
+            var piece = ""
+            var at = 0
+            while at < characters.count {
+                let place = offset + at
+                if let mark = marks.first(where: { $0.contains(place) }) {
+                    let end = min(mark.upperBound - offset, characters.count)
+                    piece += open + text(characters[at..<end]) + "</mark>"
+                    at = end
+                } else {
+                    let next = marks.first { $0.lowerBound > place }.map { $0.lowerBound - offset } ?? characters.count
+                    let end = min(next, characters.count)
+                    piece += text(characters[at..<end])
+                    at = end
+                }
+            }
+            offset += characters.count
             let inline = run.inlinePresentationIntent ?? []
             if inline.contains(.code) { piece = "<code>\(piece)</code>" }
             if inline.contains(.stronglyEmphasized) { piece = "<strong>\(piece)</strong>" }
@@ -226,6 +236,74 @@ enum MathText {
                 of: "\u{E000}\(index)\u{E001}", with: element(span.tex, display: span.display))
         }
         return html
+    }
+
+    /// The words of a paragraph with maths in it as the page draws them, each run between two
+    /// formulas on its own: what Find looks in. A formula is drawn by KaTeX, where nothing is
+    /// marked, so a phrase that would run through one isn't found.
+    static func words(paragraph markdown: String) -> [String] {
+        let text = String(parsed(paragraph: markdown).0.characters)
+        var words: [String] = []
+        var start = text.startIndex
+        for formula in formulas(in: text) + [text.endIndex..<text.endIndex] {
+            words.append(String(text[start..<formula.lowerBound]))
+            start = formula.upperBound
+        }
+        return words.filter { !$0.allSatisfy(\.isWhitespace) }
+    }
+
+    /// The paragraph's Markdown parsed, each formula swapped for a marker Markdown leaves alone,
+    /// so `a_1*b*` stays TeX.
+    private static func parsed(paragraph markdown: String) -> (AttributedString, [Span]) {
+        let chars = Array(markdown)
+        let spans = spans(in: markdown)
+        var marked = ""
+        var at = 0
+        for (index, span) in spans.enumerated() {
+            marked += String(chars[at..<span.range.lowerBound]) + "\u{E000}\(index)\u{E001}"
+            at = span.range.upperBound
+        }
+        marked += String(chars[at...])
+        let options = AttributedString.MarkdownParsingOptions(
+            interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
+        return ((try? AttributedString(markdown: marked, options: options)) ?? AttributedString(marked), spans)
+    }
+
+    /// Where the formulas' markers are in the parsed paragraph's text.
+    private static func formulas(in text: String) -> [Range<String.Index>] {
+        var found: [Range<String.Index>] = []
+        var from = text.startIndex
+        while let open = text[from...].firstIndex(of: "\u{E000}"),
+            let close = text[open...].firstIndex(of: "\u{E001}")
+        {
+            found.append(open..<text.index(after: close))
+            from = text.index(after: close)
+        }
+        return found
+    }
+
+    /// Where Find's phrase is in the parsed paragraph, in characters, within the words between
+    /// formulas as `words(paragraph:)` gives them.
+    private static func marks(of query: String, in parsed: AttributedString) -> [Range<Int>] {
+        let text = String(parsed.characters)
+        var marks: [Range<Int>] = []
+        var start = text.startIndex
+        for formula in formulas(in: text) + [text.endIndex..<text.endIndex] {
+            let words = text[start..<formula.lowerBound]
+            let base = text.distance(from: text.startIndex, to: start)
+            for range in ChatFind.ranges(of: query, in: String(words)) {
+                let piece = String(words)
+                let lower = base + piece.distance(from: piece.startIndex, to: range.lowerBound)
+                marks.append(lower..<(lower + piece.distance(from: range.lowerBound, to: range.upperBound)))
+            }
+            start = formula.upperBound
+        }
+        return marks
+    }
+
+    /// Words for the page: escaped, a line break kept.
+    private static func text(_ characters: ArraySlice<Character>) -> String {
+        escaped(String(characters)).replacingOccurrences(of: "\n", with: "<br>")
     }
 
     /// A formula for KaTeX to fill in: `RenderedPage`'s script renders every `.m`.
