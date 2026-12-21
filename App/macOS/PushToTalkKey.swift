@@ -147,19 +147,27 @@
     @MainActor
     private final class PillPanel {
         private let panel: NSPanel
-        private let hosting: NSHostingController<PushToTalkPill>
+        private let hosting: NSHostingController<FitsWindow<PushToTalkPill>>
+        /// Keeps the window's size within the least and most the pill can be, from its top-left
+        /// corner.
+        private let fit: WindowFit
         private let talk: PushToTalk
         var keyName: String {
-            didSet { if keyName != oldValue { hosting.rootView = PushToTalkPill(talk: talk, keyName: keyName) } }
+            didSet {
+                if keyName != oldValue {
+                    hosting.rootView = FitsWindow(PushToTalkPill(talk: talk, keyName: keyName), fit: fit)
+                }
+            }
         }
         private static let size = NSSize(width: 480, height: 120)
 
         init(talk: PushToTalk, keyName: String) {
             self.talk = talk
             self.keyName = keyName
-            hosting = NSHostingController(rootView: PushToTalkPill(talk: talk, keyName: keyName))
+            let fit = WindowFit()
+            self.fit = fit
+            hosting = NSHostingController(rootView: FitsWindow(PushToTalkPill(talk: talk, keyName: keyName), fit: fit))
             hosting.sizingOptions = []
-            hosting.view.frame = NSRect(origin: .zero, size: Self.size)
             // Borderless and non-activating, it can't take the keyboard from the app you're in.
             panel = NSPanel(
                 contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.nonactivatingPanel, .borderless],
@@ -172,8 +180,15 @@
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = false
-            panel.contentViewController = hosting
-            panel.setContentSize(Self.size)
+            panel.holdHostingView(hosting.view, size: Self.size)
+            // Weak: the panel holds the pill's view, which holds `fit`.
+            fit.apply = { [weak panel] extent in
+                guard let panel else { return }
+                let old = panel.frame
+                let size = extent.clamp(Self.size)
+                panel.setHostedFrame(
+                    NSRect(x: old.minX, y: old.maxY - size.height, width: size.width, height: size.height))
+            }
         }
 
         /// Placed when it appears, then left where it is until it goes.
@@ -182,8 +197,13 @@
             let mouse = NSEvent.mouseLocation
             if let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main {
                 let area = screen.visibleFrame
-                panel.setFrameOrigin(NSPoint(x: area.midX - Self.size.width / 2, y: area.minY + 60))
+                // Where its top was when SwiftUI sized the window: 60 pt up, for a pill 120 tall.
+                panel.setFrameTopLeftPoint(
+                    NSPoint(x: area.midX - Self.size.width / 2, y: area.minY + 60 + Self.size.height))
             }
+            // At the pill's own size from the start: nothing else is laying out here.
+            panel.contentView?.layoutSubtreeIfNeeded()
+            fit.flush()
             panel.orderFrontRegardless()
         }
 
