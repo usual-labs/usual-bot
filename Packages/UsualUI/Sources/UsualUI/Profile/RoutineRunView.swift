@@ -42,7 +42,7 @@ struct RoutineRunView: View {
     @ViewBuilder private var content: some View {
         if run.isScriptOnly {
             if let preview = run.preview {
-                AgentBubble { MarkdownView(preview) }
+                SplitReply(text: preview)
             }
             Text("A script ran. This is the start of what it printed.")
                 .scaledFont(size: 12.5)

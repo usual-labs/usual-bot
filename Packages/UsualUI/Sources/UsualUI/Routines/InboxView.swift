@@ -167,7 +167,7 @@ struct InboxResultView: View {
                         .scaledFont(size: 13)
                         .foregroundStyle(Theme.secondaryInk)
                 } else {
-                    AgentBubble { MarkdownView(chat.state.draft) }
+                    SplitReply(text: chat.state.draft)
                 }
             }
         }
