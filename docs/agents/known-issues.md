@@ -548,13 +548,35 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **"Tomorrow" in an old message means tomorrow from now.** `NSDataDetector` takes no reference
   date, so a relative date in a reply from last week is read against today when you tap it. The
   event sheet shows the date before anything is saved.
-- **Find's jump to a match far up a long chat takes seconds** (measured headless on the demo's
-  Scribe, December 2026: about 1.5 s to a match some 800 rows up, while matching takes 0.3 s at
-  most). The transcript shows a window of rows, and `TranscriptWindow.showEarlier(including:)`
-  widens it down to the match, so every row between is built and laid out (`WholePixelStack`
-  isn't lazy). Fixing it takes showing a window around the match apart from the newest rows (the
-  older-messages idea in `improvement-ideas.md`). Typing doesn't jump to a row not built;
-  Return does, and that's where the seconds are.
+- **A jump far up still costs one pass of about a dozen rows** (`TranscriptWindow.go`: six
+  shown rows either side of the message, apart from the newest). Headless, Debug, on the demo's
+  Scribe (882 items, December 2026): 70–160 ms of the main thread in one pass at a load of 9–17,
+  shown in 0.13–0.28 s, against 2.6 s and 800-odd rows before. On screen it's unmeasured; before
+  the change it took about four times the headless figure there. Fewer rows either side would
+  leave the message off the middle. The transcript's own body walks every item on each update
+  (about 10 ms in that chat), two or three times per jump. Opening a chat at a NEW line far up still builds
+  every row from the line to the newest: the opening places the line with the rows below it
+  (`RowAnchor.Hold`), and isn't windowed. `transcript.jump ms= rows=` in the log says how long a
+  jump took to show its message on the Mac, and how many rows were built then.
+  A jump from a window already built far down (about 550 rows, after scrolling down through many
+  lots) took 555 ms by that log, 3.6 s on screen at a load of 34, against about 200 ms from a
+  fresh jump: the rows it leaves are taken down in the same pass, which the way back (End, the
+  button) pays too. Not fixed: it would take dropping rows in lots, as they're built. Once, at a
+  load of 34, a wheel turned hard (600 lines an event) moved nothing for about 15 s after a jump;
+  not seen at a load of 13. The source has no wait a fast wheel holds off for the lot under the
+  reader: input holds off only spare lots, built when a screen or more is ready below
+  (`ScrollTracker.spareWait`).
+- **On iPhone a far jump still builds every row down to the newest** (3.5–4.5 s to a pinned
+  message in the demo's Scribe on a Simulator). The window of its own (`TranscriptWindow.go`) is
+  Mac-only (`jumpsApart`): on iPhone the landing, written for a window that runs to the newest,
+  put a pinned message's start under the banner, or off screen. Doing it there needs the landing
+  checked on a phone screen.
+- **Item IDs don't rise down a chat.** A message placed earlier, as a turn sent from another
+  device or the queue is (`insertPrompt`), or a notice (`insertNotice`), takes the next ID. So an
+  ID says nothing about where its item is: find items by exact ID or work by position. The
+  transcript's window once ended at the last item with an ID at most its own, which can be the
+  newest, and so built the whole chat. `ItemView` still dims the messages after the one being
+  edited by `item.id > editingFrom`, which also dims an earlier-placed one with a higher ID.
 - **What a row keeps for itself isn't Find's:** a JSON block switched to its tree is counted
   with nothing marked (Find reads the block as written), and a routine's result opened with Show
   All is marked past its start but counted only by its start. Find would need the rows' state.
