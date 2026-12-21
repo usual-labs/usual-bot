@@ -44,6 +44,15 @@ extension View {
     }
 }
 
+extension LibraryReading {
+    /// What every window's Library and picture viewer read, from `model`.
+    @MainActor init(_ model: AppModel) {
+        self.init(
+            contents: { model.library() }, revision: { model.libraryRevision() },
+            roomFile: { try await model.libraryData($0) }, pictures: { model.pictures(in: $0) })
+    }
+}
+
 extension ChatLinking {
     /// Links from `model`; on the Mac, `openWindow` opens a chat in a window of its own.
     @MainActor init(_ model: AppModel, openWindow: ((ChatWindowID) -> Void)? = nil) {
@@ -71,6 +80,10 @@ extension ChatLinking {
         /// This window, to the model: which chat it shows, and whether you're at it.
         @State private var token = UUID().uuidString
         @State private var isLooking = false
+        /// The picture viewer is open over this window, and takes the keys.
+        @State private var showsPicture = false
+        /// A message the picture viewer's Show in Chat asked for, until the chat has scrolled to it.
+        @State private var jump: MessageJump?
         /// This is the window in front, whose chat the push plugin hears you're reading.
         @Environment(\.appearsActive) private var appearsActive
 
@@ -85,6 +98,15 @@ extension ChatLinking {
             // the branch going would otherwise take its `onDisappear`, and the window's place in
             // `windowChats`, with it.
             ZStack { content }
+                // Pictures open over this window, among the chat's others, as in the main one.
+                .pictureViewer(
+                    library: LibraryReading(model),
+                    chatName: { chat in contactName(chat) },
+                    isShown: $showsPicture
+                ) { chat, itemID in
+                    jump = MessageJump(contactID: chat, itemID: itemID)
+                }
+                .environment(\.messageBoxTakesTyping, !showsPicture)
                 .modelEnvironment(model)
                 .environment(\.chatLinking, linking)
                 .environment(\.readMarking, ReadMarking(model))
@@ -153,11 +175,12 @@ extension ChatLinking {
                         (model.contacts + model.hiddenBots).filter { $0.kind == .agent }.map { ($0.id, $0) },
                         uniquingKeysWith: { first, _ in first }),
                     hidden: Set(model.hiddenBots.map(\.id)),
-                    skills: { $0.kind == .agent ? model.skills(for: $0) : nil }, planLimits: model.planLimits)
+                    skills: { $0.kind == .agent ? model.skills(for: $0) : nil }, planLimits: model.planLimits,
+                    jump: jump, jumped: { jump = nil })
             } else if let contact, contact.kind == .agent {
                 ThreadPane(
                     contact: contact, members: [], thread: model.thread(for: contact),
-                    open: { model.openThread(for: contact) }
+                    open: { model.openThread(for: contact) }, jump: jump, jumped: { jump = nil }
                 )
                 // Files open beside the chat, as in the main window; there's no profile to make way for.
                 .fileViewer(in: contact.id, otherPanel: .constant(false))
@@ -203,6 +226,10 @@ extension ChatLinking {
             let byID = Dictionary(
                 (model.sidebarContacts + model.hiddenBots).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             return ContactList.members(of: contact, in: byID)
+        }
+
+        private func contactName(_ chat: Contact.ID) -> String {
+            (model.sidebarContacts + model.hiddenBots).first { $0.id == chat }?.name ?? ""
         }
 
         /// A Bot named in this chat opens in the main window.

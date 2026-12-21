@@ -30,20 +30,28 @@ struct PictureViewer: View {
     let close: () -> Void
 
     @Environment(\.media) private var store
-    @State private var index: Int
+    @State var index: Int
     @State private var loaded: Loaded?
-    @State private var problem: String?
+    @State var problem: String?
     @State private var attempt = 0
-    @State private var zoom = PictureZoom()
-    @GestureState private var pinch: CGFloat = 1
-    @GestureState private var drag: CGSize = .zero
+    @State var zoom = PictureZoom()
+    @GestureState var pinch: CGFloat = 1
+    @GestureState var drag: CGSize = .zero
     /// What an action just did, such as "Copied", for a moment.
     @State private var note: String?
     #if os(macOS)
-        @State private var saving = false
+        @State var saving = false
         /// What had the keyboard before the viewer opened, such as the message box: given back on
         /// close. Left with it, Return under the viewer would send a draft you can't see.
         @State private var heldFocus: NSResponder?
+        /// The press a click on the backdrop began with (`NSEvent.timestamp`), and when the
+        /// window last came forward or a menu ended: a click that did either doesn't close.
+        @State var press: (at: TimeInterval, count: Int)?
+        @State var quietSince: TimeInterval = 0
+        /// The "Try Again" box, which a click doesn't close the viewer through.
+        @State var problemFrame: CGRect?
+        /// The picture area's size and its place in the window, for scrolling and the Debug log.
+        @State var stageFrame: CGRect = .zero
     #endif
 
     init(
@@ -62,7 +70,9 @@ struct PictureViewer: View {
         let id: String
         let data: Data
         let image: Image
-        /// A copy on this device, for Share.
+        /// Its size in pixels, as decoded: where it sits on screen.
+        let pixels: CGSize
+        /// A copy on this device, for Share and Open in Preview.
         let file: URL?
     }
 
@@ -72,9 +82,9 @@ struct PictureViewer: View {
         static let fullPixels = 3072
     #endif
 
-    private var pictures: [ChatPicture] { showing.pictures }
-    private var current: ChatPicture { pictures[min(index, pictures.count - 1)] }
-    private var shown: Loaded? { loaded?.id == current.id ? loaded : nil }
+    var pictures: [ChatPicture] { showing.pictures }
+    var current: ChatPicture { pictures[min(index, pictures.count - 1)] }
+    var shown: Loaded? { loaded?.id == current.id ? loaded : nil }
     private var spoken: String {
         ChatPicture.spoken(current, at: index, of: pictures.count, chatName: showing.chatName)
     }
@@ -103,6 +113,8 @@ struct PictureViewer: View {
         }
         #if os(macOS)
             .onKeyEvents(.keyDown) { event in key(event) }
+            .onKeyEvents(.scrollWheel) { event in scroll(event) }
+            .watchesForStolenClicks($quietSince)
             .onAppear {
                 guard let window = NSApp.keyWindow else { return }
                 heldFocus = window.firstResponder
@@ -122,6 +134,9 @@ struct PictureViewer: View {
         #else
             .statusBarHidden()
         #endif
+        #if os(macOS) && DEBUG
+            .onChange(of: shown?.id) { logPictureFrame() }
+        #endif
     }
 
     /// Fades as you swipe a picture down to close it.
@@ -140,7 +155,7 @@ struct PictureViewer: View {
         GeometryReader { geometry in
             Group {
                 if let shown {
-                    shown.image.resizable().scaledToFit()
+                    withMenu(shown.image.resizable().scaledToFit())
                 } else if let problem {
                     VStack(spacing: 10) {
                         Text(problem).multilineTextAlignment(.center)
@@ -150,8 +165,16 @@ struct PictureViewer: View {
                     .scaledFont(size: 13)
                     .foregroundStyle(.white.opacity(0.8))
                     .padding(.horizontal, 32)
+                    #if os(macOS)
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .named(Self.stageSpace))
+                        } action: {
+                            problemFrame = $0
+                        }
+                        .onDisappear { problemFrame = nil }
+                    #endif
                 } else if let placeholder {
-                    placeholder.resizable().scaledToFit()
+                    withMenu(placeholder.image.resizable().scaledToFit())
                         .overlay { ProgressView().controlSize(.small) }
                 } else {
                     ProgressView().controlSize(.small)
@@ -163,9 +186,27 @@ struct PictureViewer: View {
             .frame(width: geometry.size.width, height: geometry.size.height)
             .contentShape(Rectangle())
             .gesture(magnify)
-            .simultaneousGesture(dragging(in: geometry.size))
-            .onTapGesture(count: 2) { withAnimation(.smooth(duration: 0.2)) { zoom.toggle() } }
+            #if os(macOS)
+                .simultaneousGesture(clicking(in: geometry.size))
+                .simultaneousGesture(
+                    SpatialTapGesture(count: 2).onEnded { value in
+                        // Only on the picture: beside it, the first click already closed.
+                        guard pictureFrame(in: geometry.size)?.contains(value.location) == true else { return }
+                        withAnimation(.smooth(duration: 0.2)) { zoom.toggle() }
+                    })
+            #else
+                .simultaneousGesture(dragging(in: geometry.size))
+                .onTapGesture(count: 2) { withAnimation(.smooth(duration: 0.2)) { zoom.toggle() } }
+            #endif
         }
+        #if os(macOS)
+            .coordinateSpace(.named(Self.stageSpace))
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                stageFrame = $0
+            }
+        #endif
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken))
         .accessibilityValue(Text(verbatim: current.name))
@@ -183,21 +224,23 @@ struct PictureViewer: View {
 
     #if os(macOS)
         /// Room for the bar above and the arrows beside.
-        private static let margin = EdgeInsets(top: 64, leading: 72, bottom: 32, trailing: 72)
+        static let margin = EdgeInsets(top: 64, leading: 72, bottom: 32, trailing: 72)
     #else
-        private static let margin = EdgeInsets()
+        static let margin = EdgeInsets()
     #endif
 
     /// A small copy the chat already decoded, shown while the full one loads.
-    private var placeholder: Image? {
+    var placeholder: DecodedImages.Entry? {
+        // A waiting picture's name isn't a gateway path, whatever the cache holds by it.
+        guard current.data == nil else { return nil }
         for pixels in [1400, 400] {
             let key = DecodedImages.key(current.source, profile: current.profile, maxPixels: pixels)
-            if let entry = DecodedImages.shared.entry(key) { return entry.image }
+            if let entry = DecodedImages.shared.entry(key) { return entry }
         }
         return nil
     }
 
-    private var position: CGSize {
+    var position: CGSize {
         if zoom.isZoomed {
             return CGSize(width: zoom.offset.width + drag.width, height: zoom.offset.height + drag.height)
         }
@@ -237,7 +280,7 @@ struct PictureViewer: View {
             }
     }
 
-    private func step(_ by: Int) {
+    func step(_ by: Int) {
         let next = index + by
         guard pictures.indices.contains(next) else { return }
         index = next
@@ -257,7 +300,7 @@ struct PictureViewer: View {
             guard picture.id == current.id else { return }
             // Only the picture shown stays: the one before lets go here.
             loaded = Loaded(
-                id: picture.id, data: data, image: decoded.image,
+                id: picture.id, data: data, image: decoded.image, pixels: decoded.pixels,
                 file: MediaLoading.temporaryFile(data, name: picture.name))
         } catch is CancellationError {
             // You moved on to another picture.
@@ -270,6 +313,7 @@ struct PictureViewer: View {
     /// The bytes this device has (the opened picture's, or what the chat read for its small
     /// copy), else from the gateway, the room or the web.
     private func bytes(of picture: ChatPicture) async throws -> Data {
+        if let data = picture.data { return data }
         if picture.id == pictures[showing.start].id, let data = showing.data { return data }
         for pixels in [1400, 400] {
             let key = DecodedImages.key(picture.source, profile: picture.profile, maxPixels: pixels)
@@ -286,29 +330,34 @@ struct PictureViewer: View {
             Button("Try Again") { attempt += 1 }
         }
         if current.itemID != nil {
-            Button("Show in Chat", systemImage: "text.bubble") { showInChat(current) }
+            Button("Show in Chat", systemImage: "text.bubble") { run(.showInChat) }
         }
         if let shown {
-            Button("Copy", systemImage: "doc.on.doc") {
-                PictureActions.copy(shown.data, name: current.name)
-                tell(String(localized: "Copied"))
-            }
+            Button("Copy", systemImage: "doc.on.doc") { run(.copy) }
             #if os(macOS)
-                Button("Save As…", systemImage: "square.and.arrow.down") { saving = true }
+                Button("Save As…", systemImage: "square.and.arrow.down") { run(.saveAs) }
             #else
-                Button("Save to Photos", systemImage: "square.and.arrow.down") { save(shown.data) }
+                Button("Save to Photos", systemImage: "square.and.arrow.down") { run(.saveAs) }
             #endif
             if let file = shown.file {
                 ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") }
             }
+            #if os(macOS)
+                if shown.file != nil {
+                    Button("Open in Preview", systemImage: "eye") { run(.openInPreview) }
+                }
+                if zoom.canZoomIn { Button("Zoom In", systemImage: "plus.magnifyingglass") { zoomIn() } }
+                if zoom.canZoomOut { Button("Zoom Out", systemImage: "minus.magnifyingglass") { zoomOut() } }
+            #endif
         }
     }
 
     private var chrome: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                PictureViewerButton(title: "Close", systemImage: "xmark", shortcut: .escape, action: close)
-                    .keyboardShortcut(.cancelAction)
+                #if os(iOS)
+                    closeButton
+                #endif
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: current.name)
                         .scaledFont(size: 14, weight: .semibold)
@@ -321,9 +370,21 @@ struct PictureViewer: View {
                 }
                 .foregroundStyle(.white)
                 .accessibilityHidden(true)
+                #if os(macOS)
+                    // A click on the name doesn't reach the backdrop, which would close.
+                    .contentShape(Rectangle())
+                #endif
                 Spacer(minLength: 8)
                 #if os(macOS)
-                    HStack(spacing: 8) { actionButtons }
+                    // Close last, at the right, a little apart. The buttons keep their size; a
+                    // long name gives way.
+                    HStack(spacing: 8) {
+                        actionButtons
+                        zoomButtons
+                        closeButton.padding(.leading, 6)
+                    }
+                    .fixedSize()
+                    .layoutPriority(1)
                 #endif
             }
             .padding(.horizontal, 16)
@@ -351,7 +412,9 @@ struct PictureViewer: View {
                     .padding(.bottom, 8)
             #endif
         }
-        .overlay { stepButtons }
+        #if os(macOS)
+            .overlay { stepButtons }
+        #endif
         .opacity(chromeHidden ? 0 : 1)
         .animation(.easeOut(duration: 0.15), value: zoom.isZoomed)
         .animation(.easeOut(duration: 0.2), value: note)
@@ -366,6 +429,11 @@ struct PictureViewer: View {
         #endif
     }
 
+    private var closeButton: some View {
+        PictureViewerButton(title: "Close", systemImage: "xmark", shortcut: .escape, action: close)
+            .keyboardShortcut(.cancelAction)
+    }
+
     /// "3 of 12 · from Forge · Yesterday".
     private var caption: String {
         var parts = [String(localized: "\(index + 1) of \(pictures.count)")]
@@ -376,22 +444,16 @@ struct PictureViewer: View {
 
     @ViewBuilder private var actionButtons: some View {
         if current.itemID != nil {
-            PictureViewerButton(title: "Show in Chat", systemImage: "text.bubble") { showInChat(current) }
+            PictureViewerButton(title: "Show in Chat", systemImage: "text.bubble") { run(.showInChat) }
         }
-        PictureViewerButton(title: "Copy", systemImage: "doc.on.doc", shortcut: TipShortcut("c")) {
-            guard let shown else { return }
-            PictureActions.copy(shown.data, name: current.name)
-            tell(String(localized: "Copied"))
-        }
-        .disabled(shown == nil)
+        PictureViewerButton(title: "Copy", systemImage: "doc.on.doc", shortcut: TipShortcut("c")) { run(.copy) }
+            .disabled(shown == nil)
         #if os(macOS)
-            PictureViewerButton(title: "Save As…", systemImage: "square.and.arrow.down") { saving = true }
+            PictureViewerButton(title: "Save As…", systemImage: "square.and.arrow.down") { run(.saveAs) }
                 .disabled(shown == nil)
         #else
-            PictureViewerButton(title: "Save to Photos", systemImage: "square.and.arrow.down") {
-                if let shown { save(shown.data) }
-            }
-            .disabled(shown == nil)
+            PictureViewerButton(title: "Save to Photos", systemImage: "square.and.arrow.down") { run(.saveAs) }
+                .disabled(shown == nil)
         #endif
         if let file = shown?.file {
             ShareLink(item: file) { PictureViewerButton.icon("square.and.arrow.up") }
@@ -401,31 +463,7 @@ struct PictureViewer: View {
         }
     }
 
-    /// Previous and next at the sides; on iPhone you swipe, so they're the Mac's.
-    @ViewBuilder private var stepButtons: some View {
-        #if os(macOS)
-            HStack {
-                PictureViewerButton(
-                    title: "Previous Picture", systemImage: "chevron.left",
-                    shortcut: TipShortcut(.leftArrow, modifiers: []),
-                    tipShown: index > 0
-                ) { step(-1) }
-                .opacity(index > 0 ? 1 : 0)
-                .disabled(index == 0)
-                Spacer()
-                PictureViewerButton(
-                    title: "Next Picture", systemImage: "chevron.right",
-                    shortcut: TipShortcut(.rightArrow, modifiers: []),
-                    tipShown: index < pictures.count - 1
-                ) { step(1) }
-                .opacity(index < pictures.count - 1 ? 1 : 0)
-                .disabled(index >= pictures.count - 1)
-            }
-            .padding(.horizontal, 16)
-        #endif
-    }
-
-    private func tell(_ text: String) {
+    func tell(_ text: String) {
         note = text
         AccessibilityNotification.Announcement(text).post()
         Task {
@@ -435,7 +473,7 @@ struct PictureViewer: View {
     }
 
     #if os(iOS)
-        private func save(_ data: Data) {
+        func save(_ data: Data) {
             Task {
                 do {
                     try await PictureActions.saveToPhotos(data)
@@ -446,47 +484,4 @@ struct PictureViewer: View {
             }
         }
     #endif
-
-    #if os(macOS)
-        /// ← and → move, Esc closes, ⌘+ (or ⌘=), ⌘− and ⌘0 zoom, ⌘C copies the picture. Taken
-        /// before the window's own keys, so the chat behind doesn't scroll or zoom. Every other key
-        /// without ⌘ stops here, so nothing under the viewer is typed into; ⌘ keys go on to the menus.
-        private func key(_ event: NSEvent) -> Bool {
-            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            guard modifiers.contains(.command) else {
-                if modifiers.isEmpty {
-                    switch event.keyCode {
-                    case 123: step(-1)
-                    case 124: step(1)
-                    case 53: close()
-                    default: break
-                    }
-                }
-                return true
-            }
-            guard modifiers.subtracting(.shift) == .command else { return false }
-            switch event.charactersIgnoringModifiers {
-            case "=", "+": withAnimation(.smooth(duration: 0.15)) { zoom.zoomIn() }
-            case "-": withAnimation(.smooth(duration: 0.15)) { zoom.zoomOut() }
-            case "0": withAnimation(.smooth(duration: 0.15)) { zoom = PictureZoom() }
-            case "c" where modifiers == .command:
-                guard let shown else { return true }
-                PictureActions.copy(shown.data, name: current.name)
-                tell(String(localized: "Copied"))
-            default: return false
-            }
-            return true
-        }
-    #endif
 }
-
-#if os(macOS)
-    /// The open picture's zoom, for View › Zoom In, Zoom Out and Actual Size while it shows.
-    struct PictureZoomCommand {
-        let zoom: Binding<PictureZoom>
-    }
-
-    extension FocusedValues {
-        @Entry var pictureZoom: PictureZoomCommand?
-    }
-#endif

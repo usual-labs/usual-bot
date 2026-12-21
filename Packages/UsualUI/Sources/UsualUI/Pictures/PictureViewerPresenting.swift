@@ -25,8 +25,19 @@ private struct PictureViewerPresenting: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.pictureViewing, library.map { _ in PictureViewing { open($0, $1) } })
+            .environment(
+                \.pictureViewing,
+                library.map { _ in
+                    PictureViewing(open: { open($0, $1) }) { pictures, start in
+                        showing = PictureShowing(
+                            contactID: "", chatName: "", pictures: pictures, start: start, data: nil)
+                    }
+                }
+            )
             .onChange(of: showing?.id) { isShown = showing != nil }
+            #if DEBUG && os(macOS)
+                .task { await openForStills() }
+            #endif
             #if os(macOS)
                 .coversTooltips(showing != nil)
                 .overlay {
@@ -55,6 +66,26 @@ private struct PictureViewerPresenting: ViewModifier {
             },
             close: { self.showing = nil })
     }
+
+    #if DEBUG && os(macOS)
+        /// `--demo-picture` opens the open chat's newest picture once its pictures are in, and
+        /// `--demo-picture-first` its oldest, for stills taken from outside the app.
+        private func openForStills() async {
+            let arguments = ProcessInfo.processInfo.arguments
+            let first = arguments.contains("--demo-picture-first")
+            guard first || arguments.contains("--demo-picture"), let library else { return }
+            let chat = UserDefaults.standard.string(forKey: AppModel.selectedContactKey) ?? "forge"
+            for _ in 0..<40 where !Task.isCancelled {
+                let pictures = library.pictures(chat)
+                if let picture = first ? pictures.first : pictures.last {
+                    open(chat, PictureRequest(source: picture.source, name: picture.title, profile: picture.profile))
+                    return
+                }
+                // sleep-ok: until the chat's history is in, as `USUALBOT_OPEN_PLUGINS` waits.
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
+    #endif
 
     /// The chat's pictures as this device holds them now, opened at the one asked for; that one
     /// alone when the Library doesn't have it.

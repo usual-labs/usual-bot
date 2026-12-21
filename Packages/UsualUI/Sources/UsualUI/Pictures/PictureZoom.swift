@@ -12,6 +12,9 @@ struct PictureZoom: Equatable {
     static let doubleTap: CGFloat = 2.5
 
     var isZoomed: Bool { scale > 1.001 }
+    /// Zoom In and Zoom Out are off at the ends.
+    var canZoomIn: Bool { scale < Self.range.upperBound - 0.001 }
+    var canZoomOut: Bool { isZoomed }
 
     mutating func zoomIn() { set(scale * Self.step) }
 
