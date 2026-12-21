@@ -25,6 +25,8 @@
         static let quoteBar = NSAttributedString.Key("UsualQuoteBar")
         /// Marks a detected date, place, number or path (a `DetectedTextBox`), which a click acts on.
         static let detected = NSAttributedString.Key("UsualDetectedText")
+        /// Marks a reply's block by its place: Find marks within each, as it counts (`FindText`).
+        static let findable = NSAttributedString.Key("UsualFindable")
 
         static func string(for content: MessageTextContent) -> NSAttributedString {
             switch content {
@@ -84,6 +86,11 @@
                 default:
                     continue
                 }
+                // The words, not a list item's marker before them.
+                let start =
+                    if case .listItem(let marker, _, _) = block { ("\t\(marker)\t" as NSString).length } else { 0 }
+                piece.addAttribute(
+                    findable, value: index, range: NSRange(location: start, length: piece.length - start))
                 if index < blocks.count - 1 {
                     piece.append(NSAttributedString(string: "\n", attributes: [.font: font(size)]))
                 }

@@ -52,7 +52,9 @@ public enum MessageLocation: Equatable, Sendable {
     case unavailable(String)
 }
 
-/// What a search looks for: every word of the query, in any order, ignoring case and accents.
+/// What a search across chats (⌘K) looks for: every word of the query, in any order, ignoring
+/// case and accents. Find in the open chat looks for the query as one phrase instead
+/// (`FindPhrase`): the same folding, a different rule.
 public struct MessageSearch: Sendable {
     /// Shorter queries match too much to be worth showing.
     public static let minimumLength = 2
@@ -76,7 +78,15 @@ public struct MessageSearch: Sendable {
     }
 
     static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        // Folding keeps Arabic's and Hebrew's vowel marks, which `range(of:)` with the same options
+        // ignores: without this, a word typed without them is marked but never found.
+        guard folded.unicodeScalars.contains(where: { (0x0591...0x06ED).contains($0.value) }) else { return folded }
+        return String(String.UnicodeScalarView(folded.unicodeScalars.filter { !isVowelMark($0) }))
+    }
+
+    private static func isVowelMark(_ scalar: Unicode.Scalar) -> Bool {
+        (0x0591...0x06ED).contains(scalar.value) && scalar.properties.generalCategory == .nonspacingMark
     }
 
     static func contains(_ needle: [UInt8], in haystack: [UInt8]) -> Bool {

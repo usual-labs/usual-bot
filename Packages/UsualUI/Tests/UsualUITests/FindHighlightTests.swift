@@ -7,7 +7,7 @@ import Testing
 
 @MainActor
 struct FindHighlightTests {
-    @Test func theFinderHighlightsTheCurrentMessageStronglyAndTheRestSoftly() {
+    @Test func theFinderHighlightsTheCurrentMessageStronglyAndTheRestSoftly() async {
         let finder = ChatFinder()
         finder.show("forge")
         let items = [
@@ -20,6 +20,7 @@ struct FindHighlightTests {
         finder.open()
         finder.query = "deploy"
         finder.queryChanged()
+        await finder.searched()
         #expect(finder.highlight(of: 2) == FindHighlight(query: "deploy", isCurrent: true))
         #expect(finder.highlight(of: 0) == FindHighlight(query: "deploy", isCurrent: false))
         #expect(finder.highlight(of: 1) == nil)
@@ -32,6 +33,9 @@ struct FindHighlightTests {
         finder.query = "site"
         #expect(finder.highlight(of: 2)?.query == "deploy")
         finder.queryChanged()
+        // Until the search answers, the marks are still the last query's.
+        #expect(finder.highlight(of: 2)?.query == "deploy")
+        await finder.searched()
         #expect(finder.highlight(of: 2) == nil)
         #expect(finder.highlight(of: 0) == FindHighlight(query: "site", isCurrent: true))
         finder.close()
@@ -45,6 +49,15 @@ struct FindHighlightTests {
         #expect(tinted.map { String(marked[$0.range].characters) } == ["stag", "ing"])
         // The soft tint leaves the words their own colour.
         #expect(tinted.allSatisfy { $0.foregroundColor == nil })
+    }
+
+    @Test func aPhraseAcrossBoldAndPlainIsMarkedWhole() throws {
+        let text = try AttributedString(markdown: "Then **ship the** beta build")
+        let marked = FindHighlight(query: "the beta", isCurrent: false).marked(text)
+        let tinted = marked.runs.filter { $0.backgroundColor == Theme.findMatch }
+        #expect(tinted.map { String(marked[$0.range].characters) } == ["the", " beta"])
+        // Its words apart are not the phrase: nothing is marked.
+        #expect(FindHighlight(query: "beta ship", isCurrent: false).marked(text) == text)
     }
 
     @Test func theCurrentMatchTakesItsOwnInk() throws {
@@ -62,15 +75,39 @@ struct FindHighlightTests {
                 "Run the **stag**ing build, then `staging`, and read [Staging notes](https://hermes.example.com)."
             let text = RichText.reply(MarkdownBlock.parse(reply), size: 15)
             let string = text.string as NSString
-            let ranges = FindHighlight(query: "staging", isCurrent: true).ranges(in: text.string)
+            let ranges = FindHighlight(query: "staging", isCurrent: true).ranges(in: text)
             #expect(ranges.map { string.substring(with: $0) } == ["staging", "staging", "Staging"])
         }
 
-        @Test func yourMessageMarksSeveralWordsAndAccents() {
+        @Test func yourMessageMarksThePhraseNotItsWords() {
             let text = RichText.mine("Book the café, then the CAFE near staging", size: 15)
             let string = text.string as NSString
-            let ranges = FindHighlight(query: "cafe staging", isCurrent: false).ranges(in: text.string)
-            #expect(ranges.map { string.substring(with: $0) } == ["café", "CAFE", "staging"])
+            let ranges = FindHighlight(query: "the cafe", isCurrent: false).ranges(in: text.string)
+            #expect(ranges.map { string.substring(with: $0) } == ["the café", "the CAFE"])
+            #expect(FindHighlight(query: "cafe staging", isCurrent: false).ranges(in: text.string).isEmpty)
+        }
+
+        @Test func aReplysTextViewMarksAPhraseAcrossStylesAndALineBreakButNotAcrossBlocks() {
+            let reply = "Ship **the** beta to\n[the staging](https://hermes.example.com) site.\n\nThe end of it"
+            let text = RichText.reply(MarkdownBlock.parse(reply), size: 15)
+            let string = text.string as NSString
+            let marks = { (query: String) in
+                FindHighlight(query: query, isCurrent: true).ranges(in: text).map { string.substring(with: $0) }
+            }
+            #expect(marks("ship the beta") == ["Ship the beta"])
+            #expect(marks("to the staging").count == 1)
+            #expect(marks("site the end").isEmpty)
+        }
+
+        @Test func aListsMarkersAreNotMarked() {
+            let text = RichText.reply(MarkdownBlock.parse("1. first step\n2. second step"), size: 15)
+            let string = text.string as NSString
+            let marks = { (query: String) in
+                FindHighlight(query: query, isCurrent: true).ranges(in: text).map { string.substring(with: $0) }
+            }
+            #expect(marks("1. first").isEmpty)
+            #expect(marks("step 2.").isEmpty)
+            #expect(marks("second step") == ["second step"])
         }
 
         @Test func theTextViewInksTheMatchShownAndLetsGoOfItAtOnce() throws {

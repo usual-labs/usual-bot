@@ -1,5 +1,6 @@
 #if os(macOS)
     import AppKit
+    import HermesKit
     import SwiftUI
 
     /// A message's words on the Mac, in one AppKit text view: a drag selects across paragraphs,
@@ -268,7 +269,7 @@
                 layoutManager.removeTemporaryAttribute(
                     .foregroundColor, forCharacterRange: NSRange(location: 0, length: textStorage.length))
             }
-            found = highlight?.ranges(in: textStorage.string) ?? []
+            found = highlight?.ranges(in: textStorage) ?? []
             if highlight?.isCurrent == true {
                 for range in found {
                     layoutManager.addTemporaryAttribute(

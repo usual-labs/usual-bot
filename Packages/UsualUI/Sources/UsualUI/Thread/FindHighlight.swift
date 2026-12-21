@@ -1,20 +1,51 @@
 import HermesKit
 import SwiftUI
 
-/// Find's words, marked where a matched message draws them (`ChatFinder.highlight(of:)`): a soft
-/// tint behind them, or the bright one and its own ink in the message shown.
+/// Find's phrase, marked where a matched message draws it (`ChatFinder.highlight(of:)`): a soft
+/// tint behind each place it is, or the bright one and its own ink in the message shown.
 struct FindHighlight: Equatable {
     let query: String
     let isCurrent: Bool
 
     var fill: Color { isCurrent ? Theme.findCurrent : Theme.findMatch }
 
-    /// Where the words are in `text`, as `NSString` counts: what a Mac text view marks.
+    /// Where the phrase is in `text`, a text drawn on its own, as `NSString` counts.
     func ranges(in text: String) -> [NSRange] {
         ChatFind.ranges(of: query, in: text).map { NSRange($0, in: text) }
     }
 
-    /// `text` with the words tinted, for a `Text`.
+    #if os(macOS)
+        /// Where the phrase is in a Mac text view's text: within each of its blocks when it holds
+        /// a reply's (`RichText.findable`), never in a list's markers or across the line between
+        /// two, as `FindText` counts; otherwise anywhere in it.
+        func ranges(in text: NSAttributedString) -> [NSRange] {
+            let string = text.string as NSString
+            var blocks: [NSRange] = []
+            let whole = NSRange(location: 0, length: text.length)
+            text.enumerateAttribute(RichText.findable, in: whole) { value, range, _ in
+                if value != nil { blocks.append(range) }
+            }
+            guard !blocks.isEmpty else { return ranges(in: text.string) }
+            return blocks.flatMap { block in
+                ranges(in: string.substring(with: block)).map {
+                    NSRange(location: block.location + $0.location, length: $0.length)
+                }
+            }
+        }
+    #endif
+
+    /// The marks' look in a web page: a paragraph with maths in it (`MathText.html`).
+    func css(in environment: EnvironmentValues) -> String {
+        func rgba(_ color: Color) -> String {
+            let resolved = color.resolve(in: environment)
+            let channels = [resolved.red, resolved.green, resolved.blue].map { String(Int(($0 * 255).rounded())) }
+            return "rgba(\(channels.joined(separator: ",")),\(resolved.opacity))"
+        }
+        let ink = isCurrent ? "color:\(rgba(Theme.findCurrentInk));" : "color:inherit;"
+        return "background:\(rgba(fill));\(ink)border-radius:2px"
+    }
+
+    /// `text` with the phrase tinted, for a `Text`.
     func marked(_ text: AttributedString) -> AttributedString {
         let plain = String(text.characters)
         var text = text

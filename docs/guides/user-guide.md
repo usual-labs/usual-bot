@@ -675,14 +675,20 @@ in Hermes's own app, Usual Bot doesn't follow it; you'll need to sort that out i
 These work the same in a chat and a room.
 
 - **Find.** ⌘F on the Mac, or **Find in Chat** in the **…** menu at the top right on iPhone (**Find
-  in Room** in a room), opens a find bar under the name. Type two letters or more: each message
-  holding every word you typed gets a yellow mark in the margin, ignoring case and accents, and the
-  bar counts those messages ("1 of 12"). The words themselves are marked too: in bright yellow
-  everywhere they appear in the message shown, and in a paler yellow in the others. It starts at the
-  newest. Return or ⌘G goes further back, Shift-Return or ⇧⌘G forward, and the arrows in the bar do
+  in Room** in a room), opens a find bar under the name. Type two letters or more: Find looks for
+  what you typed as one phrase, as Safari does, ignoring case and accents, and it can start or end
+  inside a word. Each message holding it gets a yellow mark in the margin, and the bar counts those
+  messages ("1 of 12"). The phrase itself is marked too: in bright yellow everywhere it appears in
+  the message shown, and in a paler yellow in the others. It finds the words as they show in the
+  message, so what you typed in your own message is found as you typed it, and a phrase runs over
+  a line break but not from one paragraph, list item or table cell into the next. It starts at the
+  newest, and shows it once you pause typing if it's on screen or near; one further up waits for
+  Return. Return or ⌘G goes further back, Shift-Return or ⇧⌘G forward, and the arrows in the bar do
   the same; the message shown is outlined for a moment. Escape or **Done** closes it and clears the
-  marks. It looks in what you and the Bots wrote, as search does, not
-  in tool lines, command output or a reply's quote. To search all your chats at once, use ⌘K (or
+  marks. It looks in what you and the Bots wrote, as search does, including a routine's result
+  while routine results are shown and the words around maths (not the formulas), and not in tool
+  lines, command output or a reply's quote. In a long chat the bar says "Searching…" for a moment
+  the first time. To search all your chats at once, use ⌘K (or
   search on iPhone).
 - **Days and your messages.** On the Mac, with **Show an outline beside long chats** on in Settings ›
   General › Labs (it's off at first: in a long chat its marks crowd together), and when the window

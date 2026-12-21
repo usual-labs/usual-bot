@@ -1384,8 +1384,8 @@ read at Hermes `2bd378ed1b`.
 
 ## Finding in a chat
 
-- **Find in the open chat is the app's, over what's loaded.** It searches the same text as search
-  (`ChatFind` uses `MessageSearch.plain`), newest first, and every jump goes through the search
+- **Find in the open chat is the app's, over what's loaded.** It searches what the messages draw
+  (`FindText`), newest first, and every jump goes through the search
   jump (`MessageJump`), so it keeps its target built and outlines it. Hermes's
   `/api/sessions/{id}/messages/around` and `/messages/{id}` could reach older messages, but the
   transcript can't hold a page apart from its newest (the older-messages idea in
@@ -1394,9 +1394,48 @@ read at Hermes `2bd378ed1b`.
 - **⌘F finds in the open chat or room;** ⌘K stays the search across chats, and ⌘F falls back to
   it when no chat is open. ⌘G and ⇧⌘G go further back and forward, as Return and Shift-Return do
   in the bar.
-- **Matches are marked in the margin, not in the words.** Marking words would mean reaching into
-  each kind of message's text (Markdown, tables, the Mac's text views); a bar beside the message is
-  one small view each, and the shown match gets the search outline.
+- **Find matches the query as one phrase; ⌘K matches every word in any order.** Find is for
+  "where did it say this", and readers expect Safari's, Notes' and Telegram's Find: the characters
+  as typed, ignoring case, accents and width, any white space for any white space, starting or
+  ending inside a word. Every word anywhere marked a short word inside every longer one, and a
+  message holding the words apart counted as a match (December 2026, from the developer's
+  screenshot). Search across chats is for "which chat was that", where words in any order help.
+  Two types keep them apart (`FindPhrase`, `MessageSearch`) over one folding (which drops Arabic
+  and Hebrew vowel marks, as `range(of:)` does). The count and steps stay by message.
+- **Find counts in the text it marks.** Each message gives the texts it draws on its own, with
+  their characters as drawn (`FindText`): a reply's paragraphs, headings, list items and quotes
+  each; each table cell; code as shown; a paragraph with maths by its words between the formulas
+  (the formulas aren't findable, and a phrase through one is neither counted nor marked); your
+  bubble's words as split for the bubble (`UserBubbleContent.split`); a background task's result;
+  a routine's peek while routine results are shown. Counting in search's plain text instead
+  counted messages with nothing marked in them (your backticks, code's underscores, a file line
+  between two lines, a quote of two paragraphs) and missed phrases on screen (`*italics*`,
+  escapes). A message counts only where a place folds back to the phrase: `range(of:)` alone
+  matches "se" in "Straße" through its folding while the folded bytes don't line up, and takes
+  "👍" for "👍🏽". The phrase stays within one of those texts and doesn't cross a blank line; the
+  Mac's text view of a reply marks within each block (`RichText.findable`), not in a list's
+  markers. `FindTextTests` checks the two agree over the demo's chats and rooms; a new kind of
+  text Find marks needs adding to `FindText`.
+- **Find never works on the main thread in proportion to the chat.** It parses each message once,
+  off the main thread, into its own index (`FindIndex`, kept per message and its text until the
+  chat changes), not through the view's 500-parse cache, which a long chat overflows: the first
+  query once parsed every reply on the main thread. A newer query cancels the one running, and
+  its read stops between messages, keeping what it read. The bar says "Searching…" only until a
+  chat's first read answers. Each row observes only its own mark (`RowMark`), so a keystroke
+  redraws the rows whose marks changed. Settings that change what a message draws
+  (`FindText.Drawing`: "Show routine results") are part of what the index is read with; a row's
+  own state (Show All, a JSON block's tree) isn't (`known-issues.md`). `os.Logger` category
+  `find` logs `find.index` and `find.query` with milliseconds and counts only, never the query or
+  text.
+- **Typing never builds rows.** The count follows each keystroke; the chat moves by itself, once
+  typing pauses, only to a match whose row is built (each row's `FindMark` tells the finder).
+  A match further up waits for Return, ⌘G or the bar's arrows, which go to it rather than past
+  it. Building every row down to a match far up takes seconds in a long chat
+  (`known-issues.md`), and a phrase's newest match is often further up than every word's was.
+- **Matches are marked in the words and in the margin.** The phrase is tinted where each kind of
+  message draws it (`FindHighlight`: bubbles, the Mac's text views, tables, code, quotes), and a
+  bar beside the message (`FindMark`) shows which messages match while scrolling past; the shown
+  match also gets the search outline.
 - **The Mac's rail is in Labs, off by default** (`FeatureFlag.chatOutline`, Settings › General ›
   Labs). The developer tried it on the demo's Scribe: in a long chat the marks run together into a
   dark smudge. Off, it isn't built and takes no room. Labs is where features being tried out go:
