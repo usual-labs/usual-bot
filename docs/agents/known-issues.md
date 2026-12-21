@@ -114,6 +114,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   `client.activity` know them all (`windowChats`, at most 16 sessions). Not checked on a real gateway.
 - **A chat window counts as read whenever the app is active**, even behind other windows of the
   app: `tracksLooking` follows the app, not the key window, as the main window's does.
+- **A vertical `TextField` grows before its binding hears the text.** A paste, Paste and Match
+  Style, a drop or `insertText` in one go reaches the field editor, the field is laid out taller,
+  and only then does the binding change; text the app sets arrives the other way round. A decision
+  read off the field's height alone, with the text at that instant, misses one of the two: the
+  message box kept its one-line layout, stretched tall, after a paste into an empty box (December
+  2026). Decide again on each change of either (`MessageBox.wrapIfTall`, `MessageBoxWrapTests`).
 
 - **Carbon shares hot keys unless registration is exclusive.** A successful registration with
   options `0` can compete with another app for the same shortcut. Keep `kEventHotKeyExclusive` so
