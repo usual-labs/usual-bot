@@ -120,6 +120,8 @@ struct UsualBotApp: App {
         #endif
         _model = State(initialValue: model)
         QuickActions.model = model
+        // On a Mac, a chat on screen while you're away isn't read (`UserIdle`).
+        model.watchAway()
         // What the gateway and Notification Center are told of the chat on screen waits for the
         // window's next frame.
         model.afterFrame = { FrameMark.afterCommit($0) }

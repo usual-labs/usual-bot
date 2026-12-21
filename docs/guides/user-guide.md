@@ -1517,7 +1517,11 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   seconds later, unless you've read that chat by then (plugin 0.13.0 or later). What a Bot says
   on the way to its reply reaches only the device that hears first; the others hear just the reply
   (plugin 0.15.0 or later). A Mac you've left
-  alone for a minute doesn't count as in use, even with Usual Bot in front. Your
+  alone for a minute doesn't count as in use, even with Usual Bot in front. After two minutes, or
+  as soon as it's locked, its display sleeps or the screen saver starts, it isn't reading the chat
+  on its screen either. Replies then count as unread there too, and your other devices hear about
+  them. When you come back, your first touch of the keyboard or pointer reads the chat, with the
+  **New** line above what came while you were away. Your
   gateway seals each notification for that device, and Usual's relay and Apple pass it on without
   reading it. Reading a chat on one device keeps it quiet on the others, and takes down the
   notifications they already show about it (push plugin 0.4.0 or later). If you swiped Usual Bot

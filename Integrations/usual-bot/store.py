@@ -207,14 +207,16 @@ def _presence() -> dict[str, dict]:
 
 def set_open(device_id: str, chat: str | None, active: bool | None = None) -> None:
     """The chat a device has in front of you, or `None` once it has none. `active` says you're
-    using that device; an app from before it said so is in use whenever it has a chat open."""
+    using that device; an app from before it said so is in use whenever it has a chat open. A chat
+    on a device you aren't using (a Mac you walked away from) isn't being read: it holds no push
+    and doesn't count as read."""
     now = time.time()
     with _lock:
         presence = _presence()
         if chat is None:
             presence.pop(device_id, None)
         else:
-            presence[device_id] = {"chat": chat, "at": now}
+            presence[device_id] = {"chat": chat, "at": now} | ({} if active is None else {"active": active})
         _write("presence.json", presence)
         in_use = active or (active is None and chat is not None)
         if not (in_use or chat):
@@ -222,7 +224,7 @@ def set_open(device_id: str, chat: str | None, active: bool | None = None) -> No
         seen = _read("seen.json")
         used = seen.get("devices", {}) | ({device_id: now} if in_use else {})
         read = seen.get("chats", {})
-        if chat:
+        if chat and active is not False:
             read = {key: at for key, at in read.items() if key != chat} | {chat: now}
         _write("seen.json", {"devices": used, "chats": dict(list(read.items())[-TOLD_LIMIT:])})
 
@@ -257,10 +259,13 @@ def read_since(chat: str, since: float) -> bool:
 
 
 def is_open(chat: str) -> bool:
-    """Whether you're reading this chat on any device: then none of them hears about it."""
+    """Whether you're reading this chat on any device: then none of them hears about it. Not on a
+    device that said you aren't using it; one that doesn't say (an older app) counts."""
     now = time.time()
     return any(
-        entry.get("chat") == chat and now - entry.get("at", 0) < PRESENCE_LIFETIME
+        entry.get("chat") == chat
+        and entry.get("active") is not False
+        and now - entry.get("at", 0) < PRESENCE_LIFETIME
         for entry in _presence().values()
     )
 
