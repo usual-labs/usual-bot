@@ -9,7 +9,7 @@
         let model: AppModel
         let items: [NeedsYouItem]
         let highlighted: String?
-        let highlight: (String?) -> Void
+        let hover: (String, Bool) -> Void
         let press: (NeedsYouItem) -> Void
 
         var body: some View {
@@ -31,7 +31,7 @@
         }
 
         private func row(_ item: NeedsYouItem) -> some View {
-            PopUpButton(id: item.id, highlighted: highlighted, highlight: highlight, action: { press(item) }) {
+            PopUpButton(id: item.id, highlighted: highlighted, hover: hover, action: { press(item) }) {
                 PopUpRowLayout(height: 36, lines: 2) {
                     Image(systemName: symbol(item))
                 } label: {

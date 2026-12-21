@@ -34,7 +34,10 @@
                             fading: fading, changed: showingChange)
                     },
                     dismiss: { [unowned self] in panel.hide() },
-                    monitor: { [unowned self] in setMonitoring($0) }))
+                    monitor: { [unowned self] in setMonitoring($0) },
+                    pointerStillOn: { anchor in
+                        anchor.window != nil && anchor.screenFrame?.contains(NSEvent.mouseLocation) == true
+                    }))
             let center = NotificationCenter.default
             for name in [NSWindow.didResignKeyNotification, NSWindow.willCloseNotification] {
                 center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in

@@ -25,7 +25,8 @@
         /// The rows that do something, in order; `SidebarFooter` runs them.
         let rows: [Row]
         let highlighted: String?
-        let highlight: (String?) -> Void
+        /// The pointer came onto (`true`) or left a row, by its ID.
+        let hover: (String, Bool) -> Void
         let run: (Row) -> Void
 
         var body: some View {
@@ -75,7 +76,7 @@
 
         private func button(_ row: Row) -> some View {
             let (title, symbol, detail) = words(row)
-            return PopUpButton(id: row.id, highlighted: highlighted, highlight: highlight, action: { run(row) }) {
+            return PopUpButton(id: row.id, highlighted: highlighted, hover: hover, action: { run(row) }) {
                 PopUpRowLayout(height: 28) {
                     Image(systemName: symbol)
                 } label: {
@@ -170,7 +171,8 @@
     struct PopUpButton<Content: View>: View {
         let id: String
         let highlighted: String?
-        let highlight: (String?) -> Void
+        /// The pointer came onto (`true`) or left a row, by its ID.
+        let hover: (String, Bool) -> Void
         let action: () -> Void
         @ViewBuilder let content: Content
 
@@ -185,9 +187,9 @@
                     .contentShape(Rectangle())
             }
             .buttonStyle(.clickable)
-            .onHover { inside in
-                if inside { highlight(id) } else if highlighted == id { highlight(nil) }
-            }
+            // What's lit is decided where it's kept (`FooterEvents.hover`): `highlighted` here is
+            // as of the last drawing, and a pointer that sweeps through a row can leave it before then.
+            .onHover { hover(id, $0) }
             .accessibilityAddTraits(id == highlighted ? .isSelected : [])
         }
     }

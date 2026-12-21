@@ -21,6 +21,8 @@
         @State private var highlighted: String?
         @State private var footerView = ViewProbe.Box()
         @State private var popUpView = ViewProbe.Box()
+        /// A click outside closed the pop-up: its mouse-up is kept from the app too.
+        @State private var closedByClick = false
         @Zoomed private var itemHeight = ThreadPane.barItemHeight
         /// From the capsule to the menu, and from the circle to the list (the count rises 2 pt
         /// above the circle, and the list sits 8 pt above the count).
@@ -34,6 +36,10 @@
         @Zoomed private var zoomedRail = SidebarFooter.railWidth
 
         enum FooterPopUp { case menu, needsYou }
+
+        private static let watched: NSEvent.EventTypeMask = [
+            .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseUp, .rightMouseUp, .otherMouseUp,
+        ]
 
         var body: some View {
             GlassEffectContainer(spacing: Self.spacing) {
@@ -69,9 +75,7 @@
                 }
             }
             .animation(.easeOut(duration: 0.12), value: open)
-            .onKeyEvents([.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown], enabled: open != nil) {
-                handle($0)
-            }
+            .onKeyEvents(Self.watched, enabled: open != nil || closedByClick) { handle($0) }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { note in
                 if (note.object as? NSWindow) === footerView.view?.window { close() }
             }
@@ -85,7 +89,9 @@
 
         private var count: Int { NeedsYou.count(in: model) }
 
-        /// From the circle's left edge to 8 pt past the rail's, which the circle is centred in.
+        /// From the circle's left edge to 8 pt past the rail's, which the circle is centred in: half
+        /// the rail and half the circle, then the gap. The rail and the circle grow with the zoom, so
+        /// it's 8 at every zoom (the list at x 96 beside an 88 pt rail, measured December 2026).
         private var railListShift: CGFloat { max(Self.railWidth, zoomedRail) / 2 + itemHeight / 2 + Self.spacing }
 
         @ViewBuilder private func popUp(_ which: FooterPopUp) -> some View {
@@ -93,14 +99,14 @@
             case .menu:
                 FooterMenu(
                     model: model, gateway: gateway, rows: menuRows, highlighted: highlighted,
-                    highlight: { highlighted = $0 }, run: run
+                    hover: hover, run: run
                 )
                 .frame(maxWidth: .infinity)
                 .padding(.trailing, itemHeight + Self.spacing)
             case .needsYou:
                 let list = NeedsYouList(
                     model: model, items: NeedsYou.items(in: model), highlighted: highlighted,
-                    highlight: { highlighted = $0 }, press: press
+                    hover: hover, press: press
                 )
                 if compact {
                     list.zoomedFrame(width: 260)
@@ -108,6 +114,10 @@
                     list.frame(maxWidth: .infinity)
                 }
             }
+        }
+
+        private func hover(_ id: String, _ inside: Bool) {
+            highlighted = FooterEvents.hover(id, inside: inside, highlighted: highlighted)
         }
 
         private func toggle(_ which: FooterPopUp) {
@@ -167,30 +177,27 @@
         // MARK: - Keys and clicks
 
         private func handle(_ event: NSEvent) -> Bool {
-            guard event.type == .keyDown else {
-                // A click on the footer is its buttons' to handle; one in the pop-up, its rows'.
-                if contains(footerView, event) || contains(popUpView, event) { return false }
-                close()
-                return false
+            let input: FooterEvents.Input
+            switch event.type {
+            case .keyDown: input = .key(code: event.keyCode, modifiers: event.modifierFlags)
+            case .leftMouseUp, .rightMouseUp, .otherMouseUp: input = .mouseUp
+            default: input = .mouseDown(inside: contains(footerView, event) || contains(popUpView, event))
             }
-            let ids = actions.map(\.id)
-            let index = highlighted.flatMap { ids.firstIndex(of: $0) }
-            // ⌘↑, ⌥↓ and the like are the message box's or a menu's: only bare keys are ours.
-            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            switch event.keyCode {
-            case 53:  // Esc
-                close()
-            case 125 where modifiers.isEmpty && !ids.isEmpty:  // Down
-                highlighted = ids[index.map { min($0 + 1, ids.count - 1) } ?? 0]
-            case 126 where modifiers.isEmpty && !ids.isEmpty:  // Up
-                highlighted = ids[index.map { max($0 - 1, 0) } ?? ids.count - 1]
-            case 36, 76:  // Return, Enter
-                // With no row picked, Return is the message box's: it sends.
-                guard modifiers.isEmpty, let index else { return false }
-                actions[index].run()
-            default:
-                // Anything else goes on, to the message box or a shortcut.
-                return false
+            let outcome = FooterEvents.outcome(
+                of: input, isOpen: open != nil, closedByClick: closedByClick, ids: actions.map(\.id),
+                highlighted: highlighted)
+            // The click that closed it has its mouse-up kept too, so nothing gets half a click.
+            switch input {
+            case .key: break
+            case .mouseDown: closedByClick = outcome == .close
+            case .mouseUp: closedByClick = false
+            }
+            switch outcome {
+            case .pass: return false
+            case .swallow: return true
+            case .close: close()
+            case .highlight(let id): highlighted = id
+            case .run(let index): actions[index].run()
             }
             return true
         }
@@ -252,7 +259,9 @@
                 .accessibilityLabel(Text("Needs you"))
                 .accessibilityValue(Text(count, format: .number))
                 .accessibilityAddTraits(isOpen ? .isSelected : [])
-                .tip("Needs You")
+                // None over its own list, which it would cover; after the list closes, only once
+                // the pointer has left and come back (`TooltipMachine`).
+                .tip(isOpen ? "" : String(localized: "Needs You"))
         }
     }
 

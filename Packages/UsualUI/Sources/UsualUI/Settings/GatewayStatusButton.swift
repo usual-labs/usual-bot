@@ -28,8 +28,9 @@ struct GatewayStatusButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.clickable)
-        // The label cuts a long address short; then the tooltip has all of it.
-        .tip(labelIsCut ? String("\(name) · \(statusText)") : "", hint: false)
+        // The label cuts a long address short; then the tooltip has all of it. None while the menu
+        // is open: the menu shows the same.
+        .tip(labelIsCut && !isOpen ? String("\(name) · \(statusText)") : "", hint: false)
         .accessibilityLabel(Text("Gateway \(name), \(statusText)"))
         .accessibilityValue(value)
         .accessibilityAddTraits(isOpen ? .isSelected : [])
