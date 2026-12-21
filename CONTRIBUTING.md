@@ -144,6 +144,7 @@ Debug builds read these environment variables:
 | `USUALBOT_SHOW_TOOLTIP=<words>` | Shows the tooltip with those words (`Library`, `Attach`) once a control with them is on screen, without the pointer, so `screencapture -l` can take it from outside the app (Mac). The first match wins; it stays until the pointer brings another. |
 | `USUALBOT_SHOW_QUICK_PANEL=1` | Opens the ⌥Space panel shortly after launch (Mac). |
 | `--demo-picture` or `--demo-picture-first` | Shortly after launch, opens the picture viewer on the open chat's newest or oldest picture (`-selectedContact forge` has four), for stills taken from outside the app; the viewer logs where the picture sits (`log stream --predicate 'subsystem == "UsualBot" AND category == "picture"'`) (Mac, Debug builds). |
+| `-demo-table YES`, with the demo | Opens the expanded view of the first table with seven columns or more in the open chat once it shows (Ops has one), for stills taken from outside the app. `-demo-table-zoom <steps>` opens it that many zoom steps in, and `-demo-table-end YES` scrolled to its last row (Mac, Debug builds). |
 | `USUALBOT_OPEN_PLUGINS=1` | Opens the Plugins sheet shortly after sign-in (Mac, Debug builds). |
 | `USUALBOT_WINDOW_WIDTH=560` | Opens the main window at that width (Mac). |
 | `USUALBOT_OPEN_ROUTINE=health` | Opens that routine's sheet in the profile once routines load. `new` opens New Routine and `new/<template key>` a template's form; add `/edit`, `/run` (its latest run) or `/start` (Run Now). Use with `-showsProfile YES`. |

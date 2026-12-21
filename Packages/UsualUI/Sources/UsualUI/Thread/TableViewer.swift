@@ -28,7 +28,7 @@ struct TableViewer: View {
         _sort = State(initialValue: showing.request.sort)
         var zoom = TableZoom(home: showing.request.level)
         #if DEBUG
-            // `--demo-table-zoom 2`: opened that many steps in, for stills taken from outside.
+            // `-demo-table-zoom 2`: opened that many steps in, for stills taken from outside.
             for _ in 0..<max(0, UserDefaults.standard.integer(forKey: "demo-table-zoom")) { zoom.zoomIn() }
         #endif
         _zoom = State(initialValue: zoom)
