@@ -41,6 +41,9 @@ public struct QuickMessageView: View {
     @State var pastes: [Attachment] = []
     @State var longPaste = LongPaste()
     @FocusState private var fieldFocused: Bool
+    #if os(macOS)
+        @State private var input = TypingFocus.Input()
+    #endif
 
     /// Where a conversation stood when you sent into it: the answer shows what came after.
     struct Sent: Equatable {
@@ -214,7 +217,11 @@ public struct QuickMessageView: View {
                 .textInputTint()
                 .scaledFont(size: 17)
                 .focused($fieldFocused)
-                .onSubmit(submit)
+                #if os(iOS)
+                    // The Mac sends from its keys below: there `onSubmit` can come for the Return
+                    // that finished composing, when the text isn't marked any more.
+                    .onSubmit(submit)
+                #endif
                 .onChange(of: text) { old, new in
                     guard
                         let paste = longPaste.changed(
@@ -236,11 +243,22 @@ public struct QuickMessageView: View {
                             contacts.map(\.id), from: recipient?.id, by: press.modifiers.contains(.shift) ? -1 : 1)
                         return .handled
                     }
+                    // Return, ⌘Return and Enter first finish what an input method is composing.
                     .onKeyPress(.return, phases: .down) { press in
-                        guard press.modifiers.contains(.command), let id = sent?.contactID ?? recipient?.id else {
-                            return .ignored
+                        guard !input.isComposing else { return .ignored }
+                        guard press.modifiers.contains(.command) else {
+                            // ⌥Return and ⌃Return go to the field, as before.
+                            guard press.modifiers.isDisjoint(with: [.option, .control]) else { return .ignored }
+                            submit()
+                            return .handled
                         }
+                        guard let id = sent?.contactID ?? recipient?.id else { return .ignored }
                         openChat(id)
+                        return .handled
+                    }
+                    .onKeyPress(KeyEquivalent("\u{3}"), phases: .down) { press in
+                        guard MessageBox.enter(press), !input.isComposing else { return .ignored }
+                        submit()
                         return .handled
                     }
                 #endif
@@ -275,6 +293,9 @@ public struct QuickMessageView: View {
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .padding(.bottom, 14)
+        #if os(macOS)
+            .readsComposing(input)
+        #endif
     }
 
     private var keyHints: some View {
