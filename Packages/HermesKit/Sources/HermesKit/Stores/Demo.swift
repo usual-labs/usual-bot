@@ -33,6 +33,9 @@
                 } else {
                     model.showWorkDemo(now: now, longConversations: longConversations)
                 }
+                // Switching forgot the checkup; both demo gateways have the same one, so Home's
+                // Hermes can take what Needs You drafts.
+                model.checkup.showDemo()
                 model.publishShareTargets()
             }
             model.showWorkDemo(now: now, longConversations: longConversations)

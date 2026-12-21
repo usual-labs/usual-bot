@@ -58,6 +58,13 @@ public enum Theme {
     /// 11 % white keeps `secondaryInk` at 3:1 on the card over the lightest box.
     static let cardOnGlass = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkOpacity: 0.11)
     static let cardOnGlassEdge = Color(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.10, darkOpacity: 0.10)
+    /// The Mac sidebar footer's pop-ups: a white wash inside their glass in light mode, where the
+    /// glass alone came out darker than the sidebar under it (214 on 245), as if sunk into it.
+    /// Clear in dark, where the glass is already lighter than the sidebar.
+    static let popUpWash = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightOpacity: 0.9, darkOpacity: 0)
+    /// A button drawn on those pop-ups (Needs You's Update): white with `cardOnGlassEdge` in light,
+    /// as a bordered button is, and a lighter grey in dark.
+    static let buttonOnGlass = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkOpacity: 0.18)
     /// Off-white and a mid grey in dark mode, as measured in Grok's Mac app: pure white on these
     /// near-black surfaces made regular text look bold. The grey still reads at 4.5:1 or more on
     /// every surface here, the glass message box included.

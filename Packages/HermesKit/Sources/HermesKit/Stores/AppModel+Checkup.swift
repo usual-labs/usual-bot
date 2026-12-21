@@ -50,8 +50,12 @@ extension AppModel {
     }
 
     /// How many rows still want something done, for the mark on Settings › Gateway.
-    public var worthDoingCount: Int {
-        worthDoing.count { row in
+    public var worthDoingCount: Int { worthDoingNow.count }
+
+    /// The rows that still want something done: not one whose job is running, or that just ran.
+    /// The Mac sidebar's Needs You lists these, so its count is the rows it shows.
+    public var worthDoingNow: [WorthDoing] {
+        worthDoing.filter { row in
             switch row {
             case .notifications: needsPlugin && checkup.pluginProgress?.isRunning != true
             case .hermesUpdate: checkup.update?.isOffered == true && checkup.updateProgress == nil
@@ -149,6 +153,18 @@ extension AppModel {
         /// update. Neither asks anything.
         public func showDemoUpdate(newer: Bool, updated: Bool) {
             update = AppUpdate.demo(newer: newer, updated: updated)
+        }
+
+        /// `--demo-needs-none`, `--demo-needs-one` and `--demo-needs-several`: how much the Mac
+        /// sidebar's Needs You lists, on either demo gateway.
+        public func showDemoNeeds(_ needs: GatewayCheckup.DemoNeeds) {
+            checkup.demoNeeds = needs
+            checkup.showDemo()
+        }
+
+        /// `--demo-home`: the demo opens on its Home gateway, whose main Bot is Hermes.
+        public func showDemoHome() {
+            switchTo("demo-home")
         }
     #endif
 }

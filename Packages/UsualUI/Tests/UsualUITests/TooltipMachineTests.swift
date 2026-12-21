@@ -17,6 +17,8 @@ import Testing
         var dismissed = 0
         var monitoring = false
         var pointerOn = true
+        /// What the machine hears when it asks, on an exit, whether the pointer is still there.
+        var stillOn = false
         lazy var machine = TooltipMachine<Control>(
             hooks: .init(
                 now: { [unowned self] in now },
@@ -28,7 +30,8 @@ import Testing
                 canShow: { [unowned self] in pointerOn && !$0.text.isEmpty },
                 present: { [unowned self] control, fading in shown.append((control.text, fading)) },
                 dismiss: { [unowned self] in dismissed += 1 },
-                monitor: { [unowned self] in monitoring = $0 }))
+                monitor: { [unowned self] in monitoring = $0 },
+                pointerStillOn: { [unowned self] _ in stillOn }))
 
         /// The rest is over: what's still waiting runs.
         func rest() {
@@ -112,6 +115,27 @@ import Testing
         rig.machine.entered(send)
         rig.rest()
         #expect(rig.shown.map(\.text) == ["Send", "Send"])
+    }
+
+    @Test func aPressedControlLeftAndEnteredUnderAStillPointerStaysQuiet() {
+        let rig = Rig()
+        let needsYou = Control("Needs You")
+        rig.machine.entered(needsYou)
+        rig.rest()
+        rig.machine.quiet()
+        // The press opens a list beside it, and AppKit says it was left and entered again.
+        rig.stillOn = true
+        rig.machine.exited(needsYou)
+        rig.machine.entered(needsYou)
+        rig.rest()
+        #expect(rig.shown.count == 1)
+        #expect(!rig.machine.isShowing)
+        // Once the pointer has really left, it shows again after the rest.
+        rig.stillOn = false
+        rig.machine.exited(needsYou)
+        rig.machine.entered(needsYou)
+        rig.rest()
+        #expect(rig.shown.map(\.text) == ["Needs You", "Needs You"])
     }
 
     @Test func aQuietWhileWaitingCancelsIt() {

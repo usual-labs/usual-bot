@@ -102,6 +102,8 @@ enum TooltipTiming {
         var dismiss: () -> Void
         /// Watching clicks, scrolls and keys, while a tooltip is waiting or up.
         var monitor: (Bool) -> Void
+        /// Whether the pointer is still on the control, whatever AppKit just said.
+        var pointerStillOn: (Anchor) -> Bool = { _ in false }
     }
 
     private let hooks: Hooks
@@ -134,6 +136,10 @@ enum TooltipTiming {
     }
 
     func exited(_ view: Anchor) {
+        // A pressed control can hear it was left, and entered again, with the pointer still on it,
+        // as its tracking area is rebuilt (a glass button opening something beside it): it stays
+        // quiet, or its tooltip would come back over what it opened (December 2026).
+        if quieted === view, hooks.pointerStillOn(view) { return }
         if quieted === view { quieted = nil }
         guard anchor === view else { return }
         if isShowing { warmSince = hooks.now() }

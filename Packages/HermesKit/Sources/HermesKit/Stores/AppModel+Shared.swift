@@ -36,14 +36,19 @@ extension AppModel {
         case .success(let read): attachments = read
         case .failure(let missing): return missing.problem
         }
-        if let text = item.text.nonBlank {
-            let typed = drafts[contact.id]
-            drafts[contact.id] = typed.nonBlank == nil ? text : typed + "\n\n" + text
-        }
+        if let text = item.text.nonBlank { appendToDraft(text, in: contact.id) }
         if !attachments.isEmpty { thread(for: contact).returnedAttachments += attachments }
         shared.remove(item)
         requestedContactID = contact.id
         return nil
+    }
+
+    /// Puts `text` in a chat's message box after anything already typed there, a blank line
+    /// between them. Not again when the box already holds it: a second press of the same row.
+    func appendToDraft(_ text: String, in id: Contact.ID) {
+        let typed = drafts[id]
+        guard !typed.contains(text) else { return }
+        drafts[id] = typed.nonBlank == nil ? text : typed + "\n\n" + text
     }
 
     /// Deletes an item without putting it anywhere.

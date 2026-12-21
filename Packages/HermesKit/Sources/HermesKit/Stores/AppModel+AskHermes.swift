@@ -122,6 +122,23 @@ extension AppModel {
             message: request.map { AskHermes.message($0, secretTool: hasSecretTool) }, command: command)
     }
 
+    /// Opens Ask Hermes on `message` as it is, with no line added.
+    public func askHermes(prepared message: String) {
+        askHermesRequest = AskHermesRequest(message: message)
+    }
+
+    /// Puts `message` in the main Bot's message box, after anything typed there, and opens its
+    /// chat, for you to read and send: nothing goes, and nothing runs. `false` when the main Bot
+    /// isn't in the sidebar (missing or hidden), for Ask Hermes's sheet to handle instead. A paused
+    /// main Bot still gets it: messages reach it (decisions.md › Pausing Bots).
+    @discardableResult
+    public func draftForMainBot(_ message: String) -> Bool {
+        guard let bot = contacts.first(where: \.isMainBot) else { return false }
+        appendToDraft(message, in: bot.id)
+        requestedContactID = bot.id
+        return true
+    }
+
     /// The prepared message for `topic`, as the sheet fills it in.
     public func askHermesMessage(_ topic: AskHermesTopic) -> String {
         AskHermes.message(topic.request, secretTool: hasSecretTool)

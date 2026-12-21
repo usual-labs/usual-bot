@@ -141,6 +141,8 @@ public final class AppModel {
     public var youreIn: SavedGateway.ID?
     /// Open Settings › Gateway, from the Mac's Check Hermes… The Settings window clears it.
     public var requestedCheckup = false
+    /// Show the Plugins sheet, from the Mac's Plugins… The main window clears it.
+    public var requestedPlugins = false
     /// Show Bring Over, asked for by the Mac's File menu or the Welcome. The window clears it.
     public var requestedBringOver = false
     /// Bring Over, before sign-in, asks the Welcome for one of its screens. The Welcome clears it.

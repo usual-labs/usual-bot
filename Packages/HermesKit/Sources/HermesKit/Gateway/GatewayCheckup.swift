@@ -52,6 +52,9 @@ public final class GatewayCheckup {
     var isDemo = false
     /// The demo's gateway has no plugin until its Install runs.
     private(set) var demoNeedsPlugin = false
+    /// How much the demo's checkup finds: `--demo-needs-none`, `--demo-needs-one` (Hermes 0.23.7
+    /// alone) or `--demo-needs-several` (everything, as without a switch).
+    @ObservationIgnored var demoNeeds = DemoNeeds.several
 
     init(
         auth: @escaping @MainActor () -> AuthSession?, channel: @escaping @MainActor () -> JSONRPCChannel?,
@@ -293,6 +296,10 @@ public final class GatewayCheckup {
 
     // MARK: - Demo
 
+    public enum DemoNeeds: String, Sendable {
+        case none, one, several
+    }
+
     #if DEBUG
         /// The demo's gateway: an older Hermes with 0.23.7 out. Nothing is contacted.
         func showDemo() {
@@ -304,6 +311,14 @@ public final class GatewayCheckup {
                 currentVersion: "0.23.6", sourceVersion: "0.23.7", updateAvailable: true, canApply: true)
             plugins.showDemo()
             config.showDemo()
+            switch demoNeeds {
+            case .several: break
+            case .one, .none:
+                demoNeedsPlugin = false
+                plugins.reset()
+                config.reset()
+                if demoNeeds == .none { update = nil }
+            }
         }
     #endif
 
