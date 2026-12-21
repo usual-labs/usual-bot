@@ -52,9 +52,7 @@
         }
 
         @Test func rightClickingTheSelectionOffersReply() throws {
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 400, height: 200), styleMask: [.titled], backing: .buffered,
-                defer: false)
+            let window = FocusWindow.make(width: 400, height: 200)
             let view = SelectableTextView()
             view.frame = NSRect(x: 0, y: 0, width: 400, height: 200)
             window.contentView?.addSubview(view)

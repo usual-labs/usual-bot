@@ -13,9 +13,7 @@
         }
 
         private let draft = Draft()
-        private let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 100), styleMask: [.titled],
-            backing: .buffered, defer: false)
+        private let window = FocusWindow.make(width: 500, height: 100)
 
         private func withBox(
             commandReturn: Bool = false, approvalKeys: ApprovalKeys? = nil, mentions: [Mention] = [],
@@ -32,8 +30,6 @@
                 placeholder: "Message", isRunning: false, canSend: true, stopLabel: "Stop", mentions: mentions,
                 approvalKeys: approvalKeys, send: { draft.sent.append($0) }, stop: {},
                 now: { Date(timeIntervalSinceReferenceDate: 0) })
-            window.isReleasedWhenClosed = false
-            defer { window.close() }
             let editor = try KeyWindow.focusField(in: window, showing: box.defaultAppStorage(settings))
             try test(editor)
         }

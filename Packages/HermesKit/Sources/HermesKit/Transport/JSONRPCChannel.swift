@@ -66,7 +66,7 @@ public actor JSONRPCChannel {
     /// ping waits behind the call it's checking on: measured up to 11 s, 3% of them over 4 s.
     private let busyPingLimit: Duration
     /// A probe is waiting to see whether the socket still answers (`probe(since:wait:)`).
-    private var isProbing = false
+    private(set) var isProbing = false
     private var nextID = 1
     /// Which protocol the gateway speaks, from `gateway.ready`.
     public private(set) var dialect: GatewayReady.Dialect = .legacy
