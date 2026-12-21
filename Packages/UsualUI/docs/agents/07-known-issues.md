@@ -45,7 +45,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   took about 800 ms to open and 37 ms per resize step even in Release. `TranscriptWindow` builds the
   newest page and adds earlier messages as the reader nears the top. A jump to a message more than
   a couple of pages above what's built gets a window of its own around it, apart from the newest
-  (`TranscriptWindow.go`), which adds later messages as the reader nears its bottom; its end isn't
+  (`TranscriptWindow.go`, Mac only: `jumpsApart`), which adds later messages as the reader nears its bottom; its end isn't
   followed and the way back shows, and the way back (or a message you send) builds the newest
   page in its place (`ConversationScroll.showLatest`). Building down to the match held the Mac
   for seconds in an 882-item chat. The offscreen harness that measured this hosted `TranscriptView` in an

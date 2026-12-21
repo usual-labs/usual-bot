@@ -209,8 +209,10 @@
             builtInOrderOnce()
         }
 
-        /// End (and ⌘↓) means the newest message, not the end of what's built: their page, as the
-        /// way back builds it, and nothing between.
+        /// End and ⌘↓ that reach the conversation mean the newest message, not the end of what's
+        /// built: their page, as the way back builds it, and nothing between. The scroll view
+        /// itself never has the keyboard (it doesn't take it); keys reach it passed up from a
+        /// view inside it that doesn't use them.
         @Test func theEndKeyGoesToTheNewestFromAJump() async throws {
             try await opened()
             try await jump(to: farUp)
@@ -220,15 +222,110 @@
             try await wait("the newest page") { built.contains(newest) && !built.contains(farUp) }
             #expect(built.count <= TranscriptWindow.first + 3 * TranscriptWindow.page)
             builtInOrderOnce()
-            // ⌘↓ too, after going up from there by hand.
-            scroll.startLiveScroll()
-            scroll.scroll(toOffset: 0)
-            scroll.endLiveScroll()
-            try await wait("the top") { scroll.viewport.offset - scroll.viewport.end < -100 }
+            // ⌘↓ too, from a jump again.
+            try await jump(to: farUp)
             scroll.keyDown(with: key(125, "\u{F701}", [.command, .function, .numericPad]))
-            try await wait("the end") { abs(scroll.viewport.offset - scroll.viewport.end) < 1 }
+            try await wait("the newest page") { built.contains(newest) && !built.contains(farUp) }
             #expect(!TranscriptScrollView.goesToEnd(key(125, "\u{F701}", [.shift, .command, .function])))
             #expect(!TranscriptScrollView.goesToEnd(key(125, "\u{F701}", [.function])))
+        }
+
+        /// With words selected in a message, the keyboard is in that message's text: End and ⌘↓
+        /// still mean the newest message, not that message's end.
+        @Test func theEndKeyFromAMessagesWordsGoesToTheNewest() async throws {
+            try await opened()
+            let newest = try #require(items.last?.id)
+            for code: UInt16 in [119, 125] {
+                try await jump(to: farUp)
+                let words = try #require(view(SelectableTextView.self))
+                #expect(window.makeFirstResponder(words))
+                window.sendEvent(
+                    code == 119
+                        ? key(119, "\u{F72B}", [.function]) : key(125, "\u{F701}", [.command, .function, .numericPad]))
+                try await wait("the newest page") { built.contains(newest) && !built.contains(farUp) }
+            }
+        }
+
+        /// The message box beside the chat, and something else that takes keys (the sidebar's
+        /// list, where ↓ and ⌘↓ go to the next chat).
+        private struct Boxed: View {
+            let pane: Pane
+            @Bindable var draft: Draft
+            let other: KeyTaker
+
+            var body: some View {
+                VStack {
+                    pane
+                    TextField("Message", text: $draft.text, axis: .vertical)
+                    KeyTakerView(taker: other).frame(width: 20, height: 20)
+                }
+            }
+        }
+
+        @MainActor @Observable final class Draft {
+            var text = ""
+        }
+
+        /// A view outside the conversation that takes the keys it's given.
+        @MainActor final class KeyTaker: NSView {
+            private(set) var taken: [UInt16] = []
+            override var acceptsFirstResponder: Bool { true }
+            override func keyDown(with event: NSEvent) { taken.append(event.keyCode) }
+        }
+
+        private struct KeyTakerView: NSViewRepresentable {
+            let taker: KeyTaker
+            func makeNSView(context: Context) -> KeyTaker { taker }
+            func updateNSView(_ view: KeyTaker, context: Context) {}
+        }
+
+        /// With the keyboard in the message box (empty, or with a draft) End and ⌘↓ are the
+        /// box's own, as they always were: ⌘↓ goes to the draft's end, and the chat stays where
+        /// it is. Anywhere else outside the conversation they're that view's, as ⌘↓ in the
+        /// sidebar's list is the next chat.
+        @Test func theEndKeysInTheMessageBoxStayTheBoxs() async throws {
+            let draft = Draft()
+            let other = KeyTaker()
+            show()
+            window.contentView = NSHostingView(
+                rootView: Boxed(pane: Pane(thread: thread, finder: finder, jumps: jumps), draft: draft, other: other))
+            let newest = try #require(items.last?.id)
+            try await wait("the newest") { built.contains(newest) }
+            try await jump(to: farUp)
+            let field = try #require(view(NSTextField.self) { $0.isEditable })
+            for text in ["", "First line\nSecond line"] {
+                draft.text = text
+                window.contentView?.layoutSubtreeIfNeeded()
+                #expect(window.makeFirstResponder(field))
+                let editor = try #require(window.firstResponder as? NSTextView)
+                editor.setSelectedRange(NSRange(location: 0, length: 0))
+                window.sendEvent(key(119, "\u{F72B}", [.function]))
+                window.sendEvent(key(125, "\u{F701}", [.command, .function, .numericPad]))
+                await pass(0.3)
+                #expect(built.contains(farUp))
+                #expect(!built.contains(newest))
+                #expect(editor.selectedRange().location == (editor.string as NSString).length)
+                #expect(editor.string == text)
+            }
+            #expect(window.makeFirstResponder(other))
+            window.sendEvent(key(125, "\u{F701}", [.command, .function, .numericPad]))
+            window.sendEvent(key(119, "\u{F72B}", [.function]))
+            await pass(0.3)
+            #expect(other.taken == [125, 119])
+            #expect(built.contains(farUp))
+            #expect(!built.contains(newest))
+        }
+
+        /// The first view of `type` in the window, front to back.
+        private func view<V: NSView>(_ type: V.Type, in root: NSView? = nil, where test: (V) -> Bool = { _ in true })
+            -> V?
+        {
+            guard let root = root ?? window.contentView else { return nil }
+            if let found = root as? V, test(found) { return found }
+            for sub in root.subviews {
+                if let found = view(type, in: sub, where: test) { return found }
+            }
+            return nil
         }
 
         private func key(_ code: UInt16, _ characters: String, _ modifiers: NSEvent.ModifierFlags) -> NSEvent {

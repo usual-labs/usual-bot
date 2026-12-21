@@ -101,6 +101,27 @@ struct TranscriptWindowTests {
         #expect(window == built)
     }
 
+    /// iPhone's path (`jumpsApart` off there): a far jump builds every row from the message down
+    /// to the newest, as it always has, and nothing is left for scrolling down to add.
+    @Test func onIPhoneAFarJumpBuildsTheRowsBetweenAsBefore() {
+        let items = items(0..<900)
+        var window = TranscriptWindow()
+        window.reset(items)
+        window.go(to: 50, in: items, apart: false)
+        #expect(window.start(in: items, including: 50) == 50)
+        #expect(window.end(in: items) == items.count)
+        #expect(!window.hasLater(in: items))
+        let rows = TranscriptView.rows(
+            of: items, cardsAt: items.count, from: window.start(in: items, including: 50),
+            until: window.hasLater(in: items) ? window.end(in: items) : nil)
+        #expect(rows.compactMap(\.items).map(\.count).reduce(0, +) == 850)
+        #if os(macOS)
+            #expect(TranscriptWindow.jumpsApart)
+        #else
+            #expect(!TranscriptWindow.jumpsApart)
+        #endif
+    }
+
     /// Tool lines Simple view hides make no rows, so they don't count toward those either side.
     @Test func theRowsAroundAJumpCountOnlyWhatsShown() {
         let items = items(0..<900)

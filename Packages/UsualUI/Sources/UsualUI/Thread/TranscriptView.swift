@@ -102,8 +102,9 @@ struct TranscriptView: View, @MainActor Equatable {
         )
         .onChange(of: thread.transcriptLoad) {
             // A jump that came with this load stays; one from before would point at another
-            // message now.
-            if targetLoad != thread.transcriptLoad { target = nil }
+            // message now. Kept on iPhone, as it always was, with the rest of the far jump
+            // (`TranscriptWindow.jumpsApart`).
+            if TranscriptWindow.jumpsApart, targetLoad != thread.transcriptLoad { target = nil }
             resetWindow()
         }
         .onChange(of: items.isEmpty) { resetWindow() }

@@ -36,6 +36,15 @@ struct TranscriptWindow: Equatable {
     /// at a time after it's shown, as earlier messages do. All in the jump's own pass, a screen's
     /// worth held the Mac for a tenth of a second or more.
     static let around = 6
+    /// Whether a far jump gets a window of its own (`go`). Mac only for now: on iPhone the
+    /// landing code was written for a window that runs down to the newest, and with one of its
+    /// own a pinned message landed with its start under the banner, or not on screen at all
+    /// (December 2026). There a jump widens what's shown down to the message, as it always has.
+    #if os(macOS)
+        static let jumpsApart = true
+    #else
+        static let jumpsApart = false
+    #endif
 
     /// The earliest item shown; `nil` shows the newest page.
     private(set) var firstID: Int?
@@ -106,10 +115,14 @@ struct TranscriptWindow: Equatable {
     /// Shows `target`, a message a jump goes to. One near what's shown joins it, as if scrolled
     /// to; one further away gets a window of its own, `around` rows either side of it, counting
     /// the items `shown` (tool lines Simple view hides make none), and what was shown goes.
-    /// What's between is built only as you scroll to it, as earlier messages are.
+    /// What's between is built only as you scroll to it, as earlier messages are. Without
+    /// `apart` (iPhone, `jumpsApart`) nothing changes here: `start(including:)` widens what's
+    /// shown down to the message.
     mutating func go(
-        to target: Int, in items: [TranscriptItem], shown: (TranscriptItem) -> Bool = { _ in true }
+        to target: Int, in items: [TranscriptItem], apart: Bool = jumpsApart,
+        shown: (TranscriptItem) -> Bool = { _ in true }
     ) {
+        guard apart else { return }
         guard let index = items.firstIndex(where: { $0.id == target }) else { return }
         let start = start(in: items)
         let end = end(in: items)

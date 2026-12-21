@@ -558,12 +558,19 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   every row from the line to the newest: the opening places the line with the rows below it
   (`RowAnchor.Hold`), and isn't windowed. `transcript.jump ms= rows=` in the log says how long a
   jump took to show its message on the Mac, and how many rows were built then.
-  Once on screen (the Mac, December 2026), scrolling down from Find's jump in Scribe stopped one
-  lot past the jump's rows, with the way back still showing. The test process didn't reproduce
-  it (`FarJumpTests` scrolls in hand-paced turns, but a mouse wheel's own path, `TranscriptWheel`,
-  runs on a display link an offscreen window doesn't get). The waits for a lot below no longer
-  stick when the scroll view goes and comes back (`ConversationScroll`'s `onDisappear`); whether
-  that was the cause is unconfirmed.
+  A jump from a window already built far down (about 550 rows, after scrolling down through many
+  lots) took 555 ms by that log, 3.6 s on screen at a load of 34, against about 200 ms from a
+  fresh jump: the rows it leaves are taken down in the same pass, which the way back (End, the
+  button) pays too. Not fixed: it would take dropping rows in lots, as they're built. Once, at a
+  load of 34, a wheel turned hard (600 lines an event) moved nothing for about 15 s after a jump;
+  not seen at a load of 13. The source has no wait a fast wheel holds off for the lot under the
+  reader: input holds off only spare lots, built when a screen or more is ready below
+  (`ScrollTracker.spareWait`).
+- **On iPhone a far jump still builds every row down to the newest** (3.5–4.5 s to a pinned
+  message in the demo's Scribe on a Simulator). The window of its own (`TranscriptWindow.go`) is
+  Mac-only (`jumpsApart`): on iPhone the landing, written for a window that runs to the newest,
+  put a pinned message's start under the banner, or off screen. Doing it there needs the landing
+  checked on a phone screen.
 - **Item IDs don't rise down a chat.** A message placed earlier, as a turn sent from another
   device or the queue is (`insertPrompt`), or a notice (`insertNotice`), takes the next ID. So an
   ID says nothing about where its item is: find items by exact ID or work by position. The

@@ -1394,7 +1394,7 @@ read at Hermes `2bd378ed1b`.
   jump (`MessageJump`), so it keeps its target built and outlines it. Hermes's
   `/api/sessions/{id}/messages/around` and `/messages/{id}` could reach older messages, but the
   transcript holds only what's loaded: it can show loaded messages apart from its newest
-  (`TranscriptWindow.go`), not a page loaded apart from them (the older-messages idea in
+  (`TranscriptWindow.go`, on the Mac), not a page loaded apart from them (the older-messages idea in
   `improvement-ideas.md`), so they aren't used: the find bar, the Mac's rail and Go To say when
   the chat isn't all loaded (`hasFullHistory`). Rooms read their whole log, so they never say it.
 - **⌘F finds in the open chat or room;** ⌘K stays the search across chats, and ⌘F falls back to
