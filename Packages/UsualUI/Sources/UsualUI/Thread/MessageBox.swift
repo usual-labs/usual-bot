@@ -94,6 +94,8 @@ struct MessageBox: View {
     /// empties. Staying open stops the wider field from unwrapping it and the box closing again.
     @State private var wrapped: Contact.ID?
     private var hasWrapped: Bool { wrapped == conversation }
+    /// Mac: the conversation whose field measures taller than one line (`wrapIfTall`).
+    @State private var tallIn: Contact.ID?
 
     #if os(iOS)
         /// Larger than the Mac's, for thumbs: 34 pt buttons in 6 pt of padding. They grow with the
@@ -171,7 +173,7 @@ struct MessageBox: View {
                 .pastesAttachments(enabled: attaching != nil && takesTyping, focused: focused) {
                     attaching?.attachments.append(contentsOf: $0)
                 }
-                .onChange(of: text) { if text.isEmpty { wrapped = nil } }
+                .onChange(of: text) { if text.isEmpty { wrapped = nil } else { wrapIfTall() } }
                 .dictateKey(
                     enabled: takesTyping && !inCall && !voiceNotes.isRecording, isListening: dictation.isListening,
                     start: startDictation,
@@ -580,16 +582,16 @@ struct MessageBox: View {
         #endif
         .padding(.vertical, Self.fieldPadding)
         #if os(macOS)
-            // One line of text is 26 pt tall here at actual size. Before layout settles the
-            // placeholder can measure taller, so an empty box doesn't count. Measured afresh for
-            // each conversation: going from one wrapped draft to another changes nothing here.
+            // One line of text is 26 pt tall here at actual size. Measured afresh for each
+            // conversation: going from one wrapped draft to another changes nothing here.
             .background {
                 let oneLine = Theme.zoomed(32, for: dynamicTypeSize)
                 Color.clear
                 .onGeometryChange(for: Bool.self) {
                     $0.size.height > oneLine
                 } action: { isTall in
-                    if isTall, !text.isEmpty { wrapped = conversation }
+                    tallIn = isTall ? conversation : nil
+                    wrapIfTall()
                 }
                 .id(conversation)
             }
@@ -597,6 +599,18 @@ struct MessageBox: View {
             .inlinePredictions()
         #endif
     }
+
+    #if os(macOS)
+        /// Expands the box once its text takes more than a line, checked on each change of either
+        /// the field's height or the text, as they come in either order: a paste, a drop or the
+        /// Mac's own dictation grows the field before its text reaches `text`, and a draft the app
+        /// puts in changes `text` before the field grows. Before layout settles the placeholder can
+        /// measure taller, so an empty box doesn't count. It only ever sets `wrapped`, and only
+        /// emptying the box clears it, so the wider field unwrapping the text can't close it again.
+        private func wrapIfTall() {
+            if tallIn == conversation, !text.isEmpty { wrapped = conversation }
+        }
+    #endif
 
     /// The mic, then Stop, the call button or Send. The mic stays with text in the box, as in
     /// Grok's app: dictating adds to what's there. A call holds the microphone meanwhile.
