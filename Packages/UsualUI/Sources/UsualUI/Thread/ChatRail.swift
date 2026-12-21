@@ -131,19 +131,33 @@ private struct OutlineKey: Equatable {
         @Environment(\.composerRoom) private var composer
         @State private var outline = ChatOutline()
         @State private var fits = false
+        @Environment(\.windowZoom) private var zoom
+
+        /// From the chat's trailing edge to the marks' right edge.
+        static let edgeRoom: CGFloat = 26
+        /// The marks' widest: the ellipsis over them, which zooms.
+        static func marksWidth(_ zoom: DynamicTypeSize) -> CGFloat { Theme.zoomed(16, for: zoom) }
+
+        /// Whether a chat `width` wide has room beside its column for the rail: 70 pt either side of
+        /// the column at the window's zoom, as the column grows with it. At a fixed 140 the marks
+        /// drew over your bubbles' right ends at 110 % zoom.
+        static func fits(chat width: CGFloat, zoom: DynamicTypeSize) -> Bool {
+            width >= Theme.zoomed(Theme.columnWidth, for: zoom) + 140
+        }
 
         var body: some View {
             let key = OutlineKey(items())
+            let zoom = zoom
             Color.clear
                 .onGeometryChange(for: Bool.self) {
-                    $0.size.width >= Theme.columnWidth + 140
+                    Self.fits(chat: $0.size.width, zoom: zoom)
                 } action: {
                     fits = $0
                 }
                 .overlay(alignment: .trailing) {
                     if fits, outline.isWorthShowing {
                         RailMarks(outline: outline, partial: !hasAll(), go: finder.go(to:))
-                            .padding(.trailing, 26)
+                            .padding(.trailing, Self.edgeRoom)
                             .padding(.top, 14)
                             .padding(.bottom, (composer?.height ?? 0) + ComposerFloor.clearance + 18)
                     }

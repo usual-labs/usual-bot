@@ -97,8 +97,7 @@ struct ConversationScroll<Content: View>: View {
                 #if os(iOS)
                     .padding(.vertical, 16)
                 #endif
-                .zoomedFrame(maxWidth: Theme.columnWidth)
-                .padding(.horizontal, ThreadPane.contentMargin)
+                .inConversationColumn(margin: ThreadPane.contentMargin)
                 .frame(maxWidth: .infinity)
                 .environment(reveal)
                 #if os(iOS)

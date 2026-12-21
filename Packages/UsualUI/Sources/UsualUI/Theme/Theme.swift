@@ -48,8 +48,14 @@ public enum Theme {
         static let agentSideRoom: CGFloat = 0
         static let bubblePadding: CGFloat = 12
     #endif
-    /// A conversation's column, and the message box under it.
-    static let columnWidth: CGFloat = 960
+    /// A conversation's column, and the message box under it. 768 pt on the Mac (December 2026,
+    /// the developer's call): at 960 your bubbles and the box sat far out from the Bot's replies,
+    /// which keep `bubbleWidth`. iPad keeps 960, as it was.
+    #if os(macOS)
+        static let columnWidth: CGFloat = 768
+    #else
+        static let columnWidth: CGFloat = 960
+    #endif
     public static let border = Color(light: 0xE6E6E6, dark: 0x2E2E2E)
     /// A card on the message box's glass, such as a quote waiting to send, and its edge. The box's
     /// colour moves with what's behind it and whether its window is the one you're at (#101010 to
@@ -255,6 +261,12 @@ extension View {
         #else
             tint(hidesCursor ? .clear : .blue)
         #endif
+    }
+
+    /// In a conversation's column (`Theme.columnWidth` at the zoom), `margin` from the sides: its
+    /// messages, and the message box and cards under them, so their edges line up.
+    func inConversationColumn(margin: CGFloat) -> some View {
+        zoomedFrame(maxWidth: Theme.columnWidth).padding(.horizontal, margin)
     }
 
     /// Liquid Glass behind a view that holds a text field, instead of `glassEffect` around it. On the
