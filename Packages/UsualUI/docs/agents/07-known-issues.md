@@ -62,7 +62,9 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   chats (`USUALBOT_ZOOM_BENCH`, December 2026), and 1.0–1.35 s on the developer's own chats.
   Now `StagedZoom` (on every `.row(of:)`) holds a row at the zoom it was laid out at, and the
   stack offers it the width it was laid out at (`RowAnchor.heldWidths`), except the rows within
-  half a screen of sight. `KeptZooms` (in `HeldWidth`) holds each kept chat whole until it's
+  half a screen of sight, and further by as much as a step down shrinks the rows: a kept chat
+  shown after steps from 150 % to 80 % shrinks to about half, and rows held beyond half a screen
+  came into sight with nothing moving to let them go (`ZoomStage.nearSight(from:to:)`). `KeptZooms` (in `HeldWidth`) holds each kept chat whole until it's
   shown, when its rows near sight take the zoom as it appears. 300 ms after the last press,
   `ZoomCatchUp` lets go of the rows within a screen and a half of sight, once; the rest go as a
   move brings one within a quarter screen of sight, a screen and a half's worth at a time, in
@@ -85,17 +87,30 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   each let-go, where a plain scroll step there takes 3–10, 15–30 and 35–95 ms. As a chat opens
   (its newest page, 12 rows, in each of the eight) the first frame takes 46 ms. In a far jump's
   window of 100 and 300 rows, a wheel step takes 7 and 13 ms, one with a let-go 49 and 90 ms
-  (longest 67 and 101), one with a lot 9 ms. Left over: past about 100
+  (longest 67 and 101), one with a lot 9 ms. The cost a kept chat defers is paid as it's shown:
+  a switch after a zoom took 149 and 438 ms with 100 and 300 messages built in each chat, where
+  `main`, which pays it in the press (3.0 and 12.8 s), switched in 21 and 49 ms; with each chat's
+  newest page only, 25 ms against 8. Not done yet: bringing kept chats to the zoom one at a time
+  at quiet moments (as spare lots are, `ScrollTracker.spareWait`), so a switch finds them ready.
+  `ZoomCatchUp` is one for the app; tests give their windows their own (`zoomCatchUp`). Left over: past about 100
   rows a let-go costs more than 100 ms in a Debug build, as any update of a long conversation
   does: SwiftUI updates and places every row of it. Not measured on screen, in a Release build
   or on the developer's chats.
-- **An `NSTextView` hears of every view's frame change.** AppKit has each text view observe
-  `NSViewFrameDidChange` from any view, so each view SwiftUI moved was told to every message's
-  text view in the window: with eight kept chats of 300 messages, moving one chat's rows took
-  600 ms in a Debug build, almost all of it there (a zoom's let-go, or rows growing above
-  sight). `SelectableTextView` drops that observation as it joins a window, and its holder
-  stops posting frame changes: a message's text is never a scroll view's document, the case
-  the observation is for. A text view of another kind in a long list needs the same.
+- **An `NSTextView` hears of every view's frame change.** Until it finds a clip view to fill, a
+  text view observes `NSViewFrameDidChange` from any view (`_anyViewFrameChangedWithNotification:`,
+  read from AppKit's disassembly on macOS 27.3): for each, it asks `_shouldAcceptClipView:` (its
+  superview, or its enclosing scroll view's clip), and on a yes watches that clip alone and, as
+  the clip resizes, sets its `minSize` to the clip's size and resizes itself to fill it, as a
+  scroll view's document does. A message's text is never that: it isn't resizable, SwiftUI sizes
+  it. Until then each view SwiftUI moved was told to every message's text view in the window:
+  with eight kept chats of 300 messages, a zoom's let-go took 600 ms in a Debug build, almost
+  all of it there. `SelectableTextView` drops that observation as it joins a window, and its
+  holder stops posting frame changes. Neither touches wrapping: the text container's width
+  follows the text view's own frame notice (`widthTracksTextView`), which the container itself
+  observes, and `MessageTextFrameTests` checks wrapping, a selection's Reply button, a link and
+  Find's marks after a resize, a narrower column and a zoom. The holder's line alone keeps about
+  half the gain (300 messages a chat: let-go 160–205 ms with both, 460–520 with the holder's
+  alone, 910–1,020 with neither). A text view of another kind in a long list needs the same.
 - **Earlier messages come in differently on each platform.** iPhone adds a page of 30 and
   `ConversationScrollState` moves the offset by the growth, so the same message stays put. The Mac
   moves nothing: its rows stay where they were put and new ones go above them (`WholePixelStack`,

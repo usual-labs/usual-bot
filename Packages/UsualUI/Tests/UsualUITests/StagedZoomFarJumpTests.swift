@@ -10,6 +10,9 @@
     /// meet in the same rows: in the demo's Scribe chat, on real views, each row in sight is at the
     /// window's zoom and nothing is drawn over anything else, whichever came first.
     @MainActor @Suite(.serialized) struct StagedZoomFarJumpTests {
+        /// This suite's own catch-up: others running alongside zoom too.
+        static let catchUp = ZoomCatchUp()
+
         @MainActor @Observable final class State {
             var zoom: DynamicTypeSize = .large
             var jump: MessageJump?
@@ -37,6 +40,7 @@
                 .dynamicTypeSize(state.zoom)
                 .font(Zoom.defaultFont(state.zoom))
                 .environment(\.windowZoom, state.zoom)
+                .environment(\.zoomCatchUp, StagedZoomFarJumpTests.catchUp)
             }
         }
 
@@ -107,7 +111,7 @@
             /// ⌘+ as `Zoom.set` makes it.
             func zoom(to zoom: DynamicTypeSize) {
                 state.zoom = zoom
-                ZoomCatchUp.zoomed()
+                StagedZoomFarJumpTests.catchUp.zoomed()
                 window.contentView?.layoutSubtreeIfNeeded()
             }
 
@@ -290,7 +294,7 @@
             let zoomed = try await found(chat)
             #expect(chat.inSight.contains(zoomed.row))
             chat.expectApart()
-            ZoomCatchUp.catchUp()
+            StagedZoomFarJumpTests.catchUp.catchUp()
             await chat.pass(0.1)
             let after = try #require(chat.anchor?.top(of: zoomed.row)).rounded() - (chat.scroll?.viewport.offset ?? 0)
             #expect(abs(after - zoomed.top) < 1, "the match moved from \(zoomed.top) to \(after)")

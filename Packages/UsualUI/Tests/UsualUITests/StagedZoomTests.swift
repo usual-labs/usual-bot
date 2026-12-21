@@ -10,6 +10,9 @@
     /// (`StagedZoom`). Built with the real conversation scroll views in windows that aren't on
     /// screen; each row counts its bodies and the zoom and width it was built at. Counts, not time.
     @MainActor @Suite(.serialized) struct StagedZoomTests {
+        /// This suite's own catch-up: others running alongside zoom too.
+        static let catchUp = ZoomCatchUp()
+
         @MainActor @Observable final class Window {
             var zoom: DynamicTypeSize = .large
             var shown: Contact.ID = "forge"
@@ -87,6 +90,7 @@
                     .dynamicTypeSize(zoom)
                     .font(Zoom.defaultFont(zoom))
                     .environment(\.windowZoom, zoom)
+                    .environment(\.zoomCatchUp, StagedZoomTests.catchUp)
             }
         }
 
@@ -204,7 +208,7 @@
             #expect(rows(of: "forge", at: .xLarge) < Self.rows)
             // Nor after: a kept chat waits to be shown.
             settle()
-            ZoomCatchUp.catchUp()
+            StagedZoomTests.catchUp.catchUp()
             settle()
             #expect(log.bodies(of: "atlas") == 0)
             #expect(log.bodies(of: "finch") == 0)
@@ -218,7 +222,7 @@
                 settle()
                 inSight.append(rows(of: "forge", at: zoom))
             }
-            ZoomCatchUp.catchUp()
+            StagedZoomTests.catchUp.catchUp()
             settle()
             let caughtUp = rows(of: "forge", at: .xxxLarge)
             #expect(caughtUp < Self.rows)
@@ -232,7 +236,7 @@
             window.zoom = .xLarge
             settle()
             let first = rows(of: "forge", at: .xLarge)
-            ZoomCatchUp.catchUp()
+            StagedZoomTests.catchUp.catchUp()
             settle()
             let scroll = try shown()
             let held = try #require(scroll.zoomStage)
@@ -251,7 +255,7 @@
         @Test func aHeldRowScrolledIntoSightIsAtTheNewZoomAndWidth() throws {
             window.zoom = .xxLarge
             settle()
-            ZoomCatchUp.catchUp()
+            StagedZoomTests.catchUp.catchUp()
             settle()
             let scroll = try shown()
             #expect(log.sizes["forge 0"] == .large)
@@ -285,7 +289,7 @@
             settle()
             window.zoom = .large
             settle()
-            ZoomCatchUp.catchUp()
+            StagedZoomTests.catchUp.catchUp()
             settle()
             #expect(rows(of: "forge", at: .large) == Self.rows)
             #expect(try shown().zoomStage?.heldCount == 0)
@@ -306,7 +310,7 @@
         @Test func anotherColumnWidthLetsGoOfEveryRow() throws {
             window.zoom = .xLarge
             settle()
-            ZoomCatchUp.catchUp()
+            StagedZoomTests.catchUp.catchUp()
             settle()
             #expect(rows(of: "forge", at: .xLarge) < Self.rows)
             // Narrower than the column, as a side panel or a resize makes it.
@@ -349,6 +353,40 @@
             #expect(rows.contains(Self.rows - 1))
             for row in rows { #expect(log.sizes["atlas \(row)"] == .xLarge, "row \(row)") }
             #expect(self.rows(of: "atlas", at: .xLarge) < Self.rows)
+        }
+
+        /// A kept chat left at its end at 150 %, shown again after ⌘0 and ⌘− twice (80 %): its
+        /// rows shrink to about half, so rows held beyond half a screen come into sight, at its
+        /// first frame, with nothing moving to let them go.
+        @Test func aKeptChatShownAfterStepsDownIsAtTheZoomEverywhereInSight() throws {
+            window.zoom = .xxxLarge
+            settle()
+            window.shown = "atlas"
+            window.sights.show("atlas", of: window.kept)
+            settle()
+            Self.catchUp.catchUp()
+            settle()
+            window.shown = "forge"
+            window.sights.show("forge", of: window.kept)
+            settle()
+            for zoom in [DynamicTypeSize.large, .small, .xSmall] {
+                window.zoom = zoom
+                settle()
+            }
+            // In the window's order: forge, atlas, finch.
+            let atlas = Self.scrollViews(in: host)[1]
+            atlas.zoomStage?.builtHeld = []
+            window.shown = "atlas"
+            window.sights.show("atlas", of: window.kept)
+            settle()
+            let scroll = try shown()
+            #expect(scroll === atlas)
+            let rows = inSight(scroll)
+            #expect(rows.count > 12)
+            for row in rows { #expect(log.sizes["atlas \(row)"] == .xSmall, "row \(row)") }
+            // None of them was built at 150 % on the way: not even for a frame.
+            let built = Set(atlas.zoomStage?.builtHeld ?? [])
+            #expect(built.isDisjoint(with: rows), "built held in sight: \(built.intersection(rows).sorted())")
         }
     }
 #endif

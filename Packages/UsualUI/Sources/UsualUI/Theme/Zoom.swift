@@ -210,7 +210,8 @@ extension View {
             size == .large ? nil : .system(size: NSFont.systemFontSize * factor(size))
         }
 
-        /// View ▸ Zoom's items and keys: stores `level` and times the frame that shows it (`view.zoom`).
+        /// View ▸ Zoom's items and keys, and Settings' picker: stores `level` and times the frame
+        /// that shows it (`view.zoom`).
         @MainActor static func set(_ stored: inout Int, to level: Int) {
             guard level != stored else { return }
             stored = level

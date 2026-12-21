@@ -40,8 +40,8 @@
         let pointer = ConversationPointer()
         /// Which of their parts are in sight (`onInSight`).
         let inSight = ConversationInSight()
-        private var pointerInside = false
-        private var pointsSoon = false
+        var pointerInside = false
+        var pointsSoon = false
         /// How far down the hosting view the messages reach at this width, as SwiftUI measured
         /// them; `nil` until it has.
         private var contentHeight: CGFloat?
@@ -51,12 +51,12 @@
         var anchor: RowAnchor?
         /// The rows still at an earlier zoom, let go as a move brings them near (`StagedZoom`).
         weak var zoomStage: ZoomStage?
-        private let document = TranscriptDocument()
+        let document = TranscriptDocument()
         private let knob = TranscriptKnob()
         private var hosted: NSView?
         private(set) var insets = (top: CGFloat(0), bottom: CGFloat(0))
         private var reported: ConversationViewport?
-        private var isLive = false
+        private(set) var isLive = false
         /// Moves of the conversation's own under way, which aren't `movedByOthers`, and where it was.
         private var ownMoves = 0, lastTop: CGFloat?
         /// The clip's size and the document's frame as last settled: AppKit moves the clip as
@@ -389,30 +389,6 @@
 
         // MARK: Scrolling by hand
 
-        /// End and ⌘↓ mean the newest message. From the scroll view itself, or passed up from the
-        /// messages (`doCommand`, a message's text).
-        override func scrollToEndOfDocument(_ sender: Any?) {
-            toNewest()
-        }
-
-        override func moveToEndOfDocument(_ sender: Any?) {
-            scrollToEndOfDocument(sender)
-        }
-
-        override func keyDown(with event: NSEvent) {
-            if Self.goesToEnd(event) {
-                scrollToEndOfDocument(nil)
-            } else {
-                super.keyDown(with: event)
-            }
-        }
-
-        /// End, or ⌘↓.
-        nonisolated static func goesToEnd(_ event: NSEvent) -> Bool {
-            let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-            return (event.keyCode == 119 && modifiers.isEmpty) || (event.keyCode == 125 && modifiers == .command)
-        }
-
         /// A wheel's events come here first; a trackpad's are AppKit's (`TranscriptWheel`).
         override func scrollWheel(with event: NSEvent) {
             if !wheel.routed(event) { super.scrollWheel(with: event) }
@@ -460,49 +436,6 @@
             let offset = viewport.offset
             settle()
             scroll(toOffset: offset)
-        }
-
-        // MARK: Pointer
-
-        override func mouseEntered(with event: NSEvent) {
-            pointerInside = true
-            point()
-        }
-
-        override func mouseMoved(with event: NSEvent) { point() }
-
-        override func mouseExited(with event: NSEvent) {
-            pointerInside = false
-            point()
-        }
-
-        /// Tells the messages where the pointer is: nowhere over the bars the conversation
-        /// scrolls under. Not during a scroll, when each message passing under it would show its
-        /// bar (`ConversationPointer.holds`).
-        private func point() {
-            guard !isLive else { return }
-            pointer.holds = false
-            guard pointerInside, shown, let window else {
-                pointer.location = nil
-                return
-            }
-            let place = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-            let top = isFlipped ? insets.top : insets.bottom
-            let inSight = CGRect(
-                x: bounds.minX, y: bounds.minY + top, width: bounds.width,
-                height: bounds.height - insets.top - insets.bottom)
-            pointer.location = inSight.contains(place) ? document.convert(place, from: self) : nil
-        }
-
-        /// The same once this pass is over: SwiftUI's views can't change while it lays them out,
-        /// which is when it says the content's height and whether the chat is shown.
-        private func pointSoon() {
-            guard !pointsSoon else { return }
-            pointsSoon = true
-            DispatchQueue.main.async { [weak self] in
-                self?.pointsSoon = false
-                self?.point()
-            }
         }
 
         // MARK: Clicks

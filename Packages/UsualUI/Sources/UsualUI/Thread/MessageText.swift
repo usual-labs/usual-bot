@@ -174,7 +174,7 @@
         private var detectedMenu: Task<Void, Never>?
         /// Find's words in this text, and where they are in it.
         private var highlight: FindHighlight?
-        private var found: [NSRange] = []
+        private(set) var found: [NSRange] = []
 
         init() {
             let storage = NSTextStorage()
@@ -206,11 +206,15 @@
             clipsToBounds = true
         }
 
-        /// SwiftUI moves the view that holds these words (its platform view host, which holds
-        /// nothing else) whenever a row above changes height, and each move was told to every
-        /// text view in the window, which an `NSTextView` hears of whichever view it was: a zoom
-        /// letting ten rows of a 300-row chat go moved the rest, and took 600 ms in a Debug
-        /// build, almost all of it in those notifications. Nothing listens for this holder's frame.
+        /// An `NSTextView` hears of every view's frame change until it finds a clip view to fill
+        /// as a scroll view's document (`_anyViewFrameChangedWithNotification:`, then
+        /// `_superviewClipViewFrameChanged:`, which sets its `minSize` and resizes it to the
+        /// clip). These words never fill one: SwiftUI sizes them. Meanwhile every view SwiftUI
+        /// moved was told to every message's text view in the window: a zoom letting ten rows of
+        /// a 300-row chat go took 600 ms in a Debug build, almost all of it there. So the holder
+        /// (its platform view host, which holds nothing else) doesn't post, and these don't
+        /// listen. The text container's width follows this view's own frame notice, which its
+        /// container observes and which stays (`MessageTextFrameTests`).
         override func viewDidMoveToSuperview() {
             super.viewDidMoveToSuperview()
             superview?.postsFrameChangedNotifications = false

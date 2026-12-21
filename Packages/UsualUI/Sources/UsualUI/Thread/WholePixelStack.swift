@@ -66,7 +66,8 @@ struct WholePixelStack: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let offered = ProposedViewSize(width: proposal.width ?? bounds.width, height: nil)
+        // The width `sizeThatFits` measured the rows at, so they're placed as tall as measured.
+        let offered = ProposedViewSize(width: proposal.width, height: nil)
         let rows = subviews.filter { !$0[UsedSpace.self] }
         let identities = rows.map { $0[RowIdentity.self] }
         let widths = widths(of: identities, offered: offered.width)

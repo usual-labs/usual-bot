@@ -24,11 +24,13 @@ struct StagedZoom: ViewModifier {
         @Environment(\.zoomStage) private var stage
         @Environment(\.windowZoom) private var zoom
         @Environment(\.conversationSight) private var sight
+        @Environment(\.zoomCatchUp) private var catchUp
     #endif
 
     func body(content: Content) -> some View {
         #if os(macOS)
-            content.modifier(AtZoom(zoom: zoom, held: stage?.held(row, at: zoom) { sight.isShown }))
+            content.modifier(
+                AtZoom(zoom: zoom, held: stage?.held(row, at: zoom, catchUp: catchUp ?? .shared) { sight.isShown }))
         #else
             content
         #endif
@@ -39,6 +41,9 @@ struct StagedZoom: ViewModifier {
     extension EnvironmentValues {
         /// The conversation's rows' zooms (`StagedZoom`); `nil` outside a conversation.
         @Entry var zoomStage: ZoomStage? = nil
+        /// What lets held rows go once zooming stops; `nil` for the app's (`ZoomCatchUp.shared`).
+        /// Tests give each window their own, so suites running together don't let each other's go.
+        @Entry var zoomCatchUp: ZoomCatchUp? = nil
     }
 
     /// What's inside at `held`, an earlier zoom than the window's `zoom`, or at the window's with
@@ -116,6 +121,13 @@ struct StagedZoom: ViewModifier {
         /// screen, in screens: a smaller zoom brings rows from below into sight, and a
         /// conversation at its end moves to keep its end there.
         static let nearSight: CGFloat = 0.5
+
+        /// `nearSight`, and the more a step down shrinks the rows: those that far below sight at
+        /// `from` come into it at `to`. A kept chat shown after steps from 150 % down to 80 %
+        /// shrinks to about half, and nothing would move to let in-sight rows go (`sightMoved`).
+        static func nearSight(from: DynamicTypeSize, to: DynamicTypeSize) -> CGFloat {
+            nearSight + max(Zoom.factor(from) / Zoom.factor(to) - 1, 0)
+        }
         /// A move lets go of the held rows within `scrollReach` screens of sight once one is
         /// within `scrollAhead`, about to come into sight: few let-goes, each of a lot. Less than
         /// `nearSight`, so a conversation following its end as the zoom changes the rows'
@@ -128,6 +140,9 @@ struct StagedZoom: ViewModifier {
             nonisolated(unsafe) static var isOff = false
         #endif
 
+        /// The catch-up this conversation's window has (`zoomCatchUp`).
+        private var catchUp = ZoomCatchUp.shared
+
         init(anchor: RowAnchor, isShown: @escaping () -> Bool) {
             self.anchor = anchor
             self.isShown = isShown
@@ -136,16 +151,19 @@ struct StagedZoom: ViewModifier {
         /// The zoom `row` is held at, or `nil` to take the window's. `shown` reads whether the
         /// conversation is on screen, only while rows are held: it changes with every switch,
         /// and a held row hears of one, to be let go as its chat is shown if it's near sight.
-        func held(_ row: Int, at zoom: DynamicTypeSize, shown: () -> Bool) -> DynamicTypeSize? {
+        func held(
+            _ row: Int, at zoom: DynamicTypeSize, catchUp: ZoomCatchUp, shown: () -> Bool
+        ) -> DynamicTypeSize? {
             #if DEBUG
                 if Self.isOff { return nil }
             #endif
+            self.catchUp = catchUp
             follow(zoom)
             guard let size = held[row] else { return nil }
             // A row the last layout didn't place is new to the stack, built whole anyway: a far
             // jump's window, a lot added below it, the newest page again (`TranscriptWindow`).
             let isShown = shown()
-            switch anchor.isNear(row, screens: Self.nearSight) {
+            switch anchor.isNear(row, screens: Self.nearSight(from: size, to: zoom)) {
             case nil:
                 drop(row)
                 return nil
@@ -194,7 +212,7 @@ struct StagedZoom: ViewModifier {
             // Back to a zoom some rows are still held at: they have it already.
             for (row, size) in held where size == zoom { drop(row) }
             self.laidAt = zoom
-            ZoomCatchUp.wait(self)
+            catchUp.wait(self)
         }
 
         /// Lets go of a row being built, which takes the window's zoom as it is.
@@ -273,37 +291,41 @@ struct StagedZoom: ViewModifier {
     /// Lets the rows held at an earlier zoom (`ZoomStage`) near what's in sight take the window's
     /// once zooming has stopped for a moment: quick presses lay out only what's in sight for each.
     /// The conversations on screen only; the rest wait for a scroll, or to be shown.
-    @MainActor enum ZoomCatchUp {
+    @MainActor final class ZoomCatchUp {
+        /// The app's.
+        static let shared = ZoomCatchUp()
         /// How long after the last zoom it starts.
         static let delay: Duration = .milliseconds(300)
         /// How far from what's in sight, in screens: what a reader is likely to scroll to next.
         static let reach: CGFloat = 1.5
-        private static var stages: [Weak] = []
-        private static var task: Task<Void, Never>?
+        private var stages: [Weak] = []
+        private var task: Task<Void, Never>?
 
         private struct Weak {
             weak var stage: ZoomStage?
         }
 
         /// A stage holds rows. Only noted: it's told from an update.
-        static func wait(_ stage: ZoomStage) {
+        func wait(_ stage: ZoomStage) {
             if !stages.contains(where: { $0.stage === stage }) { stages.append(Weak(stage: stage)) }
         }
 
         /// A zoom was just made (`Zoom.set`): the catch-up waits for zooming to stop again.
-        static func zoomed() {
+        static func zoomed() { shared.zoomed() }
+
+        func zoomed() {
             task?.cancel()
-            task = Task {
-                try? await Task.sleep(for: delay)
+            task = Task { [weak self] in
+                try? await Task.sleep(for: Self.delay)
                 guard !Task.isCancelled else { return }
-                catchUp()
+                self?.catchUp()
             }
         }
 
         /// The catch-up itself, which tests run without the wait.
-        static func catchUp() {
+        func catchUp() {
             stages.removeAll { ($0.stage?.heldCount ?? 0) == 0 }
-            for case let stage? in stages.map(\.stage) where stage.onScreen { stage.letGo(within: reach) }
+            for case let stage? in stages.map(\.stage) where stage.onScreen { stage.letGo(within: Self.reach) }
         }
     }
 #endif

@@ -9,6 +9,9 @@
     /// A row of several views (a date over a message, the cards at a chat's end) is laid out as
     /// they are, one under the next, with or without a zoom held (`StagedZoom`).
     @MainActor @Suite(.serialized) struct StagedZoomLayoutTests {
+        /// This suite's own catch-up: others running alongside zoom too.
+        static let catchUp = ZoomCatchUp()
+
         @MainActor final class Frames {
             var frames: [String: CGRect] = [:]
         }
@@ -47,6 +50,7 @@
                 .environment(\.messageTextSize, Theme.scaled(Theme.messageSize, for: zoom))
                 .dynamicTypeSize(zoom)
                 .environment(\.windowZoom, zoom)
+                .environment(\.zoomCatchUp, StagedZoomLayoutTests.catchUp)
             }
         }
 
@@ -116,6 +120,7 @@
                 .dynamicTypeSize(zoomed.zoom)
                 .font(Zoom.defaultFont(zoomed.zoom))
                 .environment(\.windowZoom, zoomed.zoom)
+                .environment(\.zoomCatchUp, StagedZoomLayoutTests.catchUp)
             }
         }
 
@@ -159,7 +164,7 @@
                 zoomed.zoom = zoom
                 Self.settle(host)
             }
-            ZoomCatchUp.catchUp()
+            StagedZoomLayoutTests.catchUp.catchUp()
             Self.settle(host)
             for offset in stride(from: scroll.viewport.offset, through: 0, by: -scroll.viewport.height / 2) + [0] {
                 StagedZoomTests.move(scroll, to: offset)
@@ -196,6 +201,81 @@
             #expect(Set(staged.keys).intersection(freshHeights.keys).count >= min(staged.count, freshHeights.count) - 1)
             host.contentView = nil
             other.contentView = nil
+        }
+
+        /// Each row's frame in the stack, by the message it shows.
+        private static func frames(_ scroll: TranscriptScrollView) -> [Int: CGRect] {
+            var frames: [Int: CGRect] = [:]
+            for (row, frame) in scroll.anchor?.frames ?? [] {
+                guard let row else { continue }
+                frames[row] = frames[row].map { $0.union(frame) } ?? frame
+            }
+            return frames
+        }
+
+        /// The rows in sight, by the conversation's own count.
+        private static func inSight(_ scroll: TranscriptScrollView) -> [Int] {
+            (scroll.anchor?.distances(of: frames(scroll).keys, sight: nil) ?? []).filter { $0.screens == 0 }
+                .map(\.row)
+        }
+
+        /// Two steps to another zoom than the one it opened at, with rows out of sight still
+        /// held: the rows in sight are laid out as a fresh layout at that zoom lays them out (each
+        /// one's size, and the gaps between them), and they stay where they are on screen as the
+        /// held rows above them are let go.
+        @Test(arguments: ["atlas", "forge", "scribe", "room"])
+        func theRowsInSightAreAsFreshWhileOthersAreHeld(chat: String) throws {
+            let model = AppModel.demo()
+            let contact = try #require(
+                model.contacts.first { chat == "room" ? model.room(for: $0) != nil : $0.id == chat })
+            let zoomed = Zoomed()
+            let host = Self.host(Demo(model: model, contact: contact, zoomed: zoomed))
+            let scroll = try #require(Self.scrollView(in: host))
+            // Up a screen and a half, so there are rows above and below sight.
+            StagedZoomTests.move(scroll, to: max(scroll.viewport.offset - scroll.viewport.height * 1.5, 0))
+            Self.settle(host)
+            for zoom in [DynamicTypeSize.xLarge, .xxLarge] {
+                zoomed.zoom = zoom
+                Self.settle(host)
+            }
+            let held = scroll.zoomStage?.heldCount ?? 0
+            // Scribe is long enough that rows out of sight are held.
+            if chat == "scribe" { #expect(held > 0) }
+            let rows = Self.inSight(scroll).sorted()
+            try #require(rows.count >= 2)
+            let staged = Self.frames(scroll)
+
+            let fresh = Zoomed()
+            fresh.zoom = .xxLarge
+            let other = Self.host(Demo(model: model, contact: contact, zoomed: fresh))
+            let freshFrames = try #require(Self.scrollView(in: other).map(Self.frames))
+            var compared = 0
+            for (row, next) in zip(rows, rows.dropFirst()) {
+                guard let mine = staged[row], let theirs = freshFrames[row], let mineNext = staged[next],
+                    let theirsNext = freshFrames[next]
+                else { continue }
+                compared += 1
+                #expect(abs(mine.width - theirs.width) < 0.5, "row \(row): \(mine) staged, \(theirs) fresh")
+                #expect(abs(mine.height - theirs.height) < 0.5, "row \(row): \(mine) staged, \(theirs) fresh")
+                #expect(
+                    abs((mineNext.minY - mine.minY) - (theirsNext.minY - theirs.minY)) < 0.5,
+                    "rows \(row) to \(next): \(mineNext.minY - mine.minY) staged, \(theirsNext.minY - theirs.minY) fresh"
+                )
+            }
+            #expect(compared >= 1, "no rows in sight in both")
+            other.contentView = nil
+
+            // The held rows go; what's in sight stays put.
+            let before = rows.compactMap { row in scroll.anchor?.top(of: row).map { (row, $0 - scroll.viewport.offset) }
+            }
+            Self.catchUp.catchUp()
+            Self.settle(host)
+            if held > 0 { #expect((scroll.zoomStage?.heldCount ?? 0) < held, "nothing let go") }
+            for (row, top) in before {
+                let now = try #require(scroll.anchor?.top(of: row)) - scroll.viewport.offset
+                #expect(abs(now - top) < 1, "row \(row) moved from \(top) to \(now)")
+            }
+            host.contentView = nil
         }
     }
 #endif

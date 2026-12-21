@@ -22,6 +22,8 @@
     /// runs 800 without staging (`ZoomStage.isOff`), as before it was staged.
     /// `USUALBOT_ZOOM_BENCH_OUT=<file>` appends the lines there too.
     @MainActor @Suite(.serialized, .enabled(if: zoomBenchRows != nil)) struct StagedZoomBench {
+        /// This suite's own catch-up: others running alongside zoom too.
+        static let zoomCatchUp = ZoomCatchUp()
 
         @MainActor @Observable final class Window {
             var zoom: DynamicTypeSize = .large
@@ -59,6 +61,7 @@
                 .dynamicTypeSize(window.zoom)
                 .font(Zoom.defaultFont(window.zoom))
                 .environment(\.windowZoom, window.zoom)
+                .environment(\.zoomCatchUp, StagedZoomBench.zoomCatchUp)
             }
         }
 
@@ -192,9 +195,44 @@
                 pauses.count, pauses.max() ?? 0)
         }
 
+        /// `switch100`, `switch300`: one zoom step, its catch-up, then each of the seven kept
+        /// chats shown in turn, each switch's main-thread time. `plain` in it: the same switches
+        /// without the zoom, `off` in it: the zoom unstaged (`ZoomStage.isOff`).
+        @Test(arguments: (zoomBenchRows ?? []).filter { $0.hasPrefix("switch") })
+        func switchesAfterAZoom(rows argument: String) {
+            let off = argument.contains("off")
+            let plain = argument.contains("plain")
+            let rows = Int(argument.filter(\.isNumber)) ?? 100
+            Self.prepare(off: off)
+            defer { Self.prepare(off: false) }
+            // `usual` in it: each chat's newest page only, as it opens.
+            build(rows, allBuilt: !argument.contains("usual"))
+            var line = "\(argument): \(rows) messages a chat, 8 chats"
+            if !plain {
+                window.zoom = .xLarge
+                let first = frame()
+                let pauses = StagedZoomBench.catchUp(frame: frame)
+                line += String(format: ", zoom's first frame %.0f ms, catch-up %.0f ms", first, pauses.reduce(0, +))
+            }
+            var switches: [Double] = []
+            for chat in window.kept.dropFirst() {
+                window.shown = chat
+                window.sights.show(chat, of: window.kept)
+                // The switch's frame, and the turn after it, where a scroll it made lets rows go.
+                switches.append(frame() + frame())
+            }
+            let sorted = switches.sorted()
+            write(
+                line
+                    + String(
+                        format: "; switches: median %.0f ms, longest %.0f ms (%@)", sorted[sorted.count / 2],
+                        sorted.last ?? 0, switches.map { String(Int($0)) }.joined(separator: " ")))
+        }
+
         /// `800` or `off800`: with the zoom staged, or without (`ZoomStage.isOff`). `usual800`:
         /// chats of 800 messages with only their newest page built, as each opens.
-        @Test(arguments: (zoomBenchRows ?? []).filter { !$0.hasPrefix("jump") }) func oneStep(rows argument: String) {
+        @Test(arguments: (zoomBenchRows ?? []).filter { !$0.hasPrefix("jump") && !$0.hasPrefix("switch") })
+        func oneStep(rows argument: String) {
             let off = argument.hasPrefix("off")
             let usual = argument.hasPrefix("usual")
             let rows = Int(argument.drop(while: { !$0.isNumber })) ?? 100
@@ -300,7 +338,7 @@
         /// The catch-up that follows a step once zooming stops: one pause, if it lets anything go.
         static func catchUp(frame: () -> Double) -> [Double] {
             let start = CACurrentMediaTime()
-            ZoomCatchUp.catchUp()
+            StagedZoomBench.zoomCatchUp.catchUp()
             let pause = (CACurrentMediaTime() - start) * 1000 + frame()
             return pause > 1 ? [pause] : []
         }
