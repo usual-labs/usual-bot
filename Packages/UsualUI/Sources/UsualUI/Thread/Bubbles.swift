@@ -38,6 +38,8 @@ struct AgentBubble<Content: View>: View {
             content
                 .padding(.horizontal, Theme.bubblePadding)
                 .padding(.vertical, 9)
+                // In a reply split around a table, as wide as its widest part.
+                .fillsReplyWidth()
                 .background(
                     // On the ⌥Space panel's glass the bubble's grey is the glass's own, so a reply
                     // read as bare text: a fill there, as the panel's field has.

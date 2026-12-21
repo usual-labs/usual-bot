@@ -66,6 +66,8 @@ struct MarkdownTableView: View {
     /// under it would draw on top.
     var selectable = true
     @Environment(\.messageTextSize) private var messageSize
+    /// On a card in a split reply: the table takes the reply's width (`ReplyParts`).
+    @Environment(\.stretchesToReplyWidth) private var stretches
     @State private var moreToTheRight = false
     /// Find's phrase, for the headers: on the Mac they're drawn as `Text`, not text views, which
     /// mark their own.
@@ -118,16 +120,21 @@ struct MarkdownTableView: View {
             .mask {
                 HStack(spacing: 0) {
                     Rectangle()
+                    // Past the inset, over at least a column gap's worth of the table: a cut
+                    // landing in a gap, 28 pt in all faded only empty space, and the table showed
+                    // no sign it went on.
                     LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: moreToTheRight ? 28 : 0)
+                        .frame(width: moreToTheRight ? inset + 36 : 0)
                 }
             }
         }
     }
 
     private func layout(narrowestIsIdeal: Bool, scrolling: Bool = false) -> TableLayout {
-        fit.layout(
+        var layout = fit.layout(
             columns: table.alignments.count, narrowestIsIdeal: narrowestIsIdeal, scrolling: scrolling)
+        layout.fillsPlacedWidth = stretches && fit == .card && !scrolling
+        return layout
     }
 
     private func cells(_ layout: TableLayout) -> some View {
@@ -322,6 +329,9 @@ struct TableLayout: Layout {
     /// Wrapping, the table takes all it's offered: its columns, shared out in whole points, can
     /// fall a few short, and a card a bubble wide then ended short of the reply's bubbles.
     var fillsWhenWrapping = false
+    /// In a split reply, placed at the reply's width, the last column takes what's over
+    /// (`ReplyParts`); measured, the table is its own width.
+    var fillsPlacedWidth = false
     var fixed: [CGFloat]? = nil
 
     static let widest: CGFloat = 280
@@ -331,12 +341,13 @@ struct TableLayout: Layout {
     static let arrowRoom: CGFloat = 14
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let widths = placedWidths(proposal.width, subviews)
+        let widths = filled(placedWidths(proposal.width, subviews), proposal)
         return CGSize(width: widths.reduce(0, +), height: rowHeights(widths, subviews).reduce(0, +))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let widths = placedWidths(bounds.width, subviews)
+        let widths = filled(
+            placedWidths(bounds.width, subviews), ProposedViewSize(width: bounds.width, height: proposal.height))
         let heights = rowHeights(widths, subviews)
         var y = bounds.minY
         for (row, height) in heights.enumerated() {
@@ -348,6 +359,11 @@ struct TableLayout: Layout {
             }
             y += height
         }
+    }
+
+    private func filled(_ widths: [CGFloat], _ proposal: ProposedViewSize) -> [CGFloat] {
+        guard fillsPlacedWidth, FillsPlacedWidth.fills(proposal) else { return widths }
+        return Self.widened(widths, to: .infinity, offered: proposal.width)
     }
 
     private func placedWidths(_ offered: CGFloat?, _ subviews: Subviews) -> [CGFloat] {

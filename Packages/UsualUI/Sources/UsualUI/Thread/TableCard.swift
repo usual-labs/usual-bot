@@ -93,7 +93,8 @@ struct SplitReply: View {
         let foundAt = ReplySegment.found(in: segments, matching: highlight.map { h in { !h.ranges(in: $0).isEmpty } })
         let outlined = { (index: Int) in found != nil && foundAt.outlined.contains(index) ? found : nil }
         let firstText = segments.firstIndex { if case .text = $0 { true } else { false } }
-        return VStack(alignment: .leading, spacing: 0) {
+        // Its bubbles and cards share one width, the widest of theirs (`ReplyParts`).
+        return ReplyParts {
             ForEach(segments.indices, id: \.self) { index in
                 Group {
                     switch segments[index] {
@@ -114,6 +115,7 @@ struct SplitReply: View {
                 }
                 .padding(.top, index == 0 ? 0 : Self.cardGap)
             }
+            .environment(\.stretchesToReplyWidth, true)
         }
         .detectedTextActions(items)
     }
