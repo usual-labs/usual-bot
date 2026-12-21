@@ -136,7 +136,7 @@ import SwiftUI
     /// Finds again; `keeping` stays on the match shown, otherwise it starts at the newest.
     private func refresh(keeping: Bool) {
         let shown = keeping && matches.indices.contains(current) ? matches[current] : nil
-        matches = index.matches(query, in: items())
+        matches = index.matches(query, in: items(), texts: FindText.texts(of:))
         marked = Set(matches)
         found = query
         current = shown.flatMap { matches.firstIndex(of: $0) } ?? 0

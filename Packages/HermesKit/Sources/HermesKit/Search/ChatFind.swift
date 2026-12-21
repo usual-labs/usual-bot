@@ -1,10 +1,11 @@
 import Foundation
 
-/// Finding a phrase in the open chat or room, and the message a quote or a pin points at. It reads
-/// the same text as search across chats (`MessageSearch`): yours and the agents', not tool steps,
-/// command output or Hermes's notes, and not a reply's quote, which is another message.
+/// Finding a phrase in the open chat or room, and the message a quote or a pin points at. Find
+/// reads what each message draws, as the app gives it (`Index`); quotes, pins and the rail read
+/// the plain text search across chats does (`MessageSearch.plain`).
 public enum ChatFind {
-    /// What Find looks in: the message as a reader sees it, on one line. `nil` for what it skips.
+    /// A message as a reader sees it, on one line, for the rail. `nil` for what it skips: tool
+    /// steps, command output and Hermes's notes.
     public static func plain(of item: TranscriptItem) -> String? {
         switch item.content {
         case .user(let text), .assistant(let text), .member(_, let text):
@@ -15,9 +16,11 @@ public enum ChatFind {
         }
     }
 
-    /// One chat's messages ready to search, built again only when its transcript changes.
+    /// One chat's messages ready to find in. Each message's texts are read once, and again only
+    /// when it changes: a chat's items change as a reply is written, which would otherwise read
+    /// every message again (`MarkdownBlock.blocks` keeps only the latest 500 parses).
     public struct Index: Sendable {
-        /// Enough to tell a transcript changed: the text of a message never changes in place.
+        /// Enough to tell a transcript changed: items are appended, removed or renumbered.
         private struct Signature: Equatable, Sendable {
             let count: Int
             let first: Int?
@@ -25,46 +28,45 @@ public enum ChatFind {
         }
 
         private var signature: Signature?
-        /// Each message's blocks (`MessageSearch.blocks`), folded.
-        private var messages: [(id: Int, blocks: [[UInt8]])] = []
+        /// The messages Find looks in, oldest first, with their texts folded
+        /// (`FindPhrase.paragraphs(of:)`).
+        private var messages: [(id: Int, paragraphs: [[UInt8]])] = []
+        private var read: [Int: (content: TranscriptItem.Content, paragraphs: [[UInt8]])] = [:]
 
         public init() {}
 
-        /// The items holding the phrase `query` (`FindPhrase`), newest first: Find starts at the
-        /// bottom of the chat, and each step goes further back. Empty for a query too short to
-        /// search with.
-        public mutating func matches(_ query: String, in items: [TranscriptItem]) -> [Int] {
+        /// The items holding the phrase `query` (`FindPhrase`) in one of their `texts`, newest
+        /// first: Find starts at the bottom of the chat, and each step goes further back. `texts`
+        /// gives the texts a message draws, each as it's drawn and marked; none for what Find
+        /// skips. Empty for a query too short to search with.
+        public mutating func matches(
+            _ query: String, in items: [TranscriptItem], texts: (TranscriptItem) -> [String]
+        ) -> [Int] {
             guard let phrase = FindPhrase(query) else { return [] }
             let now = Signature(count: items.count, first: items.first?.id, last: items.last?.id)
             if now != signature {
                 signature = now
+                var kept: [Int: (content: TranscriptItem.Content, paragraphs: [[UInt8]])] = [:]
                 messages = items.compactMap { item in
-                    ChatFind.blocks(of: item).map { blocks in
-                        (item.id, blocks.map { Array(MessageSearch.fold($0).utf8) })
-                    }
+                    let paragraphs =
+                        if let known = read[item.id], known.content == item.content {
+                            known.paragraphs
+                        } else {
+                            texts(item).flatMap(FindPhrase.paragraphs(of:))
+                        }
+                    kept[item.id] = (item.content, paragraphs)
+                    return paragraphs.isEmpty ? nil : (item.id, paragraphs)
                 }
+                read = kept
             }
-            return messages.reversed().filter { phrase.matches(foldedBlocks: $0.blocks) }.map(\.id)
+            return messages.reversed().filter { phrase.matches(folded: $0.paragraphs) }.map(\.id)
         }
     }
 
-    /// `plain(of:)` in the blocks the message draws apart, which Find's phrase doesn't cross.
-    static func blocks(of item: TranscriptItem) -> [String]? {
-        switch item.content {
-        case .user(let text), .assistant(let text), .member(_, let text):
-            let blocks = MessageSearch.blocks(text)
-            return blocks.isEmpty ? nil : blocks
-        default:
-            return nil
-        }
-    }
-
-    /// Where the phrase `query` is in `text`, as a message shows it, to mark there: each whole
-    /// place, in order (`FindPhrase.ranges`). Nothing for a query too short to find with.
-    public static func ranges(
-        of query: String, in text: String, breaks: FindPhrase.Breaks = .blankLine
-    ) -> [Range<String.Index>] {
-        FindPhrase(query)?.ranges(in: text, breaks: breaks) ?? []
+    /// Where the phrase `query` is in `text`, a text a message draws on its own, to mark there:
+    /// each whole place, in order (`FindPhrase.ranges`). Nothing for a query too short to find with.
+    public static func ranges(of query: String, in text: String) -> [Range<String.Index>] {
+        FindPhrase(query)?.ranges(in: text) ?? []
     }
 
     // MARK: - Quotes

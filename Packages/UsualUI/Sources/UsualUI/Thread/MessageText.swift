@@ -269,9 +269,7 @@
                 layoutManager.removeTemporaryAttribute(
                     .foregroundColor, forCharacterRange: NSRange(location: 0, length: textStorage.length))
             }
-            // A reply's blocks are a line feed apart here, its line breaks U+2028 (`RichText.reply`).
-            let breaks: FindPhrase.Breaks = if case .reply = content { .lineFeed } else { .blankLine }
-            found = highlight?.ranges(in: textStorage.string, breaks: breaks) ?? []
+            found = highlight?.ranges(in: textStorage) ?? []
             if highlight?.isCurrent == true {
                 for range in found {
                     layoutManager.addTemporaryAttribute(

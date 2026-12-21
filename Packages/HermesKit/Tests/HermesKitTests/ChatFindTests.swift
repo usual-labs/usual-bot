@@ -11,7 +11,15 @@ struct ChatFindTests {
         contents.enumerated().map { TranscriptItem(id: $0.offset, content: $0.element, date: now) }
     }
 
-    @Test func findsYoursAndTheBotsWordsNewestFirstNotToolOutput() {
+    /// Each message's text as written, one text: what it draws is the app's to say (`FindText`).
+    private func asWritten(_ item: TranscriptItem) -> [String] {
+        switch item.content {
+        case .user(let text), .assistant(let text), .member(_, let text): [text]
+        default: []
+        }
+    }
+
+    @Test func findsInTheTextsItIsGivenNewestFirst() {
         let chat = items([
             .user("Book the CAFÉ near the office"),
             .activity([]),
@@ -21,17 +29,17 @@ struct ChatFindTests {
             .member(id: "atlas", text: "I like that cafe too"),
         ])
         var index = ChatFind.Index()
-        #expect(index.matches("cafe", in: chat) == [5, 4, 0])
-        #expect(index.matches("café is booked", in: chat) == [4])
+        #expect(index.matches("cafe", in: chat, texts: asWritten) == [5, 4, 0])
+        #expect(index.matches("café is booked", in: chat, texts: asWritten) == [4])
         // Search across chats would find this (every word, any order); Find doesn't.
-        #expect(index.matches("friday café", in: chat).isEmpty)
-        #expect(index.matches("c", in: chat).isEmpty)
+        #expect(index.matches("friday café", in: chat, texts: asWritten).isEmpty)
+        #expect(index.matches("c", in: chat, texts: asWritten).isEmpty)
     }
 
     // MARK: The phrase
 
-    private func marked(_ query: String, in text: String, breaks: FindPhrase.Breaks = .blankLine) -> [String] {
-        ChatFind.ranges(of: query, in: text, breaks: breaks).map { String(text[$0]) }
+    private func marked(_ query: String, in text: String) -> [String] {
+        ChatFind.ranges(of: query, in: text).map { String(text[$0]) }
     }
 
     @Test func aPhraseIsFoundAsTypedNotItsWordsAnywhere() throws {
@@ -40,9 +48,9 @@ struct ChatFindTests {
         let chat = items([.assistant(apart), .assistant(together)])
         var index = ChatFind.Index()
         // Every word is in the first message, inside other words and out of order: not a match.
-        #expect(index.matches("in the van box", in: chat).isEmpty)
+        #expect(index.matches("in the van box", in: chat, texts: asWritten).isEmpty)
         #expect(marked("in the van box", in: apart).isEmpty)
-        #expect(index.matches("put the box on", in: chat) == [1])
+        #expect(index.matches("put the box on", in: chat, texts: asWritten) == [1])
         // The message holding it gets one mark, the phrase, where it is.
         let ranges = ChatFind.ranges(of: "put the box on", in: together)
         #expect(ranges.count == 1)
@@ -54,25 +62,47 @@ struct ChatFindTests {
     @Test func aPhraseIgnoresCaseAccentsAndTheSpacesAroundIt() {
         let chat = items([.user("Book the CAFÉ Near the office"), .assistant("the café is near")])
         var index = ChatFind.Index()
-        #expect(index.matches("  café near ", in: chat) == [0])
+        #expect(index.matches("  café near ", in: chat, texts: asWritten) == [0])
         #expect(marked("cafe near", in: "Book the CAFÉ Near the office") == ["CAFÉ Near"])
         #expect(marked("ÉCOLE", in: "école Ecole") == ["école", "Ecole"])
         #expect(marked("staging", in: "nothing here").isEmpty)
     }
 
+    @Test func arabicAndPersianVowelMarksAreIgnoredInCountingAsInMarking() {
+        let withMarks = "هذا كِتَابٌ جَدِيدٌ"
+        let chat = items([.assistant(withMarks), .user("ماهِ مِهر")])
+        var index = ChatFind.Index()
+        #expect(index.matches("كتاب جديد", in: chat, texts: asWritten) == [0])
+        #expect(marked("كتاب جديد", in: withMarks) == ["كِتَابٌ جَدِيدٌ"])
+        #expect(index.matches("ماه مهر", in: chat, texts: asWritten) == [1])
+        // Search across chats folds the same way.
+        #expect(MessageSearch.fold("كِتَابٌ") == MessageSearch.fold("كتاب"))
+        #expect(MessageSearch.fold("Café") == "cafe")
+    }
+
     @Test func aPhraseRunsOverALineBreakAndAnyWhiteSpace() {
         let chat = items([.assistant("We ship the\nbeta build today"), .user("ship the   beta")])
         var index = ChatFind.Index()
-        #expect(index.matches("the beta", in: chat) == [1, 0])
+        #expect(index.matches("the beta", in: chat, texts: asWritten) == [1, 0])
         #expect(marked("the beta", in: "We ship the\nbeta build") == ["the\nbeta"])
-        #expect(marked("the beta", in: "the\u{2028}beta", breaks: .lineFeed) == ["the\u{2028}beta"])
+        // The Mac's text views write a line break as U+2028.
+        #expect(marked("the beta", in: "the\u{2028}beta") == ["the\u{2028}beta"])
         #expect(marked("ship  the\nbeta", in: "ship the beta") == ["ship the beta"])
+    }
+
+    @Test func aPhraseDoesntCrossABlankLine() {
+        let chat = items([.user("ends here\n\nthe second"), .user("ends here\u{2028}\u{2028}the second")])
+        var index = ChatFind.Index()
+        #expect(index.matches("here the", in: chat, texts: asWritten).isEmpty)
+        #expect(marked("here the", in: "ends here\n\nthe second").isEmpty)
+        #expect(marked("here the", in: "ends here\u{2028}\u{2028}the second").isEmpty)
+        #expect(marked("here the", in: "ends here\u{2029}the second").isEmpty)
     }
 
     @Test func aPhraseCanStartAndEndInsideAWord() {
         let chat = items([.assistant("The deployment finished.")])
         var index = ChatFind.Index()
-        #expect(index.matches("ployment fin", in: chat) == [0])
+        #expect(index.matches("ployment fin", in: chat, texts: asWritten) == [0])
         #expect(marked("ployment fin", in: "The deployment finished.") == ["ployment fin"])
     }
 
@@ -83,50 +113,26 @@ struct ChatFindTests {
         #expect(marked("aa", in: "aaaa") == ["aa", "aa"])
     }
 
-    @Test func aPhraseStaysWithinOneBlock() {
-        let chat = items([
-            .assistant("The first paragraph ends here\n\nThe second one"),
-            .assistant("- buy milk\n- buy bread"),
-            .assistant("| Name | Size |\n|---|---|\n| milk | large |"),
-            .assistant("a phrase that\nwraps on a soft break"),
-        ])
-        var index = ChatFind.Index()
-        #expect(index.matches("ends here the second", in: chat).isEmpty)
-        #expect(index.matches("milk buy bread", in: chat).isEmpty)
-        #expect(index.matches("name size", in: chat).isEmpty)
-        #expect(index.matches("that wraps", in: chat) == [3])
-        // Where it's drawn: a blank line parts a bubble's paragraphs, a line feed the Mac's reply.
-        #expect(marked("here the", in: "ends here\n\nthe second").isEmpty)
-        #expect(marked("here the", in: "ends here\nthe second", breaks: .lineFeed).isEmpty)
-    }
-
     @Test func aQueryTooShortToFindWithMarksNothing() {
         #expect(marked("a", in: "a cat").isEmpty)
         #expect(marked("   ", in: "a cat").isEmpty)
     }
 
-    @Test func plainTextIsTheBlocksOnOneLine() {
-        let text = "# Plan\n\nShip **the** beta\nthis week\n\n- one\n- two\n\n```\nlet x = 1\n```"
-        #expect(MessageSearch.blocks(text) == ["Plan", "Ship the beta this week", "one", "two", "let x = 1"])
-        #expect(MessageSearch.plain(text) == "Plan Ship the beta this week one two let x = 1")
-    }
-
-    @Test func aReplysQuoteIsNotFoundInIt() {
-        let chat = items([
-            .assistant("The invoice run is on Tuesday."),
-            .user("> Ledger: The invoice run is on Tuesday.\n\nMove it to Wednesday"),
-        ])
+    @Test func theIndexFollowsTheTranscriptAndReadsAMessageOnce() {
         var index = ChatFind.Index()
-        #expect(index.matches("tuesday", in: chat) == [0])
-        #expect(index.matches("wednesday", in: chat) == [1])
-    }
-
-    @Test func theIndexFollowsTheTranscriptAsItGrows() {
-        var index = ChatFind.Index()
+        var reads = 0
+        let texts = { (item: TranscriptItem) -> [String] in
+            reads += 1
+            return asWritten(item)
+        }
         let first = items([.user("ship the beta")])
-        #expect(index.matches("beta", in: first) == [0])
+        #expect(index.matches("beta", in: first, texts: texts) == [0])
+        #expect(index.matches("the beta", in: first, texts: texts) == [0])
+        #expect(reads == 1)
         let more = items([.user("ship the beta"), .assistant("The beta shipped.")])
-        #expect(index.matches("beta", in: more) == [1, 0])
+        #expect(index.matches("beta", in: more, texts: texts) == [1, 0])
+        // Only the new message is read; the first is kept while it's unchanged.
+        #expect(reads == 2)
     }
 
     @Test func aQuoteFindsTheMessageItCameFrom() {

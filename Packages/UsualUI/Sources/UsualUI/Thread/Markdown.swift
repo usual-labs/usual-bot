@@ -27,12 +27,15 @@ enum MarkdownBlock: Equatable {
     /// reply being written), and parsing every message each time made long chats slow.
     @MainActor static func blocks(of markdown: String) -> [MarkdownBlock] {
         if let blocks = parsed.value(markdown) { return blocks }
+        parses += 1
         let blocks = parse(markdown)
         parsed.keep(blocks, for: markdown)
         return blocks
     }
 
     @MainActor private static var parsed = RecentCache<String, [MarkdownBlock]>(limit: 500)
+    /// How many times `blocks(of:)` parsed rather than remembered, for tests to count.
+    @MainActor private(set) static var parses = 0
 
     /// Splits a reply into blocks: `MEDIA:` lines (Hermes's line-level file delivery) become media
     /// blocks, `::preview` lines widgets, and everything between them is Markdown.

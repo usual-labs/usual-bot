@@ -9,11 +9,30 @@ struct FindHighlight: Equatable {
 
     var fill: Color { isCurrent ? Theme.findCurrent : Theme.findMatch }
 
-    /// Where the phrase is in `text`, as `NSString` counts: what a Mac text view marks. `breaks`
-    /// says where the text parts one block from the next, which the phrase doesn't cross.
-    func ranges(in text: String, breaks: FindPhrase.Breaks = .blankLine) -> [NSRange] {
-        ChatFind.ranges(of: query, in: text, breaks: breaks).map { NSRange($0, in: text) }
+    /// Where the phrase is in `text`, a text drawn on its own, as `NSString` counts.
+    func ranges(in text: String) -> [NSRange] {
+        ChatFind.ranges(of: query, in: text).map { NSRange($0, in: text) }
     }
+
+    #if os(macOS)
+        /// Where the phrase is in a Mac text view's text: within each of its blocks when it holds
+        /// a reply's (`RichText.findable`), never in a list's markers or across the line between
+        /// two, as `FindText` counts; otherwise anywhere in it.
+        func ranges(in text: NSAttributedString) -> [NSRange] {
+            let string = text.string as NSString
+            var blocks: [NSRange] = []
+            let whole = NSRange(location: 0, length: text.length)
+            text.enumerateAttribute(RichText.findable, in: whole) { value, range, _ in
+                if value != nil { blocks.append(range) }
+            }
+            guard !blocks.isEmpty else { return ranges(in: text.string) }
+            return blocks.flatMap { block in
+                ranges(in: string.substring(with: block)).map {
+                    NSRange(location: block.location + $0.location, length: $0.length)
+                }
+            }
+        }
+    #endif
 
     /// `text` with the phrase tinted, for a `Text`.
     func marked(_ text: AttributedString) -> AttributedString {

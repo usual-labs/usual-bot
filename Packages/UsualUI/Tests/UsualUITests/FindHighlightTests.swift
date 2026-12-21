@@ -71,7 +71,7 @@ struct FindHighlightTests {
                 "Run the **stag**ing build, then `staging`, and read [Staging notes](https://hermes.example.com)."
             let text = RichText.reply(MarkdownBlock.parse(reply), size: 15)
             let string = text.string as NSString
-            let ranges = FindHighlight(query: "staging", isCurrent: true).ranges(in: text.string)
+            let ranges = FindHighlight(query: "staging", isCurrent: true).ranges(in: text)
             #expect(ranges.map { string.substring(with: $0) } == ["staging", "staging", "Staging"])
         }
 
@@ -88,12 +88,22 @@ struct FindHighlightTests {
             let text = RichText.reply(MarkdownBlock.parse(reply), size: 15)
             let string = text.string as NSString
             let marks = { (query: String) in
-                FindHighlight(query: query, isCurrent: true).ranges(in: text.string, breaks: .lineFeed)
-                    .map { string.substring(with: $0) }
+                FindHighlight(query: query, isCurrent: true).ranges(in: text).map { string.substring(with: $0) }
             }
             #expect(marks("ship the beta") == ["Ship the beta"])
             #expect(marks("to the staging").count == 1)
             #expect(marks("site the end").isEmpty)
+        }
+
+        @Test func aListsMarkersAreNotMarked() {
+            let text = RichText.reply(MarkdownBlock.parse("1. first step\n2. second step"), size: 15)
+            let string = text.string as NSString
+            let marks = { (query: String) in
+                FindHighlight(query: query, isCurrent: true).ranges(in: text).map { string.substring(with: $0) }
+            }
+            #expect(marks("1. first").isEmpty)
+            #expect(marks("step 2.").isEmpty)
+            #expect(marks("second step") == ["second step"])
         }
 
         @Test func theTextViewInksTheMatchShownAndLetsGoOfItAtOnce() throws {

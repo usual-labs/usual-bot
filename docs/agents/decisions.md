@@ -1384,8 +1384,8 @@ read at Hermes `2bd378ed1b`.
 
 ## Finding in a chat
 
-- **Find in the open chat is the app's, over what's loaded.** It searches the same text as search
-  (`ChatFind` uses `MessageSearch.plain`), newest first, and every jump goes through the search
+- **Find in the open chat is the app's, over what's loaded.** It searches what the messages draw
+  (`FindText`), newest first, and every jump goes through the search
   jump (`MessageJump`), so it keeps its target built and outlines it. Hermes's
   `/api/sessions/{id}/messages/around` and `/messages/{id}` could reach older messages, but the
   transcript can't hold a page apart from its newest (the older-messages idea in
@@ -1400,11 +1400,17 @@ read at Hermes `2bd378ed1b`.
   ending inside a word. Every word anywhere marked a short word inside every longer one, and a
   message holding the words apart counted as a match (December 2026, from the developer's
   screenshot). Search across chats is for "which chat was that", where words in any order help.
-  Two types keep them apart (`FindPhrase`, `MessageSearch`) over one folding and one plain text.
-  The phrase stays within a block (a paragraph, heading, list item, quote, table cell or code
-  block; `MessageSearch.blocks`) because that's what the marks can show whole: on iPhone each
-  block is drawn apart, so a phrase across two would count a message with nothing marked in it.
-  A line break inside a paragraph is crossed. The count and steps stay by message.
+  Two types keep them apart (`FindPhrase`, `MessageSearch`) over one folding (which drops Arabic
+  and Hebrew vowel marks, as `range(of:)` does). The count and steps stay by message.
+- **Find counts in the text it marks.** Each message gives the texts it draws on its own, with
+  their characters as drawn (`FindText`): a reply's paragraphs, headings, list items and quotes
+  each, from the same remembered parse the view uses; each table cell; code as shown; your
+  bubble's words as typed. Counting in search's plain text instead counted messages with nothing
+  marked in them (your backticks, code's underscores, a file line between two lines, a quote of
+  two paragraphs) and missed phrases on screen (`*italics*`, escapes). The phrase stays within
+  one of those texts and doesn't cross a blank line; the Mac's text view of a reply marks within
+  each block (`RichText.findable`), not in a list's markers. `FindTextTests` checks the two agree
+  over the demo's chats and rooms; a new kind of text Find marks needs adding to `FindText`.
 - **Matches are marked in the words and in the margin.** The phrase is tinted where each kind of
   message draws it (`FindHighlight`: bubbles, the Mac's text views, tables, code, quotes), and a
   bar beside the message (`FindMark`) shows which messages match while scrolling past; the shown
