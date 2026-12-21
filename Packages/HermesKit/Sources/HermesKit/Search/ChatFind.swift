@@ -1,6 +1,6 @@
 import Foundation
 
-/// Finding words in the open chat or room, and the message a quote or a pin points at. It reads
+/// Finding a phrase in the open chat or room, and the message a quote or a pin points at. It reads
 /// the same text as search across chats (`MessageSearch`): yours and the agents', not tool steps,
 /// command output or Hermes's notes, and not a reply's quote, which is another message.
 public enum ChatFind {
@@ -25,49 +25,46 @@ public enum ChatFind {
         }
 
         private var signature: Signature?
-        private var messages: [(id: Int, folded: [UInt8])] = []
+        /// Each message's blocks (`MessageSearch.blocks`), folded.
+        private var messages: [(id: Int, blocks: [[UInt8]])] = []
 
         public init() {}
 
-        /// The items holding every word of `query`, newest first: Find starts at the bottom of the
-        /// chat, and each step goes further back. Empty for a query too short to search with.
+        /// The items holding the phrase `query` (`FindPhrase`), newest first: Find starts at the
+        /// bottom of the chat, and each step goes further back. Empty for a query too short to
+        /// search with.
         public mutating func matches(_ query: String, in items: [TranscriptItem]) -> [Int] {
-            guard let search = MessageSearch(query) else { return [] }
+            guard let phrase = FindPhrase(query) else { return [] }
             let now = Signature(count: items.count, first: items.first?.id, last: items.last?.id)
             if now != signature {
                 signature = now
                 messages = items.compactMap { item in
-                    ChatFind.plain(of: item).map { (item.id, Array(MessageSearch.fold($0).utf8)) }
+                    ChatFind.blocks(of: item).map { blocks in
+                        (item.id, blocks.map { Array(MessageSearch.fold($0).utf8) })
+                    }
                 }
             }
-            return messages.reversed().filter { search.matches(folded: $0.folded) }.map(\.id)
+            return messages.reversed().filter { phrase.matches(foldedBlocks: $0.blocks) }.map(\.id)
         }
     }
 
-    /// Where each word of `query` is in `text`, as a message shows it, to mark there: every place,
-    /// ignoring case and accents as `matches` does, in order, with words that overlap as one.
-    /// `text` is what's drawn, its Markdown already gone, so a word split by formatting is whole.
-    public static func ranges(of query: String, in text: String) -> [Range<String.Index>] {
-        guard let search = MessageSearch(query) else { return [] }
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
-        var found: [Range<String.Index>] = []
-        for word in Set(search.words) {
-            var from = text.startIndex
-            while from < text.endIndex, let range = text.range(of: word, options: options, range: from..<text.endIndex)
-            {
-                found.append(range)
-                from = range.upperBound
-            }
+    /// `plain(of:)` in the blocks the message draws apart, which Find's phrase doesn't cross.
+    static func blocks(of item: TranscriptItem) -> [String]? {
+        switch item.content {
+        case .user(let text), .assistant(let text), .member(_, let text):
+            let blocks = MessageSearch.blocks(text)
+            return blocks.isEmpty ? nil : blocks
+        default:
+            return nil
         }
-        var merged: [Range<String.Index>] = []
-        for range in found.sorted(by: { $0.lowerBound < $1.lowerBound }) {
-            if let last = merged.last, range.lowerBound <= last.upperBound {
-                merged[merged.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound)
-            } else {
-                merged.append(range)
-            }
-        }
-        return merged
+    }
+
+    /// Where the phrase `query` is in `text`, as a message shows it, to mark there: each whole
+    /// place, in order (`FindPhrase.ranges`). Nothing for a query too short to find with.
+    public static func ranges(
+        of query: String, in text: String, breaks: FindPhrase.Breaks = .blankLine
+    ) -> [Range<String.Index>] {
+        FindPhrase(query)?.ranges(in: text, breaks: breaks) ?? []
     }
 
     // MARK: - Quotes

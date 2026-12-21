@@ -12,7 +12,7 @@ import SwiftUI
     /// The find bar is open.
     private(set) var isFinding = false
     var query = ""
-    /// The items that hold every word, newest first.
+    /// The items that hold the phrase (`FindPhrase`), newest first.
     private(set) var matches: [Int] = []
     /// Which of `matches` is shown, from 0 (the newest).
     private(set) var current = 0
@@ -113,14 +113,14 @@ import SwiftUI
         showCurrent()
     }
 
-    /// Whether `item` holds the words found; the current match is told apart.
+    /// Whether `item` holds the phrase found; the current match is told apart.
     func mark(of item: Int) -> FindMark.Kind? {
         guard isFinding, marked.contains(item) else { return nil }
         return matches.indices.contains(current) && matches[current] == item ? .current : .match
     }
 
-    /// How the words found are marked in `item`'s text: strongly in the message shown, softly in
-    /// the others. Find steps message by message, so every place they are in the one shown is
+    /// How the phrase found is marked in `item`'s text: strongly in the message shown, softly in
+    /// the others. Find steps message by message, so every place it is in the one shown is
     /// marked strongly. `nil` while Find is closed, having read only `isFinding`.
     func highlight(of item: Int) -> FindHighlight? {
         mark(of: item).map { FindHighlight(query: found, isCurrent: $0 == .current) }
@@ -128,7 +128,7 @@ import SwiftUI
 
     /// "3 of 12", "No matches", or nothing while the query is too short.
     var countText: String {
-        guard MessageSearch(query) != nil else { return "" }
+        guard FindPhrase(query) != nil else { return "" }
         guard !matches.isEmpty else { return String(localized: "No matches") }
         return String(localized: "\(current + 1) of \(matches.count)")
     }

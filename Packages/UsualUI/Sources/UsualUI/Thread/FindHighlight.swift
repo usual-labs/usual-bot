@@ -1,20 +1,21 @@
 import HermesKit
 import SwiftUI
 
-/// Find's words, marked where a matched message draws them (`ChatFinder.highlight(of:)`): a soft
-/// tint behind them, or the bright one and its own ink in the message shown.
+/// Find's phrase, marked where a matched message draws it (`ChatFinder.highlight(of:)`): a soft
+/// tint behind each place it is, or the bright one and its own ink in the message shown.
 struct FindHighlight: Equatable {
     let query: String
     let isCurrent: Bool
 
     var fill: Color { isCurrent ? Theme.findCurrent : Theme.findMatch }
 
-    /// Where the words are in `text`, as `NSString` counts: what a Mac text view marks.
-    func ranges(in text: String) -> [NSRange] {
-        ChatFind.ranges(of: query, in: text).map { NSRange($0, in: text) }
+    /// Where the phrase is in `text`, as `NSString` counts: what a Mac text view marks. `breaks`
+    /// says where the text parts one block from the next, which the phrase doesn't cross.
+    func ranges(in text: String, breaks: FindPhrase.Breaks = .blankLine) -> [NSRange] {
+        ChatFind.ranges(of: query, in: text, breaks: breaks).map { NSRange($0, in: text) }
     }
 
-    /// `text` with the words tinted, for a `Text`.
+    /// `text` with the phrase tinted, for a `Text`.
     func marked(_ text: AttributedString) -> AttributedString {
         let plain = String(text.characters)
         var text = text

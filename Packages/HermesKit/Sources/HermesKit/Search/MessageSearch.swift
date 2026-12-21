@@ -52,7 +52,9 @@ public enum MessageLocation: Equatable, Sendable {
     case unavailable(String)
 }
 
-/// What a search looks for: every word of the query, in any order, ignoring case and accents.
+/// What a search across chats (⌘K) looks for: every word of the query, in any order, ignoring
+/// case and accents. Find in the open chat looks for the query as one phrase instead
+/// (`FindPhrase`): the same folding and plain text, a different rule.
 public struct MessageSearch: Sendable {
     /// Shorter queries match too much to be worth showing.
     public static let minimumLength = 2
@@ -100,31 +102,84 @@ public struct MessageSearch: Sendable {
     /// Markdown marks, links by their words and a table's cells between dots. Searching this keeps
     /// the snippet showing what matched.
     static func plain(_ text: String) -> String {
-        var lines = AttachmentRef.split(text).text.split(whereSeparator: \.isNewline).map(String.init)
+        blocks(text).joined(separator: " ")
+    }
+
+    /// `plain`, in the blocks a message draws apart: paragraphs, headings, list items, quotes,
+    /// table rows and code blocks, each on one line. Find's phrase stays within one, as the words
+    /// it marks do (`FindPhrase`): across two, a message would be counted with nothing marked in it.
+    static func blocks(_ text: String) -> [String] {
+        var lines = AttachmentRef.split(text).text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            .map(String.init)
         // A reply's quote is another message, which has its own hit.
-        while let first = lines.first, first.hasPrefix("> ") { lines.removeFirst() }
-        let words = lines.compactMap { line -> String? in
-            guard var line = SpokenAudio.withoutSpeechPaths(Substring(line.trimmingCharacters(in: .whitespaces)))
-            else { return nil }
-            if line.hasPrefix("MEDIA:") || WidgetDirective.parse(line) != nil { return nil }
-            for mark in ["#", ">", "- ", "* ", "+ "] {
-                while line.hasPrefix(mark) { line = String(line.dropFirst(mark.count)) }
-                line = line.trimmingCharacters(in: .whitespaces)
-            }
-            if line.hasPrefix("|") {
-                let cells = line.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
-                    .filter { !$0.isEmpty }
-                // The line under a table's header.
-                if cells.allSatisfy({ $0.allSatisfy { "-:".contains($0) } }) { return nil }
-                line = cells.joined(separator: " · ")
-            }
-            if line.contains("](") {
-                line = line.replacing(/\[([^\]]*)\]\([^)\s]*\)/) { String($0.output.1) }
-            }
-            for mark in ["**", "__", "~~", "`"] { line = line.replacingOccurrences(of: mark, with: "") }
-            return line.isEmpty ? nil : line
+        while let first = lines.first, first.hasPrefix("> ") || first.allSatisfy(\.isWhitespace) {
+            lines.removeFirst()
         }
-        return words.joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        var blocks: [String] = []
+        var current: [String] = []
+        func close() {
+            let block = current.joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            if !block.isEmpty { blocks.append(block) }
+            current = []
+        }
+        var inFence = false
+        var previous = ""
+        for line in lines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            defer { previous = trimmed }
+            if trimmed.isEmpty {
+                close()
+            } else if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
+                close()
+                inFence.toggle()
+                current = plainLine(line).map { [$0] } ?? []
+                close()
+            } else if inFence {
+                if let words = plainLine(line) { current.append(words) }
+            } else {
+                // A quote's lines in a row are one quote.
+                let isQuote = trimmed.hasPrefix(">")
+                if isQuote ? !previous.hasPrefix(">") : startsBlock(trimmed) { close() }
+                if let words = plainLine(line) { current.append(words) }
+                // A heading or a table row is a line of its own.
+                if trimmed.hasPrefix("#") || trimmed.hasPrefix("|") { close() }
+            }
+        }
+        close()
+        return blocks
+    }
+
+    /// A heading, a list item or a table row: each starts a block of its own.
+    private static func startsBlock(_ line: String) -> Bool {
+        if line.hasPrefix("#") || line.hasPrefix("|") { return true }
+        if ["- ", "* ", "+ "].contains(where: line.hasPrefix) { return true }
+        // "1. " or "1) ".
+        let digits = line.prefix { $0.isASCII && $0.isNumber }
+        let rest = line.dropFirst(digits.count)
+        return !digits.isEmpty && (rest.hasPrefix(". ") || rest.hasPrefix(") "))
+    }
+
+    /// One line of a message as `plain` shows it, or `nil` for a line it leaves out.
+    private static func plainLine(_ line: String) -> String? {
+        guard var line = SpokenAudio.withoutSpeechPaths(Substring(line.trimmingCharacters(in: .whitespaces)))
+        else { return nil }
+        if line.hasPrefix("MEDIA:") || WidgetDirective.parse(line) != nil { return nil }
+        for mark in ["#", ">", "- ", "* ", "+ "] {
+            while line.hasPrefix(mark) { line = String(line.dropFirst(mark.count)) }
+            line = line.trimmingCharacters(in: .whitespaces)
+        }
+        if line.hasPrefix("|") {
+            let cells = line.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            // The line under a table's header.
+            if cells.allSatisfy({ $0.allSatisfy { "-:".contains($0) } }) { return nil }
+            line = cells.joined(separator: " · ")
+        }
+        if line.contains("](") {
+            line = line.replacing(/\[([^\]]*)\]\([^)\s]*\)/) { String($0.output.1) }
+        }
+        for mark in ["**", "__", "~~", "`"] { line = line.replacingOccurrences(of: mark, with: "") }
+        return line.isEmpty ? nil : line
     }
 
     /// The part of `plain` around the query's first word to appear, and where each word falls in it.

@@ -1394,9 +1394,21 @@ read at Hermes `2bd378ed1b`.
 - **⌘F finds in the open chat or room;** ⌘K stays the search across chats, and ⌘F falls back to
   it when no chat is open. ⌘G and ⇧⌘G go further back and forward, as Return and Shift-Return do
   in the bar.
-- **Matches are marked in the margin, not in the words.** Marking words would mean reaching into
-  each kind of message's text (Markdown, tables, the Mac's text views); a bar beside the message is
-  one small view each, and the shown match gets the search outline.
+- **Find matches the query as one phrase; ⌘K matches every word in any order.** Find is for
+  "where did it say this", and readers expect Safari's, Notes' and Telegram's Find: the characters
+  as typed, ignoring case, accents and width, any white space for any white space, starting or
+  ending inside a word. Every word anywhere marked a short word inside every longer one, and a
+  message holding the words apart counted as a match (December 2026, from the developer's
+  screenshot). Search across chats is for "which chat was that", where words in any order help.
+  Two types keep them apart (`FindPhrase`, `MessageSearch`) over one folding and one plain text.
+  The phrase stays within a block (a paragraph, heading, list item, quote, table cell or code
+  block; `MessageSearch.blocks`) because that's what the marks can show whole: on iPhone each
+  block is drawn apart, so a phrase across two would count a message with nothing marked in it.
+  A line break inside a paragraph is crossed. The count and steps stay by message.
+- **Matches are marked in the words and in the margin.** The phrase is tinted where each kind of
+  message draws it (`FindHighlight`: bubbles, the Mac's text views, tables, code, quotes), and a
+  bar beside the message (`FindMark`) shows which messages match while scrolling past; the shown
+  match also gets the search outline.
 - **The Mac's rail is in Labs, off by default** (`FeatureFlag.chatOutline`, Settings › General ›
   Labs). The developer tried it on the demo's Scribe: in a long chat the marks run together into a
   dark smudge. Off, it isn't built and takes no room. Labs is where features being tried out go:
