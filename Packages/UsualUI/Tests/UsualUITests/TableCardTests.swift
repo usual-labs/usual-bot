@@ -123,14 +123,14 @@ struct TableCardTests {
     }
 
     @Test func aCardIsAsWideAsItsTableNeeds() {
-        // 1100 pt window: a 780 pt column. 1500 pt: the column's 960 pt cap.
+        // A 780 pt column, and the Mac column's 768 pt cap.
         #expect(card(atlas, column: 780) == 712)
-        #expect(card(atlas, column: 960) == 712)
+        #expect(card(atlas, column: 768) == 712)
     }
 
     @Test func aNarrowTableStillGetsABubblesWidth() {
         #expect(card([60, 80], column: 780) == Theme.bubbleWidth)
-        #expect(card([60, 80], column: 960) == Theme.bubbleWidth)
+        #expect(card([60, 80], column: 768) == Theme.bubbleWidth)
         // A window too narrow for that: the card keeps to the column.
         #expect(card([60, 80], column: 400) == 400)
     }
@@ -139,7 +139,8 @@ struct TableCardTests {
         let wide: [CGFloat] = [110, 150, 100, 90, 100, 120, 380]  // 1050 pt at natural width
         #expect(card(wide, column: 780) <= 780)
         // Shared out in whole points, so it can fall a point or two short of the column.
-        #expect(card(wide, column: 960) > 955)
+        #expect(card(wide, column: 768) <= 768)
+        #expect(card(wide, column: 768) > 763)
         // Today's cap of 280 pt no longer holds a column back when there's room.
         #expect(TableLayout.widths(ideal: atlas, capped: false, narrowestIsIdeal: true, offered: 756) == atlas)
         #expect(TableLayout.widths(ideal: atlas, narrowestIsIdeal: true, offered: 756).last == TableLayout.widest)

@@ -94,8 +94,7 @@ struct RoomPane: View {
                     // The box stays as you go from room to room; the next room's notice isn't news.
                     .transaction(value: contact.id) { $0.animation = nil }
                     .animation(.smooth(duration: 0.2), value: planLimits?.warning(for: members))
-                    .zoomedFrame(maxWidth: Theme.columnWidth)
-                    .padding(.horizontal, ThreadPane.composerMargin)
+                    .inConversationColumn(margin: ThreadPane.composerMargin)
                 }
             }
             .task(id: room.roomID) { await planLimits?.refresh(members) }
