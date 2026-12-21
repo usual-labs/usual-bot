@@ -190,7 +190,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   27.3) `NSHostingView.updateConstraints` → `updateWindowContentSizeExtremaIfNecessary` threw from
   `_postWindowNeedsUpdateConstraints`. So a small window of ours never has a SwiftUI hosting view
   (or a hosting controller) as its content: the ⌥Space panel and push-to-talk's pill go through
-  `NSWindow.holdHostingView`, the tooltip does the same by hand.
+  `NSWindow.holdHostingView`, the tooltip does the same by hand. That resize was also what gave
+  both windows their real size: SwiftUI set the window's least and most from the content and
+  AppKit clamped our `Self.size` into them, keeping the top-left corner (the panel 720 × 838 in
+  the demo, not its 720 × 680; the pill 420 × 93, not 480 × 120). `FitsWindow` and `WindowFit` do
+  that from our code now, on the next run-loop turn after a layout reports a change. Without them
+  the card is cut off at the top and bottom.
 
 ## Gateway
 

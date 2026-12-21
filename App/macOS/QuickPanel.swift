@@ -12,7 +12,10 @@
     final class QuickPanelController {
         private let model: AppModel
         @ObservationIgnored private var panel: QuickPanel?
-        @ObservationIgnored private var hosting: NSHostingController<QuickMessageView>?
+        @ObservationIgnored private var hosting: NSHostingController<FitsWindow<QuickMessageView>>?
+        /// Keeps the panel within the least and most its card can be: as it opens, and as rows,
+        /// files or an answer come and go.
+        @ObservationIgnored private let fit = WindowFit()
         /// Opens the main window when it was closed; set by the main window.
         @ObservationIgnored var openMainWindow: () -> Void = {}
         /// Opens Settings, for the menu bar item; set by the main window.
@@ -31,8 +34,7 @@
         /// The shortcut macOS accepted, as the menu bar shows it.
         var shortcut: String? { keyboardShortcut.label }
 
-        /// The card is 640 pt wide at actual size, and grows with View ▸ Zoom; the rest leaves
-        /// room for its shadow and an answer.
+        /// The size it asks for, which the card's least and most (`fit`) then bound.
         private static var size: NSSize {
             let zoom = Zoom.factor(for: UserDefaults.standard)
             return NSSize(width: (640 * zoom).rounded() + 80, height: (680 * zoom).rounded())
@@ -83,9 +85,11 @@
         private func reveal() {
             isOpen = true
             let panel = self.panel ?? makePanel()
-            hosting?.rootView = view(shownAt: .now)
-            // The zoom may have changed since the panel was last open.
-            panel.resizeHostedContent(to: Self.size)
+            hosting?.rootView = FitsWindow(view(shownAt: .now), fit: fit)
+            // Laid out before it's in, so it opens at the size its card allows, the zoom
+            // included; nothing else is laying out here.
+            panel.contentView?.layoutSubtreeIfNeeded()
+            fit.fitNow()
             place(panel)
             // The shortcut fires while another app is active: order the panel in regardless,
             // then take the keyboard without activating Usual Bot.
@@ -146,10 +150,21 @@
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = false
-            let hosting = NSHostingController(rootView: view(shownAt: .now))
+            let hosting = NSHostingController(rootView: FitsWindow(view(shownAt: .now), fit: fit))
             hosting.sizingOptions = []
             // Kept alive by `self.hosting`; its view sits inside a plain content view.
             panel.holdHostingView(hosting.view, size: Self.size)
+            // Its own size kept within what the card allows, from its top-left corner, which
+            // `place` set: what AppKit did when SwiftUI gave the window its least and most.
+            fit.apply = { [weak panel] extent in
+                guard let panel else { return }
+                let old = panel.frame
+                let size = extent.clamp(Self.size)
+                panel.setHostedFrame(
+                    NSRect(
+                        x: old.minX, y: old.maxY - size.height, width: size.width, height: size.height)
+                )
+            }
             panel.onResignKey = { [weak self] in
                 guard let self, self.holds == 0 else { return }
                 self.close()
