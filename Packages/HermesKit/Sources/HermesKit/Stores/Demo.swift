@@ -1030,6 +1030,12 @@
                     """
                     Search on Turbopuffer ships behind a flag tomorrow. Staging is waiting on one migration; \
                     the [launch checklist](https://docs.example.com/launch/checklist) has the rest.
+
+                    | Step | Who | State |
+                    | --- | --- | --- |
+                    | Flag in production | Forge | ready |
+                    | Staging migration | you | waiting for your OK |
+                    | Launch post | Scribe | final read |
                     """,
                     minutesAgo: 40, extra: answering("demo-question")),
                 event(

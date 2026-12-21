@@ -85,7 +85,8 @@ struct TableViewer: View {
             scrolled = offset
         }
         #if DEBUG
-            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "demo-table-end") ? .bottom : .top)
+            .defaultScrollAnchor(
+                UserDefaults.standard.bool(forKey: "demo-table-end") ? .bottom : .top, for: .initialOffset)
         #endif
         .environment(\.messageTextSize, textSize)
         .foregroundStyle(Theme.ink)
@@ -133,6 +134,11 @@ struct TableViewer: View {
     var closeButton: some View {
         PictureViewerButton(title: "Close", systemImage: "xmark", shortcut: .escape, action: close)
             .keyboardShortcut(.cancelAction)
+            #if os(macOS)
+                // On the dark scrim in either appearance: light glass there left its white glyph at
+                // 3.3:1 (measured in light mode); dark glass keeps it well over 4.5:1.
+                .environment(\.colorScheme, .dark)
+            #endif
     }
 
     @ViewBuilder var menu: some View {
