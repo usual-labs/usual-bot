@@ -105,17 +105,6 @@ import SwiftUI
         static var rowBodiesByItem: [Int: Int] = [:]
     #endif
 
-    #if DEBUG
-        /// Tests: a Mac time shown by a swipe was made (`StripTime`).
-        static var stripTimes = 0
-    #endif
-
-    static func stripTimeRan() {
-        #if DEBUG
-            stripTimes += 1
-        #endif
-    }
-
     static func rowBodyRan(_ item: Int) {
         rowBodies += 1
         #if DEBUG

@@ -3,7 +3,7 @@
     import SwiftUI
 
     /// Under the window's toolbar, its own area (not a message's) is the title bar's empty space.
-    final class TranscriptScrollView: NSScrollView, TitleBarBackground {
+    final class TranscriptScrollView: TimeSwipeScrollView, TitleBarBackground {
         var changed: (ConversationViewport) -> Void = { _ in }
         var scrollingByHand: (Bool) -> Void = { _ in }
         var marked: () -> Void = {}
@@ -27,7 +27,6 @@
                 // cursors until it stopped.
                 if !shown {
                     wheel.end()
-                    times.cancel()
                     endLiveScroll()
                 }
                 // The window may have been resized while it was out of sight (`tile`).
@@ -65,16 +64,6 @@
         var fade: HeaderFade?, barsEnd: CGFloat = 0
         /// A mouse's wheel, which the conversation scrolls for itself.
         private lazy var wheel = TranscriptWheel(view: self)
-        /// A trackpad's two-finger swipe to the left, which shows the times.
-        private(set) lazy var times: TimeSwipe = {
-            let times = TimeSwipe(view: self)
-            #if DEBUG
-                // `-demo-times`: every chat opens with its times shown, for screenshots.
-                times.forced = ProcessInfo.processInfo.arguments.contains("-demo-times")
-            #endif
-            return times
-        }()
-        private var resignObserver: NSObjectProtocol?
         private var observers: [NSObjectProtocol] = []
         private var clickMonitor: Any?
         private weak var marker: JumpMarker.MarkerView?
@@ -134,8 +123,6 @@
         /// The scroll view is going away.
         func close() {
             wheel.end()
-            times.cancel()
-            watchResign(nil)
             endLiveScroll()
             observers.forEach(NotificationCenter.default.removeObserver)
             observers = []
@@ -415,10 +402,8 @@
             return (event.keyCode == 119 && modifiers.isEmpty) || (event.keyCode == 125 && modifiers == .command)
         }
 
-        /// A wheel's events come here first; a trackpad's are AppKit's (`TranscriptWheel`), once
-        /// it's clear they aren't a swipe for the times (`TimeSwipe`).
+        /// A wheel's events come here first; a trackpad's are AppKit's (`TranscriptWheel`).
         override func scrollWheel(with event: NSEvent) {
-            if times.take(event, passOn: { super.scrollWheel(with: $0) }) { return }
             if !wheel.routed(event) { super.scrollWheel(with: event) }
         }
 
@@ -447,7 +432,6 @@
         override func viewWillMove(toWindow newWindow: NSWindow?) {
             if newWindow !== window {
                 wheel.end()
-                times.cancel()
                 endLiveScroll()
             }
             super.viewWillMove(toWindow: newWindow)
@@ -456,7 +440,6 @@
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             watchClicks(window != nil)
-            watchResign(window)
             if window != nil { TitleBarDoubleClick.watch() }
         }
 
@@ -508,18 +491,6 @@
             DispatchQueue.main.async { [weak self] in
                 self?.pointsSoon = false
                 self?.point()
-            }
-        }
-
-        /// A window that stops being key may not hear a swipe's end: its times go.
-        private func watchResign(_ window: NSWindow?) {
-            if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
-            resignObserver = window.map {
-                NotificationCenter.default.addObserver(
-                    forName: NSWindow.didResignKeyNotification, object: $0, queue: nil
-                ) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.times.cancel() }
-                }
             }
         }
 

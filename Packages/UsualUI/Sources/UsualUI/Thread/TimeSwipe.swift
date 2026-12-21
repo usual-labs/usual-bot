@@ -110,6 +110,34 @@ struct SidewaysSwipe: Equatable {
     import AppKit
     import SwiftUI
 
+    /// The scroll view under a Mac conversation (`TranscriptScrollView`), with the swipe for the
+    /// times in front of AppKit's scrolling. Its own class, so the swipe's hooks sit apart from the
+    /// conversation's scrolling: the subclass's wheel goes first (`TranscriptWheel`), and only a
+    /// trackpad's or a Magic Mouse's phased events, which the wheel leaves alone, get here.
+    class TimeSwipeScrollView: NSScrollView {
+        /// A trackpad's two-finger swipe to the left, which shows the times.
+        private(set) lazy var times = TimeSwipe(view: self)
+
+        override func scrollWheel(with event: NSEvent) {
+            if !times.take(event, passOn: { super.scrollWheel(with: $0) }) { super.scrollWheel(with: event) }
+        }
+
+        /// A chat kept out of sight (`TranscriptScrollView.shown`) keeps no times open.
+        override var isHidden: Bool {
+            didSet { if isHidden { times.cancel() } }
+        }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if newWindow !== window { times.cancel() }
+            super.viewWillMove(toWindow: newWindow)
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            times.watch(window)
+        }
+    }
+
     /// Mac: a two-finger swipe to the left over the conversation slides your bubbles left and shows
     /// each message's time at the column's right edge, while the fingers are down. A trackpad's
     /// scroll events reach the conversation's scroll view (`TranscriptScrollView`) before AppKit
@@ -121,8 +149,15 @@ struct SidewaysSwipe: Equatable {
         private var held: [NSEvent] = []
         /// Which spring back is running, so an older one ending doesn't close a newer reveal.
         private var springs = 0
+        private var resignObserver: NSObjectProtocol?
+        /// AppKit is coasting the conversation after a scroll.
+        private var appKitCoasting = false
         var reveal: TimeReveal? {
-            didSet { if forced { open() } }
+            didSet {
+                // The cap may have come first, at a zoom: the reveal is as wide as it.
+                reveal?.width = cap
+                if forced { open() }
+            }
         }
         /// How far the bubbles go: the reveal's width, with the window's zoom.
         var cap: CGFloat = 64 {
@@ -137,26 +172,60 @@ struct SidewaysSwipe: Equatable {
 
         init(view: NSView) {
             self.view = view
+            #if DEBUG
+                forced = ProcessInfo.processInfo.arguments.contains("-demo-times")
+            #endif
         }
 
-        /// A scroll event on its way to the conversation. `true` when the swipe took it; the
-        /// events held before one it doesn't take have gone to `passOn` by then.
+        /// A window that stops being key may not hear a swipe's end: its times go.
+        func watch(_ window: NSWindow?) {
+            if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+            resignObserver = window.map {
+                NotificationCenter.default.addObserver(
+                    forName: NSWindow.didResignKeyNotification, object: $0, queue: nil
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.cancel() }
+                }
+            }
+        }
+
+        /// A scroll event on its way to the conversation. `true` when the swipe took it, or handed
+        /// it on with those held before it (`passOn`, and the event queue).
         func take(_ event: NSEvent, passOn: (NSEvent) -> Void) -> Bool {
             // A mouse's wheel has no phases, and is the conversation's.
             guard reveal != nil, event.type == .scrollWheel, event.hasPreciseScrollingDeltas else { return false }
-            if !event.momentumPhase.isEmpty { return act(swipe.coasting(), event, passOn) }
+            if !event.momentumPhase.isEmpty {
+                let outcome = swipe.coasting()
+                appKitCoasting = outcome == .pass && !event.momentumPhase.contains(.ended)
+                return act(outcome, event, passOn)
+            }
             let phase = event.phase
-            // `mayBegin` is fingers resting, which stops a coasting scroll: AppKit's.
-            guard !phase.isEmpty, !phase.contains(.mayBegin) else { return false }
-            if phase.contains(.began) {
-                held = []
-                swipe = SidewaysSwipe(cap: cap)
-                swipe.began(contentTakesLeft: contentTakesLeft(event))
+            guard !phase.isEmpty else { return false }
+            // AppKit tracks a gesture from its first event, `mayBegin` (fingers resting), and takes
+            // the rest from the event queue itself: none would come here. So that's held with the
+            // rest until the swipe is decided; but fingers resting on a coasting conversation
+            // stop it, and that's AppKit's at once.
+            if phase.contains(.mayBegin) {
+                guard !appKitCoasting else { return false }
+                start(event)
+                held = [event]
+                return true
+            }
+            if phase.contains(.began), !(swipe.phase == .deciding && held.first?.phase == .mayBegin) {
+                start(event)
             }
             if phase.contains(.ended) || phase.contains(.cancelled) { return act(swipe.ended(), event, passOn) }
             // Which way the fingers went: the deltas are the content's, which natural scrolling turns.
             let turn: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
             return act(swipe.moved(x: event.scrollingDeltaX * turn, y: event.scrollingDeltaY * turn), event, passOn)
+        }
+
+        /// A new gesture: the last one's times go, if its end was lost.
+        private func start(_ event: NSEvent) {
+            if reveal?.isOpen == true, !forced { close(animated: false) }
+            held = []
+            swipe = SidewaysSwipe(cap: cap)
+            swipe.began(contentTakesLeft: contentTakesLeft(event))
         }
 
         /// The chat went out of sight, or its window lost the swipe: no times, and nothing held.
@@ -171,10 +240,17 @@ struct SidewaysSwipe: Equatable {
                 held.append(event)
                 return true
             case .pass:
-                let earlier = held
+                guard let first = held.first else { return false }
+                // AppKit tracks a gesture from its first event and takes the rest from the event
+                // queue itself, in a loop that ends with the gesture: handed on one by one, the
+                // later ones would reach it after the end. So they go back to the front of the
+                // queue, this one last, and the first is handed on.
+                for later in (held.dropFirst() + [event]).reversed() {
+                    NSApplication.shared.postEvent(later, atStart: true)
+                }
                 held = []
-                earlier.forEach(passOn)
-                return false
+                passOn(first)
+                return true
             case .reveal(let distance):
                 held = []
                 show(distance)
@@ -277,14 +353,16 @@ struct SidewaysSwipe: Equatable {
         @Environment(TimeReveal.self) private var reveal: TimeReveal?
 
         var body: some View {
+            // Runs as the times open and close; only `Fade` follows the swipe, so the time is
+            // worded once an opening.
             if let reveal, reveal.isOpen {
-                let _ = PerfCounts.stripTimeRan()
+                let _ = reveal.countBuilt()
                 Text(DateLabels.time(of: date))
                     .scaledFont(size: 11.5)
                     .foregroundStyle(Theme.secondaryInk)
                     .monospacedDigit()
                     .fixedSize()
-                    .opacity(min(1, reveal.offset / max(reveal.width, 1)))
+                    .modifier(Fade(reveal: reveal))
                     // The hover bar has the time for VoiceOver and the pointer; a swipe is for a look.
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
@@ -300,6 +378,16 @@ struct SidewaysSwipe: Equatable {
                         }
                     #endif
             }
+        }
+    }
+
+    /// The times' opacity, with the swipe.
+    private struct Fade: ViewModifier {
+        let reveal: TimeReveal
+
+        func body(content: Content) -> some View {
+            let _ = reveal.countFaded()
+            content.opacity(min(1, reveal.offset / max(reveal.width, 1)))
         }
     }
 

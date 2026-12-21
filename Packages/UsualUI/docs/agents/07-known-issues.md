@@ -575,14 +575,18 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   top, over 14 pt high, even with `firstBaselineOffsetFromTop` overridden. `MessageText` gives
   the guide itself, from the baseline `MessageTextView.sizeThatFits` measures (`FirstBaseline`);
   `TimeRevealTests` measures it within a point.
-- **Not yet felt on a real trackpad: the Mac's swipe for the times** (`TimeSwipe`, December 2026).
-  Its rule is tested (`SidewaysSwipeTests`) and the rows on hosted views, but no real swipe has
-  reached it. To check by hand: that a swipe's events still reach `TranscriptScrollView.scrollWheel`
-  one by one while it isn't AppKit's (responsive scrolling takes a gesture's later events once
-  `super` has had its first); that a vertical scroll's first few events, held while it's decided
-  and then handed on, start it smoothly; that a code block, table card, sources row or attachment
-  strip with room to scroll keeps its sideways swipe; and the Magic Mouse, which sends the same
-  phased events.
+- **AppKit tracks a trackpad gesture from its first event and takes the rest from the queue**
+  (`NSScrollingBehaviorConcurrentVBL`, seen with phased events made in a test, December 2026).
+  `super.scrollWheel` given a gesture's `mayBegin` or `began` runs a loop on the main thread that
+  takes the gesture's later events straight from the event queue until it ends: a subclass's
+  `scrollWheel` hears none of them. So `TimeSwipe` holds `mayBegin` with the rest until a swipe is
+  decided (unless the conversation is coasting, which resting fingers stop), and hands a scroll on
+  by putting the later events back at the front of the queue before giving AppKit the first. In a
+  test process, once that loop has run, Swift Testing ends the run with status 0 after the current
+  test and skips the rest unseen: `TimeSwipeEventTests` are off unless `USUALBOT_EVENT_TESTS=1`,
+  and run one at a time. Still not felt on a real trackpad (the developer's check): that real
+  events behave as the made ones did, a Magic Mouse, and a swipe that the inner sideways scroller
+  takes itself rather than passing on.
 - **Unverified on iPhone:** the 44 pt hit areas from `touchTarget` (negative padding, so they spill past the control; a scroll view's edge may still clip them), the VoiceOver React action's reaction sheet, and whether VoiceOver reads a message group's author label on the way in.
 
 ## Message box

@@ -19,7 +19,22 @@ final class TimeReveal {
     #if DEBUG
         /// Tests: where each time is laid out, by the message's date.
         @ObservationIgnored var probe: ((Date, CGRect) -> Void)?
+        /// Tests: how many times were worded (`StripTime`), and faded with a step of the swipe.
+        @ObservationIgnored private(set) var built = 0
+        @ObservationIgnored private(set) var faded = 0
     #endif
+
+    func countBuilt() {
+        #if DEBUG
+            built += 1
+        #endif
+    }
+
+    func countFaded() {
+        #if DEBUG
+            faded += 1
+        #endif
+    }
 }
 
 #if os(iOS)
