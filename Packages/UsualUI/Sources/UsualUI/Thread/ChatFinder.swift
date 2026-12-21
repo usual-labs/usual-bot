@@ -38,16 +38,23 @@ import os
 
     /// The chat's items as they are now; the pane sets it.
     @ObservationIgnored var items: () -> [TranscriptItem] = { [] }
+    /// Where the settings that change what's drawn are kept; tests give their own.
+    @ObservationIgnored var settings = UserDefaults.standard
     /// The chat read for Find, off the main thread.
     @ObservationIgnored private var index = FindIndex()
     /// The search under way. A newer query's search replaces it, and its result is dropped.
     @ObservationIgnored private var search: Task<Void, Never>?
     /// A search hasn't answered yet.
     @ObservationIgnored private var isPending = false
-    /// The transcript the index last read, to tell a search that has a chat to read first.
-    @ObservationIgnored private var indexed: [Int?] = []
-    /// The first search in a chat reads all of it: the bar says it's searching meanwhile.
+    /// A search has answered since the chat was opened or what it draws changed: the first one
+    /// reads every message, and the bar says it's searching meanwhile. Later ones don't.
+    @ObservationIgnored private var hasRead = false
+    /// Settings that change what a message draws (`FindText.Drawing`), as the index last read them.
+    @ObservationIgnored private var drawing: FindText.Drawing?
     private(set) var isSearching = false
+    /// The rows built in each chat (`FindMark`): typing shows a match only where its row is built,
+    /// as building the rows down to one far up takes seconds in a long chat.
+    @ObservationIgnored private var built: [Contact.ID: Set<Int>] = [:]
     /// `matches`, to look up, and the one shown: not observed, so reading a row's mark doesn't
     /// tie the row to every match.
     @ObservationIgnored private var marked: Set<Int> = []
@@ -74,7 +81,7 @@ import os
         showsOutline = false
         notice = nil
         index = FindIndex()
-        indexed = []
+        hasRead = false
         rowMarks = [:]
     }
 
@@ -99,13 +106,15 @@ import os
     }
 
     /// The query changed: the count follows as soon as it's found, and the chat moves once
-    /// typing pauses.
+    /// typing pauses, if the newest match's row is built. Typing never builds rows: one further
+    /// up waits for Return, ⌘G or the bar's arrows, which go to it rather than past it.
     func queryChanged() {
         soon?.cancel()
         showsSoon = false
         refresh(keeping: false) { [weak self] in
             guard let self, !matches.isEmpty else { return }
             showsSoon = true
+            guard isBuilt(matches[current]) else { return }
             soon = Task {
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
@@ -115,7 +124,8 @@ import os
         }
     }
 
-    /// The chat changed under the bar: the same match stays current when it's still there.
+    /// The chat changed under the bar, or how it's drawn did: the same match stays current when
+    /// it's still there.
     func itemsChanged() {
         guard isFinding else { return }
         refresh(keeping: true)
@@ -171,6 +181,16 @@ import os
         while isPending, let search { await search.value }
     }
 
+    /// A row of `chat` was built (`shown`) or taken away.
+    func row(_ item: Int, in chat: Contact.ID?, shown: Bool) {
+        guard let chat = chat ?? self.chat else { return }
+        if shown { built[chat, default: []].insert(item) } else { built[chat]?.remove(item) }
+    }
+
+    private func isBuilt(_ item: Int) -> Bool {
+        chat.flatMap { built[$0]?.contains(item) } ?? false
+    }
+
     /// How many messages Find has read in this chat, and how many on the main thread, for tests.
     func messagesRead() async -> (all: Int, onMain: Int) {
         (await index.reads, await index.readsOnMain)
@@ -190,16 +210,21 @@ import os
             return
         }
         let items = items()
-        let transcript = [items.first?.id, items.last?.id, items.count]
-        // Reading a chat takes a while; finding in one already read doesn't.
-        if transcript != indexed, !isSearching { isSearching = true }
+        let drawing = FindText.Drawing.now(in: settings)
+        if drawing != self.drawing {
+            self.drawing = drawing
+            hasRead = false
+        }
+        // Reading a chat takes a while; finding in one already read doesn't, nor does reading
+        // a message that came in.
+        if !hasRead, !isSearching { isSearching = true }
         isPending = true
         let index = index
         search = Task { [weak self] in
-            let found = await index.matches(query, in: items)
+            let found = await index.matches(query, in: items, drawing: drawing)
             guard let self, !Task.isCancelled else { return }
             isPending = false
-            indexed = transcript
+            hasRead = true
             if isSearching { isSearching = false }
             publish(found, for: query, keeping: shown)
             then?()
@@ -357,14 +382,22 @@ import os
 /// Its log says how long each took, in numbers only, so a slow Find shows in Console.
 actor FindIndex {
     private var index = ChatFind.Index()
+    /// What the index was read with: read again when it changes.
+    private var drawing: FindText.Drawing?
     /// Messages read (each a parse, for a reply), and how many of those on the main thread.
     private(set) var reads = 0
     private(set) var readsOnMain = 0
     private static let log = Logger(subsystem: "UsualBot", category: "find")
 
-    func matches(_ query: String, in items: [TranscriptItem]) -> [Int] {
+    /// A newer query cancels this one's task, and the read stops between messages.
+    func matches(_ query: String, in items: [TranscriptItem], drawing: FindText.Drawing) -> [Int] {
+        if drawing != self.drawing {
+            self.drawing = drawing
+            index = ChatFind.Index()
+        }
         let start = ContinuousClock.now
-        let found = index.matches(query, in: items, texts: FindText.texts(of:))
+        let found = index.matches(
+            query, in: items, texts: { FindText.texts(of: $0, drawing: drawing) }, stop: { Task.isCancelled })
         reads += index.lastRead
         if Thread.isMainThread { readsOnMain += index.lastRead }
         let ms = Int((ContinuousClock.now - start) / .milliseconds(1))
@@ -391,6 +424,17 @@ struct FindMark: View {
     @Environment(\.chatContact) private var chatContact
 
     var body: some View {
+        ZStack {
+            // Something to appear when there's no mark.
+            Color.clear.frame(width: 0, height: 0)
+            mark
+        }
+        // Tells Find which rows are built, in whichever chat (`ChatFinder.row`).
+        .onAppear { finder?.row(item, in: chatContact?.id, shown: true) }
+        .onDisappear { finder?.row(item, in: chatContact?.id, shown: false) }
+    }
+
+    @ViewBuilder private var mark: some View {
         // A chat kept out of sight numbers its items too: only the open one's are marked.
         if let finder, chatContact == nil || chatContact?.id == finder.chat, let kind = finder.mark(of: item) {
             Capsule()

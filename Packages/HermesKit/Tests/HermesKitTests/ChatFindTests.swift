@@ -159,6 +159,22 @@ struct ChatFindTests {
         #expect(reads == 2)
     }
 
+    @Test func aReadStoppedPartWayKeepsWhatItReadAndFindsNothing() {
+        var index = ChatFind.Index()
+        var reads = 0
+        let texts = { (item: TranscriptItem) -> [String] in
+            reads += 1
+            return asWritten(item)
+        }
+        let chat = items((0..<10).map { _ in .user("ship the beta") })
+        // A newer query came after three messages were read.
+        #expect(index.matches("beta", in: chat, texts: texts, stop: { reads >= 3 }).isEmpty)
+        #expect(reads == 3)
+        // The next search reads only the rest.
+        #expect(index.matches("beta", in: chat, texts: texts).count == 10)
+        #expect(reads == 10)
+    }
+
     @Test func aQuoteFindsTheMessageItCameFrom() {
         let chat = items([
             .assistant("**Option A:** keep the plan. Option B: move the launch to May."),

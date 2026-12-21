@@ -49,17 +49,24 @@ public enum ChatFind {
         /// gives the texts a message draws, each as it's drawn and marked; none for what Find
         /// skips. A message counts only where `FindPhrase.ranges` finds the phrase, which is
         /// what's marked: folding alone would count "se" in "Straße", which folds to "strasse".
-        /// Empty for a query too short to search with.
+        /// Empty for a query too short to search with. `stop` is asked between messages while a
+        /// chat is read: once it says so, the call ends with nothing found, keeping what it read
+        /// for the next call to start from.
         public mutating func matches(
-            _ query: String, in items: [TranscriptItem], texts: (TranscriptItem) -> [String]
+            _ query: String, in items: [TranscriptItem], texts: (TranscriptItem) -> [String],
+            stop: () -> Bool = { false }
         ) -> [Int] {
             lastRead = 0
             guard let phrase = FindPhrase(query) else { return [] }
             let now = Signature(count: items.count, first: items.first?.id, last: items.last?.id)
             if now != signature {
-                signature = now
                 var kept: [Int: Read] = [:]
-                messages = items.compactMap { item in
+                var found: [(id: Int, read: Read)] = []
+                for item in items {
+                    if stop() {
+                        read.merge(kept) { $1 }
+                        return []
+                    }
                     let known: Read
                     if let old = read[item.id], old.content == item.content {
                         known = old
@@ -70,8 +77,10 @@ public enum ChatFind {
                         lastRead += 1
                     }
                     kept[item.id] = known
-                    return known.texts.isEmpty ? nil : (item.id, known)
+                    if !known.texts.isEmpty { found.append((item.id, known)) }
                 }
+                signature = now
+                messages = found
                 read = kept
             }
             return messages.reversed().filter { message in

@@ -191,6 +191,46 @@ struct FindTextTests {
         #expect(await counted("line 29 of the", in: finder).isEmpty)
     }
 
+    @Test func turningRoutineResultsOffWithTheBarOpenStopsCountingThem() async throws {
+        let settings = try #require(UserDefaults(suiteName: "FindTextTests.routines.\(UUID())"))
+        let finder = makeFinder(items([.routine(name: "Deck", output: "Deck batch 6 is merged.")]))
+        finder.settings = settings
+        #expect(await counted("batch 6 is", in: finder) == [0])
+        // Folded, the routine draws nothing Find marks, so it isn't counted.
+        settings.set(false, forKey: AppPreferences.showRoutineResultsKey)
+        finder.itemsChanged()
+        await finder.searched()
+        #expect(finder.matches.isEmpty)
+        settings.set(true, forKey: AppPreferences.showRoutineResultsKey)
+        finder.itemsChanged()
+        await finder.searched()
+        #expect(finder.matches == [0])
+    }
+
+    // MARK: Typing builds no rows
+
+    @Test func typingShowsOnlyAMatchWhoseRowIsBuiltAndReturnGoesToTheOther() async throws {
+        let finder = makeFinder(items((0..<40).map { .assistant("Note \($0) on the plan") }))
+        // The newest twelve rows are built, as a chat opens.
+        for item in 28..<40 { finder.row(item, in: nil, shown: true) }
+        #expect(await counted("note 3 on", in: finder) == [3])
+        // sleep-ok: past the 300 ms a built match waits, to see nothing is asked for
+        try await Task.sleep(for: .milliseconds(450))
+        // Far up: the count says so, and nothing asks for rows.
+        #expect(finder.countText == "1 of 1")
+        #expect(finder.jump == nil)
+        finder.step(by: 1)
+        #expect(finder.jump?.itemID == 3)
+        finder.jumpTaken()
+        // Built: typing shows it once typing pauses.
+        #expect(await counted("note 33 on", in: finder) == [33])
+        for _ in 0..<500 where finder.jump == nil {
+            // sleep-ok: polls until the jump is asked for, for at most ten seconds
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(finder.jump?.itemID == 33)
+    }
+
     // MARK: Counted if and only if marked
 
     #if os(macOS)

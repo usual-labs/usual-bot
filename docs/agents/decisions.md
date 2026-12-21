@@ -1417,14 +1417,21 @@ read at Hermes `2bd378ed1b`.
   markers. `FindTextTests` checks the two agree over the demo's chats and rooms; a new kind of
   text Find marks needs adding to `FindText`.
 - **Find never works on the main thread in proportion to the chat.** It parses each message once,
-  off the main thread, into its own index (`FindIndex`, kept per message and its text, for as
-  long as the bar is open), not through the view's 500-parse cache, which a long chat overflows:
-  the first query once parsed every reply on the main thread. A newer query cancels the one
-  running, the bar says "Searching…" until the first answers, and each row observes only its own
-  mark (`RowMark`), so a keystroke redraws the rows whose marks changed. `os.Logger` category
+  off the main thread, into its own index (`FindIndex`, kept per message and its text until the
+  chat changes), not through the view's 500-parse cache, which a long chat overflows: the first
+  query once parsed every reply on the main thread. A newer query cancels the one running, and
+  its read stops between messages, keeping what it read. The bar says "Searching…" only until a
+  chat's first read answers. Each row observes only its own mark (`RowMark`), so a keystroke
+  redraws the rows whose marks changed. Settings that change what a message draws
+  (`FindText.Drawing`: "Show routine results") are part of what the index is read with; a row's
+  own state (Show All, a JSON block's tree) isn't (`known-issues.md`). `os.Logger` category
   `find` logs `find.index` and `find.query` with milliseconds and counts only, never the query or
-  text. What's left is the jump: reaching a match far up builds and lays out every row from it
-  down (`known-issues.md`).
+  text.
+- **Typing never builds rows.** The count follows each keystroke; the chat moves by itself, once
+  typing pauses, only to a match whose row is built (each row's `FindMark` tells the finder).
+  A match further up waits for Return, ⌘G or the bar's arrows, which go to it rather than past
+  it. Building every row down to a match far up takes seconds in a long chat
+  (`known-issues.md`), and a phrase's newest match is often further up than every word's was.
 - **Matches are marked in the words and in the margin.** The phrase is tinted where each kind of
   message draws it (`FindHighlight`: bubbles, the Mac's text views, tables, code, quotes), and a
   bar beside the message (`FindMark`) shows which messages match while scrolling past; the shown

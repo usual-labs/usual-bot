@@ -26,11 +26,13 @@
 
         private let window = FocusWindow.make(width: 500, height: 400)
 
-        private func settle() {
-            for _ in 0..<10 {
+        /// Runs the window until `done`, for at most ten seconds: a busy runner takes its time.
+        private func settle(until done: () -> Bool) {
+            let end = Date().addingTimeInterval(10)
+            repeat {
                 window.contentView?.layoutSubtreeIfNeeded()
                 RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-            }
+            } while !done() && Date() < end
         }
 
         /// The text field the keyboard is in, by its placeholder.
@@ -50,14 +52,47 @@
             window.contentView = NSHostingView(rootView: Pane(finder: finder))
             // The pane settles first: `.chatFinding` shows the chat a turn later, which can build
             // the message box again and drop a field focused before it.
-            settle()
+            settle { finder.chat == "forge" }
+            settle { true }
             let message = try #require(window.contentView.flatMap { field("Message", in: $0) })
             try #require(window.makeFirstResponder(message))
-            settle()
+            settle { focusedField == "Message" }
             try #require(focusedField == "Message")
             finder.open()
-            settle()
+            settle { focusedField == "Find in this chat" }
             #expect(focusedField == "Find in this chat")
+        }
+
+        /// A row's margin mark tells Find it's built, so typing shows a match there.
+        @Test func aBuiltRowIsShownAsYouType() async throws {
+            let finder = ChatFinder()
+            finder.show("forge")
+            finder.items = {
+                [
+                    TranscriptItem(id: 0, content: .user("an old plan")),
+                    TranscriptItem(id: 1, content: .user("the new plan")),
+                ]
+            }
+            window.contentView = NSHostingView(
+                rootView: Text("the new plan").overlay { FindMark(item: 1) }.environment(\.chatFinder, finder))
+            settle { true }
+            finder.open()
+            finder.query = "new plan"
+            finder.queryChanged()
+            await finder.searched()
+            // The jump waits for typing to pause, on the main actor, which `settle` holds.
+            for _ in 0..<500 where finder.jump == nil {
+                // sleep-ok: polls until the jump is asked for, for at most ten seconds
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            #expect(finder.jump?.itemID == 1)
+            finder.jumpTaken()
+            finder.query = "old plan"
+            finder.queryChanged()
+            await finder.searched()
+            // sleep-ok: past the 300 ms a match on screen would wait, to see nothing is asked for
+            try await Task.sleep(for: .milliseconds(450))
+            #expect(finder.jump == nil)
         }
     }
 #endif

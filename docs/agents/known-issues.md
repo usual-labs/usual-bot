@@ -547,9 +547,15 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   most). The transcript shows a window of rows, and `TranscriptWindow.showEarlier(including:)`
   widens it down to the match, so every row between is built and laid out (`WholePixelStack`
   isn't lazy). Fixing it takes showing a window around the match apart from the newest rows (the
-  older-messages idea in `improvement-ideas.md`), not more work in Find.
-- **A JSON block switched to its tree is counted by Find with nothing marked:** Find reads the
-  block as written.
+  older-messages idea in `improvement-ideas.md`). Typing doesn't jump to a row not built;
+  Return does, and that's where the seconds are.
+- **What a row keeps for itself isn't Find's:** a JSON block switched to its tree is counted
+  with nothing marked (Find reads the block as written), and a routine's result opened with Show
+  All is marked past its start but counted only by its start. Find would need the rows' state.
+- **A maths paragraph holding Find's phrase loads its page again on each keystroke** (`MathBlock`
+  gives the marks in the page's HTML, and `RenderedFrame` loads a changed page), so KaTeX draws
+  it again: a flicker. Swapping the marks in with a script needs the page to map the phrase's
+  places onto what KaTeX drew.
 - **A detected item split by formatting isn't underlined** (`Thursday at **3 PM**`): it's found in
   the Markdown and marked by its words in the drawn text, which differ there. VoiceOver still
   offers its actions.

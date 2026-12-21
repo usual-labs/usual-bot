@@ -6,7 +6,19 @@ import HermesKit
 /// same thing, and a message is counted exactly when a mark lands in it. Read off the main thread
 /// (`FindIndex`), so it parses for itself rather than through the views' remembered parses.
 enum FindText {
-    static func texts(of item: TranscriptItem) -> [String] {
+    /// The settings that change what a message draws, which Find's index is read with: when one
+    /// changes, it reads the chat again. What a row keeps for itself (a routine's Show All, a JSON
+    /// block's tree) isn't here (`known-issues.md`).
+    struct Drawing: Equatable, Sendable {
+        /// Settings › General's "Show routine results" (`RoutineLine`), on unless turned off.
+        var routinesShown = true
+
+        @MainActor static func now(in settings: UserDefaults) -> Drawing {
+            Drawing(routinesShown: settings.object(forKey: AppPreferences.showRoutineResultsKey) as? Bool ?? true)
+        }
+    }
+
+    static func texts(of item: TranscriptItem, drawing: Drawing = Drawing()) -> [String] {
         switch item.content {
         case .user(let text):
             yours(text)
@@ -14,7 +26,7 @@ enum FindText {
             reply(MarkdownBlock.parse(text))
         case .routine(_, let output):
             // What `RoutineLine` shows: the start of a long one, or nothing while folded.
-            routinesShown && !output.isEmpty ? reply(MarkdownBlock.parse(ReportPeek.peek(output))) : []
+            drawing.routinesShown && !output.isEmpty ? reply(MarkdownBlock.parse(ReportPeek.peek(output))) : []
         default:
             []
         }
@@ -50,11 +62,6 @@ enum FindText {
         UserBubbleContent.split(text).parts.compactMap { part in
             if case .text(let words) = part { words } else { nil }
         }
-    }
-
-    /// Settings › General's "Show routine results" (`RoutineLine`), on unless turned off.
-    private static var routinesShown: Bool {
-        UserDefaults.standard.object(forKey: AppPreferences.showRoutineResultsKey) as? Bool ?? true
     }
 }
 

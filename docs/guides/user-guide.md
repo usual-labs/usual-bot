@@ -677,7 +677,8 @@ These work the same in a chat and a room.
   the message shown, and in a paler yellow in the others. It finds the words as they show in the
   message, so what you typed in your own message is found as you typed it, and a phrase runs over
   a line break but not from one paragraph, list item or table cell into the next. It starts at the
-  newest. Return or ⌘G goes further back, Shift-Return or ⇧⌘G forward, and the arrows in the bar do
+  newest, and shows it once you pause typing if it's on screen or near; one further up waits for
+  Return. Return or ⌘G goes further back, Shift-Return or ⇧⌘G forward, and the arrows in the bar do
   the same; the message shown is outlined for a moment. Escape or **Done** closes it and clears the
   marks. It looks in what you and the Bots wrote, as search does, including a routine's result
   while routine results are shown and the words around maths (not the formulas), and not in tool

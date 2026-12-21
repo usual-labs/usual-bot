@@ -18,6 +18,8 @@ private struct ChatFinding: ViewModifier {
     let isRoom: Bool
     let items: () -> [TranscriptItem]
     let hasAll: () -> Bool
+    /// Changes what a routine draws, so what Find counts (`FindText.Drawing`).
+    @AppStorage(AppPreferences.showRoutineResultsKey) private var routinesShown = true
 
     func body(content: Content) -> some View {
         // Not observed: the finder asks when it finds or jumps.
@@ -31,6 +33,7 @@ private struct ChatFinding: ViewModifier {
                 ChatFindingBars(finder: finder, chat: chat, isRoom: isRoom, items: items, hasAll: hasAll)
             }
             .onChange(of: chat, initial: true) { finder.show(chat) }
+            .onChange(of: routinesShown) { finder.itemsChanged() }
             #if os(macOS)
                 // Reads nothing that changes, so the menu bar isn't built again as you type.
                 .focusedSceneValue(
