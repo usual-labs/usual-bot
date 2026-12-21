@@ -330,11 +330,11 @@ or on the Mac from **File › Bring Over from Another Bot…**.
 
 ## Chatting with a Bot
 
-Type in the message box and press Return to send (Shift-Return for a new line). On the Mac,
-when you use Return to confirm text in an input method, the words stay in the box. Press
-Return again to send. You can change the send shortcut to ⌘Return in Settings, leaving Return
-for new lines. After you click a Bot in the Mac sidebar or somewhere in the chat, typing goes
-straight into the message box.
+Type in the message box and press Return to send (Shift-Return for a new line). On the Mac you
+can change the send shortcut to ⌘Return in Settings, leaving Return for new lines. With an input
+method, such as Japanese or Chinese, Return first confirms what you're composing: press your send
+shortcut when you've finished composing. After you click a Bot in the Mac sidebar or somewhere in
+the chat, typing goes straight into the message box.
 
 A reply shows whole once the Bot has written it, with "Typing…" under the last message meanwhile, and has
 Markdown, code blocks you can copy, tables, diagrams and maths (below). In the Advanced view, while
@@ -1287,6 +1287,7 @@ you’re doing.
   When it can't go up as a file (offline, the chat opening, a reply running), it goes as text,
   as other messages do. To a room whose gateway takes no files it stays inline. Other files, scans and voice notes are for
   the main window.
+- With an input method, Return and ⌘Return first confirm what you're composing.
 - ⌘Return opens the full chat; Esc closes the panel. Clicking an image or a document in the
   answer opens it beside its chat in the main window.
 - To ask about what's on screen, click the viewfinder at the start of the message box:
@@ -1517,7 +1518,11 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   seconds later, unless you've read that chat by then (plugin 0.13.0 or later). What a Bot says
   on the way to its reply reaches only the device that hears first; the others hear just the reply
   (plugin 0.15.0 or later). A Mac you've left
-  alone for a minute doesn't count as in use, even with Usual Bot in front. Your
+  alone for a minute doesn't count as in use, even with Usual Bot in front. After two minutes, or
+  as soon as it's locked, its display sleeps or the screen saver starts, it isn't reading the chat
+  on its screen either. Replies then count as unread there too, and your other devices hear about
+  them. When you come back, your first touch of the keyboard or pointer reads the chat, with the
+  **New** line above what came while you were away. Your
   gateway seals each notification for that device, and Usual's relay and Apple pass it on without
   reading it. Reading a chat on one device keeps it quiet on the others, and takes down the
   notifications they already show about it (push plugin 0.4.0 or later). If you swiped Usual Bot

@@ -89,7 +89,8 @@ struct PushSettingsTests {
         #expect(UsualPlugin.isOlder("0.5.1"))
         #expect(UsualPlugin.isOlder(nil))
         #expect(UsualPlugin.isOlder("0.20.0"))
-        #expect(!UsualPlugin.isOlder("0.21.0"))
+        #expect(UsualPlugin.isOlder("0.21.0"))
+        #expect(!UsualPlugin.isOlder("0.21.1"))
         #expect(!UsualPlugin.isOlder(UsualPlugin.version))
     }
 
@@ -270,6 +271,49 @@ struct PushSettingsTests {
         await push.report(visible: nil, names: [:])
         let sent = presence(requests)
         #expect(sent.count == 2)
+        #expect(sent.last?.contains(#""active":false"#) == true)
+    }
+
+    /// A Mac left with the app in front and a chat on screen. Past a minute it no longer hears
+    /// first, but you may still be watching the reply: the chat stays open, and held, with the
+    /// device in use. Past two minutes you aren't reading it: no chat, so your other devices hear.
+    @Test func aChatOnScreenIsSaidOpenUntilTwoMinutesIdle() async throws {
+        let (push, model, requests) = try await makeModel(
+            settings: #"{"devices":[{"id":"dev1","relay":"https://relay.example.com"}]}"#)
+        await push.refresh()
+        var idle: TimeInterval = 0
+        model.idleNow = { UserIdle.State(seconds: idle) }
+        push.isWindowFocused = true
+        for seconds in [59.0, 61, 119, 121] {
+            idle = seconds
+            model.checkAway()
+            await push.report(visible: "forge", names: [:])
+        }
+        let sent = presence(requests)
+        #expect(sent.count == 4)
+        for at59to119 in sent.prefix(3) {
+            #expect(at59to119.contains(#""chat":"forge""#))
+            #expect(at59to119.contains(#""active":true"#))
+        }
+        #expect(sent.last?.contains(#""chat""#) == false)
+        #expect(sent.last?.contains(#""active":false"#) == true)
+    }
+
+    /// With no chat on screen, a minute idle is enough not to hear first.
+    @Test func withNoChatOnScreenAMinuteIdleIsNotInUse() async throws {
+        let (push, model, requests) = try await makeModel(
+            settings: #"{"devices":[{"id":"dev1","relay":"https://relay.example.com"}]}"#)
+        await push.refresh()
+        var idle: TimeInterval = 59
+        model.idleNow = { UserIdle.State(seconds: idle) }
+        push.isWindowFocused = true
+        model.checkAway()
+        await push.report(visible: nil, names: [:])
+        idle = 61
+        model.checkAway()
+        await push.report(visible: nil, names: [:])
+        let sent = presence(requests)
+        #expect(sent.first?.contains(#""active":true"#) == true)
         #expect(sent.last?.contains(#""active":false"#) == true)
     }
 

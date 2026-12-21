@@ -456,6 +456,25 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   with `ChatAlerts` by hand, as the extension doesn't link HermesKit); they still show in
   Notification Center and on the Lock Screen's list. Unverified on a device: how macOS shows a
   `passive` notification.
+- **A chat on screen counts as read only while you're at the device.** A Mac app left in front of
+  an idle Mac kept naming its chat in presence and writing read times, so the plugin held every
+  push for it ("held: open on a device") and your other devices cleared it. Two times now
+  (`UserIdle`): 60 s without input and the Mac no longer hears first (`active: false` with no
+  chat on screen); 120 s and it isn't reading the chat on screen either, as you may watch a reply
+  for a while without touching anything. A locked screen, a sleeping display or the screen saver
+  count at once. Not reading takes the chat off screen in `AppModel.isShown`, for chats, chat
+  windows and rooms alike, and presence then names no chat. Up to 120 s a chat on screen is
+  reported with `active: true`, so the plugin keeps holding its pushes and this Mac keeps hearing
+  first for the others too. macOS's screen notifications don't always pair, so any input after the
+  screen went off asks the real lock state (`ScreenOff`) rather than waiting for the matching one.
+  The app looks every 2 s, so the first input reads the chat up to 2 s later.
+  The plugin (0.21.1) checks too: `is_open`, `read_since` and `read_on` skip a report with
+  `active: false`. That fixes pushes for an older app, which sends its chat with `active: false`
+  after a minute idle, but not reading: an older app still marks the chat read itself and writes
+  the read time, so your other devices still lose its unread mark and New line until that Mac is
+  updated. A report without `active` (apps before it) still counts as read. A browser tab in front
+  but idle a minute (`active: false`) no longer holds pushes either. Not checked on a real gateway
+  or a real idle Mac.
 - **A mute's end is the device's clock and time zone.** "Until tomorrow morning" is 8:00 where you
   set it; another device in another time zone shows the same moment in its own time.
 

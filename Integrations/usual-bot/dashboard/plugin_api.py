@@ -180,9 +180,7 @@ def delete_device(device_id: str) -> dict:
 
 @router.put("/presence")
 def presence(new: Presence) -> dict:
-    store.set_open(new.device, new.chat, new.active)
-    if new.chat:
-        plugin.push.read_on(new.device, new.chat)
+    plugin.push.present(new.device, new.chat, new.active)
     if new.names is not None:
         store.set_names(new.names)
     return {"ok": True}

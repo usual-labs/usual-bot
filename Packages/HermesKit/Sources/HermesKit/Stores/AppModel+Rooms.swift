@@ -52,7 +52,7 @@ extension AppModel {
     /// read forward too.
     func roomsChanged(_ payload: JSONValue) {
         guard case .array(let named) = payload["room_ids"] else {
-            for (id, room) in rooms where isShown(id) || room.activity != .idle { Task { await room.sync() } }
+            for (id, room) in rooms where isOnScreen(id) || room.activity != .idle { Task { await room.sync() } }
             readRosterSoon()
             return
         }

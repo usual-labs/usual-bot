@@ -87,6 +87,23 @@ public final class AppModel {
     @ObservationIgnored var focusReportWaiting = false
     /// How many times `reportFocus()` ran, for tests.
     @ObservationIgnored var focusReports = 0
+    /// You've stepped away from this Mac, though the app may still be in front
+    /// (`UserIdle.readingAfter`, or the screen off): the chat on screen isn't being read, so it
+    /// isn't marked read and the gateway hears none open.
+    /// The first input after it reads the chat on screen, as opening it does.
+    public internal(set) var isUserAway = false {
+        didSet {
+            guard isUserAway != oldValue else { return }
+            Trace.event(isUserAway ? "user.away" : "user.back")
+            showVisibleChat()
+        }
+    }
+    /// How long you've left this Mac alone, and whether its screen is off: `UserIdle` once the app
+    /// calls `watchAway()`; tests drive it.
+    @ObservationIgnored var idleNow: @MainActor () -> UserIdle.State = { .here }
+    /// Not using this Mac (`UserIdle.after`), as last looked: it doesn't hear first.
+    @ObservationIgnored var isIdle = false
+    @ObservationIgnored var awayWatch: Task<Void, Never>?
     /// Chats on screen in Mac windows of their own (`ChatWindow`), by window, while you're at the
     /// app. Their replies don't count as unread either.
     public internal(set) var windowChats: [String: Contact.ID] = [:] {
@@ -275,9 +292,15 @@ public final class AppModel {
     @ObservationIgnored public private(set) lazy var speaker = GatewaySpeaker(
         auth: { [weak self] in self?.auth }, isDemo: { [weak self] in self?.isDemo ?? false })
     /// How the gateway reaches you when this app can't.
-    @ObservationIgnored public private(set) lazy var push = PushSettings(
-        auth: { [weak self] in self?.auth }, relay: { [weak self] in self?.relay },
-        gateway: { [weak self] in self?.activeGateway }, defaults: defaults)
+    @ObservationIgnored public private(set) lazy var push: PushSettings = {
+        let push = PushSettings(
+            auth: { [weak self] in self?.auth }, relay: { [weak self] in self?.relay },
+            gateway: { [weak self] in self?.activeGateway }, defaults: defaults)
+        // What marks chats read here is what the gateway hears.
+        push.isAway = { [weak self] in self?.isIdle ?? false }
+        push.isAwayFromReading = { [weak self] in self?.isUserAway ?? false }
+        return push
+    }()
     /// This device's entry in Usual's push relay.
     @ObservationIgnored public internal(set) lazy var relay = PushRelay.fromMainBundle()
     /// Bots using this iPhone's Calendar, Reminders, Contacts and location (`AppModel+Phone`).
@@ -610,9 +633,16 @@ public final class AppModel {
         connect(auth)
     }
 
-    /// Whether a chat is on screen. Not while the app is away: a chat that loads in the background,
-    /// say for a notification, isn't read just because it was the one open when you left.
+    /// Whether a chat is on screen and you're reading it: its replies don't count as unread, and
+    /// it's marked read. Not while the app is away: a chat that loads in the background, say for a
+    /// notification, isn't read just because it was the one open when you left. Nor while you're
+    /// away from this Mac (`isUserAway`) with the chat still in front.
     func isShown(_ id: Contact.ID) -> Bool {
+        !isUserAway && isOnScreen(id)
+    }
+
+    /// Whether a chat is on screen, read or not: what to keep up to date.
+    func isOnScreen(_ id: Contact.ID) -> Bool {
         isForeground && (id == visibleContactID || windowChats.values.contains(id))
     }
 
