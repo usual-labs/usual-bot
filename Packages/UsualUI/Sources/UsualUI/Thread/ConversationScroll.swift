@@ -53,6 +53,8 @@ struct ConversationScroll<Content: View>: View {
         @State private var reveal = TimeReveal()
         /// A fold you opened, to bring into sight.
         @State private var foldReveal = FoldReveal()
+        /// Whether this chat is the one on screen, as the Mac's `tracker.link.isShown` says.
+        @Environment(\.conversationSight) private var sight
         @ScaledSize(relativeTo: .caption) private var revealWidth: CGFloat = 64
         @Environment(\.showConversationDetails) private var showDetails
     #else
@@ -151,7 +153,8 @@ struct ConversationScroll<Content: View>: View {
                         marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
                         clicked: { clicks?.count += 1 },
                         shownAgain: { tracker.state.opening.shownAgain() },
-                        movedByOthers: { tracker.state.opening.touched() }
+                        movedByOthers: { tracker.state.opening.touched() },
+                        toNewest: { apply { $0.jumpToEnd() } }
                     ) {
                         messages
                     }
@@ -241,10 +244,15 @@ struct ConversationScroll<Content: View>: View {
             .onAppear { settledReload = reload }
             .onDisappear {
                 tracker.earlierSoon?.cancel()
+                // Let go of, not only stopped: the tracker outlives the view, and a lot still
+                // waited for would hold back every later one when it's back.
                 tracker.laterSoon?.cancel()
+                tracker.laterSoon = nil
+                _ = tracker.state.addedBelow()
                 #if os(macOS)
                     tracker.addedSoon?.cancel()
                     tracker.addedBelowSoon?.cancel()
+                    tracker.addedBelowSoon = nil
                 #endif
             }
             .onChange(of: jump, initial: true) { _, jump in
@@ -513,7 +521,8 @@ struct ConversationScroll<Content: View>: View {
             // After the pass, as `showLatest`; and again if the lot changed no height.
             tracker.laterSoon = Task {
                 tracker.laterSoon = nil
-                guard !Task.isCancelled, scroll.nearsBottom, hasLater(), later(scroll.laterLot) else { return }
+                guard !Task.isCancelled, sight.isShown, scroll.nearsBottom, hasLater(), later(scroll.laterLot)
+                else { return }
                 tracker.state.addingBelow()
                 try? await Task.sleep(for: .milliseconds(100))
                 guard !Task.isCancelled else { return }

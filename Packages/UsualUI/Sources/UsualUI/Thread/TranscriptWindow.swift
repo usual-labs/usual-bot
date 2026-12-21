@@ -42,25 +42,36 @@ struct TranscriptWindow: Equatable {
     /// The latest item shown, when that isn't the newest: a jump went far up. `nil` runs to the
     /// end.
     private(set) var lastID: Int?
+    /// Where those two were when they were chosen, for when they're gone. Item IDs don't rise
+    /// down the chat: a message placed earlier, as one sent from another device or the outbox
+    /// is, takes the next ID. So an ID says nothing about where a missing item was.
+    private var firstAt = 0
+    private var lastAt = 0
+    /// Gone back to the newest page by the way back (`showNewest`): it doesn't reach up to the
+    /// NEW line the chat opened at, which may be anywhere above.
+    private var leftOpening = false
 
     /// Where the shown items start. `including` keeps an item in view, such as one a search
-    /// jumped to.
+    /// jumped to, or the NEW line the chat opens at.
     func start(in items: [TranscriptItem], including target: Int? = nil) -> Int {
         let newest = max(items.count - Self.first, 0)
         var start = newest
         if let firstID {
-            // Undo can remove the first item shown; the one after it takes its place.
-            start = items.firstIndex { $0.id == firstID } ?? items.firstIndex { $0.id > firstID } ?? newest
+            // Undo can remove the first item shown; the one now in its place takes it.
+            start = items.firstIndex { $0.id == firstID } ?? (firstAt < items.count ? firstAt : newest)
         }
-        if let target, let index = items.firstIndex(where: { $0.id == target }) { start = min(start, index) }
+        if !leftOpening, let target, let index = items.firstIndex(where: { $0.id == target }) {
+            start = min(start, index)
+        }
         return start
     }
 
     /// Where the shown items end: past the last one, `items.count` when the newest is shown.
     func end(in items: [TranscriptItem]) -> Int {
         guard let lastID else { return items.count }
-        // Undo can remove the last item shown; the one before it takes its place.
-        return (items.lastIndex { $0.id <= lastID }).map { $0 + 1 } ?? items.count
+        // Undo can remove the last item shown; the one before it ends what's shown.
+        let last = items.lastIndex { $0.id == lastID } ?? lastAt - 1
+        return min(last + 1, items.count)
     }
 
     /// The newest items aren't shown: a jump went far up and nothing has scrolled down to them.
@@ -69,8 +80,21 @@ struct TranscriptWindow: Equatable {
     /// Back to the newest page, held there so messages arriving at the end don't push the top
     /// ones out from under the reader.
     mutating func reset(_ items: [TranscriptItem]) {
-        firstID = items.isEmpty ? nil : items[max(items.count - Self.first, 0)].id
+        setFirst(max(items.count - Self.first, 0), in: items)
         lastID = nil
+        leftOpening = false
+    }
+
+    /// The way back from a window short of the newest: their page, and nothing up to the line the
+    /// chat opened at, which would build every row between.
+    mutating func showNewest(_ items: [TranscriptItem]) {
+        reset(items)
+        leftOpening = true
+    }
+
+    private mutating func setFirst(_ index: Int, in items: [TranscriptItem]) {
+        firstID = items.indices.contains(index) ? items[index].id : nil
+        firstAt = index
     }
 
     /// Held at the newest page as the chat opens, unless a page was added already: a short newest
@@ -89,16 +113,17 @@ struct TranscriptWindow: Equatable {
         guard let index = items.firstIndex(where: { $0.id == target }) else { return }
         let start = start(in: items)
         let end = end(in: items)
+        leftOpening = false
         if index >= start, index < end { return }
         if index < start, start - index <= Self.near {
-            firstID = items[index].id
+            setFirst(index, in: items)
             return
         }
         let below = Self.index(after: index, rows: Self.around, in: items, shown: shown)
         if index >= end, index - end < Self.near {
             setLast(below, in: items)
         } else {
-            firstID = items[Self.index(before: index, rows: Self.around, in: items, shown: shown)].id
+            setFirst(Self.index(before: index, rows: Self.around, in: items, shown: shown), in: items)
             setLast(below, in: items)
         }
     }
@@ -133,13 +158,14 @@ struct TranscriptWindow: Equatable {
     /// away: those few are built rather than left for a scroll to come to.
     private mutating func setLast(_ index: Int, in items: [TranscriptItem]) {
         lastID = index >= items.count - Self.first ? nil : items[index].id
+        lastAt = index
     }
 
     /// Adds `count` earlier items; `false` when there are none left to add.
     mutating func showEarlier(_ count: Int, in items: [TranscriptItem], including target: Int? = nil) -> Bool {
         let start = start(in: items, including: target)
         guard start > 0 else { return false }
-        firstID = items[max(start - count, 0)].id
+        setFirst(max(start - count, 0), in: items)
         return true
     }
 

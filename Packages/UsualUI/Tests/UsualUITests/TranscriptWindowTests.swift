@@ -181,12 +181,113 @@ struct TranscriptWindowTests {
         #expect(TranscriptView.rows(of: items, cardsAt: 4, from: 3, until: 6).map(\.id) == [3, 4, 5])
     }
 
-    /// The found message's highlight reaches only its own row; the rest hear nothing change.
+    /// Item IDs don't rise down the chat: a message placed earlier (sent from another device, or
+    /// from the outbox) takes the next ID. The window holds its own first and last items by ID
+    /// and finds them where they are, not wherever IDs below or above theirs end.
+    @Test func idsThatDontRiseDownTheChatKeepTheWindowWhereItIs() {
+        let items = items(Array(0..<50) + [900] + Array(50..<900))
+        var window = TranscriptWindow()
+        window.reset(items)
+        // 44 is at 44: its window ends at 50, which holds 900.
+        window.go(to: 44, in: items)
+        #expect(window.end(in: items) == 44 + TranscriptWindow.around + 1)
+        #expect(window.hasLater(in: items))
+        // 55 is at 56: its window starts at 50, which holds 900.
+        window.reset(items)
+        window.go(to: 55, in: items)
+        #expect(window.start(in: items) == 56 - TranscriptWindow.around)
+        #expect(window.end(in: items) == 56 + TranscriptWindow.around + 1)
+        // With 900 gone, the item now in its place starts the window.
+        let undone = items.filter { $0.id != 900 }
+        #expect(window.start(in: undone) == 50)
+        // Scrolling down from 44 adds a lot at a time, by place, to the newest.
+        window.reset(items)
+        window.go(to: 44, in: items)
+        var lots = 0
+        while window.showLater(TranscriptWindow.page, in: items) {
+            lots += 1
+            // The last lot takes the newest page with it (`setLast`).
+            let end = window.end(in: items)
+            #expect(end <= 51 + lots * TranscriptWindow.page || end == items.count)
+        }
+        #expect(window.end(in: items) == items.count)
+    }
+
+    /// The way back from a window short of the newest (its button, End, a message you send)
+    /// builds their page only, not up to the NEW line the chat opened at, which may be anywhere
+    /// above. As the chat opens, the line is kept in what's built.
+    @Test func theWayBackDoesntReachUpToTheNewLine() {
+        let items = items(0..<900)
+        let line = 300
+        var window = TranscriptWindow()
+        window.reset(items)
+        #expect(window.start(in: items, including: line) == line)
+        window.go(to: 50, in: items)
+        window.showNewest(items)
+        #expect(window.start(in: items, including: line) == 900 - TranscriptWindow.first)
+        #expect(!window.hasLater(in: items))
+        // A jump after that is kept in view again.
+        window.go(to: 880, in: items)
+        #expect(window.start(in: items, including: 870) == 870)
+    }
+
+    /// The threshold between joining what's built and a window of its own, at its edges.
+    @Test func aJumpJoinsWhatsBuiltUpToNearAndNoFurther() {
+        let items = items(0..<900)
+        let near = TranscriptWindow.near
+        let around = TranscriptWindow.around
+        let newest = 900 - TranscriptWindow.first
+        // Above: `near` up joins, one more starts a window.
+        var window = TranscriptWindow()
+        window.reset(items)
+        window.go(to: newest - near, in: items)
+        #expect(window.start(in: items) == newest - near)
+        #expect(!window.hasLater(in: items))
+        window.reset(items)
+        window.go(to: newest - near - 1, in: items)
+        #expect(window.start(in: items) == newest - near - 1 - around)
+        #expect(window.end(in: items) == newest - near - 1 + around + 1)
+        // Below a window's end: fewer than `near` past it extends it, `near` starts a window.
+        window.go(to: 100, in: items)
+        let end = window.end(in: items)
+        var extended = window
+        extended.go(to: end + near - 1, in: items)
+        #expect(extended.start(in: items) == 100 - around)
+        #expect(extended.end(in: items) == end + near - 1 + around + 1)
+        window.go(to: end + near, in: items)
+        #expect(window.start(in: items) == end + near - around)
+        #expect(window.end(in: items) == end + near + around + 1)
+    }
+
+    /// A message within `around` of the first: its window starts at the first.
+    @Test func aJumpNearTheFirstMessageStartsAtIt() {
+        let items = items(0..<900)
+        let around = TranscriptWindow.around
+        var window = TranscriptWindow()
+        window.reset(items)
+        window.go(to: 3, in: items)
+        #expect(window.start(in: items) == 0)
+        #expect(window.end(in: items) == 3 + around + 1)
+        window.reset(items)
+        window.go(to: 0, in: items)
+        #expect(window.start(in: items) == 0)
+        #expect(window.end(in: items) == around + 1)
+        let earlier = window.showEarlier(TranscriptWindow.page, in: items)
+        #expect(!earlier)
+    }
+
+    /// The found message's highlight reaches only its own row; the rest hear nothing change. By
+    /// the row's own items: an item placed earlier can have a higher ID than those after it, so
+    /// the row of 50 and 900 isn't the range 50...900.
     @Test func onlyTheRowShowingTheFoundMessageIsHighlighted() {
-        #expect(RowHighlight.highlight(7, in: 7...7) == 7)
-        #expect(RowHighlight.highlight(7, in: 5...9) == 7)
-        #expect(RowHighlight.highlight(7, in: 8...8) == nil)
-        #expect(RowHighlight.highlight(7, in: nil) == nil)
-        #expect(RowHighlight.highlight(nil, in: 7...7) == nil)
+        #expect(RowHighlight.highlight(7, in: [7]) == 7)
+        #expect(RowHighlight.highlight(7, in: [5, 6, 7, 8, 9]) == 7)
+        #expect(RowHighlight.highlight(7, in: [8]) == nil)
+        #expect(RowHighlight.highlight(7, in: []) == nil)
+        #expect(RowHighlight.highlight(nil, in: [7]) == nil)
+        // IDs falling down the row: 900 was placed before 50.
+        #expect(RowHighlight.highlight(900, in: [49, 900, 50]) == 900)
+        #expect(RowHighlight.highlight(60, in: [900, 50]) == nil)
+        #expect(RowHighlight.highlight(60, in: [50, 900]) == nil)
     }
 }

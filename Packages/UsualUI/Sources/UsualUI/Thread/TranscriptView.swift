@@ -13,6 +13,8 @@ struct TranscriptView: View, @MainActor Equatable {
     @State private var window = TranscriptWindow()
     /// A message a search jumped to, kept in what's shown.
     @State private var target: Int?
+    /// The transcript load `target` counts in: a reload numbers the items afresh.
+    @State private var targetLoad: Int?
     /// The message the chat was marked unread from on this device, gone back to on opening it.
     @State private var returnJump: MessageJump?
     /// What this copy of the chat opened at (`openingSpot`).
@@ -56,7 +58,7 @@ struct TranscriptView: View, @MainActor Equatable {
             hasLater: { window.hasLater(in: thread.state.items) },
             latest: {
                 target = nil
-                window.reset(thread.state.items)
+                window.showNewest(thread.state.items)
             },
             opening: openingSpot, loading: isLoading, held: heldByYou, lineLoads: thread.lineLoads
         ) {
@@ -81,7 +83,7 @@ struct TranscriptView: View, @MainActor Equatable {
                     case .cards: cards
                     }
                 }
-                .modifier(RowHighlight(ids: row.items.map { items[$0.lowerBound].id...items[$0.upperBound - 1].id }))
+                .modifier(RowHighlight(ids: row.items.map { items[$0].map(\.id) } ?? []))
                 .row(of: row.id)
             }
             // What you wrote while the chat couldn't reach the gateway: last, as it goes last.
@@ -98,11 +100,17 @@ struct TranscriptView: View, @MainActor Equatable {
                 sends: thread.sends, replies: items.count(where: \.isBotReply), running: thread.state.isRunning,
                 load: thread.transcriptLoad)
         )
-        .onChange(of: thread.transcriptLoad) { resetWindow() }
+        .onChange(of: thread.transcriptLoad) {
+            // A jump that came with this load stays; one from before would point at another
+            // message now.
+            if targetLoad != thread.transcriptLoad { target = nil }
+            resetWindow()
+        }
         .onChange(of: items.isEmpty) { resetWindow() }
         .onChange(of: jump ?? returnJump, initial: true) { _, jump in
             guard let jump else { return }
             target = jump.itemID
+            targetLoad = thread.transcriptLoad
             goToTarget()
         }
         .onChange(of: hasCards, initial: true) { cardsAfter = hasCards ? items.last?.id ?? -1 : nil }

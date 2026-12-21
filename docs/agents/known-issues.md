@@ -558,6 +558,18 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   every row from the line to the newest: the opening places the line with the rows below it
   (`RowAnchor.Hold`), and isn't windowed. `transcript.jump ms= rows=` in the log says how long a
   jump took to show its message on the Mac, and how many rows were built then.
+  Once on screen (the Mac, December 2026), scrolling down from Find's jump in Scribe stopped one
+  lot past the jump's rows, with the way back still showing. The test process didn't reproduce
+  it (`FarJumpTests` scrolls in hand-paced turns, but a mouse wheel's own path, `TranscriptWheel`,
+  runs on a display link an offscreen window doesn't get). The waits for a lot below no longer
+  stick when the scroll view goes and comes back (`ConversationScroll`'s `onDisappear`); whether
+  that was the cause is unconfirmed.
+- **Item IDs don't rise down a chat.** A message placed earlier, as a turn sent from another
+  device or the queue is (`insertPrompt`), or a notice (`insertNotice`), takes the next ID. So an
+  ID says nothing about where its item is: find items by exact ID or work by position. The
+  transcript's window once ended at the last item with an ID at most its own, which can be the
+  newest, and so built the whole chat. `ItemView` still dims the messages after the one being
+  edited by `item.id > editingFrom`, which also dims an earlier-placed one with a higher ID.
 - **What a row keeps for itself isn't Find's:** a JSON block switched to its tree is counted
   with nothing marked (Find reads the block as written), and a routine's result opened with Show
   All is marked past its start but counted only by its start. Find would need the rows' state.
