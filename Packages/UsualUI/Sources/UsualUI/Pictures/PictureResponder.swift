@@ -9,9 +9,19 @@
     final class PictureResponder: NSView, NSMenuItemValidation {
         var canCopy: () -> Bool = { false }
         var copyPicture: () -> Void = {}
-        /// What had the keyboard before the viewer opened, and where.
-        private weak var held: NSResponder?
+        /// The window the viewer is over, until the keyboard has gone back.
         private weak var home: NSWindow?
+        /// What had the keyboard before the viewer opened: for a text field, the field itself,
+        /// not the window's field editor, which the field lets go of as the viewer takes over.
+        private weak var held: NSResponder?
+        /// Where the cursor was in that text, so the draft isn't all selected on the way back.
+        private var selection: [NSValue]?
+        /// Something other than the window had the keyboard.
+        private var hadOwner = false
+
+        /// Posted with the window when what had the keyboard is gone (the chat changed under the
+        /// viewer): the window's message box takes it, as when a chat opens.
+        static let keyboardUnclaimed = Notification.Name("PictureResponder.keyboardUnclaimed")
 
         override var acceptsFirstResponder: Bool { true }
 
@@ -25,16 +35,45 @@
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            guard let window, home == nil else { return }
+            guard let window else {
+                // Taken out of the window, however the viewer closed.
+                giveBack()
+                return
+            }
+            guard home == nil else { return }
             home = window
-            held = window.firstResponder
+            let responder = window.firstResponder
+            if let editor = responder as? NSTextView, editor.isFieldEditor {
+                held = editor.delegate as? NSResponder
+                selection = editor.selectedRanges
+            } else {
+                held = responder === window ? nil : responder
+                selection = (responder as? NSTextView)?.selectedRanges
+            }
+            hadOwner = held != nil
             window.makeFirstResponder(self)
         }
 
-        /// Gives the keyboard back to what had it, unless something else has taken it since.
+        /// Gives the keyboard back to what had it, once, unless something else has taken it
+        /// since. When that's gone from the window, nothing has it, and the message box is told.
         func giveBack() {
-            guard let home, home.firstResponder === self || home.firstResponder === home else { return }
-            home.makeFirstResponder(held)
+            guard let home else { return }
+            self.home = nil
+            guard home.firstResponder === self || home.firstResponder === home else { return }
+            if let view = held as? NSView, view.window === home, home.makeFirstResponder(view) {
+                restoreSelection(in: home)
+                return
+            }
+            home.makeFirstResponder(nil)
+            if hadOwner { NotificationCenter.default.post(name: Self.keyboardUnclaimed, object: home) }
+        }
+
+        /// Making a text field first responder selects all its text: put the cursor back.
+        private func restoreSelection(in window: NSWindow) {
+            guard let selection, let text = window.firstResponder as? NSTextView else { return }
+            let length = (text.string as NSString).length
+            let fits = selection.allSatisfy { NSMaxRange($0.rangeValue) <= length }
+            if fits, !selection.isEmpty { text.selectedRanges = selection }
         }
     }
 

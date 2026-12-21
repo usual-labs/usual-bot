@@ -49,6 +49,7 @@
             fileprivate weak var view: NSView?
 
             var isComposing: Bool { TypingFocus.isComposing(in: view?.window) }
+            var window: NSWindow? { view?.window }
         }
 
         /// When keys were last moved into a field and sent again. A key sent again was typed

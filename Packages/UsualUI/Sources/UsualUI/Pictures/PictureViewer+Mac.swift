@@ -7,6 +7,15 @@
     extension PictureViewer {
         nonisolated static let stageSpace = "pictureStage"
 
+        /// How far past the buttons a click still counts as theirs: up through the bar's top
+        /// padding, out through its trailing one, and a little below. Not to the leading side,
+        /// where the stretch before the name is backdrop.
+        static let buttonRowOutset = EdgeInsets(
+            top: barInset.top, leading: 0, bottom: 8, trailing: barInset.trailing)
+        static let buttonRowInset = EdgeInsets(
+            top: -buttonRowOutset.top, leading: -buttonRowOutset.leading,
+            bottom: -buttonRowOutset.bottom, trailing: -buttonRowOutset.trailing)
+
         /// Now, as `NSEvent.timestamp` counts.
         static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 

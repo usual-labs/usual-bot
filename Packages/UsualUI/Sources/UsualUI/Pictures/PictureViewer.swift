@@ -224,6 +224,9 @@ struct PictureViewer: View {
         static let margin = EdgeInsets()
     #endif
 
+    /// The bar's padding around its row, at the top and the sides.
+    static let barInset = EdgeInsets(top: 12, leading: 16, bottom: 0, trailing: 16)
+
     /// A small copy the chat already decoded, shown while the full one loads.
     var placeholder: DecodedImages.Entry? {
         // A waiting picture's name isn't a gateway path, whatever the cache holds by it.
@@ -381,14 +384,18 @@ struct PictureViewer: View {
                         zoomButtons
                         closeButton.padding(.leading, 6)
                     }
-                    // One shape for the row: a near miss between two buttons isn't the backdrop.
+                    // One hit area for the row, up to the top of the window's content, 8 points
+                    // below and out to the bar's trailing edge, so a near miss isn't the backdrop:
+                    // grown by padding, which the negative padding takes back out of the layout.
+                    .padding(Self.buttonRowOutset)
                     .contentShape(Rectangle())
+                    .padding(Self.buttonRowInset)
                     .fixedSize()
                     .layoutPriority(1)
                 #endif
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
+            .padding(.horizontal, Self.barInset.trailing)
+            .padding(.top, Self.barInset.top)
             // The white name stays readable over a light picture.
             .padding(.bottom, 20)
             .background {

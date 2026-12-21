@@ -167,6 +167,10 @@ struct MessageBox: View {
             #if os(macOS)
                 .animation(.smooth(duration: 0.25), value: expanded)
                 .onAppear { focused = true }
+                // The picture viewer closed and what had the keyboard before it is gone.
+                .onReceive(NotificationCenter.default.publisher(for: PictureResponder.keyboardUnclaimed)) { note in
+                    if let window = note.object as? NSWindow, window === input.window { focused = true }
+                }
                 .typingFocuses($focused, enabled: takesTyping, input: input)
                 .pastesAttachments(enabled: attaching != nil && takesTyping, focused: focused) {
                     attaching?.attachments.append(contentsOf: $0)
