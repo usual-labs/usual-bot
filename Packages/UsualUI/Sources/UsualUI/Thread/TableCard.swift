@@ -114,6 +114,7 @@ struct SplitReply: View {
                         TableCard(table: table, found: outlined(index), jumpsHere: foundAt.jump == index)
                     }
                 }
+                .modifier(ReplyPartFrame(text: text, index: index))
                 .padding(.top, index == 0 ? 0 : Self.cardGap)
             }
             .environment(\.stretchesToReplyWidth, matchesBubbles)

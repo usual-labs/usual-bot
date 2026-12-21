@@ -127,3 +127,36 @@ struct FillsPlacedWidth: Layout {
         return true
     }
 }
+
+#if DEBUG
+    extension EnvironmentValues {
+        /// Tests only: where a split reply's parts land, by the reply's text and the part's place.
+        /// The app never sets it, so its replies are laid out with nothing extra.
+        @Entry var replyPartFrames: (@MainActor (String, Int, CGRect) -> Void)? = nil
+    }
+#endif
+
+/// Tells tests where a split reply's part lands (`replyPartFrames`); nothing in the app.
+struct ReplyPartFrame: ViewModifier {
+    let text: String
+    let index: Int
+    #if DEBUG
+        @Environment(\.replyPartFrames) private var record
+    #endif
+
+    func body(content: Content) -> some View {
+        #if DEBUG
+            if let record {
+                content.onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: {
+                    record(text, index, $0)
+                }
+            } else {
+                content
+            }
+        #else
+            content
+        #endif
+    }
+}

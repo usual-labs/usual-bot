@@ -90,8 +90,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   (longest 67 and 101), one with a lot 9 ms. The cost a kept chat defers is paid as it's shown:
   a switch after a zoom took 149 and 438 ms with 100 and 300 messages built in each chat, where
   `main`, which pays it in the press (3.0 and 12.8 s), switched in 21 and 49 ms; with each chat's
-  newest page only, 25 ms against 8. Not done yet: bringing kept chats to the zoom one at a time
-  at quiet moments (as spare lots are, `ScrollTracker.spareWait`), so a switch finds them ready.
+  newest page only, 25 ms against 8. Bringing them to it at quiet moments is in the improvement
+  ideas.
   `ZoomCatchUp` is one for the app; tests give their windows their own (`zoomCatchUp`). Left over: past about 100
   rows a let-go costs more than 100 ms in a Debug build, as any update of a long conversation
   does: SwiftUI updates and places every row of it. Not measured on screen, in a Release build

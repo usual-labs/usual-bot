@@ -66,9 +66,9 @@
             }
         }
 
-        static func host(_ view: some View, width: CGFloat = 1100) -> NSWindow {
+        static func host(_ view: some View, width: CGFloat = 1100, height: CGFloat = 700) -> NSWindow {
             let host = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: width, height: 700), styleMask: [.titled], backing: .buffered,
+                contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.titled], backing: .buffered,
                 defer: false)
             host.isReleasedWhenClosed = false
             host.contentView = NSHostingView(rootView: view)
@@ -124,7 +124,7 @@
             }
         }
 
-        private static func scrollView(in host: NSWindow) -> TranscriptScrollView? {
+        static func scrollView(in host: NSWindow) -> TranscriptScrollView? {
             func find(_ view: NSView) -> [TranscriptScrollView] {
                 (view as? TranscriptScrollView).map { [$0] } ?? view.subviews.flatMap(find)
             }
@@ -204,7 +204,7 @@
         }
 
         /// Each row's frame in the stack, by the message it shows.
-        private static func frames(_ scroll: TranscriptScrollView) -> [Int: CGRect] {
+        static func frames(_ scroll: TranscriptScrollView) -> [Int: CGRect] {
             var frames: [Int: CGRect] = [:]
             for (row, frame) in scroll.anchor?.frames ?? [] {
                 guard let row else { continue }
@@ -214,7 +214,7 @@
         }
 
         /// The rows in sight, by the conversation's own count.
-        private static func inSight(_ scroll: TranscriptScrollView) -> [Int] {
+        static func inSight(_ scroll: TranscriptScrollView) -> [Int] {
             (scroll.anchor?.distances(of: frames(scroll).keys, sight: nil) ?? []).filter { $0.screens == 0 }
                 .map(\.row)
         }
