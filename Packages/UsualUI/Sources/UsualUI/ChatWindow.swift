@@ -86,6 +86,8 @@ extension ChatLinking {
         @State private var jump: MessageJump?
         /// This is the window in front, whose chat the push plugin hears you're reading.
         @Environment(\.appearsActive) private var appearsActive
+        /// A table is open over this window, and takes the keys.
+        @State private var showsTable = false
 
         public init(model: AppModel, id: ChatWindowID, showMainWindow: @escaping () -> Void) {
             self.model = model
@@ -106,7 +108,7 @@ extension ChatLinking {
                 ) { chat, itemID in
                     jump = MessageJump(contactID: chat, itemID: itemID)
                 }
-                .environment(\.messageBoxTakesTyping, !showsPicture)
+                .environment(\.messageBoxTakesTyping, !showsPicture && !showsTable)
                 .modelEnvironment(model)
                 .environment(\.chatLinking, linking)
                 .environment(\.readMarking, ReadMarking(model))
@@ -120,6 +122,8 @@ extension ChatLinking {
                 .environment(\.playbackScope, scope)
                 .chatLinkCommand(contact?.id, linking: linking, inOwnWindow: true)
                 .environment(\.isOwnChatWindow, true)
+                // Tables open over this window, as in the main one.
+                .tableViewer(isShown: $showsTable)
                 // The window's title, in the Window menu and Mission Control: the Bot's or room's name.
                 .navigationTitle(contact?.name ?? String(localized: "Chat"))
                 .tracksLooking($isLooking)

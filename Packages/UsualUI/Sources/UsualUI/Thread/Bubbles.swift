@@ -26,6 +26,9 @@ struct AgentBubble<Content: View>: View {
     var joinsBelow = false
     /// The message's item when search just jumped to it, to outline the bubble.
     var found: Int? = nil
+    /// The jump lands here: a reply split around a table outlines each part holding the phrase
+    /// and scrolls to one (`SplitReply`).
+    var jumpsHere = true
     @ViewBuilder let content: Content
     @Zoomed private var maximum = Theme.bubbleWidth
     @Environment(\.bubblesOnGlass) private var onGlass
@@ -44,7 +47,7 @@ struct AgentBubble<Content: View>: View {
                         bottomTrailingRadius: 18, topTrailingRadius: 18)
                 )
                 .background {
-                    if let found { FoundHighlight(item: found, cornerRadius: 24) }
+                    if let found { FoundHighlight(item: found, cornerRadius: 24, jumpsHere: jumpsHere) }
                 }
         }
         .padding(.trailing, Theme.agentSideRoom)

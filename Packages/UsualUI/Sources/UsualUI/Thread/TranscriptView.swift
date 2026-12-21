@@ -585,8 +585,9 @@ struct ItemView: View, Equatable {
                 item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true,
                 detectsText: !isWriting
             ) {
-                VStack(alignment: .leading, spacing: 8) {
-                    AgentBubble(joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found) { MarkdownView(text) }
+                let parts = MessageParts.stack(spacing: 8, endsWithCard: SplitReply.endsWithCard(text))
+                parts {
+                    SplitReply(text: text, joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found)
                         .environment(\.spokenTexts, spokenTexts)
                     LinkPreviewRow(text: text, excluding: sources)
                     if !sources.isEmpty { SourcesRow(sources: sources) }
@@ -607,15 +608,17 @@ struct ItemView: View, Equatable {
                         Text(author?.name ?? id)
                             .scaledFont(size: 12.5, weight: .semibold)
                             .foregroundStyle(author.map { MemberColor.color(for: $0.contact) } ?? Theme.secondaryInk)
-                        AgentBubble(found: found) {
-                            MarkdownView(text)
+                        let parts = MessageParts.stack(spacing: 4, endsWithCard: SplitReply.endsWithCard(text))
+                        parts {
+                            SplitReply(text: text, found: found)
                                 // Files a member names live in its own profile.
                                 .environment(
                                     \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
+                            // A pull request's state is asked of the Bot that wrote it.
+                            LinkPreviewRow(text: text)
+                                .environment(
+                                    \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
                         }
-                        // A pull request's state is asked of the Bot that wrote it.
-                        LinkPreviewRow(text: text)
-                            .environment(\.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
                     }
                 }
             }
@@ -658,7 +661,7 @@ struct ItemView: View, Equatable {
                     }
                     .scaledFont(size: 12.5, weight: .medium)
                     .foregroundStyle(Theme.secondaryInk)
-                    AgentBubble { MarkdownView(result) }
+                    SplitReply(text: result)
                 }
             }
         }
@@ -915,13 +918,15 @@ private struct WhenShown: ViewModifier {
 struct FoundHighlight: View {
     let item: Int
     let cornerRadius: CGFloat
+    /// Where the jump scrolls to: one place per message.
+    var jumpsHere = true
 
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius)
             .fill(Theme.foundFill)
             .strokeBorder(Theme.foundBorder, lineWidth: 2)
             #if os(macOS)
-                .background { JumpMarker(item: item) }
+                .background { if jumpsHere { JumpMarker(item: item) } }
             #endif
             .padding(-6)
             .transition(.opacity)
