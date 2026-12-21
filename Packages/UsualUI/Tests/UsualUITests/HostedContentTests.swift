@@ -1,6 +1,7 @@
 #if os(macOS)
     import AppKit
     import SwiftUI
+    import Synchronization
     import Testing
 
     @testable import UsualUI
@@ -34,18 +35,24 @@
             #expect(host.view.frame == content.bounds)
         }
 
-        /// The runs a test turns by hand, in place of the run loop's.
-        @MainActor private final class Turns {
-            var queued: [@MainActor () -> Void] = []
-            func run() {
-                let now = queued
-                queued = []
+        /// The turns a test runs by hand, in place of the run loop's; asked for from any thread.
+        private final class Turns: Sendable {
+            private let queue = Mutex<[@Sendable @MainActor () -> Void]>([])
+            var count: Int { queue.withLock { $0.count } }
+            @Sendable func add(_ work: @escaping @Sendable @MainActor () -> Void) {
+                queue.withLock { $0.append(work) }
+            }
+            @MainActor func run() {
+                let now = queue.withLock { queue in
+                    defer { queue = [] }
+                    return queue
+                }
                 for work in now { work() }
             }
         }
 
         /// A card that can be as large as there's room for, at least `width` by `height`.
-        private func card(_ width: CGFloat, _ height: CGFloat) -> ContentExtent {
+        private nonisolated static func card(_ width: CGFloat, _ height: CGFloat) -> ContentExtent {
             ContentExtent(
                 min: CGSize(width: width, height: height),
                 max: CGSize(width: CGFloat.infinity, height: CGFloat.infinity))
@@ -53,38 +60,66 @@
 
         @Test func anExtentIsAppliedOnTheNextTurnOnce() {
             let turns = Turns()
-            let fit = WindowFit { turns.queued.append($0) }
+            let fit = WindowFit(schedule: turns.add)
             var applied: [ContentExtent] = []
             fit.apply = { applied.append($0) }
 
-            fit.report(card(592, 774.4))
-            fit.report(card(592, 774.4))
+            fit.report(Self.card(592, 774.4))
+            fit.report(Self.card(592, 774.4))
             // Nothing during the report itself.
             #expect(applied.isEmpty)
-            #expect(turns.queued.count == 1)
+            #expect(turns.count == 1)
             turns.run()
-            #expect(applied == [card(592, 775)])
+            #expect(applied == [Self.card(592, 775)])
 
             // The extent it has: nothing to do, nothing scheduled.
-            fit.report(card(592, 775))
-            #expect(turns.queued.isEmpty)
+            fit.report(Self.card(592, 775))
+            #expect(turns.count == 0)
 
             // A new one, then back before the turn: nothing changes.
-            fit.report(card(592, 900))
-            fit.report(card(592, 775))
+            fit.report(Self.card(592, 900))
+            fit.report(Self.card(592, 775))
             turns.run()
             #expect(applied.count == 1)
 
-            fit.report(card(784, 879))
-            fit.report(card(784, 880))
-            #expect(turns.queued.count == 1)
+            fit.report(Self.card(784, 879))
+            fit.report(Self.card(784, 880))
+            #expect(turns.count == 1)
             turns.run()
-            #expect(applied == [card(592, 775), card(784, 880)])
+            #expect(applied == [Self.card(592, 775), Self.card(784, 880)])
+        }
+
+        /// SwiftUI may lay out off the main thread: a report from there only notes the extent, and
+        /// the window is sized once, on the main actor.
+        @Test func aReportFromAnyThreadIsAppliedOnceOnTheMainActor() async {
+            let turns = Turns()
+            let fit = WindowFit(schedule: turns.add)
+            var applied: [ContentExtent] = []
+            fit.apply = { applied.append($0) }
+
+            let offMain = await Task.detached {
+                fit.report(Self.card(592, 775))
+                return pthread_main_np() == 0
+            }.value
+            #expect(offMain)
+            #expect(applied.isEmpty)
+            // The same from the main actor: already noted, so no second turn.
+            fit.report(Self.card(592, 775))
+            #expect(turns.count == 1)
+            turns.run()
+            #expect(applied == [Self.card(592, 775)])
+
+            // A new one from off the main thread: one more turn, one more apply.
+            await Task.detached { fit.report(Self.card(784, 879)) }.value
+            #expect(applied.count == 1)
+            #expect(turns.count == 1)
+            turns.run()
+            #expect(applied == [Self.card(592, 775), Self.card(784, 879)])
         }
 
         @Test func flushingAppliesNowAndTheTurnFindsNothing() {
             let turns = Turns()
-            let fit = WindowFit { turns.queued.append($0) }
+            let fit = WindowFit(schedule: turns.add)
             var applied: [ContentExtent] = []
             fit.apply = { applied.append($0) }
             let pill = ContentExtent(min: CGSize(width: 420, height: 93), max: CGSize(width: 420, height: 93))
@@ -101,8 +136,8 @@
 
         /// What AppKit made of SwiftUI's least and most: the panel's own size, kept within them.
         @Test func clampingKeepsASizeWithinTheExtent() {
-            #expect(card(592, 775).clamp(CGSize(width: 720, height: 680)) == CGSize(width: 720, height: 775))
-            #expect(card(784, 879).clamp(CGSize(width: 720, height: 680)) == CGSize(width: 784, height: 879))
+            #expect(Self.card(592, 775).clamp(CGSize(width: 720, height: 680)) == CGSize(width: 720, height: 775))
+            #expect(Self.card(784, 879).clamp(CGSize(width: 720, height: 680)) == CGSize(width: 784, height: 879))
             let pill = ContentExtent(min: CGSize(width: 420, height: 93), max: CGSize(width: 420, height: 93))
             #expect(pill.clamp(CGSize(width: 480, height: 120)) == CGSize(width: 420, height: 93))
         }

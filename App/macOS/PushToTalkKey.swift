@@ -181,7 +181,9 @@
             panel.backgroundColor = .clear
             panel.hasShadow = false
             panel.holdHostingView(hosting.view, size: Self.size)
-            fit.apply = { [panel] extent in
+            // Weak: the panel holds the pill's view, which holds `fit`.
+            fit.apply = { [weak panel] extent in
+                guard let panel else { return }
                 let old = panel.frame
                 let size = extent.clamp(Self.size)
                 panel.setHostedFrame(
