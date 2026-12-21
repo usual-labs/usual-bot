@@ -57,6 +57,10 @@ struct ThreadPane: View {
     @State private var recent = Unobserved(RecentChats())
     /// Which of the kept chats is on screen.
     @State private var sights = KeptSights()
+    #if os(macOS)
+        /// The kept chats' zooms (`KeptZooms`).
+        @State private var keptZooms = KeptZooms()
+    #endif
     /// Mac: the room each kept chat leaves for its message box.
     @State private var composerRooms = ComposerRooms()
     /// Find, pins and the other ways through this chat.
@@ -192,6 +196,9 @@ struct ThreadPane: View {
                 recent.value.use(contact.id)
                 PerfCounts.keptChats = recent.value.ids.count
                 sights.show(contact.id, of: recent.value.ids)
+                #if os(macOS)
+                    keptZooms.keep(recent.value.ids)
+                #endif
             }
             // Whether the agent has a computer or browser to show, asked again once the gateway is back.
             .task(id: "\(contact.id) \(isOnline)") {
@@ -492,10 +499,13 @@ struct ThreadPane: View {
         let hidden = chats.map(\.contact.id).filter { $0 != contact.id }
         return ForEach(chats, id: \.contact.id) { chat in
             let shown = chat.contact.id == contact.id
-            HeldWidth(order: hidden.firstIndex(of: chat.contact.id)) {
+            HeldWidth(chat: chat.contact.id, order: hidden.firstIndex(of: chat.contact.id)) {
                 keptTranscript(chat, shown: shown)
             }
         }
+        #if os(macOS)
+            .environment(\.keptZooms, keptZooms)
+        #endif
     }
 
     private func keptTranscript(_ chat: KeptChat, shown: Bool) -> some View {

@@ -51,6 +51,25 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   gateway (2,500 pt window, November 2026). A page the screen doesn't need yet now comes 500 ms
   after the chat is drawn (`earlierCanWait`), and not at all if you've moved on. A chat too short to
   fill the screen still adds it at once, so those chats still open at the old speed.
+- **A zoom reaches the rows in sight first; the rest catch up after the frame.** Every row of
+  every built conversation reads the zoom, and the stack isn't lazy (above), so ⌘+ built and
+  measured every loaded row of the chat on screen and of the seven kept out of sight before
+  anything changed: about 0.77 s a step on a Debug build with 98 rows on screen and 59 in kept
+  chats (`USUALBOT_ZOOM_BENCH`, December 2026), and 1.0–1.35 s on the developer's own chats.
+  Now `StagedZoom` (on every `.row(of:)`) holds a row at the zoom and width it was laid out at,
+  except the rows in sight and half a screen around them, and `KeptZooms` (in `HeldWidth`) holds
+  each kept chat whole. `ZoomCatchUp` lets them go 300 ms after the last press, nearest what's in
+  sight first, then one kept chat at a time, whose rows then go the same way. A kept chat shown
+  before its turn lets go of the rows it shows as it appears. Measured on that Debug build: about
+  4 rows run before the frame instead of 157, and the first frame came after a median of 245 ms
+  instead of 769. Traps: a value set from the zoom must be one `AtZoom` holds (dynamic type size,
+  `windowZoom`, the default font, `messageTextSize`), or held rows take it at once; and a held
+  row's width is the stack's as last placed (`RowAnchor.laidOut`), so the column's zoomed width
+  doesn't reach it either. Left over: about 150 ms of the Debug step is the rest of the window
+  (sidebar, header, message box), as much with no kept chats and 21 rows (169 ms unstaged, 152
+  staged); and each catch-up slice lays the whole conversation out again, so the window still
+  stops for 120–240 ms at a time while it catches up. Not measured in a Release build or on the
+  developer's chats.
 - **Earlier messages come in differently on each platform.** iPhone adds a page of 30 and
   `ConversationScrollState` moves the offset by the growth, so the same message stays put. The Mac
   moves nothing: its rows stay where they were put and new ones go above them (`WholePixelStack`,

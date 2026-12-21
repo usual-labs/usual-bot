@@ -249,6 +249,7 @@
                 .underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand,
             ]
             textStorage.setAttributedString(RichText.string(for: content))
+            PerfCounts.textBuilt(hidden: isOutOfSight)
             if highlight != nil { markFound() }
         }
 
@@ -279,6 +280,9 @@
             if !was.isEmpty || !found.isEmpty { needsDisplay = true }
         }
 
+        /// In a conversation kept out of sight, for the timing marks' counts.
+        private var isOutOfSight: Bool { (enclosingScrollView as? TranscriptScrollView)?.isShown == false }
+
         /// As wide as its longest line, up to `width`, and as tall as its lines at that width.
         func fittingSize(width: CGFloat?) -> CGSize {
             // A width of 0 asks for the narrowest; one word a line is no use in a message.
@@ -286,6 +290,7 @@
             if let size = sizes[width] { return size }
             measuringContainer.size = CGSize(width: width, height: .greatestFiniteMagnitude)
             measuring.ensureLayout(for: measuringContainer)
+            PerfCounts.textMeasured(hidden: isOutOfSight)
             let used = measuring.usedRect(for: measuringContainer)
             let size = CGSize(width: min(ceil(used.width), width), height: ceil(used.height))
             sizes[width] = size

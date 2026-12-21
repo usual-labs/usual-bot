@@ -108,6 +108,7 @@ struct ConversationScroll<Content: View>: View {
                     .usedSpace()
                 content
             }
+            .environment(\.zoomStage, tracker.link.zoomStage)
         #else
             VStack(alignment: .leading, spacing: 12) { content }
         #endif

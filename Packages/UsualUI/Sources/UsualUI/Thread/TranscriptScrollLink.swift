@@ -7,6 +7,8 @@
         weak var view: TranscriptScrollView?
         /// Where the conversation's rows are, for its stack to leave them there.
         nonisolated let anchor = RowAnchor()
+        /// Which rows are still at an earlier zoom (`StagedZoom`).
+        private(set) lazy var zoomStage = ZoomStage(anchor: anchor) { [weak self] in self?.isShown ?? false }
 
         /// The space the rows take up changed, in the scroll view's content.
         func used(_ space: CGRect) { view?.used(space) }

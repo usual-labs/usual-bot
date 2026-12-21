@@ -57,16 +57,35 @@ extension EnvironmentValues {
     @Entry var panelHold: PanelHold? = nil
 }
 
+#if os(macOS)
+    extension EnvironmentValues {
+        /// The zooms of a pane's kept chats (`KeptZooms`).
+        @Entry var keptZooms: KeptZooms? = nil
+    }
+#endif
+
 /// A kept transcript at the width a side panel's slide holds it to (`PanelHold`), or at the
-/// pane's. `order` is its place among the chats kept out of sight; `nil` on screen, which is
-/// never held. A view of its own, so a change to the hold runs this body and not the pane's.
+/// pane's, and on the Mac at the zoom it was laid out at until it's let go (`KeptZooms`).
+/// `order` is its place among the chats kept out of sight; `nil` on screen, which is never
+/// held. A view of its own, so a change to a hold runs this body and not the pane's.
 struct HeldWidth<Content: View>: View {
+    let chat: Contact.ID
     let order: Int?
     @ViewBuilder let content: Content
     @Environment(\.panelHold) private var hold
+    #if os(macOS)
+        @Environment(\.keptZooms) private var zooms
+        @Environment(\.windowZoom) private var zoom
+    #endif
 
     var body: some View {
-        WidthHold(width: width) { content }
+        #if os(macOS)
+            WidthHold(width: width) {
+                content.modifier(AtZoom(zoom: zoom, held: zooms?.held(chat, shown: order == nil, at: zoom)))
+            }
+        #else
+            WidthHold(width: width) { content }
+        #endif
     }
 
     private var width: CGFloat? {
@@ -151,6 +170,9 @@ struct KeptTranscript: View, @MainActor Equatable {
     init(shown: Bool) {
         self.shown = shown
     }
+
+    /// `shown`, read without a view that reads it hearing a change: for counting only.
+    var quietlyShown: Bool { _shown }
 
     func show(_ shown: Bool) {
         guard shown != self.shown else { return }
