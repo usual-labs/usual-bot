@@ -308,6 +308,9 @@ final class RowAnchor: Sendable {
         }
     }
 
+    /// How many rows were placed at the last layout.
+    var rows: Int { placed.withLock { $0.tops.count } }
+
     /// How far the rows have moved down since this was last asked.
     func takeShift() -> CGFloat {
         placed.withLock {

@@ -12,6 +12,9 @@
         var shownAgain: () -> Void = {}
         /// Moved by the keys (Page Down, the arrows), VoiceOver or a selection dragged past the edge.
         var movedByOthers: () -> Void = {}
+        /// End or ⌘↓: back to the newest message, as the button does. Short of them after a jump far
+        /// up, the end of what's built isn't theirs.
+        var toNewest: () -> Void = {}
         /// `false` for a chat kept out of sight, which isn't drawn, takes no clicks and VoiceOver
         /// passes over. AppKit hides it: hidden by SwiftUI, with a view's opacity or its place in
         /// a stack, both chats' scroll views were put into the window again on every switch.
@@ -374,6 +377,30 @@
         }
 
         // MARK: Scrolling by hand
+
+        /// End and ⌘↓ mean the newest message. From the scroll view itself, or passed up from the
+        /// messages (`doCommand`, a message's text).
+        override func scrollToEndOfDocument(_ sender: Any?) {
+            toNewest()
+        }
+
+        override func moveToEndOfDocument(_ sender: Any?) {
+            scrollToEndOfDocument(sender)
+        }
+
+        override func keyDown(with event: NSEvent) {
+            if Self.goesToEnd(event) {
+                scrollToEndOfDocument(nil)
+            } else {
+                super.keyDown(with: event)
+            }
+        }
+
+        /// End, or ⌘↓.
+        nonisolated static func goesToEnd(_ event: NSEvent) -> Bool {
+            let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+            return (event.keyCode == 119 && modifiers.isEmpty) || (event.keyCode == 125 && modifiers == .command)
+        }
 
         /// A wheel's events come here first; a trackpad's are AppKit's (`TranscriptWheel`).
         override func scrollWheel(with event: NSEvent) {

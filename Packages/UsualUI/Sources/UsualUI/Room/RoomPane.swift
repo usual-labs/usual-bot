@@ -36,7 +36,7 @@ struct RoomPane: View {
     /// Mac: the room each room's conversation leaves for its message box, as in a chat.
     @State private var composerRooms = ComposerRooms()
     @Environment(\.drafts) private var drafts
-    @Environment(\.roomEditing) private var roomEditing
+    @Environment(\.roomEditing) var roomEditing
     @Environment(\.linkStatus) private var linkStatus
     @Environment(\.chatLinking) private var linking
     @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
@@ -186,6 +186,10 @@ struct RoomPane: View {
         // Before the room places its line, the page holds the one it opens at.
         let start = window.start(
             in: items, including: target ?? newLineID ?? ConversationOpening.opensAt(room.openingLine, in: items))
+        // Short of the newest after a jump far up: what's at the end (sending, replying, cards)
+        // isn't shown then.
+        // Not before the start, should what was shown go from the middle.
+        let end = max(window.end(in: items), start)
         let lineRow = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: newLineID)
         return ConversationScroll(
             arrival: { arrival },
@@ -199,6 +203,12 @@ struct RoomPane: View {
             },
             earlier: { window.showEarlier($0, in: room.state.items, including: target) },
             hasEarlier: { window.start(in: room.state.items, including: target) > 0 },
+            later: { window.showLater($0, in: room.state.items) },
+            hasLater: { window.hasLater(in: room.state.items) },
+            latest: {
+                jumpedTo = nil
+                window.showNewest(room.state.items)
+            },
             opening: { _ in openingSpot }
         ) {
             if !room.driverRunning {
@@ -211,7 +221,7 @@ struct RoomPane: View {
             }
             let dates = DateLabels.labels(
                 for: showsTools ? room.state.items : room.state.items.filter { !$0.isToolActivity })
-            ForEach(items[start...].filter { showsTools || !$0.isToolActivity }) { item in
+            ForEach(items[start..<end].filter { showsTools || !$0.isToolActivity }) { item in
                 Group {
                     if item.id == lineRow { NewMessagesLine() }
                     if let date = dates[item.id] { DateLabel(text: date) }
@@ -231,68 +241,10 @@ struct RoomPane: View {
                         .accessibilityElement(children: .contain)
                     }
                 }
+                .modifier(RowHighlight(ids: [item.id]))
                 .row(of: item.id)
             }
-            ForEach(room.pending) { message in
-                VStack(alignment: .trailing, spacing: 6) {
-                    if !message.files.isEmpty {
-                        Label(
-                            message.files.count == 1
-                                ? String(localized: "Sending \(message.files[0])…")
-                                : String(localized: "Sending \(message.files.count) files…"),
-                            systemImage: "paperclip"
-                        )
-                        .scaledFont(size: 12.5)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
-                    if !message.text.isEmpty { UserBubble(text: message.text) }
-                }
-                .opacity(0.6)
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text("Sending: \(message.text)"))
-                .transition(Self.pendingArrival)
-            }
-            ForEach(room.working.sorted(), id: \.self) { memberID in
-                if let author = author(memberID) {
-                    // A lead's first turn on a message picks who answers it; the reply comes after.
-                    let picking = memberID == room.leadID && memberID == room.state.choosingLead
-                    replyingRow(
-                        picking
-                            ? String(localized: "\(author.name) is picking who answers…")
-                            : String(localized: "\(author.name) is replying…"),
-                        since: room.workingSince[memberID]
-                    ) {
-                        AgentAvatar(contact: author.contact.with(activity: .working), size: 24, showsStatus: false)
-                    }
-                }
-            }
-            if room.isBusy, room.working.isEmpty {
-                // An older gateway says only that someone is answering, not who.
-                replyingRow(String(localized: "Bots are replying…")) { RoomAvatar(members: members, size: 24) }
-            }
-            ForEach(room.approvals) { approval in
-                ApprovalCard(
-                    approval: approval.prompt, agentName: author(approval.memberID)?.name ?? approval.memberID,
-                    showsKeys: approval.id == room.approvals.first?.id
-                ) { room.answer(approval, with: $0) }
-            }
-            ForEach(room.retries, id: \.self) { taskID in
-                RetryCard(
-                    agentName: room.retryMember(taskID).flatMap { author($0)?.name },
-                    canRetry: !room.unretryable.contains(taskID),
-                    othersBusy: room.dismissStopsOthers(taskID)
-                        && (room.isBusy || !room.pending.isEmpty || room.retries.count > 1),
-                    reason: room.retryReason(taskID),
-                    retry: { room.retry(taskID) },
-                    dismiss: { room.dismiss(taskID) })
-            }
-            if let pause = shownPause {
-                PauseCard(
-                    limit: pause.limit, left: room.continuesLeft(pause), unavailable: roomEditing?.unavailable,
-                    canContinue: room.canSend, carryOn: { room.carryOn(pause) },
-                    leave: { room.leavePaused(pause) })
-            }
+            if end == items.count { ending }
         }
         .environment(\.widgetSuccession, WidgetSuccession(room.state.items))
         .modifier(
@@ -305,8 +257,15 @@ struct RoomPane: View {
             window.hold(room.state.items)
             room.opened()
         }
-        .onChange(of: room.state.items.isEmpty) { window.reset(room.state.items) }
-        .onChange(of: jump ?? finder.jump, initial: true) { _, new in if let new { jumpedTo = new } }
+        .onChange(of: room.state.items.isEmpty) {
+            window.reset(room.state.items)
+            goToTarget()
+        }
+        .onChange(of: jump ?? finder.jump, initial: true) { _, new in
+            guard let new else { return }
+            jumpedTo = new
+            goToTarget()
+        }
         .onChange(of: room.approvals.count) { old, new in
             guard let asking = room.approvals.last,
                 let text = TranscriptAnnouncement.appeared(
@@ -317,18 +276,18 @@ struct RoomPane: View {
         }
     }
 
+    /// Shows the message a jump went to (`TranscriptWindow.go`).
+    private func goToTarget() {
+        guard let target else { return }
+        window.go(to: target, in: room.state.items) { showsTools || !$0.isToolActivity }
+    }
+
     /// Changes when something arrives at the end of the room.
     private var arrival: [Int] {
         [
             room.state.items.count, room.pending.count, room.working.count, room.retries.count,
             shownPause == nil ? 0 : 1,
         ]
-    }
-
-    /// The paused discussion, once the room is quiet. A reply that didn't finish comes first: it
-    /// holds the room, and two cards with a way to carry on would be one too many.
-    private var shownPause: PausedDiscussion? {
-        room.retries.isEmpty && room.approvals.isEmpty && !room.isBusy && room.pending.isEmpty ? room.pause : nil
     }
 
     /// What the room opens at (`ConversationOpening`): the message the NEW line goes above. A room
@@ -367,15 +326,6 @@ struct RoomPane: View {
         #endif
     }
 
-    /// Your message on its way: there at once on iPhone, rising out of the box on the Mac.
-    private static var pendingArrival: AnyTransition {
-        #if os(iOS)
-            .identity
-        #else
-            .rise
-        #endif
-    }
-
     /// Over a reply, what it answers; clicking it shows that message, with the way back to the reply.
     private func replyQuote(_ quote: RoomReplyTo, in reply: Int) -> some View {
         let writer = quote.memberID.flatMap(author)
@@ -397,18 +347,8 @@ struct RoomPane: View {
             send: { await room.send($0, files: $1) })
     }
 
-    /// `since`: when the gateway says the member's turn began, for how long it has gone.
-    private func replyingRow(_ text: String, since: Date? = nil, @ViewBuilder avatar: () -> some View) -> some View {
-        HStack(spacing: 8) {
-            avatar()
-            WorkingWords(text: text)
-            if let since { ReplyElapsed(since: since) }
-        }
-        .padding(.leading, 8)
-    }
-
     /// A member's name and avatar: the agent's own from the sidebar when it's on this gateway.
-    private func author(_ memberID: String) -> MemberAuthor? {
+    func author(_ memberID: String) -> MemberAuthor? {
         // A Bot that has left still wrote its messages.
         guard let member = room.state.anyMember(memberID) else { return nil }
         if let profile = member.profile, let agent = agents[profile] {
