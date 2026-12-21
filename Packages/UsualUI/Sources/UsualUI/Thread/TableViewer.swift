@@ -10,9 +10,13 @@ struct TableViewer: View {
 
     @State var sort: TableSort?
     @State var zoom: TableZoom
-    /// How far the rows are scrolled, which the header row is drawn down by to stay at the top.
-    @State private var scrolled: CGFloat = 0
     @State private var copied = false
+    /// The width the rows have, which their columns are fitted to: it changes with the window.
+    @State private var width: CGFloat = 0
+    @State private var measures = TableMeasures()
+    /// Where the keys scroll the rows to, and where they are (`Scrolled`, which no view reads).
+    @State var position = ScrollPosition()
+    @State var scrolledTo = Scrolled()
     #if os(macOS)
         /// When the press on the scrim began (`NSEvent.timestamp`), and when the window last came
         /// forward or a menu ended: a click that did either doesn't close.
@@ -40,6 +44,9 @@ struct TableViewer: View {
     private var textSize: CGFloat { showing.request.textSize * zoom.scale }
     private var ratio: CGFloat { textSize / Theme.messageSize }
 
+    /// The text's size against the chat's standard, which a line's height follows.
+    static func lineRatio(textSize: CGFloat, zoom: TableZoom) -> CGFloat { textSize * zoom.scale / Theme.messageSize }
+
     #if os(macOS)
         static let sheetMargin = EdgeInsets(top: 56, leading: 34, bottom: 8, trailing: 34)
         static let tableInset: CGFloat = 32
@@ -66,24 +73,37 @@ struct TableViewer: View {
 
     // MARK: - The table
 
+    /// The rows under a header row pinned at the top, drawn on the sheet's fill so nothing shows
+    /// through it. Their columns are worked out once per text size (`TableMeasures`): scrolling
+    /// runs none of this again, and only the rows on screen are laid out.
     func rows(bottom: CGFloat) -> some View {
         let gap = TableLayout.gap * ratio
-        return ScrollView(.vertical) {
-            MarkdownTableView(
-                table: shown, sort: sort, styled: { MarkdownStyle.styled($0, size: textSize, weight: $1) },
-                fit: .expanded(minimums: TableWords.minimums(shown, size: textSize, gap: gap)),
-                inset: Self.tableInset, gap: gap, cellPadding: 6 * ratio,
-                onSort: { sort = TableSort.next(after: sort, column: $0) },
-                headerOffset: max(0, scrolled), headerFill: Theme.bubble, headerInk: Theme.secondaryInk,
-                selectable: false
-            )
-            .padding(.bottom, bottom)
+        let room = max(0, width - 2 * Self.tableInset)
+        let columns = measures.columns(
+            of: table, size: textSize, gap: gap, arrow: TableLayout.arrowRoom * ratio)
+        let widths = TableMeasures.widths(columns, in: room)
+        let sideways = widths.reduce(0, +) > room + 0.5
+        return ScrollView(sideways ? [.horizontal, .vertical] : .vertical) {
+            if width > 0 {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                    Section {
+                        part(.body, widths: widths, gap: gap).padding(.bottom, bottom)
+                    } header: {
+                        part(.header, widths: widths, gap: gap).background(Theme.bubble)
+                    }
+                }
+            }
         }
-        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            geometry.contentOffset.y + geometry.contentInsets.top
-        } action: { _, offset in
-            scrolled = offset
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: Scrolled.Place.self) { geometry in
+            Scrolled.Place(
+                offset: geometry.contentOffset.y + geometry.contentInsets.top,
+                visible: geometry.containerSize.height, content: geometry.contentSize.height)
+        } action: { _, place in
+            // Kept for the keys, in a box no view reads: scrolling runs no body.
+            scrolledTo.place = place
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         #if DEBUG
             .defaultScrollAnchor(
                 UserDefaults.standard.bool(forKey: "demo-table-end") ? .bottom : .top, for: .initialOffset)
@@ -93,6 +113,14 @@ struct TableViewer: View {
         .tint(Theme.link)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Table"))
+    }
+
+    private func part(_ part: TablePart, widths: [CGFloat], gap: CGFloat) -> some View {
+        MarkdownTableView(
+            table: shown, sort: sort, styled: { MarkdownStyle.styled($0, size: textSize, weight: $1) },
+            fit: .fixed(widths), inset: Self.tableInset, gap: gap, cellPadding: 6 * ratio,
+            onSort: { sort = TableSort.next(after: sort, column: $0) }, part: part,
+            headerInk: Theme.secondaryInk, selectable: false)
     }
 
     // MARK: - The pill
@@ -186,8 +214,10 @@ struct TableViewer: View {
                     let width = proxy.size.width - 2 * Self.tableInset
                     zoom = TableZoom.opening(home: zoom.home) { scale in
                         let size = showing.request.textSize * scale
-                        let gap = TableLayout.gap * size / Theme.messageSize
-                        return TableWords.minimums(table, size: size, gap: gap).reduce(0, +) <= width
+                        let ratio = size / Theme.messageSize
+                        let gap = TableLayout.gap * ratio
+                        return TableWords.minimums(table, size: size, gap: gap, arrow: TableLayout.arrowRoom * ratio)
+                            .reduce(0, +) <= width
                     }
                 }
             }
@@ -195,4 +225,34 @@ struct TableViewer: View {
             .accessibilityAction(.escape, close)
         }
     #endif
+}
+
+/// Where the expanded rows are scrolled, for the keys that scroll them. A box, not state: it
+/// changes on every frame of a scroll, and no view should run again for that.
+@MainActor final class Scrolled {
+    nonisolated struct Place: Equatable {
+        var offset: CGFloat = 0
+        var visible: CGFloat = 0
+        var content: CGFloat = 0
+    }
+
+    var place = Place()
+
+    /// Where a key takes the rows from `place`: a line, a screenful less a line, either end.
+    nonisolated enum Step { case lineUp, lineDown, pageUp, pageDown, top, bottom }
+
+    nonisolated static func target(_ step: Step, from place: Place, line: CGFloat) -> CGFloat {
+        let end = max(0, place.content - place.visible)
+        let page = max(line, place.visible - line)
+        let target: CGFloat =
+            switch step {
+            case .lineUp: place.offset - line
+            case .lineDown: place.offset + line
+            case .pageUp: place.offset - page
+            case .pageDown: place.offset + page
+            case .top: 0
+            case .bottom: end
+            }
+        return min(max(0, target), end)
+    }
 }

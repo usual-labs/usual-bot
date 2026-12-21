@@ -2,7 +2,7 @@
     import AppKit
     import SwiftUI
 
-    /// The Mac viewer's place in the responder chain. It takes the keyboard while the viewer is up
+    /// The Mac viewers' place in the responder chain (the picture viewer's and the table viewer's). It takes the keyboard while the viewer is up
     /// (left with the message box, Return under the viewer would send a draft you can't see), gives
     /// it back on close, and answers Edit › Copy, so ⌘C copies the picture through the menu as
     /// well as through the viewer's key handler.

@@ -140,11 +140,14 @@ extension MarkdownTable {
     }
 
     /// The table as tab-separated text, header first: what a spreadsheet takes from a paste as
-    /// rows and columns. A tab or line break inside a cell becomes a space.
+    /// rows and columns. A cell holding a quote mark, a tab or a line break is quoted, its quote
+    /// marks doubled, as spreadsheets write and read it.
     var tsv: String {
         ([header] + rows).map { row in
             row.map { cell in
-                Self.plain(cell).replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ")
+                let text = Self.plain(cell)
+                guard text.contains(where: { "\"\t\n\r".contains($0) }) else { return text }
+                return "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\""
             }.joined(separator: "\t")
         }.joined(separator: "\n")
     }

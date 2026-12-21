@@ -505,6 +505,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 
 ## Lists and text
 
+- **A table in a quote loses the quote's bar.** Foundation's parser gives a quoted table's cells a
+  table block of their own, so the table breaks out of the quote as a card (`ReplySegment.split`),
+  and the quote's text carries on in the next bubble with its bar. A list keeps its numbers across
+  the card. A table in a code fence stays code.
 - **`.font(.system(size:))` ignores Dynamic Type,** and `Font.custom(_:size:relativeTo:)` doesn't help with the system font. Use `scaledFont`, and don't scale a size twice: `messageTextSize` and `composerButtonSize` arrive scaled. A `Spacer` in an `AnyLayout` that switches from a row to a column at accessibility sizes stretches the column; add it only in the row.
 - **A scaled glyph overflows a fixed frame.** At the largest size a 13 pt symbol is about 44 pt, so a symbol in a fixed 28 pt circle keeps a fixed size, or the circle scales with it through a capped `@ScaledMetric`.
 - **Replies keep their single line breaks, unlike CommonMark.** Agents write a line per item for platforms that show it, and Foundation's parser joins such lines with a space. `MarkdownBlock.keepingLineBreaks` gives each a hard break (two trailing spaces) before parsing, except in code. It spots indented code only as indented lines after a blank one, so an indented paragraph continuing a list item after a blank line keeps CommonMark's joined lines. Notification and sidebar previews stay one line on purpose. `parse` turns `\r\n` into `\n` first: Swift counts `\r\n` as one `Character`, so splitting on `\n` missed those lines.

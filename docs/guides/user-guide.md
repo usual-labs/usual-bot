@@ -439,9 +439,10 @@ sending also puts the keyboard away; tap the message box to write again.
   Click or tap a column's name to sort by it; again to reverse, a third time for the Bot's order.
   **Copy Table** (the top-right button) copies it so it pastes as a table into a spreadsheet or
   Notes, and as Markdown into a text field, sorted as shown; on the Mac, right-click the card for
-  **Copy as CSV** or **Copy as Markdown**. **Expand** opens the table over the window (full screen
-  on iPhone), with Zoom In, Zoom Out and Copy at the bottom: ⌘+, ⌘− and ⌘0 on the Mac, or pinch
-  on iPhone. Esc, Close or a click beside it closes it.
+  **Copy as CSV** or **Copy as Markdown**, and the message's own Reply, Copy and the rest. **Expand**
+  opens the table over the window (full screen on iPhone), with Zoom In, Zoom Out and Copy at the
+  bottom: ⌘+, ⌘− and ⌘0 on the Mac, or pinch on iPhone. The arrow keys, Page Up and Down, Space,
+  Home and End scroll it. Esc, Close or a click beside it closes it.
 - **Sources.** When the Bot searched the web or read pages to answer, a row of cards under its reply
   names each page and its site. Click or tap one to read what the Bot read there and open the page.
   A chat reloaded from the gateway knows only the pages the Bot read, not their titles or what it

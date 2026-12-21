@@ -58,14 +58,12 @@ struct MarkdownTableView: View {
     var cellPadding: CGFloat = 6
     /// A click on a column's header: sorts by it. `nil`, the headers are words like the rest.
     var onSort: ((Int) -> Void)? = nil
-    /// How far down the header row is drawn, so it stays at the top while the rows scroll under
-    /// it; drawn on `headerFill`.
-    var headerOffset: CGFloat = 0
-    var headerFill: Color? = nil
+    /// Which rows it draws: the expanded view draws its header row apart, pinned over the rows.
+    var part = TablePart.whole
     var headerInk = Theme.ink
     /// Mac: cells are text views a drag selects in. Off, every cell is a `Text`, as the expanded
     /// view's are: its header row is drawn over the rows scrolling under it, and a text view
-    /// there would draw on top.
+    /// under it would draw on top.
     var selectable = true
     @Environment(\.messageTextSize) private var messageSize
     @State private var moreToTheRight = false
@@ -77,8 +75,8 @@ struct MarkdownTableView: View {
         table: MarkdownTable, sort: TableSort? = nil,
         styled: @escaping (AttributedString, Font.Weight) -> AttributedString, fit: TableFit = .inline,
         inset: CGFloat = 0, gap: CGFloat = TableLayout.gap, cellPadding: CGFloat = 6,
-        onSort: ((Int) -> Void)? = nil, headerOffset: CGFloat = 0, headerFill: Color? = nil,
-        headerInk: Color = Theme.ink, selectable: Bool = true
+        onSort: ((Int) -> Void)? = nil, part: TablePart = .whole, headerInk: Color = Theme.ink,
+        selectable: Bool = true
     ) {
         self.table = table
         self.sort = sort
@@ -88,13 +86,22 @@ struct MarkdownTableView: View {
         self.gap = gap
         self.cellPadding = cellPadding
         self.onSort = onSort
-        self.headerOffset = headerOffset
-        self.headerFill = headerFill
+        self.part = part
         self.headerInk = headerInk
         self.selectable = selectable
     }
 
     var body: some View {
+        if case .fixed(let widths) = fit {
+            // Widths worked out by the caller, who scrolls it whichever way it needs.
+            cells(TableLayout(columns: table.alignments.count, narrowestIsIdeal: false, fixed: widths))
+                .padding(.horizontal, inset)
+        } else {
+            fitting
+        }
+    }
+
+    private var fitting: some View {
         // The narrowest the columns go is the first form's ideal width, so it's picked whenever
         // wrapping makes the table fit, and the scrolling form only when it can't.
         ViewThatFits(in: .horizontal) {
@@ -119,28 +126,24 @@ struct MarkdownTableView: View {
     }
 
     private func layout(narrowestIsIdeal: Bool, scrolling: Bool = false) -> TableLayout {
-        let columns = table.alignments.count
-        switch fit {
-        case .inline:
-            return TableLayout(columns: columns, narrowestIsIdeal: narrowestIsIdeal)
-        case .card(let minimumWidth):
-            // Scrolling, a column keeps today's cap, so one long cell wraps rather than running on.
-            return TableLayout(
-                columns: columns, narrowestIsIdeal: narrowestIsIdeal, capped: scrolling,
-                minimumWidth: scrolling ? 0 : max(0, minimumWidth - 2 * inset))
-        case .expanded(let minimums):
-            return TableLayout(
-                columns: columns, narrowestIsIdeal: narrowestIsIdeal, capped: scrolling, minimums: minimums,
-                minimumWidth: .infinity)
-        }
+        fit.layout(
+            columns: table.alignments.count, narrowestIsIdeal: narrowestIsIdeal, scrolling: scrolling, inset: inset)
     }
 
     private func cells(_ layout: TableLayout) -> some View {
-        let rows = [table.header] + table.rows
+        // Rows by their place in the whole table: the header is row 0.
+        let rows: Range<Int> =
+            switch part {
+            case .whole: 0..<(table.rows.count + 1)
+            case .header: 0..<1
+            case .body: 1..<(table.rows.count + 1)
+            }
         return layout {
-            ForEach(rows.indices, id: \.self) { row in
+            ForEach(rows, id: \.self) { row in
                 ForEach(table.alignments.indices, id: \.self) { column in
-                    cell(rows[row][column], row: row, column: column, isLastRow: row == rows.count - 1)
+                    cell(
+                        row == 0 ? table.header[column] : table.rows[row - 1][column], row: row, column: column,
+                        isLastRow: row == table.rows.count)
                 }
             }
         }
@@ -195,27 +198,28 @@ struct MarkdownTableView: View {
             }
             .buttonStyle(.clickable)
             .accessibilityHint(Text("Sorts the table by this column"))
-            .offset(y: headerOffset)
-            .zIndex(1)
         } else {
             laidOut(text, row: row, column: column, isLastRow: isLastRow)
-                .offset(y: isHeader ? headerOffset : 0)
-                .zIndex(isHeader ? 1 : 0)
         }
     }
 
     private func laidOut(_ text: AttributedString, row: Int, column: Int, isLastRow: Bool) -> some View {
         let isHeader = row == 0
         let alignment = table.alignments[column]
-        let header = String(table.header[column].characters)
+        let header = Self.headerName(table.header[column], column: column)
         let sorted = isHeader && sort?.column == column
+        // A header that sorts keeps room for the arrow whether or not it's sorted, so nothing
+        // moves on a click: after the words, or before them in a column aligned to the right.
+        let arrowRoom = isHeader && onSort != nil ? TableLayout.arrowRoom * messageSize / Theme.messageSize : 0
+        let arrowEdge: Edge.Set = alignment == .trailing ? .leading : .trailing
         return words(text, isHeader: isHeader, alignment: alignment)
-            .overlay(alignment: .trailing) {
+            .padding(arrowEdge, arrowRoom)
+            .overlay(alignment: alignment == .trailing ? .leading : .trailing) {
                 if sorted, let sort {
                     Image(systemName: sort.ascending ? "chevron.up" : "chevron.down")
                         .font(.system(size: 9 * messageSize / Theme.messageSize, weight: .bold))
                         .foregroundStyle(Theme.secondaryInk)
-                        .offset(x: 12 * messageSize / Theme.messageSize)
+                        .frame(width: arrowRoom, alignment: alignment == .trailing ? .leading : .trailing)
                         .accessibilityHidden(true)
                 }
             }
@@ -226,21 +230,37 @@ struct MarkdownTableView: View {
                 maxWidth: .infinity, maxHeight: .infinity,
                 alignment: Alignment(horizontal: alignment.frame, vertical: .top)
             )
-            .background { if isHeader, let headerFill { headerFill } }
             .overlay(alignment: .bottom) {
                 if !isLastRow {
                     Rectangle()
-                        .fill(isHeader ? Theme.secondaryInk.opacity(0.35) : Theme.border)
+                        // Not `Theme.border`, the pane's: on a bubble's #F0F0F0 its #E6E6E6 all
+                        // but vanished. A card's edge on glass is see-through, so it shows on the
+                        // bubble, the glass and the expanded sheet alike.
+                        .fill(isHeader ? Theme.secondaryInk.opacity(0.35) : Theme.cardOnGlassEdge)
                         .frame(height: 1)
                 }
             }
             // VoiceOver reads a cell with its column, as tables in other apps do.
             .accessibilityLabel(
-                isHeader || header.isEmpty ? Text(text) : Text(verbatim: "\(header): \(String(text.characters))")
+                isHeader ? Text(verbatim: header) : Text(verbatim: "\(header): \(String(text.characters))")
             )
             .accessibilityAddTraits(isHeader ? .isHeader : [])
             .accessibilityValue(sortedValue(sorted))
     }
+}
+
+extension MarkdownTableView {
+    /// A column's name, for VoiceOver: its header, or "Column 2" when the header is empty (as a
+    /// table's first column often is).
+    nonisolated static func headerName(_ header: AttributedString, column: Int) -> String {
+        let name = String(header.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? String(localized: "Column \(column + 1)") : name
+    }
+}
+
+/// Which of a table's rows a `MarkdownTableView` draws.
+enum TablePart: Equatable {
+    case whole, header, body
 }
 
 /// How wide a table's columns go, by where it's drawn.
@@ -250,9 +270,28 @@ enum TableFit: Equatable {
     /// On its own card: columns take the room they need before anything wraps, and the table is
     /// never narrower than `minimumWidth` (a bubble's widest) when it's offered that much.
     case card(minimumWidth: CGFloat)
-    /// The expanded view: the whole width it's given, a column narrowing as far as its longest
-    /// word (`minimums`) before the table scrolls sideways.
-    case expanded(minimums: [CGFloat])
+    /// The expanded view: widths worked out once (`TableMeasures`) for both parts it draws apart,
+    /// the pinned header row and the rows, so their columns line up; nothing is measured to lay
+    /// them out.
+    case fixed([CGFloat])
+}
+
+extension TableFit {
+    /// The layout a table drawn this way gets: `scrolling` for its sideways-scrolling form,
+    /// `inset` the room at either side inside it.
+    func layout(columns: Int, narrowestIsIdeal: Bool, scrolling: Bool = false, inset: CGFloat = 0) -> TableLayout {
+        switch self {
+        case .inline:
+            return TableLayout(columns: columns, narrowestIsIdeal: narrowestIsIdeal)
+        case .card(let minimumWidth):
+            // Scrolling, a column keeps today's cap, so one long cell wraps rather than running on.
+            return TableLayout(
+                columns: columns, narrowestIsIdeal: narrowestIsIdeal, capped: scrolling,
+                minimumWidth: scrolling ? 0 : max(0, minimumWidth - 2 * inset))
+        case .fixed(let widths):
+            return TableLayout(columns: columns, narrowestIsIdeal: narrowestIsIdeal, fixed: widths)
+        }
+    }
 }
 
 extension MarkdownTable.Alignment {
@@ -284,10 +323,13 @@ struct TableLayout: Layout {
     var capped = true
     var minimums: [CGFloat]? = nil
     var minimumWidth: CGFloat = 0
+    var fixed: [CGFloat]? = nil
 
     static let widest: CGFloat = 280
     static let narrowest: CGFloat = 90
     static let gap: CGFloat = 16
+    /// Beside a header that sorts, for its arrow, at the chat's text size.
+    static let arrowRoom: CGFloat = 14
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let widths = placedWidths(proposal.width, subviews)
@@ -309,10 +351,18 @@ struct TableLayout: Layout {
         }
     }
 
-    /// The columns' widths, the last one taking what's left of `minimumWidth` (or of what's
-    /// offered, when that's less).
     private func placedWidths(_ offered: CGFloat?, _ subviews: Subviews) -> [CGFloat] {
-        Self.widened(columnWidths(offered, subviews), to: minimumWidth, offered: offered)
+        if let fixed { return fixed }
+        return placedWidths(ideal: naturalWidths(subviews), offered: offered)
+    }
+
+    /// The columns' widths from their natural ones (each column's widest cell), the last one
+    /// taking what's left of `minimumWidth` (or of what's offered, when that's less).
+    func placedWidths(ideal: [CGFloat], offered: CGFloat?) -> [CGFloat] {
+        if let fixed { return fixed }
+        let widths = Self.widths(
+            ideal: ideal, capped: capped, minimums: minimums, narrowestIsIdeal: narrowestIsIdeal, offered: offered)
+        return Self.widened(widths, to: minimumWidth, offered: offered)
     }
 
     static func widened(_ widths: [CGFloat], to minimumWidth: CGFloat, offered: CGFloat?) -> [CGFloat] {
@@ -322,15 +372,13 @@ struct TableLayout: Layout {
         return widths
     }
 
-    private func columnWidths(_ offered: CGFloat?, _ subviews: Subviews) -> [CGFloat] {
+    private func naturalWidths(_ subviews: Subviews) -> [CGFloat] {
         guard columns > 0 else { return [] }
         var ideal = Array(repeating: CGFloat(0), count: columns)
         for (index, cell) in subviews.enumerated() {
             ideal[index % columns] = max(ideal[index % columns], cell.sizeThatFits(.unspecified).width)
         }
-        return Self.widths(
-            ideal: ideal, capped: capped, minimums: minimums, narrowestIsIdeal: narrowestIsIdeal,
-            offered: offered)
+        return ideal
     }
 
     /// The columns' widths from each column's natural width (`ideal`, its widest cell).

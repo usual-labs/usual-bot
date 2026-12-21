@@ -130,6 +130,69 @@ struct SplitReply: View {
     }
 }
 
+extension SplitReply {
+    /// Whether the reply's last part is a table card, from the remembered parse.
+    @MainActor static func endsWithCard(_ text: String) -> Bool {
+        if case .table = MarkdownBlock.blocks(of: text).last { true } else { false }
+    }
+}
+
+/// A message's parts top to bottom, as a `VStack` with `spacing` lays them out, but `afterFirst`
+/// between the first and the next: a reply ending in a table card keeps `SplitReply.cardGap` to
+/// whatever follows it in the message (its link previews, its sources). A part with nothing to
+/// show takes no room and no spacing, and the first explicit guide a part has is the stack's.
+struct MessageParts: Layout {
+    var spacing: CGFloat
+    var afterFirst: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
+        let tops = Self.tops(sizes.map(\.height), spacing: spacing, afterFirst: afterFirst)
+        return CGSize(width: sizes.map(\.width).max() ?? 0, height: (tops.last ?? 0) + (sizes.last?.height ?? 0))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let child = ProposedViewSize(width: bounds.width, height: nil)
+        let tops = Self.tops(
+            subviews.map { $0.sizeThatFits(child).height }, spacing: spacing, afterFirst: afterFirst)
+        for (subview, top) in zip(subviews, tops) {
+            subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY + top), anchor: .topLeading, proposal: child)
+        }
+    }
+
+    func explicitAlignment(
+        of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
+        cache: inout ()
+    ) -> CGFloat? {
+        let child = ProposedViewSize(width: bounds.width, height: nil)
+        let dimensions = subviews.map { $0.dimensions(in: child) }
+        let tops = Self.tops(dimensions.map(\.height), spacing: spacing, afterFirst: afterFirst)
+        for (dimension, top) in zip(dimensions, tops) {
+            if let value = dimension[explicit: guide] { return bounds.minY + top + value }
+        }
+        return nil
+    }
+
+    /// A message's parts: as they always were (a `VStack`'s layout) unless the reply ends in a
+    /// card. One layout either way, so a reply being written keeps its place when a table arrives.
+    static func stack(spacing: CGFloat, endsWithCard: Bool) -> AnyLayout {
+        endsWithCard
+            ? AnyLayout(MessageParts(spacing: spacing, afterFirst: SplitReply.cardGap))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+    }
+
+    static func tops(_ heights: [CGFloat], spacing: CGFloat, afterFirst: CGFloat) -> [CGFloat] {
+        var tops: [CGFloat] = []
+        var y: CGFloat = 0
+        for (index, height) in heights.enumerated() {
+            if index > 0 { y += index == 1 ? afterFirst : spacing }
+            tops.append(y)
+            y += height
+        }
+        return tops
+    }
+}
+
 extension VerticalAlignment {
     /// Somewhere to send a guide that isn't the message's middle.
     fileprivate static let unusedMessageMiddle = VerticalAlignment(UnusedMiddle.self)
@@ -179,6 +242,7 @@ struct TableCard: View {
     @Environment(\.bubblesOnGlass) private var onGlass
     #if os(macOS)
         @Environment(\.windowZoom) private var windowZoom
+        @Environment(\.messageMenu) private var messageMenu
     #endif
     @Zoomed private var minimum = Theme.bubbleWidth
     @Zoomed private var top = Self.topRoom
@@ -299,6 +363,12 @@ struct TableCard: View {
                 viewing.open(request)
             }
         }
+        #if os(macOS)
+            if let messageMenu {
+                Divider()
+                messageMenu.items()
+            }
+        #endif
     }
 
     #if DEBUG && os(macOS)

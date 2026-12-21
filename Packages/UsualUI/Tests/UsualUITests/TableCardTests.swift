@@ -47,9 +47,49 @@ struct TableCardTests {
         #expect(ReplySegment.split(blocks) == [.text(blocks)])
     }
 
-    @Test func aTableInAListBreaksOutOfIt() {
-        let kinds = kinds("- Options:\n\n  \(Self.table.replacingOccurrences(of: "\n", with: "\n  "))\n- Done")
-        #expect(kinds.contains("table"))
+    @Test func aTableInAListBreaksOutOfItAndTheListCarriesOnWithItsNumbers() {
+        let indented = Self.table.replacingOccurrences(of: "\n", with: "\n   ")
+        let segments = ReplySegment.split(MarkdownBlock.parse("1. Options:\n\n   \(indented)\n2. Done\n3. Shipped"))
+        #expect(segments.count == 3)
+        guard segments.count == 3, case .text(let before) = segments[0], case .table = segments[1],
+            case .text(let after) = segments[2]
+        else { return }
+        #expect(before.contains { if case .listItem("1.", _, _) = $0 { true } else { false } })
+        let markers = after.compactMap { if case .listItem(let marker, _, _) = $0 { marker } else { nil } }
+        #expect(markers == ["2.", "3."])
+    }
+
+    @Test func aTableInACodeFenceStaysCode() {
+        let blocks = MarkdownBlock.parse("Here:\n\n```\n\(Self.table)\n```")
+        #expect(!ReplySegment.hasTable(blocks))
+        #expect(kinds("Here:\n\n```\n\(Self.table)\n```") == ["text"])
+    }
+
+    /// It breaks out as a card and loses the quote's bar (`known-issues.md`).
+    @Test func aTableInAQuoteBreaksOutOfIt() {
+        let quoted = "> Said:\n>\n> " + Self.table.replacingOccurrences(of: "\n", with: "\n> ")
+        #expect(kinds(quoted).contains("table"))
+    }
+
+    // MARK: - Around the card
+
+    @Test func aCardKeepsItsGapToWhatFollowsItInTheMessage() {
+        // A reply ending in a card, then its link preview: 16 pt between, not the stack's 4.
+        #expect(MessageParts.tops([100, 40, 20], spacing: 4, afterFirst: SplitReply.cardGap) == [0, 116, 160])
+        #expect(MessageParts.tops([100], spacing: 4, afterFirst: SplitReply.cardGap) == [0])
+    }
+
+    @Test func anEmptyHeaderIsNamedForVoiceOver() {
+        #expect(MarkdownTableView.headerName(AttributedString(""), column: 0) == "Column 1")
+        #expect(MarkdownTableView.headerName(AttributedString(" Cost "), column: 2) == "Cost")
+    }
+
+    @Test func copiedTabSeparatedTextQuotesACellThatNeedsIt() throws {
+        let table = try #require(
+            MarkdownBlock.parse("| A | B |\n| --- | --- |\n| say \"hi\" | plain |").compactMap {
+                if case .table(let t) = $0 { t } else { nil }
+            }.first)
+        #expect(table.tsv == "A\tB\n\"say \"\"hi\"\"\"\tplain")
     }
 
     // MARK: - Find
@@ -67,11 +107,13 @@ struct TableCardTests {
     /// The Atlas table's columns at their natural widths, as the mockup measured them.
     private let atlas: [CGFloat] = [107, 124, 116, 341]
 
-    /// The card's width: the table's, plus the bubbles' 12 pt either side.
+    /// The card's width in a conversation `column` wide, from its columns' natural widths: what
+    /// `TableCard` lays out (`TableFit.card`, the bubbles' padding either side).
     private func card(_ natural: [CGFloat], column: CGFloat) -> CGFloat {
-        let inside = column - 24
-        let widths = TableLayout.widths(ideal: natural, capped: false, narrowestIsIdeal: true, offered: inside)
-        return TableLayout.widened(widths, to: Theme.bubbleWidth - 24, offered: inside).reduce(0, +) + 24
+        let inset = Theme.bubblePadding
+        let layout = TableFit.card(minimumWidth: Theme.bubbleWidth).layout(
+            columns: natural.count, narrowestIsIdeal: true, inset: inset)
+        return layout.placedWidths(ideal: natural, offered: column - 2 * inset).reduce(0, +) + 2 * inset
     }
 
     @Test func aCardIsAsWideAsItsTableNeeds() {
@@ -178,5 +220,42 @@ struct TableCardTests {
         // The click that brought the window forward or closed a menu.
         #expect(!closes(CGPoint(x: 10, y: 600), pressedAt: 4))
         #expect(!closes(CGPoint(x: 10, y: 600), pressedAt: nil))
+    }
+
+    // MARK: - The expanded view
+
+    @Test func theToolbarStripIsTheViewersButTheTrafficLightsAndItsCloseArent() {
+        let lights = [CGRect(x: 20, y: 1030, width: 60, height: 14)]
+        let close = CGRect(x: 1028, y: 1004, width: 38, height: 38)
+        // Window 1050 pt tall, the content below 998: the strip is 998 and up.
+        #expect(ToolbarStrip.takes(CGPoint(x: 166, y: 1024), stripBottom: 998, lights: lights, keep: [close]))
+        #expect(!ToolbarStrip.takes(CGPoint(x: 166, y: 990), stripBottom: 998, lights: lights, keep: [close]))
+        #expect(!ToolbarStrip.takes(CGPoint(x: 30, y: 1036), stripBottom: 998, lights: lights, keep: [close]))
+        // On Close, and in the near-miss band around it.
+        #expect(!ToolbarStrip.takes(CGPoint(x: 1040, y: 1020), stripBottom: 998, lights: lights, keep: [close]))
+        #expect(!ToolbarStrip.takes(CGPoint(x: 1022, y: 1020), stripBottom: 998, lights: lights, keep: [close]))
+        // A click closes on its release; a drag, or a press that brought the window forward, doesn't.
+        #expect(ToolbarStrip.closes(moved: .zero, pressedAt: 10, quietSince: 5))
+        #expect(!ToolbarStrip.closes(moved: CGSize(width: 12, height: 0), pressedAt: 10, quietSince: 5))
+        #expect(!ToolbarStrip.closes(moved: .zero, pressedAt: 10, quietSince: 10))
+        #expect(!ToolbarStrip.closes(moved: .zero, pressedAt: 0, quietSince: 0))
+    }
+
+    @Test func keysScrollTheRowsAndStopAtTheEnds() {
+        let place = Scrolled.Place(offset: 100, visible: 500, content: 1300)
+        #expect(Scrolled.target(.lineDown, from: place, line: 40) == 140)
+        #expect(Scrolled.target(.lineUp, from: place, line: 40) == 60)
+        #expect(Scrolled.target(.pageDown, from: place, line: 40) == 560)
+        #expect(Scrolled.target(.pageUp, from: place, line: 40) == 0)
+        #expect(Scrolled.target(.bottom, from: place, line: 40) == 800)
+        #expect(Scrolled.target(.top, from: place, line: 40) == 0)
+        #expect(Scrolled.target(.pageDown, from: Scrolled.Place(offset: 700, visible: 500, content: 1300), line: 40) == 800)
+        #if os(macOS)
+            #expect(TableViewer.step(keyCode: 49, shift: false) == .pageDown)
+            #expect(TableViewer.step(keyCode: 49, shift: true) == .pageUp)
+            #expect(TableViewer.step(keyCode: 125, shift: false) == .lineDown)
+            #expect(TableViewer.step(keyCode: 119, shift: false) == .bottom)
+            #expect(TableViewer.step(keyCode: 0, shift: false) == nil)
+        #endif
     }
 }

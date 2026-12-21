@@ -42,15 +42,38 @@ struct TableZoom: Equatable {
     }
 }
 
-/// The narrowest a table's columns can go without breaking a word.
+/// How wide a table's words are, measured as the expanded view draws them.
 @MainActor enum TableWords {
+    #if DEBUG
+        /// Tests: how many times tables of each length (rows) were measured, so a test counts its
+        /// own table's alone.
+        static var measured: [Int: Int] = [:]
+    #endif
+
     /// Each column's longest word at `size`, the header's in semibold, with `gap` after every
     /// column but the last: what `TableLayout` takes as each column's narrowest.
-    static func minimums(_ table: MarkdownTable, size: CGFloat, gap: CGFloat) -> [CGFloat] {
+    static func minimums(_ table: MarkdownTable, size: CGFloat, gap: CGFloat, arrow: CGFloat = 0) -> [CGFloat] {
+        measure(table, size: size, gap: gap, arrow: arrow, longestWord)
+    }
+
+    /// Each column's widest line at `size`, measured the same way: its width with nothing wrapped.
+    static func naturals(_ table: MarkdownTable, size: CGFloat, gap: CGFloat, arrow: CGFloat = 0) -> [CGFloat] {
+        measure(table, size: size, gap: gap, arrow: arrow, widestLine)
+    }
+
+    /// The widest of a column's cells by `width`, `arrow` added to the header (the room a header
+    /// that sorts keeps for its arrow) and `gap` to every column but the last.
+    private static func measure(
+        _ table: MarkdownTable, size: CGFloat, gap: CGFloat, arrow: CGFloat,
+        _ width: (AttributedString, CGFloat, Bool) -> CGFloat
+    ) -> [CGFloat] {
+        #if DEBUG
+            measured[table.rows.count, default: 0] += 1
+        #endif
         let count = table.alignments.count
         return (0..<count).map { column in
-            let header = longestWord(table.header[column], size: size, bold: true)
-            let cells = table.rows.map { longestWord($0[column], size: size, bold: false) }
+            let header = width(table.header[column], size, true) + arrow
+            let cells = table.rows.map { width($0[column], size, false) }
             return ([header] + cells).max().map { $0 + (column == count - 1 ? 0 : gap) } ?? 0
         }
     }
@@ -59,16 +82,39 @@ struct TableZoom: Equatable {
     static func longestWord(_ text: AttributedString, size: CGFloat, bold: Bool) -> CGFloat {
         var widest: CGFloat = 0
         for run in text.runs {
-            let strong = bold || (run.inlinePresentationIntent?.contains(.stronglyEmphasized) ?? false)
-            let code = run.inlinePresentationIntent?.contains(.code) ?? false
-            let font = Self.font(size: code ? size * 0.9 : size, bold: strong, code: code)
             for word in String(text[run.range].characters).split(whereSeparator: \.isWhitespace) {
-                let width = NSAttributedString(string: String(word), attributes: [.font: font]).size().width
-                // The Mac's message text is tracked a little wider (`Theme.messageTracking`).
-                widest = max(widest, (width + CGFloat(word.count) * 0.2).rounded(.up) + 1)
+                widest = max(widest, width(String(word), of: run, size: size, bold: bold))
             }
         }
         return widest
+    }
+
+    /// The widest line in `text`, each run in its own font.
+    static func widestLine(_ text: AttributedString, size: CGFloat, bold: Bool) -> CGFloat {
+        var widest: CGFloat = 0
+        var line: CGFloat = 0
+        for run in text.runs {
+            let parts = String(text[run.range].characters).split(separator: "\n", omittingEmptySubsequences: false)
+            for (index, part) in parts.enumerated() {
+                if index > 0 {
+                    widest = max(widest, line)
+                    line = 0
+                }
+                if !part.isEmpty { line += width(String(part), of: run, size: size, bold: bold) }
+            }
+        }
+        return max(widest, line)
+    }
+
+    private static func width(
+        _ text: String, of run: AttributedString.Runs.Run, size: CGFloat, bold: Bool
+    ) -> CGFloat {
+        let strong = bold || (run.inlinePresentationIntent?.contains(.stronglyEmphasized) ?? false)
+        let code = run.inlinePresentationIntent?.contains(.code) ?? false
+        let font = Self.font(size: code ? size * 0.9 : size, bold: strong, code: code)
+        let width = NSAttributedString(string: text, attributes: [.font: font]).size().width
+        // The Mac's message text is tracked a little wider (`Theme.messageTracking`).
+        return (width + CGFloat(text.count) * 0.2).rounded(.up) + 1
     }
 
     #if canImport(AppKit)
@@ -84,4 +130,35 @@ struct TableZoom: Equatable {
                 : .systemFont(ofSize: size, weight: bold ? .semibold : .regular)
         }
     #endif
+}
+
+/// The expanded view's measurements of its table, kept per text size: sorting doesn't change
+/// them (the same cells in another order), scrolling doesn't touch them, and a zoom step back
+/// finds them again.
+@MainActor final class TableMeasures {
+    struct Columns {
+        let minimums: [CGFloat]
+        let naturals: [CGFloat]
+    }
+
+    private var sized: [CGFloat: Columns] = [:]
+
+    func columns(of table: MarkdownTable, size: CGFloat, gap: CGFloat, arrow: CGFloat) -> Columns {
+        if let columns = sized[size] { return columns }
+        let columns = Columns(
+            minimums: TableWords.minimums(table, size: size, gap: gap, arrow: arrow),
+            naturals: TableWords.naturals(table, size: size, gap: gap, arrow: arrow))
+        sized[size] = columns
+        return columns
+    }
+
+    /// The columns' widths in `width`: each as wide as its widest line, narrowing as far as its
+    /// longest word when they don't all fit (`TableLayout`), the last taking what's over. Wider
+    /// than `width` when even the narrowest don't fit, and the view scrolls sideways.
+    static func widths(_ columns: Columns, in width: CGFloat) -> [CGFloat] {
+        let widths = TableLayout.widths(
+            ideal: columns.naturals, capped: false, minimums: columns.minimums, narrowestIsIdeal: false,
+            offered: width)
+        return TableLayout.widened(widths, to: .infinity, offered: width)
+    }
 }

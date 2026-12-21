@@ -248,13 +248,15 @@ enum MarkdownBlock: Equatable {
 }
 
 #if DEBUG
-    /// Tests: how many times each text was parsed, whoever parsed it.
+    /// Tests: how many times a text a test watches was parsed, whoever parsed it. Other texts
+    /// aren't kept.
     final class ParseCounts: @unchecked Sendable {
         static let shared = ParseCounts()
         private let lock = NSLock()
         private var counts: [String: Int] = [:]
 
-        func add(_ text: String) { lock.withLock { counts[text, default: 0] += 1 } }
+        func watch(_ text: String) { lock.withLock { counts[text] = 0 } }
+        func add(_ text: String) { lock.withLock { if let count = counts[text] { counts[text] = count + 1 } } }
         func count(_ text: String) -> Int { lock.withLock { counts[text, default: 0] } }
     }
 #endif

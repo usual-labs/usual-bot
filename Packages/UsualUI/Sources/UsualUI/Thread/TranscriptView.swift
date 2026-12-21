@@ -546,7 +546,7 @@ struct ItemView: View, Equatable {
                 item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true,
                 detectsText: !isWriting
             ) {
-                VStack(alignment: .leading, spacing: 8) {
+                MessageParts.stack(spacing: 8, endsWithCard: SplitReply.endsWithCard(text)) {
                     SplitReply(text: text, joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found)
                         .environment(\.spokenTexts, spokenTexts)
                     LinkPreviewRow(text: text, excluding: sources)
@@ -568,13 +568,16 @@ struct ItemView: View, Equatable {
                         Text(author?.name ?? id)
                             .scaledFont(size: 12.5, weight: .semibold)
                             .foregroundStyle(author.map { MemberColor.color(for: $0.contact) } ?? Theme.secondaryInk)
-                        SplitReply(text: text, found: found)
-                            // Files a member names live in its own profile.
-                            .environment(
-                                \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
-                        // A pull request's state is asked of the Bot that wrote it.
-                        LinkPreviewRow(text: text)
-                            .environment(\.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
+                        MessageParts.stack(spacing: 4, endsWithCard: SplitReply.endsWithCard(text)) {
+                            SplitReply(text: text, found: found)
+                                // Files a member names live in its own profile.
+                                .environment(
+                                    \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
+                            // A pull request's state is asked of the Bot that wrote it.
+                            LinkPreviewRow(text: text)
+                                .environment(
+                                    \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
+                        }
                     }
                 }
             }

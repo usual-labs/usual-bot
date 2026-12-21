@@ -24,7 +24,7 @@
             let editor = try #require(window.firstResponder as? NSTextView)
             #expect(editor.isFieldEditor)
 
-            let viewer = TableResponder(frame: .zero)
+            let viewer = PictureResponder(frame: .zero)
             content.addSubview(viewer)
             #expect(window.firstResponder === viewer)
 
@@ -35,10 +35,35 @@
             viewer.removeFromSuperview()
         }
 
+        /// The draft isn't all selected when the keyboard comes back: the next key goes where the
+        /// cursor was, rather than replacing the draft.
+        @Test func typingAfterClosingGoesWhereTheCursorWas() throws {
+            let window = FocusWindow.make(width: 400, height: 200)
+            let content = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+            window.contentView = content
+            let field = NSTextField(frame: NSRect(x: 10, y: 10, width: 200, height: 24))
+            field.stringValue = "draft stays"
+            content.addSubview(field)
+            try #require(window.makeFirstResponder(field))
+            let editor = try #require(window.firstResponder as? NSTextView)
+            editor.selectedRange = NSRange(location: 5, length: 0)
+
+            let viewer = PictureResponder(frame: .zero)
+            content.addSubview(viewer)
+            #expect(window.firstResponder === viewer)
+            viewer.giveBack()
+            viewer.removeFromSuperview()
+
+            let back = try #require(window.firstResponder as? NSTextView)
+            back.insertText("Q", replacementRange: back.selectedRange())
+            #expect(back.string == "draftQ stays")
+        }
+
         @Test func editCopyReachesTheViewerAndTheRestOfEditWaits() {
-            let viewer = TableResponder(frame: .zero)
+            let viewer = PictureResponder(frame: .zero)
             var copies = 0
-            viewer.copyTable = { copies += 1 }
+            viewer.canCopy = { true }
+            viewer.copyPicture = { copies += 1 }
             // What Edit › Copy sends down the responder chain.
             #expect(viewer.tryToPerform(#selector(NSText.copy(_:)), with: nil))
             #expect(copies == 1)
@@ -93,10 +118,21 @@
             }
         }
 
-        private func settle(_ window: NSWindow) {
-            for _ in 0..<6 {
+        /// Lays the window out and runs what that queued until `done` holds and `state` stays the
+        /// same for a few passes in a row: no clock, only work left or not.
+        private func settle<State: Equatable>(
+            _ window: NSWindow, until done: () -> Bool = { true }, state: () -> State
+        ) {
+            var last = state()
+            var quiet = 0
+            var passes = 0
+            while (quiet < 3 || !done()) && passes < 200 {
                 window.contentView?.layoutSubtreeIfNeeded()
-                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+                _ = RunLoop.main.run(mode: .default, before: .distantPast)
+                let now = state()
+                quiet = now == last ? quiet + 1 : 0
+                last = now
+                passes += 1
             }
         }
 
@@ -108,8 +144,11 @@
                 contentRect: NSRect(x: 0, y: 0, width: 1000, height: 800), styleMask: [.titled], backing: .buffered,
                 defer: false)
             window.isReleasedWhenClosed = false
+            ParseCounts.shared.watch(Self.reply)
+            ParseCounts.shared.watch(Self.plain)
             window.contentView = NSHostingView(rootView: Rows(look: look))
-            settle(window)
+            let counts = { [bodies(Self.ids.lowerBound), bodies(Self.ids.lowerBound + 1)] }
+            settle(window, until: { counts().allSatisfy { $0 > 0 } }, state: counts)
             #expect(ParseCounts.shared.count(Self.reply) == 1)
             #expect(ParseCounts.shared.count(Self.plain) == 1)
             let split = bodies(Self.ids.lowerBound)
@@ -119,11 +158,50 @@
             // The chat changes around them: neither row runs again, and nothing parses again.
             for _ in 0..<3 {
                 look.other += 1
-                settle(window)
+                settle(window, state: counts)
             }
             #expect(bodies(Self.ids.lowerBound) == split)
             #expect(bodies(Self.ids.lowerBound + 1) == plain)
             #expect(ParseCounts.shared.count(Self.reply) == 1)
+            window.close()
+        }
+
+        // MARK: - Scrolling the expanded table
+
+        private static let tall: MarkdownTable = {
+            let rows = (1...80).map { "| host-\($0) | eu-west | \($0 * 3) % | a note that runs on a little |" }
+            let markdown = "| Server | Region | CPU | Notes |\n| --- | --- | ---: | --- |\n" + rows.joined(separator: "\n")
+            for case .table(let table) in MarkdownBlock.parse(markdown) { return table }
+            return MarkdownTable([])
+        }()
+
+        private func scrollViews(in view: NSView) -> [NSScrollView] {
+            (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(scrollViews)
+        }
+
+        /// The columns are measured when the view opens; scrolling its rows measures nothing again.
+        @Test func scrollingTheExpandedTableMeasuresNothing() throws {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 1100, height: 800), styleMask: [.titled], backing: .buffered,
+                defer: false)
+            window.isReleasedWhenClosed = false
+            let showing = TableShowing(request: TableShowing.Request(table: Self.tall, sort: nil))
+            window.contentView = NSHostingView(rootView: TableViewer(showing: showing, close: {}))
+            let host = try #require(window.contentView)
+            let count = { TableWords.measured[80, default: 0] }
+            settle(window, until: { scrollViews(in: host).contains { $0.documentView?.frame.height ?? 0 > 2000 } }) {
+                count()
+            }
+            let measured = count()
+            #expect(measured > 0)
+            let scroller = try #require(scrollViews(in: host).max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) })
+            for y in stride(from: 200, through: 1600, by: 200) {
+                scroller.contentView.scroll(to: NSPoint(x: 0, y: CGFloat(y)))
+                scroller.reflectScrolledClipView(scroller.contentView)
+                settle(window) { scroller.contentView.bounds.minY }
+            }
+            #expect(scroller.contentView.bounds.minY > 1000)
+            #expect(count() == measured)
             window.close()
         }
 
@@ -175,7 +253,7 @@
                 backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: BarRow(place: place))
-            settle(window)
+            settle(window, until: { place.row.height > 0 }, state: { [place.bar, place.row.height] })
             // One line's bubble is about 41 pt tall: its middle, not the long reply's.
             #expect(place.row.height > 500)
             #expect(place.bar - place.row.minY < 40)

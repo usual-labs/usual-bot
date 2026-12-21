@@ -13,7 +13,7 @@ enum TableClick {
     static func closes(
         at point: CGPoint, moved: CGSize, keep: [CGRect], pressedAt: TimeInterval?, quietSince: TimeInterval
     ) -> Bool {
-        guard let pressedAt, pressedAt > quietSince else { return false }
+        guard PictureClick.isSettled(pressedAt: pressedAt, quietSince: quietSince) else { return false }
         guard abs(moved.width) <= slop, abs(moved.height) <= slop else { return false }
         return !keep.contains { $0.insetBy(dx: -band, dy: -band).contains(point) }
     }
@@ -62,8 +62,13 @@ enum TableClick {
             .onKeyEvents(.keyDown) { key($0) }
             .onKeyEvents(.scrollWheel) { scroll($0) }
             .watchesForStolenClicks($quietSince)
+            // Close sits in the toolbar's strip; the rest of the strip is the scrim's. The
+            // viewer's space is the window's, as it covers it all.
+            .coversToolbar(keep: [closeFrame], click: close)
             .background {
-                TableResponding(copy: copy).frame(width: 0, height: 0).accessibilityHidden(true)
+                PictureResponding(canCopy: { true }, copy: copy)
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
             }
             .focusedSceneValue(\.tableZoom, TableZoomCommand(zoom: $zoom))
             #if DEBUG
@@ -95,14 +100,21 @@ enum TableClick {
                 }
         }
 
-        /// Esc closes; ⌘+ (or ⌘=), ⌘− and ⌘0 zoom. Taken before the window's own keys, so the
-        /// chat behind doesn't scroll or zoom. Every other key without ⌘ stops here, so nothing
-        /// under the viewer is typed into; ⌘C and the other ⌘ keys go on to the menus, and Edit ›
-        /// Copy reaches the viewer (`TableResponder`).
+        /// Esc closes; ⌘+ (or ⌘=), ⌘− and ⌘0 zoom; ↑ ↓, Page Up and Down, Space (⇧Space back),
+        /// Home and End scroll the rows. Taken before the window's own keys, so the chat behind
+        /// doesn't scroll or zoom. Every other key without ⌘ stops here, so nothing under the
+        /// viewer is typed into; ⌘C and the other ⌘ keys go on to the menus, and Edit › Copy
+        /// reaches the viewer (`PictureResponder`).
         private func key(_ event: NSEvent) -> Bool {
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
             guard modifiers.contains(.command) else {
-                if modifiers.isEmpty, event.keyCode == 53 { close() }
+                if modifiers.isEmpty, event.keyCode == 53 {
+                    close()
+                } else if let step = Self.step(keyCode: event.keyCode, shift: modifiers == .shift),
+                    modifiers.isSubset(of: .shift)
+                {
+                    scroll(step)
+                }
                 return true
             }
             guard modifiers.subtracting(.shift) == .command else { return false }
@@ -113,6 +125,27 @@ enum TableClick {
             default: return false
             }
             return true
+        }
+
+        /// The scroll a key asks for: ↑ ↓ a line, Page Up and Down a screenful, Space a screenful
+        /// down (with ⇧, up), Home and End to either end.
+        nonisolated static func step(keyCode: UInt16, shift: Bool) -> Scrolled.Step? {
+            switch keyCode {
+            case 126: .lineUp
+            case 125: .lineDown
+            case 116: .pageUp
+            case 121: .pageDown
+            case 49: shift ? .pageUp : .pageDown
+            case 115: .top
+            case 119: .bottom
+            default: nil
+            }
+        }
+
+        private func scroll(_ step: Scrolled.Step) {
+            let line = 40 * TableViewer.lineRatio(textSize: showing.request.textSize, zoom: zoom)
+            let y = Scrolled.target(step, from: scrolledTo.place, line: line)
+            withAnimation(.smooth(duration: 0.15)) { position.scrollTo(y: y) }
         }
 
         /// Over the sheet the rows scroll; anywhere else the scroll stops here, so the chat
@@ -146,60 +179,5 @@ enum TableClick {
 
     extension FocusedValues {
         @Entry var tableZoom: TableZoomCommand?
-    }
-
-    /// The table viewer's place in the responder chain. It takes the keyboard while the viewer is
-    /// up (left with the message box, Return would send a draft you can't see), gives it back on
-    /// close, and answers Edit › Copy, so ⌘C copies the table through the menu.
-    final class TableResponder: NSView, NSMenuItemValidation {
-        var copyTable: () -> Void = {}
-        /// What had the keyboard before the viewer opened, and where.
-        private weak var held: NSResponder?
-        private weak var home: NSWindow?
-
-        override var acceptsFirstResponder: Bool { true }
-
-        @objc func copy(_ sender: Any?) { copyTable() }
-
-        func validateMenuItem(_ item: NSMenuItem) -> Bool { item.action == #selector(copy(_:)) }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            guard let window, home == nil else { return }
-            home = window
-            held = Self.owner(of: window.firstResponder)
-            window.makeFirstResponder(self)
-        }
-
-        /// A text field being typed in has the window's shared field editor as the first
-        /// responder, which belongs to no field once the field lets go of it: the field is what
-        /// gets the keyboard back.
-        static func owner(of responder: NSResponder?) -> NSResponder? {
-            if let editor = responder as? NSTextView, editor.isFieldEditor, let field = editor.delegate as? NSResponder
-            {
-                return field
-            }
-            return responder
-        }
-
-        /// Gives the keyboard back to what had it, unless something else has taken it since.
-        func giveBack() {
-            guard let home, home.firstResponder === self || home.firstResponder === home else { return }
-            home.makeFirstResponder(held)
-        }
-    }
-
-    struct TableResponding: NSViewRepresentable {
-        let copy: () -> Void
-
-        func makeNSView(context: Context) -> TableResponder {
-            let view = TableResponder()
-            view.copyTable = copy
-            return view
-        }
-
-        func updateNSView(_ view: TableResponder, context: Context) { view.copyTable = copy }
-
-        static func dismantleNSView(_ view: TableResponder, coordinator: ()) { view.giveBack() }
     }
 #endif
