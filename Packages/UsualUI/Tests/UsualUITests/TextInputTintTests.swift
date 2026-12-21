@@ -28,10 +28,7 @@
 
         /// The colours of a field that has the keyboard, in a dark window.
         private func colours(tinted: Bool) -> Colours? {
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 300, height: 60), styleMask: [.titled], backing: .buffered,
-                defer: false)
-            window.isReleasedWhenClosed = false
+            let window = FocusWindow.make(width: 300, height: 60)
             window.appearance = NSAppearance(named: .darkAqua)
             window.contentView = NSHostingView(rootView: Field(tinted: tinted))
             for _ in 0..<6 {

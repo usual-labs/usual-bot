@@ -143,13 +143,19 @@ struct JSONRPCChannelTests {
     }
 
     @Test func aSlowCallOnASocketThatAnswersAPingStaysOpen() async throws {
-        let (channel, socket) = try await canonicalChannel(probeAfter: .milliseconds(50))
+        // The ping has as long as it needs: with 50 ms, an answer this test sent a moment late
+        // timed out first, and the socket closed as it should have.
+        let (channel, socket) = try await canonicalChannel(probeAfter: .milliseconds(50), busyPingLimit: .seconds(3600))
         async let reply = channel.call("profiles.list")
         try await waitUntil { socket.sent.contains { $0["method"] == "gateway.ping" } }
         let ping = try #require(socket.sent.first { $0["method"] == "gateway.ping" })
         try socket.deliver(["jsonrpc": "2.0", "id": ping["id"] ?? .null, "result": ["ok": true]])
-        // sleep-ok: long enough for a probe that wrongly closed it
-        try await Task.sleep(for: .milliseconds(200))
+        // A probe that wrongly closes the socket does so before it ends.
+        for _ in 0..<1000 where await channel.isProbing {
+            // sleep-ok: polls until the probe has read the answer, as `waitUntil` does
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await !channel.isProbing)
         #expect(await channel.isOpen)
         let call = try #require(socket.sent.first { $0["method"] == "profiles.list" })
         try socket.deliver(["jsonrpc": "2.0", "id": call["id"] ?? .null, "result": ["profiles": []]])

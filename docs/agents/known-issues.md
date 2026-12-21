@@ -78,25 +78,33 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   `prompt.submit` with one admission ID and listed the message under another, and failed on CI twice
   in a row (18 December 2026) when the list was read first and the receipt then overwrote it. A wait
   that gives up names its line and what it saw (`seen:`): pass the chat's `seenByWait` to yours.
-- **The UsualUI run sometimes aborts in AutoFill** ("Cannot form weak reference to … NSWindow",
-  signal 6), about 3 runs in 90 locally, only under load (18 December 2026). The crash report's
-  backtrace: `SPSafariPlatformSupport _observeNotificationsForTextField:keyWindow:`, from a
-  ViewBridge block deferred to the main run loop, run inside `ComposerRoomTests.settle()`'s
-  `RunLoop.main.run`. So AutoFill set itself up for a text field in some test's window and finished
-  after that window was freed. Which test's field is unknown: focusing fields (`FieldScrollTests`,
-  `RichTextTests`) and freeing their windows before running the run loop didn't repeat it. Next:
-  catch it under lldb to read the window's content view, or keep every test window that takes focus
-  alive for the run and see whether the aborts stop. The crash reports are in
-  `~/Library/Logs/DiagnosticReports/swiftpm-testing-helper-*.ips`.
+- **A test window that puts a field in focus lives for the whole run** (`FocusWindow`). As a field
+  takes focus, AppKit's AutoFill queues work for it on the main run loop, and whichever test runs the
+  run loop next runs it. With the window freed by then, the UsualUI run aborted: "Cannot form weak
+  reference to … NSWindow" (`SPSafariPlatformSupport`, 18 December 2026) or "this method is supposed
+  to only be invoked on top level items" (`NSAutoFillHeuristicController` → `previousValidKeyView`,
+  CI on 21 December, and 1 run in 30 locally). The backtrace names the test whose run loop it was
+  (`ComposerRoomTests`, `TranscriptScrollerTests`, the top-level loop), never the field's. Make such a
+  window with `FocusWindow.make`, never close it, and never swap its content view. AppKit has an
+  undocumented `NSAutoFillHeuristicsEnabled` default; it isn't used, as nothing says what reads it.
 - `GatewaySearchTests.anAnswerToAnOlderQueryIsDropped` failed while the shared wait was 1 s (last
   seen 14 November 2026). Since the wait became 5 s it hasn't, and 200 repeated runs passed on
   23 November. If it comes back, the race is still unknown.
-- The web's browser test "answers a question with one of its choices" failed once on CI (13 December
-  2026): Scribe's question card wasn't found within 10 s. About 60 local runs didn't repeat it, with
-  a cold Vite cache, two workers, a 6× slower CPU, UTC at the run's time, and the long demo chat
-  arriving late. Any modal over the page also hides `main` from role queries, and gives the same
-  "not found". CI now keeps a failed browser test's trace (`browser-test-traces`): read it before
-  changing the test.
+- **A wait in a UsualUI test has no deadline on the clock when what it waits for needs the main
+  actor.** A full run shares it with every suite: a 10 ms sleep in a wait came back 9 s late
+  (21 December 2026), and `SidePanelSlideTests.aClosedKeptPanelIsInert`'s ten-second wait failed 10
+  runs in 30 locally and once on CI with the panel right. Wait on the event (`PanelLog.until`).
+- `SidePanelSlideTests.theFrameAfterTheTurnsHasAlreadyMoved` failed once in 30 local runs (21 December
+  2026) with `frame → 0.0`: `NSScreen.main` reported a `minimumRefreshInterval` of 0 for a moment,
+  and `SlideClock.frameInterval` takes it as it is. In the app that's at most one frame that doesn't
+  move. Not fixed.
+- The web's browser test "answers a question with one of its choices" failed on CI (13 and
+  21 December 2026): Scribe's question card wasn't found within 10 s. The 21 December trace: the
+  first look ran before the card was drawn; the screencast then shows the card from about 2 s into
+  the wait, yet no later look found it, with no request in flight and no modal on screen; right after
+  the wait gave up the page drew Scribe's long history in a burst. So the page's main thread was most
+  likely busy rendering that history (`pnpm dev`, React's development build) for the rest of the
+  wait. About 60 local runs didn't repeat it. Read `browser-test-traces` before changing the test.
 
 ## Mac
 
