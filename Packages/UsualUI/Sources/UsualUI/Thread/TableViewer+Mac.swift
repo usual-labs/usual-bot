@@ -61,7 +61,7 @@ enum TableClick {
             .accessibilityAction(.escape, close)
             .onKeyEvents(.keyDown) { key($0) }
             .onKeyEvents(.scrollWheel) { scroll($0) }
-            .watchesForTakenClicks($quietSince)
+            .watchesForStolenClicks($quietSince)
             .background {
                 TableResponding(copy: copy).frame(width: 0, height: 0).accessibilityHidden(true)
             }
@@ -137,21 +137,6 @@ enum TableClick {
 
             private static let log = Logger(subsystem: "UsualBot", category: "table")
         #endif
-    }
-
-    extension View {
-        /// Keeps `quietSince` at the last moment a click could have been taken by something other
-        /// than the viewer: the app or a window coming forward, or a menu closing.
-        fileprivate func watchesForTakenClicks(_ quietSince: Binding<TimeInterval>) -> some View {
-            let now = { quietSince.wrappedValue = ProcessInfo.processInfo.systemUptime }
-            return
-                self
-                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
-                    _ in now()
-                }
-                .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in now() }
-                .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in now() }
-        }
     }
 
     /// The open table's zoom, for View › Zoom In, Zoom Out and Actual Size while it shows.

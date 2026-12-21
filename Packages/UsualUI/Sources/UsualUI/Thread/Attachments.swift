@@ -229,6 +229,8 @@ struct AttachmentChips: View {
     /// Takes a paste out of the attachments and puts its text in the box.
     var putBack: ((Attachment, String) -> Void)?
 
+    @Environment(\.pictureViewing) var pictureViewing
+
     /// The picture being marked up.
     @State private var marking: Attachment?
     /// Marked-up pictures' originals and marks, by the marked copy's ID, to carry on from.
@@ -309,6 +311,20 @@ struct AttachmentChips: View {
         if copy != nil { marked[now.id] = MarkedPicture(original: original, markup: markup) }
     }
 
+    /// Mac: a picture waiting here opens in the window's picture viewer, among the box's others.
+    /// iPhone keeps its sheet.
+    func viewing(_ attachment: Attachment) -> (() -> Void)? {
+        #if os(macOS)
+            let pictures = attachments.filter { $0.kind == .image }
+            guard let pictureViewing, let start = pictures.firstIndex(where: { $0.id == attachment.id }) else {
+                return nil
+            }
+            return { pictureViewing.show(pictures.map(ChatPicture.init(waiting:)), start) }
+        #else
+            return nil
+        #endif
+    }
+
     #if os(iOS)
         /// Inside the scroll view, where the remove buttons' hit areas reach past the tiles.
         private static let margin: CGFloat = 10
@@ -327,6 +343,8 @@ struct AttachmentTile: View {
     /// Where the file is on the gateway: to load an image this device doesn't have, and to open
     /// the file in the viewer.
     var gatewayPath: String?
+    /// Opens a picture that isn't on the gateway yet in the window's picture viewer.
+    var view: (() -> Void)?
 
     @Environment(\.media) private var store
     @Environment(\.mediaProfile) private var profile
@@ -424,11 +442,13 @@ struct AttachmentTile: View {
 
     private var canOpenImage: Bool { data != nil || (openFile != nil && gatewayPath != nil) }
 
-    /// In the viewer when the image is on the gateway; otherwise (waiting in the message box, or
-    /// no viewer here) full size in a sheet.
+    /// In the viewer when the image is on the gateway, or waiting in a Mac window's message box;
+    /// otherwise (iPhone's message box, the ⌥Space panel, no viewer here) full size in a sheet.
     private func openImage() {
         if let openFile, let gatewayPath {
             openFile(ViewedFile(source: .gateway(gatewayPath), name: name, profile: profile, kind: .image, data: data))
+        } else if let view {
+            view()
         } else {
             viewing = data != nil
         }

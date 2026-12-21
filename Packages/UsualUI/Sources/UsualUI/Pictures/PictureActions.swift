@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
     import UIKit
 #endif
 
-/// Copy and, on iPhone, Save to Photos, for the picture viewer.
+/// Copy, and Open in Preview on the Mac or Save to Photos on iPhone, for the picture viewer.
 enum PictureActions {
     /// The picture's type, from its name; `nil` when the name doesn't say.
     static func type(of name: String) -> UTType? {
@@ -34,6 +34,18 @@ enum PictureActions {
             }
         #endif
     }
+
+    #if os(macOS)
+        /// Opens the picture's file in Preview, or in what opens pictures here when Preview is gone.
+        @MainActor static func openInPreview(_ file: URL) {
+            let workspace = NSWorkspace.shared
+            guard let preview = workspace.urlForApplication(withBundleIdentifier: "com.apple.Preview") else {
+                workspace.open(file)
+                return
+            }
+            workspace.open([file], withApplicationAt: preview, configuration: NSWorkspace.OpenConfiguration())
+        }
+    #endif
 
     #if os(iOS)
         struct PhotosDenied: LocalizedError {

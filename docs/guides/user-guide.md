@@ -458,12 +458,17 @@ sending also puts the keyboard away; tap the message box to write again.
   reply. Without Hermes 1.0, or when the Bot can't see it, the link shows as other links do.
 - **Pictures.** Click or tap a picture in a chat or room, yours or a Bot's, to see it full size,
   with every other picture in that chat or room before and after it, oldest first. On the Mac it
-  opens over the window: **←** and **→** move, **Esc** closes, and pinch, a double-click or
-  **⌘+** and **⌘−** zoom (**⌘0** goes back). On iPhone it fills the screen: swipe across to move,
-  pinch or double-tap to zoom, and swipe down to close. **Share**, **Save As…** on the Mac or
-  **Save to Photos** on iPhone, **Copy**, and **Show in Chat**, which closes it and scrolls to the
-  message the picture came with. It shows the pictures this device has loaded. A picture opened
-  from the ⌥Space panel opens in the main window.
+  opens over the window, in a chat's own window too, and so does a picture waiting in the message
+  box, among the others waiting there. **←** and **→** move; a click beside the picture, the
+  close button at the top right or **Esc** closes it. Zoom with the buttons at the top, pinch,
+  a double-click on the picture, **⌘+** and **⌘−** (**⌘0** goes back) or a scroll with **⌘**
+  held; zoomed in, drag or scroll to move around, and a click no longer closes it. Right-click the
+  picture for **Copy**, **Save As…**, **Share…**, **Open in Preview** and **Show in Chat**. On
+  iPhone it fills the screen: swipe across to move, pinch or double-tap to zoom, and swipe down to
+  close. **Share**, **Save As…** on the Mac or **Save to Photos** on iPhone, **Copy**, and **Show
+  in Chat**, which closes it and scrolls to the message the picture came with. It shows the
+  pictures this device has loaded. A picture opened from the ⌥Space panel opens in the main
+  window.
 - **Viewing files.** Click a PDF or a Markdown file (`.md`) in a chat or room, whether a Bot sent
   it, named it in its reply or you attached it, to read it beside the conversation. On the Mac it
   opens on the right, where the profile opens, and you can drag its edge to make it wider; on

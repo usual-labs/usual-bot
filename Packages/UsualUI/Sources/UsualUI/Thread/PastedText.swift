@@ -220,7 +220,8 @@ extension AttachmentChips {
         } else if VoiceNote.isVoiceNote(attachment.name) {
             VoiceNoteTile(attachment: attachment, recorder: voiceNotes)
         } else {
-            AttachmentTile(kind: attachment.kind, name: attachment.name, imageData: attachment.data)
+            AttachmentTile(
+                kind: attachment.kind, name: attachment.name, imageData: attachment.data, view: viewing(attachment))
         }
     }
 }

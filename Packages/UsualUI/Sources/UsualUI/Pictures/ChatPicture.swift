@@ -15,6 +15,8 @@ struct ChatPicture: Identifiable, Equatable {
     /// Who sent it and when, when known.
     let author: MessageHit.Author?
     let date: Date?
+    /// All there is of a picture waiting in the message box, not sent yet.
+    let data: Data?
 
     init(_ item: LibraryItem) {
         id = item.id
@@ -24,6 +26,7 @@ struct ChatPicture: Identifiable, Equatable {
         self.item = item
         author = item.author
         date = item.date
+        data = nil
     }
 
     init(_ request: PictureRequest) {
@@ -34,6 +37,19 @@ struct ChatPicture: Identifiable, Equatable {
         item = nil
         author = nil
         date = nil
+        data = nil
+    }
+
+    /// A picture in the message box, before it's sent: on no gateway yet, from no one.
+    init(waiting attachment: Attachment) {
+        id = "waiting-\(attachment.id)"
+        source = .gateway(attachment.name)
+        name = attachment.name
+        profile = nil
+        item = nil
+        author = nil
+        date = nil
+        data = attachment.data
     }
 
     /// The message that holds it, for Show in Chat.
@@ -103,6 +119,8 @@ struct PictureOpener: Equatable {
 /// The window's picture viewer: opens a picture among the pictures of the chat it's in.
 struct PictureViewing: Equatable {
     let open: (Contact.ID, PictureRequest) -> Void
+    /// Pictures that aren't a chat's yet (the message box's), opened at one of them.
+    var show: ([ChatPicture], Int) -> Void = { _, _ in }
 
     static func == (lhs: Self, rhs: Self) -> Bool { true }
 }
