@@ -170,7 +170,8 @@
 
         private static let tall: MarkdownTable = {
             let rows = (1...80).map { "| host-\($0) | eu-west | \($0 * 3) % | a note that runs on a little |" }
-            let markdown = "| Server | Region | CPU | Notes |\n| --- | --- | ---: | --- |\n" + rows.joined(separator: "\n")
+            let markdown =
+                "| Server | Region | CPU | Notes |\n| --- | --- | ---: | --- |\n" + rows.joined(separator: "\n")
             for case .table(let table) in MarkdownBlock.parse(markdown) { return table }
             return MarkdownTable([])
         }()
@@ -194,7 +195,10 @@
             }
             let measured = count()
             #expect(measured > 0)
-            let scroller = try #require(scrollViews(in: host).max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) })
+            let scroller = try #require(
+                scrollViews(in: host).max {
+                    ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0)
+                })
             for y in stride(from: 200, through: 1600, by: 200) {
                 scroller.contentView.scroll(to: NSPoint(x: 0, y: CGFloat(y)))
                 scroller.reflectScrolledClipView(scroller.contentView)
@@ -202,6 +206,46 @@
             }
             #expect(scroller.contentView.bounds.minY > 1000)
             #expect(count() == measured)
+            window.close()
+        }
+
+        // MARK: - Find's jump
+
+        private func markers(in view: NSView) -> [NSView] {
+            (view is JumpMarker.MarkerView ? [view] : []) + view.subviews.flatMap(markers)
+        }
+
+        /// Find matched a word only in the reply's table: the card is outlined, and the jump (the
+        /// marker the conversation scrolls to) is on it, not on the words before it.
+        @Test func findsJumpLandsOnTheCardThatHoldsThePhrase() async throws {
+            let item = TranscriptItem(
+                id: 7_300_000,
+                content: .assistant("Before.\n\n| Name | Note |\n| --- | --- |\n| one | a zebra crossing |\n\nAfter."))
+            let finder = ChatFinder()
+            finder.show("chat")
+            finder.items = { [item] }
+            finder.open()
+            finder.query = "zebra crossing"
+            finder.queryChanged()
+            await finder.searched()
+            #expect(finder.matches == [item.id])
+
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 1000, height: 800), styleMask: [.titled], backing: .buffered,
+                defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(
+                rootView: ItemView(item: item, agentName: "Ops", isWriting: true)
+                    .environment(\.chatFinder, finder)
+                    .environment(\.highlightedItem, item.id)
+                    .frame(width: 900))
+            let host = try #require(window.contentView)
+            settle(window, until: { !markers(in: host).isEmpty }) { markers(in: host).map(\.frame.height) }
+            let found = markers(in: host)
+            #expect(found.count == 1)
+            // "Before." alone is one line's bubble, about 53 pt outlined; the card is two rows
+            // under its buttons' room.
+            #expect((found.first?.frame.height ?? 0) > 80)
             window.close()
         }
 

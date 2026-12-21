@@ -103,7 +103,11 @@ struct TableViewer: View {
             // Kept for the keys, in a box no view reads: scrolling runs no body.
             scrolledTo.place = place
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
         #if DEBUG
             .defaultScrollAnchor(
                 UserDefaults.standard.bool(forKey: "demo-table-end") ? .bottom : .top, for: .initialOffset)

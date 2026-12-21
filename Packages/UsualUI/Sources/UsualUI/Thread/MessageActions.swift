@@ -212,9 +212,11 @@ struct MessageRow<Content: View>: View {
                 .environment(\.detectedText, found)
                 #if os(macOS)
                     // A table card's own menu ends with the message's, so a right-click on it can reply.
-                    .environment(\.messageMenu, actions.map { actions in
-                        MessageMenu(item: item, actions: actions) { AnyView(menu(actions)) }
-                    })
+                    .environment(
+                        \.messageMenu,
+                        actions.map { actions in
+                            MessageMenu(item: item, actions: actions) { AnyView(menu(actions)) }
+                        })
                 #endif
                 // A reply split around a table marks its first text bubble's middle (`SplitReply`).
                 .alignmentGuide(.messageMiddle) { $0[explicit: .messageMiddle] ?? $0[VerticalAlignment.center] }

@@ -28,6 +28,9 @@ enum MarkdownBlock: Equatable {
     @MainActor static func blocks(of markdown: String) -> [MarkdownBlock] {
         if let blocks = parsed.value(markdown) { return blocks }
         parses += 1
+        #if DEBUG
+            ParseCounts.shared.add(markdown)
+        #endif
         let blocks = parse(markdown)
         parsed.keep(blocks, for: markdown)
         return blocks
@@ -40,9 +43,6 @@ enum MarkdownBlock: Equatable {
     /// Splits a reply into blocks: `MEDIA:` lines (Hermes's line-level file delivery) become media
     /// blocks, `::preview` lines widgets, and everything between them is Markdown.
     static func parse(_ markdown: String) -> [MarkdownBlock] {
-        #if DEBUG
-            ParseCounts.shared.add(markdown)
-        #endif
         // "\r\n" is one Character in Swift, so splitting on "\n" alone wouldn't find its lines.
         let markdown = markdown.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         var blocks: [MarkdownBlock] = []
@@ -248,8 +248,8 @@ enum MarkdownBlock: Equatable {
 }
 
 #if DEBUG
-    /// Tests: how many times a text a test watches was parsed, whoever parsed it. Other texts
-    /// aren't kept.
+    /// Tests: `MarkdownBlock.parses` for the texts a test watches, which other tests parsing at
+    /// the same time don't move. Other texts aren't kept.
     final class ParseCounts: @unchecked Sendable {
         static let shared = ParseCounts()
         private let lock = NSLock()

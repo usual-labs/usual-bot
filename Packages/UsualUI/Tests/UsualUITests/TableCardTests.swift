@@ -94,12 +94,18 @@ struct TableCardTests {
 
     // MARK: - Find
 
-    @Test func findOutlinesThePartThatHoldsTheMatch() {
-        let segments = ReplySegment.split(MarkdownBlock.parse("Before.\n\n\(Self.table)\n\nAfter."))
-        #expect(ReplySegment.found(in: segments) { $0.contains("Qdrant") } == 1)
-        #expect(ReplySegment.found(in: segments) { $0.contains("After") } == 2)
+    @Test @MainActor func findOutlinesThePartsThatHoldTheMatchAndJumpsToTheFirst() {
+        let segments = ReplySegment.split(MarkdownBlock.parse("Before Qdrant.\n\n\(Self.table)\n\nAfter."))
+        // Only in the card: the card alone is outlined, and the jump lands on it.
+        let cost = ReplySegment.found(in: segments) { $0.contains("a month") }
+        #expect(cost.outlined == [1] && cost.jump == 1)
+        // In the words before it and in the card: both, the jump on the first.
+        let qdrant = ReplySegment.found(in: segments) { $0.contains("Qdrant") }
+        #expect(qdrant.outlined == [0, 1] && qdrant.jump == 0)
+        #expect(ReplySegment.found(in: segments) { $0.contains("After") }.jump == 2)
         // A jump with no phrase (a search result, a link) outlines the first part.
-        #expect(ReplySegment.found(in: segments, matching: nil) == 0)
+        let none = ReplySegment.found(in: segments, matching: nil)
+        #expect(none.outlined == [0] && none.jump == 0)
     }
 
     // MARK: - The card's width
@@ -249,7 +255,8 @@ struct TableCardTests {
         #expect(Scrolled.target(.pageUp, from: place, line: 40) == 0)
         #expect(Scrolled.target(.bottom, from: place, line: 40) == 800)
         #expect(Scrolled.target(.top, from: place, line: 40) == 0)
-        #expect(Scrolled.target(.pageDown, from: Scrolled.Place(offset: 700, visible: 500, content: 1300), line: 40) == 800)
+        #expect(
+            Scrolled.target(.pageDown, from: Scrolled.Place(offset: 700, visible: 500, content: 1300), line: 40) == 800)
         #if os(macOS)
             #expect(TableViewer.step(keyCode: 49, shift: false) == .pageDown)
             #expect(TableViewer.step(keyCode: 49, shift: true) == .pageUp)

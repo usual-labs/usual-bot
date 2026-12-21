@@ -236,8 +236,9 @@ struct FindTextTests {
     #if os(macOS)
         /// What the Mac draws for a message, each a text Find marks in, built the way the views
         /// build them: your bubble's words (`UserBubbleContent`), a reply's runs of paragraphs,
-        /// headings, list items and quotes in one text view each (`MarkdownView`), code and each
-        /// table cell.
+        /// headings, list items and quotes in one text view each (`MarkdownView`), code, and each
+        /// table on its card (`SplitReply`): a header that sorts as a `Text`, each other cell a
+        /// text view.
         private func drawnTexts(_ item: TranscriptItem) -> [Drawn] {
             switch item.content {
             case .user(let text):
@@ -253,7 +254,8 @@ struct FindTextTests {
             }
         }
 
-        /// A reply as `MarkdownView` draws it on the Mac.
+        /// A reply as the Mac draws it: its parts between tables as `MarkdownView` does, each table
+        /// on a card (`TableCard`).
         private func reply(_ text: String) -> [Drawn] {
             var drawn: [Drawn] = []
             var flow: [MarkdownBlock] = []
@@ -272,7 +274,12 @@ struct FindTextTests {
                     }
                 case .table(let table):
                     endFlow()
-                    for cell in table.header + table.rows.joined() {
+                    // The card's headers sort, so they're buttons with a `Text`, marked over
+                    // their plain words (`FindHighlight.marked`).
+                    for cell in table.header {
+                        drawn.append(.text(NSAttributedString(string: String(cell.characters))))
+                    }
+                    for cell in table.rows.joined() {
                         drawn.append(.text(RichText.cell(cell, size: 15, isHeader: false, alignment: .leading)))
                     }
                 case .math(let source) where !source.display:

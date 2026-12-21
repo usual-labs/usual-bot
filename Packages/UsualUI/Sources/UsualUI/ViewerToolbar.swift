@@ -61,7 +61,7 @@ enum ToolbarStrip {
         var click: () -> Void = {}
         private weak var home: NSWindow?
         /// The items this hid, to show again: none another part of the app hid.
-        private var hidden: [NSToolbarItem] = []
+        private var hiddenItems: [NSToolbarItem] = []
         private var monitor: Any?
         private var observers: [NSObjectProtocol] = []
         private var press: (at: TimeInterval, point: CGPoint)?
@@ -78,13 +78,13 @@ enum ToolbarStrip {
 
         private func start(_ window: NSWindow) {
             home = window
-            hidden = (window.toolbar?.items ?? []).filter { item in
+            hiddenItems = (window.toolbar?.items ?? []).filter { item in
                 // Spaces and the sidebar's tracking separator draw nothing, and hiding the
                 // separator would move the toolbar's items.
                 !item.isHidden && !(item is NSTrackingSeparatorToolbarItem)
                     && ![.space, .flexibleSpace].contains(item.itemIdentifier)
             }
-            for item in hidden { item.isHidden = true }
+            for item in hiddenItems { item.isHidden = true }
             observers = [
                 NSApplication.didBecomeActiveNotification, NSWindow.didBecomeKeyNotification,
                 NSMenu.didEndTrackingNotification,
@@ -102,8 +102,8 @@ enum ToolbarStrip {
         }
 
         func stop() {
-            for item in hidden { item.isHidden = false }
-            hidden = []
+            for item in hiddenItems { item.isHidden = false }
+            hiddenItems = []
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
             for observer in observers { NotificationCenter.default.removeObserver(observer) }

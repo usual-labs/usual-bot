@@ -26,27 +26,25 @@ enum ReplySegment: Equatable {
         blocks.contains { if case .table = $0 { true } else { false } }
     }
 
-    /// The words Find looks for in this part, as `FindText` counts them: each block's, each cell's.
+    /// The words Find counts in this part (`FindText`): each block's, each cell's.
     var findableTexts: [String] {
         switch self {
-        case .table(let table): (table.header + table.rows.joined()).map { String($0.characters) }
-        case .text(let blocks):
-            blocks.flatMap { block -> [String] in
-                switch block {
-                case .paragraph(let text), .heading(_, let text), .listItem(_, _, let text), .quote(let text):
-                    [String(text.characters)]
-                case .code(let language, let code): language?.lowercased() == "mermaid" ? [] : [code]
-                default: []
-                }
-            }
+        case .table(let table): FindText.reply([.table(table)])
+        case .text(let blocks): FindText.reply(blocks)
         }
     }
 
-    /// The part Find outlines when it jumps to the message: the first that holds the phrase, or the
-    /// first part when nothing names one (a search result, a link to the message).
-    static func found(in segments: [ReplySegment], matching: ((String) -> Bool)?) -> Int {
-        guard let matching else { return 0 }
-        return segments.firstIndex { $0.findableTexts.contains(where: matching) } ?? 0
+    /// The parts Find outlines when it jumps to the message, and the one the jump lands on: each
+    /// part that holds the phrase, the first of them taking the jump; the first part alone when
+    /// nothing names a phrase (a search result, a link to the message) or none holds it.
+    static func found(in segments: [ReplySegment], matching: ((String) -> Bool)?) -> (
+        outlined: Set<Int>, jump: Int
+    ) {
+        let holding = matching.map { matching in
+            segments.indices.filter { segments[$0].findableTexts.contains(where: matching) }
+        }
+        guard let holding, let first = holding.first else { return ([0], 0) }
+        return (Set(holding), first)
     }
 }
 
@@ -100,6 +98,7 @@ struct SplitReply: View {
             items.isEmpty ? blocks : DetectedText.marked(blocks, source: text, items: items))
         let highlight = found == nil ? nil : foundWords.highlight
         let foundAt = ReplySegment.found(in: segments, matching: highlight.map { h in { !h.ranges(in: $0).isEmpty } })
+        let outlined = { (index: Int) in found != nil && foundAt.outlined.contains(index) ? found : nil }
         let firstText = segments.firstIndex { if case .text = $0 { true } else { false } }
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(segments.indices, id: \.self) { index in
@@ -108,7 +107,7 @@ struct SplitReply: View {
                     case .text(let run):
                         AgentBubble(
                             joinsAbove: joinsAbove && index == 0, joinsBelow: joinsBelow && index == segments.count - 1,
-                            found: foundAt == index ? found : nil
+                            found: outlined(index), jumpsHere: foundAt.jump == index
                         ) {
                             MarkdownView(blocks: run)
                         }
@@ -117,7 +116,7 @@ struct SplitReply: View {
                             $0[VerticalAlignment.center]
                         }
                     case .table(let table):
-                        TableCard(table: table, found: foundAt == index ? found : nil)
+                        TableCard(table: table, found: outlined(index), jumpsHere: foundAt.jump == index)
                     }
                 }
                 .padding(.top, index == 0 ? 0 : Self.cardGap)
@@ -234,6 +233,8 @@ struct TableCard: View {
     /// `false` in a bubble or a document: no fill of its own, and the table keeps to its width.
     var framed = true
     var found: Int? = nil
+    /// Find's jump lands on this card (`SplitReply`).
+    var jumpsHere = true
     @State private var sort: TableSort?
     @State private var copied = false
     @Environment(\.messageTextSize) private var messageSize
@@ -294,7 +295,7 @@ struct TableCard: View {
                 }
             }
             .background {
-                if let found { FoundHighlight(item: found, cornerRadius: 24) }
+                if let found { FoundHighlight(item: found, cornerRadius: 24, jumpsHere: jumpsHere) }
             }
             #if os(macOS)
                 // iPhone has none: a long press there is the message's own menu, and Copy and
