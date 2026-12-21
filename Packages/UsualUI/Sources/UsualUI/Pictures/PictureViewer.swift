@@ -41,9 +41,8 @@ struct PictureViewer: View {
     @State private var note: String?
     #if os(macOS)
         @State var saving = false
-        /// What had the keyboard before the viewer opened, such as the message box: given back on
-        /// close. Left with it, Return under the viewer would send a draft you can't see.
-        @State private var heldFocus: NSResponder?
+        /// The bar's Share picker, which a click beside the picture dismisses without closing.
+        @State var sharePicker = SharePicker()
         /// The press a click on the backdrop began with (`NSEvent.timestamp`), and when the
         /// window last came forward or a menu ended: a click that did either doesn't close.
         @State var press: (at: TimeInterval, count: Int)?
@@ -115,17 +114,12 @@ struct PictureViewer: View {
             .onKeyEvents(.keyDown) { event in key(event) }
             .onKeyEvents(.scrollWheel) { event in scroll(event) }
             .watchesForStolenClicks($quietSince)
-            .onAppear {
-                guard let window = NSApp.keyWindow else { return }
-                heldFocus = window.firstResponder
-                window.makeFirstResponder(nil)
+            .background {
+                PictureResponding(canCopy: { shown != nil }) { run(.copy) }
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
             }
-            .onDisappear {
-                if let heldFocus, let window = NSApp.keyWindow, window.firstResponder === window {
-                    window.makeFirstResponder(heldFocus)
-                }
-                heldFocus = nil
-            }
+            .onAppear { sharePicker.ended = { [quietSince = $quietSince] in quietSince.wrappedValue = Self.now } }
             .focusedSceneValue(\.pictureZoom, PictureZoomCommand(zoom: $zoom))
             .fileExporter(
                 isPresented: $saving, item: shown?.data ?? Data(),
@@ -223,8 +217,9 @@ struct PictureViewer: View {
     }
 
     #if os(macOS)
-        /// Room for the bar above and the arrows beside.
-        static let margin = EdgeInsets(top: 64, leading: 72, bottom: 32, trailing: 72)
+        /// Room for the bar above and the arrows beside; as much below as above, so the picture
+        /// sits in the middle.
+        static let margin = EdgeInsets(top: 64, leading: 72, bottom: 64, trailing: 72)
     #else
         static let margin = EdgeInsets()
     #endif
@@ -373,6 +368,9 @@ struct PictureViewer: View {
                 #if os(macOS)
                     // A click on the name doesn't reach the backdrop, which would close.
                     .contentShape(Rectangle())
+                    // The caption's line leaves room below for descenders, so the block's middle
+                    // sits a point under the buttons' without this.
+                    .padding(.bottom, 2)
                 #endif
                 Spacer(minLength: 8)
                 #if os(macOS)
@@ -383,6 +381,8 @@ struct PictureViewer: View {
                         zoomButtons
                         closeButton.padding(.leading, 6)
                     }
+                    // One shape for the row: a near miss between two buttons isn't the backdrop.
+                    .contentShape(Rectangle())
                     .fixedSize()
                     .layoutPriority(1)
                 #endif
@@ -456,10 +456,15 @@ struct PictureViewer: View {
                 .disabled(shown == nil)
         #endif
         if let file = shown?.file {
-            ShareLink(item: file) { PictureViewerButton.icon("square.and.arrow.up") }
-                .buttonStyle(.clickable)
-                .tip("Share")
-                .accessibilityLabel(Text("Share"))
+            #if os(macOS)
+                PictureViewerButton(title: "Share", systemImage: "square.and.arrow.up") { sharePicker.show(file) }
+                    .background(SharePickerAnchor(picker: sharePicker))
+            #else
+                ShareLink(item: file) { PictureViewerButton.icon("square.and.arrow.up") }
+                    .buttonStyle(.clickable)
+                    .tip("Share")
+                    .accessibilityLabel(Text("Share"))
+            #endif
         }
     }
 

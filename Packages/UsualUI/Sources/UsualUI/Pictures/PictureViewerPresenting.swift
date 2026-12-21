@@ -22,6 +22,9 @@ private struct PictureViewerPresenting: ViewModifier {
     let showInChat: (Contact.ID, Int) -> Void
 
     @State private var showing: PictureShowing?
+    #if DEBUG && os(macOS)
+        @Environment(\.isOwnChatWindow) private var isOwnChatWindow
+    #endif
 
     func body(content: Content) -> some View {
         content
@@ -73,7 +76,8 @@ private struct PictureViewerPresenting: ViewModifier {
         private func openForStills() async {
             let arguments = ProcessInfo.processInfo.arguments
             let first = arguments.contains("--demo-picture-first")
-            guard first || arguments.contains("--demo-picture"), let library else { return }
+            // The main window's chat; a chat's own window would open it a second time.
+            guard first || arguments.contains("--demo-picture"), !isOwnChatWindow, let library else { return }
             let chat = UserDefaults.standard.string(forKey: AppModel.selectedContactKey) ?? "forge"
             for _ in 0..<40 where !Task.isCancelled {
                 let pictures = library.pictures(chat)

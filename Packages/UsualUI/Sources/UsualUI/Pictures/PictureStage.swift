@@ -8,10 +8,7 @@ enum PictureLayout {
     /// less `margin`, keeping its shape, in the middle of what's left. A small picture is drawn
     /// that large too (`scaledToFit`). Empty when the picture or the room has no size.
     static func fitted(_ pixels: CGSize, in space: CGSize, margin: EdgeInsets) -> CGRect {
-        let box = CGRect(
-            x: margin.leading, y: margin.top,
-            width: max(0, space.width - margin.leading - margin.trailing),
-            height: max(0, space.height - margin.top - margin.bottom))
+        let box = room(in: space, margin: margin)
         guard pixels.width > 0, pixels.height > 0, box.width > 0, box.height > 0 else {
             return CGRect(x: box.midX, y: box.midY, width: 0, height: 0)
         }
@@ -19,6 +16,14 @@ enum PictureLayout {
         let size = CGSize(width: pixels.width * scale, height: pixels.height * scale)
         return CGRect(
             x: box.midX - size.width / 2, y: box.midY - size.height / 2, width: size.width, height: size.height)
+    }
+
+    /// The space less `margin`: where a picture of any shape goes.
+    static func room(in space: CGSize, margin: EdgeInsets) -> CGRect {
+        CGRect(
+            x: margin.leading, y: margin.top,
+            width: max(0, space.width - margin.leading - margin.trailing),
+            height: max(0, space.height - margin.top - margin.bottom))
     }
 
     /// `fitted` as it shows at `scale`, zoomed about the middle of `space` (where `scaleEffect`
@@ -44,12 +49,12 @@ enum PictureClick: Equatable {
     /// A click beside the picture (on the backdrop, outside `keep`: the picture as it shows, or
     /// the "Try Again" box) closes. Nothing closes while zoomed in, whatever the click lands on:
     /// you're looking closely, and a click is how a pan starts. A drag doesn't close, nor does a
-    /// click that wasn't meant for the viewer: one that brought the window forward or closed a
-    /// menu or the share picker (`settled` false).
-    static func outcome(at point: CGPoint, keep: CGRect?, isZoomed: Bool, moved: CGSize, settled: Bool)
-        -> PictureClick
-    {
-        guard settled, !isZoomed, abs(moved.width) <= slop, abs(moved.height) <= slop else { return .nothing }
+    /// click that wasn't meant for the viewer (`settled` false): one that brought the window
+    /// forward, closed a menu, or came while the share picker or Save panel was up.
+    static func outcome(
+        at point: CGPoint, keep: CGRect?, isZoomed: Bool, moved: CGSize, settled: Bool, covered: Bool = false
+    ) -> PictureClick {
+        guard settled, !covered, !isZoomed, abs(moved.width) <= slop, abs(moved.height) <= slop else { return .nothing }
         if let keep, keep.contains(point) { return .nothing }
         return .close
     }

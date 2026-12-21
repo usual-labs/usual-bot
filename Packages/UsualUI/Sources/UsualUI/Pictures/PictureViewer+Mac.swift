@@ -7,13 +7,23 @@
     extension PictureViewer {
         nonisolated static let stageSpace = "pictureStage"
 
-        /// Where the picture shows now, zoom and pan included; `nil` while there's none to show
-        /// (loading with no small copy, or it failed).
+        /// Now, as `NSEvent.timestamp` counts.
+        static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+        /// Where the picture shows now, zoom and pan included. While it loads with no small copy
+        /// to show, the whole room it will fill, so a click on the spinner doesn't close; `nil`
+        /// when it failed (the "Try Again" box is kept instead).
         func pictureFrame(in size: CGSize) -> CGRect? {
-            guard let pixels = shown?.pixels ?? placeholder?.pixels else { return nil }
+            guard let pixels = shown?.pixels ?? placeholder?.pixels else {
+                return problem == nil ? PictureLayout.room(in: size, margin: Self.margin) : nil
+            }
             let fitted = PictureLayout.fitted(pixels, in: size, margin: Self.margin)
             return PictureLayout.shown(fitted, in: size, scale: zoom.scale * pinch, offset: position)
         }
+
+        /// Something the viewer put up (the share picker, the Save panel) is open: a click on the
+        /// backdrop only dismisses it.
+        var isCovered: Bool { sharePicker.isShowing || saving }
 
         /// A press that moves pans a zoomed picture; one that stays put is a click, which closes
         /// the viewer when it's beside the picture (`PictureClick`). It closes on the press's
@@ -22,9 +32,12 @@
             DragGesture(minimumDistance: 0)
                 .updating($drag) { value, drag, _ in drag = value.translation }
                 .onChanged { _ in
-                    guard press == nil else { return }
+                    // Taken afresh at every mouse-down, so a press whose gesture was cancelled (a
+                    // Control-click that opened the menu, ⌘Tab mid-press) can't stand for the next.
                     let event = NSApp.currentEvent
-                    press = (event?.timestamp ?? ProcessInfo.processInfo.systemUptime, event?.clickCount ?? 1)
+                    if event?.type == .leftMouseDown || press == nil {
+                        press = (event?.timestamp ?? Self.now, event?.clickCount ?? 1)
+                    }
                 }
                 .onEnded { value in
                     let began = press
@@ -40,7 +53,8 @@
                             $0.count == 1 && PictureClick.isSettled(pressedAt: $0.at, quietSince: quietSince)
                         } ?? false
                     let outcome = PictureClick.outcome(
-                        at: value.startLocation, keep: keep, isZoomed: zoom.isZoomed, moved: moved, settled: settled)
+                        at: value.startLocation, keep: keep, isZoomed: zoom.isZoomed, moved: moved,
+                        settled: settled, covered: isCovered)
                     if outcome == .close { close() }
                 }
         }
@@ -164,7 +178,7 @@
                     dx: window.frame.minX + stageFrame.minX, dy: top + stageFrame.minY)
                 Self.log.notice(
                     """
-                    Picture viewer: \(current.name, privacy: .public) fills \(Self.describe(rect), privacy: .public) \
+                    Picture viewer: the picture fills \(Self.describe(rect), privacy: .public) \
                     of \(Int(stageFrame.width))×\(Int(stageFrame.height)); on screen from the top left \
                     \(Self.describe(onScreen), privacy: .public)
                     """)

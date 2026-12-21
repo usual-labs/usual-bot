@@ -65,6 +65,10 @@ public enum Theme {
     /// A button drawn on those pop-ups (Needs You's Update): white with `cardOnGlassEdge` in light,
     /// as a bordered button is, and a lighter grey in dark.
     static let buttonOnGlass = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkOpacity: 0.18)
+    /// Under the Mac picture viewer's round glass buttons: dark enough that their white glyphs
+    /// read at 4.5:1 over a white picture (55 % measured 4.6:1, too close), and over the dark
+    /// backdrop they look as they did without it.
+    static let pictureButtonBacking = Color.black.opacity(0.6)
     /// Off-white and a mid grey in dark mode, as measured in Grok's Mac app: pure white on these
     /// near-black surfaces made regular text look bold. The grey still reads at 4.5:1 or more on
     /// every surface here, the glass message box included.

@@ -4,6 +4,10 @@ import Testing
 
 @testable import UsualUI
 
+#if os(macOS)
+    import AppKit
+#endif
+
 /// Where the Mac viewer's picture sits, what a click beside it does, its menu and zoom buttons.
 struct PictureStageTests {
     /// The Mac viewer's margins: the bar above, the arrows beside.
@@ -48,14 +52,17 @@ struct PictureStageTests {
         let picture = CGRect(x: 300, y: 64, width: 400, height: 704)
         func click(
             _ point: CGPoint, keep: CGRect? = picture, zoomed: Bool = false, moved: CGSize = .zero,
-            settled: Bool = true
+            settled: Bool = true, covered: Bool = false
         ) -> PictureClick {
-            PictureClick.outcome(at: point, keep: keep, isZoomed: zoomed, moved: moved, settled: settled)
+            PictureClick.outcome(
+                at: point, keep: keep, isZoomed: zoomed, moved: moved, settled: settled, covered: covered)
         }
         #expect(click(CGPoint(x: 100, y: 400)) == .close)
         #expect(click(CGPoint(x: 500, y: 400)) == .nothing)
-        // Nothing to show yet: anywhere is beside it.
-        #expect(click(CGPoint(x: 500, y: 400), keep: nil) == .close)
+        // Still loading: the room it will fill is kept, the spinner in its middle included.
+        let room = PictureLayout.room(in: space, margin: margin)
+        #expect(click(CGPoint(x: 500, y: 400), keep: room) == .nothing)
+        #expect(click(CGPoint(x: 30, y: 400), keep: room) == .close)
         // Zoomed in, nothing closes, even where the backdrop shows.
         #expect(click(CGPoint(x: 100, y: 400), zoomed: true) == .nothing)
         // A drag, as a pan is, isn't a click.
@@ -63,12 +70,16 @@ struct PictureStageTests {
         #expect(click(CGPoint(x: 100, y: 400), moved: CGSize(width: 3, height: -3)) == .close)
         // The click that closed a menu or brought the window forward.
         #expect(click(CGPoint(x: 100, y: 400), settled: false) == .nothing)
+        // The share picker or the Save panel is up: the click only dismisses it.
+        #expect(click(CGPoint(x: 100, y: 400), covered: true) == .nothing)
     }
 
     @Test func aPressIsSettledOnlyAfterTheWindowCameForwardOrAMenuEnded() {
         #expect(PictureClick.isSettled(pressedAt: 10, quietSince: 9))
         // The menu ended, or the window came forward, while this press was being handled.
         #expect(!PictureClick.isSettled(pressedAt: 10, quietSince: 10.01))
+        // At the same moment: the press is the one that did it.
+        #expect(!PictureClick.isSettled(pressedAt: 10, quietSince: 10))
         #expect(!PictureClick.isSettled(pressedAt: nil, quietSince: 0))
     }
 
@@ -94,4 +105,35 @@ struct PictureStageTests {
         for _ in 0..<10 { zoom.zoomOut() }
         #expect(!zoom.canZoomOut)
     }
+
+    #if os(macOS)
+        /// The margins the viewer draws with, not a copy: the picture sits in the middle, and the
+        /// rectangle a click is judged against is where it's drawn.
+        @Test func theViewersMarginsCentreThePicture() {
+            let margin = PictureViewer.margin
+            #expect(margin.top == margin.bottom && margin.leading == margin.trailing)
+            // Forge's phone screenshot in a 1100 × 1050 window, whose picture area is 1100 × 998.
+            let rect = PictureLayout.fitted(
+                CGSize(width: 390, height: 844), in: CGSize(width: 1100, height: 998), margin: margin)
+            #expect(abs(rect.minY - 64) < 0.01 && abs(rect.maxY - 934) < 0.01)
+            #expect(abs(rect.midX - 550) < 0.01)
+        }
+
+        /// ⌘C reaches the picture through Edit › Copy, which is on only once it has loaded.
+        @MainActor @Test func editCopyCopiesThePictureOnceItHasLoaded() {
+            let responder = PictureResponder()
+            var loaded = false
+            var copies = 0
+            responder.canCopy = { loaded }
+            responder.copyPicture = { copies += 1 }
+            let item = NSMenuItem(title: "Copy", action: #selector(PictureResponder.copy(_:)), keyEquivalent: "c")
+            #expect(!responder.validateMenuItem(item))
+            responder.copy(nil)
+            #expect(copies == 0)
+            loaded = true
+            #expect(responder.validateMenuItem(item))
+            responder.copy(nil)
+            #expect(copies == 1)
+        }
+    #endif
 }
