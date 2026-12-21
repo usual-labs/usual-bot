@@ -30,8 +30,7 @@
             @ObservationIgnored let sights = KeptSights()
             @ObservationIgnored let zooms = KeptZooms()
             @ObservationIgnored var threads: [Contact.ID: ChatThread] = [:]
-            /// To the first message, which builds them all (`TranscriptWindow`); dropped once
-            /// they're built, as a jump under way keeps the chat at its message.
+            /// A jump far up (`farJumpSteps`).
             var jumps: [Contact.ID: MessageJump] = [:]
         }
 
@@ -140,14 +139,19 @@
             }
         }
 
-        private func build(_ count: Int) {
+        /// Eight chats of `count` messages, each with every row built: a NEW line above the first
+        /// reply widens what's built up to it (`TranscriptWindow.start`), as a jump did before far
+        /// jumps got a window of their own. `allBuilt: false` builds only each one's newest page,
+        /// as a chat opens.
+        private func build(_ count: Int, allBuilt: Bool = true) {
             // `USUALBOT_ZOOM_BENCH_KEPT_ROWS=<count>`: fewer in the chats kept out of sight.
             let kept = ProcessInfo.processInfo.environment["USUALBOT_ZOOM_BENCH_KEPT_ROWS"].flatMap(Int.init) ?? count
             for chat in window.kept {
                 let thread = ChatThread(contactID: chat) { nil }
-                thread.replaceTranscript(with: Self.history(chat == window.shown ? count : min(count, kept)))
+                let messages = chat == window.shown ? count : min(count, kept)
+                thread.replaceTranscript(with: Self.history(messages))
+                if allBuilt { thread.unreadCount = messages }
                 window.threads[chat] = thread
-                window.jumps[chat] = MessageJump(contactID: chat, itemID: 0)
             }
             host.isReleasedWhenClosed = false
             host.contentView = NSHostingView(rootView: Root(window: window))
@@ -157,7 +161,6 @@
                 window.sights.show(chat, of: window.kept)
                 for _ in 0..<4 { frame() }
             }
-            window.jumps = [:]
             for _ in 0..<4 { frame() }
             // At the end of the chat, as it opens. Twice: a jump that landed brings its message
             // back into sight once more (`ConversationScroll.viewportChanged`).
@@ -189,18 +192,22 @@
                 pauses.count, pauses.max() ?? 0)
         }
 
-        /// `800` or `off800`: with the zoom staged, or without (`ZoomStage.isOff`).
-        @Test(arguments: zoomBenchRows ?? []) func oneStep(rows argument: String) {
+        /// `800` or `off800`: with the zoom staged, or without (`ZoomStage.isOff`). `usual800`:
+        /// chats of 800 messages with only their newest page built, as each opens.
+        @Test(arguments: (zoomBenchRows ?? []).filter { !$0.hasPrefix("jump") }) func oneStep(rows argument: String) {
             let off = argument.hasPrefix("off")
+            let usual = argument.hasPrefix("usual")
             let rows = Int(argument.drop(while: { !$0.isNumber })) ?? 100
             Self.prepare(off: off)
             defer { Self.prepare(off: false) }
-            build(rows)
-            let built = window.threads.values.map { $0.state.items.count }.reduce(0, +)
+            build(rows, allBuilt: !usual)
+            let messages = window.threads.values.map { $0.state.items.count }.reduce(0, +)
+            let built = scrollViews().map { $0.anchor?.rows ?? 0 }
             let viewport = shownScroll()?.viewport
             write(
-                (off ? "unstaged, " : "")
-                    + "\(rows) rows a chat, 8 kept chats, \(built) messages, \(Int(viewport?.contentHeight ?? 0)) pt tall, "
+                (off ? "unstaged, " : usual ? "newest page only, " : "")
+                    + "\(rows) messages a chat, 8 kept chats, \(messages) messages, rows built \(built), "
+                    + "\(Int(viewport?.contentHeight ?? 0)) pt tall, "
                     + "at \(Int(viewport?.offset ?? 0)), \(Int(viewport?.height ?? 0)) in sight")
             let first = { () -> Double in
                 window.zoom = .xLarge
@@ -219,6 +226,77 @@
 
 #if os(macOS)
     extension StagedZoomBench {
+        /// `jump100`, `jump300`: a jump far up an 800-message chat, scrolled down until that many
+        /// rows are built, then a zoom and wheel steps down through the held rows and the lots
+        /// added below. Each step's main-thread time: the move with its let-go, if any, and the
+        /// lot built after it, if any, as separate frames.
+        @Test(arguments: (zoomBenchRows ?? []).filter { $0.hasPrefix("jump") })
+        func farJumpSteps(rows argument: String) async throws {
+            let rows = Int(argument.drop(while: { !$0.isNumber })) ?? 100
+            build(800, allBuilt: false)
+            let shown = window.shown
+            window.jumps[shown] = MessageJump(contactID: shown, itemID: 40)
+            let scroll = try #require(shownScroll())
+            func settle(_ seconds: Double) async {
+                let end = Date().addingTimeInterval(seconds)
+                while Date() < end {
+                    frame()
+                    // sleep-ok: the main queue's own work (`ScrollTracker.later`) between frames.
+                    try? await Task.sleep(for: .milliseconds(5))
+                }
+            }
+            await settle(0.5)
+            window.jumps = [:]
+            await settle(0.2)
+            // Down until `rows` are built, a screen at a time.
+            for _ in 0..<2_000 where (scroll.anchor?.rows ?? 0) < rows {
+                scroll.scrollingByHand(true)
+                StagedZoomTests.move(scroll, to: min(scroll.viewport.offset + 400, scroll.viewport.end))
+                await settle(0.03)
+                scroll.scrollingByHand(false)
+                await settle(0.03)
+            }
+            // A third of the way down what's built, with the rest below held by the zoom.
+            StagedZoomTests.move(scroll, to: scroll.viewport.contentHeight / 3)
+            await settle(0.4)
+            let built = scroll.anchor?.rows ?? 0
+            window.zoom = .xLarge
+            let first = frame()
+            let held = scroll.zoomStage?.heldCount ?? 0
+            write("far jump, \(built) rows built: zoom's first frame \(Int(first)) ms, \(held) rows held")
+            // Wheel steps down, about a tenth of a screen each, as a hand turns one.
+            var steps: [(move: Double, after: Double, letGo: Bool, lot: Bool)] = []
+            scroll.scrollingByHand(true)
+            for _ in 0..<120 {
+                let before = scroll.anchor?.events.count ?? 0
+                let rowsBefore = scroll.anchor?.rows ?? 0
+                let start = CACurrentMediaTime()
+                StagedZoomTests.move(scroll, to: min(scroll.viewport.offset + 80, scroll.viewport.end))
+                let move = (CACurrentMediaTime() - start) * 1000 + frame()
+                // sleep-ok: the main queue's turn after a step, where a lot starts.
+                try? await Task.sleep(for: .milliseconds(16))
+                let after = frame()
+                let events = (scroll.anchor?.events ?? []).dropFirst(before)
+                let letGo = events.contains { if case .released = $0 { true } else { false } }
+                steps.append((move, after, letGo, (scroll.anchor?.rows ?? 0) > rowsBefore))
+            }
+            scroll.scrollingByHand(false)
+            func summary(_ name: String, _ times: [Double]) -> String {
+                let sorted = times.sorted()
+                guard !sorted.isEmpty else { return "\(name): none" }
+                return String(
+                    format: "%@: %d, median %.0f ms, longest %.0f ms", name, sorted.count, sorted[sorted.count / 2],
+                    sorted.last!)
+            }
+            let costs = steps.map { $0.move + $0.after }
+            write("  " + summary("all steps", costs))
+            write("  " + summary("steps with a let-go", steps.filter(\.letGo).map { $0.move + $0.after }))
+            write("  " + summary("steps with a lot", steps.filter(\.lot).map { $0.move + $0.after }))
+            write(
+                "  " + summary("steps with neither", steps.filter { !$0.letGo && !$0.lot }.map { $0.move + $0.after }))
+            write("  steps with both: \(steps.filter { $0.letGo && $0.lot }.count)")
+        }
+
         /// The catch-up that follows a step once zooming stops: one pause, if it lets anything go.
         static func catchUp(frame: () -> Double) -> [Double] {
             let start = CACurrentMediaTime()

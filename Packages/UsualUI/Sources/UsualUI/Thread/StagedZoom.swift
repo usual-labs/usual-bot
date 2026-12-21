@@ -142,18 +142,37 @@ struct StagedZoom: ViewModifier {
             #endif
             follow(zoom)
             guard let size = held[row] else { return nil }
-            if shown(), anchor.isNear(row, screens: Self.nearSight) {
+            // A row the last layout didn't place is new to the stack, built whole anyway: a far
+            // jump's window, a lot added below it, the newest page again (`TranscriptWindow`).
+            let isShown = shown()
+            switch anchor.isNear(row, screens: Self.nearSight) {
+            case nil:
                 drop(row)
                 return nil
+            case true? where isShown:
+                drop(row)
+                return nil
+            default: break
             }
             let signal = signals[row] ?? RowSignal()
             signals[row] = signal
             _ = signal.releases
+            #if DEBUG
+                builtHeld.append(row)
+                if builtHeld.count > 400 { builtHeld.removeFirst(200) }
+            #endif
             return size
         }
 
         /// Rows still held.
         var heldCount: Int { held.count }
+
+        #if DEBUG
+            /// Tests: the rows held, each at its zoom.
+            var heldRows: [Int: DynamicTypeSize] { held }
+            /// Tests: each row built at an earlier zoom than the window's, as it was built.
+            var builtHeld: [Int] = []
+        #endif
 
         /// Whether the conversation is on screen now, for `ZoomCatchUp`.
         var onScreen: Bool { isShown() }
@@ -193,13 +212,49 @@ struct StagedZoom: ViewModifier {
                 signals.removeValue(forKey: row)?.releases += 1
             }
             anchor.letGo(gone)
+            guard !gone.isEmpty else { return }
+            released = ContinuousClock.now
+            #if DEBUG
+                anchor.noteReleased(gone.count)
+            #endif
+        }
+
+        /// Forgets rows gone from the stack: one built again is new to it, and isn't held.
+        private func forget(_ rows: [Int]) {
+            for row in rows {
+                held[row] = nil
+                signals[row] = nil
+            }
+            anchor.letGo(rows)
+        }
+
+        /// Of `distances`, the rows within `screens`, after forgetting those gone.
+        private func within(_ screens: CGFloat, _ distances: [(row: Int, screens: CGFloat?)]) -> [Int] {
+            forget(distances.filter { $0.screens == nil }.map(\.row))
+            return distances.filter { ($0.screens ?? .infinity) <= screens }.map(\.row)
         }
 
         /// Lets go of the rows within `screens` of what's in sight.
         func letGo(within screens: CGFloat) {
             guard !held.isEmpty else { return }
-            release(anchor.distances(of: held.keys, sight: nil).filter { $0.screens <= screens }.map(\.row))
+            release(within(screens, anchor.distances(of: held.keys, sight: nil)))
         }
+
+        /// When rows were last let go from outside an update.
+        private var released: ContinuousClock.Instant?
+
+        /// How long building later rows below a far jump's window (`ConversationScroll.addLater`)
+        /// waits, so a scroll step doesn't lay the conversation out for a let-go and build a lot
+        /// in one: `nil` when it needn't. A let-go can't wait, as the rows it lets go are about to
+        /// come into sight; a lot is wanted only to have rows ready further down.
+        func lotWait() -> Duration? {
+            guard let released else { return nil }
+            let wait = Self.lotGap - (ContinuousClock.now - released)
+            return wait > .zero ? wait : nil
+        }
+
+        /// About two display refreshes: the let-go's own layout is drawn, then the lot is built.
+        static let lotGap: Duration = .milliseconds(34)
 
         /// Lets go of every row: the rows were numbered again, or the column changed width.
         func letGoAll() { release(Array(held.keys)) }
@@ -209,8 +264,9 @@ struct StagedZoom: ViewModifier {
         func sightMoved(_ sight: CGFloat, height: CGFloat) {
             guard !held.isEmpty, height > 0, isShown() else { return }
             let distances = anchor.distances(of: held.keys, sight: (sight, height))
-            guard distances.contains(where: { $0.screens <= Self.scrollAhead }) else { return }
-            release(distances.filter { $0.screens <= Self.scrollReach }.map(\.row))
+            let near = within(Self.scrollReach, distances)
+            guard distances.contains(where: { ($0.screens ?? .infinity) <= Self.scrollAhead }) else { return }
+            release(near)
         }
     }
 

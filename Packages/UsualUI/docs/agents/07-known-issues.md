@@ -68,17 +68,24 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   move brings one within a quarter screen of sight, a screen and a half's worth at a time, in
   that move (`TranscriptScrollView.sightMoved`). Each let-go lays the whole conversation out
   again, whatever it lets go, so there are few. A reload, or another column width (a resize, a
-  side panel), lets every row go. Traps: a hold changes the environment only, never the views:
+  side panel), lets every row go. A row the last layout didn't place is new to the stack (a far
+  jump's window, a lot added below it, the newest page the way back builds) and takes the zoom
+  as it's built; holds of rows gone from the stack are forgotten, or they came back at the old
+  zoom. A lot below a far jump's window waits two refreshes after a let-go
+  (`ZoomStage.lotWait`), so one scroll step doesn't lay out both. Traps: a hold changes the environment only, never the views:
   a wrapper `Layout` around a row of several views (a date over a message, the cards at a
   chat's end) made them one, sized and placed by its first, and the rest were drawn over it; a
   value set from the zoom must be one `AtZoom` holds (dynamic type size, `windowZoom`, the
   default font, `messageTextSize`), or held rows take it at once; and a row's body changes no
   observed state (a row is let go by its own signal, from outside an update). Measured in the
   test process (`StagedZoomBench`, eight kept chats each that long, main thread only, Debug,
-  on a shared and busy Mac, so ±50%): with 100, 300 and 800 messages a chat the first frame
-  took 249, 695 and 1,917 ms (1,475, 6,686 and 21,074 unstaged), then one pause of 26, 149 and
-  213 ms; scrolling to the top afterwards stops 50–60, 170–200 and 250–350 ms at each let-go,
-  where a plain scroll step there takes 10–30, 25–60 and 90–240 ms. Left over: past about 100
+  on a shared and busy Mac, so ±50%): with every row of 100, 300 and 800 messages a chat built
+  the first frame took 211, 706 and 1,827 ms (1,475, 6,686 and 21,074 unstaged), then one pause
+  of 25, 145 and 201 ms; scrolling to the top afterwards stops 37–55, 150–210 and 180–330 ms at
+  each let-go, where a plain scroll step there takes 3–10, 15–30 and 35–95 ms. As a chat opens
+  (its newest page, 12 rows, in each of the eight) the first frame takes 46 ms. In a far jump's
+  window of 100 and 300 rows, a wheel step takes 7 and 13 ms, one with a let-go 49 and 90 ms
+  (longest 67 and 101), one with a lot 9 ms. Left over: past about 100
   rows a let-go costs more than 100 ms in a Debug build, as any update of a long conversation
   does: SwiftUI updates and places every row of it. Not measured on screen, in a Release build
   or on the developer's chats.

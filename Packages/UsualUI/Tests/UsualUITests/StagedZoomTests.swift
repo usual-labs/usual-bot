@@ -240,6 +240,7 @@
             // Every row within reach, and none farther.
             let distances = try #require(scroll.anchor).distances(of: 0..<Self.rows, sight: nil)
             for (row, screens) in distances {
+                let screens = screens ?? .infinity
                 let caughtUp = log.sizes["forge \(row)"] == .xLarge
                 if screens <= ZoomCatchUp.reach { #expect(caughtUp, "row \(row), \(screens) screens away") }
                 if screens > ZoomCatchUp.reach + 0.5 { #expect(!caughtUp, "row \(row), \(screens) screens away") }

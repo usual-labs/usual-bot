@@ -497,17 +497,19 @@ struct ConversationScroll<Content: View>: View {
         #if os(macOS)
             tracker.later(\.laterQueued) {
                 guard tracker.link.isShown, scroll.nearsBottom, hasLater() else { return }
-                if scroll.laterIsSpare {
+                // Spare ones wait for a quiet moment; any waits a step after rows held at an
+                // earlier zoom were let go, so one step doesn't lay out both (`ZoomStage.lotWait`).
+                let spare = scroll.laterIsSpare ? tracker.spareWait().map { Duration.seconds($0) } : nil
+                if scroll.laterIsSpare, tracker.laterSoon != nil { return }
+                if let wait = [spare, tracker.link.zoomStage.lotWait()].compactMap(\.self).max() {
                     guard tracker.laterSoon == nil else { return }
-                    if let wait = tracker.spareWait() {
-                        tracker.laterSoon = Task {
-                            try? await Task.sleep(for: .seconds(wait))
-                            guard !Task.isCancelled else { return }
-                            tracker.laterSoon = nil
-                            if scroll.nearsBottom { addLater() }
-                        }
-                        return
+                    tracker.laterSoon = Task {
+                        try? await Task.sleep(for: wait)
+                        guard !Task.isCancelled else { return }
+                        tracker.laterSoon = nil
+                        if scroll.nearsBottom { addLater() }
                     }
+                    return
                 }
                 tracker.link.carryOn()
                 tracker.built = ProcessInfo.processInfo.systemUptime

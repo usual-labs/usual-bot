@@ -148,6 +148,7 @@ final class RowAnchor: Sendable {
         #if DEBUG
             /// Each row's frame as last placed, for tests.
             var frames: [(row: Int?, frame: CGRect)] = []
+            var events: [Event] = []
         #endif
     }
 
@@ -416,28 +417,47 @@ final class RowAnchor: Sendable {
         return distance / sight.height
     }
 
-    /// Whether `row` is within `screens` of what's in sight.
-    func isNear(_ row: Int, screens: CGFloat) -> Bool {
+    /// Whether `row` is within `screens` of what's in sight; `nil` for a row the last layout
+    /// didn't place, which is new to the stack.
+    func isNear(_ row: Int, screens: CGFloat) -> Bool? {
         placed.withLock { placed in
-            Self.screens(to: row, in: placed, sight: Self.sight(of: placed, nil)).map { $0 <= screens } ?? false
+            guard placed.tops[row] != nil else { return nil }
+            return Self.screens(to: row, in: placed, sight: Self.sight(of: placed, nil)).map { $0 <= screens } ?? false
         }
     }
 
-    /// How far these rows are from what's in sight, in screens, or from `sight`. Rows not laid out
-    /// count as far.
+    /// How far these rows are from what's in sight, in screens, or from `sight`; `nil` for rows
+    /// the last layout didn't place: gone from the stack.
     func distances(of rows: some Sequence<Int>, sight: (top: CGFloat, height: CGFloat)?) -> [(
-        row: Int, screens: CGFloat
+        row: Int, screens: CGFloat?
     )] {
         placed.withLock { placed in
             let sight = Self.sight(of: placed, sight)
-            return rows.map { ($0, Self.screens(to: $0, in: placed, sight: sight) ?? .infinity) }
+            return rows.map { row in
+                (row, placed.tops[row] == nil ? nil : Self.screens(to: row, in: placed, sight: sight) ?? .infinity)
+            }
         }
     }
 
     #if DEBUG
         /// Tests: each row's frame as last placed, in the stack, with the row it shows.
-        func record(_ frames: [(row: Int?, frame: CGRect)]) { placed.withLock { $0.frames = frames } }
+        func record(_ frames: [(row: Int?, frame: CGRect)]) {
+            placed.withLock {
+                $0.frames = frames
+                $0.events.append(.placed(rows: $0.tops.count))
+                if $0.events.count > 400 { $0.events.removeFirst(200) }
+            }
+        }
         var frames: [(row: Int?, frame: CGRect)] { placed.withLock { $0.frames } }
+
+        /// Tests: the layouts, and the rows let go from outside an update between them.
+        enum Event: Equatable {
+            case placed(rows: Int)
+            case released(Int)
+        }
+
+        func noteReleased(_ count: Int) { placed.withLock { $0.events.append(.released(count)) } }
+        var events: [Event] { placed.withLock { $0.events } }
     #endif
 
     /// How many rows were placed at the last layout.
