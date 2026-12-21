@@ -71,7 +71,14 @@
         }
 
         /// The shortest time between two frames on the main screen.
-        static var frameInterval: CFTimeInterval { NSScreen.main?.minimumRefreshInterval ?? 1.0 / 60 }
+        static var frameInterval: CFTimeInterval { frameInterval(screen: NSScreen.main?.minimumRefreshInterval) }
+
+        /// A screen's interval, or 60 Hz's when there's none or it makes no sense: a Mac's screen
+        /// said 0 for a moment once (December 2026), and the first frame didn't move.
+        static func frameInterval(screen interval: CFTimeInterval?) -> CFTimeInterval {
+            guard let interval, interval.isFinite, interval > 0, interval <= 1.0 / 10 else { return 1.0 / 60 }
+            return interval
+        }
 
         /// Starts the slide's time at `time`, if it's turned and not started yet.
         func startSlide(at time: CFTimeInterval) {
