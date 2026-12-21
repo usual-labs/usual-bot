@@ -569,8 +569,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   field editor has cleared its mark. Check the editor in the box's own window at key-down and
   leave that Return to the input method. Sending from `onSubmit` as well sends the draft early.
   Keypad Enter (`\u{3}`) also used to send through `onSubmit`. It needs its own handler because
-  SwiftUI's `.return` misses it and keypad Enter must never answer an approval.
-- **iOS fires `onSubmit` for a Return `onKeyPress` handled.** `MessageBox` notes when Return picked from a menu (`pickedAt`) and ignores a submit within 0.3 s.
+  SwiftUI's `.return` misses it and keypad Enter must never answer an approval. Fn-Return arrives
+  as Enter with Fn held (`MessageBox.enter`). The ⌥Space panel's field does the same, through
+  `readsComposing`: its `onSubmit` sent on the confirming Return too.
+- **iOS fires `onSubmit` for a Return `onKeyPress` handled.** `MessageBox` notes when Return picked from a menu (`pickedAt`) and ignores a submit within 0.3 s. On the Mac only a pick sets it: set on every Return, it swallowed a second message sent within 0.3 s.
 - **Replacing `text` keeps the old selection.** Go through `MessageBox.replaceText(with:)` so the cursor lands at the end.
 - **Moving a view between stacks resets it.** The field would lose focus and `+` would drop an open picker. `ComposerLayout` repositions the same subviews; keep views that hold focus or presentation state in one place in the hierarchy.
 - **The bottom safe area doesn't separate the keyboard from the home indicator.** In the iOS 26.5 Simulator, readers ignoring `.container` and `.keyboard` both report 34 pt with the keyboard down and 335 pt up. `ChatBars` reads the window's own bottom inset (UIKit), which leaves the keyboard out, and takes the rest as the keyboard. Unverified: a phone without a home indicator, and the eased margin during a swipe-down. The device tool's drags can't reach into the keyboard, so a swipe can't be scripted in the Simulator.

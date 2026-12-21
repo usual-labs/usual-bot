@@ -19,6 +19,26 @@
         }
     }
 
+    extension View {
+        /// Mac: lets `input` tell whether the field in this view's window is composing, for a field
+        /// that doesn't take typing from the rest of the window (the ⌥Space panel).
+        func readsComposing(_ input: TypingFocus.Input) -> some View {
+            background(ComposingProbe(input: input).frame(width: 0, height: 0).accessibilityHidden(true))
+        }
+    }
+
+    private struct ComposingProbe: NSViewRepresentable {
+        let input: TypingFocus.Input
+
+        func makeNSView(context: Context) -> NSView {
+            let view = NSView()
+            input.view = view
+            return view
+        }
+
+        func updateNSView(_ view: NSView, context: Context) { input.view = view }
+    }
+
     struct TypingFocus: NSViewRepresentable {
         let focused: FocusState<Bool>.Binding
         let enabled: Bool

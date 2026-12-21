@@ -330,11 +330,11 @@ or on the Mac from **File › Bring Over from Another Bot…**.
 
 ## Chatting with a Bot
 
-Type in the message box and press Return to send (Shift-Return for a new line). On the Mac,
-when you use Return to confirm text in an input method, the words stay in the box. Press
-Return again to send. You can change the send shortcut to ⌘Return in Settings, leaving Return
-for new lines. After you click a Bot in the Mac sidebar or somewhere in the chat, typing goes
-straight into the message box.
+Type in the message box and press Return to send (Shift-Return for a new line). On the Mac you
+can change the send shortcut to ⌘Return in Settings, leaving Return for new lines. With an input
+method, such as Japanese or Chinese, Return first confirms what you're composing: press your send
+shortcut when you've finished composing. After you click a Bot in the Mac sidebar or somewhere in
+the chat, typing goes straight into the message box.
 
 A reply shows whole once the Bot has written it, with "Typing…" under the last message meanwhile, and has
 Markdown, code blocks you can copy, tables, diagrams and maths (below). In the Advanced view, while
@@ -1287,6 +1287,7 @@ you’re doing.
   When it can't go up as a file (offline, the chat opening, a reply running), it goes as text,
   as other messages do. To a room whose gateway takes no files it stays inline. Other files, scans and voice notes are for
   the main window.
+- With an input method, Return and ⌘Return first confirm what you're composing.
 - ⌘Return opens the full chat; Esc closes the panel. Clicking an image or a document in the
   answer opens it beside its chat in the main window.
 - To ask about what's on screen, click the viewfinder at the start of the message box:
