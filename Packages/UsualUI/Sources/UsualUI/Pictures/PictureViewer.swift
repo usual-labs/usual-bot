@@ -114,6 +114,9 @@ struct PictureViewer: View {
             .onKeyEvents(.keyDown) { event in key(event) }
             .onKeyEvents(.scrollWheel) { event in scroll(event) }
             .watchesForStolenClicks($quietSince)
+            // The toolbar's strip is the backdrop's too: a click there closes, as beside the
+            // picture, except zoomed in or while the share picker or Save panel is up.
+            .coversToolbar { if !zoom.isZoomed && !isCovered { close() } }
             .background {
                 PictureResponding(canCopy: { shown != nil }) { run(.copy) }
                 .frame(width: 0, height: 0)

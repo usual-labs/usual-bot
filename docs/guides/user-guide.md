@@ -435,9 +435,14 @@ sending also puts the keyboard away; tap the message box to write again.
   the Bot wrote it. Maths in a list or a heading stays as written.
 - **JSON.** A JSON code block has **Show Tree**: the same data as a tree whose objects and lists
   open and close with a click or tap. **Show Code** goes back.
-- **Tables.** Under a table, **Sort** orders it by a column (pick it again to reverse, or
-  **Original Order**), the arrows open it at full size in its own window, and **Copy Table** copies
-  it as Markdown or CSV, sorted as shown.
+- **Tables.** A table in a reply sits on a card of its own, between the words before and after it.
+  Click or tap a column's name to sort by it; again to reverse, a third time for the Bot's order.
+  **Copy Table** (the top-right button) copies it so it pastes as a table into a spreadsheet or
+  Notes, and as Markdown into a text field, sorted as shown; on the Mac, right-click the card for
+  **Copy as CSV** or **Copy as Markdown**, and the message's own Reply, Copy and the rest. **Expand**
+  opens the table over the window (full screen on iPhone), with Zoom In, Zoom Out and Copy at the
+  bottom: ⌘+, ⌘− and ⌘0 on the Mac, or pinch on iPhone. The arrow keys, Page Up and Down, Space,
+  Home and End scroll it. Esc, Close or a click beside it closes it.
 - **Sources.** When the Bot searched the web or read pages to answer, a row of cards under its reply
   names each page and its site. Click or tap one to read what the Bot read there and open the page.
   A chat reloaded from the gateway knows only the pages the Bot read, not their titles or what it

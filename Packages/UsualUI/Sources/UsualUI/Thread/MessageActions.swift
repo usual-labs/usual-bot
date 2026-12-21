@@ -59,6 +59,23 @@ extension EnvironmentValues {
 
 /// Quotes words selected in `item`. A value, not a closure: SwiftUI can't tell one closure from
 /// the next, so any change above a message ran every paragraph's text again, in every kept chat.
+#if os(macOS)
+    /// A message's right-click menu, for what draws a menu of its own inside the message (a table
+    /// card) to end with. Equal while the message and its actions are, so a row running again
+    /// doesn't change it for every view inside.
+    struct MessageMenu: Equatable {
+        let item: TranscriptItem
+        let actions: MessageActions
+        let items: () -> AnyView
+
+        static func == (a: MessageMenu, b: MessageMenu) -> Bool { a.item == b.item && a.actions == b.actions }
+    }
+
+    extension EnvironmentValues {
+        @Entry var messageMenu: MessageMenu? = nil
+    }
+#endif
+
 struct QuoteSelection: Equatable {
     let actions: MessageActions
     let item: TranscriptItem
@@ -194,7 +211,20 @@ struct MessageRow<Content: View>: View {
             content
                 .environment(\.quoteSelection, actions.map { QuoteSelection(actions: $0, item: item) })
                 .environment(\.detectedText, found)
-                .alignmentGuide(.messageMiddle) { $0[VerticalAlignment.center] }
+                #if os(macOS)
+                    // A table card's own menu ends with the message's, so a right-click on it can reply.
+                    .environment(
+                        \.messageMenu,
+                        actions.map { actions in
+                            MessageMenu(item: item, actions: actions) { AnyView(menu(actions)) }
+                        })
+                #endif
+                // A reply split around a table marks its first text bubble's middle (`SplitReply`).
+                .alignmentGuide(.messageMiddle) { $0[explicit: .messageMiddle] ?? $0[VerticalAlignment.center] }
+                #if os(macOS)
+                    // Its table cards may reach into the hover bar's slot, and the outer margin.
+                    .environment(\.messageOverhang, isMine || actions == nil ? 0 : barWidth + 12)
+                #endif
             if isReading { stopReadingPill.padding(.leading, bubbleInset) }
             if !item.reactions.isEmpty { reactionPills }
         }
