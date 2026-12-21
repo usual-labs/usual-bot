@@ -1,0 +1,315 @@
+import CoreGraphics
+
+/// What a two-finger swipe over a Mac conversation is, decided from the trackpad's scroll events
+/// as they come (`TimeSwipe`). One that starts sideways (at least `ratio` times the vertical over
+/// its first `decideAfter` points) and to the left shows each message's time, following the
+/// fingers up to `cap`, until they lift. Anything else is the conversation's, or the sideways
+/// content's under the fingers: once decided, a swipe stays what it is.
+struct SidewaysSwipe: Equatable {
+    static let ratio: CGFloat = 1.5
+    /// How far the fingers go, both ways together, before the swipe is decided: a single event's
+    /// few points say little about which way a hand is going.
+    static let decideAfter: CGFloat = 4
+
+    enum Phase: Equatable {
+        /// No swipe begun here; or the last one scrolled.
+        case idle
+        /// Begun, and too short to tell yet.
+        case deciding
+        /// The conversation's (or the sideways content's), to its end.
+        case scrolling
+        case revealing
+        /// The fingers lifted from a reveal: its coasting is swallowed too.
+        case released
+    }
+
+    /// What to do with the event just given.
+    enum Outcome: Equatable {
+        /// Kept until the swipe is decided.
+        case hold
+        /// AppKit's, after any events held.
+        case pass
+        /// Shows the times, the bubbles this far to the left.
+        case reveal(CGFloat)
+        /// Back to no times.
+        case release
+        /// Part of a reveal: taken and dropped.
+        case swallow
+    }
+
+    let cap: CGFloat
+    private(set) var phase = Phase.idle
+    /// The fingers' travel since the start, negative to the left and up.
+    private var x: CGFloat = 0
+    private var y: CGFloat = 0
+    /// Whether what's under the fingers scrolls sideways for a swipe to the left: a code block,
+    /// a table or its card, sources or attachments with more to show that way.
+    private var contentTakesLeft = false
+
+    init(cap: CGFloat) { self.cap = cap }
+
+    /// The fingers moved on the trackpad and a swipe began.
+    mutating func began(contentTakesLeft: Bool) {
+        phase = .deciding
+        x = 0
+        y = 0
+        self.contentTakesLeft = contentTakesLeft
+    }
+
+    /// The fingers moved this far, in points, negative to the left and up.
+    mutating func moved(x dx: CGFloat, y dy: CGFloat) -> Outcome {
+        switch phase {
+        case .idle, .scrolling, .released:
+            return .pass
+        case .revealing:
+            x += dx
+            return .reveal(distance)
+        case .deciding:
+            x += dx
+            y += dy
+            guard abs(x) + abs(y) >= Self.decideAfter else { return .hold }
+            guard abs(x) >= Self.ratio * abs(y), x < 0, !contentTakesLeft else {
+                phase = .scrolling
+                return .pass
+            }
+            phase = .revealing
+            return .reveal(distance)
+        }
+    }
+
+    /// The fingers lifted, or the system took the swipe.
+    mutating func ended() -> Outcome {
+        switch phase {
+        case .revealing:
+            phase = .released
+            return .release
+        case .deciding:
+            // Too short to be anything but the conversation's.
+            phase = .scrolling
+            return .pass
+        case .idle, .scrolling, .released:
+            return .pass
+        }
+    }
+
+    /// The conversation coasting after the fingers lifted.
+    func coasting() -> Outcome { phase == .released ? .swallow : .pass }
+
+    /// Stops wherever it was, as the chat goes out of sight.
+    mutating func cancel() -> Outcome {
+        let was = phase
+        phase = .idle
+        return was == .revealing ? .release : .pass
+    }
+
+    /// How far the bubbles move: with the fingers, to the left only, no further than the cap.
+    private var distance: CGFloat { min(max(-x, 0), cap) }
+}
+
+#if os(macOS)
+    import AppKit
+    import SwiftUI
+
+    /// Mac: a two-finger swipe to the left over the conversation slides your bubbles left and shows
+    /// each message's time at the column's right edge, while the fingers are down. A trackpad's
+    /// scroll events reach the conversation's scroll view (`TranscriptScrollView`) before AppKit
+    /// scrolls with them; those of a swipe still being decided are held, and handed on as they
+    /// were once it's the conversation's.
+    @MainActor final class TimeSwipe {
+        private weak var view: NSView?
+        private var swipe = SidewaysSwipe(cap: 64)
+        private var held: [NSEvent] = []
+        /// Which spring back is running, so an older one ending doesn't close a newer reveal.
+        private var springs = 0
+        var reveal: TimeReveal? {
+            didSet { if forced { open() } }
+        }
+        /// How far the bubbles go: the reveal's width, with the window's zoom.
+        var cap: CGFloat = 64 {
+            didSet {
+                guard cap != oldValue else { return }
+                reveal?.width = cap
+                if forced { open() }
+            }
+        }
+        /// Debug: open from the start and never closed (`-demo-times`), for screenshots.
+        var forced = false
+
+        init(view: NSView) {
+            self.view = view
+        }
+
+        /// A scroll event on its way to the conversation. `true` when the swipe took it; the
+        /// events held before one it doesn't take have gone to `passOn` by then.
+        func take(_ event: NSEvent, passOn: (NSEvent) -> Void) -> Bool {
+            // A mouse's wheel has no phases, and is the conversation's.
+            guard reveal != nil, event.type == .scrollWheel, event.hasPreciseScrollingDeltas else { return false }
+            if !event.momentumPhase.isEmpty { return act(swipe.coasting(), event, passOn) }
+            let phase = event.phase
+            // `mayBegin` is fingers resting, which stops a coasting scroll: AppKit's.
+            guard !phase.isEmpty, !phase.contains(.mayBegin) else { return false }
+            if phase.contains(.began) {
+                held = []
+                swipe = SidewaysSwipe(cap: cap)
+                swipe.began(contentTakesLeft: contentTakesLeft(event))
+            }
+            if phase.contains(.ended) || phase.contains(.cancelled) { return act(swipe.ended(), event, passOn) }
+            // Which way the fingers went: the deltas are the content's, which natural scrolling turns.
+            let turn: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+            return act(swipe.moved(x: event.scrollingDeltaX * turn, y: event.scrollingDeltaY * turn), event, passOn)
+        }
+
+        /// The chat went out of sight, or its window lost the swipe: no times, and nothing held.
+        func cancel() {
+            held = []
+            if swipe.cancel() == .release || reveal?.isOpen == true, !forced { close(animated: false) }
+        }
+
+        private func act(_ outcome: SidewaysSwipe.Outcome, _ event: NSEvent, _ passOn: (NSEvent) -> Void) -> Bool {
+            switch outcome {
+            case .hold:
+                held.append(event)
+                return true
+            case .pass:
+                let earlier = held
+                held = []
+                earlier.forEach(passOn)
+                return false
+            case .reveal(let distance):
+                held = []
+                show(distance)
+                return true
+            case .release:
+                close(animated: true)
+                return true
+            case .swallow:
+                return true
+            }
+        }
+
+        private static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+        private func show(_ distance: CGFloat) {
+            guard let reveal, !forced else { return }
+            springs += 1
+            if !reveal.isOpen { reveal.isOpen = true }
+            // With Reduce Motion nothing follows the fingers: the times fade in (`RevealSlide`).
+            guard Self.reduceMotion else {
+                reveal.offset = distance
+                return
+            }
+            let target = distance > 0 ? cap : 0
+            if reveal.offset != target { withAnimation(.easeOut(duration: 0.15)) { reveal.offset = target } }
+        }
+
+        private func close(animated: Bool) {
+            guard let reveal, !forced else { return }
+            springs += 1
+            let spring = springs
+            guard animated, reveal.offset > 0 else {
+                reveal.offset = 0
+                reveal.isOpen = false
+                return
+            }
+            withAnimation(Self.reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0.15)) {
+                reveal.offset = 0
+            } completion: { [weak self] in
+                guard let self, self.springs == spring else { return }
+                self.reveal?.isOpen = false
+            }
+        }
+
+        private func open() {
+            guard let reveal else { return }
+            reveal.width = cap
+            reveal.offset = cap
+            reveal.isOpen = true
+        }
+
+        /// Whether a view under the pointer scrolls sideways itself, with more to show the way a
+        /// swipe to the left would move it.
+        private func contentTakesLeft(_ event: NSEvent) -> Bool {
+            guard let view, let superview = view.superview else { return false }
+            var current = view.hitTest(superview.convert(event.locationInWindow, from: nil))
+            // A swipe to the left moves the content left, towards its right end, with natural
+            // scrolling; right, towards its left end, without.
+            let towardsRightEnd = event.isDirectionInvertedFromDevice
+            while let found = current, found !== view {
+                if let scroll = found as? NSScrollView, let document = scroll.documentView,
+                    Self.hasRoom(document: document.bounds.width, shown: scroll.documentVisibleRect, towardsRightEnd)
+                {
+                    return true
+                }
+                current = found.superview
+            }
+            return false
+        }
+
+        static func hasRoom(document width: CGFloat, shown: CGRect, _ towardsRightEnd: Bool) -> Bool {
+            towardsRightEnd ? shown.maxX < width - 1 : shown.minX > 1
+        }
+    }
+
+    /// Mac: your bubble, slid left as the times show. Only it and the times read the reveal's
+    /// offset, so a swipe's frames run nothing else.
+    struct RevealSlide: ViewModifier {
+        /// Your own messages move; the Bot's and a room member's stay where they are.
+        let moves: Bool
+        @Environment(TimeReveal.self) private var reveal: TimeReveal?
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        func body(content: Content) -> some View {
+            if moves, let reveal {
+                content
+                    .offset(x: -reveal.offset)
+                    // With Reduce Motion the bubbles make way at once; the times fade.
+                    .transaction { if reduceMotion { $0.animation = nil } }
+            } else {
+                content
+            }
+        }
+    }
+
+    /// Mac: a message's time at the column's right edge, level with its first line, made only
+    /// while a swipe shows the times.
+    struct StripTime: View {
+        let date: Date
+        @Environment(TimeReveal.self) private var reveal: TimeReveal?
+
+        var body: some View {
+            if let reveal, reveal.isOpen {
+                let _ = PerfCounts.stripTimeRan()
+                Text(DateLabels.time(of: date))
+                    .scaledFont(size: 11.5)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .monospacedDigit()
+                    .fixedSize()
+                    .opacity(min(1, reveal.offset / max(reveal.width, 1)))
+                    // The hover bar has the time for VoiceOver and the pointer; a swipe is for a look.
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+                    #if DEBUG
+                        .background {
+                            if let probe = reveal.probe {
+                                Color.clear.onGeometryChange(for: CGRect.self) {
+                                    $0.frame(in: .named(ConversationPointer.space))
+                                } action: {
+                                    probe(date, $0)
+                                }
+                            }
+                        }
+                    #endif
+            }
+        }
+    }
+
+    /// Mac: what the times would overlap, such as the hover bar, isn't shown while they are.
+    struct HiddenWhileRevealed<Content: View>: View {
+        @ViewBuilder let content: Content
+        @Environment(TimeReveal.self) private var reveal: TimeReveal?
+
+        var body: some View {
+            if reveal?.isOpen != true { content }
+        }
+    }
+#endif

@@ -114,6 +114,8 @@ struct MessageRow<Content: View>: View {
     /// Dates, places, phone numbers and file paths in `text` act on a tap or click. Off while a
     /// reply is still coming in, and for what isn't a message's words.
     var detectsText = false
+    /// A reply still coming in, which has no time yet.
+    var isWriting = false
     @ViewBuilder let content: Content
 
     @Environment(\.messageActions) private var actions
@@ -171,7 +173,12 @@ struct MessageRow<Content: View>: View {
                         .onPointer(hoverMessage)
                 }
                 .padding(isMine ? .leading : .trailing, isMine ? 70 : 6)
+                // A two-finger swipe to the left shows every message's time (`TimeSwipe`).
+                .modifier(RevealSlide(moves: isMine))
                 .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
+                .overlay(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) {
+                    if let date = item.date, !isWriting { StripTime(date: date) }
+                }
         #else
             message
                 .modifier(SwipeToReplyIfAble(item: item, actions: actions))
@@ -369,9 +376,12 @@ struct MessageRow<Content: View>: View {
                     // over it, so the bar also waits for the window to be active; only the row
                     // under the pointer reads that (`WhileActive`).
                     if hovered {
-                        WhileActive(always: picking, animation: .easeOut(duration: 0.12)) {
-                            bar(actions)
-                                .onPointer { overBar = $0 }
+                        // Not over the times a swipe shows.
+                        HiddenWhileRevealed {
+                            WhileActive(always: picking, animation: .easeOut(duration: 0.12)) {
+                                bar(actions)
+                                    .onPointer { overBar = $0 }
+                            }
                         }
                         .transition(.opacity)
                     }

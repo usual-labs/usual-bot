@@ -569,6 +569,19 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **An `alignmentGuide` on an overlay's content was ignored** when placing the swipe's times past a
   row's edge: they sat inside the row, over your bubbles. `RevealedTime` uses a zero-width frame
   the text overflows instead.
+- **SwiftUI doesn't ask a message's AppKit text view where its first line sits.** Aligned to
+  `.firstTextBaseline`, the Mac's swiped-in times (`StripTime`) sat level with the text view's
+  top, over 14 pt high, even with `firstBaselineOffsetFromTop` overridden. `MessageText` gives
+  the guide itself, from the baseline `MessageTextView.sizeThatFits` measures (`FirstBaseline`);
+  `TimeRevealTests` measures it within a point.
+- **Not yet felt on a real trackpad: the Mac's swipe for the times** (`TimeSwipe`, December 2026).
+  Its rule is tested (`SidewaysSwipeTests`) and the rows on hosted views, but no real swipe has
+  reached it. To check by hand: that a swipe's events still reach `TranscriptScrollView.scrollWheel`
+  one by one while it isn't AppKit's (responsive scrolling takes a gesture's later events once
+  `super` has had its first); that a vertical scroll's first few events, held while it's decided
+  and then handed on, start it smoothly; that a code block, table card, sources row or attachment
+  strip with room to scroll keeps its sideways swipe; and the Magic Mouse, which sends the same
+  phased events.
 - **Unverified on iPhone:** the 44 pt hit areas from `touchTarget` (negative padding, so they spill past the control; a scroll view's edge may still clip them), the VoiceOver React action's reaction sheet, and whether VoiceOver reads a message group's author label on the way in.
 
 ## Message box

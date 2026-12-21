@@ -358,8 +358,10 @@ from the gateway, has none; its working line still says how long it has been goi
 the ones they saw. Only the Advanced view shows these lines.
 
 A date such as "Yesterday 12:27 PM" sits above the first message and again after a new day starts
-or an hour passes. Hover a message on the Mac to see its time. On iPhone, drag the conversation
-to the left to see every message's time beside it, or long-press a message.
+or an hour passes; older messages show their date, such as "Fri, Dec 18, 6:51 PM". Hover a message
+on the Mac to see its time, or swipe left with two fingers on the trackpad to see every message's
+time at the right while your fingers are down. On iPhone, drag the conversation to the left to see
+every message's time beside it, or long-press a message.
 
 ### Bars above the message box
 

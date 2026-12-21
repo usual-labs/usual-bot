@@ -46,11 +46,12 @@ struct ConversationScroll<Content: View>: View {
     @State private var tracker = ScrollTracker()
     @State private var chrome = ConversationChrome()
     @State private var highlighted: Int?
+    /// Pulled or swiped left, the conversation shows when each message was sent.
+    @State private var reveal = TimeReveal()
     #if os(iOS)
         @State private var position = ScrollPosition()
         /// A message's words, shown to select part of.
         @State private var selecting: SelectingText?
-        @State private var reveal = TimeReveal()
         /// A fold you opened, to bring into sight.
         @State private var foldReveal = FoldReveal()
         /// Whether this chat is the one on screen, as the Mac's `tracker.link.isShown` says.
@@ -61,6 +62,8 @@ struct ConversationScroll<Content: View>: View {
         @Environment(\.conversationClicks) private var clicks
         @Environment(\.displayScale) private var displayScale
         @Environment(\.headerFade) private var fade
+        /// How far a swipe slides your bubbles: the iPhone's reach, with the window's zoom.
+        @Zoomed private var revealWidth: CGFloat = 64
     #endif
 
     var body: some View {
@@ -97,8 +100,8 @@ struct ConversationScroll<Content: View>: View {
                 .zoomedFrame(maxWidth: Theme.columnWidth)
                 .padding(.horizontal, ThreadPane.contentMargin)
                 .frame(maxWidth: .infinity)
+                .environment(reveal)
                 #if os(iOS)
-                    .environment(reveal)
                     .modifier(RevealShift(reveal: reveal))
                 #endif
         }
@@ -141,7 +144,7 @@ struct ConversationScroll<Content: View>: View {
             following(
                 GeometryReader { proxy in
                     TranscriptScroller(
-                        link: tracker.link, insets: proxy.safeAreaInsets,
+                        link: tracker.link, reveal: reveal, revealWidth: revealWidth, insets: proxy.safeAreaInsets,
                         fade: fade, barsEnd: proxy.frame(in: .named(HeaderGlass.space)).minY,
                         changed: { viewportChanged($0, reach: tracker.link.show(item:)) },
                         scrollingByHand: { byHand in

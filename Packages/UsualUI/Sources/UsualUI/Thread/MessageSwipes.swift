@@ -6,20 +6,28 @@ extension EnvironmentValues {
     @Entry var showConversationDetails: (() -> Void)?
 }
 
+/// How far the conversation is pulled left to show the times: by a finger on iPhone, by two on a
+/// Mac's trackpad (`TimeSwipe`).
+@MainActor @Observable
+final class TimeReveal {
+    var offset: CGFloat = 0
+    /// How far the pull goes before it resists (iPhone) or stops (Mac): room for a time.
+    var width: CGFloat = 64
+    /// Mac: the times are built, from a swipe's start until its spring back has ended. Rows read
+    /// this, which changes twice a swipe, and only the times and your bubbles read `offset`.
+    var isOpen = false
+    #if DEBUG
+        /// Tests: where each time is laid out, by the message's date.
+        @ObservationIgnored var probe: ((Date, CGRect) -> Void)?
+    #endif
+}
+
 #if os(iOS)
     import UIKit
 
     // iPhone's sideways swipes in a conversation, as in Grok's app: a message pulled right is
     // replied to; the conversation pulled left shows when each message was sent, and flicked left
     // opens the Bot's page or the room's details.
-
-    /// How far the conversation is pulled left to show the times.
-    @MainActor @Observable
-    final class TimeReveal {
-        var offset: CGFloat = 0
-        /// How far the pull goes before it resists: room for a time, past the margin.
-        var width: CGFloat = 64
-    }
 
     /// Moves the conversation with the pull. Its own view, so only it and the times follow each
     /// step of the swipe, not every message.

@@ -584,7 +584,7 @@ struct ItemView: View, Equatable {
         case .assistant(let text):
             MessageRow(
                 item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true,
-                detectsText: !isWriting
+                detectsText: !isWriting, isWriting: isWriting
             ) {
                 let parts = MessageParts.stack(spacing: 8, endsWithCard: SplitReply.endsWithCard(text))
                 parts {
@@ -598,7 +598,7 @@ struct ItemView: View, Equatable {
         case .member(let id, let text):
             MessageRow(
                 item: item, text: text, author: author?.name ?? id, agentName: agentName, isMine: false,
-                readsAloud: true, bubbleInset: author == nil ? 0 : 38, detectsText: !isWriting
+                readsAloud: true, bubbleInset: author == nil ? 0 : 38, detectsText: !isWriting, isWriting: isWriting
             ) {
                 HStack(alignment: .top, spacing: 10) {
                     if let author {

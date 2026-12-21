@@ -20,6 +20,9 @@
     ///   AppKit views as it can.
     struct TranscriptScroller<Content: View>: NSViewRepresentable {
         let link: TranscriptScrollLink
+        /// The times a two-finger swipe shows (`TimeSwipe`), and how far it slides your bubbles.
+        let reveal: TimeReveal
+        let revealWidth: CGFloat
         /// The bars the conversation scrolls under: the header above, the message box below.
         let insets: EdgeInsets
         /// The header's fade, and where the bars over the conversation end, in the chat's pane
@@ -62,6 +65,8 @@
                 Task { @MainActor in scrollView?.report(always: true) }
             }
             context.coordinator.host = host
+            view.times.cap = revealWidth
+            view.times.reveal = reveal
             link.view = view
             return view
         }
@@ -74,6 +79,7 @@
             view.shownAgain = shownAgain
             view.movedByOthers = movedByOthers
             view.toNewest = toNewest
+            view.times.cap = revealWidth
             context.coordinator.host?.rootView = root(for: view, context)
             view.follow(context.environment.conversationSight)
             view.fade = fade
