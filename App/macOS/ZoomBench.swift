@@ -12,9 +12,11 @@
     /// the longest gap between frames in the four seconds after; then the median and worst. It puts the
     /// zoom back as it was and quits. Run it with `--demo-long-chat`.
     ///
-    /// It writes the zoom and the open chat to the app's settings, as the menu and the sidebar do:
-    /// another build open on the same settings follows. `CFFIXED_USER_HOME` set to a scratch
-    /// folder gives the run settings of its own.
+    /// It writes the zoom and the open chat to the app's settings, as the menu and the sidebar do,
+    /// and every other copy of the app on this Mac follows them (`CFFIXED_USER_HOME` doesn't keep
+    /// them apart): run it only with no other copy open. Its window stays where the system put it,
+    /// never floated (`USUALBOT_BENCH_FRONT` is ignored here). Zoom's own costs are measured in
+    /// the test process instead (`StagedZoomBench`).
     @MainActor final class ZoomBench: NSObject {
         private static var running: ZoomBench?
 
@@ -73,7 +75,6 @@
                 try? "no window\n".write(toFile: path, atomically: true, encoding: .utf8)
                 return
             }
-            BenchWindow.prepare(window)
             let original = UserDefaults.standard.object(forKey: Self.key)
             link = view.displayLink(target: self, selector: #selector(frame(_:)))
             link?.add(to: .main, forMode: .common)

@@ -206,6 +206,21 @@
             clipsToBounds = true
         }
 
+        /// SwiftUI moves the view that holds these words (its platform view host, which holds
+        /// nothing else) whenever a row above changes height, and each move was told to every
+        /// text view in the window, which an `NSTextView` hears of whichever view it was: a zoom
+        /// letting ten rows of a 300-row chat go moved the rest, and took 600 ms in a Debug
+        /// build, almost all of it in those notifications. Nothing listens for this holder's frame.
+        override func viewDidMoveToSuperview() {
+            super.viewDidMoveToSuperview()
+            superview?.postsFrameChangedNotifications = false
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
+        }
+
         /// AppKit draws the part of a view it counts as visible and keeps the drawing in a layer
         /// of that size: the rest is drawn as it scrolls into sight, and the layer goes as it
         /// leaves. The screen isn't always where a conversation's scroll view is, though: what's

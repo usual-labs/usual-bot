@@ -1,18 +1,23 @@
 import HermesKit
-import QuartzCore
 import SwiftUI
 
 /// Mac: a zoom (⌘+, ⌘−, ⌘0) reaches the rows in sight first. A conversation's stack isn't lazy,
 /// so each of its rows is built and measured again for a new text size, and so is every row of
 /// the chats kept out of sight (`RecentChats`): a press held the window for a second before it
-/// showed anything. Now the rows in sight, and half a screen around them, take the new zoom in
-/// the frame the press asked for. The rest keep the zoom and width they were laid out at until
-/// `ZoomCatchUp` lets them go, a few at a time after the frame: the conversation on screen
-/// first, nearest what's in sight first, then the kept ones, one at a time. A kept chat shown
-/// before its turn has the rows it shows let go as it appears. The row at the top of what's in
-/// sight stays where it is as the rest change height (`RowAnchor`).
+/// showed anything. Now only the rows in sight, and half a screen around them, take the new zoom
+/// in the frame the press asked for. The rest keep the zoom and width they were laid out at:
+/// once zooming stops for a moment, the rows within a couple of screens of sight take it
+/// (`ZoomCatchUp`), and the others as a scroll brings them near, a screen ahead of sight, in the
+/// move that does. A chat kept out of sight stays as it was, whole, until it's shown, and then
+/// the rows it shows take the new zoom as it appears. The row at the top of what's in sight
+/// stays where it is as the rest change height (`RowAnchor`).
 ///
-/// iPhone has no zoom.
+/// Each let-go lays the whole conversation out again, whatever it lets go: tens of milliseconds
+/// in a Debug build, so it lets go of a lot at once, rarely, rather than a few rows often.
+///
+/// Environment only: a row of several views (a date over a message, the cards at a chat's end)
+/// stays several, each laid out by the stack, which offers a held row the width it was laid out
+/// at (`RowAnchor.heldWidths`). iPhone has no zoom.
 struct StagedZoom: ViewModifier {
     let row: Int
     #if os(macOS)
@@ -23,10 +28,7 @@ struct StagedZoom: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(macOS)
-            let held = stage?.held(row, at: zoom) { sight.isShown }
-            HeldRowWidth(width: held?.width) {
-                content.modifier(AtZoom(zoom: zoom, held: held?.size))
-            }
+            content.modifier(AtZoom(zoom: zoom, held: stage?.held(row, at: zoom) { sight.isShown }))
         #else
             content
         #endif
@@ -62,51 +64,29 @@ struct StagedZoom: ViewModifier {
         }
     }
 
-    /// What `ZoomCatchUp` lets go of, a part at a time.
-    @MainActor protocol ZoomHolding: AnyObject {
-        /// Parts still held.
-        var heldCount: Int { get }
-        /// On screen: let go before the rest.
-        var onScreen: Bool { get }
-        /// Lets `count` parts go; `false` once none are held.
-        func letGo(_ count: Int) -> Bool
-    }
-
-    /// The chats kept out of sight (`RecentChats`) at the zoom they were laid out at, until
-    /// `ZoomCatchUp` lets them go, one at a time once the conversation on screen has caught up.
-    /// Held whole: their views take no part in the zoom's first update, or in the slices of the
-    /// chat on screen. Once let go, a chat's rows catch up as the one on screen's do
-    /// (`ZoomStage`). One for a pane's kept chats.
-    @MainActor @Observable final class KeptZooms: ZoomHolding {
+    /// The chats kept out of sight (`RecentChats`) at the zoom they were laid out at, whole,
+    /// until each is shown: their views take no part in a zoom's update. One for a pane's kept
+    /// chats. Nothing here is observed: a chat is let go by being shown, which updates it anyway.
+    @MainActor final class KeptZooms {
         /// The zoom each kept chat was last laid out at.
-        @ObservationIgnored private var laidAt: [Contact.ID: DynamicTypeSize] = [:]
-        @ObservationIgnored private var zoom: DynamicTypeSize?
-        private var releases = 0
+        private var laidAt: [Contact.ID: DynamicTypeSize] = [:]
 
         /// The zoom a kept chat is held at, or `nil` for the window's. The chat on screen never is.
         func held(_ chat: Contact.ID, shown: Bool, at zoom: DynamicTypeSize) -> DynamicTypeSize? {
-            if self.zoom != zoom {
-                self.zoom = zoom
-                if laidAt.values.contains(where: { $0 != zoom }) { ZoomCatchUp.add(self, zoomed: true) }
-            }
+            #if DEBUG
+                if ZoomStage.isOff { return nil }
+            #endif
             guard !shown, let laid = laidAt[chat], laid != zoom else {
                 laidAt[chat] = zoom
                 return nil
             }
-            _ = releases
             return laid
         }
 
-        var heldCount: Int { laidAt.count { $0.value != zoom } }
-        var onScreen: Bool { false }
-
-        /// Lets one chat go; its rows then wait their turn.
-        func letGo(_ count: Int) -> Bool {
-            guard let zoom, let chat = laidAt.first(where: { $0.value != zoom })?.key else { return false }
-            laidAt[chat] = zoom
-            releases += 1
-            return heldCount > 0
-        }
+        #if DEBUG
+            /// Kept chats still at another zoom than `zoom`, for tests.
+            func heldCount(at zoom: DynamicTypeSize) -> Int { laidAt.count { $0.value != zoom } }
+        #endif
 
         /// Forgets chats no longer kept.
         func keep(_ chats: [Contact.ID]) {
@@ -114,45 +94,17 @@ struct StagedZoom: ViewModifier {
         }
     }
 
-    /// Offers its row the width it was laid out at while it's held at an earlier zoom (the
-    /// column's width grows with the zoom), and takes the room it's offered either way.
-    private struct HeldRowWidth: Layout {
-        let width: CGFloat?
-
-        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-            guard let width else { return subviews.first?.sizeThatFits(proposal) ?? .zero }
-            let size =
-                subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)) ?? .zero
-            return CGSize(width: proposal.width ?? size.width, height: size.height)
-        }
-
-        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-            guard let width else {
-                subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: proposal)
-                return
-            }
-            subviews.first?.place(
-                at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: width, height: bounds.height))
-        }
-    }
-
     /// One conversation's rows held at an earlier zoom (`StagedZoom`). Worked out as the rows'
     /// bodies ask, in the update that brings the zoom, from where the rows were last placed
-    /// (`RowAnchor`): nothing else runs between the press and that update.
-    @MainActor final class ZoomStage: ZoomHolding {
-        struct Held: Equatable {
-            let size: DynamicTypeSize
-            /// The width the row was laid out at; `nil` when the stack hadn't said.
-            let width: CGFloat?
-        }
-
-        @ObservationIgnored private let anchor: RowAnchor
-        @ObservationIgnored private let isShown: () -> Bool
+    /// (`RowAnchor`): nothing else runs between the press and that update. What the rows' bodies
+    /// do here changes nothing they or others observe; a row is let go from outside an update
+    /// (a scroll, `ZoomCatchUp`) by its own signal, so only its body runs again.
+    @MainActor final class ZoomStage {
+        private let anchor: RowAnchor
+        private let isShown: () -> Bool
         /// The zoom of the rows not held; `nil` before the first row asks.
-        @ObservationIgnored private var laidAt: DynamicTypeSize?
-        @ObservationIgnored private var held: [Int: Held] = [:]
-        /// Whether the conversation was on screen when the rows last asked.
-        @ObservationIgnored private var wasShown = false
+        private var laidAt: DynamicTypeSize?
+        private var held: [Int: DynamicTypeSize] = [:]
         /// One for each held row, read by it alone: letting a few rows go runs only their bodies.
         private var signals: [Int: RowSignal] = [:]
 
@@ -160,34 +112,53 @@ struct StagedZoom: ViewModifier {
             var releases = 0
         }
 
+        /// How near what's in sight a row is let go as it's built while the conversation is on
+        /// screen, in screens: a smaller zoom brings rows from below into sight, and a
+        /// conversation at its end moves to keep its end there.
+        static let nearSight: CGFloat = 0.5
+        /// A move lets go of the held rows within `scrollReach` screens of sight once one is
+        /// within `scrollAhead`, about to come into sight: few let-goes, each of a lot. Less than
+        /// `nearSight`, so a conversation following its end as the zoom changes the rows'
+        /// heights lets nothing more go.
+        static let scrollAhead: CGFloat = 0.25
+        static let scrollReach: CGFloat = 1.5
+
+        #if DEBUG
+            /// Benches: every row takes a zoom at once, as before it was staged.
+            nonisolated(unsafe) static var isOff = false
+        #endif
+
         init(anchor: RowAnchor, isShown: @escaping () -> Bool) {
             self.anchor = anchor
             self.isShown = isShown
         }
 
-        /// The zoom and width `row` is held at, or `nil` to take the window's. `shown` reads
-        /// whether the conversation is on screen, only while rows are held: it changes with
-        /// every switch, and no row needs to hear of one otherwise.
-        func held(_ row: Int, at zoom: DynamicTypeSize, shown: () -> Bool) -> Held? {
+        /// The zoom `row` is held at, or `nil` to take the window's. `shown` reads whether the
+        /// conversation is on screen, only while rows are held: it changes with every switch,
+        /// and a held row hears of one, to be let go as its chat is shown if it's near sight.
+        func held(_ row: Int, at zoom: DynamicTypeSize, shown: () -> Bool) -> DynamicTypeSize? {
+            #if DEBUG
+                if Self.isOff { return nil }
+            #endif
             follow(zoom)
-            guard held[row] != nil else { return nil }
-            let shownNow = shown()
-            if shownNow, !wasShown { letGoNearSight() }
-            wasShown = shownNow
-            guard let hold = held[row] else { return nil }
+            guard let size = held[row] else { return nil }
+            if shown(), anchor.isNear(row, screens: Self.nearSight) {
+                drop(row)
+                return nil
+            }
             let signal = signals[row] ?? RowSignal()
             signals[row] = signal
             _ = signal.releases
-            return hold
+            return size
         }
 
-        /// Rows still held, for `ZoomCatchUp` and tests.
+        /// Rows still held.
         var heldCount: Int { held.count }
 
-        /// Whether the conversation is on screen now, for `ZoomCatchUp`'s order.
+        /// Whether the conversation is on screen now, for `ZoomCatchUp`.
         var onScreen: Bool { isShown() }
 
-        /// Holds every row laid out at another zoom than `zoom`, but those in sight.
+        /// Holds every row laid out at another zoom than `zoom`.
         private func follow(_ zoom: DynamicTypeSize) {
             guard let laidAt else {
                 laidAt = zoom
@@ -195,108 +166,88 @@ struct StagedZoom: ViewModifier {
             }
             guard zoom != laidAt else { return }
             let (rows, width) = anchor.laidOut()
-            for row in rows where held[row] == nil { held[row] = Held(size: laidAt, width: width) }
+            var widths: [Int: CGFloat] = [:]
+            for row in rows where held[row] == nil {
+                held[row] = laidAt
+                widths[row] = width
+            }
+            anchor.hold(widths)
             // Back to a zoom some rows are still held at: they have it already.
-            for (row, hold) in held where hold.size == zoom {
-                held[row] = nil
-                signals[row] = nil
-            }
+            for (row, size) in held where size == zoom { drop(row) }
             self.laidAt = zoom
-            wasShown = isShown()
-            if wasShown { letGoNearSight() }
-            // On screen, it's a zoom just made; out of sight, a kept chat let go.
-            if !held.isEmpty { ZoomCatchUp.add(self, zoomed: wasShown) }
+            ZoomCatchUp.wait(self)
         }
 
-        /// The rows in sight and half a screen around them: a smaller zoom brings rows from
-        /// below into sight, and a conversation at its end moves to keep its end there.
-        private func letGoNearSight() {
-            let margin = anchor.sightHeight / 2
-            for (row, distance) in anchor.byDistance(margin: margin) where distance == 0 { release(row) }
+        /// Lets go of a row being built, which takes the window's zoom as it is.
+        private func drop(_ row: Int) {
+            held[row] = nil
+            signals[row] = nil
+            anchor.letGo([row])
         }
 
-        /// Lets the `count` rows nearest what's in sight take the window's zoom. `false` once
-        /// none are held.
-        func letGo(_ count: Int) -> Bool {
-            guard !held.isEmpty else { return false }
-            var left = count
-            for (row, _) in anchor.byDistance() where held[row] != nil {
-                release(row)
-                left -= 1
-                if left == 0 { break }
+        /// Lets go of rows from outside an update: each one's body runs again.
+        private func release(_ rows: some Sequence<Int>) {
+            var gone: [Int] = []
+            for row in rows where held.removeValue(forKey: row) != nil {
+                gone.append(row)
+                signals.removeValue(forKey: row)?.releases += 1
             }
-            // Rows held that aren't laid out any more (an earlier page let go).
-            if left > 0 { for row in Array(held.keys) { release(row) } }
-            return !held.isEmpty
+            anchor.letGo(gone)
         }
 
-        private func release(_ row: Int) {
-            guard held.removeValue(forKey: row) != nil else { return }
-            signals.removeValue(forKey: row)?.releases += 1
+        /// Lets go of the rows within `screens` of what's in sight.
+        func letGo(within screens: CGFloat) {
+            guard !held.isEmpty else { return }
+            release(anchor.distances(of: held.keys, sight: nil).filter { $0.screens <= screens }.map(\.row))
+        }
+
+        /// Lets go of every row: the rows were numbered again, or the column changed width.
+        func letGoAll() { release(Array(held.keys)) }
+
+        /// The conversation moved to `sight`, `height` tall: rows a screen from it are let go, in
+        /// the move that brings them there, before they're drawn.
+        func sightMoved(_ sight: CGFloat, height: CGFloat) {
+            guard !held.isEmpty, height > 0, isShown() else { return }
+            let distances = anchor.distances(of: held.keys, sight: (sight, height))
+            guard distances.contains(where: { $0.screens <= Self.scrollAhead }) else { return }
+            release(distances.filter { $0.screens <= Self.scrollReach }.map(\.row))
         }
     }
 
-    /// Lets the rows held at an earlier zoom (`ZoomStage`) take the window's, a few at a time,
+    /// Lets the rows held at an earlier zoom (`ZoomStage`) near what's in sight take the window's
     /// once zooming has stopped for a moment: quick presses lay out only what's in sight for each.
+    /// The conversations on screen only; the rest wait for a scroll, or to be shown.
     @MainActor enum ZoomCatchUp {
         /// How long after the last zoom it starts.
-        static var delay: Duration = .milliseconds(300)
-        /// What one slice may cost the main thread, as near as the last one tells. Each slice
-        /// also lays out the whole conversation again, whatever it lets go (tens of milliseconds
-        /// in a Debug build), so a slice is never fewer than `fewest` rows.
-        static let budget: CFTimeInterval = 0.04
-        static let fewest = 4
-        private static var stages: [any ZoomHolding] = []
+        static let delay: Duration = .milliseconds(300)
+        /// How far from what's in sight, in screens: what a reader is likely to scroll to next.
+        static let reach: CGFloat = 1.5
+        private static var stages: [Weak] = []
         private static var task: Task<Void, Never>?
 
-        /// `zoomed`: a zoom was just made, so it all waits for zooming to stop again.
-        static func add(_ stage: any ZoomHolding, zoomed: Bool) {
-            if !stages.contains(where: { $0 === stage }) { stages.append(stage) }
-            guard zoomed || task == nil else { return }
+        private struct Weak {
+            weak var stage: ZoomStage?
+        }
+
+        /// A stage holds rows. Only noted: it's told from an update.
+        static func wait(_ stage: ZoomStage) {
+            if !stages.contains(where: { $0.stage === stage }) { stages.append(Weak(stage: stage)) }
+        }
+
+        /// A zoom was just made (`Zoom.set`): the catch-up waits for zooming to stop again.
+        static func zoomed() {
             task?.cancel()
-            runs += 1
-            let run = runs
             task = Task {
-                await self.run(after: zoomed ? delay : .zero)
-                if runs == run { task = nil }
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled else { return }
+                catchUp()
             }
         }
 
-        private static var runs = 0
-
-        /// Stages waiting, for tests.
-        static var waiting: Int { stages.count }
-
-        private static func run(after wait: Duration) async {
-            if wait > .zero { try? await Task.sleep(for: wait) }
-            var count = fewest
-            while !Task.isCancelled, let stage = next() {
-                let start = CACurrentMediaTime()
-                let more = stage.letGo(count)
-                if !more { stages.removeAll { $0 === stage } }
-                // The slice's update runs before the main thread gets back here.
-                try? await Task.sleep(for: .milliseconds(1))
-                let took = max(CACurrentMediaTime() - start, 0.001)
-                count = min(max(Int(Double(count) * budget / took), fewest), 64)
-            }
-        }
-
-        /// The conversation on screen first, then a kept one let go already, in the order they
-        /// asked, then the next kept chat to let go.
-        private static func next() -> (any ZoomHolding)? {
-            stages.removeAll { $0.heldCount == 0 }
-            return stages.first(where: \.onScreen) ?? stages.first { $0 is ZoomStage } ?? stages.first
-        }
-
-        /// Tests: lets every row go now.
-        static func finish() {
-            task?.cancel()
-            task = nil
-            runs += 1
-            while let stage = next() {
-                while stage.letGo(.max) {}
-                stages.removeAll { $0 === stage }
-            }
+        /// The catch-up itself, which tests run without the wait.
+        static func catchUp() {
+            stages.removeAll { ($0.stage?.heldCount ?? 0) == 0 }
+            for case let stage? in stages.map(\.stage) where stage.onScreen { stage.letGo(within: reach) }
         }
     }
 #endif

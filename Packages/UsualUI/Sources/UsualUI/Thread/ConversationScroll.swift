@@ -216,6 +216,10 @@ struct ConversationScroll<Content: View>: View {
         scrollView
             .onChange(of: reload) {
                 settledReload = reload
+                #if os(macOS)
+                    // Rows are numbered afresh: a hold kept by number would be another message's.
+                    tracker.link.zoomStage.letGoAll()
+                #endif
                 #if os(iOS)
                     // Before the reload, which would otherwise take the chat to the end.
                     takeLineLoad()

@@ -54,6 +54,7 @@
             host.safeAreaRegions = []
             view.hold(host)
             view.anchor = link.anchor
+            view.zoomStage = link.zoomStage
             // A layout that held the opening's row may change nothing the scroll view hears of.
             link.anchor.onLanding { [weak view] in
                 let scrollView = view

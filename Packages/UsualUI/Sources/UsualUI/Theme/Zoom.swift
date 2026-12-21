@@ -215,6 +215,7 @@ extension View {
             guard level != stored else { return }
             stored = level
             FrameMark.untilFrame("view.zoom") { "level=\(percent(level))" }
+            ZoomCatchUp.zoomed()
         }
 
         /// What each text style measures on the Mac, which has no Dynamic Type to change it.

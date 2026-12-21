@@ -7,12 +7,14 @@
     @testable import UsualUI
 
     /// A zoom reaches the rows in sight in its first update, and the rest after it
-    /// (`StagedZoom`). Built with the real conversation scroll views in a window that isn't on
-    /// screen; each row counts its bodies and the zoom it was built at. Counts, not time.
+    /// (`StagedZoom`). Built with the real conversation scroll views in windows that aren't on
+    /// screen; each row counts its bodies and the zoom and width it was built at. Counts, not time.
     @MainActor @Suite(.serialized) struct StagedZoomTests {
         @MainActor @Observable final class Window {
             var zoom: DynamicTypeSize = .large
             var shown: Contact.ID = "forge"
+            /// The transcript's load (`ChatThread.transcriptLoad`): a reload numbers rows afresh.
+            var reload = 0
             let kept: [Contact.ID] = ["forge", "atlas", "finch"]
             @ObservationIgnored let sights = KeptSights()
             @ObservationIgnored let zooms = KeptZooms()
@@ -22,19 +24,20 @@
         @MainActor final class Log {
             var bodies: [String: Int] = [:]
             var sizes: [String: DynamicTypeSize] = [:]
+            var widths: [String: CGFloat] = [:]
 
-            func ran(_ chat: Contact.ID, _ row: Int, _ size: DynamicTypeSize) {
+            func ran(_ chat: String, _ row: Int, _ size: DynamicTypeSize) {
                 bodies["\(chat) \(row)", default: 0] += 1
                 sizes["\(chat) \(row)"] = size
             }
 
-            func bodies(of chat: Contact.ID) -> Int {
+            func bodies(of chat: String) -> Int {
                 bodies.filter { $0.key.hasPrefix("\(chat) ") }.values.reduce(0, +)
             }
         }
 
         struct Row: View {
-            let chat: Contact.ID
+            let chat: String
             let row: Int
             let log: Log
             @Environment(\.dynamicTypeSize) private var size
@@ -44,28 +47,49 @@
                 let _ = log.ran(chat, row, size)
                 Text(verbatim: "\(chat) \(row)")
                     .font(.system(size: textSize))
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: 30 * Zoom.factor(size))
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { [log] in log.widths["\(chat) \(row)"] = $0
+                    }
             }
         }
 
         struct Conversation: View, @MainActor Equatable {
+            /// The chat, and the window it's in when it isn't the main one's.
             let chat: Contact.ID
-            let sight: ConversationSight
+            var window = ""
+            let sight: ConversationSight?
+            let reload: Int
             let log: Log
 
             var body: some View {
-                ConversationScroll {
+                ConversationScroll(reload: reload) {
                     ForEach(0..<StagedZoomTests.rows, id: \.self) { row in
-                        Row(chat: chat, row: row, log: log).row(of: row)
+                        Row(chat: "\(window)\(chat)", row: row, log: log).row(of: row)
                     }
                 }
                 .environment(\.conversationSight, sight)
             }
 
-            static func == (lhs: Self, rhs: Self) -> Bool { lhs.chat == rhs.chat && lhs.sight === rhs.sight }
+            static func == (lhs: Self, rhs: Self) -> Bool {
+                lhs.chat == rhs.chat && lhs.sight === rhs.sight && lhs.reload == rhs.reload
+            }
         }
 
         /// As `appPreferences` sets the window's zoom.
+        struct Zoomed<Content: View>: View {
+            let zoom: DynamicTypeSize
+            @ViewBuilder let content: Content
+
+            var body: some View {
+                content
+                    .environment(\.messageTextSize, Theme.scaled(Theme.messageSize, for: zoom))
+                    .dynamicTypeSize(zoom)
+                    .font(Zoom.defaultFont(zoom))
+                    .environment(\.windowZoom, zoom)
+            }
+        }
+
         struct Root: View {
             let window: Window
             let log: Log
@@ -73,66 +97,101 @@
             var body: some View {
                 // As the pane keeps its chats (`ThreadPane.keptTranscripts`).
                 let hidden = window.kept.filter { $0 != window.shown }
-                ZStack {
-                    ForEach(window.kept, id: \.self) { chat in
-                        HeldWidth(chat: chat, order: hidden.firstIndex(of: chat)) {
-                            Conversation(
-                                chat: chat, sight: window.sights.sight(of: chat, shown: chat == window.shown),
-                                log: log
-                            )
-                            .equatable()
+                Zoomed(zoom: window.zoom) {
+                    ZStack {
+                        ForEach(window.kept, id: \.self) { chat in
+                            HeldWidth(chat: chat, order: hidden.firstIndex(of: chat)) {
+                                Conversation(
+                                    chat: chat, sight: window.sights.sight(of: chat, shown: chat == window.shown),
+                                    reload: window.reload, log: log
+                                )
+                                .equatable()
+                            }
                         }
                     }
+                    .environment(\.keptZooms, window.zooms)
                 }
-                .environment(\.keptZooms, window.zooms)
-                .environment(\.messageTextSize, Theme.scaled(Theme.messageSize, for: window.zoom))
-                .dynamicTypeSize(window.zoom)
-                .font(Zoom.defaultFont(window.zoom))
-                .environment(\.windowZoom, window.zoom)
             }
         }
 
-        static let rows = 60
+        /// Another window with the chat on screen in it, as a chat's own window is.
+        struct Other: View {
+            let window: Window
+            let log: Log
+
+            var body: some View {
+                Zoomed(zoom: window.zoom) {
+                    Conversation(chat: "forge", window: "other ", sight: nil, reload: window.reload, log: log)
+                }
+            }
+        }
+
+        static let rows = 300
         private let window = Window()
         private let log = Log()
-        private let host = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 500, height: 400), styleMask: [.titled], backing: .buffered,
-            defer: false)
+        /// Wide, so the column grows with the zoom (`Theme.columnWidth`).
+        private let host = Self.host(width: 1100)
+
+        static func host(width: CGFloat) -> NSWindow {
+            let host = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: width, height: 500), styleMask: [.titled], backing: .buffered,
+                defer: false)
+            host.isReleasedWhenClosed = false
+            return host
+        }
 
         init() {
-            ZoomCatchUp.finish()
-            ZoomCatchUp.delay = .seconds(60)
-            host.isReleasedWhenClosed = false
             host.contentView = NSHostingView(rootView: Root(window: window, log: log))
             window.sights.show("forge", of: window.kept)
             settle()
         }
 
-        /// Lays out and runs the main loop a little, as the turns after a change do.
-        private func settle() {
+        /// Lays out and lets the main loop run what's waiting, as the turns after a change do,
+        /// without waiting for anything.
+        private func settle(_ hosts: [NSWindow] = []) {
             for _ in 0..<6 {
-                host.contentView?.layoutSubtreeIfNeeded()
-                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
-            }
-        }
-
-        /// Lets everything held go, kept chats and then their rows.
-        private func catchUp() {
-            for _ in 0..<20 {
-                ZoomCatchUp.finish()
-                settle()
-                if ZoomCatchUp.waiting == 0 { return }
+                for host in [host] + hosts { host.contentView?.layoutSubtreeIfNeeded() }
+                _ = CFRunLoopRunInMode(.defaultMode, 0, false)
             }
         }
 
         /// The update the change brings, and nothing after it.
-        private func firstUpdate() {
-            host.contentView?.layoutSubtreeIfNeeded()
+        private func firstUpdate(_ host: NSWindow? = nil) {
+            (host ?? self.host).contentView?.layoutSubtreeIfNeeded()
         }
 
-        private func rows(of chat: Contact.ID, at size: DynamicTypeSize) -> Int {
+        private func rows(of chat: String, at size: DynamicTypeSize) -> Int {
             (0..<Self.rows).count { log.sizes["\(chat) \($0)"] == size }
         }
+
+        private static func scrollViews(in host: NSWindow) -> [TranscriptScrollView] {
+            func find(_ view: NSView) -> [TranscriptScrollView] {
+                (view as? TranscriptScrollView).map { [$0] } ?? view.subviews.flatMap(find)
+            }
+            return host.contentView.map(find) ?? []
+        }
+
+        private func shown(in host: NSWindow? = nil) throws -> TranscriptScrollView {
+            let shown = Self.scrollViews(in: host ?? self.host).first { $0.isShown }
+            return try #require(shown)
+        }
+
+        /// The rows in sight, by the conversation's own count.
+        private func inSight(_ scroll: TranscriptScrollView) -> [Int] {
+            (scroll.anchor?.distances(of: 0..<Self.rows, sight: nil) ?? []).filter { $0.screens == 0 }.map(\.row)
+        }
+
+        /// Moves the conversation as a trackpad does, in one move: the reader's, which it doesn't
+        /// undo to follow its end.
+        static func move(_ scroll: TranscriptScrollView, to offset: CGFloat) {
+            let clip = scroll.contentView
+            scroll.scrollingByHand(true)
+            clip.setBoundsOrigin(NSPoint(x: 0, y: clip.bounds.minY + offset - scroll.viewport.offset))
+            scroll.reflectScrolledClipView(clip)
+            scroll.scrollingByHand(false)
+        }
+
+        private func move(_ scroll: TranscriptScrollView, to offset: CGFloat) { Self.move(scroll, to: offset) }
 
         @Test func aZoomTouchesNoRowOfAKeptChatBeforeItsFrame() {
             log.bodies = [:]
@@ -143,12 +202,15 @@
             // The rows in sight are at the new zoom; not every row is.
             #expect(rows(of: "forge", at: .xLarge) > 0)
             #expect(rows(of: "forge", at: .xLarge) < Self.rows)
-
-            catchUp()
-            for chat in window.kept { #expect(rows(of: chat, at: .xLarge) == Self.rows, "\(chat)") }
+            // Nor after: a kept chat waits to be shown.
+            settle()
+            ZoomCatchUp.catchUp()
+            settle()
+            #expect(log.bodies(of: "atlas") == 0)
+            #expect(log.bodies(of: "finch") == 0)
         }
 
-        @Test func quickStepsLayOutTheRestOnce() {
+        @Test func quickStepsLayOutOnlyWhatsInSightForEach() throws {
             log.bodies = [:]
             var inSight: [Int] = []
             for zoom in [DynamicTypeSize.xLarge, .xxLarge, .xxxLarge] {
@@ -156,28 +218,124 @@
                 settle()
                 inSight.append(rows(of: "forge", at: zoom))
             }
-            catchUp()
-            #expect(rows(of: "forge", at: .xxxLarge) == Self.rows)
-            // Every row once at the last zoom, and only those in sight at the two before.
-            #expect(log.bodies(of: "forge") <= Self.rows + inSight[0] + inSight[1])
-            for chat: Contact.ID in ["atlas", "finch"] { #expect(log.bodies(of: chat) == Self.rows, "\(chat)") }
-        }
-
-        @Test func theRestCatchUpOnTheirOwn() async throws {
-            ZoomCatchUp.delay = .milliseconds(20)
-            window.zoom = .small
+            ZoomCatchUp.catchUp()
             settle()
-            #expect(ZoomCatchUp.waiting > 0)
-            // Awaited: the catch-up runs on the main actor, which a test holds while it runs.
-            for _ in 0..<2000 where window.kept.contains(where: { rows(of: $0, at: .small) < Self.rows }) {
-                firstUpdate()
-                // sleep-ok: hands the main actor to the catch-up's own slices, which wait on it
-                try await Task.sleep(for: .milliseconds(2))
-            }
-            for chat in window.kept { #expect(rows(of: chat, at: .small) == Self.rows, "\(chat)") }
+            let caughtUp = rows(of: "forge", at: .xxxLarge)
+            #expect(caughtUp < Self.rows)
+            // The rows near sight once at each zoom, and those near it once more as it caught up:
+            // fewer than one layout of the chat.
+            #expect(log.bodies(of: "forge") <= inSight.reduce(0, +) + caughtUp)
+            for chat in ["atlas", "finch"] { #expect(log.bodies(of: chat) == 0, "\(chat)") }
         }
 
-        @Test func aKeptChatShownBeforeItsTurnIsAtTheNewZoom() {
+        @Test func theRowsNearSightCatchUpOnceZoomingStops() throws {
+            window.zoom = .xLarge
+            settle()
+            let first = rows(of: "forge", at: .xLarge)
+            ZoomCatchUp.catchUp()
+            settle()
+            let scroll = try shown()
+            let held = try #require(scroll.zoomStage)
+            #expect(rows(of: "forge", at: .xLarge) > first)
+            // Every row within reach, and none farther.
+            let distances = try #require(scroll.anchor).distances(of: 0..<Self.rows, sight: nil)
+            for (row, screens) in distances {
+                let caughtUp = log.sizes["forge \(row)"] == .xLarge
+                if screens <= ZoomCatchUp.reach { #expect(caughtUp, "row \(row), \(screens) screens away") }
+                if screens > ZoomCatchUp.reach + 0.5 { #expect(!caughtUp, "row \(row), \(screens) screens away") }
+            }
+            #expect(held.heldCount > 0)
+        }
+
+        @Test func aHeldRowScrolledIntoSightIsAtTheNewZoomAndWidth() throws {
+            window.zoom = .xxLarge
+            settle()
+            ZoomCatchUp.catchUp()
+            settle()
+            let scroll = try shown()
+            #expect(log.sizes["forge 0"] == .large)
+            let column = try #require(log.widths["forge \(Self.rows - 1)"])
+            // To the top, in one move, and the one update it brings.
+            move(scroll, to: 0)
+            firstUpdate()
+            let rows = inSight(scroll)
+            #expect(rows.contains(0))
+            for row in rows {
+                #expect(log.sizes["forge \(row)"] == .xxLarge, "row \(row)")
+                #expect(log.widths["forge \(row)"] == column, "row \(row)")
+            }
+            // And a screen at a time back down: each row in sight as it's drawn.
+            var offset: CGFloat = 0
+            while offset < scroll.viewport.contentHeight - scroll.viewport.height {
+                offset += scroll.viewport.height / 2
+                move(scroll, to: offset)
+                firstUpdate()
+                for row in inSight(scroll) { #expect(log.sizes["forge \(row)"] == .xxLarge, "row \(row)") }
+            }
+            settle()
+            #expect(self.rows(of: "forge", at: .xxLarge) == Self.rows)
+            #expect(scroll.zoomStage?.heldCount == 0)
+        }
+
+        /// ⌘+ then ⌘−, and the catch-up: the rows the first step laid out near sight, which
+        /// the second holds where they aren't near it any more, are within its reach.
+        @Test func outAndBackLeavesNothingHeld() throws {
+            window.zoom = .xLarge
+            settle()
+            window.zoom = .large
+            settle()
+            ZoomCatchUp.catchUp()
+            settle()
+            #expect(rows(of: "forge", at: .large) == Self.rows)
+            #expect(try shown().zoomStage?.heldCount == 0)
+            #expect(window.zooms.heldCount(at: .large) == 0)
+            #expect(Set(log.widths.filter { $0.key.hasPrefix("forge ") }.values).count == 1)
+        }
+
+        @Test func aReloadLetsGoOfEveryRow() throws {
+            window.zoom = .xLarge
+            settle()
+            #expect(rows(of: "forge", at: .xLarge) < Self.rows)
+            window.reload += 1
+            settle()
+            #expect(rows(of: "forge", at: .xLarge) == Self.rows)
+            #expect(try shown().zoomStage?.heldCount == 0)
+        }
+
+        @Test func anotherColumnWidthLetsGoOfEveryRow() throws {
+            window.zoom = .xLarge
+            settle()
+            ZoomCatchUp.catchUp()
+            settle()
+            #expect(rows(of: "forge", at: .xLarge) < Self.rows)
+            // Narrower than the column, as a side panel or a resize makes it.
+            host.setContentSize(NSSize(width: 600, height: 500))
+            settle()
+            #expect(rows(of: "forge", at: .xLarge) == Self.rows)
+            #expect(try shown().zoomStage?.heldCount == 0)
+            let widths = Set((0..<Self.rows).compactMap { log.widths["forge \($0)"] })
+            #expect(widths.count == 1)
+        }
+
+        @Test func twoWindowsOfOneChatEachLetGoAsTheyScroll() throws {
+            let other = Self.host(width: 900)
+            other.contentView = NSHostingView(rootView: Other(window: window, log: log))
+            settle([other])
+            window.zoom = .xLarge
+            settle([other])
+            let main = try shown(), second = try shown(in: other)
+            #expect(rows(of: "forge", at: .xLarge) < Self.rows)
+            #expect(rows(of: "other forge", at: .xLarge) < Self.rows)
+            // The other window's chat goes to its top; the main one's stays at its end.
+            move(second, to: 0)
+            firstUpdate(other)
+            for row in inSight(second) { #expect(log.sizes["other forge \(row)"] == .xLarge, "row \(row)") }
+            #expect(log.sizes["forge 0"] == .large)
+            for row in inSight(main) { #expect(log.sizes["forge \(row)"] == .xLarge, "row \(row)") }
+            other.contentView = nil
+        }
+
+        @Test func aKeptChatShownIsAtTheNewZoomWhereItShows() throws {
             window.zoom = .xLarge
             settle()
             #expect(rows(of: "atlas", at: .xLarge) == 0)
@@ -185,11 +343,11 @@
             window.sights.show("atlas", of: window.kept)
             firstUpdate()
             // What it shows: its end, where a conversation opens.
-            let shown = (0..<Self.rows).filter { log.sizes["atlas \($0)"] == .xLarge }
-            #expect(!shown.isEmpty)
-            #expect(shown.contains(Self.rows - 1))
-            catchUp()
-            #expect(rows(of: "atlas", at: .xLarge) == Self.rows)
+            let scroll = try shown()
+            let rows = inSight(scroll)
+            #expect(rows.contains(Self.rows - 1))
+            for row in rows { #expect(log.sizes["atlas \(row)"] == .xLarge, "row \(row)") }
+            #expect(self.rows(of: "atlas", at: .xLarge) < Self.rows)
         }
     }
 #endif

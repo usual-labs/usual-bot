@@ -46,6 +46,8 @@
         /// ones have room above (`WholePixelStack`).
         private var contentTop: CGFloat?
         var anchor: RowAnchor?
+        /// The rows still at an earlier zoom, let go as a move brings them near (`StagedZoom`).
+        weak var zoomStage: ZoomStage?
         private let document = TranscriptDocument()
         private let knob = TranscriptKnob()
         private var hosted: NSView?
@@ -158,6 +160,12 @@
             }
             lastTop = top
             settle()
+            sightMoved()
+        }
+
+        /// Rows held at an earlier zoom near what's now in sight take the window's, in this move.
+        private func sightMoved() {
+            zoomStage?.sightMoved(contentView.bounds.minY + insets.top, height: viewport.height)
         }
 
         /// The scroll view was resized. The clip view says only when it moves, not when it's
@@ -168,7 +176,10 @@
             own {
                 super.tile()
                 placeKnob()
-                if shown { settle() }
+                if shown {
+                    settle()
+                    sightMoved()
+                }
             }
         }
 
