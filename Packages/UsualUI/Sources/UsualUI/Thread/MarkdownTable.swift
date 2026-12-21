@@ -127,7 +127,7 @@ struct MarkdownTableView: View {
 
     private func layout(narrowestIsIdeal: Bool, scrolling: Bool = false) -> TableLayout {
         fit.layout(
-            columns: table.alignments.count, narrowestIsIdeal: narrowestIsIdeal, scrolling: scrolling, inset: inset)
+            columns: table.alignments.count, narrowestIsIdeal: narrowestIsIdeal, scrolling: scrolling)
     }
 
     private func cells(_ layout: TableLayout) -> some View {
@@ -267,9 +267,9 @@ enum TablePart: Equatable {
 enum TableFit: Equatable {
     /// In a bubble or a document: each column up to `TableLayout.widest`.
     case inline
-    /// On its own card: columns take the room they need before anything wraps, and the table is
-    /// never narrower than `minimumWidth` (a bubble's widest) when it's offered that much.
-    case card(minimumWidth: CGFloat)
+    /// On its own card: columns take the room they need before anything wraps. The card is a
+    /// bubble wide at most (`TableCard`), so a wider table wraps, then scrolls.
+    case card
     /// The expanded view: widths worked out once (`TableMeasures`) for both parts it draws apart,
     /// the pinned header row and the rows, so their columns line up; nothing is measured to lay
     /// them out.
@@ -277,17 +277,15 @@ enum TableFit: Equatable {
 }
 
 extension TableFit {
-    /// The layout a table drawn this way gets: `scrolling` for its sideways-scrolling form,
-    /// `inset` the room at either side inside it.
-    func layout(columns: Int, narrowestIsIdeal: Bool, scrolling: Bool = false, inset: CGFloat = 0) -> TableLayout {
+    /// The layout a table drawn this way gets: `scrolling` for its sideways-scrolling form.
+    func layout(columns: Int, narrowestIsIdeal: Bool, scrolling: Bool = false) -> TableLayout {
         switch self {
         case .inline:
             return TableLayout(columns: columns, narrowestIsIdeal: narrowestIsIdeal)
-        case .card(let minimumWidth):
+        case .card:
             // Scrolling, a column keeps today's cap, so one long cell wraps rather than running on.
             return TableLayout(
-                columns: columns, narrowestIsIdeal: narrowestIsIdeal, capped: scrolling,
-                minimumWidth: scrolling ? 0 : max(0, minimumWidth - 2 * inset))
+                columns: columns, narrowestIsIdeal: narrowestIsIdeal, capped: scrolling, fillsWhenWrapping: !scrolling)
         case .fixed(let widths):
             return TableLayout(columns: columns, narrowestIsIdeal: narrowestIsIdeal, fixed: widths)
         }
@@ -314,15 +312,16 @@ extension MarkdownTable.Alignment {
 
 /// Lays a table's cells out in columns, row after row. Each column is as wide as its widest cell,
 /// up to `widest` when `capped`; offered less, wide columns give way first, down to `narrowest`
-/// (or the column's own `minimums`). Offered more than its columns need, the table is
-/// `minimumWidth` wide at most what's offered, its last column taking what's over.
+/// (or the column's own `minimums`).
 struct TableLayout: Layout {
     let columns: Int
     /// With no width offered, answer the narrowest the table can be rather than its natural width.
     let narrowestIsIdeal: Bool
     var capped = true
     var minimums: [CGFloat]? = nil
-    var minimumWidth: CGFloat = 0
+    /// Wrapping, the table takes all it's offered: its columns, shared out in whole points, can
+    /// fall a few short, and a card a bubble wide then ended short of the reply's bubbles.
+    var fillsWhenWrapping = false
     var fixed: [CGFloat]? = nil
 
     static let widest: CGFloat = 280
@@ -356,13 +355,13 @@ struct TableLayout: Layout {
         return placedWidths(ideal: naturalWidths(subviews), offered: offered)
     }
 
-    /// The columns' widths from their natural ones (each column's widest cell), the last one
-    /// taking what's left of `minimumWidth` (or of what's offered, when that's less).
+    /// The columns' widths from their natural ones (each column's widest cell).
     func placedWidths(ideal: [CGFloat], offered: CGFloat?) -> [CGFloat] {
         if let fixed { return fixed }
         let widths = Self.widths(
             ideal: ideal, capped: capped, minimums: minimums, narrowestIsIdeal: narrowestIsIdeal, offered: offered)
-        return Self.widened(widths, to: minimumWidth, offered: offered)
+        guard fillsWhenWrapping, let offered, widths != ideal.map({ $0.rounded(.up) }) else { return widths }
+        return Self.widened(widths, to: .infinity, offered: offered)
     }
 
     static func widened(_ widths: [CGFloat], to minimumWidth: CGFloat, offered: CGFloat?) -> [CGFloat] {

@@ -8,15 +8,18 @@
 
     /// The Mac conversation's column, measured where a chat lays it out: centred, 768 pt at actual
     /// size, the message box on its edges, the Bot's bubbles from its left edge and yours to its
-    /// right one. The window widths are a chat's beside the sidebar, open (280 pt) or the rail (88).
+    /// right one; a table's card no wider than a reply. The window widths are a chat's beside the
+    /// sidebar, open (280 pt) or the rail (88).
     @MainActor struct ConversationColumnTests {
         final class Frames {
             var column = CGRect.zero
             var box = CGRect.zero
             var mine = CGRect.zero
             var agent = CGRect.zero
-            /// How far a reply's table card may reach: its row's width plus the hover bar's slot.
-            var cardReach = CGRect.zero
+            var card = CGRect.zero
+            var narrowCard = CGRect.zero
+            var roomAgent = CGRect.zero
+            var roomCard = CGRect.zero
         }
 
         // Item IDs no other test uses: `PerfCounts` keeps row counts by ID for the whole process.
@@ -37,17 +40,16 @@
             }
         }
 
-        /// A table card's reach: what `TableCard` lays its table out in (`Overhanging`).
-        private struct CardReach: View {
-            let frames: Frames
-            @Environment(\.messageOverhang) private var overhang
-
-            var body: some View {
-                Overhanging(extra: overhang) {
-                    Color.clear.frame(height: 10).modifier(Probe(frames: frames, into: \.cardReach))
-                }
-            }
+        private static func table(_ markdown: String) -> MarkdownTable {
+            MarkdownBlock.parse(markdown).compactMap { if case .table(let t) = $0 { t } else { nil } }[0]
         }
+
+        /// Seven columns with long cells: far wider than a bubble at its natural widths.
+        private static let wide = table(
+            "| Name | Region | Owner | State | Since | Cost | Notes |\n| --- | --- | --- | --- | --- | --- | --- |\n"
+                + "| The first service | Europe west | Platform team | Running fine | Last spring | $1,200 a month |"
+                + " A long note about what it does and why it's there |")
+        private static let narrow = table("| A | B |\n| --- | --- |\n| 1 | 2 |")
 
         /// A chat's messages over its message box, in the column as `ConversationScroll` and
         /// `ThreadPane` put them.
@@ -70,10 +72,28 @@
                             AgentBubble { Text(verbatim: words) }.modifier(Probe(frames: frames, into: \.agent))
                         }
                         MessageRow(
-                            item: TranscriptItem(id: 7_400_003, content: .assistant("Table")), text: "Table",
+                            item: TranscriptItem(id: 7_400_003, content: .assistant("Tables")), text: "Tables",
                             author: "Forge", agentName: "Forge", isMine: false
                         ) {
-                            CardReach(frames: frames)
+                            VStack(alignment: .leading, spacing: 16) {
+                                TableCard(table: wide).modifier(Probe(frames: frames, into: \.card))
+                                TableCard(table: narrow).modifier(Probe(frames: frames, into: \.narrowCard))
+                            }
+                        }
+                        // A room member's, beside its avatar, as `ItemView` lays it out.
+                        MessageRow(
+                            item: TranscriptItem(id: 7_400_004, content: .member(id: "forge", text: words)),
+                            text: words,
+                            author: "Forge", agentName: "Forge", isMine: false, bubbleInset: 38
+                        ) {
+                            HStack(alignment: .top, spacing: 10) {
+                                Color.clear.frame(width: 28, height: 28)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    AgentBubble { Text(verbatim: words) }
+                                        .modifier(Probe(frames: frames, into: \.roomAgent))
+                                    TableCard(table: wide).modifier(Probe(frames: frames, into: \.roomCard))
+                                }
+                            }
                         }
                     }
                     .modifier(Probe(frames: frames, into: \.column))
@@ -123,9 +143,14 @@
             // The Bot's: on the left edge, a bubble wide at most.
             #expect(frames.agent.minX == frames.column.minX)
             #expect(frames.agent.width <= Theme.zoomed(Theme.bubbleWidth, for: zoom))
-            // A table card stays in the column.
-            #expect(frames.cardReach.minX == frames.column.minX)
-            #expect(frames.cardReach.maxX <= frames.column.maxX)
+            // A table card is a reply's width at most, on the bubble's left edge.
+            #expect(frames.card.minX == frames.agent.minX)
+            #expect(frames.card.width <= Theme.zoomed(Theme.bubbleWidth, for: zoom))
+            #expect(frames.narrowCard.minX == frames.agent.minX)
+            #expect(frames.narrowCard.width < frames.agent.width)
+            // In a room, against the member's bubble.
+            #expect(frames.roomCard.minX == frames.roomAgent.minX)
+            #expect(frames.roomCard.width <= Theme.zoomed(Theme.bubbleWidth, for: zoom))
         }
 
         @Test func aWideWindowsColumnIs768AndCentred() {
@@ -136,7 +161,12 @@
                 #expect(frames.mine.width <= 528)
                 // A long reply fills a whole bubble: 560 + the bar's 170 + 6 still fit beside it.
                 #expect(frames.agent.width == Theme.bubbleWidth)
-                #expect(frames.cardReach.width == 768)
+                // A wide table's card is a full bubble: its edges are the reply's.
+                #expect(frames.card.minX == frames.agent.minX)
+                #expect(frames.card.maxX == frames.agent.maxX)
+                // Beside the avatar a member's bubble has 768 - 176 - 38 = 554 pt; the card too.
+                #expect(frames.roomAgent.width == 554)
+                #expect(frames.roomCard.maxX == frames.roomAgent.maxX)
             }
         }
 
@@ -156,7 +186,7 @@
             let frames = layOut(chat: chat, zoom: zoom)
             expectRules(frames, column: 960, chat: chat, zoom: zoom)
             #expect(frames.agent.width == 700)
-            #expect(frames.cardReach.width == 960)
+            #expect(frames.card.width == 700)
         }
     }
 #endif
