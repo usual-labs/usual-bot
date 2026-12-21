@@ -107,36 +107,53 @@
     // MARK: - The pop-ups' parts
 
     /// Glass with a 10 pt radius and 3 pt above and below its rows: both of the footer's pop-ups.
-    /// Tinted with the window as the message box is, so the chats under it don't read through.
+    /// Tinted with the window, as the box is, so the chats under it don't read through; in light a
+    /// white wash on top (`Theme.popUpWash`), and a hairline in both, so it reads as above the
+    /// sidebar rather than a dip in it (December 2026, the developer's review).
     struct PopUpPanel<Content: View>: View {
         @ViewBuilder let content: Content
 
         var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 10)
             VStack(spacing: 0) { content }
                 .padding(.vertical, 3)
-                .glassEffect(.regular.tint(Theme.window.opacity(0.65)), in: RoundedRectangle(cornerRadius: 10))
+                .background(Theme.popUpWash, in: shape)
+                .glassEffect(.regular.tint(Theme.window.opacity(0.65)), in: shape)
+                .overlay { shape.strokeBorder(Theme.cardOnGlassEdge, lineWidth: 1).allowsHitTesting(false) }
         }
     }
 
     /// A row's columns: the icon centred 18 pt from the left edge, the label 30 pt in, the grey
-    /// detail ending 11 pt from the right.
+    /// detail ending 11 pt from the right. The padding stays at actual size, as the list's 10 pt
+    /// inset does; the column and type grow with the zoom.
     struct PopUpRowLayout<Icon: View, Label: View, Detail: View>: View {
         let height: CGFloat
+        /// The list's titles take a second line in a narrow sidebar rather than being cut short.
+        var lines = 1
         @ViewBuilder let icon: Icon
         @ViewBuilder let label: Label
         @ViewBuilder let detail: Detail
 
         var body: some View {
             HStack(spacing: 0) {
-                icon
-                    .scaledFont(size: 13)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .zoomedFrame(width: 16)
+                // One column for every icon, drawn over it at one size: a wide symbol
+                // (`puzzlepiece.extension`) spills over its edges rather than pushing the label.
+                Color.clear
+                    .zoomedFrame(width: 16, height: 16)
+                    .overlay {
+                        icon
+                            .scaledFont(size: 13)
+                            .foregroundStyle(Theme.secondaryInk)
+                            .fixedSize()
+                    }
                     .padding(.leading, 10)
                     .padding(.trailing, 4)
                 label
                     .scaledFont(size: 13)
-                    .lineLimit(1)
+                    .lineLimit(lines)
+                    .fixedSize(horizontal: false, vertical: lines > 1)
+                    // Room above and below a title that wraps; a one-line row stays at `height`.
+                    .padding(.vertical, lines > 1 ? 4 : 0)
                 Spacer(minLength: 8)
                 detail
                     .scaledFont(size: 13)
@@ -144,7 +161,7 @@
                     .lineLimit(1)
                     .padding(.trailing, 11)
             }
-            .zoomedFrame(height: height)
+            .zoomedFrame(minHeight: height)
         }
     }
 

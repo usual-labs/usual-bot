@@ -22,12 +22,22 @@
         @State private var footerView = ViewProbe.Box()
         @State private var popUpView = ViewProbe.Box()
         @Zoomed private var itemHeight = ThreadPane.barItemHeight
+        /// From the capsule to the menu, and from the circle to the list (the count rises 2 pt
+        /// above the circle, and the list sits 8 pt above the count).
+        @Zoomed private var menuGap: CGFloat = 8
+        @Zoomed private var listGap: CGFloat = 10
+        /// The footer's own spacing between the capsule and the circle.
+        private static let spacing: CGFloat = 8
+        /// The rail: the window's three buttons with their margins, and room around its avatars.
+        /// `ContactsSplitView` folds the list to this, and the rail's list opens just past it.
+        static let railWidth: Double = 88
+        @Zoomed private var zoomedRail = SidebarFooter.railWidth
 
         enum FooterPopUp { case menu, needsYou }
 
         var body: some View {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
+            GlassEffectContainer(spacing: Self.spacing) {
+                HStack(spacing: Self.spacing) {
                     if !compact {
                         GatewayStatusButton(model: model, gateway: gateway, isOpen: open == .menu) { toggle(.menu) }
                             .padding(.horizontal, 14)
@@ -41,15 +51,20 @@
             }
             .fixedSize(horizontal: compact, vertical: false)
             .background(ViewProbe(box: footerView))
-            // Above the footer, out of its glass container so the two don't melt together. The
-            // menu sits 8 pt over the capsule; the list 8 pt over the count, which rises 2 pt above
-            // the circle.
+            // Above the footer, out of its glass container so the two don't melt together, and as
+            // wide as what opened it at any sidebar width: the menu the capsule, the list the whole
+            // footer. In the rail the footer is the circle alone, so the list keeps its 260 pt and
+            // opens 8 pt past the rail's edge, all of it over the chat: over the rail's own list,
+            // the chat list's scroll area took hits meant for it (checked with the accessibility
+            // hit test, December 2026).
             .overlay(alignment: .bottomLeading) {
                 if let open {
                     popUp(open)
                         .fixedSize(horizontal: false, vertical: true)
                         .background(ViewProbe(box: popUpView))
-                        .padding(.bottom, itemHeight + (open == .menu ? 8 : 10))
+                        // After the probe, so a click on the moved list counts as inside it.
+                        .offset(x: compact ? railListShift : 0)
+                        .padding(.bottom, itemHeight + (open == .menu ? menuGap : listGap))
                         .transition(.opacity)
                 }
             }
@@ -70,6 +85,9 @@
 
         private var count: Int { NeedsYou.count(in: model) }
 
+        /// From the circle's left edge to 8 pt past the rail's, which the circle is centred in.
+        private var railListShift: CGFloat { max(Self.railWidth, zoomedRail) / 2 + itemHeight / 2 + Self.spacing }
+
         @ViewBuilder private func popUp(_ which: FooterPopUp) -> some View {
             switch which {
             case .menu:
@@ -77,13 +95,18 @@
                     model: model, gateway: gateway, rows: menuRows, highlighted: highlighted,
                     highlight: { highlighted = $0 }, run: run
                 )
-                .zoomedFrame(width: 216)
+                .frame(maxWidth: .infinity)
+                .padding(.trailing, itemHeight + Self.spacing)
             case .needsYou:
-                NeedsYouList(
+                let list = NeedsYouList(
                     model: model, items: NeedsYou.items(in: model), highlighted: highlighted,
                     highlight: { highlighted = $0 }, press: press
                 )
-                .zoomedFrame(width: 260)
+                if compact {
+                    list.zoomedFrame(width: 260)
+                } else {
+                    list.frame(maxWidth: .infinity)
+                }
             }
         }
 
@@ -152,17 +175,19 @@
             }
             let ids = actions.map(\.id)
             let index = highlighted.flatMap { ids.firstIndex(of: $0) }
+            // ⌘↑, ⌥↓ and the like are the message box's or a menu's: only bare keys are ours.
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
             switch event.keyCode {
             case 53:  // Esc
                 close()
-            case 125:  // Down
-                guard !ids.isEmpty else { return true }
+            case 125 where modifiers.isEmpty && !ids.isEmpty:  // Down
                 highlighted = ids[index.map { min($0 + 1, ids.count - 1) } ?? 0]
-            case 126:  // Up
-                guard !ids.isEmpty else { return true }
+            case 126 where modifiers.isEmpty && !ids.isEmpty:  // Up
                 highlighted = ids[index.map { max($0 - 1, 0) } ?? ids.count - 1]
             case 36, 76:  // Return, Enter
-                if let index { actions[index].run() }
+                // With no row picked, Return is the message box's: it sends.
+                guard modifiers.isEmpty, let index else { return false }
+                actions[index].run()
             default:
                 // Anything else goes on, to the message box or a shortcut.
                 return false
@@ -199,6 +224,7 @@
         let count: Int
         let isOpen: Bool
         let action: () -> Void
+        @Zoomed private var badgeShift: CGFloat = 2
 
         var body: some View {
             Button("Needs You", systemImage: "checklist", action: action)
@@ -218,7 +244,7 @@
                             .zoomedFrame(minWidth: 15, minHeight: 15)
                             .background(Theme.updateDot, in: Capsule())
                             // As the mockup has it: 2 pt above the circle, its right edge 2 pt past it.
-                            .offset(x: 2, y: -2)
+                            .offset(x: badgeShift, y: -badgeShift)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }

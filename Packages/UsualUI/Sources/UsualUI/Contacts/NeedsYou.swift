@@ -23,11 +23,11 @@ enum NeedsYouItem: Hashable, Identifiable {
 /// agent to run those commands", the developer, December 2026).
 @MainActor
 enum NeedsYou {
-    /// `worthDoing` in its order, then what to set up. Empty while offline, as `worthDoing` is.
+    /// `worthDoingNow` in its order, so the count is the rows shown, then what to set up. Empty while offline, as `worthDoing` is.
     /// Email and calendar aren't offered: the app can't tell whether the main Bot has them without
     /// asking the gateway (its connector list covers only Nous Portal apps).
     static func items(in model: AppModel) -> [NeedsYouItem] {
-        let worth = model.worthDoing.map(NeedsYouItem.worthDoing)
+        let worth = model.worthDoingNow.map(NeedsYouItem.worthDoing)
         guard model.isSignedIn, model.link.isOnline else { return worth }
         return worth + (browserIsOff(in: model) ? [.browser] : [])
     }

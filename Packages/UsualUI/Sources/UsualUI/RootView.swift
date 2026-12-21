@@ -933,7 +933,7 @@ struct ContactsSplitView<Footer: View>: View {
         }
 
         /// The rail: the window's three buttons with their margins, and room around its avatars.
-        private static var railWidth: Double { 88 }
+        private static var railWidth: Double { SidebarFooter.railWidth }
         /// Narrower than this, the list's names and previews don't fit.
         private static var minListWidth: Double { 220 }
         private static var fullWidth: Double { 280 }

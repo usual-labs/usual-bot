@@ -143,6 +143,33 @@ struct NeedsYouTests {
         #expect(model.drafts[bot.id] == message)
     }
 
+    @Test func aSecondPressOfTheSameRowDraftsItOnce() throws {
+        let model = AppModel.demo(now: now)
+        model.showHomeDemo(now: now)
+        guard case .ready(let bot) = model.mainBotState else {
+            Issue.record("Home's main Bot isn't ready")
+            return
+        }
+        model.drafts[bot.id] = "x"
+        let item = NeedsYouItem.worthDoing(.hermesUpdate(version: "0.23.7", current: "0.23.6"))
+        let message = try #require(NeedsYou.message(item, in: model))
+        NeedsYou.draft(item, in: model)
+        NeedsYou.draft(item, in: model)
+        #expect(model.drafts[bot.id] == "x\n\n" + message)
+    }
+
+    @Test func aRowWhoseJobIsRunningLeavesTheListAndTheCount() async {
+        let model = AppModel.demo(now: now)
+        // As Update in Settings › Gateway does.
+        model.checkup.startUpdate()
+        #expect(model.worthDoing.contains(.hermesUpdate(version: "0.23.7", current: "0.23.6")))
+        let items = NeedsYou.items(in: model)
+        #expect(!items.contains(.worthDoing(.hermesUpdate(version: "0.23.7", current: "0.23.6"))))
+        #expect(items.count == 3)
+        #expect(NeedsYou.count(in: model) == items.filter { !$0.isSetUp }.count)
+        await model.checkup.cancelUpdate()
+    }
+
     @Test func withNoMainBotAskHermesOpensOnTheMessageAsItIs() throws {
         let model = AppModel.demo(now: now)
         #expect(model.mainBotState == .missing)

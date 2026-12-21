@@ -44,9 +44,10 @@ extension AppModel {
     }
 
     /// Puts `text` in a chat's message box after anything already typed there, a blank line
-    /// between them.
+    /// between them. Not again when the box already holds it: a second press of the same row.
     func appendToDraft(_ text: String, in id: Contact.ID) {
         let typed = drafts[id]
+        guard !typed.contains(text) else { return }
         drafts[id] = typed.nonBlank == nil ? text : typed + "\n\n" + text
     }
 

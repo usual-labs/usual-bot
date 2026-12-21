@@ -948,16 +948,18 @@ Hermes when it needs to.
 ## Needs You (Mac)
 
 The round button beside the gateway's capsule, at the bottom of the sidebar, lists what needs you
-on the gateway in use, with a yellow count of what's worth doing: a Hermes update, the Usual Bot
-plugin missing or older than the app's, other plugins' updates and config problems. Below a line,
-in grey and not counted, it offers **Set Up** for Bot's Browser when no Bot browses signed in as
+on the gateway in use, with a yellow count of the rows: a Hermes update, the Usual Bot plugin
+missing or older than the app's, config problems, other plugins' updates, and, when Hermes answers
+only this Mac, **iPhone can't connect**. A row whose update or install is already running from
+Settings › Gateway leaves the list until it's done. Below a line,
+in grey and not counted, it offers **Set up** for Bot's Browser when no Bot browses signed in as
 you. With nothing there it says "Nothing needs you."; offline it can't check, and says so.
 
-**Update**, **Install**, **Fix** and **Set Up** don't change anything themselves. Each puts a
+**Update**, **Install**, **Fix** and **Set up** don't change anything themselves. Each puts a
 message in your main Bot's message box, after anything you'd typed, and opens its chat, for you to
 read, change and send. An update or install asks the Bot to say what will stop and for how long
-before it restarts Hermes, wait for your OK, and check afterwards. The row stays until what it says
-changes. With no main Bot in the sidebar, Ask Hermes opens on the message instead. **iPhone can't
+before it restarts Hermes, wait for your OK, and check afterwards. Pressing it again doesn't add the
+message twice. The row stays until what it says changes. With no main Bot in the sidebar, Ask Hermes opens on the message instead. **iPhone can't
 connect** links to [how to reach Hermes from your iPhone](#reach-hermes-from-your-iphone).
 
 ## Ask Hermes
@@ -1487,8 +1489,8 @@ connection or Tailscale, then choose **Try Again** to reconnect without waiting 
 
 ## Settings
 
-Open **Settings…** from the Usual Bot menu (⌘, on Mac), the menu bar item, or the gear at the foot of the
-sidebar. On iPhone the gear sits at the top of the list, with a dot for the connection,
+Open **Settings…** from the Usual Bot menu (⌘, on Mac), the menu bar item, or **Settings** in the menu of
+the capsule at the foot of the sidebar. On iPhone the gear sits at the top of the list, with a dot for the connection,
 and Settings opens with your gateway at the top. Preferences stay on this device.
 
 - **General:** follow the system appearance or choose light or dark. On iPhone, change chat text

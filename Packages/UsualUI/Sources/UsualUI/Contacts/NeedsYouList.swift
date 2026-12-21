@@ -32,18 +32,22 @@
 
         private func row(_ item: NeedsYouItem) -> some View {
             PopUpButton(id: item.id, highlighted: highlighted, highlight: highlight, action: { press(item) }) {
-                PopUpRowLayout(height: 36) {
+                PopUpRowLayout(height: 36, lines: 2) {
                     Image(systemName: symbol(item))
                 } label: {
                     Text(title(item)).foregroundStyle(Theme.ink)
                 } detail: {
                     if item.isSetUp {
-                        Text("Set Up").zoomedFrame(width: 71)
+                        Text("Set up").zoomedFrame(width: 71)
                     } else {
+                        // Drawn, not a nested button: the whole row is the button.
                         Text(verb(item))
                             .foregroundStyle(Theme.ink)
                             .zoomedFrame(width: 71, height: 22)
-                            .background(Theme.ink.opacity(0.075), in: RoundedRectangle(cornerRadius: 6))
+                            .background(Theme.buttonOnGlass, in: RoundedRectangle(cornerRadius: 6))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.cardOnGlassEdge, lineWidth: 1)
+                            }
                     }
                 }
             }
@@ -58,7 +62,9 @@
             switch item {
             case .worthDoing(.hermesUpdate(let version, _)):
                 version.map { String(localized: "Hermes \($0) is out") } ?? String(localized: "A Hermes update is out")
-            case .worthDoing(.notifications): String(localized: "Usual Bot plugin")
+            case .worthDoing(.notifications(let isUpdate)):
+                // Short enough to sit beside the button at 260 pt; "…isn't installed" wasn't.
+                isUpdate ? String(localized: "New Usual Bot plugin") : String(localized: "No Usual Bot plugin")
             case .worthDoing(.pluginUpdates):
                 pluginUpdates > 0
                     ? String(AttributedString(localized: "^[\(pluginUpdates) plugin update](inflect: true)").characters)
@@ -66,7 +72,7 @@
             case .worthDoing(.configProblems(let count)):
                 String(AttributedString(localized: "^[\(count) config problem](inflect: true)").characters)
             case .worthDoing(.thisMacOnly): String(localized: "iPhone can't connect")
-            case .browser: String(localized: "Bot's Browser")
+            case .browser: String(localized: "Bot's Browser is off")
             }
         }
 
