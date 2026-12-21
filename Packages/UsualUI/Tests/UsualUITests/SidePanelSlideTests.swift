@@ -107,18 +107,18 @@
             let log = PanelLog()
             let host = Host(KeptPanelHost(toggle: toggle, log: log))
             toggle.open = true
-            await waitFor { log.polling && log.shown == true }
+            await log.until { $0.polling && $0.shown == true }
             #expect(log.enabled == true)
 
             toggle.open = false
             // The poll's cancellation lands a turn after the update that hides the panel.
-            await waitFor { log.shown == false && !log.polling }
+            await log.until { $0.shown == false && !$0.polling }
             #expect(log.enabled == false)
-            #expect(!log.polling)
 
             toggle.open = true
-            await waitFor { log.shown == true && log.polling }
+            await log.until { $0.shown == true && $0.polling }
             #expect(log.enabled == true)
+            withExtendedLifetime(host) {}
         }
 
         @Test func aWideChatsColumnMovesHalfThePanel() {
@@ -179,12 +179,11 @@
             #expect(view.hitTest(NSPoint(x: 50, y: 15)) == nil)
         }
 
-        /// Waits for `done`, for at most ten seconds (CI's runners are slow), with the main queue free: the slide starts
-        /// from a block queued there, and the panel settles in a task on the main actor.
+        /// Waits for `done` with the main queue free: the slide starts from a block queued there.
+        /// No deadline, for the reason `PanelLog.until` gives.
         private func waitFor(_ done: () -> Bool) async {
-            let limit = Date().addingTimeInterval(10)
-            while !done(), Date() < limit {
-                // sleep-ok: polls with a deadline, so the main queue can run what the panel queued.
+            while !done() {
+                // sleep-ok: polls, so the main queue can run what the panel queued.
                 try? await Task.sleep(for: .milliseconds(10))
             }
         }
@@ -196,10 +195,26 @@
         }
 
         @MainActor final class PanelLog {
-            var enabled: Bool?
-            var shown: Bool?
+            var enabled: Bool? { didSet { heard() } }
+            var shown: Bool? { didSet { heard() } }
             /// A page's poll, running until it's let go of.
-            var polling = false
+            var polling = false { didSet { heard() } }
+            private var waits: [(done: (PanelLog) -> Bool, then: CheckedContinuation<Void, Never>)] = []
+
+            /// Returns once the panel's content has said `done`, however long the main actor takes to
+            /// get there. A full run shares it with every other suite: a 10 ms sleep in a wait came
+            /// back 9 s late, and a ten-second deadline failed a panel that was right (CI and
+            /// locally, 21 December 2026).
+            func until(_ done: @escaping (PanelLog) -> Bool) async {
+                if done(self) { return }
+                await withCheckedContinuation { waits.append((done, $0)) }
+            }
+
+            private func heard() {
+                let ready = waits.filter { $0.done(self) }
+                waits.removeAll { $0.done(self) }
+                for wait in ready { wait.then.resume() }
+            }
         }
 
         /// A chat with a kept panel whose content reports what it hears.

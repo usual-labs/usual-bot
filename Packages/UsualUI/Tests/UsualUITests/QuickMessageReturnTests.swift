@@ -8,9 +8,7 @@
 
     /// The ⌥Space panel's field: Return and ⌘Return leave text being composed to the input method.
     @MainActor struct QuickMessageReturnTests {
-        private let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled],
-            backing: .buffered, defer: false)
+        private let window = FocusWindow.make(width: 600, height: 400)
 
         private func withPanel(_ test: (NSTextView, () -> [Contact.ID]) throws -> Void) throws {
             let suite = UUID().uuidString
@@ -19,8 +17,6 @@
             var opened: [Contact.ID] = []
             let panel = QuickMessageView(
                 model: AppModel.demo(), shownAt: .now, openChat: { opened.append($0) }, close: {})
-            window.isReleasedWhenClosed = false
-            defer { window.close() }
             let editor = try KeyWindow.focusField(in: window, showing: panel.defaultAppStorage(settings))
             try test(editor) { opened }
         }

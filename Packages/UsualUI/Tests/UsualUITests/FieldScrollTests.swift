@@ -5,9 +5,7 @@
     @testable import UsualUI
 
     @MainActor struct FieldScrollTests {
-        private let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered,
-            defer: false)
+        private let window = FocusWindow.make(width: 400, height: 300)
         private let scroll = FieldScroll()
 
         /// A field of `lines` lines, 100 pt tall, with the anchor behind it.

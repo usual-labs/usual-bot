@@ -7,8 +7,11 @@
     @MainActor enum KeyWindow {
         enum Key { case standard, shiftReturn, commandReturn, keypadEnter, fnReturn }
 
-        /// Shows `view` in `window` and puts the cursor at the end of its first text field.
+        /// Shows `view` in `window`, one of `FocusWindow`'s not shown in yet, and puts the cursor
+        /// at the end of its first text field.
         static func focusField(in window: NSWindow, showing view: some View) throws -> NSTextView {
+            // Swapping the content would take a focused field out of its window (`FocusWindow`).
+            try #require(window.contentView.map { type(of: $0) == NSView.self } ?? true, "a fresh FocusWindow")
             let host = NSHostingView(rootView: view)
             window.contentView = host
             host.layoutSubtreeIfNeeded()
