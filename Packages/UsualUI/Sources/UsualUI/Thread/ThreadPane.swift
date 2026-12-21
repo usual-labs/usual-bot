@@ -130,8 +130,7 @@ struct ThreadPane: View {
                 VStack(spacing: 0) {
                     if let card = computerAskCard, !ComposerBar.onPhone || thread?.phase != .ready {
                         card
-                            .zoomedFrame(maxWidth: Theme.columnWidth)
-                            .padding(.horizontal, Self.composerMargin)
+                            .inConversationColumn(margin: Self.composerMargin)
                             .padding(.bottom, 8)
                             .showsOverComposer()
                             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -148,9 +147,8 @@ struct ThreadPane: View {
                         .environment(\.chatContact, contact)
                         // Its chips leave Escape to the find bar while it's open.
                         .environment(\.chatFinder, finder)
-                        .zoomedFrame(maxWidth: Theme.columnWidth)
                         // On the Mac, the context meter's row and gaps below the box add up to this margin too.
-                        .padding(.horizontal, Self.composerMargin)
+                        .inConversationColumn(margin: Self.composerMargin)
                     }
                 }
                 .animation(.smooth(duration: 0.25), value: thread?.computerAsk?.id)

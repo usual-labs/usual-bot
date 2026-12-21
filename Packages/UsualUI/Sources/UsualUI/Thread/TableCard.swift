@@ -48,12 +48,6 @@ enum ReplySegment: Equatable {
     }
 }
 
-extension EnvironmentValues {
-    /// Mac: how far past a message's own width its table cards may reach. That's the hover bar's
-    /// slot (`MessageRow`), which the bar leaves free beside the reply's text bubbles.
-    @Entry var messageOverhang: CGFloat = 0
-}
-
 /// A reply in a chat or room: one bubble when it has no table, as it always was; otherwise its
 /// words and tables in turn, a bubble, a card, a bubble, all one message (its actions, reactions
 /// and VoiceOver group are the row's, around this).
@@ -64,7 +58,7 @@ struct SplitReply: View {
     /// The message's item when search just jumped to it, to outline the part that matched.
     var found: Int? = nil
     @Environment(\.detectedText) private var detectedText
-    @Environment(\.messageOverhang) private var overhang
+    @Environment(\.tablesMatchBubbles) private var matchesBubbles
     private var foundWords = FoundWords()
 
     init(text: String, joinsAbove: Bool = false, joinsBelow: Bool = false, found: Int? = nil) {
@@ -100,7 +94,8 @@ struct SplitReply: View {
         let foundAt = ReplySegment.found(in: segments, matching: highlight.map { h in { !h.ranges(in: $0).isEmpty } })
         let outlined = { (index: Int) in found != nil && foundAt.outlined.contains(index) ? found : nil }
         let firstText = segments.firstIndex { if case .text = $0 { true } else { false } }
-        return VStack(alignment: .leading, spacing: 0) {
+        let parts = Self.parts(matchesBubbles)
+        return parts {
             ForEach(segments.indices, id: \.self) { index in
                 Group {
                     switch segments[index] {
@@ -121,10 +116,8 @@ struct SplitReply: View {
                 }
                 .padding(.top, index == 0 ? 0 : Self.cardGap)
             }
+            .environment(\.stretchesToReplyWidth, matchesBubbles)
         }
-        // A reply that's only tables has no bubble for the bar to sit beside: its cards keep
-        // out of the bar's slot.
-        .environment(\.messageOverhang, firstText == nil ? 0 : overhang)
         .detectedTextActions(items)
     }
 }
@@ -201,33 +194,10 @@ extension VerticalAlignment {
     }
 }
 
-/// Sizes its content as if offered `extra` more width than it was, and reports no more than it
-/// was offered: what's over draws past its edge, into room its parent keeps for something else.
-struct Overhanging: Layout {
-    let extra: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let child = subviews.first else { return .zero }
-        guard let width = widened(proposal.width) else { return child.sizeThatFits(proposal) }
-        let size = child.sizeThatFits(ProposedViewSize(width: width, height: proposal.height))
-        return CGSize(width: min(size.width, width - extra), height: size.height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(
-            at: bounds.origin, anchor: .topLeading,
-            proposal: ProposedViewSize(width: widened(proposal.width) ?? proposal.width, height: proposal.height))
-    }
-
-    private func widened(_ width: CGFloat?) -> CGFloat? {
-        guard extra > 0, let width, width.isFinite else { return nil }
-        return width + extra
-    }
-}
-
 /// A reply's table on a card of its own: the bubbles' fill and corners, as wide as the table
-/// needs (never narrower than a bubble can be, and as wide as the conversation allows), with Copy
-/// and Expand at its top right. A click on a column's header sorts by it.
+/// needs and no wider than a bubble (the developer's call, December 2026: a card wider than the
+/// reply's text read as out of line), with Copy and Expand at its top right. A wider table wraps,
+/// then scrolls sideways; Expand shows it whole. A click on a column's header sorts by it.
 struct TableCard: View {
     let table: MarkdownTable
     /// `false` in a bubble or a document: no fill of its own, and the table keeps to its width.
@@ -238,14 +208,15 @@ struct TableCard: View {
     @State private var sort: TableSort?
     @State private var copied = false
     @Environment(\.messageTextSize) private var messageSize
-    @Environment(\.messageOverhang) private var overhang
     @Environment(\.tableViewing) private var viewing
     @Environment(\.bubblesOnGlass) private var onGlass
+    @Environment(\.tablesMatchBubbles) private var matchesBubbles
     #if os(macOS)
         @Environment(\.windowZoom) private var windowZoom
         @Environment(\.messageMenu) private var messageMenu
     #endif
-    @Zoomed private var minimum = Theme.bubbleWidth
+    /// The Mac's widest card (`tablesMatchBubbles`); iPhone's narrowest.
+    @Zoomed private var bubble = Theme.bubbleWidth
     @Zoomed private var top = Self.topRoom
     @Zoomed private var bottom = Self.bottomRoom
     @Zoomed private var button: CGFloat = 28
@@ -276,33 +247,13 @@ struct TableCard: View {
     private var shown: MarkdownTable { table.shown(sortedBy: sort) }
 
     var body: some View {
-        Overhanging(extra: framed ? overhang : 0) {
-            MarkdownTableView(
-                table: shown, sort: sort, styled: styled, fit: framed ? .card(minimumWidth: minimum) : .inline,
-                inset: inset, onSort: { sort = TableSort.next(after: sort, column: $0) }
-            )
-            .padding(.top, top)
-            .padding(.bottom, framed ? bottom : 0)
-            .overlay(alignment: .topTrailing) {
-                buttons
-                    // The glyph's right edge on the table's.
-                    .padding(.trailing, max(0, inset - (button - Self.glyph) / 2))
+        Group {
+            if framed, matchesBubbles {
+                // As wide as a reply's bubble can be.
+                UpToWidth(maximum: bubble) { card }.padding(.trailing, Theme.agentSideRoom)
+            } else {
+                card
             }
-            .background {
-                if framed {
-                    RoundedRectangle(cornerRadius: 18)
-                        .fill(onGlass ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Theme.bubble))
-                }
-            }
-            .background {
-                if let found { FoundHighlight(item: found, cornerRadius: 24, jumpsHere: jumpsHere) }
-            }
-            #if os(macOS)
-                // iPhone has none: a long press there is the message's own menu, and Copy and
-                // Expand are on the card.
-                .contextMenu { menu }
-            #endif
-            .tint(Theme.link)
         }
         #if DEBUG && os(macOS)
             .task { openForStills() }
@@ -313,6 +264,36 @@ struct TableCard: View {
             Button("Copy as CSV") { Clipboard.copy(shown.csv) }
             Button("Copy as Markdown") { Clipboard.copy(shown.markdown) }
         }
+    }
+
+    private var card: some View {
+        MarkdownTableView(
+            table: shown, sort: sort, styled: styled,
+            fit: framed ? (matchesBubbles ? .card : .cardAtLeast(minimumWidth: bubble)) : .inline,
+            inset: inset, onSort: { sort = TableSort.next(after: sort, column: $0) }
+        )
+        .padding(.top, top)
+        .padding(.bottom, framed ? bottom : 0)
+        .overlay(alignment: .topTrailing) {
+            buttons
+                // The glyph's right edge on the table's.
+                .padding(.trailing, max(0, inset - (button - Self.glyph) / 2))
+        }
+        .background {
+            if framed {
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(onGlass ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Theme.bubble))
+            }
+        }
+        .background {
+            if let found { FoundHighlight(item: found, cornerRadius: 24, jumpsHere: jumpsHere) }
+        }
+        #if os(macOS)
+            // iPhone has none: a long press there is the message's own menu, and Copy and
+            // Expand are on the card.
+            .contextMenu { menu }
+        #endif
+        .tint(Theme.link)
     }
 
     private func styled(_ text: AttributedString, _ weight: Font.Weight) -> AttributedString {

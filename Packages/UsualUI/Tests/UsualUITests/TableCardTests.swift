@@ -113,33 +113,21 @@ struct TableCardTests {
     /// The Atlas table's columns at their natural widths, as the mockup measured them.
     private let atlas: [CGFloat] = [107, 124, 116, 341]
 
-    /// The card's width in a conversation `column` wide, from its columns' natural widths: what
-    /// `TableCard` lays out (`TableFit.card`, the bubbles' padding either side).
-    private func card(_ natural: [CGFloat], column: CGFloat) -> CGFloat {
-        let inset = Theme.bubblePadding
-        let layout = TableFit.card(minimumWidth: Theme.bubbleWidth).layout(
-            columns: natural.count, narrowestIsIdeal: true, inset: inset)
-        return layout.placedWidths(ideal: natural, offered: column - 2 * inset).reduce(0, +) + 2 * inset
+    /// A card's table, wrapping, takes all it's offered: shared out in whole points, its columns
+    /// alone came to a few points short. The card's width itself is measured in `TableCardWidthTests`.
+    @Test func aWrappingCardTableTakesAllItsOffered() {
+        // Three long columns share 536 pt as 178 each, 2 pt short without the fill.
+        let layout = TableFit.card.layout(columns: 3, narrowestIsIdeal: true)
+        #expect(layout.placedWidths(ideal: [300, 320, 340], offered: 536).reduce(0, +) == 536)
+        #expect(layout.placedWidths(ideal: [300, 320, 340], offered: 537).reduce(0, +) == 537)
+        // One that fits keeps its own widths.
+        #expect(layout.placedWidths(ideal: [60, 80], offered: 536) == [60, 80])
+        // Inline, as in a document, it doesn't.
+        let inline = TableFit.inline.layout(columns: 3, narrowestIsIdeal: true)
+        #expect(inline.placedWidths(ideal: [300, 300, 300], offered: 538).reduce(0, +) < 538)
     }
 
-    @Test func aCardIsAsWideAsItsTableNeeds() {
-        // 1100 pt window: a 780 pt column. 1500 pt: the column's 960 pt cap.
-        #expect(card(atlas, column: 780) == 712)
-        #expect(card(atlas, column: 960) == 712)
-    }
-
-    @Test func aNarrowTableStillGetsABubblesWidth() {
-        #expect(card([60, 80], column: 780) == Theme.bubbleWidth)
-        #expect(card([60, 80], column: 960) == Theme.bubbleWidth)
-        // A window too narrow for that: the card keeps to the column.
-        #expect(card([60, 80], column: 400) == 400)
-    }
-
-    @Test func aWideTableTakesTheColumnBeforeWrapping() {
-        let wide: [CGFloat] = [110, 150, 100, 90, 100, 120, 380]  // 1050 pt at natural width
-        #expect(card(wide, column: 780) <= 780)
-        // Shared out in whole points, so it can fall a point or two short of the column.
-        #expect(card(wide, column: 960) > 955)
+    @Test func aColumnTakesTheRoomItNeedsOnACard() {
         // Today's cap of 280 pt no longer holds a column back when there's room.
         #expect(TableLayout.widths(ideal: atlas, capped: false, narrowestIsIdeal: true, offered: 756) == atlas)
         #expect(TableLayout.widths(ideal: atlas, narrowestIsIdeal: true, offered: 756).last == TableLayout.widest)
