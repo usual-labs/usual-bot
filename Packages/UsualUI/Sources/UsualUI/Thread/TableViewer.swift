@@ -109,8 +109,9 @@ struct TableViewer: View {
             width = $0
         }
         #if DEBUG
-            .defaultScrollAnchor(
-                UserDefaults.standard.bool(forKey: "demo-table-end") ? .bottom : .top, for: .initialOffset)
+            // Kept at the end as the rows arrive: they're built once the width is known, after
+            // the first offset is set.
+            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "demo-table-end") ? .bottom : nil)
         #endif
         .environment(\.messageTextSize, textSize)
         .foregroundStyle(Theme.ink)
