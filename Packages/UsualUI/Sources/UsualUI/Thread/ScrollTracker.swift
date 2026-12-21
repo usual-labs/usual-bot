@@ -12,6 +12,8 @@ import SwiftUI
     #endif
     /// Earlier messages to add in a moment (`addEarlier`).
     var earlierSoon: Task<Void, Never>?
+    /// Later messages to add in a moment (`addLater`).
+    var laterSoon: Task<Void, Never>?
     /// A jump waiting for its message to be laid out: a chat just opened, or history just loaded.
     var pendingJump: Int?
     /// A message just jumped to, to show once more after the next layout.
@@ -36,6 +38,12 @@ import SwiftUI
         var built: TimeInterval = 0
         /// Stops waiting for earlier messages that changed no height (`addEarlier`).
         var addedSoon: Task<Void, Never>?
+        var laterQueued = false
+        /// Stops waiting for later messages that changed no height (`addLater`).
+        var addedBelowSoon: Task<Void, Never>?
+        var latestQueued = false
+        /// When the jump being shown was asked for, for the log (`transcript.jump`).
+        var jumpStarted: ContinuousClock.Instant?
 
         init() { LastInput.watch() }
 

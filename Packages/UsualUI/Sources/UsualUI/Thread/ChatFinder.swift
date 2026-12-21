@@ -187,6 +187,9 @@ import os
         if shown { built[chat, default: []].insert(item) } else { built[chat]?.remove(item) }
     }
 
+    /// The rows of `chat` built now, for tests.
+    func builtRows(in chat: Contact.ID) -> Set<Int> { built[chat] ?? [] }
+
     private func isBuilt(_ item: Int) -> Bool {
         chat.flatMap { built[$0]?.contains(item) } ?? false
     }

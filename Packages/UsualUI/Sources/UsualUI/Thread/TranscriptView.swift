@@ -33,9 +33,12 @@ struct TranscriptView: View, @MainActor Equatable {
         // Before the chat places its line, the page holds the one it opens at.
         let start = window.start(
             in: items, including: target ?? newLine ?? ConversationOpening.opensAt(thread.openingLine, in: items))
+        // Short of the newest after a jump far up.
+        let end = window.end(in: items)
         let kept = keptFailures
         let rows = Self.rows(
-            of: items, cardsAt: cardsIndex, from: start, folding: exchanges, showingTools: showsTools, keeping: kept)
+            of: items, cardsAt: cardsIndex, from: start, until: end < items.count ? end : nil, folding: exchanges,
+            showingTools: showsTools, keeping: kept)
         let lineRow = Self.newLineRow(in: rows, items: items, line: newLine)
         // A reloaded transcript numbers its items afresh, so a position kept by item would now
         // point at an older message: start over at the newest one.
@@ -49,6 +52,12 @@ struct TranscriptView: View, @MainActor Equatable {
             },
             earlier: { window.showEarlier($0, in: items, including: target) },
             hasEarlier: { window.start(in: items, including: target) > 0 },
+            later: { window.showLater($0, in: thread.state.items) },
+            hasLater: { window.hasLater(in: thread.state.items) },
+            latest: {
+                target = nil
+                window.reset(thread.state.items)
+            },
             opening: openingSpot, loading: isLoading, held: heldByYou, lineLoads: thread.lineLoads
         ) {
             if let banner = thread.banner {
@@ -72,11 +81,12 @@ struct TranscriptView: View, @MainActor Equatable {
                     case .cards: cards
                     }
                 }
+                .modifier(RowHighlight(ids: row.items.map { items[$0.lowerBound].id...items[$0.upperBound - 1].id }))
                 .row(of: row.id)
             }
             // What you wrote while the chat couldn't reach the gateway: last, as it goes last.
             let outbox = thread.outbox
-            if !outbox.isEmpty {
+            if !outbox.isEmpty, end == items.count {
                 OutboxBubbles(thread: thread, messages: outbox).row(of: -3)
             }
         }
@@ -88,14 +98,30 @@ struct TranscriptView: View, @MainActor Equatable {
                 sends: thread.sends, replies: items.count(where: \.isBotReply), running: thread.state.isRunning,
                 load: thread.transcriptLoad)
         )
-        .onChange(of: thread.transcriptLoad) { window.reset(items) }
-        .onChange(of: items.isEmpty) { window.reset(items) }
-        .onChange(of: jump ?? returnJump, initial: true) { _, jump in if let jump { target = jump.itemID } }
+        .onChange(of: thread.transcriptLoad) { resetWindow() }
+        .onChange(of: items.isEmpty) { resetWindow() }
+        .onChange(of: jump ?? returnJump, initial: true) { _, jump in
+            guard let jump else { return }
+            target = jump.itemID
+            goToTarget()
+        }
         .onChange(of: hasCards, initial: true) { cardsAfter = hasCards ? items.last?.id ?? -1 : nil }
         .onChange(of: thread.transcriptLoad) { if hasCards { cardsAfter = items.last?.id ?? -1 } }
         // The chat's widgets talk back to it.
         .environment(\.widgetChat, thread)
         .environment(\.widgetSuccession, WidgetSuccession(items))
+    }
+
+    /// Back to the newest page, with the message a jump went to, if any, kept in a window of its own.
+    private func resetWindow() {
+        window.reset(items)
+        goToTarget()
+    }
+
+    private func goToTarget() {
+        guard let target else { return }
+        let kept = keptFailures
+        window.go(to: target, in: items) { !$0.isHidden(showingTools: showsTools, keeping: kept) }
     }
 
     /// The same chat and jump: `jumped` is a new closure on each update, and comparing it ran the
@@ -200,9 +226,11 @@ struct TranscriptView: View, @MainActor Equatable {
     /// What's live follows the newest message, so it sits above cards nothing has followed yet. The
     /// cards show wherever they sit, after the whole of an exchange they came in. Without
     /// `showingTools`, tool activity outside an exchange gets no row, except what it `keeping`s.
+    /// With an `end` (a window short of the newest) the items stop before it, and what's live and
+    /// the cards, which go with the newest, aren't shown.
     nonisolated static func rows(
-        of items: [TranscriptItem], cardsAt split: Int, from start: Int = 0, folding exchanges: [BotExchange] = [],
-        showingTools: Bool = true, keeping kept: Set<Int> = []
+        of items: [TranscriptItem], cardsAt split: Int, from start: Int = 0, until end: Int? = nil,
+        folding exchanges: [BotExchange] = [], showingTools: Bool = true, keeping kept: Set<Int> = []
     ) -> [Row] {
         var rows: [Row] = []
         var index = 0
@@ -219,7 +247,10 @@ struct TranscriptView: View, @MainActor Equatable {
         }
         let cut = rows.firstIndex { ($0.items?.lowerBound ?? 0) >= split } ?? rows.count
         let tail: [Row] = cut < rows.count ? [.cards] + rows[cut...] + [.live] : [.live, .cards]
-        return (Array(rows[..<cut]) + tail).filter { ($0.items?.upperBound ?? .max) > start }
+        return (Array(rows[..<cut]) + tail).filter { row in
+            guard let shown = row.items else { return end == nil }
+            return shown.upperBound > start && shown.lowerBound < end ?? .max
+        }
     }
 
     @ViewBuilder private func row(

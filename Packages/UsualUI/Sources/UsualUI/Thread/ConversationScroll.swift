@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 
 /// Open at the newest message, then follow it until the reader scrolls away; a button then offers
 /// the way back. A `jump` from search shows its message instead, highlighted for a moment.
@@ -17,6 +18,14 @@ struct ConversationScroll<Content: View>: View {
     var earlier: (Int) -> Bool = { _ in false }
     /// Whether there are earlier messages to add, asked before the work of adding them starts.
     var hasEarlier: () -> Bool = { false }
+    /// Adds later messages below as the reader nears the bottom of what's built, after a jump far
+    /// up (`TranscriptWindow.go`); `false` when the newest are built.
+    var later: (Int) -> Bool = { _ in false }
+    /// Whether the newest messages aren't built, so there are later ones to add.
+    var hasLater: () -> Bool = { false }
+    /// Builds the newest page in place of what's shown, for the way back to it from a window
+    /// short of them: building everything between would hold the chat for seconds.
+    var latest: () -> Void = {}
     /// Where the chat opens, asked at each of the opening's moments (`ConversationOpening`);
     /// `nil` leaves it as it is.
     var opening: (ConversationOpening.Moment) -> ConversationOpening.Spot? = { _ in nil }
@@ -137,6 +146,7 @@ struct ConversationScroll<Content: View>: View {
                             apply { $0.scrollingByHand(byHand) }
                             // A scroll that has paused is when the rest are built.
                             if scroll.nearsTop { addEarlier() }
+                            if scroll.nearsBottom { addLater() }
                         },
                         marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
                         clicked: { clicks?.count += 1 },
@@ -180,6 +190,7 @@ struct ConversationScroll<Content: View>: View {
                     // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
                     // Only then: when coasting stops, the last geometry can be from before a move.
                     if lifted, scroll.nearsTop { addEarlier() }
+                    if lifted, scroll.nearsBottom { addLater() }
                 },
                 reach: { scrollTo($0, with: proxy) }
             )
@@ -230,8 +241,10 @@ struct ConversationScroll<Content: View>: View {
             .onAppear { settledReload = reload }
             .onDisappear {
                 tracker.earlierSoon?.cancel()
+                tracker.laterSoon?.cancel()
                 #if os(macOS)
                     tracker.addedSoon?.cancel()
+                    tracker.addedBelowSoon?.cancel()
                 #endif
             }
             .onChange(of: jump, initial: true) { _, jump in
@@ -242,6 +255,9 @@ struct ConversationScroll<Content: View>: View {
                     return nil
                 }
                 highlighted = jump.itemID
+                #if os(macOS)
+                    tracker.jumpStarted = .now
+                #endif
                 // A message in history just loaded waits for that load's layout.
                 if scroll.viewport == nil || reload != settledReload {
                     tracker.pendingJump = jump.itemID
@@ -322,6 +338,7 @@ struct ConversationScroll<Content: View>: View {
             moveToLine()
         #endif
         if scroll.nearsTop { addEarlier() }
+        if scroll.nearsBottom { addLater() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
         guard !tracker.isShowing else { return }
         if let pending = tracker.pendingJump {
@@ -345,7 +362,12 @@ struct ConversationScroll<Content: View>: View {
     /// Changes the scroll state, redraws only when what's drawn changed, and makes the correction
     /// the change asks for.
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
+        tracker.state.endIsBuilt = !hasLater()
         let offset = change(&tracker.state)
+        // Back to the end (its button, or a message you sent) from a window short of the newest
+        // messages: the newest page takes its place, and the chat goes to its end once it's
+        // laid out, as after a reload.
+        if tracker.state.followsEnd, !tracker.state.endIsBuilt { showLatest() }
         #if os(macOS)
             tracker.state.unpinUnlessKept(tracker.link.anchor)
         #endif
@@ -434,6 +456,72 @@ struct ConversationScroll<Content: View>: View {
         #endif
     }
 
+    /// Builds the newest page in place of a window short of it, once the pass is over: it's the
+    /// transcript's state, which mustn't change while SwiftUI updates.
+    private func showLatest() {
+        #if os(macOS)
+            tracker.later(\.latestQueued) {
+                // A jump that came meanwhile, with history it loaded, leaves the end again.
+                guard tracker.state.followsEnd, hasLater() else { return }
+                latest()
+                tracker.state.endIsBuilt = true
+            }
+        #else
+            DispatchQueue.main.async {
+                // A jump that came meanwhile, with history it loaded, leaves the end again.
+                guard tracker.state.followsEnd, hasLater() else { return }
+                latest()
+                tracker.state.endIsBuilt = true
+            }
+        #endif
+    }
+
+    /// Adds later messages below a window short of the newest (`TranscriptWindow.go`), as
+    /// `addEarlier` adds earlier ones above: a lot at a time, each drawn before the next is
+    /// built, and those wanted only to have more ready at a quiet moment. They come in below
+    /// what's shown, so nothing moves for them.
+    private func addLater() {
+        #if os(macOS)
+            tracker.later(\.laterQueued) {
+                guard tracker.link.isShown, scroll.nearsBottom, hasLater() else { return }
+                if scroll.laterIsSpare {
+                    guard tracker.laterSoon == nil else { return }
+                    if let wait = tracker.spareWait() {
+                        tracker.laterSoon = Task {
+                            try? await Task.sleep(for: .seconds(wait))
+                            guard !Task.isCancelled else { return }
+                            tracker.laterSoon = nil
+                            if scroll.nearsBottom { addLater() }
+                        }
+                        return
+                    }
+                }
+                tracker.link.carryOn()
+                tracker.built = ProcessInfo.processInfo.systemUptime
+                guard later(scroll.laterLot) else { return }
+                tracker.state.addingBelow()
+                tracker.addedBelowSoon?.cancel()
+                tracker.addedBelowSoon = Task {
+                    // Rows that show nothing change no height, so nothing says they came in.
+                    try? await Task.sleep(for: .milliseconds(100))
+                    guard !Task.isCancelled else { return }
+                    if tracker.state.addedBelow(), scroll.nearsBottom { addLater() }
+                }
+            }
+        #else
+            guard tracker.laterSoon == nil else { return }
+            // After the pass, as `showLatest`; and again if the lot changed no height.
+            tracker.laterSoon = Task {
+                tracker.laterSoon = nil
+                guard !Task.isCancelled, scroll.nearsBottom, hasLater(), later(scroll.laterLot) else { return }
+                tracker.state.addingBelow()
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+                if tracker.state.addedBelow(), scroll.nearsBottom { addLater() }
+            }
+        #endif
+    }
+
     /// Brings a message to the middle, now or once it's laid out, and `again` after the next
     /// layout: a move to the end that the same update queued (history arriving with the jump)
     /// lands after this one and would win.
@@ -444,6 +532,14 @@ struct ConversationScroll<Content: View>: View {
             tracker.pendingJump = itemID
             return
         }
+        #if os(macOS)
+            if let started = tracker.jumpStarted {
+                tracker.jumpStarted = nil
+                let ms = Int((ContinuousClock.now - started) / .milliseconds(1))
+                let rows = tracker.link.anchor.rows
+                Self.log.info("transcript.jump ms=\(ms, privacy: .public) rows=\(rows, privacy: .public)")
+            }
+        #endif
         guard again else { return }
         tracker.pendingJump = nil
         tracker.jumpShown = itemID
@@ -509,6 +605,10 @@ struct ConversationScroll<Content: View>: View {
             return true
         }
     #endif
+
+    /// How long a jump took to show its message, and how many rows were built then, in numbers
+    /// only: so a Mac can say whether going to a message far up is slow again.
+    private static var log: Logger { Logger(subsystem: "UsualBot", category: "transcript") }
 
     /// Longer than the longest glide (`Motion.animation`), with a few frames to spare.
     private static var glideOverdue: Duration { .milliseconds(450) }

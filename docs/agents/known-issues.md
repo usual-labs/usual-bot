@@ -548,13 +548,16 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **"Tomorrow" in an old message means tomorrow from now.** `NSDataDetector` takes no reference
   date, so a relative date in a reply from last week is read against today when you tap it. The
   event sheet shows the date before anything is saved.
-- **Find's jump to a match far up a long chat takes seconds** (measured headless on the demo's
-  Scribe, December 2026: about 1.5 s to a match some 800 rows up, while matching takes 0.3 s at
-  most). The transcript shows a window of rows, and `TranscriptWindow.showEarlier(including:)`
-  widens it down to the match, so every row between is built and laid out (`WholePixelStack`
-  isn't lazy). Fixing it takes showing a window around the match apart from the newest rows (the
-  older-messages idea in `improvement-ideas.md`). Typing doesn't jump to a row not built;
-  Return does, and that's where the seconds are.
+- **A jump far up still costs one pass of about a dozen rows** (`TranscriptWindow.go`: six
+  shown rows either side of the message, apart from the newest). Headless, Debug, on the demo's
+  Scribe (882 items, December 2026): 70–160 ms of the main thread in one pass at a load of 9–17,
+  shown in 0.13–0.28 s, against 2.6 s and 800-odd rows before. On screen it's unmeasured; before
+  the change it took about four times the headless figure there. Fewer rows either side would
+  leave the message off the middle. The transcript's own body walks every item on each update
+  (about 10 ms in that chat), two or three times per jump. Opening a chat at a NEW line far up still builds
+  every row from the line to the newest: the opening places the line with the rows below it
+  (`RowAnchor.Hold`), and isn't windowed. `transcript.jump ms= rows=` in the log says how long a
+  jump took to show its message on the Mac, and how many rows were built then.
 - **What a row keeps for itself isn't Find's:** a JSON block switched to its tree is counted
   with nothing marked (Find reads the block as written), and a routine's result opened with Show
   All is marked past its start but counted only by its start. Find would need the rows' state.
