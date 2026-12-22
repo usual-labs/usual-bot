@@ -15,13 +15,74 @@ import SwiftUI
 
     private static var installed = false
 
+    /// Whether the app is far enough along for the watchers: it has drawn a frame. Before that
+    /// (`UsualBotApp.init`) `NSApp` is nil and `UIApplication.shared` isn't there yet, so a
+    /// watcher that asks either traps. Tests that only `install` start ready.
+    private(set) static var appReady = true
+    /// What the watchers should hear once the app is ready.
+    private static var heldOn: Bool?
+    #if os(iOS)
+        private static var launching: (any NSObjectProtocol)?
+        private static var launchDefaults = UserDefaults.standard
+    #endif
+
     /// At launch, before anything is traced: hooks the views in, then starts recording if Settings
-    /// left it on.
-    public static func start(model: AppModel) {
+    /// left it on. The recorder and the stall watch start now; the watchers that ask the app or
+    /// its windows (frames, input, active state) start at the first frame.
+    public static func start(model: AppModel, defaults: UserDefaults = .standard) {
         install(model: model)
-        Diagnostics.restore(settings: headerSettings)
+        appReady = false
+        Diagnostics.restore(settings: headerSettings, defaults: defaults)
         // The first frame drawn after launch.
-        FrameMark.afterCommit { Trace.first("launch.first_frame") }
+        FrameMark.afterCommit { launched(defaults: defaults) }
+        #if os(iOS)
+            // A launch into the background (a notification's action) draws no frame, and isn't a
+            // launch that failed to start.
+            launchDefaults = defaults
+            launching = NotificationCenter.default.addObserver(
+                forName: UIApplication.didFinishLaunchingNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated {
+                    if let launching { NotificationCenter.default.removeObserver(launching) }
+                    launching = nil
+                    if UIApplication.shared.applicationState == .background {
+                        Diagnostics.launched(defaults: launchDefaults)
+                    }
+                }
+            }
+        #endif
+    }
+
+    /// The first frame: the app and a window exist. The launch finished starting.
+    static func launched(defaults: UserDefaults = .standard) {
+        Trace.first("launch.first_frame")
+        Diagnostics.launched(defaults: defaults)
+        guard !appReady else { return }
+        appReady = true
+        if let on = heldOn {
+            heldOn = nil
+            apply(on)
+        }
+    }
+
+    /// Recording started or stopped: the watchers hear it now, or at the first frame.
+    private static func watchersHear(_ on: Bool) {
+        guard appReady else {
+            heldOn = on
+            return
+        }
+        apply(on)
+    }
+
+    private static func apply(_ on: Bool) {
+        FrameWatch.shared.isOn = on
+        if on {
+            lastCounts = PerfCounts.now
+            InputWatch.shared.start()
+        } else {
+            InputWatch.shared.stop()
+        }
+        watchActive(on)
     }
 
     #if DEBUG
@@ -49,15 +110,7 @@ import SwiftUI
     static func install(model: AppModel) {
         guard !installed else { return }
         installed = true
-        Diagnostics.watchers.append { on in
-            FrameWatch.shared.isOn = on
-            if on {
-                lastCounts = PerfCounts.now
-                InputWatch.shared.start()
-            } else {
-                InputWatch.shared.stop()
-            }
-        }
+        Diagnostics.watchers.append { on in watchersHear(on) }
         Diagnostics.moving = { FrameWatch.shared.poke() }
         Diagnostics.untilFrame = { name, fields in
             FrameMark.untilFrame(name, from: CACurrentMediaTime()) { fields }
@@ -75,7 +128,6 @@ import SwiftUI
                 "chats_loaded=\(loaded.chats)", "rows=\(loaded.rows)",
                 BuiltTranscripts.fields(Array(BuiltTranscripts.sizes.values)), model?.heldCounts ?? "", heldCounts)
         }
-        Diagnostics.watchers.append { on in watchActive(on) }
     }
 
     /// What the views hold that could grow the longer the app runs: the caches' sizes (Markdown's
@@ -83,12 +135,16 @@ import SwiftUI
     static var heldCounts: String {
         let markdown = MarkdownBlock.cacheSizes
         let detected = DetectedText.cacheSizes
-        #if os(macOS)
-            let windows = NSApp.windows.count(where: \.isVisible)
-        #else
-            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-                .reduce(0) { $0 + $1.windows.count(where: { !$0.isHidden }) }
-        #endif
+        // A sample can come at a stall during launch, before there's an app to ask.
+        var windows = 0
+        if appReady {
+            #if os(macOS)
+                windows = NSApp.windows.count(where: \.isVisible)
+            #else
+                windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                    .reduce(0) { $0 + $1.windows.count(where: { !$0.isHidden }) }
+            #endif
+        }
         return Trace.fields(
             "md_newer=\(markdown.newer)", "md_older=\(markdown.older)", "detected=\(detected.found)",
             "marked=\(detected.marked)", "audio=\(KnownAudio.cacheSize)", "json=\(JSONNode.cacheSize)",
@@ -132,23 +188,47 @@ extension View {
     }
 
     /// Names this sheet, panel or window for diagnostics while it's on screen (`ui.sheet`), and
-    /// times the frames of its transition.
+    /// times the frames of its transition. On the Mac it's a window of its own, which stays open
+    /// behind the main one: a stall's context names it (`window=`) only while it's key.
     public func diagnosticsName(_ name: String) -> some View {
-        onAppear {
-            Diagnostics.sheet(name, open: true)
-            FrameWatch.shared.poke()
-        }
-        .onDisappear {
-            Diagnostics.sheet(name, open: false)
-            FrameWatch.shared.poke()
-        }
+        modifier(DiagnosticsName(name: name))
     }
 }
 
-/// "Slow moment marked", at the top of the window for a moment, and to VoiceOver: no alert.
-private struct DiagnosticsNote: ViewModifier {
-    let model: AppModel
-    @State private var shows = false
+private struct DiagnosticsName: ViewModifier {
+    let name: String
+    #if os(macOS)
+        @Environment(\.appearsActive) private var isKey
+    #endif
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                #if os(macOS)
+                    Trace.verbose("ui.sheet", "name=\(name)")
+                    Diagnostics.window(name, key: isKey)
+                #else
+                    Diagnostics.sheet(name, open: true)
+                #endif
+                FrameWatch.shared.poke()
+            }
+            .onDisappear {
+                #if os(macOS)
+                    Trace.verbose("ui.sheet_close", "name=\(name)")
+                    Diagnostics.window(name, key: false)
+                #else
+                    Diagnostics.sheet(name, open: false)
+                #endif
+                FrameWatch.shared.poke()
+            }
+            #if os(macOS)
+                .onChange(of: isKey) { _, key in Diagnostics.window(name, key: key) }
+            #endif
+    }
+}
+
+/// Zoom and text size changes, for the window.
+private struct DiagnosticsZoom: ViewModifier {
     #if os(macOS)
         @AppStorage(Zoom.key) private var zoom = Zoom.actualSize
     #else
@@ -164,6 +244,17 @@ private struct DiagnosticsNote: ViewModifier {
             #else
                 .onChange(of: textSize) { Trace.verbose("ui.zoom", "text_size=\(textSize)") }
             #endif
+    }
+}
+
+/// "Slow moment marked" for a moment, and to VoiceOver: no alert. Where "Finding the message…"
+/// shows (`findingNotice`): over the chat, under its name on the Mac.
+private struct DiagnosticsNote: ViewModifier {
+    let marks: Int
+    @State private var shows = false
+
+    func body(content: Content) -> some View {
+        content
             .overlay(alignment: .top) {
                 if shows {
                     Text("Slow moment marked")
@@ -178,8 +269,8 @@ private struct DiagnosticsNote: ViewModifier {
                 }
             }
             .animation(.smooth(duration: 0.2), value: shows)
-            .task(id: model.markedMoments) {
-                guard model.markedMoments > 0 else { return }
+            .task(id: marks) {
+                guard marks > 0 else { return }
                 shows = true
                 AccessibilityNotification.Announcement(String(localized: "Slow moment marked")).post()
                 try? await Task.sleep(for: .seconds(2))
@@ -191,7 +282,11 @@ private struct DiagnosticsNote: ViewModifier {
 }
 
 extension View {
-    func diagnosticsNote(_ model: AppModel) -> some View {
-        modifier(DiagnosticsNote(model: model))
+    func diagnosticsZoom() -> some View {
+        modifier(DiagnosticsZoom())
+    }
+
+    func diagnosticsNote(_ marks: Int) -> some View {
+        modifier(DiagnosticsNote(marks: marks))
     }
 }

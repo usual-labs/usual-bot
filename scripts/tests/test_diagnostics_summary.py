@@ -31,7 +31,8 @@ class DiagnosticsSummaryTests(unittest.TestCase):
 
     def test_a_line_cut_short_is_skipped(self):
         text = "\n".join([line(1, "session.start", build="1"), line(2, "chat.open", ms=40)]) + '\n{"t":"2026-12-'
-        events, metrickit, broken = reader.load(self.export(text))
+        events, metrickit, broken, empty = reader.load(self.export(text))
+        self.assertEqual(empty, [])
         self.assertEqual([event["e"] for event in events], ["session.start", "chat.open"])
         self.assertEqual(broken, 1)
         self.assertEqual(metrickit, ["metrickit-20261222-160000-diagnostics-1234abcd.json"])
@@ -56,6 +57,20 @@ class DiagnosticsSummaryTests(unittest.TestCase):
         self.assertIn("rpc session.history", out)
         self.assertIn("-3.00s  ui.scroll", out)
         self.assertIn("metrickit-", out)
+
+    def test_launches_that_recorded_nothing_are_counted(self):
+        folder = Path(tempfile.mkdtemp())
+        path = folder / "export.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("Diagnostics/20261222-160000-0000abcd.jsonl", "\n".join([
+                line(0, "session.start", build="7"), line(1, "chat.open", ms=40)]))
+            archive.writestr("Diagnostics/20261222-160100-1111abcd.jsonl", json.dumps(
+                {"t": "2026-12-22T16:01:00.000Z", "up": 5, "s": "1111abcd", "e": "session.start"}))
+            archive.writestr("Diagnostics/20261222-160200-2222abcd.jsonl", "")
+        out = reader.summary(path)
+        self.assertIn("2 launches recorded nothing past starting: 1111abcd at", out)
+        self.assertIn("20261222-160200-2222abcd.jsonl (empty file)", out)
+        self.assertNotIn("1111abcd  ", out)
 
     def test_by_uptime_compares_the_first_hour_with_the_last(self):
         def at(hours, minutes, event, **fields):

@@ -40,13 +40,14 @@ def read_lines(text):
 
 
 def load(path):
-    """Every event in the export, oldest first, the MetricKit files' names, and the broken lines."""
+    """Every event in the export, oldest first, the MetricKit files' names, the broken lines, and
+    the files with no line at all (a launch that ended before its first write)."""
     path = Path(path)
     texts, metrickit = [], []
     if path.is_dir():
         for file in sorted(path.rglob("*")):
             if file.suffix == ".jsonl":
-                texts.append(file.read_text(encoding="utf-8", errors="replace"))
+                texts.append((file.name, file.read_text(encoding="utf-8", errors="replace")))
             elif file.name.startswith("metrickit-"):
                 metrickit.append(file.name)
     else:
@@ -54,18 +55,20 @@ def load(path):
             for name in sorted(archive.namelist()):
                 base = name.rsplit("/", 1)[-1]
                 if base.endswith(".jsonl"):
-                    texts.append(archive.read(name).decode("utf-8", errors="replace"))
+                    texts.append((base, archive.read(name).decode("utf-8", errors="replace")))
                 elif base.startswith("metrickit-"):
                     metrickit.append(base)
-    events, broken = [], 0
-    for text in texts:
+    events, broken, empty = [], 0, []
+    for name, text in texts:
         found, bad = read_lines(text)
         events.extend(found)
         broken += bad
+        if not found:
+            empty.append(name)
     for event in events:
         event["_at"] = parse_time(event.get("t"))
     events.sort(key=lambda event: (event["_at"] or datetime.min, number(event.get("up"))))
-    return events, metrickit, broken
+    return events, metrickit, broken, empty
 
 
 def parse_time(text):
@@ -105,12 +108,17 @@ def short(key, value):
     return f"{len(gaps)} frames, usual {usual:g} ms, late " + (",".join(late) or "none")
 
 
-def sessions(events):
+def sessions(events, empty=()):
+    """A line per launch, then the launches that recorded nothing past their first line, or
+    nothing at all: a launch that died at once looks like this."""
     by_session = {}
     for event in events:
         by_session.setdefault(event.get("s", "?"), []).append(event)
-    lines = []
+    lines, nothing = [], []
     for session, items in by_session.items():
+        if all(item["e"] == "session.start" for item in items):
+            nothing.append(f"{session} at {clock(items[0])}")
+            continue
         header = next((item for item in items if item["e"] == "session.start"), {})
         first, last = items[0], items[-1]
         seconds = (last["_at"] - first["_at"]).total_seconds() if first["_at"] and last["_at"] else 0
@@ -118,6 +126,10 @@ def sessions(events):
             f"{key}={header[key]}" for key in ("version", "build", "device", "os", "zoom", "text_size", "theme")
             if key in header)
         lines.append(f"  {session}  {clock(first)}  {seconds / 60:.1f} min  {len(items)} lines  {about}")
+    nothing += [f"{name} (empty file)" for name in empty]
+    if nothing:
+        launches = "launch" if len(nothing) == 1 else "launches"
+        lines.append(f"  {len(nothing)} {launches} recorded nothing past starting: " + ", ".join(nothing))
     return lines
 
 
@@ -301,10 +313,10 @@ def before_marks(events, seconds=10):
 
 
 def summary(path):
-    events, metrickit, broken = load(path)
+    events, metrickit, broken, empty = load(path)
     out = [f"{len(events)} lines" + (f", {broken} broken lines skipped" if broken else "")]
     parts = [
-        ("Sessions", sessions(events)),
+        ("Sessions", sessions(events, empty)),
         ("By uptime", by_uptime(events)),
         ("Worst stalls", worst_stalls(events)),
         ("Late-frame bursts", late_frame_bursts(events)),

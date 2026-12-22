@@ -10,6 +10,11 @@ import os
 public enum Diagnostics {
     /// The switch, in `UserDefaults`.
     public static let recordKey = "diagnostics.record"
+    /// Set while a launch that records is starting, cleared at its first frame (`launched`): still
+    /// set at the next launch, that one never finished starting.
+    static let startingKey = "diagnostics.starting"
+    /// Recording was turned off because the app didn't start with it on; Settings says so.
+    public static let turnedOffKey = "diagnostics.turnedOffAtLaunch"
     public static let keptDays = 7
     public static let keptBytes: Int64 = 200 * 1_000_000
 
@@ -52,12 +57,29 @@ public enum Diagnostics {
         settings: @escaping @Sendable () -> [String: String] = { [:] }, defaults: UserDefaults = .standard
     ) {
         headerSettings.withLock { $0 = settings }
-        if defaults.bool(forKey: recordKey) { start() }
+        guard defaults.bool(forKey: recordKey) else { return }
+        // The last launch recorded and never reached its first frame: recording comes back off,
+        // so a fault in it can't keep the app from opening.
+        if defaults.bool(forKey: startingKey) {
+            defaults.set(false, forKey: startingKey)
+            defaults.set(false, forKey: recordKey)
+            defaults.set(true, forKey: turnedOffKey)
+            Trace.event("diag.turned_off", "reason=launch")
+            return
+        }
+        defaults.set(true, forKey: startingKey)
+        start()
+    }
+
+    /// The app drew its first frame: the launch finished starting.
+    @MainActor public static func launched(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: startingKey)
     }
 
     /// The switch in Settings.
     @MainActor public static func setRecording(_ on: Bool, defaults: UserDefaults = .standard) {
         defaults.set(on, forKey: recordKey)
+        defaults.removeObject(forKey: turnedOffKey)
         if on { start() } else { stop() }
     }
 
@@ -155,6 +177,8 @@ public enum Diagnostics {
         /// The chat's ID, made a tag only when a line needs it.
         var chat: String?
         var sheets: [String] = []
+        /// The Mac's key window, when it's one of the app's other windows (Settings, Routines).
+        var window: String?
     }
 
     private static let shown = OSAllocatedUnfairLock(initialState: Context())
@@ -164,6 +188,18 @@ public enum Diagnostics {
         shown.withLock {
             $0.screen = screen
             $0.chat = chat
+        }
+    }
+
+    /// A Mac window named `name` became key or stopped being: a window merely open behind the
+    /// main one isn't what a stall happened in.
+    public static func window(_ name: String, key: Bool) {
+        shown.withLock { context in
+            if key {
+                context.window = name
+            } else if context.window == name {
+                context.window = nil
+            }
         }
     }
 
@@ -187,7 +223,7 @@ public enum Diagnostics {
         let last = recent.withLock { $0 }.filter { now.timeIntervalSince($0.at) <= 10 }.map(\.name)
         return Trace.fields(
             "screen=\(shown.screen)", shown.chat.map { "chat=\(Trace.tag($0))" } ?? "",
-            shown.sheets.last.map { "sheet=\($0)" } ?? "",
+            shown.sheets.last.map { "sheet=\($0)" } ?? "", shown.window.map { "window=\($0)" } ?? "",
             last.isEmpty ? "" : "last=" + last.joined(separator: ","))
     }
 

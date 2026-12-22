@@ -44,8 +44,11 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             .onChange(of: colorScheme, initial: true) {
                 Trace.verbose("ui.appearance", "scheme=\(colorScheme == .dark ? "dark" : "light")")
             }
-            // Help › Mark a Slow Moment, and its iPhone shortcut: a word that it's noted.
-            .diagnosticsNote(model)
+            .diagnosticsZoom()
+            #if os(iOS)
+                // The iPhone shortcut's word that it's noted: over whatever is showing.
+                .diagnosticsNote(model.markedMoments)
+            #endif
             #if os(macOS)
                 // Inside `appPreferences()`, so it has the window's zoom and pointing hands.
                 .diagnosticsSheet("plugins", isOn: showsPlugins)
@@ -151,6 +154,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 emptyText: model.link.emptyListText,
                 tryAgain: model.link.offersTryAgain ? { model.reconnect() } : nil,
                 thread: { $0.kind == .agent ? model.thread(for: $0) : nil },
+                markedMoments: model.markedMoments,
                 room: { model.room(for: $0) },
                 skills: { $0.kind == .agent ? model.skills(for: $0) : nil },
                 open: { model.openThread(for: $0) },
@@ -340,6 +344,8 @@ struct ContactsSplitView<Footer: View>: View {
     /// Shown under `emptyText` as Try Again, when there's something to try again.
     var tryAgain: (() -> Void)?
     var thread: (Contact) -> ChatThread? = { _ in nil }
+    /// Help › Mark a Slow Moment's count, for its note over the chat (`AppModel.markedMoments`).
+    var markedMoments = 0
     var room: (Contact) -> RoomThread? = { _ in nil }
     /// An agent's skills, for a room's `/` menu.
     var skills: (Contact) -> SkillList? = { _ in nil }
@@ -995,6 +1001,8 @@ struct ContactsSplitView<Footer: View>: View {
         #endif
         return detail.findingNotice(notice, dismiss: dismissNotice)
             #if os(macOS)
+                // Help › Mark a Slow Moment's word that it's noted, where the finding notice shows.
+                .diagnosticsNote(markedMoments)
                 // File ▸ Open in New Window and Copy Link to Chat.
                 .chatLinkCommand(shown?.id, linking: chatLinking)
                 // The open chat's Notifications in the menu bar's View menu.

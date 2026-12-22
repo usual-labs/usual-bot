@@ -1796,12 +1796,14 @@ out.
 When the app feels slow now and then, turn on **Settings › General › Diagnostics › Record
 diagnostics**. It's off until you turn it on. While it's on, the app keeps timings and counts in a
 file on this device: how long each step took, moments the app stopped responding, frames that came
-late while something moved, CPU and memory once a minute, and which screen and sheet were open. It
-never keeps messages, Bot or chat names, file names, addresses or keys. A chat shows only as a short
+late while something moved, CPU and memory once a minute, and which screen and sheet were open.
+Each file starts with the app's version, this device's model code (such as `Mac15,6`) and its
+system version and build, zoom or text size, and theme. It never keeps messages, Bot or chat names, file names, addresses or keys. A chat shows only as a short
 code, made with a key that stays on this device and isn't in an export, so the export alone can't
 be turned back into a name. A message you send is kept by the ID it carries to your gateway,
 unchanged, so a recording can be lined up with the gateway's own log. On iPhone it records only while
-the app is in front. Turning it off stops it at once.
+the app is in front. Turning it off stops it at once. If the app ever fails to finish starting
+while it records, it opens next time with recording off, and the section says so.
 
 When something feels slow, mark the moment: **Help › Mark a Slow Moment** (⇧⌘M) on the Mac. On
 iPhone, use the **Mark a Slow Moment** shortcut, and set it on Back Tap (Settings › Accessibility ›

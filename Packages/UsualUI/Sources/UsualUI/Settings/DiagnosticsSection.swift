@@ -11,6 +11,7 @@ import SwiftUI
 /// anywhere; Export hands the person a zip to share themselves.
 struct DiagnosticsSection: View {
     @AppStorage(Diagnostics.recordKey) private var records = false
+    @AppStorage(Diagnostics.turnedOffKey) private var turnedOff = false
     @State private var usage: Diagnostics.Usage?
     /// Stills only: a usage to show without reading the disk.
     private let shownUsage: Diagnostics.Usage?
@@ -33,6 +34,10 @@ struct DiagnosticsSection: View {
                 Text(
                     "Saves timings and counts on this device to help find slow moments. Never messages, names or keys.")
             }
+            if turnedOff, !records {
+                Text("Recording was turned off because the app didn't finish starting with it on.")
+                    .foregroundStyle(.secondary)
+            }
             if let usage, usage.bytes > 0 || records {
                 LabeledContent("Saved", value: Self.describe(usage))
             }
@@ -52,10 +57,13 @@ struct DiagnosticsSection: View {
                     Button(exporting ? "Exporting" : "Export", action: export)
                         .disabled(exporting)
                     Spacer()
-                    Button("Delete", role: .destructive) { asksToDelete = true }
+                    Button("Delete…", role: .destructive) { asksToDelete = true }
                         .disabled(exporting)
                 }
-                .buttonStyle(.borderless)
+                #if os(iOS)
+                    // Two buttons in one row: borderless, or a tap anywhere presses both.
+                    .buttonStyle(.borderless)
+                #endif
             }
             if let problem {
                 Text(problem).foregroundStyle(.secondary)
@@ -68,7 +76,8 @@ struct DiagnosticsSection: View {
             )
         }
         .task(id: records) { if shownUsage == nil { await refresh() } }
-        .confirmationDialog("Delete Diagnostics?", isPresented: $asksToDelete) {
+        // As Sign Out's (`signOutConfirmation`).
+        .confirmationDialog("Delete Diagnostics?", isPresented: $asksToDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 Task {
                     await Task.detached { Diagnostics.deleteAll() }.value

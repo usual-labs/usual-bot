@@ -7,7 +7,7 @@ import os
 
 /// The diagnostics file's guards: a full disk, addresses, tags, time away, and lines meant for the
 /// file alone.
-struct DiagnosticsGuardTests {
+@Suite(.serialized) struct DiagnosticsGuardTests {
     private static func folder() -> URL {
         FileManager.default.temporaryDirectory.appending(path: "DiagnosticsGuardTests-\(UUID().uuidString)")
             .appending(path: "Diagnostics")  // the key goes beside it, in the test's own folder
@@ -126,6 +126,34 @@ struct DiagnosticsGuardTests {
         let text = DiagnosticsRecorder.files(in: folder).compactMap { try? String(contentsOf: $0.url, encoding: .utf8) }
             .joined()
         #expect(text.contains("\"e\":\"diag.lost\",\"lines\":2"))
+    }
+
+    /// A launch that recorded and never reached its first frame: the next comes back with
+    /// recording off, says why once, and turning it on again clears that.
+    @MainActor @Test func aLaunchThatNeverFinishedStartingTurnsRecordingOff() throws {
+        let suite = "HermesKitTests.DiagnosticsLaunch.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let folder = Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        let before = Diagnostics.recorder
+        Diagnostics.recorder = DiagnosticsRecorder(folder: folder)
+        defer {
+            Diagnostics.setRecording(false, defaults: defaults)
+            Diagnostics.recorder = before
+        }
+        defaults.set(true, forKey: Diagnostics.recordKey)
+        defaults.set(true, forKey: Diagnostics.startingKey)
+
+        Diagnostics.restore(defaults: defaults)
+        #expect(!Diagnostics.isRecording)
+        #expect(!defaults.bool(forKey: Diagnostics.recordKey))
+        #expect(defaults.bool(forKey: Diagnostics.turnedOffKey))
+        #expect(!defaults.bool(forKey: Diagnostics.startingKey), "one launch off, not every one after")
+
+        Diagnostics.setRecording(true, defaults: defaults)
+        #expect(Diagnostics.isRecording)
+        #expect(!defaults.bool(forKey: Diagnostics.turnedOffKey))
     }
 
     @Test func noAddressOrHostInPartsGetsIn() throws {
