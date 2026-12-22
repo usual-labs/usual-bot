@@ -37,7 +37,8 @@ struct SidewaysSwipe: Equatable {
         case swallow
     }
 
-    let cap: CGFloat
+    /// A zoom can change it mid-swipe (`TimeSwipe.cap`).
+    var cap: CGFloat
     private(set) var phase = Phase.idle
     /// The fingers' travel since the start, negative to the left and up.
     private var x: CGFloat = 0
@@ -103,7 +104,7 @@ struct SidewaysSwipe: Equatable {
     }
 
     /// How far the bubbles move: with the fingers, to the left only, no further than the cap.
-    private var distance: CGFloat { min(max(-x, 0), cap) }
+    var distance: CGFloat { min(max(-x, 0), cap) }
 }
 
 #if os(macOS)
@@ -193,6 +194,9 @@ struct SidewaysSwipe: Equatable {
             didSet {
                 guard cap != oldValue else { return }
                 reveal?.width = cap
+                // A zoom while the fingers hold the times open: the new zoom's room, at once.
+                swipe.cap = cap
+                if swipe.phase == .revealing { show(swipe.distance) }
                 if forced { open() }
             }
         }

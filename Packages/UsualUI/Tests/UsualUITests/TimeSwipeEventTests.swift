@@ -398,6 +398,24 @@
             chat.close()
         }
 
+        /// A zoom (⌘+, ⌘−) while the fingers hold the times open: the bubbles make the new zoom's
+        /// room at once, not the old zoom's until they lift.
+        @Test func aZoomWhileTheTimesAreOpenGivesThemTheNewZoomsRoomAtOnce() {
+            let chat = Chat(reveal: true)
+            chat.send([Step(phase: .mayBegin), Step(dx: -40, dy: 0, phase: .began), Step(dx: -60, dy: 0)])
+            #expect(chat.reveal?.offset == 64)
+            chat.view.times.cap = 80
+            #expect(chat.reveal?.width == 80)
+            #expect(chat.reveal?.offset == 80)
+            chat.view.times.cap = 50
+            #expect(chat.reveal?.offset == 50)
+            // The fingers go on from where they are, under the new cap.
+            chat.send([Step(dx: 70, dy: 0)])
+            #expect(chat.reveal?.offset == 30)
+            chat.send([Step(phase: .ended)])
+            chat.close()
+        }
+
         // MARK: A chat too short to scroll
 
         /// A chat shorter than its view, bouncing or not: AppKit still tracks a gesture from its
