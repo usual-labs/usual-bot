@@ -59,7 +59,9 @@ final class GatewayCall: CallEngine {
         }
         guard phase == .starting else { return }
         do {
-            let audio = try CallAudio.start()
+            let audio = try await CallAudio.starting()
+            // Ended while the microphone started.
+            guard phase == .starting else { return audio.shutdown() }
             self.audio = audio
             Self.log.notice(
                 "Gateway call started, echo cancellation \(audio.cancelsEcho ? "on" : "off", privacy: .public)")

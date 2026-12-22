@@ -104,7 +104,7 @@ struct ThreadPane: View {
             }
             // The call bar floats under the name; the conversation scrolls on behind it, faded by
             // the scroll edge as under the bars.
-            .safeAreaBar(edge: .top, spacing: 0) {
+            .paneBar(edge: .top) {
                 if calling, let thread {
                     CallBar(contact: contact, thread: thread) { calling = false }
                         .padding(.top, 4)
@@ -786,7 +786,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
             conversation
                 .environment(\.composerRoom, composer)
                 .environment(\.headerFade, fade)
-                .safeAreaBar(edge: .top, spacing: 0) {
+                // Not clipped: the buttons slide past the chat's edge with a side panel's.
+                .paneBar(edge: .top, clips: false) {
                     // Right-click the name: Open in New Window and Copy Link, as on its sidebar row.
                     top.contextMenu { ChatLinkItems(chat: chat, divided: false) }
                         // Kept clear of the buttons on both sides, so it stays centred: in a narrow
@@ -835,7 +836,7 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
         private func iPhoneBottomBar(_ conversation: some View, _ bar: some View) -> some View {
             conversation
                 .topEdgeScrim()
-                .safeAreaBar(edge: .bottom, spacing: 0) {
+                .paneBar(edge: .bottom) {
                     bar.environment(\.keyboardUp, bottomInset > homeIndicator)
                         .composerFloor()
                         .padding(.top, ComposerFloor.clearance)

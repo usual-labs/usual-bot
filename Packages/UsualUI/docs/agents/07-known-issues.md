@@ -336,6 +336,14 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   asks for the conversation's minimum on each update, and so does the window for its minimum size:
   about a fifth of switching chats. `ConversationScroll` sits in `TakesOfferedSize`, which answers
   with the space offered and measures only for an ideal size.
+- **On iPhone a bar over the conversation that asks for more width widens the whole pane.** The
+  call bar's row needed 408 pt on a 402 pt phone: the conversation and the message box took 408 too,
+  so every message re-wrapped and the chat jumped when a call started and again when it ended.
+  The Mac's `safeAreaBar` keeps the pane's width in tests, with or without a navigation stack, so
+  only the phone shows it. Host a pane's bars with `paneBar`, which gives them exactly the pane's
+  width and clips at its sides; a bar clipped there is still a bug to fix in that bar. The call
+  bar's row (`CallBarRow`) gives way by construction: fewer dots, then tighter spacing, then no
+  avatar.
 - **An `.id` on a pane's content reaches what's modified onto it.** `ThreadPane` and `RoomPane`
   give the transcript its chat's ID, then hang the header and message box on `content` as
   modifiers (`chatBars`). Bare, the ID rebuilt those too on every switch: every NSView in the box,

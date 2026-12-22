@@ -46,7 +46,9 @@ final class VoiceCall {
 
     let thread: ChatThread
     private var audio: CallAudio?
-    private var recognizer = SFSpeechRecognizer(locale: CallSettings.language)
+    // Made when the call starts, not with it: `CallBar` makes a call each time its chat's view
+    // updates and keeps only the first, and these two cost the main thread at every one.
+    @ObservationIgnored private lazy var recognizer = SFSpeechRecognizer(locale: CallSettings.language)
     private var recognition: SFSpeechRecognitionTask?
     /// Which recognition is current; callbacks from earlier ones are ignored.
     private var listenToken = 0
@@ -54,7 +56,7 @@ final class VoiceCall {
     private var onDevice = true
     private var pause: Task<Void, Never>?
     private var loop: Task<Void, Never>?
-    private let synthesizer = AVSpeechSynthesizer()
+    @ObservationIgnored private lazy var synthesizer = AVSpeechSynthesizer()
     private var reply = SpokenReply()
     /// Sentences waiting to be spoken.
     private var queue: [String] = []
@@ -83,7 +85,9 @@ final class VoiceCall {
             return
         }
         do {
-            let audio = try CallAudio.start()
+            let audio = try await CallAudio.starting()
+            // Ended while the microphone started.
+            guard phase == .starting else { return audio.shutdown() }
             self.audio = audio
             cancelsEcho = audio.cancelsEcho
             Self.log.notice(

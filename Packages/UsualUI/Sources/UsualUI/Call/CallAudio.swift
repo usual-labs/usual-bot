@@ -147,6 +147,19 @@ final class CallAudio: @unchecked Sendable {
     private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
     private static let log = Logger(subsystem: "UsualBot", category: "call")
 
+    /// Where the audio session and engine start and stop, in order. Off the main thread: turning
+    /// on echo cancellation and the session took long enough there that a call's bar appeared
+    /// late and the menu that started it froze (December 2026). In order: a call's shutdown
+    /// deactivating the session after the next call's start would leave that one deaf.
+    private static let setup = DispatchQueue(label: "UsualBot.CallAudio", qos: .userInitiated)
+
+    /// `start()`, on `setup`.
+    static func starting() async throws -> CallAudio {
+        try await withCheckedThrowingContinuation { continuation in
+            setup.async { continuation.resume(with: Result { try start() }) }
+        }
+    }
+
     /// Echo cancellation when it starts, otherwise without.
     static func start() throws -> CallAudio {
         do {
@@ -253,7 +266,14 @@ final class CallAudio: @unchecked Sendable {
         player.stop()
     }
 
+    /// Stops listening and playing at once; the engine and the session stop on `setup`.
     func shutdown() {
+        listen(into: nil)
+        listen(pcm: nil)
+        Self.setup.async { self.stopEngine() }
+    }
+
+    private func stopEngine() {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         stopSpeaking()

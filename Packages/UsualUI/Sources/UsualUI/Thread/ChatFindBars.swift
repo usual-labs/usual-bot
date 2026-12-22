@@ -29,7 +29,7 @@ private struct ChatFinding: ViewModifier {
                 .overlay(alignment: .trailing) { ChatRailSlot(finder: finder, items: items, hasAll: hasAll) }
             #endif
             .environment(\.chatFinder, finder)
-            .safeAreaBar(edge: .top, spacing: 0) {
+            .paneBar(edge: .top) {
                 ChatFindingBars(finder: finder, chat: chat, isRoom: isRoom, items: items, hasAll: hasAll)
             }
             .onChange(of: chat, initial: true) { finder.show(chat) }
