@@ -169,7 +169,8 @@ Under `/api/plugins/usual-bot`, behind the gateway's sign-in, like the app's:
 - `GET /settings` answers `{"version": "0.22.0", "devices": [...], "restart_owed": false, "process":
   "…"}`; find yours by `id`. `restart_owed` is true after the plugin's code changed under the running
   Hermes, until it restarts; `process` changes with each restart (0.22.0 and later). Any route can
-  answer `409 {"detail": "Restart Hermes to finish the update."}` if it meets older plugin code. A browser's
+  answer `409 {"detail": "Restart Hermes to finish the update."}` if it calls plugin code whose file
+  changed after it loaded; any other failure is a `500`, with the traceback in Hermes's log. A browser's
   entry has `platform`, `name`, `gateway`, `always`, `message`, `needs_you`, `previews`, `sound` and
   `muted`, never its subscription.
 - `DELETE /devices/<id>` answers `{"ok": true}`. Send it when the browser signs out of that gateway
