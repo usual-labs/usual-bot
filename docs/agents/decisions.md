@@ -62,6 +62,31 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
 
 - **PDFs go through `file.attach`**, as the official Bot Chat does. `pdf.attach` needs `pdftoppm` on
   the gateway and sends only page images. Limits are 25 MB per image (the gateway's) and 50 MB per file.
+- **A video from Photos or the iPhone camera is re-encoded on the phone before it's attached**
+  (`VideoPreparing`): H.264 `.mp4` at a fixed rate, 1280×720 at 2.5 Mbit/s, else 960×540 at
+  1.2 Mbit/s, so its size follows from its length. The box says what fits, rounded down: "About 4
+  minutes" in a chat's 50 MB, "About 1 minute" in a room's 15 MB a file. A phone's video as shot is
+  several times over either limit. Every video is re-encoded, a small one too: that is what drops
+  its metadata, so its location stays on the phone; photos keep theirs (the picker's Location
+  option decides). Not done for Choose Files, a Mac drop or the share extension, which still send a
+  video as it is, up to 50 MB.
+  - **SDR Rec. 709 at 30 frames a second at most.** The reader's output settings ask for 709
+    (`AVVideoColorPropertiesKey`), which makes AVFoundation convert an HDR source (HLG, PQ) itself,
+    and the writer tags the file 709. A composition would do the same with more set-up and its
+    own handling of rotation; the reader keeps the transform passed through to the writer. Frames
+    past 30 a second are dropped, so a 60 fps clip keeps every other frame. Not seen on a phone:
+    how a real HDR clip looks after it, and what Photos hands over for a slow-motion clip with
+    `.current` (most likely the high-rate original, which then plays at normal speed).
+  - **An export always ends, without relying on AVFoundation calling back.** A writer that fails,
+    or stops asking for samples, while no track is being fed calls nothing (going to the
+    background mid-encode can do this). So a check runs each second: a stopped writer or reader
+    ends the export, and so do 30 s of running time with nothing appended. Running time is summed
+    from the gaps between checks, each capped at 2 s, so time suspended can't end it. Those
+    endings are tried again, once the app is back if it was away. A clip the reader can't open
+    or decode isn't: the box says it can't be sent.
+  - **One export at a time**, the first to arrive from Photos first; the others show "Waiting".
+    A room's message holds 25 MB in all, so a video's budget is what's left when its turn comes,
+    and it's checked against what's attached again when it's done.
 - **A long paste goes as a text file** over 3,000 characters (the threshold of Hermes's desktop
   app, `large-paste.ts`) or over 40 lines (the box shows 8). It's named as that app names one,
   `pasted_content_<stamp>.txt`, so each app shows the other's as pasted text. Hermes inlines a
