@@ -318,31 +318,13 @@ struct MessageBox: View {
                         selection = TextSelection(insertionPoint: text.endIndex)
                     }
                 }
-                if let attaching, !attaching.attachments.isEmpty || videos.isPreparing {
-                    AttachmentChips(
-                        attachments: attaching.$attachments, voiceNotes: voiceNotes, videos: videos,
-                        putBack: { putBack($0, $1) })
-                    if videos.isPreparing {
-                        Text(
-                            videos.items.count == 1
-                                ? "Preparing the video. Send once it's ready."
-                                : "Preparing the videos. Send once they're ready."
-                        )
-                        .scaledFont(size: 12)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .padding(.horizontal, 8)
-                    } else if isRunning, !pastesGoAsText {
-                        // Files can't join a running reply: they wait in the queue with the
-                        // message, or, with no queue, for the reply to end.
-                        Text(
-                            queue != nil
-                                ? "Queued with your message until the reply ends."
-                                : "Files go when the reply ends. Stop it to send now."
-                        )
-                        .scaledFont(size: 12)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .padding(.horizontal, 8)
+                if let attaching {
+                    if !attaching.attachments.isEmpty || videos.isPreparing {
+                        AttachmentChips(
+                            attachments: attaching.$attachments, voiceNotes: voiceNotes, videos: videos,
+                            putBack: { putBack($0, $1) })
                     }
+                    attachmentNote
                 }
                 // At accessibility text sizes the text always gets the whole width.
                 ComposerLayout(
@@ -365,10 +347,9 @@ struct MessageBox: View {
                         AttachButton(
                             add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
                             addVideo: { name, load in
-                                videos.add(name: name, budget: attaching.fileLimit, load: load) {
-                                    attaching.attachments.append(contentsOf: $0)
-                                }
-                            }, fileLimit: attaching.fileLimit
+                                videos.add(name: name, to: attaching.videoDestination, load: load)
+                            },
+                            fileLimit: attaching.fileLimit
                         )
                         .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
                     }
@@ -390,9 +371,6 @@ struct MessageBox: View {
                     DictationProblem(message: problem.message, showsSettings: problem.showsSettings) {
                         voiceNotes.problem = nil
                     }
-                }
-                if let problem = videos.problem {
-                    DictationProblem(message: problem, showsSettings: false) { videos.problem = nil }
                 }
             }
             .padding(inset)
@@ -702,6 +680,32 @@ struct MessageBox: View {
     }
 
     private var transcribing: Bool { dictation.state == .transcribing }
+
+    /// The one line under the box's attachments: a video that couldn't be added, videos being
+    /// prepared, or files waiting for a reply to end. While a video's tile is in the box the line
+    /// keeps its place, empty once they're ready, so the box doesn't jump as a video finishes.
+    private var attachmentNote: some View {
+        let note: AttachmentNote.Note? =
+            if let problem = videos.problem {
+                .problem(problem)
+            } else if videos.isPreparing {
+                .info(
+                    videos.items.count == 1
+                        ? String(localized: "Preparing the video. Send once it's ready.")
+                        : String(localized: "Preparing the videos. Send once they're ready."))
+            } else if isRunning, !pastesGoAsText, attaching?.attachments.isEmpty == false {
+                // Files can't join a running reply: they wait in the queue with the message, or,
+                // with no queue, for the reply to end.
+                .info(
+                    queue != nil
+                        ? String(localized: "Queued with your message until the reply ends.")
+                        : String(localized: "Files go when the reply ends. Stop it to send now."))
+            } else {
+                nil
+            }
+        let videoTiles = attaching?.attachments.contains { videos.ready[$0.id] != nil } == true
+        return AttachmentNote(note: note, keepsPlace: videoTiles) { videos.problem = nil }
+    }
 
     private var hasAttachments: Bool { attaching?.attachments.isEmpty == false || videos.isPreparing }
 

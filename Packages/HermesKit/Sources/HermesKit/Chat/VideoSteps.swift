@@ -11,10 +11,13 @@ public struct VideoStep: Equatable, Sendable, CustomStringConvertible {
     public let videoBitsPerSecond: Int
     public let audioBitsPerSecond: Int
 
-    /// 1280×720 at 2.5 Mbit/s with 128 kbit/s sound: about 2½ minutes in a chat's 50 MB.
+    /// 1280×720 at 2.5 Mbit/s with 128 kbit/s sound: about 2 minutes 25 seconds in a chat's
+    /// 50 MB, 40 seconds in a room's 15 MB.
     public static let hd = VideoStep(
         longSide: 1280, shortSide: 720, videoBitsPerSecond: 2_500_000, audioBitsPerSecond: 128_000)
-    /// 960×540 at 1.2 Mbit/s with 96 kbit/s sound: about 5 minutes in a chat's 50 MB.
+    /// 960×540 at 1.2 Mbit/s with 96 kbit/s sound: about 4½ minutes in a chat's 50 MB,
+    /// which the box rounds down to "About 4 minutes", and 80 seconds in a room's 15 MB ("About 1
+    /// minute").
     public static let sd = VideoStep(
         longSide: 960, shortSide: 540, videoBitsPerSecond: 1_200_000, audioBitsPerSecond: 96_000)
     /// Tried in order.
@@ -63,11 +66,13 @@ public enum VideoPlan {
     }
 
     /// What the box says about a video too long to send, with how much fits.
-    public static func tooLong(budget: Int) -> String {
-        String(localized: "That video is too long to send. \(fits(seconds: longestSeconds(budget: budget)))")
+    public static func tooLong(budget: Int, withOthers: Bool = false) -> String {
+        let fits = fits(seconds: longestSeconds(budget: budget))
+        if withOthers { return String(localized: "That video is too long to send with what's attached. \(fits)") }
+        return String(localized: "That video is too long to send. \(fits)")
     }
 
-    /// "About 5 minutes fits." in whole minutes, or tens of seconds under a minute.
+    /// "About 4 minutes fits." in whole minutes, rounded down,, or tens of seconds under a minute.
     static func fits(seconds: Double) -> String {
         let minutes = Int(seconds / 60)
         if minutes >= 2 { return String(localized: "About \(minutes) minutes fits.") }

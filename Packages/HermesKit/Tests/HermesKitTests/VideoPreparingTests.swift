@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Synchronization
 import Testing
 
 @testable import HermesKit
@@ -33,6 +34,9 @@ struct VideoPlanTests {
         #expect(VideoPlan.tooLong(budget: chat) == "That video is too long to send. About 4 minutes fits.")
         #expect(VideoPlan.tooLong(budget: room) == "That video is too long to send. About 1 minute fits.")
         #expect(VideoPlan.fits(seconds: 47) == "About 40 seconds fits.")
+        #expect(
+            VideoPlan.tooLong(budget: 10_000_000, withOthers: true)
+                == "That video is too long to send with what's attached. About 50 seconds fits.")
     }
 
     @Test func theFrameKeepsItsShapeAndNeverGrows() {
@@ -47,7 +51,8 @@ struct VideoPlanTests {
 }
 
 /// Exports of a clip made here: frames of a moving bar and a tone, with a location in its metadata.
-@Suite(.serialized) struct VideoPreparingTests {
+/// Every wait here ends when what it waits on ends, and a hang fails by name at the time limit.
+@Suite(.serialized, .timeLimit(.minutes(5))) struct VideoPreparingTests {
     @Test func aLongClipComesOutSmallerWithItsSoundAndLength() async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -70,6 +75,8 @@ struct VideoPlanTests {
         #expect(try await !asset.loadTracks(withMediaType: .audio).isEmpty)
         let seconds = CMTimeGetSeconds(try await asset.load(.duration))
         #expect(abs(seconds - 6) < 0.2)
+        // The picture runs as long as the sound: one track ending doesn't end the other.
+        #expect(abs(CMTimeGetSeconds(try await video.load(.timeRange).duration) - 6) < 0.2)
         // The location and everything else about the original stays behind.
         #expect(try await asset.load(.metadata).isEmpty)
         // Only the clip and the copy written here are left: the export's own file is gone.
@@ -109,8 +116,18 @@ struct VideoPlanTests {
         // The export holds at its first progress until the task has been cancelled.
         let started = AsyncStream<Void>.makeStream()
         let resume = DispatchSemaphore(value: 0)
+        let first = Mutex(true)
         let task = Task {
-            try await VideoPreparing.prepare(clip, name: "Video 1", budget: Attachment.fileSizeLimit, in: folder) { _ in
+            // Ends the wait below however the export ends, before its first progress too.
+            defer { started.continuation.finish() }
+            return try await VideoPreparing.prepare(
+                clip, name: "Video 1", budget: Attachment.fileSizeLimit, in: folder
+            ) { _ in
+                let isFirst = first.withLock { isFirst in
+                    defer { isFirst = false }
+                    return isFirst
+                }
+                guard isFirst else { return }
                 started.continuation.yield()
                 resume.wait()
             }
@@ -118,10 +135,60 @@ struct VideoPlanTests {
         for await _ in started.stream { break }
         task.cancel()
         resume.signal()
-        // Further progress, if any, doesn't wait.
-        for _ in 0..<200 { resume.signal() }
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(try Self.files(in: folder) == [clip.lastPathComponent])
+    }
+
+    /// A writer that stops taking samples mid-way (as going to the background does) ends the
+    /// export with an error, and at once: a failed writer stops asking for samples, so waiting
+    /// for it to ask again would wait for ever.
+    @Test func aRefusedAppendEndsTheExportWithAnError() async throws {
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try await TestClip.make(seconds: 3, in: folder)
+        let appended = Mutex(0)
+        let export = VideoExport(
+            asset: AVURLAsset(url: clip), output: folder.appending(path: "out.mp4"), step: .hd, progress: { _ in }
+        ) { input, buffer in
+            appended.withLock { count in
+                count += 1
+                return count <= 10 && input.append(buffer)
+            }
+        }
+        await #expect(throws: VideoExport.Failed.self) { try await export.run() }
+        #expect(appended.withLock { $0 } == 11)
+    }
+
+    @Test func aFasterClipComesOutAt30FramesASecond() async throws {
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try await TestClip.make(seconds: 2, fps: 60, in: folder)
+        let source = try #require(try await AVURLAsset(url: clip).loadTracks(withMediaType: .video).first)
+        #expect(try await source.load(.nominalFrameRate) > 59)
+
+        let out = try await Self.export(clip, in: folder)
+        let video = try #require(try await AVURLAsset(url: out).loadTracks(withMediaType: .video).first)
+        let rate = try await video.load(.nominalFrameRate)
+        #expect(rate > 29 && rate < 31)
+        #expect(abs(CMTimeGetSeconds(try await video.load(.timeRange).duration) - 2) < 0.1)
+    }
+
+    @Test func anHLGClipComesOutAsSDRRec709() async throws {
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try await TestClip.make(seconds: 2, color: .hlg, in: folder)
+        #expect(try await Self.colors(of: clip) == TestClip.Color.hlg.tags)
+
+        let out = try await Self.export(clip, in: folder)
+        #expect(try await Self.colors(of: out) == TestClip.Color.rec709.tags)
+    }
+
+    @Test func anUntaggedClipComesOutTaggedRec709() async throws {
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try await TestClip.make(seconds: 2, in: folder)
+        let out = try await Self.export(clip, in: folder)
+        #expect(try await Self.colors(of: out) == TestClip.Color.rec709.tags)
     }
 
     @Test func showsAStillAndTheLength() async throws {
@@ -131,6 +198,25 @@ struct VideoPlanTests {
         let preview = await VideoPreparing.preview(of: clip, maxPixels: 200)
         #expect(preview.still?.width == 200)
         #expect(abs(preview.seconds - 2) < 0.2)
+    }
+
+    /// `clip` prepared for a chat and written out to `out.mp4`.
+    private static func export(_ clip: URL, in folder: URL) async throws -> URL {
+        let attachment = try await VideoPreparing.prepare(
+            clip, name: "Video 1", budget: Attachment.fileSizeLimit, in: folder)
+        let out = folder.appending(path: "out.mp4")
+        try attachment.data.write(to: out)
+        return out
+    }
+
+    /// The primaries, transfer function and matrix a file's picture is tagged with.
+    private static func colors(of url: URL) async throws -> [String?] {
+        let video = try #require(try await AVURLAsset(url: url).loadTracks(withMediaType: .video).first)
+        let format = try #require(try await video.load(.formatDescriptions).first)
+        return [
+            kCMFormatDescriptionExtension_ColorPrimaries, kCMFormatDescriptionExtension_TransferFunction,
+            kCMFormatDescriptionExtension_YCbCrMatrix,
+        ].map { CMFormatDescriptionGetExtension(format, extensionKey: $0) as? String }
     }
 
     private static func folder() throws -> URL {
@@ -144,13 +230,55 @@ struct VideoPlanTests {
     }
 }
 
-/// A 1920×1080 QuickTime clip at 15 frames a second, with a 440 Hz tone and a location.
+/// A 1920×1080 QuickTime clip, 15 frames a second unless asked otherwise, with a 440 Hz tone and
+/// a location.
 private enum TestClip {
     static let size = (width: 1920, height: 1080)
-    static let fps: Int32 = 15
     static let sampleRate = 44_100
 
-    static func make(seconds: Int, in folder: URL) async throws -> URL {
+    /// How the clip's picture is tagged.
+    enum Color {
+        case untagged, hlg, rec709
+
+        var properties: [String: String]? {
+            switch self {
+            case .untagged: nil
+            case .hlg:
+                [
+                    AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_2020,
+                    AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_2100_HLG,
+                    AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_2020,
+                ]
+            case .rec709:
+                [
+                    AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                    AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                    AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+                ]
+            }
+        }
+
+        /// The same as a format description's extensions.
+        var tags: [String?] {
+            switch self {
+            case .untagged: [nil, nil, nil]
+            case .hlg:
+                [
+                    kCMFormatDescriptionColorPrimaries_ITU_R_2020, kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG,
+                    kCMFormatDescriptionYCbCrMatrix_ITU_R_2020,
+                ].map { $0 as String }
+            case .rec709:
+                [
+                    kCMFormatDescriptionColorPrimaries_ITU_R_709_2, kCMFormatDescriptionTransferFunction_ITU_R_709_2,
+                    kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2,
+                ].map { $0 as String }
+            }
+        }
+    }
+
+    /// An HLG clip here is 8-bit H.264 tagged as HLG: the tags are what make the export convert,
+    /// and a 10-bit encoder isn't on every Mac that runs these.
+    static func make(seconds: Int, fps: Int32 = 15, color: Color = .untagged, in folder: URL) async throws -> URL {
         let url = folder.appending(path: "clip-\(UUID().uuidString).mov")
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let location = AVMutableMetadataItem()
@@ -158,11 +286,11 @@ private enum TestClip {
         location.value = "+51.5007-000.1246/" as NSString
         location.dataType = kCMMetadataBaseDataType_UTF8 as String
         writer.metadata = [location]
-        let video = AVAssetWriterInput(
-            mediaType: .video,
-            outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: size.width, AVVideoHeightKey: size.height,
-            ])
+        var settings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: size.width, AVVideoHeightKey: size.height,
+        ]
+        settings[AVVideoColorPropertiesKey] = color.properties
+        let video = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         let frames = AVAssetWriterInputPixelBufferAdaptor(
             assetWriterInput: video,
             sourcePixelBufferAttributes: [
@@ -181,27 +309,34 @@ private enum TestClip {
         writer.startSession(atSourceTime: .zero)
 
         let feeder = Feeder(
-            frameCount: seconds * Int(fps), sampleCount: seconds * sampleRate, frames: frames, audio: audio)
+            frameCount: seconds * Int(fps), fps: fps, sampleCount: seconds * sampleRate, frames: frames, audio: audio)
         await feeder.run()
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         return url
     }
 
-    /// Feeds both inputs as the writer asks for more.
+    /// Feeds both inputs as the writer asks for more. Each input ends exactly once, both of them
+    /// as soon as either is refused, so `run` always returns.
     private final class Feeder: @unchecked Sendable {
         let frameCount: Int
+        let fps: Int32
         let sampleCount: Int
         let frames: AVAssetWriterInputPixelBufferAdaptor
         let audio: AVAssetWriterInput
         private let queue = DispatchQueue(label: "test-clip")
+        private let group = DispatchGroup()
         private var frame = 0
         private var sample = 0
+        private var ended = [false, false]
         private static let chunk = 4_410
 
-        init(frameCount: Int, sampleCount: Int, frames: AVAssetWriterInputPixelBufferAdaptor, audio: AVAssetWriterInput)
-        {
+        init(
+            frameCount: Int, fps: Int32, sampleCount: Int, frames: AVAssetWriterInputPixelBufferAdaptor,
+            audio: AVAssetWriterInput
+        ) {
             self.frameCount = frameCount
+            self.fps = fps
             self.sampleCount = sampleCount
             self.frames = frames
             self.audio = audio
@@ -209,39 +344,40 @@ private enum TestClip {
 
         func run() async {
             await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-                let group = DispatchGroup()
                 group.enter()
                 group.enter()
                 frames.assetWriterInput.requestMediaDataWhenReady(on: queue) { [self] in
                     let input = frames.assetWriterInput
-                    while input.isReadyForMoreMediaData, frame != .max {
-                        guard frame < frameCount, let buffer = pixelBuffer(frame) else {
-                            frame = .max
-                            input.markAsFinished()
-                            group.leave()
-                            return
-                        }
-                        frames.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: fps))
+                    while input.isReadyForMoreMediaData, !ended[0] {
+                        guard frame < frameCount, let buffer = pixelBuffer(frame) else { return end(0) }
+                        let time = CMTime(value: CMTimeValue(frame), timescale: fps)
+                        guard frames.append(buffer, withPresentationTime: time) else { return endBoth() }
                         frame += 1
                     }
                 }
                 audio.requestMediaDataWhenReady(on: queue) { [self] in
-                    while audio.isReadyForMoreMediaData {
-                        guard sample < sampleCount else {
-                            if sample != .max {
-                                sample = .max
-                                audio.markAsFinished()
-                                group.leave()
-                            }
-                            return
-                        }
+                    while audio.isReadyForMoreMediaData, !ended[1] {
                         let count = min(Self.chunk, sampleCount - sample)
-                        if let buffer = tone(from: sample, count: count) { audio.append(buffer) }
-                        sample += count
+                        guard sample < sampleCount, let buffer = tone(from: sample, count: count) else { return end(1) }
+                        guard audio.append(buffer) else { return endBoth() }
+                        sample += Self.chunk
                     }
                 }
                 group.notify(queue: queue) { done.resume() }
             }
+        }
+
+        private func end(_ index: Int) {
+            guard !ended[index] else { return }
+            ended[index] = true
+            (index == 0 ? frames.assetWriterInput : audio).markAsFinished()
+            group.leave()
+        }
+
+        /// The writer failed; `make` then throws its error.
+        private func endBoth() {
+            end(0)
+            end(1)
         }
 
         /// Grey with a white bar that moves across.

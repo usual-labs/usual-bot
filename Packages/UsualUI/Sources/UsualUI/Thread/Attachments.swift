@@ -18,6 +18,21 @@ struct AttachmentSending {
     /// The largest file that can go: what a video from Photos or the camera is made to fit
     /// (`VideoPreparing`). A room takes less than a chat.
     var fileLimit = Attachment.fileSizeLimit
+    /// Rooms: what a message's files may come to in all, and why these can't go together.
+    var messageLimit: Int?
+    var filesProblem: (([Attachment]) -> String?)?
+
+    /// Where a video prepared for this box goes, with the room left when its turn comes.
+    @MainActor var videoDestination: PreparingVideos.Destination {
+        PreparingVideos.Destination(
+            budget: {
+                guard let messageLimit else { return fileLimit }
+                return min(fileLimit, messageLimit - attachments.reduce(0) { $0 + $1.data.count })
+            },
+            fileLimit: fileLimit,
+            problem: { filesProblem?(attachments + [$0]) },
+            attach: { attachments.append($0) })
+    }
 }
 
 // MARK: - Reading files
@@ -230,63 +245,6 @@ struct AttachButton: View {
     }
 }
 
-#if os(iOS)
-    /// The system camera, returning a photo as JPEG, or a video as a file in
-    /// `VideoPreparing.folder`, to be made smaller before it goes.
-    private struct CameraPicker: UIViewControllerRepresentable {
-        enum Taken {
-            case photo(Data)
-            case video(URL)
-        }
-
-        var recordsVideo = false
-        /// A recording stops by itself once it couldn't be sent.
-        var longestVideo: Double = 0
-        let take: (Taken) -> Void
-        @Environment(\.dismiss) private var dismiss
-
-        func makeUIViewController(context: Context) -> UIImagePickerController {
-            let picker = UIImagePickerController()
-            picker.sourceType = .camera
-            if recordsVideo {
-                picker.mediaTypes = [UTType.image.identifier, UTType.movie.identifier]
-                // It's made smaller to send; this is what it's made from.
-                picker.videoQuality = .typeHigh
-                picker.videoMaximumDuration = longestVideo
-            }
-            picker.delegate = context.coordinator
-            return picker
-        }
-
-        func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
-
-        func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-        final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-            let parent: CameraPicker
-            init(_ parent: CameraPicker) { self.parent = parent }
-
-            func imagePickerController(
-                _ picker: UIImagePickerController,
-                didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
-            ) {
-                if let movie = info[.mediaURL] as? URL {
-                    // The camera's own file goes when this returns.
-                    let copy = VideoPreparing.newFile(extension: movie.pathExtension)
-                    if (try? FileManager.default.copyItem(at: movie, to: copy)) != nil { parent.take(.video(copy)) }
-                } else if let image = info[.originalImage] as? UIImage,
-                    let data = image.jpegData(compressionQuality: 0.85)
-                {
-                    parent.take(.photo(data))
-                }
-                parent.dismiss()
-            }
-
-            func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { parent.dismiss() }
-        }
-    }
-#endif
-
 // MARK: - Showing attachments
 
 /// Attachments waiting in the message box, each with a button to remove it, and pictures with one
@@ -326,14 +284,11 @@ struct AttachmentChips: View {
                 }
                 if let videos {
                     ForEach(videos.items) { video in
-                        VideoChip(
-                            name: video.name, still: video.still, seconds: video.seconds, preparing: true,
-                            progress: video.progress
-                        )
-                        .overlay(alignment: .topTrailing) {
-                            // Stops the export, and its work files go.
-                            removeButton(video.name) { videos.remove(video.id) }
-                        }
+                        VideoChip(name: video.name, still: video.still, seconds: video.seconds, state: video.chipState)
+                            .overlay(alignment: .topTrailing) {
+                                // Stops the export, and its work files go.
+                                removeButton(video.name) { videos.remove(video.id) }
+                            }
                     }
                 }
             }
