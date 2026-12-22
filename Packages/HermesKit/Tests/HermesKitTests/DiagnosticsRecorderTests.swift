@@ -8,6 +8,7 @@ import Testing
 struct DiagnosticsRecorderTests {
     private static func folder() -> URL {
         FileManager.default.temporaryDirectory.appending(path: "DiagnosticsRecorderTests-\(UUID().uuidString)")
+            .appending(path: "Diagnostics")  // the key goes beside it, in the test's own folder
     }
 
     private static func lines(in folder: URL) -> [[String: Any]] {
@@ -68,7 +69,7 @@ struct DiagnosticsRecorderTests {
     /// the header's fields are its own.
     @Test func whatTheRecorderWritesHoldsNoWordsWhateverItWasGiven() throws {
         let folder = Self.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
         let recorder = DiagnosticsRecorder(folder: folder, header: { ["build": "1"] })
         recorder.start()
         recorder.record(Self.leaky, at: .now, sinceLaunch: 1)
@@ -88,7 +89,7 @@ struct DiagnosticsRecorderTests {
 
     @Test func offItWritesNothing() {
         let folder = Self.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
         let recorder = DiagnosticsRecorder(folder: folder)
         recorder.record("chat.open ms=1", at: .now, sinceLaunch: 1)
         recorder.flush(wait: true)
@@ -107,7 +108,7 @@ struct DiagnosticsRecorderTests {
 
     @Test func filesOlderThanAWeekGoAndTheOldestGoFirstPastTheCap() throws {
         let folder = Self.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let now = Date.now
         func make(_ name: String, daysAgo: Double, bytes: Int) throws {
@@ -129,7 +130,7 @@ struct DiagnosticsRecorderTests {
 
     @Test func aLongLaunchGoesOnInANewFile() {
         let folder = Self.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
         let recorder = DiagnosticsRecorder(folder: folder, limits: .init(fileBytes: 400))
         recorder.start()
         recorder.flush(wait: true)
@@ -144,7 +145,7 @@ struct DiagnosticsRecorderTests {
 
     @Test func deletingEmptiesTheFolderAndRecordingGoesOn() {
         let folder = Self.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
         let recorder = DiagnosticsRecorder(folder: folder)
         recorder.start()
         recorder.record("chat.open ms=1", at: .now, sinceLaunch: 1)

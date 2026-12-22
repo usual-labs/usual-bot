@@ -59,7 +59,7 @@ enum DiagnosticsLine {
                 case .leftOut: value = ""
                 }
             }
-            guard isKey(key), keys.insert(key).inserted, let encoded = encode(value, named: namedFields.contains(key))
+            guard isKey(key), keys.insert(key).inserted, let encoded = encode(value, key: key)
             else {
                 dropped += 1
                 continue
@@ -99,12 +99,12 @@ enum DiagnosticsLine {
     }
 
     /// A number or flag as itself, anything else allowed as a string; `nil` to leave it out.
-    static func encode(_ value: String, named: Bool) -> String? {
+    static func encode(_ value: String, key: String) -> String? {
         guard (1...1024).contains(value.count) else { return nil }
         if value == "true" || value == "false" { return value }
         if isNumber(value) { return value }
         let pieces = value.split(separator: ",", omittingEmptySubsequences: false)
-        guard pieces.allSatisfy({ isPlain($0) || (named && isName(String($0))) }) else { return nil }
+        guard pieces.allSatisfy({ isPlain($0, key: key) }) else { return nil }
         return "\"\(value)\""
     }
 
@@ -119,15 +119,47 @@ enum DiagnosticsLine {
         return halves[0] == "0" || halves[0].first != "0"
     }
 
-    /// Letters, digits, `_`, `-` and `%`, or a decimal (two numbers and a dot): not a host
-    /// (`a.b`), an address in parts (`10.0.1`, `10.0.0.1`) or an IPv6 address (`fe80::1`).
-    static func isPlain(_ piece: Substring) -> Bool {
-        guard (1...64).contains(piece.count),
-            piece.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "._-%".contains($0)) })
+    /// The one filter for a word in a value: at most 40 letters, digits, `_`, `-`, `%` and dots,
+    /// and no token (a run of 20 or more letters and digits that mixes both, as hex and base64
+    /// do). A dot only in a decimal (`27.5`), or in `namedFields` a name (`chat.open`); two or more
+    /// only in a gateway method (`session.events.since`) whose first word is one of
+    /// `ReportRedaction.keptMethods`. So no host (`hermes.example.com`), address in parts
+    /// (`10.0.1`, `10.0.0.1`) or IPv6 address (`fe80::1`) gets in.
+    static func isPlain(_ piece: Substring, key: String) -> Bool {
+        guard (1...40).contains(piece.count),
+            piece.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "._-%".contains($0)) }),
+            !hasToken(piece)
         else { return false }
         let dotted = piece.split(separator: ".", omittingEmptySubsequences: false)
-        guard dotted.count > 1 else { return true }
-        return dotted.count == 2 && dotted.allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
+        switch dotted.count {
+        case 1: return true
+        case 2:
+            return dotted.allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
+                || (namedFields.contains(key) && isName(String(piece)))
+        default:
+            return key == "method" && isName(String(piece))
+                && ReportRedaction.keptMethods.contains(String(dotted[0]))
+        }
+    }
+
+    /// A run of 20 or more letters and digits with both in it: a key, a hash or an ID.
+    private static func hasToken(_ piece: Substring) -> Bool {
+        var run = 0
+        var letters = false
+        var digits = false
+        for character in piece {
+            if character.isLetter || character.isNumber {
+                run += 1
+                letters = letters || character.isLetter
+                digits = digits || character.isNumber
+                if run >= 20, letters, digits { return true }
+            } else {
+                run = 0
+                letters = false
+                digits = false
+            }
+        }
+        return false
     }
 
     private static let format = Date.ISO8601FormatStyle(includingFractionalSeconds: true, timeZone: .gmt)

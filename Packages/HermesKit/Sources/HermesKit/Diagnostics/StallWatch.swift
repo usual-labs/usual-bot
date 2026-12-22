@@ -34,7 +34,7 @@ struct StallDetector: Sendable {
         return length >= threshold ? length : nil
     }
 
-    /// The app went to the background or came back: the turn running then may hold time the
+    /// An iPhone app went to the background or came back: the turn running then may hold time the
     /// process was suspended, which isn't the main thread's. It counts for nothing.
     mutating func dropTurn() {
         turnStarted = nil
@@ -66,8 +66,10 @@ struct StallDetector: Sendable {
 /// the app isn't active: a hang then is still reported when it ends, and an idle Mac in the
 /// background isn't woken each second.
 ///
-/// The clock stops while the device sleeps (`SuspendingClock`), and the turn running as the app
-/// goes to the background or comes back is dropped, so time away is never a stall.
+/// The clock stops while the device sleeps (`SuspendingClock`), so time asleep is never a stall.
+/// On iPhone the turn running as the app goes to the background or comes back is dropped too, as
+/// the process may be suspended in it; a Mac app isn't, so the turn that brings it to the front
+/// counts, and can be a real stall.
 final class StallWatch: @unchecked Sendable {
     // @unchecked: `observer`, `timer` and `paused` are only touched on the main thread; `detector`
     // is locked.
@@ -88,9 +90,6 @@ final class StallWatch: @unchecked Sendable {
 
     private var now: Duration { .now - base }
 
-    /// Run-loop modes of tests' own, watched as well as the common ones.
-    nonisolated(unsafe) static var alsoModes: [CFRunLoopMode] = []
-
     @MainActor func start() {
         guard observer == nil else { return }
         let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
@@ -105,7 +104,6 @@ final class StallWatch: @unchecked Sendable {
             }
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
-        for mode in Self.alsoModes { CFRunLoopAddObserver(CFRunLoopGetMain(), observer, mode) }
         self.observer = observer
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
         timer.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(500))
@@ -122,7 +120,6 @@ final class StallWatch: @unchecked Sendable {
     @MainActor func stop() {
         if let observer {
             CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes)
-            for mode in Self.alsoModes { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, mode) }
         }
         observer = nil
         // A suspended source must be resumed before it's cancelled and let go.
@@ -132,17 +129,17 @@ final class StallWatch: @unchecked Sendable {
         timer = nil
     }
 
-    /// The app became active or stopped being: the turn now is dropped, and the watchdog runs
-    /// only while active.
+    /// The app became active or stopped being: the watchdog runs only while active, and on
+    /// iPhone the turn now is dropped.
     @MainActor func active(_ isActive: Bool) {
-        detector.withLock { detector in
-            detector.dropTurn()
-            // A Mac window still shows replies while another app is in front, so its turns count;
-            // an iPhone app that isn't active is about to be suspended, or has been.
-            #if os(iOS)
+        // A Mac window still shows replies while another app is in front, so its turns count;
+        // an iPhone app that isn't active is about to be suspended, or has been.
+        #if os(iOS)
+            detector.withLock { detector in
+                detector.dropTurn()
                 detector.isAway = !isActive
-            #endif
-        }
+            }
+        #endif
         guard let timer, paused == isActive else { return }
         if isActive { timer.resume() } else { timer.suspend() }
         paused = !isActive

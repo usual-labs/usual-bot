@@ -105,17 +105,32 @@ struct InputBurst: Equatable {
                     [weak self] _ in
                     MainActor.assumeIsolated { self?.attachTouches() }
                 })
+            // A closed scene's windows let go of their watchers.
+            observers.append(
+                center.addObserver(forName: UIScene.didDisconnectNotification, object: nil, queue: .main) {
+                    [weak self] _ in
+                    MainActor.assumeIsolated { self?.attachTouches() }
+                })
             attachTouches()
         #endif
     }
 
     #if os(iOS)
+        /// Watches the app's own windows in each active scene, and lets go of windows that closed.
+        /// Only normal-level windows: the keyboard's and text effects' windows are the system's.
         private func attachTouches() {
-            touches.removeAll { $0.view == nil }
-            let windows = UIApplication.shared.connectedScenes
-                .compactMap { $0 as? UIWindowScene }
-                .filter { $0.activationState == .foregroundActive }
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let open = Set(scenes.flatMap(\.windows).map(ObjectIdentifier.init))
+            touches.removeAll { watch in
+                guard let view = watch.view, open.contains(ObjectIdentifier(view)) else {
+                    watch.view?.removeGestureRecognizer(watch)
+                    return true
+                }
+                return false
+            }
+            let windows = scenes.filter { $0.activationState == .foregroundActive }
                 .flatMap(\.windows)
+                .filter { $0.windowLevel == .normal }
             for window in windows where !touches.contains(where: { $0.view === window }) {
                 let watch = TouchWatch { [weak self] distance in self?.scrolled(by: distance) }
                 window.addGestureRecognizer(watch)

@@ -132,7 +132,7 @@ UPTIME_HELD = (
 
 def by_uptime(events):
     """Per session, a row per hour since launch: stalls, late frames, chat switches, memory and
-    the samples' counts, then the first hour against the last."""
+    the samples' counts, then the first hour with samples against the last, per recorded minute."""
     lines = []
     by_session = {}
     for event in events:
@@ -180,20 +180,33 @@ def by_uptime(events):
         lines.append("  " + " ".join(column.rjust(width) for column, width in zip(columns, widths)))
         for cell in cells:
             lines.append("  " + " ".join(value.rjust(width) for value, width in zip(cell, widths)))
-        # Counts over an hour are compared only between hours mostly recorded: a last hour of a
-        # few minutes would look like everything got better.
-        full = [row for row in table if row["minutes"] >= 30] or table
-        first, last = full[0], full[-1]
-        if first is last:
-            lines.append("  One hour recorded: nothing to compare yet.")
+        lines.append("  `up` is time since launch, and keeps counting while the device sleeps or the app is suspended.")
+        # Hours are compared per recorded minute: an iPhone records only in the foreground, and a
+        # last hour of a few minutes would otherwise look like everything got better.
+        recorded = [row for row in table if row["minutes"] > 0]
+        if len(recorded) < 2:
+            lines.append("  Fewer than two hours with a minute's sample: nothing to compare yet.")
             continue
+        first, last = recorded[0], recorded[-1]
+        per_minute = {"stalls", "stall_ms", "late_s", *UPTIME_SUMS}
+        def rate(row, column):
+            value = row.get(column)
+            if value is None or column not in per_minute:
+                return value
+            return value / row["minutes"]
+        def shown(row, column):
+            value = rate(row, column)
+            if value is None or column not in per_minute:
+                return show(value)
+            return f"{value:.2f}".rstrip("0").rstrip(".") + "/min"
         changes = []
         for column in columns[2:]:
-            before, after = first.get(column), last.get(column)
-            if before is not None and after is not None and show(before) != show(after):
-                changes.append(f"{column} {show(before)} → {show(after)}")
+            before, after = shown(first, column), shown(last, column)
+            if before != "-" and after != "-" and before != after:
+                changes.append(f"{column} {before} → {after}")
         lines.append(
-            f"  Hour {first['hour']} against hour {last['hour']}: " + (", ".join(changes) if changes else "no change"))
+            f"  Hour {first['hour']} ({first['minutes']} min) against hour {last['hour']} ({last['minutes']} min): "
+            + (", ".join(changes) if changes else "no change"))
     return lines
 
 

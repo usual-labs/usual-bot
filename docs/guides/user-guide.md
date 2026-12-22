@@ -1799,12 +1799,14 @@ file on this device: how long each step took, moments the app stopped responding
 late while something moved, CPU and memory once a minute, and which screen and sheet were open. It
 never keeps messages, Bot or chat names, file names, addresses or keys. A chat shows only as a short
 code, made with a key that stays on this device and isn't in an export, so the export alone can't
-be turned back into a name. Turning it off stops it at once.
+be turned back into a name. A message you send is kept by the ID it carries to your gateway,
+unchanged, so a recording can be lined up with the gateway's own log. On iPhone it records only while
+the app is in front. Turning it off stops it at once.
 
 When something feels slow, mark the moment: **Help › Mark a Slow Moment** (⇧⌘M) on the Mac. On
-iPhone, use the **Mark a Slow Moment** shortcut: add it in the Shortcuts app, or set it on Back Tap
-(Settings › Accessibility › Touch › Back Tap) or the Action button, so it's one move away while you
-use the app. A small **Slow moment marked** note confirms it.
+iPhone, use the **Mark a Slow Moment** shortcut, and set it on Back Tap (Settings › Accessibility ›
+Touch › Back Tap) or the Action button, so it's one move away while you use the app. If Back Tap
+doesn't list it, add it in the Shortcuts app first. A small **Slow moment marked** note confirms it.
 
 The section shows the space used and the days kept: 7 days and 200 MB at most, oldest first out.
 **Export** makes a zip, shown in the Finder on the Mac and in the share sheet on iPhone, for you to

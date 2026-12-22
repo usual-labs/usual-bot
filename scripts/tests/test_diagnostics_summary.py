@@ -78,13 +78,14 @@ class DiagnosticsSummaryTests(unittest.TestCase):
         ])
         out = "\n".join(reader.by_uptime(reader.load(self.export(text))[0]))
         self.assertIn("switch_med", out)
-        self.assertIn("Hour 0 against hour 2:", out)
-        self.assertIn("stalls 1 → 2", out)
+        self.assertIn("Hour 0 (1 min) against hour 2 (1 min):", out)
+        self.assertIn("stalls 1/min → 2/min", out)
         self.assertIn("switch_med 130 → 380", out)
         self.assertIn("mem_mb 140 → 610", out)
         self.assertIn("built_total 400 → 5200", out)
         self.assertIn("read_work 2 → 90", out)
-
+        self.assertIn("busy_ms 900/min → 4000/min", out)
+        self.assertIn("keeps counting while the device sleeps", out)
 
 if __name__ == "__main__":
     unittest.main()

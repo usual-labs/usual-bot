@@ -10,9 +10,10 @@ import os
 /// write of whole lines. A crash loses what was buffered, and at worst cuts the last line short,
 /// which the reader skips. Off, there's no buffer, no file and no timer.
 ///
-/// A write that fails (the disk full, the file taken away) drops that file, and the lines until a
-/// new one opens are counted as lost. A new file is tried at a flush a minute later, no sooner, so
-/// a full disk costs one try a minute and never a loop.
+/// A write that fails (the disk full, the file taken away) closes that file, and its lines and
+/// those until a new one opens are counted as lost; the file is deleted only when it held nothing
+/// but its header. A new file is tried at a flush a minute later, no sooner, so a full disk costs
+/// one try a minute and never a loop.
 final class DiagnosticsRecorder: @unchecked Sendable {
     // @unchecked: `pending` is behind its lock; everything else is touched only on `queue`.
 
@@ -39,8 +40,9 @@ final class DiagnosticsRecorder: @unchecked Sendable {
     /// Where this device's key for `Trace.tag`s is kept (`DiagnosticsLine.salted`): beside the
     /// folder, so an export of the folder never holds it.
     let saltFile: URL
-    /// Appends to the file; tests give one that fails.
+    /// Appends to the file, and opens one; tests give ones that fail.
     private let writer: @Sendable (FileHandle, Data) throws -> Void
+    private let opener: @Sendable (URL) throws -> FileHandle
     private let clock: @Sendable () -> Date
     static let retryAfter: TimeInterval = 60
 
@@ -58,6 +60,8 @@ final class DiagnosticsRecorder: @unchecked Sendable {
     /// After a failed write: when a new file may be tried, and the lines lost meanwhile.
     private var retryAt: Date?
     private var lostWhileFailing = 0
+    /// The bytes of the file's header: a file no longer than this holds no recording.
+    private var headerBytes: Int64 = 0
     /// Files tried, for tests.
     private var opens = 0
 
@@ -65,6 +69,7 @@ final class DiagnosticsRecorder: @unchecked Sendable {
         folder: URL, limits: Limits = Limits(), flushEvery: DispatchTimeInterval = .seconds(5),
         saltFile: URL? = nil,
         writer: @escaping @Sendable (FileHandle, Data) throws -> Void = { try $0.write(contentsOf: $1) },
+        opener: @escaping @Sendable (URL) throws -> FileHandle = { try FileHandle(forWritingTo: $0) },
         clock: @escaping @Sendable () -> Date = { .now },
         header: @escaping @Sendable () -> [String: String] = { [:] }
     ) {
@@ -73,6 +78,7 @@ final class DiagnosticsRecorder: @unchecked Sendable {
         self.flushEvery = flushEvery
         self.saltFile = saltFile ?? folder.deletingLastPathComponent().appending(path: "DiagnosticsKey")
         self.writer = writer
+        self.opener = opener
         self.clock = clock
         self.header = header
     }
@@ -177,10 +183,17 @@ final class DiagnosticsRecorder: @unchecked Sendable {
             else { continue }
             text += line + "\n"
         }
-        guard append(Data(text.utf8)) else { return }
+        guard append(Data(text.utf8)) else {
+            lostWhileFailing = lost + batch.entries.count
+            return
+        }
         lostWhileFailing = 0
         if written >= limits.fileBytes {
+            // Let go of the full part before the next opens: if that fails, nothing writes to a
+            // closed handle, and the full part stays.
             try? handle?.close()
+            handle = nil
+            fileURL = nil
             openFile()
         }
     }
@@ -199,11 +212,12 @@ final class DiagnosticsRecorder: @unchecked Sendable {
         }
     }
 
-    /// The disk is full, or the file went: drop it, and try a new one a minute from now.
+    /// The disk is full, or the file went: close it, and try a new one a minute from now. Deleted
+    /// only when it held nothing but its header: what's recorded stays.
     private func failed() {
         try? handle?.close()
         handle = nil
-        if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
+        if let fileURL, written <= headerBytes { try? FileManager.default.removeItem(at: fileURL) }
         fileURL = nil
         retryAt = clock().addingTimeInterval(Self.retryAfter)
     }
@@ -221,15 +235,20 @@ final class DiagnosticsRecorder: @unchecked Sendable {
         let name = "\(Self.fileStamp(.now))-\(session)" + (parts > 1 ? "-\(parts)" : "") + ".jsonl"
         let url = folder.appending(path: name)
         guard !manager.fileExists(atPath: url.path(percentEncoded: false)),
-            manager.createFile(atPath: url.path(percentEncoded: false), contents: nil),
-            let handle = try? FileHandle(forWritingTo: url)
+            manager.createFile(atPath: url.path(percentEncoded: false), contents: nil)
         else {
+            retryAt = clock().addingTimeInterval(Self.retryAfter)
+            return
+        }
+        guard let handle = try? opener(url) else {
+            try? manager.removeItem(at: url)  // the empty file just made
             retryAt = clock().addingTimeInterval(Self.retryAfter)
             return
         }
         self.handle = handle
         fileURL = url
         written = 0
+        headerBytes = 0
         var fields = header()
         fields["t"] = DiagnosticsLine.timestamp(.now)
         fields["s"] = session
@@ -237,6 +256,7 @@ final class DiagnosticsRecorder: @unchecked Sendable {
         fields["up"] = String(Trace.milliseconds(since: Trace.launched))
         if let data = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]) {
             guard append(data + Data("\n".utf8)) else { return }
+            headerBytes = written
         }
         prune()
     }

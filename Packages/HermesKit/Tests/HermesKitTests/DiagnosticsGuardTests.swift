@@ -10,6 +10,7 @@ import os
 struct DiagnosticsGuardTests {
     private static func folder() -> URL {
         FileManager.default.temporaryDirectory.appending(path: "DiagnosticsGuardTests-\(UUID().uuidString)")
+            .appending(path: "Diagnostics")  // the key goes beside it, in the test's own folder
     }
 
     private struct WriteFailed: Error {}
@@ -18,7 +19,7 @@ struct DiagnosticsGuardTests {
     /// left behind.
     @Test func aFullDiskTriesAgainOnceAMinuteAndNeverLoops() {
         let folder = Self.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
         let clock = OSAllocatedUnfairLock(initialState: Date(timeIntervalSince1970: 1_000_000))
         let failing = OSAllocatedUnfairLock(initialState: true)
         let recorder = DiagnosticsRecorder(
@@ -55,6 +56,78 @@ struct DiagnosticsGuardTests {
         #expect(text.contains("\"ms\":51"))
     }
 
+    /// A part that fills while the next can't be opened: nothing writes to the closed part, and
+    /// the full part stays.
+    @Test func aRolloverThatCantOpenTheNextPartKeepsTheFullOne() throws {
+        let folder = Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        let opened = OSAllocatedUnfairLock(initialState: 0)
+        let lateWrites = OSAllocatedUnfairLock(initialState: 0)
+        let recorder = DiagnosticsRecorder(
+            folder: folder, limits: .init(fileBytes: 300),
+            writer: { handle, data in
+                if opened.withLock({ $0 }) > 1 { lateWrites.withLock { $0 += 1 } }
+                try handle.write(contentsOf: data)
+            },
+            opener: { url in
+                let count = opened.withLock {
+                    $0 += 1
+                    return $0
+                }
+                if count > 1 { throw WriteFailed() }
+                return try FileHandle(forWritingTo: url)
+            })
+        recorder.start()
+        for index in 0..<10 { recorder.record("chat.open ms=\(index)", at: .now, sinceLaunch: index) }
+        recorder.flush(wait: true)
+        #expect(opened.withLock { $0 } == 2, "the full part, then a next that failed")
+        recorder.record("chat.open ms=10", at: .now, sinceLaunch: 10)
+        recorder.flush(wait: true)
+        recorder.stop()
+        recorder.flush(wait: true)
+        #expect(lateWrites.withLock { $0 } == 0)
+        let files = DiagnosticsRecorder.files(in: folder)
+        #expect(files.count == 1)
+        let text = try String(contentsOf: try #require(files.first).url, encoding: .utf8)
+        #expect(text.contains("\"ms\":9"))
+    }
+
+    /// A write that fails after lines are in keeps the file, and counts the failing batch as lost.
+    @Test func aFailedWriteKeepsWhatWasRecorded() throws {
+        let folder = Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        let clock = OSAllocatedUnfairLock(initialState: Date(timeIntervalSince1970: 1_000_000))
+        let failing = OSAllocatedUnfairLock(initialState: false)
+        let recorder = DiagnosticsRecorder(
+            folder: folder,
+            writer: { handle, data in
+                if failing.withLock({ $0 }) { throw WriteFailed() }
+                try handle.write(contentsOf: data)
+            },
+            clock: { clock.withLock { $0 } })
+        recorder.start()
+        recorder.record("chat.open ms=1", at: .now, sinceLaunch: 1)
+        recorder.flush(wait: true)
+        failing.withLock { $0 = true }
+        recorder.record("chat.open ms=2", at: .now, sinceLaunch: 2)
+        recorder.record("chat.open ms=3", at: .now, sinceLaunch: 3)
+        recorder.flush(wait: true)
+        let kept = DiagnosticsRecorder.files(in: folder)
+        #expect(kept.count == 1, "the file with a line in it stays")
+        let first = try String(contentsOf: try #require(kept.first).url, encoding: .utf8)
+        #expect(first.contains("\"ms\":1"))
+
+        clock.withLock { $0 += 61 }
+        failing.withLock { $0 = false }
+        recorder.record("chat.open ms=4", at: .now, sinceLaunch: 4)
+        recorder.flush(wait: true)
+        recorder.stop()
+        recorder.flush(wait: true)
+        let text = DiagnosticsRecorder.files(in: folder).compactMap { try? String(contentsOf: $0.url, encoding: .utf8) }
+            .joined()
+        #expect(text.contains("\"e\":\"diag.lost\",\"lines\":2"))
+    }
+
     @Test func noAddressOrHostInPartsGetsIn() throws {
         let line = "rpc a=fe80::1 b=10.0.1 c=10.0.0.1 d=::1 e=host.local f=27.5 g=2001:db8::1"
         let json = try #require(DiagnosticsLine.json(line, at: .now, sinceLaunch: 0, session: "s"))
@@ -68,11 +141,40 @@ struct DiagnosticsGuardTests {
         #expect(word.contains("mymac"))
     }
 
+    /// A host, a hex key or a base64 token is refused in every field that holds a word; the app's
+    /// own names, a gateway method with two dots and a turn's UUID still get in.
+    @Test func noHostOrTokenInAWordField() throws {
+        let fields = [
+            "method", "last", "sheet", "name", "screen", "kind", "link", "origin", "status", "via", "reason", "error",
+        ]
+        let refused = [
+            "hermes.example.com", "3f9a1c0be47d2a85f6c19e0b7d3a4f52c8e1b06d",
+            "Qm9iX2tleV8xMjM0NTY3ODkwYWJjZGVmZ2hpamtsbW5",
+        ]
+        #expect(refused[1].count == 40 && refused[2].count == 43)
+        for field in fields {
+            for value in refused {
+                let line = "rpc \(field)=\(value)"
+                let json = try #require(DiagnosticsLine.json(line, at: .now, sinceLaunch: 0, session: "s"))
+                #expect(!json.contains(value), "\(value) got into \(field)")
+                #expect(json.contains("\"dropped\":1"))
+            }
+        }
+        let kept = [
+            "method=session.events.since", "last=chat.open,ui.chat_open", "reason=timed_out",
+            "id=6F9619FF-8B86-D011-B42D-00C04FC964FF",
+        ]
+        for part in kept {
+            let json = try #require(DiagnosticsLine.json("rpc \(part)", at: .now, sinceLaunch: 0, session: "s"))
+            #expect(!json.contains("dropped"), "\(part) was dropped")
+        }
+    }
+
     /// A chat's tag in the file is hashed again with the device's key: the same chat gives the same
     /// tag, and the tag `Trace.tag` gives, which anyone can work out from a name, isn't there.
     @Test func tagsInTheFileCantBeWorkedOutFromAName() throws {
         let folder = Self.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
         let saltFile = folder.appending(path: "key")
         let recorder = DiagnosticsRecorder(folder: folder.appending(path: "Diagnostics"), saltFile: saltFile)
         let tag = Trace.tag("atlas")
@@ -128,7 +230,7 @@ struct DiagnosticsGuardTests {
     /// `verbose` lines go to the file alone: not the system log's ring a problem report reads.
     @Test func verboseLinesGoOnlyToTheFile() {
         let folder = Self.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
         let before = Diagnostics.recorder
         let recorder = DiagnosticsRecorder(folder: folder)
         Diagnostics.recorder = recorder

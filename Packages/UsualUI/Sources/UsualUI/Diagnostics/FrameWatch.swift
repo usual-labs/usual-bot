@@ -75,8 +75,6 @@ struct LateFrameCounter {
 /// render server or GPU drops after, nor a frame that had nothing new to draw.
 @MainActor final class FrameWatch: NSObject {
     static let shared = FrameWatch()
-    /// Run-loop modes of tests' own, the link runs in as well as the common ones.
-    static var alsoModes: [RunLoop.Mode] = []
 
     var isOn = false {
         didSet {
@@ -109,7 +107,6 @@ struct LateFrameCounter {
             let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         #endif
         link.add(to: .main, forMode: .common)
-        for mode in Self.alsoModes { link.add(to: .main, forMode: mode) }
         self.link = link
     }
 
