@@ -78,8 +78,9 @@ git config core.hooksPath .githooks
   - Don't assert on elapsed wall-clock time: on a loaded runner a test waits seconds for the main
     thread, so check the order things happened in and test a time rule with an injected clock. A
     test that hosts a window says what it costs (windows, rows laid out, real waits) and shares one
-    window or a small fixture where the behaviour allows; `USUALUI_TEST_MAIN_LOAD` and
-    `USUALUI_TEST_CPU_LOAD` load a run the way CI does.
+    window or a small fixture where the behaviour allows. To reproduce a slow runner, hold the main
+    thread with `USUALUI_TEST_MAIN_LOAD` (asleep, so it costs no CPU) before reaching for
+    `USUALUI_TEST_CPU_LOAD`: the developer's gateway shares the Mac.
   - A wait has no count of tries and no deadline of its own (a number of tries around a sleep is
     a deadline too): it waits for its condition, and the suite's generous `.timeLimit` ends a
     hang. A wait that never sleeps, such as a continuation, ends when the test is cancelled.
