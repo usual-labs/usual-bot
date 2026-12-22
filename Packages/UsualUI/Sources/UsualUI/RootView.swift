@@ -11,6 +11,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
     /// More controls for Settings' Gateway page on iPhone, such as Tailscale. The Mac has none.
     let gatewayMenu: () -> GatewayMenu
     @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
+    @Environment(\.colorScheme) private var colorScheme
     #if os(macOS)
         @Environment(\.openSettings) private var openSettings
         @Environment(\.openWindow) private var openWindow
@@ -40,8 +41,14 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             .setupConfirmation(model: model, presenter: presenter)
             // The chat list's lines follow the view at once (`AppModel.isAdvancedView`).
             .onChange(of: advanced, initial: true) { model.isAdvancedView = advanced }
+            .onChange(of: colorScheme, initial: true) {
+                Trace.verbose("ui.appearance", "scheme=\(colorScheme == .dark ? "dark" : "light")")
+            }
+            // Help › Mark a Slow Moment, and its iPhone shortcut: a word that it's noted.
+            .diagnosticsNote(model)
             #if os(macOS)
                 // Inside `appPreferences()`, so it has the window's zoom and pointing hands.
+                .diagnosticsSheet("plugins", isOn: showsPlugins)
                 .sheet(
                     isPresented: $showsPlugins,
                     onDismiss: {
@@ -113,6 +120,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             // Errors' Report links: the Report a Problem window on the Mac, a sheet on iPhone.
             .reportsProblems(model: model)
             #if os(iOS)
+                .diagnosticsSheet("settings", isOn: showsSettings)
                 .sheet(isPresented: $showsSettings) {
                     // The gateway menu's items, such as Tailscale, live on Settings' Gateway page.
                     SettingsView(model: model, connectionControls: AnyView(gatewayMenu()))
@@ -213,6 +221,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 }
             #endif
             // From the top of the list of chats, a `usualbot://waiting` link, the app icon or a widget.
+            .diagnosticsSheet("waiting", isOn: model.requestedWaiting)
             .sheet(isPresented: $model.requestedWaiting) {
                 WaitingSheet(
                     model: model,
@@ -235,6 +244,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             }
             #if os(iOS)
                 // The app icon's New Message, or a `usualbot://new` link. The Mac opens the ⌥Space panel.
+                .diagnosticsSheet("new_message", isOn: model.requestedNewMessage)
                 .sheet(isPresented: $model.requestedNewMessage) {
                     NewMessageSheet(
                         contacts: model.shareTargets, hiddenBots: model.hiddenBots,
@@ -482,16 +492,19 @@ struct ContactsSplitView<Footer: View>: View {
                 \.botEditing,
                 botEditing?.afterRemoving(leave)
             )
+            .diagnosticsSheet("new_room", isOn: showsNewRoom)
             .sheet(isPresented: $showsNewRoom) {
                 if let createRoom {
                     NewRoomSheet(agents: agents, create: createRoom, routings: newRoomRouting) { selection = $0 }
                 }
             }
+            .diagnosticsSheet("new_bot", isOn: showsNewBot)
             .sheet(isPresented: $showsNewBot) {
                 if let botEditing {
                     NewBotSheet(editing: botEditing) { selection = $0 }
                 }
             }
+            .diagnosticsSheet("library", isOn: showsLibrary)
             .sheet(isPresented: $showsLibrary) {
                 if let library {
                     LibraryView(reading: library, contacts: contacts, showInChat: showInChat)
@@ -505,6 +518,7 @@ struct ContactsSplitView<Footer: View>: View {
             .tracksLooking(Binding(get: { looking.value }, set: lookingChanged))
             .onChange(of: selection, initial: true) { old, selected in
                 if old != selected { FrameMark.untilFrame("chat.switch") }
+                traceShown(old: old, selected)
                 openChat.id = selected
                 #if os(iOS)
                     // A profile pushed over the last chat mustn't open over the next.
@@ -517,6 +531,12 @@ struct ContactsSplitView<Footer: View>: View {
                 MediaPlayback.shared.stop(in: "window")
             }
             .onChange(of: query) { search.lookUp(query) }
+            #if os(iOS)
+                .onChange(of: search.status(query)) { _, status in
+                    guard status != .searching else { return }
+                    Trace.verbose("ui.search", "results=\(search.hits(query).count) chars=\(query.count)")
+                }
+            #endif
             .onChange(of: requested, initial: true) { _, requested in
                 guard let requested else { return }
                 selection = currentID(requested)
@@ -569,6 +589,24 @@ struct ContactsSplitView<Footer: View>: View {
     /// Hiding or deleting the open Bot, or deleting the open room, closes its chat: on the Mac the
     /// chat below it in the sidebar opens, or the one above; on iPhone you're back at the list.
     /// Asked while it's still listed; what it returns runs once it's gone.
+    /// Diagnostics' word for what the window shows, and a line when the chat changes.
+    private func traceShown(old: Contact.ID?, _ selected: Contact.ID?) {
+        let contact = contacts.first { $0.id == selected }
+        let screen: String =
+            switch contact?.kind {
+            case nil: "list"
+            case .agent: "chat"
+            case .room: "room"
+            }
+        Diagnostics.showing(screen, chat: selected.map(Trace.tag))
+        guard old != selected, Diagnostics.isRecording else { return }
+        Trace.verbose(
+            selected == nil ? "ui.chat_close" : "ui.chat_open",
+            Trace.fields(
+                selected.map { "chat=\(Trace.tag($0))" } ?? "", "kind=\(screen)",
+                old.map { "from=\(Trace.tag($0))" } ?? ""))
+    }
+
     private func leave(_ contact: Contact) -> () -> Void {
         #if os(macOS)
             let ids = shownChats.map(\.id)
@@ -642,7 +680,11 @@ struct ContactsSplitView<Footer: View>: View {
             .focusedSceneValue(\.windowCommands, windowCommands)
             .zoomKeys($zoomLevel, enabled: !showsPicture && !showsTable)
             .onChange(of: selection, initial: true) { _, selected in history.value.visit(selected) }
+            .diagnosticsSheet("shortcuts", isOn: showsShortcuts)
             .sheet(isPresented: $showsShortcuts) { KeyboardShortcutsSheet() }
+            .diagnosticsSheet("search", isOn: showsPalette)
+            .diagnosticsSheet("picture", isOn: showsPicture)
+            .diagnosticsSheet("table", isOn: showsTable)
             .tracksCommandHeld($commandHeld)
             .environment(\.messageBoxTakesTyping, !showsPalette && !showsPicture && !showsTable)
             .coversTooltips(showsPalette)
@@ -691,6 +733,7 @@ struct ContactsSplitView<Footer: View>: View {
                         }
                         ToolbarItem(placement: .topBarTrailing) { newButton }
                     }
+                    .diagnosticsSheet("routines", isOn: showsRoutines)
                     .sheet(isPresented: $showsRoutines) {
                         if let routineGroups {
                             RoutinesSheet(groups: routineGroups(), inbox: inbox, refreshInbox: refreshInbox) {

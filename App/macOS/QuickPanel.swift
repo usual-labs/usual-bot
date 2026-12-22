@@ -96,12 +96,14 @@
             panel.orderFrontRegardless()
             panel.makeKey()
             model.setPanelOpen(true)
+            Diagnostics.sheet("quick_panel", open: true)
         }
 
         func close() {
             isOpen = false
             panel?.orderOut(nil)
             model.setPanelOpen(false)
+            Diagnostics.sheet("quick_panel", open: false)
             QuickMessageView.panelClosed()
             // Used from another app, the lock's time away starts again from here.
             if !NSApp.isActive { model.lock.restartAway() }

@@ -1,0 +1,201 @@
+import HermesKit
+import QuartzCore
+
+#if os(macOS)
+    import AppKit
+#else
+    import UIKit
+    import UIKit.UIGestureRecognizerSubclass
+#endif
+
+/// Bursts of one kind of input: a burst ends after `gap` without any, and is reported then or when
+/// motion stops. Counts and distances only: never a key's character. Times in seconds from any
+/// fixed point, so tests pass their own.
+struct InputBurst: Equatable {
+    var started: Double
+    var last: Double
+    var count: Int
+    var distance: Double
+
+    static func add(
+        _ burst: inout InputBurst?, at time: Double, distance: Double = 0, gap: Double
+    ) -> InputBurst? {
+        var ended: InputBurst?
+        if let current = burst, time - current.last > gap {
+            ended = current
+            burst = nil
+        }
+        if burst == nil { burst = InputBurst(started: time, last: time, count: 0, distance: 0) }
+        burst!.last = time
+        burst!.count += 1
+        burst!.distance += abs(distance)
+        return ended
+    }
+
+    var ms: Int { Int(((last - started) * 1000).rounded()) }
+}
+
+/// What the person does, as event names and numbers, while diagnostics record: scrolling and
+/// typing in bursts, and on the Mac menus opening and windows resizing or moving to another
+/// screen. Each kind pokes `FrameWatch`, so the frames are timed while it moves.
+///
+/// The Mac sees every scroll and key through a local event monitor (keys with ⌘ are shortcuts,
+/// not typing). iPhone counts text changes in any field for typing, and touches that move through
+/// a gesture recogniser that never recognises, so it takes nothing from the app's own gestures.
+@MainActor final class InputWatch {
+    static let shared = InputWatch()
+
+    private var scroll: InputBurst?
+    private var typing: InputBurst?
+    private var observers: [any NSObjectProtocol] = []
+    #if os(macOS)
+        private var monitor: Any?
+    #else
+        private var touches: TouchWatch?
+    #endif
+
+    static let scrollGap = 0.5
+    static let typingGap = 1.0
+
+    func start() {
+        guard observers.isEmpty else { return }
+        FrameWatch.shared.stopped = { [weak self] in self?.endBursts() }
+        let center = NotificationCenter.default
+        #if os(macOS)
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .keyDown]) { [weak self] event in
+                guard let self else { return event }
+                if event.type == .scrollWheel {
+                    scrolled(by: event.scrollingDeltaY)
+                } else if !event.modifierFlags.contains(.command) {
+                    typed()
+                }
+                return event
+            }
+            observers.append(
+                center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) {
+                    note in
+                    nonisolated(unsafe) let menu = note.object as? NSMenu
+                    MainActor.assumeIsolated {
+                        let kind = menu?.supermenu == nil && menu !== NSApp.mainMenu ? "context" : "main"
+                        Trace.verbose("ui.menu", "kind=\(kind) items=\(menu?.items.count ?? 0)")
+                    }
+                })
+            observers.append(
+                center.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: nil, queue: .main) {
+                    note in
+                    let window = note.object as? NSWindow
+                    MainActor.assumeIsolated {
+                        guard let size = window?.frame.size else { return }
+                        Trace.verbose("ui.window_resize", "w=\(Int(size.width)) h=\(Int(size.height))")
+                    }
+                })
+            observers.append(
+                center.addObserver(forName: NSWindow.didChangeScreenNotification, object: nil, queue: .main) { _ in
+                    MainActor.assumeIsolated {
+                        Trace.verbose("ui.window_screen", "screens=\(NSScreen.screens.count)")
+                    }
+                })
+        #else
+            for name in [UITextView.textDidChangeNotification, UITextField.textDidChangeNotification] {
+                observers.append(
+                    center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                        MainActor.assumeIsolated { self?.typed() }
+                    })
+            }
+            let touches = TouchWatch { [weak self] distance in self?.scrolled(by: distance) }
+            touches.attach()
+            self.touches = touches
+        #endif
+    }
+
+    func stop() {
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
+        #if os(macOS)
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        #else
+            touches?.detach()
+            touches = nil
+        #endif
+        endBursts()
+    }
+
+    private func scrolled(by distance: Double) {
+        if let ended = InputBurst.add(&scroll, at: CACurrentMediaTime(), distance: distance, gap: Self.scrollGap) {
+            report(scroll: ended)
+        }
+        FrameWatch.shared.poke()
+    }
+
+    private func typed() {
+        if let ended = InputBurst.add(&typing, at: CACurrentMediaTime(), gap: Self.typingGap) { report(typing: ended) }
+        FrameWatch.shared.poke()
+    }
+
+    /// Motion stopped, a second after the last input: the bursts are over.
+    private func endBursts() {
+        if let burst = scroll { report(scroll: burst) }
+        if let burst = typing { report(typing: burst) }
+        scroll = nil
+        typing = nil
+    }
+
+    private func report(scroll burst: InputBurst) {
+        Trace.verbose("ui.scroll", "events=\(burst.count) distance=\(Int(burst.distance.rounded())) ms=\(burst.ms)")
+    }
+
+    private func report(typing burst: InputBurst) {
+        Trace.verbose("ui.typing", "keys=\(burst.count) ms=\(burst.ms)")
+    }
+}
+
+#if os(iOS)
+    /// Hears every touch that moves in the key window, and how far, without taking part: it never
+    /// recognises, doesn't delay or cancel touches, and lets every other recogniser run with it.
+    @MainActor final class TouchWatch: UIGestureRecognizer, UIGestureRecognizerDelegate {
+        private let moved: (Double) -> Void
+        private weak var window: UIWindow?
+
+        init(moved: @escaping (Double) -> Void) {
+            self.moved = moved
+            super.init(target: nil, action: nil)
+            cancelsTouchesInView = false
+            delaysTouchesBegan = false
+            delaysTouchesEnded = false
+            delegate = self
+        }
+
+        func attach() {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) else { return }
+            window.addGestureRecognizer(self)
+            self.window = window
+        }
+
+        func detach() {
+            window?.removeGestureRecognizer(self)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            if let touch = touches.first {
+                let now = touch.location(in: nil)
+                let before = touch.previousLocation(in: nil)
+                moved(Double(hypot(now.x - before.x, now.y - before.y)))
+            }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            state = .failed
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+            state = .failed
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool { true }
+    }
+#endif

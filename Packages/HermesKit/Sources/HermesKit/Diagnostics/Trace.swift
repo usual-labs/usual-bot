@@ -10,7 +10,8 @@ import os
 /// Every field is logged public, so callers put in only durations, sizes, counts, method names,
 /// random IDs and `tag`s: never words, names, paths or tokens. Lines are `notice`s, the lowest level
 /// iOS keeps for `log collect`. The last few minutes of them are also kept in memory, for a problem
-/// report to show (`recent`, `ReportRedaction`); nothing writes them anywhere.
+/// report to show (`recent`, `ReportRedaction`). While Settings › Diagnostics records, each line
+/// also goes to a file on the device (`Diagnostics`), and so do spans too quick for the log.
 public enum Trace {
     static let log = Logger(subsystem: "UsualBot", category: "perf")
     static let signposter = OSSignposter(subsystem: "UsualBot", category: "perf")
@@ -22,7 +23,16 @@ public enum Trace {
     public static func event(_ name: String, _ fields: String = "") {
         let line = fields.isEmpty ? name : name + " " + fields
         log.notice("\(line, privacy: .public)")
-        keep(line)
+        let now = Date.now
+        keep(line, at: now)
+        Diagnostics.record(line, at: now)
+    }
+
+    /// `event`, only while Settings › Diagnostics records: the many small lines (a scroll, a
+    /// sheet, a send) that would otherwise crowd the system log and a problem report's events.
+    public static func verbose(_ name: String, _ fields: @autoclosure () -> String = "") {
+        guard Diagnostics.isRecording else { return }
+        event(name, fields())
     }
 
     /// A line `event` logged, and when.
@@ -130,7 +140,13 @@ public struct Span: @unchecked Sendable {
     /// its interval, for steps worth a line only when they're slow.
     public func end(_ result: String = "", logging: Bool = true) {
         Trace.signposter.endInterval(name, state, "\(result, privacy: .public)")
-        if logging { Trace.event("\(name)", Trace.fields("ms=\(elapsed)", fields, result)) }
+        let line = Trace.fields("ms=\(elapsed)", fields, result)
+        if logging {
+            Trace.event("\(name)", line)
+        } else if Diagnostics.isRecording {
+            // Only to the file: the system log keeps the slow ones, as before.
+            Diagnostics.record("\(name) " + line, at: .now)
+        }
     }
 }
 

@@ -19,6 +19,14 @@ until it's added there, and `chat`, `device` and `id` never go in. An error the 
 stable `ErrorCode`; a new code needs a row in `docs/guides/error-codes.md` (`ErrorCodeTests` checks
 the fixed ones).
 
+While Record diagnostics is on, `Diagnostics` also appends each `Trace` line to a JSON-lines file
+(`DiagnosticsLine` turns it into fields), and `Trace.verbose` lines, which log nothing otherwise,
+go there too. `DiagnosticsLine` refuses values with spaces, slashes, quotes, `@`, hosts or
+addresses, but a single plain word still gets through: Trace's rule for callers is what keeps names
+out of the file. Spans ended with `logging: false` are written to the file anyway, so every gateway
+call is timed there. Off means no file, no buffer and no timers; `scripts/diagnostics-summary`
+reads an export.
+
 ## Maintenance rule
 
 Changes belong in their existing owning module. Add a top-level abstraction only when the current structure cannot clearly own the behavior; update this KB in the same turn.

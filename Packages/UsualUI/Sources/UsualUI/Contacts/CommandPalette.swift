@@ -88,6 +88,10 @@
             // Floats over the window, as Spotlight does.
             .glassBehind(in: RoundedRectangle(cornerRadius: 20))
             .accessibilityAddTraits(.isModal)
+            .onChange(of: status) {
+                guard status != .searching else { return }
+                Trace.verbose("ui.search", "results=\(entries.count) chars=\(query.count)")
+            }
         }
 
         private func results(_ entries: [Entry]) -> some View {

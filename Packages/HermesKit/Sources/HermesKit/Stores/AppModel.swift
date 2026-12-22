@@ -129,6 +129,8 @@ public final class AppModel {
     public var requestedMessage: MessageRequest?
     /// Why a link couldn't be followed, for the window to show until you dismiss it.
     public var linkNotice: String?
+    /// A moment marked as slow for diagnostics (`markSlowMoment`): the window says so briefly.
+    public var markedMoments = 0
     /// A file to show beside its chat, asked for from the ⌥Space panel. The window clears it.
     public var requestedFile: FileRequest?
     /// Choose who to write to, asked for by a `usualbot://new` link or the app icon's New Message.
@@ -466,6 +468,9 @@ public final class AppModel {
         loadCache(for: gateway)
         loading.end("chats=\(threads.count)")
         Trace.first("launch.cached")
+        // The saved chat list's first frame.
+        let chats = contacts.count
+        afterFrame?({ Trace.first("launch.list", "chats=\(chats) since_exec_ms=\(Diagnostics.sinceExec)") })
         begin(authSession(for: gateway, tokens: tokens))
     }
 

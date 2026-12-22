@@ -12,6 +12,9 @@ struct TurnTiming {
     private var startedAt: ContinuousClock.Instant?
     private var origin = "here"
     private var sawText = false
+    /// The reply's word events, and those in the second being counted (`turn.rate`).
+    private var deltas = 0
+    private var second: (start: ContinuousClock.Instant, deltas: Int)?
 
     /// A message went to the gateway as a turn.
     mutating func submitted(_ id: String?, chat: Contact.ID, bytes: Int) {
@@ -31,7 +34,7 @@ struct TurnTiming {
 
     /// Before the thread applies `event`. `runningHere`: this device already showed the turn
     /// running, as it does for what it sends.
-    mutating func observe(_ event: GatewayEvent, chat: Contact.ID, runningHere: Bool) {
+    @MainActor mutating func observe(_ event: GatewayEvent, chat: Contact.ID, runningHere: Bool) {
         // A hash, so worked out only for the few events logged, not for each word of a reply.
         var tag: String { Trace.tag(chat) }
         switch event.type {
@@ -40,10 +43,15 @@ struct TurnTiming {
             origin = runningHere ? "here" : event.payload["display_kind"] == nil ? "elsewhere" : "hermes"
             startedAt = .now
             sawText = false
+            deltas = 0
+            second = nil
             Trace.event(
                 "turn.start",
                 Trace.fields("chat=\(tag)", "origin=\(origin)", Trace.since(submittedAt, "since_submit_ms")))
-        case "message.delta" where !sawText && startedAt != nil:
+        case "message.delta" where startedAt != nil:
+            deltas += 1
+            countRate(chat: chat)
+            guard !sawText else { return }
             sawText = true
             Trace.event(
                 "turn.first_text",
@@ -57,11 +65,39 @@ struct TurnTiming {
                 "turn.complete",
                 Trace.fields(
                     "chat=\(tag)", "origin=\(origin)", "status=\(status)", Trace.since(startedAt),
-                    Trace.since(submittedAt, "since_submit_ms")))
+                    Trace.since(submittedAt, "since_submit_ms"), "deltas=\(deltas)"))
+            // The reply's words show whole as it ends: how long until the frame that shows them.
+            if Diagnostics.isRecording { Diagnostics.untilFrame?("turn.shown", "chat=\(tag)") }
+            if Diagnostics.isRecording, let second, second.deltas > 0 {
+                Trace.event(
+                    "turn.rate", "chat=\(tag) events=\(second.deltas) ms=\(Trace.milliseconds(since: second.start))")
+            }
+            second = nil
             self.startedAt = nil
             submittedAt = nil
         default:
             break
+        }
+    }
+
+    /// While recording, a `turn.rate` line for each second of a reply's word events: how fast
+    /// they came, to set against the frames late while they did.
+    @MainActor private mutating func countRate(chat: Contact.ID) {
+        guard Diagnostics.isRecording else { return }
+        Diagnostics.moving?()
+        let now = ContinuousClock.now
+        guard var current = second else {
+            second = (now, 1)
+            return
+        }
+        current.deltas += 1
+        if now - current.start >= .seconds(1) {
+            Trace.event(
+                "turn.rate",
+                "chat=\(Trace.tag(chat)) events=\(current.deltas) ms=\(Trace.milliseconds(now - current.start))")
+            second = (now, 0)
+        } else {
+            second = current
         }
     }
 

@@ -27,6 +27,7 @@ checks() {
     scripts/test-version.sh
     scripts/test-upload-retry.sh
     python3 -m unittest discover -s Integrations/usual-bot/tests
+    python3 -m unittest discover -s scripts/tests -p 'test_*.py'
     swift test --package-path Packages/HermesKit
     swift test --package-path Packages/UsualUI
 }

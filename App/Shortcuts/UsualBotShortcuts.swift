@@ -40,5 +40,9 @@ struct UsualBotShortcuts: AppShortcutsProvider {
             // the gateway each time the phrases are refreshed. Siri asks which one instead.
             phrases: ["Run a routine in \(.applicationName)"],
             shortTitle: "Run a Routine", systemImageName: "clock.arrow.circlepath")
+        AppShortcut(
+            intent: MarkSlowMomentIntent(),
+            phrases: ["Mark a slow moment in \(.applicationName)"],
+            shortTitle: "Mark Slow Moment", systemImageName: "gauge.with.needle")
     }
 }
