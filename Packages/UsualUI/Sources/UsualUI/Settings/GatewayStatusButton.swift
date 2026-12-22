@@ -4,6 +4,8 @@ import SwiftUI
 /// Which gateway and whether it's reachable, in the Mac sidebar footer's capsule: a press opens
 /// its menu (`FooterMenu`). The Inbox's unread count sits at its right end, so it shows without the
 /// menu open.
+///
+/// The pill is the button's label, so all of it shows the hand and takes the click.
 struct GatewayStatusButton: View {
     let model: AppModel
     let gateway: GatewayAddress
@@ -24,10 +26,15 @@ struct GatewayStatusButton: View {
                 InboxBadge(count: unread, inline: true)
             }
             .scaledFont(size: 12.5)
-            .zoomedFrame(minHeight: 28)
-            .contentShape(Rectangle())
+            #if os(macOS)
+                // The footer's capsule, all of it inside the label.
+                .padding(.horizontal, 14)
+                .zoomedFrame(height: ThreadPane.barItemHeight)
+            #endif
+            .contentShape(Capsule())
         }
         .buttonStyle(.clickable)
+        .glassEffect(.regular.interactive(), in: Capsule())
         // The label cuts a long address short; then the tooltip has all of it. None while the menu
         // is open: the menu shows the same.
         .tip(labelIsCut && !isOpen ? String("\(name) · \(statusText)") : "", hint: false)

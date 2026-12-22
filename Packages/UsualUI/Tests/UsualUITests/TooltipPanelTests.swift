@@ -136,11 +136,12 @@
                     panel.show(words, at: anchor, clearing: [], over: window, fading: false, scale: scale)
                     let fresh = TooltipPanel.measure(words, scale: scale)
                     let inset = TooltipPanel.inset
-                    #expect(panel.frame.width == fresh.width + inset * 2, "\(text) at \(zoom)")
-                    #expect(panel.frame.height == fresh.height + inset * 2, "\(text) at \(zoom)")
+                    let room = panel.contentView?.subviews.first?.frame.size ?? .zero
+                    #expect(room.width == fresh.width + inset * 2, "\(text) at \(zoom)")
+                    #expect(room.height == fresh.height + inset * 2, "\(text) at \(zoom)")
                     let lines = (fresh.height / oneLine).rounded()
                     #expect(lines == (text.count > 40 ? 2 : 1), "\(text) at \(zoom): \(lines) lines")
-                    #expect(panel.contentView?.subviews.first?.frame.size == panel.frame.size)
+                    #expect(!panel.frame.intersects(anchor), "\(text) at \(zoom)")
                 }
             }
             panel.hide()
@@ -176,14 +177,15 @@
             #expect(panel.contentView !== host.view)
             #expect(host.view.superview === panel.contentView)
             let right = panel.frame
+            let room = host.view.frame.size
             // The size SwiftUI gave it in the app: settling sets it back, and it stays.
             panel.setFrame(CGRect(x: right.minX, y: right.minY, width: 117, height: 65), display: true)
-            #expect(panel.settle(host) == CGSize(width: right.width - 24, height: right.height - 24))
+            #expect(panel.settle(host) == CGSize(width: room.width - 24, height: room.height - 24))
             #expect(panel.frame == right)
             panel.contentView?.layoutSubtreeIfNeeded()
             panel.displayIfNeeded()
             #expect(panel.frame == right)
-            #expect(host.view.frame.size == right.size)
+            #expect(host.view.frame.size == room)
             panel.hide()
         }
 

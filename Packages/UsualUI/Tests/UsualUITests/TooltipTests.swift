@@ -60,6 +60,30 @@ struct TooltipTests {
         #expect(frame.maxY <= tiny.maxY - TooltipPlacement.margin)
     }
 
+    /// The window's room for the shadow stops at the control: a tooltip's window over a control
+    /// whose pointing hand reached that far left the arrow on it, and on the next control after it
+    /// (seen on the footer's round button, December 2026).
+    @Test func itsWindowLeavesTheControlUncovered() {
+        let inset: CGFloat = 12
+        let short = CGRect(x: 0, y: 0, width: 1000, height: 40)
+        for (anchor, bounds) in [
+            (CGRect(x: 500, y: 400, width: 36, height: 36), window),  // above
+            (CGRect(x: 500, y: 760, width: 36, height: 36), window),  // below
+            (CGRect(x: 500, y: 5, width: 30, height: 30), short),  // before
+            (CGRect(x: 10, y: 5, width: 30, height: 30), short),  // after
+        ] {
+            let label = TooltipPlacement.frame(size: size, anchor: anchor, within: bounds)
+            let frame = TooltipPlacement.window(label: label, inset: inset, anchor: anchor)
+            #expect(!frame.intersects(anchor), "\(anchor)")
+            #expect(frame.contains(label.insetBy(dx: -TooltipPlacement.gap, dy: -TooltipPlacement.gap)), "\(anchor)")
+        }
+        // Clear of the control, it keeps all its room.
+        let far = CGRect(x: 100, y: 100, width: 80, height: 22)
+        let corner = CGRect(x: 0, y: 0, width: 30, height: 30)
+        let kept = TooltipPlacement.window(label: far, inset: inset, anchor: corner)
+        #expect(kept == far.insetBy(dx: -inset, dy: -inset))
+    }
+
     @Test func neverCoversItsOwnControlWithNoRoomAboveOrBelow() {
         let short = CGRect(x: 0, y: 0, width: 1000, height: 40)
         let button = CGRect(x: 500, y: 5, width: 30, height: 30)

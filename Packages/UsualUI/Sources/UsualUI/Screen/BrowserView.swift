@@ -58,10 +58,7 @@ struct BrowserView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 if let close {
-                    Button("Close", systemImage: "xmark", action: close)
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.clickable(.borderless))
-                        .zoomedFrame(width: 32, height: 32)
+                    IconButton(title: "Close", systemImage: "xmark", action: close)
                         .macTip("Close", hint: false)
                 }
                 pill

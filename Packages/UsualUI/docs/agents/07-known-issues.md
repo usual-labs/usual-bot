@@ -511,6 +511,26 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   strip of it read as a grey band across the window's top, so `HeaderGlass` draws the colour under
   it there instead, under the same mask: text fades into the pane without blur. `.clear` glass
   stays clear in an inactive window, but its look in the window you're at wasn't compared.
+- **Glass holds what it's set on.** Interactive glass cut the Needs You count where it overhung the
+  circle and lit it brighter whenever the glass answered the pointer, so the count is drawn over
+  the round button, out of its glass. Inside a `GlassEffectContainer` the container draws its glass
+  over plain views beside it: the count there was cut where the circle overlaps it, and glass behind
+  a label (`.background { Color.clear.glassEffect(…) }`, as the chat's name capsule has) hid the
+  capsule's words and the circle's glyph. A plain view anywhere in the footer outside the glass
+  (over the container, beside it, or after it) drew a 1 pt line across the sidebar just above the
+  glass while the pointer was in the footer; neither the scroll edge effect nor the glass answering
+  the pointer did it. In glass of its own (`.glassEffect(.identity, …)`, which draws nothing) the
+  count is whole, on top, and draws no line (macOS 27.3, December 2026, measured with the pointer).
+  The drawn count takes no clicks; the round button's label carries its shape instead, undrawn.
+- **A tooltip's window stops at its control.** The panel keeps room around the label for its
+  shadow, and that room reached 6 pt over the control. The panel takes no clicks, but a pointer in
+  it showed the arrow, and the next control it went to kept the arrow (the footer's round button,
+  whose hand covers its whole circle). `TooltipPlacement.window` cuts the room at the control.
+- **A button takes clicks only inside its own frame, and only on its label's shape.** A frame,
+  padding or `contentShape` set after the button moves it but doesn't widen what takes the click
+  or shows the hand (`.clickable` sets the pointer on the same view): they go inside the label.
+  `PressableAreaTests` clicks the footer's buttons and `IconButton` at their edges. What it can't
+  see: the pointer's shape itself, and buttons it doesn't host.
 - **A card on the message box's glass needs a fill relative to the box.** A system see-through
   fill (`.fill.tertiary` and kin) all but vanishes there in dark mode, and looks stronger in a
   screenshot than on screen. A solid grey doesn't work either: the box is #101010 in the window

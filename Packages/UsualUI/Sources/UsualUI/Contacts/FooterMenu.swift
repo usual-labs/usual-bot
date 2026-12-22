@@ -44,40 +44,54 @@
 
         private var name: String { model.activeGateway?.displayName ?? gateway.displayName }
 
-        /// Its words fit beside the name ("Connected", "Connecting…"); a longer reason goes under it.
-        private var fitsBeside: Bool { model.link.statusText.count <= 14 }
-
         @ViewBuilder private var status: some View {
-            PopUpRowLayout(height: 28) {
+            // The state beside the name only when both fit whole; otherwise under it, so the name
+            // is never cut while the capsule below shows it whole. Measured, not counted: a
+            // character count cut "100.101.102.103:9119" 3 pt short (December 2026).
+            ViewThatFits(in: .horizontal) {
+                statusRow(beside: true)
+                VStack(spacing: 0) {
+                    statusRow(beside: false)
+                    statusUnder
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Gateway \(name), \(model.link.statusText)"))
+        }
+
+        private func statusRow(beside: Bool) -> some View {
+            PopUpRowLayout(height: Self.rowHeight) {
                 Circle().fill(model.link.dotColor).zoomedFrame(width: 8, height: 8)
             } label: {
                 Text(name).foregroundStyle(Theme.ink)
             } detail: {
-                if fitsBeside { Text(model.link.statusText) }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Gateway \(name), \(model.link.statusText)"))
-            if !fitsBeside {
-                // Offline, the code Copy Error Code copies is read here: the row is too narrow for it.
-                Text(
-                    [model.link.statusText, model.link.isOnline ? nil : model.linkCode?.rawValue]
-                        .compactMap { $0 }.joined(separator: " ")
-                )
-                .scaledFont(size: 12)
-                .foregroundStyle(Theme.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 30)
-                .padding(.trailing, 11)
-                .padding(.bottom, 6)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(true)
+                if beside { Text(model.link.statusText) }
             }
         }
+
+        private var statusUnder: some View {
+            // Offline, the code Copy Error Code copies is read here: the row is too narrow for it.
+            Text(
+                [model.link.statusText, model.link.isOnline ? nil : model.linkCode?.rawValue]
+                    .compactMap { $0 }.joined(separator: " ")
+            )
+            .scaledFont(size: 12)
+            .foregroundStyle(Theme.secondaryInk)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.leading, 30)
+            .padding(.trailing, 11)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        /// 34 pt, with the panel's 6 pt and the 13 pt bands: room to breathe (December 2026, the
+        /// developer's review; 28 read tight).
+        static let rowHeight: CGFloat = 34
 
         private func button(_ row: Row) -> some View {
             let (title, symbol, detail) = words(row)
             return PopUpButton(id: row.id, highlighted: highlighted, hover: hover, action: { run(row) }) {
-                PopUpRowLayout(height: 28) {
+                PopUpRowLayout(height: Self.rowHeight) {
                     Image(systemName: symbol)
                 } label: {
                     HStack(spacing: 6) {
@@ -107,7 +121,7 @@
 
     // MARK: - The pop-ups' parts
 
-    /// Glass with a 10 pt radius and 3 pt above and below its rows: both of the footer's pop-ups.
+    /// Glass with a 10 pt radius and 6 pt above and below its rows: both of the footer's pop-ups.
     /// Tinted with the window, as the box is, so the chats under it don't read through; in light a
     /// white wash on top (`Theme.popUpWash`), and a hairline in both, so it reads as above the
     /// sidebar rather than a dip in it (December 2026, the developer's review).
@@ -117,7 +131,7 @@
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 10)
             VStack(spacing: 0) { content }
-                .padding(.vertical, 3)
+                .padding(.vertical, 6)
                 .background(Theme.popUpWash, in: shape)
                 .glassEffect(.regular.tint(Theme.window.opacity(0.65)), in: shape)
                 .overlay { shape.strokeBorder(Theme.cardOnGlassEdge, lineWidth: 1).allowsHitTesting(false) }
@@ -167,7 +181,8 @@
     }
 
     /// A row you press: highlighted under the pointer or by Up and Down, as the message box's
-    /// menus are.
+    /// menus are. The highlight keeps 2 pt clear above and below, so two rows' highlights never
+    /// touch; the whole row still takes the pointer and the click, with no gap between rows.
     struct PopUpButton<Content: View>: View {
         let id: String
         let highlighted: String?
@@ -183,6 +198,7 @@
                         RoundedRectangle(cornerRadius: 6)
                             .fill(id == highlighted ? Theme.selection : .clear)
                             .padding(.horizontal, 4)
+                            .padding(.vertical, 2)
                     }
                     .contentShape(Rectangle())
             }
@@ -194,12 +210,12 @@
         }
     }
 
-    /// A line between groups: a 9 pt band, its line 11 pt in from each side.
+    /// A line between groups: a 13 pt band, its line 11 pt in from each side.
     struct PopUpSeparator: View {
         var body: some View {
             Divider()
                 .padding(.horizontal, 11)
-                .zoomedFrame(height: 9)
+                .zoomedFrame(height: 13)
                 .accessibilityHidden(true)
         }
     }
