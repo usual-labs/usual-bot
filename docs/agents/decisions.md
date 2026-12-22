@@ -2491,8 +2491,12 @@ read at Hermes `2bd378ed1b`.
   the child can refuse, and a Hermes in Docker or a separate dashboard process may not bounce the
   gateway at all. So after polling the public `/api/status` (until it goes quiet and answers again,
   or answers for 16 seconds straight) the app reads `/settings` again: done only when its `process`
-  changed, or, for a plugin older than 0.22.0 or no answer, when the gateway went quiet. Otherwise
-  "Hermes didn't restart", and what waited for the restart still waits. A Hermes without the route
+  changed, or, for a plugin older than 0.22.0, when the gateway went quiet and answered again.
+  Otherwise "Hermes didn't restart", and what waited for the restart still waits. The process is
+  the one serving the plugin's routes: the gateway itself with its Webapp, but a separate `hermes
+  dashboard` (Hermes Cloud's, the Docker image's s6 service) isn't restarted by this route, so
+  there the app always says so, which is true of the plugin's routes (read from Hermes 1.0.6's
+  source, not run). A Hermes without the route
   gets "Restart Hermes where it runs to finish".
 - **Failing presence reports name an update only when one waits.** A 409 from the plugin, or an
   owed restart, reads "Restart Hermes to finish the plugin update"; three 5xx in a row (a proxy's

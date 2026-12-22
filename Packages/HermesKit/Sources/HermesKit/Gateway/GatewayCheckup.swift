@@ -210,7 +210,9 @@ public final class GatewayCheckup {
     /// Hermes said yes to a restart, and the same Hermes is still running.
     public struct NotRestarted: LocalizedError {
         public var errorDescription: String? {
-            String(localized: "It's still running as before. Try again in a few seconds, or restart it where it runs.")
+            // Where Hermes runs: a separate dashboard, which serves the plugin, isn't restarted with it.
+            String(
+                localized: "The same process still runs the plugin. Try again shortly, or restart Hermes where it runs.")
         }
     }
 
@@ -231,7 +233,8 @@ public final class GatewayCheckup {
     }
 
     /// Until `/api/status` answers again after going quiet, or a while passes with it never going
-    /// quiet (a restart quicker than a poll). True when it went quiet.
+    /// quiet (a restart quicker than a poll). True when it went quiet and answered again: a gateway
+    /// that never comes back (a container whose main process it was) isn't one that restarted.
     @discardableResult
     private func waitForGateway() async -> Bool {
         guard let auth = auth() else { return false }
@@ -239,7 +242,7 @@ public final class GatewayCheckup {
         var answered = 0
         for _ in 0..<90 {
             try? await Task.sleep(for: pollInterval)
-            if Task.isCancelled { return wentQuiet }
+            if Task.isCancelled { return false }
             do {
                 struct Status: Decodable, Sendable {}
                 _ = try await auth.json(Status.self, path: "/api/status", timeout: 5)
@@ -250,7 +253,7 @@ public final class GatewayCheckup {
                 answered = 0
             }
         }
-        return wentQuiet
+        return false
     }
 
     /// Reads `runningAtRestart`, before a Restart's confirm shows.

@@ -170,6 +170,20 @@ struct PluginRestartTests {
         #expect(model.push.restartOwed)
     }
 
+    /// A gateway that went quiet and never came back (a container whose main process it was): the
+    /// plugin named its process before and names none now.
+    @Test func aGatewayThatDoesntComeBackDidntRestart() async throws {
+        let gateway = Gateway()
+        gateway.settings.withLock { $0 = settings(owed: false, process: "p1") }
+        let model = try await makeModel(gateway)
+        await model.push.refresh()
+        model.push.installed(fresh: false)
+        gateway.quietPolls.withLock { $0 = 1000 }
+        gateway.settingsAfterRestart.withLock { $0 = "" }
+        #expect(!(await model.checkup.restartToFinish()))
+        #expect(model.push.restartOwed)
+    }
+
     /// A plugin from before 0.22.0 names no process: only the gateway going quiet and coming back
     /// is a restart.
     @Test func withAnOlderPluginARestartIsTheGatewayGoingQuiet() async throws {

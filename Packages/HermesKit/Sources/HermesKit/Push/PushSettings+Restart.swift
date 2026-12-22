@@ -17,13 +17,15 @@ extension PushSettings {
     }
 
     /// After the app asked Hermes to restart and read `/settings` again: whether it restarted. A plugin
-    /// that names its process restarted when another process answers; an older one (or no answer)
-    /// only when the gateway went quiet and came back. Hermes can answer the request and not restart:
+    /// that names its process restarted when another process answers, and not when it named one
+    /// before and doesn't answer now; an older one only when the gateway went quiet and came back.
+    /// The process is the one serving the plugin's routes: in the gateway with its Webapp, but a
+    /// separate `hermes dashboard` (Hermes Cloud's, the Docker image's) isn't restarted with it. Hermes can answer the request and not restart:
     /// it folds one into a restart from the last few seconds, refuses it in the process it starts, or
     /// runs where it can't bounce itself. What waited for the restart ends only when it's seen.
     func restartSeen(since before: String?, wentQuiet: Bool) -> Bool {
         let after = processNow
-        let seen = after.map { $0 != before } ?? wentQuiet
+        let seen = after.map { $0 != before } ?? (before == nil && wentQuiet)
         if seen {
             installedUnder = nil
             pluginSaysRestart = false
