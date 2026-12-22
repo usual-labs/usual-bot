@@ -445,10 +445,6 @@ sending also puts the keyboard away; tap the message box to write again.
   opens the table over the window (full screen on iPhone), with Zoom In, Zoom Out and Copy at the
   bottom: ⌘+, ⌘− and ⌘0 on the Mac, or pinch on iPhone. The arrow keys, Page Up and Down, Space,
   Home and End scroll it. Esc, Close or a click beside it closes it.
-- **Sources.** When the Bot searched the web or read pages to answer, a row of cards under its reply
-  names each page and its site. Click or tap one to read what the Bot read there and open the page.
-  A chat reloaded from the gateway knows only the pages the Bot read, not their titles or what it
-  found in a search. Rooms don't show sources.
 - **Link previews.** Links in a reply get a card with the page's title and icon, which your device
   fetches from the site itself (so the site sees your address, as it does for a reply's web images).
   A post on X shows as the post: who wrote it, its words, its first picture, and how many replies

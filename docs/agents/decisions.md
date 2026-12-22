@@ -411,15 +411,15 @@ read at Hermes `2bd378ed1b`.
   tab-separated text and Markdown on the pasteboard at once, so a spreadsheet or Notes gets a table
   and a text field gets Markdown. The sort isn't kept: it goes with the card, and the expanded view
   starts from the card's sort without handing its own back.
-- **Sources come from the turn's tool events.** `web_search`'s `data.web` and `web_extract`'s
-  `results` on `tool.complete`, and `browser_navigate`'s `url`, are kept on the step (excerpts cut to
-  1,200 characters: steps go in the offline cache). History keeps a call's arguments but not its
-  result, so a reloaded chat has only `web_extract`'s and `browser_navigate`'s addresses; a live
-  turn's richer sources survive the reload (`keepLiveDetails`). They show under the last reply of a
-  turn. Rooms don't show them: a room's transcript holds members' replies, not their tool steps.
+- **No Sources row under a reply** (removed December 2026, the owner's call: a row of page cards
+  under every searched answer took too much attention). Links are to go inline in the reply's text
+  instead, which means changing the Mac's text view per answer (see the chips below). Until then,
+  what the Bot searched and read shows only as its tool rows in the Advanced view. An offline cache
+  written before the removal still holds each search step's `sources`; `ToolStep`'s synthesized
+  decoding ignores the key, and the next save drops it.
 - **Link previews are on by default.** The device fetches each page itself with LinkPresentation
-  (no proxy, nothing through the gateway), at most three a reply, not for pages Sources already
-  shows. On, because replies already load their web images directly, which tells a site the same
+  (no proxy, nothing through the gateway), at most three a reply, a page the Bot also searched
+  or read included. On, because replies already load their web images directly, which tells a site the same
   thing (the device's address) for the same reason (the Bot put the address there), and a card
   with a title is what people expect from a link. Settings › General turns them off. The demo
   fetches nothing: its cards use made-up titles.
@@ -2713,7 +2713,7 @@ sections above; where the web can't, web.md › Not on the web says so.
   of it. In particular unverified are Mermaid's `suppressErrorRendering` and SVG sizing in the
   frame, KaTeX's fonts loading under a `loadHTMLString` page with no base URL, WebKit's cache in
   `WKWebsiteDataStore(forIdentifier:)` keeping the CDN scripts offline, `LPMetadataProvider` from
-  the Mac app's sandbox, and the Sources cards' popover on iPhone.
+  the Mac app's sandbox.
 - Failed turns, lost turns and `session.reclaimed` are read from Hermes `main` five days past
   v0.23.6 (`tui_gateway/prompt_turn.py`, `agent/error_surface.py`, the contract) and not built or
   run when written, not even in the demo; `TurnFailureTests` were written but not run. Unchecked: a

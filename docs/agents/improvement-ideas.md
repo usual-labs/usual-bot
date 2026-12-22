@@ -142,9 +142,8 @@ Child-local ideas stay in their package KBs.
 - **Rendered blocks as pictures.** A diagram or formula keeps a `WKWebView` while on screen. Taking a
   snapshot once it has drawn, kept per appearance and width, would let a long chat of maths scroll
   with no web views at all, at the cost of VoiceOver reading KaTeX's MathML.
-- **Sources in rooms and inline citations.** Rooms leave Sources out; a member's tool steps would
-  need carrying into the room transcript. Numbered citation chips in the reply's text would need
-  agents to cite in a known form.
+- **Links inline in a reply's text.** Replaces the removed Sources row (decisions.md › Rich
+  replies), after a mockup. On the Mac it means changing the text view per answer.
 - **Failed turns: Hermes's second action and one-click fixes.** Hermes's desktop card adds a second
   action (Try Again after Sign In Again, Compress for a long chat) and switches straight to a plan's
   suggested model (`usage_limit.suggestions`). The sidebar line could say a reply failed, and the

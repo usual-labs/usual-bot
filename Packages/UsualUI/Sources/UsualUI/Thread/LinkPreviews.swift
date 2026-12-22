@@ -11,8 +11,6 @@ import UniformTypeIdentifiers
 /// post (`XPostCard`), with cards on.
 struct LinkPreviewRow: View {
     let text: String
-    /// Pages the reply's Sources already show.
-    var excluding: [WebSource] = []
     @AppStorage(AppPreferences.linkPreviewsKey) private var showsPreviews = true
 
     /// More would bury the reply under its links.
@@ -20,7 +18,7 @@ struct LinkPreviewRow: View {
     static let chipLimit = 6
 
     var body: some View {
-        let found = Self.found(in: text, excluding: Set(excluding.map(\.url)))
+        let found = Self.found(in: text)
         let pages = showsPreviews ? found.pages : []
         if !pages.isEmpty || !found.tracked.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
@@ -43,10 +41,10 @@ struct LinkPreviewRow: View {
     }
 
     /// A reply's pull requests and issues, each once, and the other pages it links to.
-    @MainActor static func found(in markdown: String, excluding: Set<String> = []) -> Found {
+    @MainActor static func found(in markdown: String) -> Found {
         var found = Found()
         var seen: Set<TrackedLink> = []
-        for url in links(in: markdown, excluding: excluding, limit: limit + chipLimit) {
+        for url in links(in: markdown, limit: limit + chipLimit) {
             if let link = TrackedLink(url: url) {
                 if found.tracked.count < chipLimit, seen.insert(link).inserted {
                     found.tracked.append(Tracked(url: url, link: link))
@@ -70,10 +68,10 @@ struct LinkPreviewRow: View {
 
     /// The http(s) pages a reply links to, in order, each once and at most `limit`: links in its
     /// words and tables, not images or code.
-    @MainActor static func links(in markdown: String, excluding: Set<String> = [], limit: Int = LinkPreviewRow.limit)
+    @MainActor static func links(in markdown: String, limit: Int = LinkPreviewRow.limit)
         -> [URL]
     {
-        var seen = excluding
+        var seen: Set<String> = []
         var links: [URL] = []
         func take(_ text: AttributedString) {
             for (link, _) in text.runs[\.link] {

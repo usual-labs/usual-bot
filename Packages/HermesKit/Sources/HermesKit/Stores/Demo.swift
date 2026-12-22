@@ -382,8 +382,6 @@
             // The list shows a mix, not only Bots that need you: Atlas's last reply is unread
             // and Ops is in the middle of one.
             threads["atlas"]?.unreadCount = 1
-            // History keeps what a search was for, not what it found.
-            threads["atlas"]?.state.changeSteps { DemoRichReplies.addSources(to: &$0) }
             // Nor how long a reply took: these show how many steps and how long.
             for (id, totals) in [("atlas", [38.0, 71]), ("forge", [46.0, 132])] {
                 if let thread = threads[id] { DemoReplyTimes.add(totals, to: &thread.state) }
