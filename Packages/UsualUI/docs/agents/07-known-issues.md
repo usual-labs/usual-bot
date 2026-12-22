@@ -516,6 +516,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   the footer's `GlassEffectContainer`, not in it. Glass behind a label (`.background { Color.clear.glassEffect(…) }`,
   as the chat's name capsule has) doesn't work inside a container: the container drew the glass
   over the label, hiding the capsule's words and the circle's glyph (macOS 27, December 2026).
+  The count drawn over the container is only drawn: given its own tap, pointer and tooltip, it
+  moved the tooltip, left the round button on the arrow when the pointer came from another hand
+  control, and drew a 1 pt line across the sidebar at the footer's top while the pointer was in the
+  footer. The round button's label carries the count's shape instead, undrawn.
 - **A button takes clicks only inside its own frame, and only on its label's shape.** A frame,
   padding or `contentShape` set after the button moves it but doesn't widen what takes the click
   or shows the hand (`.clickable` sets the pointer on the same view): they go inside the label.

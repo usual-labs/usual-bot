@@ -12,6 +12,10 @@
     ///
     /// The pointer's shape can't be read here; it covers what the button covers, so a click that
     /// lands is the closest check. Checked by hand over the running app.
+    ///
+    /// A button's action runs while AppKit handles the mouse-up, before `sendEvent` returns (seen
+    /// for every click here), so each click is checked straight after it, with no wait. Costs a
+    /// small offscreen window per control.
     @MainActor @Suite(.serialized)
     struct PressableAreaTests {
         /// Where the control sits in the window, from its top left.
@@ -47,7 +51,6 @@
                     context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
                 window.sendEvent(event)
             }
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         }
 
         /// Points inside a circle of `side`, near its edge all round: none on the glyph.
@@ -76,6 +79,22 @@
             }
         }
 
+        /// A click at `point` does nothing.
+        private func expectNothing(
+            at point: CGPoint, presses: Presses, window: NSWindow, host: NSView,
+            sourceLocation: SourceLocation = #_sourceLocation
+        ) {
+            let before = presses.count
+            click(point, in: window, host: host)
+            #expect(presses.count == before, "a click at \(point)", sourceLocation: sourceLocation)
+        }
+
+        /// The tooltips' views under `view`, by their class: one per control that has a tooltip.
+        private static func tooltipAnchors(in view: NSView) -> Int {
+            (String(describing: type(of: view)) == "TooltipAnchorView" ? 1 : 0)
+                + view.subviews.reduce(0) { $0 + tooltipAnchors(in: $1) }
+        }
+
         @Test func theRoundButtonTakesAClickAnywhereInItsCircleAndOnItsCount() {
             let side = ThreadPane.barItemHeight
             for count in [0, 1, 12, 120] {
@@ -85,18 +104,20 @@
                     GlassEffectContainer {
                         NeedsYouButton(count: count, isOpen: false) { presses.count += 1 }
                     }
-                    .needsYouCount(count, isOpen: false) { presses.count += 1 },
+                    .needsYouCount(count),
                     width: side, height: side)
                 defer { window.close() }
                 var points = Self.round(side)
-                // On the count, outside the circle (which it overhangs by 2 pt up and right).
-                if count > 0 { points.append(CGPoint(x: side - 2, y: 3)) }
+                // On the count, outside the circle: inside the button's frame, then the 2 pt it
+                // overhangs the frame to the right.
+                if count > 0 { points += [CGPoint(x: side - 2, y: 3), CGPoint(x: side + 1, y: 5.5)] }
                 expectEachActsOnce(points, presses: presses, window: window, host: host)
-                // Outside both, at the circle's other corners: nothing.
-                let before = presses.count
-                click(CGPoint(x: 1, y: side - 1), in: window, host: host)
-                click(CGPoint(x: 1, y: 1), in: window, host: host)
-                #expect(presses.count == before)
+                // Outside both, at the circle's other corners and past it to the right: nothing.
+                for point in [CGPoint(x: 1, y: side - 1), CGPoint(x: 1, y: 1), CGPoint(x: side + 1, y: side - 6)] {
+                    expectNothing(at: point, presses: presses, window: window, host: host)
+                }
+                // One control: the button's tooltip, none of the count's own.
+                #expect(Self.tooltipAnchors(in: host) == 1, "count \(count)")
             }
         }
 

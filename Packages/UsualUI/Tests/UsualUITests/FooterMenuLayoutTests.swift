@@ -21,8 +21,10 @@
             let menu = FooterMenu(
                 model: model, gateway: try GatewayAddress(parsing: "https://\(name)"),
                 rows: [.gateways, .routines, .settings], highlighted: nil, hover: { _, _ in }, run: { _ in })
+            // At actual size whatever the Mac's zoom: the window's zoom and the type size it rides on.
             let host = NSHostingView(
-                rootView: menu.frame(width: Self.width).fixedSize(horizontal: false, vertical: true))
+                rootView: menu.frame(width: Self.width).fixedSize(horizontal: false, vertical: true)
+                    .environment(\.windowZoom, .large).environment(\.dynamicTypeSize, .large))
             return host.fittingSize.height
         }
 
