@@ -132,7 +132,7 @@ extension SplitReply {
 
 /// A message's parts top to bottom, as a `VStack` with `spacing` lays them out, but `afterFirst`
 /// between the first and the next: a reply ending in a table card keeps `SplitReply.cardGap` to
-/// whatever follows it in the message (its link previews, its sources). A part with nothing to
+/// whatever follows it in the message (its link chips or post cards). A part with nothing to
 /// show takes no room and no spacing, and the first explicit guide a part has is the stack's.
 struct MessageParts: Layout {
     var spacing: CGFloat
