@@ -240,6 +240,12 @@ struct ThreadPane: View {
             .onChange(of: thread?.phase == .ready) { _, ready in
                 if !ready { editing = nil }
             }
+            #if DEBUG
+                // A call that hears a sound file (`CallFeed`) starts in the first chat that's ready.
+                .onChange(of: thread?.phase == .ready, initial: true) { _, ready in
+                    if ready, CallFeed.startsCall() { calling = true }
+                }
+            #endif
             #if os(macOS)
                 .terminalDrawer(
                     isPresented: showsTerminal && terminal != nil, contact: contact, terminal: terminal, thread: thread

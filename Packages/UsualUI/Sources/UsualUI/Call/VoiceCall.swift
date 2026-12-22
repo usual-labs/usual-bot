@@ -9,7 +9,7 @@ import os
 /// cut it off. The turns stay in the chat.
 @MainActor
 @Observable
-final class VoiceCall {
+final class VoiceCall: CallHearing {
     enum Phase: Equatable {
         case starting
         case listening
@@ -44,6 +44,9 @@ final class VoiceCall {
         // The audio reads the same switch, from before it's up (`CallMicrophone`).
         didSet { microphone.muted = muted }
     }
+    private(set) var notice: CallWatch.Notice?
+    /// On-device, a turn is the recognizer's words: there are none until it hears some.
+    var ear: CallEar { heard.isEmpty ? .waiting : .hearing }
 
     let thread: ChatThread
     @ObservationIgnored private let microphone = CallMicrophone<CallAudio>(
@@ -68,6 +71,14 @@ final class VoiceCall {
     private var speechToken = 0
     /// Where the reply to your last words starts in the transcript.
     private var replyStart: Int?
+    /// The room's quiet, to tell sound with no words from no sound at all.
+    @ObservationIgnored private var floor = NoiseFloor()
+    @ObservationIgnored private var watch = CallWatch()
+    @ObservationIgnored private let started = Date()
+    @ObservationIgnored private var sentAt: Date?
+    @ObservationIgnored private var turns = 0
+    /// The loudest sound since you were last heard, for the trace.
+    @ObservationIgnored private var loudest = NoiseFloor.silence
 
     /// How long a pause ends what you're saying.
     private static let pauseLength: Duration = .milliseconds(1100)
@@ -78,13 +89,19 @@ final class VoiceCall {
 
     func start() async {
         guard phase == .starting else { return }
-        if let problem = await Dictation.permissionProblem() {
-            phase = .failed(problem)
+        Trace.event(
+            "call.start",
+            "engine=on-device language=\(CallSettings.language.identifier(.bcp47)) local=\(recognizer?.supportsOnDeviceRecognition == true ? "yes" : "no")"
+        )
+        if let problem = await CallFeed.permissionProblem(speech: true) {
+            fail(problem, reason: "permission")
             return
         }
         guard phase == .starting else { return }
         guard recognizer?.isAvailable == true else {
-            phase = .failed(String(localized: "Speech recognition isn't available on this device right now."))
+            fail(
+                String(localized: "Speech recognition isn't available on this device right now."),
+                reason: "recognizer-unavailable")
             return
         }
         do {
@@ -94,11 +111,13 @@ final class VoiceCall {
             Self.log.notice(
                 "Call audio started, echo cancellation \(audio.cancelsEcho ? "on" : "off", privacy: .public)")
         } catch let error as CallAudio.Problem {
-            phase = .failed(error.message)
+            fail(error.message, reason: "no-microphone")
             return
         } catch {
             Self.log.error("Call audio failed: \(error.localizedDescription, privacy: .public)")
-            phase = .failed(String(localized: "The microphone couldn't start: \(error.localizedDescription)"))
+            fail(
+                String(localized: "The microphone couldn't start: \(error.localizedDescription)"),
+                reason: Trace.reason(error))
             return
         }
         phase = .listening
@@ -113,15 +132,19 @@ final class VoiceCall {
 
     func end() {
         guard phase != .ended else { return }
+        if case .failed = phase {} else { Trace.event("call.end", "s=\(seconds) turns=\(turns)") }
         phase = .ended
         stop()
     }
 
-    /// Ends the call with `message` in the bar.
-    private func fail(_ message: String) {
+    /// Ends the call with `message` in the bar; `reason` is for the trace, never words.
+    private func fail(_ message: String, reason: String) {
+        Trace.event("call.fail", "engine=on-device reason=\(reason) s=\(seconds)")
         phase = .failed(message)
         stop()
     }
+
+    private var seconds: Int { Int(Date().timeIntervalSince(started)) }
 
     private func stop() {
         loop?.cancel()
@@ -193,6 +216,8 @@ final class VoiceCall {
             Self.log.notice(
                 "Recognition ended: \(error.domain, privacy: .public) \(error.code) \(error.localizedDescription, privacy: .public)"
             )
+            Trace.event(
+                "call.recognition.end", "domain=\(error.domain) code=\(error.code) local=\(onDevice ? "yes" : "no")")
             let heardWords = !(words ?? "").isEmpty || !heard.isEmpty
             switch Self.afterRecognition(error: error, heardWords: heardWords, onDevice: onDevice) {
             case .listenAgain: break
@@ -200,7 +225,7 @@ final class VoiceCall {
                 Self.log.notice("On-device recognition can't start; using Apple's servers")
                 onDevice = false
             case .fail(let message):
-                fail(message)
+                fail(message, reason: "recognizer-\(error.code)")
                 return
             }
         }
@@ -211,6 +236,12 @@ final class VoiceCall {
                 words.split(separator: " ").count >= 2
             {
                 interrupt()
+            }
+            if heard.isEmpty, phase == .listening {
+                turns += 1
+                watch.turnStarted()
+                if notice == .notHeard { notice = nil }
+                Trace.event("call.turn.start", "engine=on-device floor=\(CallTrace.dB(floor.decibels))")
             }
             heard = words
             pause?.cancel()
@@ -231,6 +262,9 @@ final class VoiceCall {
         heard = ""
         listen()
         guard !words.isEmpty, thread.canSend else { return }
+        Trace.event("call.words", "engine=on-device count=\(CallTrace.words(in: words))")
+        _ = watch.turnEnded(words: CallTrace.words(in: words))
+        notice = nil
         transcript.append(Line(fromYou: true, text: words))
         phase = .thinking
         Task {
@@ -240,6 +274,7 @@ final class VoiceCall {
             }
             guard phase == .thinking, replyStart == nil else { return }
             thread.send(words)
+            sentAt = .now
             replyStart = thread.state.items.count
             reply = SpokenReply()
         }
@@ -250,10 +285,11 @@ final class VoiceCall {
     /// Ten times a second: picks up new sentences of the reply and notices when it's done.
     private func tick() {
         if let audio, !audio.keepListening() {
-            fail(CallAudio.stopped)
+            fail(CallAudio.stopped, reason: "microphone-stopped")
             return
         }
         level = audio?.level ?? 0
+        watchSilence(audio?.decibels ?? NoiseFloor.silence)
         levels = Array(levels.dropFirst()) + [phase == .listening && !muted ? level : 0]
         guard let replyStart, phase == .thinking || phase == .speaking else { return }
         let done = !thread.state.isRunning
@@ -265,6 +301,27 @@ final class VoiceCall {
             phase = .listening
             // Taking turns: the agent is done, so listen again from a clean start.
             if !cancelsEcho { listen() }
+        }
+    }
+
+    /// Sound and no words for a while says so on the bar: the recognizer may not know the
+    /// language you speak, or not hear you well enough.
+    private func watchSilence(_ decibels: Double) {
+        guard phase == .listening, !muted else { return watch.pause() }
+        let now = Date().timeIntervalSince(started)
+        let isSound = floor.isSound(decibels)
+        floor.add(decibels, at: now)
+        guard heard.isEmpty, pause == nil else {
+            loudest = NoiseFloor.silence
+            return watch.pause()
+        }
+        loudest = max(loudest, decibels)
+        if let raised = watch.waiting(isSound: isSound, at: now) {
+            notice = raised
+            Trace.event(
+                "call.notice",
+                "engine=on-device kind=\(CallWatch.name(raised)) floor=\(CallTrace.dB(floor.decibels)) loudest=\(CallTrace.dB(loudest)) local=\(onDevice ? "yes" : "no")"
+            )
         }
     }
 
@@ -292,6 +349,10 @@ final class VoiceCall {
         }
         synthesizing = true
         saying = sentence
+        if let sentAt {
+            Trace.event("call.reply.first", "engine=on-device ms=\(Int(Date().timeIntervalSince(sentAt) * 1000))")
+            self.sentAt = nil
+        }
         if phase == .speaking, let last = transcript.last, !last.fromYou {
             transcript[transcript.count - 1].text += " " + sentence
         } else {
