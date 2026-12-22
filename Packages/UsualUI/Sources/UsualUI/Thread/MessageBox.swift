@@ -75,6 +75,9 @@ struct MessageBox: View {
     @State private var dictation = Dictation()
     /// A voice note being recorded, and the transcripts of those waiting in the box.
     @State private var voiceNotes = VoiceNoteRecorder()
+    /// iPhone: videos from Photos or the camera being made small enough to send. They stop with
+    /// the box, or when it moves to another conversation.
+    @State private var videos = PreparingVideos()
     /// A long paste becomes a file; ⌘Z right after puts it back.
     @State private var longPaste = LongPaste()
     /// The conversation dictation was started in; words that land after the box moved on don't
@@ -229,6 +232,7 @@ struct MessageBox: View {
                 talking = false
                 dictation.leave()
                 voiceNotes.cancel()
+                videos.cancelAll()
                 longPaste.begin(pasteOwner)
                 // Should this run before the text's own change, the next chat's draft isn't a paste.
                 longPaste.expect(text)
@@ -314,10 +318,20 @@ struct MessageBox: View {
                         selection = TextSelection(insertionPoint: text.endIndex)
                     }
                 }
-                if let attaching, !attaching.attachments.isEmpty {
+                if let attaching, !attaching.attachments.isEmpty || videos.isPreparing {
                     AttachmentChips(
-                        attachments: attaching.$attachments, voiceNotes: voiceNotes, putBack: { putBack($0, $1) })
-                    if isRunning, !pastesGoAsText {
+                        attachments: attaching.$attachments, voiceNotes: voiceNotes, videos: videos,
+                        putBack: { putBack($0, $1) })
+                    if videos.isPreparing {
+                        Text(
+                            videos.items.count == 1
+                                ? "Preparing the video. Send once it's ready."
+                                : "Preparing the videos. Send once they're ready."
+                        )
+                        .scaledFont(size: 12)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .padding(.horizontal, 8)
+                    } else if isRunning, !pastesGoAsText {
                         // Files can't join a running reply: they wait in the queue with the
                         // message, or, with no queue, for the reply to end.
                         Text(
@@ -348,8 +362,15 @@ struct MessageBox: View {
                         VoiceNoteLevels(recorder: voiceNotes)
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
                     } else if let attaching {
-                        AttachButton(add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote)
-                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
+                        AttachButton(
+                            add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
+                            addVideo: { name, load in
+                                videos.add(name: name, budget: attaching.fileLimit, load: load) {
+                                    attaching.attachments.append(contentsOf: $0)
+                                }
+                            }, fileLimit: attaching.fileLimit
+                        )
+                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
                     }
                     field
                     buttons
@@ -369,6 +390,9 @@ struct MessageBox: View {
                     DictationProblem(message: problem.message, showsSettings: problem.showsSettings) {
                         voiceNotes.problem = nil
                     }
+                }
+                if let problem = videos.problem {
+                    DictationProblem(message: problem, showsSettings: false) { videos.problem = nil }
                 }
             }
             .padding(inset)
@@ -679,7 +703,7 @@ struct MessageBox: View {
 
     private var transcribing: Bool { dictation.state == .transcribing }
 
-    private var hasAttachments: Bool { attaching?.attachments.isEmpty == false }
+    private var hasAttachments: Bool { attaching?.attachments.isEmpty == false || videos.isPreparing }
 
     /// `focusing`: the field takes the keyboard, to type on after the words. Push-to-talk doesn't:
     /// on iPhone the keys coming up would move the mic from under the finger holding it.
@@ -759,7 +783,7 @@ struct MessageBox: View {
 
     private var canSubmit: Bool {
         // Gateway words are still to come; sending now would leave them for the next message.
-        if dictation.holdsSending || voiceNotes.isSending { return false }
+        if dictation.holdsSending || voiceNotes.isSending || videos.isPreparing { return false }
         if pastesGoAsText { return canSend }
         if let attaching, !attaching.attachments.isEmpty { return attaching.canSend }
         return canSend && !hasNothingToSay

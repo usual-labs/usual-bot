@@ -62,6 +62,13 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
 
 - **PDFs go through `file.attach`**, as the official Bot Chat does. `pdf.attach` needs `pdftoppm` on
   the gateway and sends only page images. Limits are 25 MB per image (the gateway's) and 50 MB per file.
+- **A video from Photos or the iPhone camera is re-encoded on the phone before it's attached**
+  (`VideoPreparing`): H.264 `.mp4` at a fixed rate, 1280×720 at 2.5 Mbit/s, else 960×540 at
+  1.2 Mbit/s, so its size follows from its length (about 2½ and 5 minutes in a chat's 50 MB, 40 s
+  and 1½ minutes in a room's 15 MB). A phone's video as shot is several times over either limit.
+  The export writes no metadata, so a video's location stays on the phone; photos keep theirs (the
+  picker's Location option decides). Not done for Choose Files, a Mac drop or the share
+  extension, which still send a video as it is, up to 50 MB.
 - **A long paste goes as a text file** over 3,000 characters (the threshold of Hermes's desktop
   app, `large-paste.ts`) or over 40 lines (the box shows 8). It's named as that app names one,
   `pasted_content_<stamp>.txt`, so each app shows the other's as pasted text. Hermes inlines a

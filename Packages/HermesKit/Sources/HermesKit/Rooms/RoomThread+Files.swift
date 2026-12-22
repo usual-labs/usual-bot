@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 extension RoomThread {
     /// The gateway's limits (`session_rules/hosted_attachments.py`).
     nonisolated static let maxFiles = 8
-    nonisolated static let maxFileBytes = 15_000_000
+    nonisolated public static let maxFileBytes = 15_000_000
     nonisolated static let maxMessageBytes = 25_000_000
 
     /// Whether files can go with a message here: the gateway lists both calls.

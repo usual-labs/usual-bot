@@ -219,6 +219,8 @@ extension AttachmentChips {
                 putBack: { putBack(attachment, $0) })
         } else if VoiceNote.isVoiceNote(attachment.name) {
             VoiceNoteTile(attachment: attachment, recorder: voiceNotes)
+        } else if let video = videos?.ready[attachment.id] {
+            VideoChip(name: attachment.name, still: video.still, seconds: video.seconds, bytes: attachment.data.count)
         } else {
             AttachmentTile(
                 kind: attachment.kind, name: attachment.name, imageData: attachment.data, view: viewing(attachment))
