@@ -2,7 +2,7 @@
 // Run with `node --test scripts/*.test.mjs`; scripts/check.sh does.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ApiError, Problem, WAIT_MINUTES, decide, reviewPlatform } from "./beta-review.mjs";
+import { ApiError, Problem, WAIT_MINUTES, decide, describeGroup, reviewPlatform } from "./beta-review.mjs";
 
 const valid = { attributes: { processingState: "VALID" } };
 
@@ -173,4 +173,76 @@ test("a dry run changes nothing", async () => {
   await reviewPlatform(context);
   assert.ok(calls.every((call) => call.startsWith("GET")));
   assert.ok(lines.at(-1).includes("would set What to Test, add it to the group and submit it for review"));
+});
+
+const group = (attributes = {}) => ({ id: "g1", attributes: { name: "Beta Testers", ...attributes } });
+const counting = (total) => async () => ({ data: [{ type: "betaTesters", id: "t1" }], meta: { paging: { total, limit: 1 } } });
+
+test("the external group's line says how many testers it has", async () => {
+  assert.deepEqual(await describeGroup(counting(42), group()), ["External group: Beta Testers, 42 testers"]);
+  assert.deepEqual(await describeGroup(counting(1), group()), ["External group: Beta Testers, 1 tester"]);
+  assert.deepEqual(await describeGroup(async () => ({ data: [], meta: { paging: { total: 0, limit: 1 } } }), group()), [
+    "External group: Beta Testers, no testers",
+  ]);
+});
+
+test("the public link's state follows the group's line, without the link", async () => {
+  const link = { publicLink: "https://testflight.apple.com/join/abcdef", publicLinkEnabled: true };
+  assert.deepEqual(await describeGroup(counting(2), group({ ...link, publicLinkLimitEnabled: true, publicLinkLimit: 100 })), [
+    "External group: Beta Testers, 2 testers",
+    "Public link: on, limit 100",
+  ]);
+  assert.deepEqual((await describeGroup(counting(2), group({ ...link, publicLinkLimitEnabled: false, publicLinkLimit: 100 })))[1], "Public link: on, no limit");
+  assert.deepEqual((await describeGroup(counting(2), group({ publicLinkEnabled: false })))[1], "Public link: off");
+});
+
+test("a count that can't be read is said in the line, and the submission still goes ahead", async () => {
+  const forbidden = async () => {
+    throw new ApiError(403, "GET", "/v1/betaGroups/g1/relationships/betaTesters?limit=1", "Not allowed");
+  };
+  assert.deepEqual(await describeGroup(forbidden, group()), [
+    "External group: Beta Testers (tester count unavailable: the key isn't allowed to read testers (403))",
+  ]);
+  const down = async () => {
+    throw new ApiError(500, "GET", "/v1/betaGroups/g1/relationships/betaTesters?limit=1", "Oops");
+  };
+  assert.match((await describeGroup(down, group()))[0], /^External group: Beta Testers \(tester count unavailable: App Store Connect answered 500 .* Oops\)$/);
+  assert.deepEqual(await describeGroup(async () => ({ data: [] }), group()), [
+    "External group: Beta Testers (tester count unavailable: App Store Connect didn't give a total)",
+  ]);
+  const offline = async () => {
+    throw new TypeError("fetch failed");
+  };
+  assert.deepEqual(await describeGroup(offline, group()), ["External group: Beta Testers (tester count unavailable: fetch failed)"]);
+
+  // The same failure, then the run carries on to the submission.
+  const { context, calls } = fake({ listings: [listing("VALID", "READY_FOR_BETA_SUBMISSION")] });
+  await describeGroup(forbidden, context.group);
+  await reviewPlatform(context);
+  assert.equal(submittedCalls(calls).length, 1);
+});
+
+test("only the testers' total is read and printed, never a tester", async () => {
+  const paths = [];
+  const read = [];
+  // Records every property read from the answer, at any depth.
+  const watch = (value, at) =>
+    value && typeof value === "object"
+      ? new Proxy(value, {
+          get(target, key) {
+            if (typeof key === "string") read.push(at ? `${at}.${key}` : key);
+            return watch(target[key], typeof key === "string" ? (at ? `${at}.${key}` : key) : at);
+          },
+        })
+      : value;
+  const api = async (method, path) => {
+    paths.push(`${method} ${path}`);
+    const tester = { type: "betaTesters", id: "tester-id-7", attributes: { firstName: "Ada", email: "ada@example.com" } };
+    return watch({ data: [tester], included: [tester], meta: { paging: { total: 3, limit: 1 } } }, "");
+  };
+  const lines = await describeGroup(api, group());
+  assert.deepEqual(paths, ["GET /v1/betaGroups/g1/relationships/betaTesters?limit=1"]);
+  // `then` is the await looking for a promise.
+  assert.deepEqual(read.filter((key) => key !== "then"), ["meta", "meta.paging", "meta.paging.total"]);
+  for (const secret of ["tester-id-7", "Ada", "ada@example.com"]) assert.ok(lines.every((line) => !line.includes(secret)), secret);
 });

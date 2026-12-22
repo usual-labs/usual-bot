@@ -104,7 +104,8 @@ both apps, since both now have that build.
   - `git log --oneline "$PREV..$SHA"`.
   - The What to Test text, and the pull requests `changelog.sh` named as having no entry.
   - The lines of `gh run view <id> -R usual-labs/usual-bot --log` that start with "Internal group",
-    "External group", "mac " or "iphone ", without the log prefix.
+    "External group", "Public link", "mac " or "iphone ", without the log prefix. The external
+    group's line has its tester count, or why the count couldn't be read.
   - The web image: "Published ghcr.io/usual-labs/usual-bot-web:<version>, :<build> and :latest", or that it
     failed, with the run's URL and the failing step from `gh run view <id> -R usual-labs/usual-bot --log-failed | tail -20`,
     or that no run started.

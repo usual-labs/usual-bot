@@ -181,6 +181,39 @@ async function review({ api, sleep, log, platform, apiPlatform, appId, group, op
   log(`${name}: submitted for review, ${submission.data.attributes.betaReviewState}`);
 }
 
+// The external group's lines for the log: its name with how many testers it has, then its public
+// link. The workflow's log is public, so only the total is read: the relationships endpoint gives
+// tester IDs and nothing else, limit=1 keeps even those to one, and that one isn't looked at.
+// Apple's documentation doesn't say whether people who joined by the public link are counted.
+// Reading the count never stops a submission.
+export async function describeGroup(api, group) {
+  const { name, publicLinkEnabled, publicLinkLimitEnabled, publicLinkLimit } = group.attributes;
+  let size;
+  try {
+    const answer = await api("GET", `/v1/betaGroups/${group.id}/relationships/betaTesters?limit=1`);
+    const total = answer?.meta?.paging?.total;
+    if (!Number.isInteger(total)) throw new Problem("App Store Connect didn't give a total");
+    size = total === 0 ? "no testers" : total === 1 ? "1 tester" : `${total} testers`;
+  } catch (error) {
+    const reason =
+      error instanceof ApiError && error.status === 403
+        ? "the key isn't allowed to read testers (403)"
+        : error instanceof Problem
+          ? error.message
+          : String(error?.message || error);
+    return [`External group: ${name} (tester count unavailable: ${reason})`, ...publicLink()];
+  }
+  return [`External group: ${name}, ${size}`, ...publicLink()];
+
+  // The link itself isn't printed: anyone reading the log could join with it. Apple doesn't say
+  // how much of the limit is used.
+  function publicLink() {
+    if (publicLinkEnabled === undefined) return [];
+    if (!publicLinkEnabled) return ["Public link: off"];
+    return [publicLinkLimitEnabled && publicLinkLimit ? `Public link: on, limit ${publicLinkLimit}` : "Public link: on, no limit"];
+  }
+}
+
 function token() {
   const id = process.env.APP_STORE_CONNECT_KEY_ID;
   if (!id) throw new Problem("Set APP_STORE_CONNECT_KEY_ID.");
@@ -247,7 +280,7 @@ async function main() {
     throw new Problem(`Name one external group with --group. The app has: ${names}.`);
   }
   const group = candidates[0];
-  console.log(`External group: ${group.attributes.name}`);
+  for (const line of await describeGroup(api, group)) console.log(line);
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const results = await Promise.all(
