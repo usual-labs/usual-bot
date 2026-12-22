@@ -80,6 +80,7 @@
             view.movedByOthers = movedByOthers
             view.toNewest = toNewest
             view.times.cap = revealWidth
+            view.times.covered = context.environment.viewerCoversWindow
             context.coordinator.host?.rootView = root(for: view, context)
             view.follow(context.environment.conversationSight)
             view.fade = fade

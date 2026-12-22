@@ -110,6 +110,11 @@ struct SidewaysSwipe: Equatable {
     import AppKit
     import SwiftUI
 
+    extension EnvironmentValues {
+        /// The picture or table viewer is over the window, and takes its scrolling.
+        @Entry var viewerCoversWindow = false
+    }
+
     /// The scroll view under a Mac conversation (`TranscriptScrollView`), with the swipe for the
     /// times in front of AppKit's scrolling. Its own class, so the swipe's hooks sit apart from the
     /// conversation's scrolling: the subclass's wheel goes first (`TranscriptWheel`), and only a
@@ -119,7 +124,14 @@ struct SidewaysSwipe: Equatable {
         private(set) lazy var times = TimeSwipe(view: self)
 
         override func scrollWheel(with event: NSEvent) {
-            if !times.take(event, passOn: { super.scrollWheel(with: $0) }) { super.scrollWheel(with: event) }
+            if !times.take(event, passOn: { appKit($0) }) { appKit(event) }
+        }
+
+        private func appKit(_ event: NSEvent) {
+            #if DEBUG
+                times.handedOn?(event)
+            #endif
+            super.scrollWheel(with: event)
         }
 
         /// A chat kept out of sight (`TranscriptScrollView.shown`) keeps no times open.
@@ -143,15 +155,32 @@ struct SidewaysSwipe: Equatable {
     /// scroll events reach the conversation's scroll view (`TranscriptScrollView`) before AppKit
     /// scrolls with them; those of a swipe still being decided are held, and handed on as they
     /// were once it's the conversation's.
-    @MainActor final class TimeSwipe {
+    @MainActor final class TimeSwipe: NSObject {
         private weak var view: NSView?
         private var swipe = SidewaysSwipe(cap: 64)
         private var held: [NSEvent] = []
+        /// Held events put back in the queue for AppKit (`act`). Those AppKit's tracking doesn't
+        /// take come back here, and go straight on: decided once, never again.
+        private var replayed: [NSEvent] = []
+        #if DEBUG
+            /// Each event as it reaches AppKit through this view, and AppKit's live scroll, for tests.
+            var handedOn: ((NSEvent) -> Void)?
+            var liveScroll: ((Bool) -> Void)?
+        #endif
         /// Which spring back is running, so an older one ending doesn't close a newer reveal.
         private var springs = 0
         private var resignObserver: NSObjectProtocol?
-        /// AppKit is coasting the conversation after a scroll.
-        private var appKitCoasting = false
+        /// AppKit is scrolling the conversation with a gesture of its own, from the fingers' first
+        /// move to the end of its coasting: AppKit's own word for it, the live scroll it announces
+        /// (`NSScrollView.willStartLiveScrollNotification` to `didEndLiveScrollNotification`).
+        /// Whichever way its events came, through `take` or AppKit's own tracking, AppKit says.
+        private(set) var appKitScrolling = false {
+            didSet {
+                #if DEBUG
+                    liveScroll?(appKitScrolling)
+                #endif
+            }
+        }
         var reveal: TimeReveal? {
             didSet {
                 // The cap may have come first, at a zoom: the reveal is as wide as it.
@@ -172,9 +201,26 @@ struct SidewaysSwipe: Equatable {
 
         init(view: NSView) {
             self.view = view
+            super.init()
             #if DEBUG
                 forced = ProcessInfo.processInfo.arguments.contains("-demo-times")
             #endif
+            let center = NotificationCenter.default
+            center.addObserver(
+                self, selector: #selector(liveScrollStarted), name: NSScrollView.willStartLiveScrollNotification,
+                object: view)
+            center.addObserver(
+                self, selector: #selector(liveScrollEnded), name: NSScrollView.didEndLiveScrollNotification,
+                object: view)
+        }
+
+        @objc private func liveScrollStarted() { appKitScrolling = true }
+        @objc private func liveScrollEnded() { appKitScrolling = false }
+
+        /// Something over the whole window, the picture or table viewer, takes its scrolling, so
+        /// a swipe's end would never come: no times, nothing held, as when the window resigns.
+        var covered = false {
+            didSet { if covered { cancel() } }
         }
 
         /// A window that stops being key may not hear a swipe's end: its times go.
@@ -194,19 +240,20 @@ struct SidewaysSwipe: Equatable {
         func take(_ event: NSEvent, passOn: (NSEvent) -> Void) -> Bool {
             // A mouse's wheel has no phases, and is the conversation's.
             guard reveal != nil, event.type == .scrollWheel, event.hasPreciseScrollingDeltas else { return false }
-            if !event.momentumPhase.isEmpty {
-                let outcome = swipe.coasting()
-                appKitCoasting = outcome == .pass && !event.momentumPhase.contains(.ended)
-                return act(outcome, event, passOn)
+            // The queue hands back a copy: the same event by its time and what it says.
+            if let index = replayed.firstIndex(where: { Self.same($0, event) }) {
+                replayed.removeFirst(index + 1)
+                return false
             }
+            if !event.momentumPhase.isEmpty { return act(swipe.coasting(), event, passOn) }
             let phase = event.phase
             guard !phase.isEmpty else { return false }
             // AppKit tracks a gesture from its first event, `mayBegin` (fingers resting), and takes
             // the rest from the event queue itself: none would come here. So that's held with the
-            // rest until the swipe is decided; but fingers resting on a coasting conversation
-            // stop it, and that's AppKit's at once.
+            // rest until the swipe is decided; but fingers resting on a conversation AppKit is
+            // still coasting stop it, and that's AppKit's at once.
             if phase.contains(.mayBegin) {
-                guard !appKitCoasting else { return false }
+                guard !appKitScrolling else { return false }
                 start(event)
                 held = [event]
                 return true
@@ -220,10 +267,16 @@ struct SidewaysSwipe: Equatable {
             return act(swipe.moved(x: event.scrollingDeltaX * turn, y: event.scrollingDeltaY * turn), event, passOn)
         }
 
+        private static func same(_ one: NSEvent, _ other: NSEvent) -> Bool {
+            one.timestamp == other.timestamp && one.phase == other.phase && one.momentumPhase == other.momentumPhase
+                && one.scrollingDeltaX == other.scrollingDeltaX && one.scrollingDeltaY == other.scrollingDeltaY
+        }
+
         /// A new gesture: the last one's times go, if its end was lost.
         private func start(_ event: NSEvent) {
             if reveal?.isOpen == true, !forced { close(animated: false) }
             held = []
+            replayed = []
             swipe = SidewaysSwipe(cap: cap)
             swipe.began(contentTakesLeft: contentTakesLeft(event))
         }
@@ -231,6 +284,7 @@ struct SidewaysSwipe: Equatable {
         /// The chat went out of sight, or its window lost the swipe: no times, and nothing held.
         func cancel() {
             held = []
+            replayed = []
             if swipe.cancel() == .release || reveal?.isOpen == true, !forced { close(animated: false) }
         }
 
@@ -245,9 +299,8 @@ struct SidewaysSwipe: Equatable {
                 // queue itself, in a loop that ends with the gesture: handed on one by one, the
                 // later ones would reach it after the end. So they go back to the front of the
                 // queue, this one last, and the first is handed on.
-                for later in (held.dropFirst() + [event]).reversed() {
-                    NSApplication.shared.postEvent(later, atStart: true)
-                }
+                replayed = Array(held.dropFirst()) + [event]
+                for later in replayed.reversed() { NSApplication.shared.postEvent(later, atStart: true) }
                 held = []
                 passOn(first)
                 return true

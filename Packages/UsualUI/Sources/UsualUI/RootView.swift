@@ -645,6 +645,7 @@ struct ContactsSplitView<Footer: View>: View {
             .sheet(isPresented: $showsShortcuts) { KeyboardShortcutsSheet() }
             .tracksCommandHeld($commandHeld)
             .environment(\.messageBoxTakesTyping, !showsPalette && !showsPicture && !showsTable)
+            .environment(\.viewerCoversWindow, showsPicture || showsTable)
             .coversTooltips(showsPalette)
             .overlay {
                 if showsPalette {

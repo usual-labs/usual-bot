@@ -11,13 +11,12 @@
     /// never posted to the system. Each gesture also goes to a twin with no times to show, which
     /// takes `main`'s path: AppKit's.
     ///
-    /// Off unless `USUALBOT_EVENT_TESTS=1`, and run one at a time
-    /// (`swift test --filter "TimeSwipeEventTests/<name>"`): once AppKit has tracked a gesture in
-    /// the test process (`NSScrollingBehaviorConcurrentVBL`), the test runner ends the run with
-    /// status 0 after the current test, and every test after it is skipped unseen.
+    /// Off unless `USUALBOT_EVENT_TESTS=1`, and run one process a test (`scripts/check.sh events`):
+    /// AppKit's state after a gesture it tracked, or one left hanging, stays for the process.
     @MainActor
     @Suite(
-        .serialized, .enabled(if: ProcessInfo.processInfo.environment["USUALBOT_EVENT_TESTS"] == "1"))
+        .serialized, .enabled(if: ProcessInfo.processInfo.environment["USUALBOT_EVENT_TESTS"] == "1"),
+        EventTestRun())
     struct TimeSwipeEventTests {
         enum Phase: Int64 {
             case none = 0, began = 1, changed = 2, ended = 4, cancelled = 8, mayBegin = 128
@@ -78,7 +77,10 @@
                 fatalError("no table")
             }()
 
-            init(reveal: Bool, startingAt offset: CGFloat = 1000) {
+            /// What reached AppKit through the view's `scrollWheel(with:)`.
+            var handedOn: [NSEvent] = []
+
+            init(reveal: Bool, startingAt offset: CGFloat = 1000, height: CGFloat = Chat.height) {
                 window = NSWindow(
                     contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.borderless],
                     backing: .buffered, defer: false)
@@ -92,15 +94,16 @@
                         TableCard(table: Self.table).frame(width: 500)
                         Color.clear.frame(maxHeight: .infinity)
                     }
-                    .frame(width: 800, height: Self.height, alignment: .top))
+                    .frame(width: 800, height: height, alignment: .top))
                 host.sizingOptions = []
                 view.hold(host)
                 window.contentView = view
                 view.frame = NSRect(x: 0, y: 0, width: 800, height: 600)
-                view.measured(Self.height)
-                view.used(CGRect(x: 0, y: 0, width: 800, height: Self.height))
+                view.measured(height)
+                view.used(CGRect(x: 0, y: 0, width: 800, height: height))
                 self.reveal = reveal ? TimeReveal() : nil
                 view.times.reveal = self.reveal
+                view.times.handedOn = { [unowned self] in self.handedOn.append($0) }
                 settle()
                 view.scroll(toOffset: offset)
                 settle()
@@ -124,15 +127,42 @@
                 to target: ((NSEvent) -> Void)? = nil
             ) {
                 let app = NSApplication.shared
-                for step in steps {
-                    app.postEvent(TimeSwipeEventTests.event(step, at: point, inverted: inverted), atStart: false)
-                }
-                while let event = app.nextEvent(matching: .scrollWheel, until: nil, inMode: .default, dequeue: true) {
-                    if let target { target(event) } else { view.scrollWheel(with: event) }
-                    settle(0)
+                Self.nested {
+                    for step in steps {
+                        app.postEvent(TimeSwipeEventTests.event(step, at: point, inverted: inverted), atStart: false)
+                    }
+                    var dispatched = 0
+                    while let event = app.nextEvent(matching: .scrollWheel, until: nil, inMode: .default, dequeue: true)
+                    {
+                        if let target { target(event) } else { self.view.scrollWheel(with: event) }
+                        self.settle(0)
+                        // An event handed round and round would never end the loop.
+                        dispatched += 1
+                        if dispatched > 4 * steps.count + 4 {
+                            Issue.record("\(dispatched) events dispatched for \(steps.count) sent")
+                            break
+                        }
+                    }
                 }
                 // Long enough for an overscroll to spring back.
                 settle(1.2)
+            }
+
+            /// Runs `body` inside a run of the main run loop of its own. Posting an event to the app's
+            /// queue stops the run loop's current run; outside a nested run that's the test runner's
+            /// own, which then ends the process with status 0 after the test, unreported, and every
+            /// test after it unrun.
+            static func nested(_ body: @escaping () -> Void) {
+                var done = false
+                let timer = CFRunLoopTimerCreateWithHandler(nil, CFAbsoluteTimeGetCurrent(), 0, 0, 0) { _ in
+                    MainActor.assumeIsolated {
+                        body()
+                        done = true
+                    }
+                }
+                CFRunLoopAddTimer(CFRunLoopGetMain(), timer, .defaultMode)
+                while !done { _ = CFRunLoopRunInMode(.defaultMode, 0.05, false) }
+                CFRunLoopTimerInvalidate(timer)
             }
 
             /// Where a view inside sits in the window, from its middle.
@@ -305,6 +335,156 @@
             chat.close()
         }
 
+        // MARK: Coasting, as AppKit knows it
+
+        /// AppKit tracks a flick from its first event and takes its coasting from the queue too:
+        /// not one coasting event reaches `scrollWheel(with:)`, so a flag kept from them would say
+        /// "not coasting" all through it. AppKit's live scroll is what says.
+        @Test func appKitTakesAFlicksCoastingItselfAndSaysWhenItsScrolling() {
+            let chat = Chat(reveal: true)
+            var scrolling: [Bool] = []
+            chat.view.times.liveScroll = { scrolling.append($0) }
+            chat.send(Self.gesture((0..<6).map { _ in Step(dx: 0, dy: -20) }, coast: [-15, -12, -9, -4]))
+            print("time swipe events: a flick reached AppKit through the view as \(chat.handedOn.map(\.phase))")
+            #expect(chat.handedOn.allSatisfy { $0.momentumPhase.isEmpty })
+            #expect(scrolling == [true, false])
+            #expect(!chat.view.times.appKitScrolling)
+            chat.close()
+        }
+
+        /// While AppKit scrolls the chat (its coasting included), resting fingers are AppKit's at
+        /// once, to stop it; once it says it's done, they're a possible swipe again, and the very
+        /// next swipe to the left opens the times. Made events don't coast, so AppKit's word is
+        /// given here as it gives it.
+        @Test func restingFingersOnAChatAppKitIsScrollingAreItsAndTheNextSwipeOpens() {
+            let chat = Chat(reveal: true)
+            let center = NotificationCenter.default
+            center.post(name: NSScrollView.willStartLiveScrollNotification, object: chat.view)
+            chat.send([Step(phase: .mayBegin)])
+            #expect(chat.handedOn.map(\.phase) == [.mayBegin])
+            chat.send([Step(phase: .cancelled)])
+            // The coast stopped.
+            center.post(name: NSScrollView.didEndLiveScrollNotification, object: chat.view)
+            chat.handedOn = []
+            chat.send([Step(phase: .mayBegin), Step(dx: -6, dy: 0, phase: .began), Step(dx: -6, dy: 0)])
+            #expect(chat.handedOn.isEmpty)
+            #expect(chat.reveal?.isOpen == true)
+            chat.send([Step(phase: .ended)])
+            #expect(chat.reveal?.isOpen == false)
+            chat.close()
+        }
+
+        // MARK: A chat too short to scroll
+
+        /// A chat shorter than its view, bouncing or not: AppKit still tracks a gesture from its
+        /// first event, and takes the rest itself. What reaches it through the view comes once,
+        /// in order, and nothing goes round (`send` counts).
+        @Test(arguments: [NSScrollView.Elasticity.none, .automatic])
+        func aChatTooShortToScrollTakesEachEventOnceInOrder(bounce: NSScrollView.Elasticity) {
+            let chat = Chat(reveal: true, startingAt: 0, height: 300)
+            chat.view.verticalScrollElasticity = bounce
+            func sent(_ steps: [Step]) -> [String] {
+                steps.map { "\($0.phase) \($0.momentum) \(Int($0.dx)) \(Int($0.dy))" }
+            }
+            let phases: [(NSEvent.Phase, Phase)] = [
+                (.mayBegin, .mayBegin), (.began, .began), (.changed, .changed), (.ended, .ended),
+                (.cancelled, .cancelled),
+            ]
+            let momenta: [(NSEvent.Phase, Momentum)] = [(.began, .began), (.changed, .changed), (.ended, .ended)]
+            func reached() -> [String] {
+                chat.handedOn.map { event in
+                    let phase = phases.first { $0.0 == event.phase }?.1 ?? .none
+                    let momentum = momenta.first { $0.0 == event.momentumPhase }?.1 ?? .none
+                    return "\(phase) \(momentum) \(Int(event.scrollingDeltaX)) \(Int(event.scrollingDeltaY))"
+                }
+            }
+            /// Every event once, in order: all of them, or (AppKit tracking) the first few.
+            func once(_ steps: [Step], _ what: String) {
+                print(
+                    "time swipe events: short chat, \(bounce == .none ? "no bounce" : "bounce"), \(what): \(reached())")
+                let all = sent(steps)
+                #expect(!reached().isEmpty)
+                #expect(reached() == Array(all.prefix(reached().count)))
+                #expect(Set(chat.handedOn.map(ObjectIdentifier.init)).count == chat.handedOn.count)
+            }
+            // A vertical gesture, its first events held and then handed on.
+            let vertical = Self.gesture(
+                [Step(dx: 0, dy: -1), Step(dx: 0, dy: -2)] + (0..<5).map { _ in Step(dx: 0, dy: -10) })
+            chat.send(vertical)
+            once(vertical, "vertical")
+            #expect(chat.reveal?.isOpen == false)
+            // A swipe to the left: the times', none of it AppKit's.
+            chat.handedOn = []
+            chat.send(Self.gesture((0..<5).map { _ in Step(dx: -12, dy: 0) }))
+            #expect(chat.handedOn.isEmpty)
+            #expect(chat.reveal?.isOpen == false)
+            // A nudge under the deciding distance: AppKit's when the fingers lift.
+            chat.handedOn = []
+            let nudge = Self.gesture([Step(dx: 0, dy: -1), Step(dx: 0, dy: -1)])
+            chat.send(nudge)
+            once(nudge, "nudge")
+            #expect(chat.reveal?.isOpen == false)
+            #expect(chat.offset == 0)
+            chat.close()
+        }
+
+        /// Where AppKit doesn't track a gesture, the events put back in the queue come back
+        /// through the view: each goes on once, in order, and the swipe isn't decided again. Here
+        /// "AppKit" is a list that tracks nothing.
+        @Test func whereAppKitDoesntTrackEventsPutBackComeBackOnceAndArentDecidedAgain() {
+            let view = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+            let times = TimeSwipe(view: view)
+            times.reveal = TimeReveal()
+            var appKit: [NSEvent] = []
+            var taken = 0
+            // Held until 4 points: may-begin, began and the first change; handed on at the second.
+            let steps = Self.gesture([
+                Step(dx: 0, dy: -1), Step(dx: 0, dy: -2), Step(dx: 0, dy: -10), Step(dx: 0, dy: -10),
+            ])
+            let app = NSApplication.shared
+            Chat.nested {
+                for step in steps { app.postEvent(Self.event(step, at: Self.open, inverted: true), atStart: false) }
+                while let event = app.nextEvent(matching: .scrollWheel, until: nil, inMode: .default, dequeue: true) {
+                    taken += 1
+                    if !times.take(event, passOn: { appKit.append($0) }) { appKit.append(event) }
+                    if taken > 3 * steps.count { break }
+                }
+            }
+            let dy = appKit.map { Int($0.scrollingDeltaY) }
+            print(
+                "time swipe events: AppKit tracking nothing got \(appKit.map(\.phase.rawValue)) \(dy), \(taken) taken")
+            #expect(appKit.map(\.phase) == [.mayBegin, .began, .changed, .changed, .changed, .ended])
+            #expect(dy == [0, -1, -2, -10, -10, 0])
+            // The three put back come round once: sent, and the may-begin's three after it.
+            #expect(taken == steps.count + 3)
+        }
+
+        // MARK: Something over the window
+
+        /// The picture or table viewer opening over the window takes its scrolling: open times
+        /// close, and events held for a swipe being decided are dropped, as when the window resigns.
+        @Test func aViewerOverTheWindowClosesTheTimesAndDropsWhatsHeld() {
+            let chat = Chat(reveal: true)
+            chat.send([Step(phase: .mayBegin), Step(dx: -10, dy: 0, phase: .began), Step(dx: -10, dy: 0)])
+            #expect(chat.reveal?.isOpen == true)
+            chat.view.times.covered = true
+            #expect(chat.reveal?.isOpen == false)
+            #expect(chat.reveal?.offset == 0)
+            chat.view.times.covered = false
+            // Held: too short to tell; then covered.
+            chat.handedOn = []
+            chat.send([Step(phase: .mayBegin), Step(dx: 0, dy: -1, phase: .began)])
+            #expect(chat.handedOn.isEmpty)
+            chat.view.times.covered = true
+            chat.view.times.covered = false
+            // Nothing held comes out later, with the next gesture.
+            chat.send([Step(phase: .mayBegin), Step(dx: -6, dy: 0, phase: .began), Step(dx: -6, dy: 0)])
+            #expect(chat.handedOn.isEmpty)
+            #expect(chat.reveal?.isOpen == true)
+            chat.send([Step(phase: .ended)])
+            chat.close()
+        }
+
         // MARK: Sideways content under the fingers
 
         @Test func overACodeBlockOrTableCardThatCanScrollThatWayTheContentKeepsTheSwipe() throws {
@@ -328,6 +508,84 @@
                 #expect(chat.reveal?.isOpen == false)
             }
             chat.close()
+        }
+
+        /// The window's own routing, done as it does it for a scroll event: to the view under the
+        /// pointer (`hitTest`), whose responder chain takes it from there. Made events have no
+        /// window (`NSEvent.window` is nil, so `NSWindow.sendEvent` drops them) unless the window
+        /// is on screen, which a test mustn't do. A code block or table card keeps a swipe to the
+        /// left even at its end, where it bounces: over one the times don't open. A vertical
+        /// gesture over one goes on to the conversation.
+        @Test func throughHitTestingTheCodeBlockOrTableCardUnderTheFingersKeepsTheSwipe() throws {
+            let chat = Chat(reveal: true)
+            for scroll in chat.sideways {
+                let point = chat.middle(of: scroll)
+                let frame = try #require(chat.window.contentView?.superview)
+                let under = try #require(frame.hitTest(frame.convert(point, from: nil)))
+                #expect(under.enclosingScrollView === scroll)
+                chat.handedOn = []
+                chat.send(Self.gesture((0..<6).map { _ in Step(dx: -12, dy: 0) }), at: point) {
+                    under.scrollWheel(with: $0)
+                }
+                print(
+                    "time swipe events: through \(type(of: under)), the inner one went to \(scroll.documentVisibleRect.minX); the conversation's view got \(chat.handedOn.count)"
+                )
+                #expect(scroll.documentVisibleRect.minX == 72)
+                #expect(chat.handedOn.isEmpty)
+                #expect(chat.reveal?.isOpen == false)
+                // At its right end the inner one has no more that way.
+                let document = try #require(scroll.documentView)
+                scroll.contentView.scroll(to: NSPoint(x: document.bounds.width - scroll.contentView.bounds.width, y: 0))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                let end = scroll.documentVisibleRect.minX
+                chat.send([Step(phase: .mayBegin), Step(dx: -6, dy: 0, phase: .began), Step(dx: -6, dy: 0)], at: point)
+                {
+                    under.scrollWheel(with: $0)
+                }
+                print(
+                    "time swipe events: at its end, the inner one at \(scroll.documentVisibleRect.minX) of \(end); times open \(chat.reveal?.isOpen == true); the conversation's view got \(chat.handedOn.count)"
+                )
+                #expect(chat.reveal?.isOpen == false)
+                #expect(chat.handedOn.isEmpty)
+                chat.send([Step(phase: .ended)], at: point) { under.scrollWheel(with: $0) }
+                #expect(scroll.documentVisibleRect.minX == end)
+                // Up and down over it, the conversation scrolls as it does without the swipe.
+                let start = chat.offset
+                chat.handedOn = []
+                let vertical = Self.gesture((0..<5).map { _ in Step(dx: 0, dy: -10) })
+                chat.send(vertical, at: point) { under.scrollWheel(with: $0) }
+                let twin = Chat(reveal: false)
+                let twinUnder = twin.window.contentView?.superview.flatMap { $0.hitTest($0.convert(point, from: nil)) }
+                twin.send(vertical, at: point) { twinUnder?.scrollWheel(with: $0) }
+                print(
+                    "time swipe events: a vertical gesture over it moved the conversation \(chat.offset - start), its twin \(twin.offset - start) ; the view got \(chat.handedOn.map(\.phase))"
+                )
+                #expect(chat.offset == twin.offset)
+                twin.close()
+                chat.view.scroll(toOffset: start)
+                chat.settle()
+            }
+            chat.close()
+        }
+    }
+
+    /// A test that hangs in AppKit's tracking (waiting for an event that never comes) ends the
+    /// process, failing, instead of the run.
+    struct EventTestRun: SuiteTrait, TestTrait, TestScoping {
+        var isRecursive: Bool { true }
+
+        func provideScope(
+            for test: Test, testCase: Test.Case?, performing function: @Sendable () async throws -> Void
+        ) async throws {
+            guard testCase != nil else { return try await function() }
+            let name = test.name
+            let watchdog = DispatchWorkItem {
+                print("TimeSwipeEventTests: \(name) hung, for 2 minutes")
+                exit(3)
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 120, execute: watchdog)
+            defer { watchdog.cancel() }
+            try await function()
         }
     }
 
