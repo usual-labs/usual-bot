@@ -13,7 +13,7 @@
     /// resize, a narrower column and a zoom step, every message's words still wrap at the text
     /// view's width, as a fresh layout does, and what's drawn from the layout (a selection and
     /// its Reply button, a link under the pointer, Find's marks) sits on the words.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(10))) struct MessageTextFrameTests {
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct MessageTextFrameTests {
         @MainActor @Observable final class State {
             var zoom: DynamicTypeSize = .large
             var sidebar: CGFloat = 0

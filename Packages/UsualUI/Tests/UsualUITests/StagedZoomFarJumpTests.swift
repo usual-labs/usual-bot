@@ -9,7 +9,7 @@
     /// A zoom's held rows (`StagedZoom`) and a far jump's window of its own (`TranscriptWindow.go`)
     /// meet in the same rows: in the demo's Scribe chat, on real views, each row in sight is at the
     /// window's zoom and nothing is drawn over anything else, whichever came first.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(10))) struct StagedZoomFarJumpTests {
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct StagedZoomFarJumpTests {
         /// This suite's own catch-up: others running alongside zoom too.
         static let catchUp = ZoomCatchUp()
 
@@ -93,18 +93,23 @@
                 }
             }
 
-            /// Lays out and lets the main queue run until a layout changes no row's height and
-            /// nothing has been let go since it: what comparing heights needs, however many layouts
-            /// that takes. A fixed time (it was 50 ms) gave a busy runner fewer of them.
+            /// Lays out and lets the main queue run until a check finds no row's height changed and
+            /// nothing let go since the one before: what comparing heights needs, however many
+            /// layouts that takes. Between two checks there's always a layout pass (`wait`), so a
+            /// release that nothing lays out again (a held row whose body never ran has no signal)
+            /// can't keep it waiting.
             func settled(sourceLocation: SourceLocation = #_sourceLocation) async throws {
-                var last: [Int: CGFloat]?
+                var last: (heights: [Int: CGFloat], events: Int)?
                 try await wait("the rows to settle", sourceLocation: sourceLocation) {
                     let now = heights
-                    defer { last = now }
-                    let letGo = anchor?.events.last.map { if case .released = $0 { true } else { false } } ?? false
+                    let events = anchor?.events ?? []
+                    defer { last = (now, events.count) }
+                    guard let last else { return false }
+                    // The log drops its oldest half as it grows: then count it all as new.
+                    let new = events.count >= last.events ? events[last.events...] : events[...]
+                    guard !new.contains(where: { if case .released = $0 { true } else { false } }) else { return false }
                     // Rows a spare lot adds meanwhile change nothing already placed.
-                    guard !letGo, let last else { return false }
-                    return now.allSatisfy { row, height in last[row].map { abs($0 - height) < 0.5 } ?? true }
+                    return now.allSatisfy { row, height in last.heights[row].map { abs($0 - height) < 0.5 } ?? true }
                 }
             }
 

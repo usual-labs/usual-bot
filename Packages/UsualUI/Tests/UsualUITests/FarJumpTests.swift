@@ -10,7 +10,7 @@
     /// builds the rows around it, not every row between it and the newest: in the demo's Scribe
     /// chat, 800 rows up, that held the Mac for seconds (December 2026). Counted by the rows Find
     /// knows are built (`FindMark`), which are also the only ones typing in Find goes to.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(10))) struct FarJumpTests {
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct FarJumpTests {
         /// A jump the test makes itself, as a search result's would come.
         @MainActor @Observable final class Jumps {
             var jump: MessageJump?
@@ -463,21 +463,23 @@
             let built = { [counts] in counts.rows(of: contact.id) }
             let newest = try #require(items.last?.id)
             try await wait("the newest") { built().contains(newest) }
-            // Far enough above the newest page for a window of its own, with about 70 rows to
-            // scroll back down through: each lot lays out every row built so far.
-            let target = items[items.count - 70].id
-            func jump() async throws {
+            func jump(to target: Int) async throws {
                 jumps.jump = MessageJump(contactID: contact.id, itemID: target)
                 try await wait("the jump") { built().contains(target) && jumps.jump == nil }
                 #expect(built().count <= 2 * TranscriptWindow.around + 1 + TranscriptWindow.page)
                 #expect(!built().contains(newest))
                 builtInOrderOnce(built(), of: rows)
             }
-            try await jump()
+            // Near the oldest edge, with fewer rows above it than a window has either side.
+            let oldest = items[10].id
+            try await jump(to: oldest)
             let scroll = try #require(scrollView())
             scroll.keyDown(with: key(119, "\u{F72B}", [.function]))
-            try await wait("the newest page") { built().contains(newest) && !built().contains(target) }
-            try await jump()
+            try await wait("the newest page") { built().contains(newest) && !built().contains(oldest) }
+            // Far enough above the newest page for a window of its own, with about 70 rows to
+            // scroll back down through: each lot lays out every row built so far.
+            let target = items[items.count - 70].id
+            try await jump(to: target)
             try await scrollDown(scroll, checking: { builtInOrderOnce(built(), of: rows) }) {
                 built().contains(newest)
             }

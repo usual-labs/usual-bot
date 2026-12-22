@@ -6,7 +6,7 @@ import Testing
 @testable import UsualUI
 
 /// Find counts in what a message draws (`FindText`), so what's counted and what's marked agree.
-@MainActor @Suite(.timeLimit(.minutes(10)))
+@MainActor @Suite(.timeLimit(.minutes(6)))
 struct FindTextTests {
     private func items(_ contents: [TranscriptItem.Content]) -> [TranscriptItem] {
         contents.enumerated().map { TranscriptItem(id: $0.offset, content: $0.element) }

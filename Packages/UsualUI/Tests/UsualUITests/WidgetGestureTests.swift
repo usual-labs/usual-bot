@@ -13,7 +13,7 @@
     /// suite's tests share the main thread, and on a busy runner a turn on it can take seconds.
     /// How long a tap lets a widget send (`WidgetIntent.tapWindow`) is tested with a given clock,
     /// in HermesKit's `WidgetSendTests`.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(10)))
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(6)))
     struct WidgetGestureTests {
         private static let html = """
             <a id="again" role="button" data-hermes-send="Check again"
