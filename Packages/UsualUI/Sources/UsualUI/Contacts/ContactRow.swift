@@ -191,17 +191,18 @@ struct RoleChip: View {
     }
 }
 
-/// The badge on an avatar that stands alone, in the rail and on a pinned chat: an amber dot when the
-/// agent needs you, the unread count, a green dot while it works, or a plain dot when the chat was
-/// marked unread. The count wins over working, and sends out the working ring meanwhile.
+/// The badge on an avatar that stands alone, in the rail and on the Mac's pinned chats: an amber dot
+/// when the agent needs you, the unread count, a green dot while it works, or a plain dot when the
+/// chat was marked unread (`UnreadMarks`). The count sends out the working ring meanwhile.
 struct AvatarBadge: View {
     let contact: Contact
 
     var body: some View {
-        if contact.activity == .needsYou {
+        switch UnreadMarks(contact, countBesideName: false).rim {
+        case .needsYou:
             NeedsYouDot()
-        } else if contact.unreadCount > 0 {
-            Text(contact.unreadCount, format: .number)
+        case .count(let count):
+            Text(count, format: .number)
                 .scaledFont(size: 10.5, weight: .semibold)
                 .foregroundStyle(Theme.primaryInk)
                 .padding(.horizontal, 4)
@@ -211,10 +212,12 @@ struct AvatarBadge: View {
                     if contact.activity == .working { WorkingPulse(color: Theme.online) }
                 }
                 .overlay(Capsule().strokeBorder(Theme.window, lineWidth: 2))
-        } else if contact.activity == .working {
+        case .working:
             WorkingDot()
-        } else if contact.isMarkedUnread {
+        case .markedUnread:
             UnreadDot().overlay(Circle().strokeBorder(Theme.window, lineWidth: 2))
+        case nil:
+            EmptyView()
         }
     }
 }
@@ -232,10 +235,12 @@ struct UnreadDot: View {
 
 /// An agent is waiting on you. A dot, so the preview keeps its room.
 struct NeedsYouDot: View {
+    var size: CGFloat = 12
+
     var body: some View {
         Circle()
             .fill(Theme.needsYouInk)
-            .zoomedFrame(width: 12, height: 12)
+            .zoomedFrame(width: size, height: size)
             .overlay(Circle().strokeBorder(Theme.window, lineWidth: 2))
             .accessibilityElement()
             .accessibilityLabel(Text("Needs you"))
@@ -244,11 +249,13 @@ struct NeedsYouDot: View {
 
 /// An agent is at work, the badge's form of `StatusDot`.
 struct WorkingDot: View {
+    var size: CGFloat = 12
+
     var body: some View {
         Circle()
             .fill(Theme.online)
             .background(WorkingPulse(color: Theme.online))
-            .zoomedFrame(width: 12, height: 12)
+            .zoomedFrame(width: size, height: size)
             .overlay(Circle().strokeBorder(Theme.window, lineWidth: 2))
             .accessibilityElement()
             .accessibilityLabel(Text("Working"))

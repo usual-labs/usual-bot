@@ -14,6 +14,7 @@
 
         /// An offscreen window kept for the rest of the run.
         static func make(width: CGFloat, height: CGFloat, style: NSWindow.StyleMask = [.titled]) -> NSWindow {
+            TestLoad.startIfAsked()
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: style, backing: .buffered,
                 defer: false)
