@@ -48,6 +48,7 @@ struct ThreadPane: View {
     /// An edit or Try Again that removes enough to ask first.
     @State private var rewindRequest: RewindRequest?
     @State private var calling = false
+    private static let callBarSlide = Animation.smooth(duration: 0.25)
     @State private var isDropTarget = false
     @State private var showsComputer = false
     @State private var showsBrowser = false
@@ -104,15 +105,20 @@ struct ThreadPane: View {
             }
             // The call bar floats under the name; the conversation scrolls on behind it, faded by
             // the scroll edge as under the bars.
-            .safeAreaBar(edge: .top, spacing: 0) {
+            .paneBar(edge: .top) {
                 if calling, let thread {
                     CallBar(contact: contact, thread: thread) { calling = false }
                         .padding(.top, 4)
                         .padding(.bottom, 8)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        // iPhone: only the bar slides. Its room over the conversation comes in one
+                        // step: grown a frame at a time with it, the chat at its end jumped down and
+                        // back up to 15 pt on single frames (iOS 27 Simulator, December 2026).
+                        .transition(.move(edge: .top).combined(with: .opacity).animation(Self.callBarSlide))
                 }
             }
-            .animation(.smooth(duration: 0.25), value: calling)
+            #if os(macOS)
+                .animation(Self.callBarSlide, value: calling)
+            #endif
             .chatFinding(
                 finder, chat: contact.id, isRoom: false, items: { [thread] in thread?.state.items ?? [] },
                 hasAll: { [thread] in thread?.hasFullHistory ?? false }
@@ -786,7 +792,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
             conversation
                 .environment(\.composerRoom, composer)
                 .environment(\.headerFade, fade)
-                .safeAreaBar(edge: .top, spacing: 0) {
+                // Not clipped: the buttons slide past the chat's edge with a side panel's.
+                .paneBar(edge: .top, clips: false) {
                     // Right-click the name: Open in New Window and Copy Link, as on its sidebar row.
                     top.contextMenu { ChatLinkItems(chat: chat, divided: false) }
                         // Kept clear of the buttons on both sides, so it stays centred: in a narrow
@@ -835,7 +842,7 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
         private func iPhoneBottomBar(_ conversation: some View, _ bar: some View) -> some View {
             conversation
                 .topEdgeScrim()
-                .safeAreaBar(edge: .bottom, spacing: 0) {
+                .paneBar(edge: .bottom) {
                     bar.environment(\.keyboardUp, bottomInset > homeIndicator)
                         .composerFloor()
                         .padding(.top, ComposerFloor.clearance)

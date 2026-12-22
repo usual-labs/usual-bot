@@ -134,6 +134,16 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   400 ms stall (seen on the Mac, when it moved too). The next page now waits until the move is
   reported (`movingAbove`). The Mac makes no move for a lot, so it has nothing to wait for.
   No bench looks for that jump on iPhone: `USUALBOT_SCROLL_BENCH` is the Mac's.
+- **On iPhone a bar over the top must take its room in one step.** Animated with the bar, the
+  top inset grows a frame at a time, and each frame's height is reported a report before its
+  inset. Following the end, the policy then reads the chat as a few points short and restarts its
+  glide on every frame. The chat at its end jumped down and back on single frames by up to 15 pt as
+  a call started. That happened on `main` too: its 12 fps clips missed it, and 25 fps clips caught
+  it. Read a little way up, the chat stayed still. The call bar now animates only its own
+  transition (`.transition(….animation(…))`), not the change of `calling`, so its room comes at
+  once and the start of a call moves nothing (December 2026, Simulator). Find's bar still animates
+  with its inset, and moves the same as on `main`. Hosting the call bar as on `main` (no
+  `paneBar` frame or side clip) changed nothing here.
 - **On iPhone a move made under a finger doesn't hold.** The drag puts its own offset back on the
   next frame, so the move for a page added mid-drag landed and was undone: the reader jumped a page
   up, looked near the top again, and the next page came at once. On the developer's iPhone each
@@ -336,6 +346,14 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   asks for the conversation's minimum on each update, and so does the window for its minimum size:
   about a fifth of switching chats. `ConversationScroll` sits in `TakesOfferedSize`, which answers
   with the space offered and measures only for an ideal size.
+- **On iPhone a bar over the conversation that asks for more width widens the whole pane.** The
+  call bar's row needed 408 pt on a 402 pt phone: the conversation and the message box took 408 too,
+  so every message re-wrapped and the chat jumped when a call started and again when it ended.
+  The Mac's `safeAreaBar` keeps the pane's width in tests, with or without a navigation stack, so
+  only the phone shows it. Host a pane's bars with `paneBar`, which gives them exactly the pane's
+  width and clips at its sides; a bar clipped there is still a bug to fix in that bar. The call
+  bar's row (`CallBarRow`) gives way by construction: fewer dots, then tighter spacing, then no
+  avatar.
 - **An `.id` on a pane's content reaches what's modified onto it.** `ThreadPane` and `RoomPane`
   give the transcript its chat's ID, then hang the header and message box on `content` as
   modifiers (`chatBars`). Bare, the ID rebuilt those too on every switch: every NSView in the box,

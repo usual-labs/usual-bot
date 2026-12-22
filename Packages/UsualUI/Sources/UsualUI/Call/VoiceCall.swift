@@ -41,12 +41,17 @@ final class VoiceCall {
     /// How loud you are, 0…1.
     private(set) var level = 0.0
     var muted = false {
-        didSet { audio?.setMuted(muted) }
+        // The audio reads the same switch, from before it's up (`CallMicrophone`).
+        didSet { microphone.muted = muted }
     }
 
     let thread: ChatThread
-    private var audio: CallAudio?
-    private var recognizer = SFSpeechRecognizer(locale: CallSettings.language)
+    @ObservationIgnored private let microphone = CallMicrophone<CallAudio>(
+        make: { try CallAudio.start(mute: $0) }, shut: { $0.shutdown() })
+    private var audio: CallAudio? { microphone.audio }
+    // Made when the call starts, not with it: `CallBar` makes a call each time its chat's view
+    // updates and keeps only the first, and these two cost the main thread at every one.
+    @ObservationIgnored private lazy var recognizer = SFSpeechRecognizer(locale: CallSettings.language)
     private var recognition: SFSpeechRecognitionTask?
     /// Which recognition is current; callbacks from earlier ones are ignored.
     private var listenToken = 0
@@ -54,7 +59,7 @@ final class VoiceCall {
     private var onDevice = true
     private var pause: Task<Void, Never>?
     private var loop: Task<Void, Never>?
-    private let synthesizer = AVSpeechSynthesizer()
+    @ObservationIgnored private lazy var synthesizer = AVSpeechSynthesizer()
     private var reply = SpokenReply()
     /// Sentences waiting to be spoken.
     private var queue: [String] = []
@@ -83,8 +88,8 @@ final class VoiceCall {
             return
         }
         do {
-            let audio = try CallAudio.start()
-            self.audio = audio
+            // `nil`: the call ended while the microphone started, and it's stopped again.
+            guard let audio = try await microphone.start() else { return }
             cancelsEcho = audio.cancelsEcho
             Self.log.notice(
                 "Call audio started, echo cancellation \(audio.cancelsEcho ? "on" : "off", privacy: .public)")
@@ -123,8 +128,7 @@ final class VoiceCall {
         pause?.cancel()
         recognition?.cancel()
         synthesizer.stopSpeaking(at: .immediate)
-        audio?.shutdown()
-        audio = nil
+        microphone.end()
     }
 
     /// The language changed in the settings: listen in the new one.
