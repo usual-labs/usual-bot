@@ -48,6 +48,7 @@ struct ThreadPane: View {
     /// An edit or Try Again that removes enough to ask first.
     @State private var rewindRequest: RewindRequest?
     @State private var calling = false
+    private static let callBarSlide = Animation.smooth(duration: 0.25)
     @State private var isDropTarget = false
     @State private var showsComputer = false
     @State private var showsBrowser = false
@@ -109,10 +110,15 @@ struct ThreadPane: View {
                     CallBar(contact: contact, thread: thread) { calling = false }
                         .padding(.top, 4)
                         .padding(.bottom, 8)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        // iPhone: only the bar slides. Its room over the conversation comes in one
+                        // step: grown a frame at a time with it, the chat at its end jumped down and
+                        // back up to 15 pt on single frames (iOS 27 Simulator, December 2026).
+                        .transition(.move(edge: .top).combined(with: .opacity).animation(Self.callBarSlide))
                 }
             }
-            .animation(.smooth(duration: 0.25), value: calling)
+            #if os(macOS)
+                .animation(Self.callBarSlide, value: calling)
+            #endif
             .chatFinding(
                 finder, chat: contact.id, isRoom: false, items: { [thread] in thread?.state.items ?? [] },
                 hasAll: { [thread] in thread?.hasFullHistory ?? false }

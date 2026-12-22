@@ -134,6 +134,16 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   400 ms stall (seen on the Mac, when it moved too). The next page now waits until the move is
   reported (`movingAbove`). The Mac makes no move for a lot, so it has nothing to wait for.
   No bench looks for that jump on iPhone: `USUALBOT_SCROLL_BENCH` is the Mac's.
+- **On iPhone a bar over the top must take its room in one step.** Animated with the bar, the
+  top inset grows a frame at a time, and each frame's height is reported a report before its
+  inset. Following the end, the policy then reads the chat as a few points short and restarts its
+  glide on every frame. The chat at its end jumped down and back on single frames by up to 15 pt as
+  a call started. That happened on `main` too: its 12 fps clips missed it, and 25 fps clips caught
+  it. Read a little way up, the chat stayed still. The call bar now animates only its own
+  transition (`.transition(….animation(…))`), not the change of `calling`, so its room comes at
+  once and the start of a call moves nothing (December 2026, Simulator). Find's bar still animates
+  with its inset, and moves the same as on `main`. Hosting the call bar as on `main` (no
+  `paneBar` frame or side clip) changed nothing here.
 - **On iPhone a move made under a finger doesn't hold.** The drag puts its own offset back on the
   next frame, so the move for a page added mid-drag landed and was undone: the reader jumped a page
   up, looked near the top again, and the next page came at once. On the developer's iPhone each
