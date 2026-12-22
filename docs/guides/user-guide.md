@@ -175,9 +175,11 @@ section.
 - **Reorder them:** a new pin goes after the others, and pinned chats stay where you put them
   however recent their messages. On the Mac, drag an avatar onto another to take its place. On
   either, choose **Move Left** or **Move Right** from its menu.
-- A pinned chat shows its name without a preview. A number on its avatar counts unread replies, an
-  amber dot means it needs you, a green dot that it's working, and a plain dot that it's marked
-  unread.
+- A pinned chat shows its name without a preview, in bold while it has something unread if the
+  whole name fits in bold (a long name stays as it was rather than lose letters). On iPhone
+  a number beside the name counts unread replies, or a plain dot says it's marked unread; on its
+  avatar, an amber dot means it needs you and a green dot that it's working. On the Mac, the avatar
+  carries one of these: the amber dot, else the number, else the green dot, else the plain dot.
 - A search lists pinned chats first, marked with a pin. Quick Message lists them first too.
 
 A Bot's pin is saved on the Bot, so it's pinned on your other devices and in the Hermes desktop
@@ -447,15 +449,10 @@ sending also puts the keyboard away; tap the message box to write again.
   opens the table over the window (full screen on iPhone), with Zoom In, Zoom Out and Copy at the
   bottom: ⌘+, ⌘− and ⌘0 on the Mac, or pinch on iPhone. The arrow keys, Page Up and Down, Space,
   Home and End scroll it. Esc, Close or a click beside it closes it.
-- **Sources.** When the Bot searched the web or read pages to answer, a row of cards under its reply
-  names each page and its site. Click or tap one to read what the Bot read there and open the page.
-  A chat reloaded from the gateway knows only the pages the Bot read, not their titles or what it
-  found in a search. Rooms don't show sources.
-- **Link previews.** Links in a reply get a card with the page's title and icon, which your device
-  fetches from the site itself (so the site sees your address, as it does for a reply's web images).
-  A post on X shows as the post: who wrote it, its words, its first picture, and how many replies
-  and likes it has, which your device reads from X. Tap it to open the post.
-  Turn them off in Settings › General with **Show link previews**.
+- **Posts on X.** A post on X a reply links to shows as the post: who wrote it, its words, its
+  first picture, and how many replies and likes it has, which your device reads from X (so X sees
+  your address). Tap it to open the post. Turn them off in Settings › General with **Show posts
+  from X**. Other links show only in the reply's words.
 - **Pull requests and issues.** A GitHub pull request or Linear issue a reply links to gets a chip
   with its state, such as **PR #128 Merged** or **ENG-42 In Progress**. Hold the pointer over it on
   the Mac, or touch and hold it on iPhone, to see its title. Hermes 1.0 looks it up with the Bot's
@@ -926,7 +923,8 @@ Bot's name above the chat):
     sentence as it's written. Voice, speed and language are set on the gateway. If the gateway
     can't hear or speak, the call says why; **Use On-device** carries on with your device's speech.
   - **GPT-Live** uses OpenAI's realtime voice through your gateway, for a more natural
-    conversation. It's offered when the gateway has an OpenAI key, and OpenAI bills the minutes.
+    conversation. It's offered when the gateway has an OpenAI key (OpenAI bills the minutes), a
+    ChatGPT sign-in (your subscription's voice allowance) or a paid Nous account.
   - **Automatic** uses GPT-Live when the Bot's gateway is set to it, and On-device otherwise.
     Gateway is never picked for you.
 
@@ -1520,8 +1518,8 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   the window bigger or smaller, from 80% to 150%: text, pictures, the sidebar, the message column
   and the side panels. **View › Zoom In** (⌘+), **Zoom Out** (⌘−) and **Actual Size** (⌘0) do the
   same, and the quick message panel and sheets follow it. Switches, pop-up menus and the toolbar's
-  buttons, which the Mac draws itself, keep their size. **Show link previews** turns the cards for
-  links in replies on or off. **Hidden Bots** lists the Bots
+  buttons, which the Mac draws itself, keep their size. **Show posts from X** turns the cards for
+  posts on X in replies on or off. **Hidden Bots** lists the Bots
   you've hidden, with **Show** to put each back in the sidebar. On Mac, choose Return or ⌘Return to send messages, and whether to launch at login.
   **Labs** holds features being tried out, each off until you turn it on, with a line saying what
   it does. For now it's the Mac's **Show an outline beside long chats**.

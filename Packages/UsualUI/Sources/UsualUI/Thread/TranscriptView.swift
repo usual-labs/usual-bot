@@ -298,7 +298,6 @@ struct TranscriptView: View, @MainActor Equatable {
                 item: shown, agentName: agentName, joinsAbove: joins.above, joinsBelow: joins.below,
                 spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
                 working: isLast ? working : nil,
-                sources: ThreadState.sources(in: items, replyAt: index),
                 isWriting: isLast && thread.state.isRunning
             )
             .equatable()
@@ -527,8 +526,6 @@ struct ItemView: View, Equatable {
     /// Rooms only: who wrote a member's reply. A value, not a way to look one up, so two rows
     /// can be compared.
     var author: MemberAuthor? = nil
-    /// The pages the reply's turn searched or read (`ThreadState.sources`), shown under it.
-    var sources: [WebSource] = []
     /// The reply is still coming in. Its dates, places, numbers and paths are found once it's
     /// done, not on each word.
     var isWriting = false
@@ -539,7 +536,7 @@ struct ItemView: View, Equatable {
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.item == rhs.item && lhs.agentName == rhs.agentName && lhs.joinsAbove == rhs.joinsAbove
             && lhs.joinsBelow == rhs.joinsBelow && lhs.spokenTexts == rhs.spokenTexts && lhs.working == rhs.working
-            && lhs.author == rhs.author && lhs.sources == rhs.sources && lhs.isWriting == rhs.isWriting
+            && lhs.author == rhs.author && lhs.isWriting == rhs.isWriting
     }
 
     var body: some View {
@@ -590,8 +587,7 @@ struct ItemView: View, Equatable {
                 parts {
                     SplitReply(text: text, joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found)
                         .environment(\.spokenTexts, spokenTexts)
-                    LinkPreviewRow(text: text, excluding: sources)
-                    if !sources.isEmpty { SourcesRow(sources: sources) }
+                    LinkPreviewRow(text: text)
                 }
             }
             .joined(joinsAbove)

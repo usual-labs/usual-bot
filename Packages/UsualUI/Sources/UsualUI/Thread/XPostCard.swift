@@ -1,10 +1,10 @@
 import HermesKit
 import SwiftUI
 
-/// A post on X a reply links to, in place of its page card: who wrote it, its words, its first
-/// picture, and its replies and likes, as X's own embeds show them (`XPostStore`). Until X answers
-/// it shows as a small card with the post's address; where X won't say (a deleted or private post,
-/// or X changed what it answers) it's the page card other links get.
+/// A post on X a reply links to: who wrote it, its words, its first picture, and its replies and
+/// likes, as X's own embeds show them (`XPostStore`). Until X answers it shows as a small card with
+/// the post's address; where X won't say (a deleted or private post, or X changed what it answers)
+/// there's no card, and the link shows only in the reply's words.
 struct XPostCard: View {
     let url: URL
     let id: String
@@ -21,18 +21,18 @@ struct XPostCard: View {
         Group {
             if let post = post ?? (isDemo ? nil : XPostStore.shared.kept(id)) {
                 card(post)
-            } else if failed {
-                LinkPreviewCard(url: url)
-            } else {
+            } else if !failed {
                 waiting
             }
         }
-        // Tried again when the connection comes back, as a page card is.
+        // Tried again when the connection comes back.
         .task(id: TaskKey(id: id, isOnline: isOnline)) {
             guard post == nil else { return }
             let found = isDemo ? DemoXPosts.post(id) : await XPostStore.shared.post(id)
             post = found
-            failed = found == nil
+            // Offline it keeps waiting, so it's asked again when the connection comes back:
+            // nothing in its place would never ask.
+            failed = found == nil && isOnline
         }
     }
 
@@ -103,7 +103,7 @@ struct XPostCard: View {
         }
     }
 
-    /// The post's address until X answers, in the page card's shape.
+    /// The post's address until X answers.
     private var waiting: some View {
         Button {
             openURL(url)

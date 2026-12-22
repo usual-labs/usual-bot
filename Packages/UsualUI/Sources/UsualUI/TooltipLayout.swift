@@ -64,6 +64,27 @@ enum TooltipPlacement {
 }
 
 extension TooltipPlacement {
+    /// The tooltip's window: the label with `inset` of room around it for its shadow, except
+    /// toward its control, where the room stops at the control's edge. The window takes no clicks,
+    /// but while it covered a control's edge, the pointer there turned to the arrow, and stayed the
+    /// arrow on the next control it went to (the footer's round button, December 2026).
+    static func window(label: CGRect, inset: CGFloat, anchor: CGRect) -> CGRect {
+        var minX = label.minX - inset
+        var maxX = label.maxX + inset
+        var minY = label.minY - inset
+        var maxY = label.maxY + inset
+        if label.minY >= anchor.maxY {
+            minY = max(minY, anchor.maxY)
+        } else if label.maxY <= anchor.minY {
+            maxY = min(maxY, anchor.minY)
+        } else if label.maxX <= anchor.minX {
+            maxX = min(maxX, anchor.minX)
+        } else if label.minX >= anchor.maxX {
+            minX = max(minX, anchor.maxX)
+        }
+        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+    }
+
     /// What a tooltip stays inside: the window, or for a popover the window it hangs from as well,
     /// since a small popover would push the label onto its own control; never off the screen.
     static func bounds(window: CGRect, parent: CGRect?, screen: CGRect?) -> CGRect {

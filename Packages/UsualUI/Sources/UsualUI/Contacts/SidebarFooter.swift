@@ -46,13 +46,8 @@
                 HStack(spacing: Self.spacing) {
                     if !compact {
                         GatewayStatusButton(model: model, gateway: gateway, isOpen: open == .menu) { toggle(.menu) }
-                            .padding(.horizontal, 14)
-                            .zoomedFrame(height: ThreadPane.barItemHeight)
-                            .glassEffect(.regular.interactive(), in: Capsule())
                     }
                     NeedsYouButton(count: count, isOpen: open == .needsYou) { toggle(.needsYou) }
-                        .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
-                        .glassEffect(.regular.interactive(), in: Circle())
                 }
             }
             .fixedSize(horizontal: compact, vertical: false)
@@ -225,43 +220,98 @@
         #endif
     }
 
-    /// The round button: a checklist, with the yellow count at its top right while anything is
-    /// worth doing. It took over from the plugin's dot and the Settings mark.
+    /// The round button: a checklist, with its yellow count at the top right. One button, one
+    /// tooltip, one place the hand shows: its label is the glass circle and, beside it, the
+    /// count's shape (`NeedsYouCount` undrawn, its own `contentShape`), so a click on the count is
+    /// the button's whatever the glass does. The count that shows is drawn over the button and
+    /// takes no clicks.
     struct NeedsYouButton: View {
         let count: Int
         let isOpen: Bool
         let action: () -> Void
+        /// How far the count overhangs the circle, up and to the right.
+        @Zoomed private var overhang: CGFloat = 2
+
+        var body: some View {
+            Button(action: action) {
+                Image(systemName: "checklist")
+                    .scaledFont(size: 14)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
+                    .contentShape(Circle())
+                    // On the circle alone, inside the label, as `CallView`'s round buttons have it:
+                    // glass set on the whole button cut its clicks to the circle on CI's macOS
+                    // 27.0.1, so the count's shape, beside it, took none (December 2026).
+                    .glassEffect(.regular.interactive(), in: Circle())
+                    .overlay(alignment: .topTrailing) { NeedsYouCount(count: count, drawn: false) }
+                    // The button's frame takes in the count's overhang: a button takes no click
+                    // outside its frame.
+                    .padding(.top, overhang)
+                    .padding(.trailing, overhang)
+            }
+            .buttonStyle(.clickable)
+            // On the button, not in its label: there VoiceOver read its help twice. None over its
+            // own list, which it would cover; after the list closes, only once the pointer has left
+            // and come back (`TooltipMachine`).
+            .tip(isOpen ? "" : String(localized: "Needs You"))
+            .accessibilityLabel(Text("Needs you"))
+            .accessibilityValue(Text(count, format: .number))
+            .accessibilityAddTraits(isOpen ? .isSelected : [])
+            // The footer lays out the circle alone.
+            .padding(.top, -overhang)
+            .padding(.trailing, -overhang)
+            // Drawn over the button, out of its glass: in the glass it was cut at the circle's
+            // edge and lit brighter whenever the glass answered the pointer, and the container drew
+            // the circle's glass over it. In glass of its own (`identity`, which draws nothing), so
+            // the container keeps it on top; without glass, anywhere in the footer, it drew a line
+            // across the sidebar's bottom while the pointer was in the footer (December 2026).
+            .overlay(alignment: .topTrailing) {
+                NeedsYouCount(count: count, drawn: true).glassEffect(.identity, in: Capsule())
+            }
+        }
+    }
+
+    /// The yellow count: 2 pt above the circle, its right edge 2 pt past it, as the mockup has it.
+    /// Undrawn, it's only its shape, for the round button to take clicks on.
+    struct NeedsYouCount: View {
+        let count: Int
+        let drawn: Bool
         @Zoomed private var badgeShift: CGFloat = 2
 
         var body: some View {
-            Button("Needs You", systemImage: "checklist", action: action)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.clickable(.borderless))
-                .scaledFont(size: 14)
-                .foregroundStyle(Theme.secondaryInk)
-                .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
-                .contentShape(Circle())
-                .overlay(alignment: .topTrailing) {
-                    if count > 0 {
-                        Text(count > 99 ? "99+" : "\(count)")
-                            .scaledFont(size: 10, weight: .semibold)
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.findCurrentInk)
-                            .padding(.horizontal, 3)
-                            .zoomedFrame(minWidth: 15, minHeight: 15)
-                            .background(Theme.updateDot, in: Capsule())
-                            // As the mockup has it: 2 pt above the circle, its right edge 2 pt past it.
-                            .offset(x: badgeShift, y: -badgeShift)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .accessibilityLabel(Text("Needs you"))
-                .accessibilityValue(Text(count, format: .number))
-                .accessibilityAddTraits(isOpen ? .isSelected : [])
-                // None over its own list, which it would cover; after the list closes, only once
-                // the pointer has left and come back (`TooltipMachine`).
-                .tip(isOpen ? "" : String(localized: "Needs You"))
+            if count > 0 {
+                Text(count > 99 ? "99+" : "\(count)")
+                    .scaledFont(size: 10, weight: .semibold)
+                    .monospacedDigit()
+                    .foregroundStyle(drawn ? Theme.findCurrentInk : .clear)
+                    .padding(.horizontal, 3)
+                    .zoomedFrame(minWidth: 15, minHeight: 15)
+                    .background(drawn ? Theme.updateDot : .clear, in: Capsule())
+                    .contentShape(Capsule())
+                    .offset(x: badgeShift, y: -badgeShift)
+                    .allowsHitTesting(!drawn)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// A round glass button in the footer's row: the rail's Expand Sidebar. The circle is the
+    /// button's label, so all of it shows the hand and takes the click, not only the glyph.
+    struct FooterCircleButton: View {
+        let title: LocalizedStringKey
+        let systemImage: String
+        let action: () -> Void
+
+        var body: some View {
+            Button(action: action) {
+                Label(title, systemImage: systemImage)
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.clickable)
+            .glassEffect(.regular.interactive(), in: Circle())
         }
     }
 

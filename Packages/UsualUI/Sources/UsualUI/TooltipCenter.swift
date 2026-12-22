@@ -187,7 +187,6 @@
             self.shown = shown
             place(shown, size: Self.measure(host, content))
             if let container = contentView {
-                host.view.frame = container.bounds
                 host.view.autoresizingMask = [.width, .height]
                 container.addSubview(host.view)
             }
@@ -222,7 +221,8 @@
             guard let shown, shown.host === host else { return nil }
             let needed = Self.measure(shown.host, shown.content)
             let inset = Self.inset
-            let had = CGSize(width: frame.width - inset * 2, height: frame.height - inset * 2)
+            let drawn = shown.host.view.frame.size
+            let had = CGSize(width: drawn.width - inset * 2, height: drawn.height - inset * 2)
             // Any point short breaks the words; a point spare is only room.
             let short = needed.width > had.width || needed.height > had.height
             guard short || abs(needed.width - had.width) > 1 || abs(needed.height - had.height) > 1 else { return nil }
@@ -245,7 +245,11 @@
             let label = TooltipPlacement.frame(
                 size: size, anchor: shown.anchor, clearing: shown.clearing, zoom: shown.content.zoom,
                 within: shown.bounds)
-            setFrame(label.insetBy(dx: -Self.inset, dy: -Self.inset), display: true)
+            let room = label.insetBy(dx: -Self.inset, dy: -Self.inset)
+            let window = TooltipPlacement.window(label: label, inset: Self.inset, anchor: shown.anchor)
+            setFrame(window, display: true)
+            // The label's view keeps all its room; the window cuts off what's over the control.
+            shown.host.view.frame = room.offsetBy(dx: -window.minX, dy: -window.minY)
         }
 
         /// The label's size, without its shadow's room, offered `width` (its widest by default).

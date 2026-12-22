@@ -62,6 +62,31 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
 
 - **PDFs go through `file.attach`**, as the official Bot Chat does. `pdf.attach` needs `pdftoppm` on
   the gateway and sends only page images. Limits are 25 MB per image (the gateway's) and 50 MB per file.
+- **A video from Photos or the iPhone camera is re-encoded on the phone before it's attached**
+  (`VideoPreparing`): H.264 `.mp4` at a fixed rate, 1280×720 at 2.5 Mbit/s, else 960×540 at
+  1.2 Mbit/s, so its size follows from its length. The box says what fits, rounded down: "About 4
+  minutes" in a chat's 50 MB, "About 1 minute" in a room's 15 MB a file. A phone's video as shot is
+  several times over either limit. Every video is re-encoded, a small one too: that is what drops
+  its metadata, so its location stays on the phone; photos keep theirs (the picker's Location
+  option decides). Not done for Choose Files, a Mac drop or the share extension, which still send a
+  video as it is, up to 50 MB.
+  - **SDR Rec. 709 at 30 frames a second at most.** The reader's output settings ask for 709
+    (`AVVideoColorPropertiesKey`), which makes AVFoundation convert an HDR source (HLG, PQ) itself,
+    and the writer tags the file 709. A composition would do the same with more set-up and its
+    own handling of rotation; the reader keeps the transform passed through to the writer. Frames
+    past 30 a second are dropped, so a 60 fps clip keeps every other frame. Not seen on a phone:
+    how a real HDR clip looks after it, and what Photos hands over for a slow-motion clip with
+    `.current` (most likely the high-rate original, which then plays at normal speed).
+  - **An export always ends, without relying on AVFoundation calling back.** A writer that fails,
+    or stops asking for samples, while no track is being fed calls nothing (going to the
+    background mid-encode can do this). So a check runs each second: a stopped writer or reader
+    ends the export, and so do 30 s of running time with nothing appended. Running time is summed
+    from the gaps between checks, each capped at 2 s, so time suspended can't end it. Those
+    endings are tried again, once the app is back if it was away. A clip the reader can't open
+    or decode isn't: the box says it can't be sent.
+  - **One export at a time**, the first to arrive from Photos first; the others show "Waiting".
+    A room's message holds 25 MB in all, so a video's budget is what's left when its turn comes,
+    and it's checked against what's attached again when it's done.
 - **A long paste goes as a text file** over 3,000 characters (the threshold of Hermes's desktop
   app, `large-paste.ts`) or over 40 lines (the box shows 8). It's named as that app names one,
   `pasted_content_<stamp>.txt`, so each app shows the other's as pasted text. Hermes inlines a
@@ -411,33 +436,35 @@ read at Hermes `2bd378ed1b`.
   tab-separated text and Markdown on the pasteboard at once, so a spreadsheet or Notes gets a table
   and a text field gets Markdown. The sort isn't kept: it goes with the card, and the expanded view
   starts from the card's sort without handing its own back.
-- **Sources come from the turn's tool events.** `web_search`'s `data.web` and `web_extract`'s
-  `results` on `tool.complete`, and `browser_navigate`'s `url`, are kept on the step (excerpts cut to
-  1,200 characters: steps go in the offline cache). History keeps a call's arguments but not its
-  result, so a reloaded chat has only `web_extract`'s and `browser_navigate`'s addresses; a live
-  turn's richer sources survive the reload (`keepLiveDetails`). They show under the last reply of a
-  turn. Rooms don't show them: a room's transcript holds members' replies, not their tool steps.
-- **Link previews are on by default.** The device fetches each page itself with LinkPresentation
-  (no proxy, nothing through the gateway), at most three a reply, not for pages Sources already
-  shows. On, because replies already load their web images directly, which tells a site the same
-  thing (the device's address) for the same reason (the Bot put the address there), and a card
-  with a title is what people expect from a link. Settings › General turns them off. The demo
-  fetches nothing: its cards use made-up titles.
+- **No Sources row under a reply** (removed December 2026, the owner's call: a row of page cards
+  under every searched answer took too much attention). Links are to go inline in the reply's text
+  instead, which means changing the Mac's text view per answer (see the chips below). Until then,
+  what the Bot searched and read shows only as its tool rows in the Advanced view. An offline cache
+  written before the removal still holds each search step's `sources`; `ToolStep`'s synthesized
+  decoding ignores the key, and the next save drops it.
+- **No page card for a link** (removed December 2026 with Sources, the owner's call: a reply's
+  cards weighed more than its words). A link shows only in the reply's text until links are drawn
+  inline, so a bare address no longer gets its page's title. No page is fetched for a link any
+  more (the LinkPresentation lookup is gone). What still leaves the device for a message's links:
+  a post on X's lookup, which goes to X, and a pull request's or issue's state, which goes to the
+  Bot's own Hermes (both below). A reply's web images still load from their sites.
 - **A post on X gets a card with the post** (`XPostCard`, `XPostStore`): its author, words, first
   picture, and reply and like counts. The device reads it from X's embed data
   (`cdn.syndication.twimg.com/tweet-result`, which X's embedded posts and react-tweet read), with
-  no sign-in. The rules are a page card's: link previews on, three cards at most a reply, and X
-  sees the device's address. That data is undocumented, so anything else (a deleted or private
-  post, an answer that changed shape) shows the page card. X answers some posts only with a
+  no sign-in. At most three a reply, and X sees the device's address. Settings › General's **Show
+  posts from X** turns them off (stored as `linkPreviews`, the old switch's key, so turning link
+  previews off in an older build keeps posts off). That data is undocumented, so anything else (a
+  deleted or private post, an answer that changed shape) shows no card, only the link; offline the
+  card keeps waiting so it's asked again on reconnect. X answers some posts only with a
   `token`, whatever its value, so the app works it out as the embed script does. The data has no
   repost or view counts. The demo's post is made up and asks X nothing.
 - **Pull requests and issues get a state chip from the Bot's own Hermes** (`TrackedLinkChip`,
   `TrackedLinkStore`). Hermes 1.0's `GET /api/git/github-pr` and `/api/linear/issue` answer with the
   profile's `GH_TOKEN`/`gh` login or `LINEAR_API_KEY`, so the app holds no tokens; `profile` is the
-  chat's Bot, or in a room the member that wrote the reply. The chip replaces that link's page card
-  and shows even with link previews off (nothing leaves for a third party). Asked only once the chip
-  is in sight, never in the background; answers kept 5 minutes per gateway and Bot, a failure
-  2 minutes. A failure shows the link as other links (card or nothing). The route's 404 says
+  chat's Bot, or in a room the member that wrote the reply. Nothing leaves for a third party, so no
+  switch turns it off. Asked only once the chip is in sight, never in the background; answers kept
+  5 minutes per gateway and Bot, a failure 2 minutes. A failure shows no chip, only the link in the
+  text; offline the chip stays, without a state, so it's asked again on reconnect. The route's 404 says
   "Not Found" (FastAPI's own) where a missing pull request says why, so `isMissingRoute` tells them
   apart; that, or a page where JSON was expected, stops asking that gateway until sign-out. The
   chips sit under the reply, not inline: inline would mean rebuilding the Mac's text view per answer.
@@ -605,6 +632,29 @@ read at Hermes `2bd378ed1b`.
   dependency. The app, not the page, exchanges the SDP offer, so neither the sign-in nor the OpenAI
   key reaches the page.
 - Choosing GPT-Live where the gateway can't run it shows the gateway's reason rather than falling back.
+  Readiness comes from the status route's `engines["gpt-live"]` (the top level describes only the
+  Bot's mode), so a Bot in `chained` mode still runs GPT-Live when you choose it.
+- **The call page speaks the dialect the session answer names** (`protocol`). A ChatGPT
+  subscription's call speaks openai/codex's `frameless_bidi` and refuses every `session.*.append`;
+  `live-wire.js` is a port of Hermes's `voice-live-wire.ts`, kept as one file so a Hermes change
+  is easy to follow. Unlike Hermes's app, an unknown value ends the call with "update Usual Bot"
+  rather than opening it as the Live API.
+- **The greeting waits for `session.started`**, as Hermes does. Not verified: whether a frameless
+  call sends it, so there the open data channel counts as the start 2 s after it opens.
+- **A GPT-Live call never sits silent.** Any error before words have come back ends the call with
+  the reason; after that, errors are only traced, as Hermes and the Live API carry on (a finished
+  hand-off's late append is refused on calls that work). With no words back 12 s after the later
+  of the greeting and your first speech (five 100 ms frames above about -30 dBFS RMS, so room
+  noise doesn't count), the call ends with "isn't answering".
+- **The voice is muted until the session shows it's live:** `session.started`, or words or a
+  hand-off from the call, and again at hang-up. A frameless channel opening isn't enough: the
+  owner's subscription call opened and played only steady static. The cost is possibly the first
+  word of a frameless greeting, since its transcript arrives with the speech, not before. This
+  hides static on the voice's track; it can't hide static from the output route itself (a
+  Bluetooth headset in its hands-free profile).
+- **A call traces its connection, never its words** (`live.session`, `live.state`, `live.event`,
+  `live.stats`, `live.error`): nobody has run the page against a real call, so the first one's
+  codec, packet and level numbers are the evidence for what the voice's track carried.
 - **Gateway dictation is opt-in, one choice per device** (Settings › Voice › Dictation). On-device
   stays the default, because Gateway sends your voice off the device and may cost money. Each chat
   uses its Bot's profile; a room uses the gateway's own (no `profile`), since a room has no owner
@@ -1287,7 +1337,11 @@ read at Hermes `2bd378ed1b`.
   keeps it with its own list of rooms. `SidebarSections` saves a pin through the same queue and
   holds as a section move, so the two can't overwrite each other's write of `hermes-bots`.
 - **Pinned chats are tiles above the sections, as in Grok,** not rows with a pin as in the official
-  app. A tile has no preview, so its badge carries what's waiting.
+  app. A tile has no preview, so its badge carries what's waiting, and its name is bold while it
+  has anything unread, but only when the whole name fits in bold (`TileName`): a message arriving
+  must never cost a name letters, as semibold did to "Bookkeeper" in a 76 pt Mac tile. On iPhone the count sits beside the name and the rim keeps only the status
+  (needs you, working), larger: on an 88 pt picture an 18 pt count read as part of the line art,
+  and needs you hid it. The Mac's 56 pt tile keeps one badge on the rim (`UnreadMarks`).
 - **A pinned chat keeps its section but isn't listed in it,** so folding a section can't hide a
   chat you pinned, and unpinning puts it back. Its menu leaves out the section items. On the Mac,
   dragging it to a section unpins it and files it there, and dragging a chat onto the pinned chats
@@ -2712,8 +2766,7 @@ sections above; where the web can't, web.md › Not on the web says so.
 - Rich replies were written without building or running anything (the batch's rule). Not run: any
   of it. In particular unverified are Mermaid's `suppressErrorRendering` and SVG sizing in the
   frame, KaTeX's fonts loading under a `loadHTMLString` page with no base URL, WebKit's cache in
-  `WKWebsiteDataStore(forIdentifier:)` keeping the CDN scripts offline, `LPMetadataProvider` from
-  the Mac app's sandbox, and the Sources cards' popover on iPhone.
+  `WKWebsiteDataStore(forIdentifier:)` keeping the CDN scripts offline.
 - Failed turns, lost turns and `session.reclaimed` are read from Hermes `main` five days past
   v0.23.6 (`tui_gateway/prompt_turn.py`, `agent/error_surface.py`, the contract) and not built or
   run when written, not even in the demo; `TurnFailureTests` were written but not run. Unchecked: a

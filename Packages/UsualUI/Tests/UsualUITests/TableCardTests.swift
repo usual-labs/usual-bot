@@ -74,7 +74,7 @@ struct TableCardTests {
     // MARK: - Around the card
 
     @Test func aCardKeepsItsGapToWhatFollowsItInTheMessage() {
-        // A reply ending in a card, then its link preview: 16 pt between, not the stack's 4.
+        // A reply ending in a card, then its link chips: 16 pt between, not the stack's 4.
         #expect(MessageParts.tops([100, 40, 20], spacing: 4, afterFirst: SplitReply.cardGap) == [0, 116, 160])
         #expect(MessageParts.tops([100], spacing: 4, afterFirst: SplitReply.cardGap) == [0])
     }

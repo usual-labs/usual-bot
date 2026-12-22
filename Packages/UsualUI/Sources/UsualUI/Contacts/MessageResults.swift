@@ -80,10 +80,7 @@ struct FindingNotice: View {
                 Text("Finding the message…")
             case .unavailable(let reason):
                 Text(reason)
-                Button("Dismiss", systemImage: "xmark", action: dismiss)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.clickable(.borderless))
-                    .zoomedFrame(minWidth: 28, minHeight: 28)
+                IconButton(title: "Dismiss", systemImage: "xmark", side: 28, action: dismiss)
                     .macTip("Dismiss", hint: false)
             }
         }

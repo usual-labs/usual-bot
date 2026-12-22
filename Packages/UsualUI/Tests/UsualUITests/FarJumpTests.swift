@@ -10,7 +10,7 @@
     /// builds the rows around it, not every row between it and the newest: in the demo's Scribe
     /// chat, 800 rows up, that held the Mac for seconds (December 2026). Counted by the rows Find
     /// knows are built (`FindMark`), which are also the only ones typing in Find goes to.
-    @MainActor @Suite(.serialized) struct FarJumpTests {
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct FarJumpTests {
         /// A jump the test makes itself, as a search result's would come.
         @MainActor @Observable final class Jumps {
             var jump: MessageJump?
@@ -81,21 +81,15 @@
             window.contentView = NSHostingView(rootView: Pane(thread: thread, finder: finder, jumps: jumps))
         }
 
-        /// Lays out and lets the main queue run until `done`; fails after about twenty seconds
-        /// of the main queue's turns: a busy runner takes its time.
+        /// Lays out and lets the main queue run until `done`, however long a busy runner takes
+        /// (the suite's time limit ends a hang). The transcript's own work waits for the main
+        /// queue (`ScrollTracker.later`), which a nested run loop wouldn't give it.
         private func wait(
             _ what: String, sourceLocation: SourceLocation = #_sourceLocation, until done: () -> Bool
         ) async throws {
-            for _ in 0..<4_000 {
-                window.contentView?.layoutSubtreeIfNeeded()
-                if done() { return }
-                // The transcript's own work waits for the main queue (`ScrollTracker.later`),
-                // which a nested run loop wouldn't give it.
-                // sleep-ok: the poll behind every wait here
-                try await Task.sleep(for: .milliseconds(5))
-            }
-            Issue.record("Timed out waiting for \(what)", sourceLocation: sourceLocation)
-            throw CancellationError()
+            try await poll(
+                what, sourceLocation: sourceLocation, step: { window.contentView?.layoutSubtreeIfNeeded() }, until: done
+            )
         }
 
         /// Time passing at a hand's pace, with the window laid out and the main queue running.
@@ -147,6 +141,21 @@
             #expect(counts.most <= 1, "a row built twice", sourceLocation: sourceLocation)
         }
 
+        /// Opened, then Scribe's chat cut after its first `count` messages (as a reload does), for a
+        /// test that scrolls all the way down: each lot below lays out every row built so far, so
+        /// walking 800 rows took most of a minute, and nothing about a lot changes with how many
+        /// came before. The match Find goes to and the December 8 rows under it, where the stop
+        /// was seen, are in it, and its newest page is still a far jump away from them.
+        private func openedShort(_ count: Int = 400) async throws {
+            try await opened()
+            let history = Array(DemoChats.history(DemoChats.scribe, endingAt: .now).prefix(count))
+            // Ending on a reply, as the chat does: a tool line last has no row to be built.
+            let end = history.lastIndex { $0.role == "assistant" } ?? history.count - 1
+            thread.replaceTranscript(with: Array(history[...end]))
+            let newest = try #require(items.last?.id)
+            try await wait("the shorter chat's newest") { built.contains(newest) }
+        }
+
         private func opened() async throws {
             show()
             let newest = try #require(items.last?.id)
@@ -191,7 +200,7 @@
         /// row from December 8 with the way back still showing. Scrolled the way a hand does, every
         /// row from the match to the newest is built, in order, once.
         @Test func scrollingDownFromAFindJumpReachesTheNewest() async throws {
-            try await opened()
+            try await openedShort()
             finder.open()
             finder.query = "noted for tomorrow"
             finder.queryChanged()
@@ -200,6 +209,8 @@
             finder.step(by: 1)
             let match = finder.matches[finder.current]
             try await wait("the match") { built.contains(match) }
+            // A far jump: a window of its own, short of the newest.
+            #expect(!built.contains(try #require(items.last?.id)))
             finder.close()
             let scroll = try #require(scrollView())
             let newest = try #require(items.last?.id)
@@ -399,7 +410,7 @@
         /// However you go about the chat (a jump, up, down, back to the newest, another jump),
         /// each row is built once and what's built runs unbroken in the chat's order.
         @Test func noRowIsBuiltTwiceWhicheverWayYouGo() async throws {
-            try await opened()
+            try await openedShort()
             let scroll = try #require(scrollView())
             try await jump(to: farUp)
             builtInOrderOnce()
@@ -452,19 +463,23 @@
             let built = { [counts] in counts.rows(of: contact.id) }
             let newest = try #require(items.last?.id)
             try await wait("the newest") { built().contains(newest) }
-            let target = items[10].id
-            func jump() async throws {
+            func jump(to target: Int) async throws {
                 jumps.jump = MessageJump(contactID: contact.id, itemID: target)
                 try await wait("the jump") { built().contains(target) && jumps.jump == nil }
                 #expect(built().count <= 2 * TranscriptWindow.around + 1 + TranscriptWindow.page)
                 #expect(!built().contains(newest))
                 builtInOrderOnce(built(), of: rows)
             }
-            try await jump()
+            // Near the oldest edge, with fewer rows above it than a window has either side.
+            let oldest = items[10].id
+            try await jump(to: oldest)
             let scroll = try #require(scrollView())
             scroll.keyDown(with: key(119, "\u{F72B}", [.function]))
-            try await wait("the newest page") { built().contains(newest) && !built().contains(target) }
-            try await jump()
+            try await wait("the newest page") { built().contains(newest) && !built().contains(oldest) }
+            // Far enough above the newest page for a window of its own, with about 70 rows to
+            // scroll back down through: each lot lays out every row built so far.
+            let target = items[items.count - 70].id
+            try await jump(to: target)
             try await scrollDown(scroll, checking: { builtInOrderOnce(built(), of: rows) }) {
                 built().contains(newest)
             }

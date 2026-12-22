@@ -155,8 +155,6 @@ public struct ToolStep: Identifiable, Equatable, Sendable, Codable {
     public var command: String? = nil
     public var output: String? = nil
     public var exitCode: Int? = nil
-    /// The web pages a search found or a call read (`WebSource.read`), for the reply's Sources.
-    public var sources: [WebSource]? = nil
 }
 
 /// A message from `session.resume`: the gateway's display projection of the stored history.
@@ -308,7 +306,6 @@ public struct ThreadState: Equatable, Sendable, Codable {
                     context: message.context ?? "", state: .done)
                 step.readSpeech(args: message.args)
                 step.readCommand(args: message.args)
-                step.readSources(args: message.args)
                 // History keeps no tool's result, so a message's receipt isn't known.
                 addStep(step, args: message.args, state: .done, date: message.date)
             default:
@@ -516,7 +513,6 @@ public struct ThreadState: Equatable, Sendable, Codable {
                 state: .running)
             step.readSpeech(args: payload["args"])
             step.readCommand(args: payload["args"])
-            step.readSources(args: payload["args"])
             addStep(step, args: payload["args"])
         case "tool.progress":
             updateStep(payload)
@@ -751,8 +747,6 @@ public struct ThreadState: Equatable, Sendable, Codable {
             if case .number(let seconds) = payload["duration_s"] { step.duration = seconds }
             if !failed { step.readSpeech(args: payload["args"], result: result) }
             step.readCommand(args: payload["args"], result: result)
-            // A failed call read nothing, whatever its arguments asked for.
-            if failed { step.sources = nil } else { step.readSources(args: payload["args"], result: result) }
         }
         if questionTimedOut { addQuestionTimedOut() }
     }

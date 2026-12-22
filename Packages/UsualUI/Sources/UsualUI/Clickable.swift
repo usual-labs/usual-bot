@@ -91,6 +91,26 @@ public struct ClickableButtonStyle<Base: PrimitiveButtonStyle>: PrimitiveButtonS
     }
 #endif
 
+/// A bare icon in a square of `side`, the whole square its target: the frame and shape are inside
+/// the label, where the button and its pointing hand see them. Set after the button, they only
+/// moved it, and the hand and the click were on the glyph alone (December 2026).
+struct IconButton: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    var side: CGFloat = 32
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.iconOnly)
+                .zoomedFrame(width: side, height: side)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.clickable(.borderless))
+    }
+}
+
 extension PrimitiveButtonStyle where Self == ClickableButtonStyle<PlainButtonStyle> {
     public static var clickable: Self { ClickableButtonStyle(base: .plain) }
 }

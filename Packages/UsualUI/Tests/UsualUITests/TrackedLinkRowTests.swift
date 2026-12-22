@@ -4,10 +4,10 @@ import Testing
 
 @testable import UsualUI
 
-/// Which of a reply's links get a state chip and which a page card.
+/// Which of a reply's links get a state chip or a post's card, and which only stay links.
 @MainActor
 struct TrackedLinkRowTests {
-    @Test func splitsPullRequestsAndIssuesFromPages() {
+    @Test func pullRequestsAndIssuesGetChipsAndPagesNothing() {
         let reply = """
             Merged in https://github.com/acme/web/pull/12, see [the issue](https://linear.app/acme/issue/ENG-4) \
             and [the docs](https://docs.example.com/search). Again: https://github.com/acme/web/pull/12/files.
@@ -18,14 +18,33 @@ struct TrackedLinkRowTests {
                 .pullRequest(owner: "acme", repo: "web", number: 12),
                 .linearIssue(workspace: "acme", identifier: "ENG-4"),
             ])
-        #expect(found.pages.map(\.absoluteString) == ["https://docs.example.com/search"])
+        #expect(found.posts.isEmpty)
     }
 
     @Test func keepsAtMostSixChips() {
         let pulls = (1...8).map { "https://github.com/acme/web/pull/\($0)" }.joined(separator: " ")
         let found = LinkPreviewRow.found(in: "\(pulls) and https://docs.example.com/a")
         #expect(found.tracked.count == LinkPreviewRow.chipLimit)
-        #expect(found.pages.map(\.absoluteString) == ["https://docs.example.com/a"])
+        #expect(found.posts.isEmpty)
+    }
+
+    @Test func aReplyWithOnlyPagesDrawsNoRow() {
+        let found = LinkPreviewRow.found(
+            in: "See [the docs](https://docs.example.com/search) and https://hermes.example.com today")
+        #expect(found.parts(showingPosts: true).isEmpty)
+    }
+
+    @Test func chipsComeBeforeAPostsCard() {
+        let found = LinkPreviewRow.found(
+            in: "See https://x.com/someone/status/1868000000000000001 then https://docs.example.com/a "
+                + "and https://github.com/acme/web/pull/12 today")
+        let chip = LinkPreviewRow.Tracked(
+            url: URL(string: "https://github.com/acme/web/pull/12")!,
+            link: .pullRequest(owner: "acme", repo: "web", number: 12))
+        let post = URL(string: "https://x.com/someone/status/1868000000000000001")!
+        #expect(found.parts(showingPosts: true) == [.chips([chip]), .post(post, id: "1868000000000000001")])
+        // The switch in Settings › General hides the post, not the chip.
+        #expect(found.parts(showingPosts: false) == [.chips([chip])])
     }
 
     @Test func saysTheStateToVoiceOver() {

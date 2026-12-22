@@ -72,6 +72,10 @@ struct GatewayCallTests {
         let live = VoiceLiveStatus(mode: "gpt-live", available: true)
         #expect(CallSettings.resolve(choice: "", status: live) == .gptLive)
         #expect(CallSettings.resolve(choice: "gpt-live", status: live) == .gptLive)
+        // A Bot in chained mode that can run GPT-Live runs it when you choose it.
+        #expect(
+            CallSettings.resolve(choice: "gpt-live", status: VoiceLiveStatus(mode: "chained", available: true))
+                == .gptLive)
         #expect(
             CallSettings.resolve(choice: "", status: VoiceLiveStatus(mode: "gpt-live", available: false)) == .onDevice)
         guard

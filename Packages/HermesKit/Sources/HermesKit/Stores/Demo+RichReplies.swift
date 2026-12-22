@@ -2,7 +2,7 @@
     import Foundation
 
     /// Atlas's replies that show what a reply can hold beyond words: a diagram, maths, JSON to open
-    /// as a tree, links with previews, and the pages its searches found under it as Sources.
+    /// as a tree, links, and a post on X.
     enum DemoRichReplies {
         /// Atlas's comparison turn searches twice; these are its calls' IDs (`Demo.atlasChat`).
         static let pricingSearch = "demo-search-pricing"
@@ -69,66 +69,5 @@
             There's more on fusion in [this write-up on hybrid search](\#(hybridURL)), and the trial's \#
             numbers will show on \#(statsURL). Another team posted how their move went: \#(postURL)
             """#
-
-        /// What the searches found and the pages Atlas read, which history doesn't keep: a live
-        /// turn has them from its tool results.
-        static func addSources(to step: inout ToolStep) {
-            switch step.id {
-            case pricingSearch:
-                step.sources = [
-                    WebSource(
-                        url: "https://vectors.example.org/pgvector-qdrant-turbopuffer",
-                        title: "pgvector, Qdrant and Turbopuffer, priced for a small team",
-                        excerpt: """
-                            For an index under 100k documents, pgvector costs nothing beyond the Postgres \
-                            you already run, but building an HNSW index competes with your app for the same \
-                            database. Qdrant Cloud's smallest cluster starts around $40 a month. Turbopuffer \
-                            bills for object storage and queries, which at 40k pages comes to a few dollars.
-                            """),
-                    WebSource(
-                        url: "https://turbopuffer.example.com/pricing", title: "Pricing",
-                        excerpt: "Pay for what you store and query. Storage from $0.33 per GB a month."),
-                ]
-            case limitsSearch:
-                step.sources = [
-                    WebSource(
-                        url: "https://turbopuffer.example.com/docs/limits", title: "Limits",
-                        excerpt: """
-                            Namespaces hold up to 200M documents each. Writes are batched, and a write is \
-                            searchable within about a second.
-                            """)
-                ]
-            case fusionSearch:
-                step.sources = [
-                    WebSource(
-                        url: hybridURL, title: "Hybrid search, explained",
-                        excerpt: "Keyword search finds exact terms; vector search finds meaning. Fusing them…"),
-                    WebSource(
-                        url: rrfURL, title: "Reciprocal Rank Fusion outperforms Condorcet",
-                        excerpt: "A simple method for combining the document rankings from multiple systems."),
-                ]
-            case fusionRead:
-                step.sources = [
-                    WebSource(
-                        url: hybridURL, title: "Hybrid search, explained",
-                        excerpt: """
-                            Keyword search finds exact terms; vector search finds meaning. Fusing them gets \
-                            both. Reciprocal rank fusion needs no tuning beyond one constant, k, usually 60: \
-                            each list contributes 1 / (k + rank) for every document it returns, and the \
-                            sums decide the final order. Because it uses ranks rather than scores, it \
-                            doesn't matter that the two searches score on different scales.
-                            """),
-                    WebSource(
-                        url: rrfURL, title: "Reciprocal Rank Fusion outperforms Condorcet",
-                        excerpt: """
-                            We show that RRF, a simple method for combining the document rankings from \
-                            multiple IR systems, consistently yields better results than any individual \
-                            system, and better results than the standard method Condorcet Fuse.
-                            """),
-                ]
-            default:
-                break
-            }
-        }
     }
 #endif

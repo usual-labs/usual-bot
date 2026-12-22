@@ -25,7 +25,7 @@ public final class MediaStore {
     /// A few voice memos, clips and PDFs; each is a whole file on disk.
     private static let playableLimit = 8
 
-    /// The demo: it fetches nothing, link previews included.
+    /// The demo: it fetches nothing, posts on X included.
     public internal(set) var isDemo = false
 
     init(

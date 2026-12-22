@@ -511,6 +511,26 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   strip of it read as a grey band across the window's top, so `HeaderGlass` draws the colour under
   it there instead, under the same mask: text fades into the pane without blur. `.clear` glass
   stays clear in an inactive window, but its look in the window you're at wasn't compared.
+- **Glass holds what it's set on.** Interactive glass cut the Needs You count where it overhung the
+  circle and lit it brighter whenever the glass answered the pointer, so the count is drawn over
+  the round button, out of its glass. Inside a `GlassEffectContainer` the container draws its glass
+  over plain views beside it: the count there was cut where the circle overlaps it, and glass behind
+  a label (`.background { Color.clear.glassEffect(…) }`, as the chat's name capsule has) hid the
+  capsule's words and the circle's glyph. A plain view anywhere in the footer outside the glass
+  (over the container, beside it, or after it) drew a 1 pt line across the sidebar just above the
+  glass while the pointer was in the footer; neither the scroll edge effect nor the glass answering
+  the pointer did it. In glass of its own (`.glassEffect(.identity, …)`, which draws nothing) the
+  count is whole, on top, and draws no line (macOS 27.3, December 2026, measured with the pointer).
+  The drawn count takes no clicks; the round button's label carries its shape instead, undrawn.
+- **A tooltip's window stops at its control.** The panel keeps room around the label for its
+  shadow, and that room reached 6 pt over the control. The panel takes no clicks, but a pointer in
+  it showed the arrow, and the next control it went to kept the arrow (the footer's round button,
+  whose hand covers its whole circle). `TooltipPlacement.window` cuts the room at the control.
+- **A button takes clicks only inside its own frame, and only on its label's shape.** A frame,
+  padding or `contentShape` set after the button moves it but doesn't widen what takes the click
+  or shows the hand (`.clickable` sets the pointer on the same view): they go inside the label.
+  `PressableAreaTests` clicks the footer's buttons and `IconButton` at their edges. What it can't
+  see: the pointer's shape itself, and buttons it doesn't host.
 - **A card on the message box's glass needs a fill relative to the box.** A system see-through
   fill (`.fill.tertiary` and kin) all but vanishes there in dark mode, and looks stronger in a
   screenshot than on screen. A solid grey doesn't work either: the box is #101010 in the window
@@ -747,3 +767,9 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **A menu can't hold the profile's model choices.** On macOS 27 (November 2026) an inline `Picker` inside a titled `Section` of a `Menu` drew only the section's title, with no models under it, so nothing could be picked; the same picker in a submenu worked. The model is a glass button opening a popover of plain rows (`ModelButton`) instead. That popover inherits the profile form's style: a `TextField` in it needs `.labelsHidden()`, or its placeholder lands at the trailing end. On iPhone it's a sheet and fills it.
 - **The Mac profile's pages open in place, not through a `NavigationStack`.** The panel isn't a window column, so the page is `@State` with our own glass back button (Esc and ⌘[ too), and switching Bots goes back to the overview. Next Up's rows open Routines on the Mac; on iPhone they only switch, because a list row that pushes and holds a switch takes taps meant for the switch.
 - **Reading the accessibility tree can crash the Mac app after a chat switch.** In the demo: send a message, open another chat, come back, then read every element's attributes or actions through AX. The app dies of a stack overflow inside SwiftUI (`AccessibilityNode.accessibilityLabel` calling itself through `applyProperties`), not every time. Seen on macOS 27 in November 2026, on `main` before drafts were added. Unverified: the cause, and whether VoiceOver itself runs into it.
+
+## Tests
+
+- **The hosted-window suites run one after another, whatever the process does in parallel.** Every UI test is `@MainActor`, so a test's own time in the log is mostly waiting for the main thread, and the suites that host windows take most of UsualUI's run. A new hosted test adds its full main-thread time to every run: share a window or fixture and say what it costs. `AppModel.demo()` costs about 0.3 s of the main thread each time it's built.
+- **`aZoomInAFarJumpsWindowReachesItsRowsAndTheLotsBelow` once found a row one line taller in the window laid out fresh at the zoom than in the scrolled one, and it isn't explained.** It hasn't been reproduced locally, under main-thread or CPU load. The comparisons wait for each window's layout to stop changing (`settled()`), not for a fixed time.
+- **A wait's limit is its test's `.timeLimit`, not the suite's.** A regression that stalls every wait would cost a serialized suite one limit per test, past the CI job's 45 minutes; `poll` fails a file's later waits at once after one has hung.

@@ -21,7 +21,7 @@
                         .scaledFont(size: 13)
                         .foregroundStyle(Theme.secondaryInk)
                         .padding(.horizontal, 11)
-                        .zoomedFrame(minHeight: 36)
+                        .zoomedFrame(minHeight: Self.rowHeight)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ForEach(worth) { row($0) }
@@ -30,9 +30,13 @@
             }
         }
 
+        /// 38 pt: the menu's 34 with room for the 22 pt button, which keeps 6 pt from the
+        /// highlight's edge as the menu's words keep 7.
+        static let rowHeight: CGFloat = 38
+
         private func row(_ item: NeedsYouItem) -> some View {
             PopUpButton(id: item.id, highlighted: highlighted, hover: hover, action: { press(item) }) {
-                PopUpRowLayout(height: 36, lines: 2) {
+                PopUpRowLayout(height: Self.rowHeight, lines: 2) {
                     Image(systemName: symbol(item))
                 } label: {
                     Text(title(item)).foregroundStyle(Theme.ink)
