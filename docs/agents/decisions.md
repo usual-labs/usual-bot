@@ -2837,7 +2837,8 @@ sections above; where the web can't, web.md › Not on the web says so.
   demo, which speaks with the device's voice through the same PCM path and fakes the upload. Not
   run: any real gateway (`speak-stream`, `/speak`, `tts-lease`, the error texts), the unnamed
   ticket opening `speak-stream`, Edge through ffmpeg, how long the first sentence takes, the
-  turn thresholds on real rooms and microphones, and barge-in against echo on a device.
+  turn thresholds on real rooms and microphones (the room-following bar has run on spoken clips
+  through the Debug call feed, not a microphone), and barge-in against echo on a device.
 - Notifications through the relay were run on the developer's gateway on 2026-11-05: sealed replies
   reached a Mac and an iPhone and opened in the extension, an open chat on either kept both quiet,
   and muting a Bot on one device left the other hearing it. Not yet run: a room approval, a `/bg`

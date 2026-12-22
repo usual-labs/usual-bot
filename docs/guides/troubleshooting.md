@@ -110,6 +110,14 @@ Allow the microphone in **System Settings › Privacy & Security › Microphone*
 GPT-Live runs through your gateway with its OpenAI key. Make sure the gateway has one set up for
 its voice features, then try again. On-device calls work without it.
 
+### A call doesn't hear you
+
+The dots move but the word under them stays on **Listening**. After a few seconds the bar says
+what's wrong. For a Gateway call: speak up or move closer to the microphone (a headset's
+microphone hears you best), or tap **Use On-device**. For an On-device call: check the language
+in call settings is the one you speak, and that Dictation is on in **System Settings › Keyboard**
+(**Settings › General › Keyboard** on iPhone), or tap **Use Gateway**.
+
 ### A Gateway call can't hear you or doesn't speak
 
 Gateway calls use the Bot's speech-to-text and text-to-speech settings in Hermes. The call says

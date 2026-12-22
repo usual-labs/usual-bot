@@ -10,8 +10,10 @@ import os
 /// voice leaves the device, and the providers may bill the gateway's owner.
 @MainActor
 @Observable
-final class GatewayCall: CallEngine {
+final class GatewayCall: CallEngine, CallHearing {
     private(set) var phase = VoiceCall.Phase.starting
+    private(set) var ear = CallEar.waiting
+    private(set) var notice: CallWatch.Notice?
     private(set) var transcript: [VoiceCall.Line] = []
     /// What the gateway has heard of your turn so far, when it can stream words.
     private(set) var heard = ""
@@ -30,12 +32,19 @@ final class GatewayCall: CallEngine {
     private var audio: CallAudio? { microphone.audio }
     @ObservationIgnored private let tap = TurnTap()
     @ObservationIgnored private var detector = TurnDetector()
+    @ObservationIgnored private var watch = CallWatch()
+    /// When your turn started, ended, or came back with no words; and when your words were sent.
+    @ObservationIgnored private var turnStarted: TimeInterval = 0
+    @ObservationIgnored private var missedAt: TimeInterval = 0
+    @ObservationIgnored private var sentAt: TimeInterval?
+    @ObservationIgnored private var turns = 0
     @ObservationIgnored private var loop: Task<Void, Never>?
     /// The turn being transcribed, between the end of your words and the message.
     @ObservationIgnored private var hearing: Task<Void, Never>?
     @ObservationIgnored private var turn: TranscriptionStream?
     @ObservationIgnored private let lease = "usualbot:call:\(UUID().uuidString)"
     @ObservationIgnored private let started = Date()
+    @ObservationIgnored private var leased = false
 
     // The reply being spoken.
     @ObservationIgnored private var replyStart: Int?
@@ -56,8 +65,9 @@ final class GatewayCall: CallEngine {
 
     func start() async {
         guard phase == .starting else { return }
-        if let problem = await Dictation.permissionProblem(speech: false) {
-            phase = .failed(problem)
+        Trace.event("call.start", "engine=gateway")
+        if let problem = await CallFeed.permissionProblem(speech: false) {
+            fail(problem, reason: "permission")
             return
         }
         guard phase == .starting else { return }
@@ -67,16 +77,19 @@ final class GatewayCall: CallEngine {
             Self.log.notice(
                 "Gateway call started, echo cancellation \(audio.cancelsEcho ? "on" : "off", privacy: .public)")
         } catch let error as CallAudio.Problem {
-            phase = .failed(error.message)
+            fail(error.message, reason: "no-microphone")
             return
         } catch {
-            phase = .failed(String(localized: "The microphone couldn't start: \(error.localizedDescription)"))
+            fail(
+                String(localized: "The microphone couldn't start: \(error.localizedDescription)"),
+                reason: Trace.reason(error))
             return
         }
         let tap = tap
         audio?.listen(pcm: { tap.add($0) })
         transcriber.warmUp(lease, active: true, profile: profile)
         speaker.warmUp(lease, active: true, profile: profile)
+        leased = true
         phase = .listening
         loop = Task { [weak self] in
             while !Task.isCancelled {
@@ -88,15 +101,20 @@ final class GatewayCall: CallEngine {
 
     func end() {
         guard phase != .ended else { return }
+        if case .failed = phase {} else { Trace.event("call.end", "s=\(Int(now)) turns=\(turns)") }
         phase = .ended
         stop()
     }
 
-    private func fail(_ message: String) {
+    /// Ends the call with `message` on the bar; `reason` is for the trace, never words.
+    private func fail(_ message: String, reason: String) {
         Self.log.error("Gateway call failed: \(message, privacy: .public)")
+        Trace.event("call.fail", "engine=gateway reason=\(reason) s=\(Int(now))")
         phase = .failed(message)
         stop()
     }
+
+    private var now: TimeInterval { Date().timeIntervalSince(started) }
 
     private func stop() {
         loop?.cancel()
@@ -105,6 +123,8 @@ final class GatewayCall: CallEngine {
         stopSpeech()
         microphone.end()
         tap.end()
+        guard leased else { return }
+        leased = false
         transcriber.warmUp(lease, active: false, profile: profile)
         speaker.warmUp(lease, active: false, profile: profile)
     }
@@ -114,36 +134,62 @@ final class GatewayCall: CallEngine {
     /// Twenty times a second: your loudness for turns, and the reply's new sentences.
     private func tick() {
         if let audio, !audio.keepListening() {
-            fail(CallAudio.stopped)
+            fail(CallAudio.stopped, reason: "microphone-stopped")
             return
         }
-        let level = audio?.level ?? 0
-        levels = Array(levels.dropFirst()) + [phase == .listening && !muted ? level : 0]
-        listen(level)
+        let decibels = audio?.decibels ?? NoiseFloor.silence
+        levels = Array(levels.dropFirst()) + [phase == .listening && !muted ? CallAudio.level(decibels: decibels) : 0]
+        listen(decibels)
         feedReply()
     }
 
-    private func listen(_ level: Double) {
+    private func listen(_ decibels: Double) {
         guard let audio else { return }
-        let now = Date().timeIntervalSince(started)
+        let now = now
         switch phase {
         case .listening where hearing == nil:
-            switch detector.heard(level, at: now) {
+            // Muted, nothing is heard and nothing is learnt about the room; a turn under way ends.
+            let event = muted ? detector.muted(at: now) : detector.heard(decibels, at: now)
+            switch event {
             case .started: beginTurn()
             case .ended: endTurn()
-            case nil: break
+            case nil:
+                if muted || detector.speaking {
+                    watch.pause()
+                } else if let raised = watch.waiting(isSound: detector.floor.isSound(decibels), at: now) {
+                    raise(raised)
+                }
             }
+            if ear == .missed, now - missedAt >= 3 { ear = .waiting }
         case .thinking, .speaking:
+            watch.pause()
             // Without echo cancellation the microphone hears the Bot: take turns instead.
-            guard audio.cancelsEcho, hearing == nil else { return }
-            if detector.heard(level, at: now) == .started { interrupt() }
+            guard audio.cancelsEcho, hearing == nil, !muted else { return }
+            if detector.heard(decibels, at: now) == .started { interrupt() }
         default: break
         }
+    }
+
+    private func raise(_ notice: CallWatch.Notice) {
+        self.notice = notice
+        Trace.event(
+            "call.notice",
+            "engine=gateway kind=\(CallWatch.name(notice)) floor=\(CallTrace.dB(detector.floor.decibels)) threshold=\(CallTrace.dB(detector.threshold))"
+        )
     }
 
     // MARK: Your turn
 
     private func beginTurn() {
+        turnStarted = now
+        turns += 1
+        watch.turnStarted()
+        if notice == .notHeard { notice = nil }
+        ear = .hearing
+        Trace.event(
+            "call.turn.start",
+            "engine=gateway floor=\(CallTrace.dB(detector.floor.decibels)) threshold=\(CallTrace.dB(detector.threshold))"
+        )
         let turn = transcriber.stream(profile: profile) { [weak self] words in
             guard let self, phase == .listening else { return }
             heard = words
@@ -159,6 +205,13 @@ final class GatewayCall: CallEngine {
         guard let turn else { return }
         self.turn = nil
         phase = .thinking
+        Trace.event(
+            "call.turn.end",
+            Trace.fields(
+                "engine=gateway", "ms=\(Int((now - turnStarted) * 1000))",
+                "floor=\(CallTrace.dB(detector.floor.decibels))", "peak=\(CallTrace.dB(detector.peak))",
+                "bytes=\(audio.count)"))
+        let waited = ContinuousClock.now
         hearing = Task { [weak self] in
             let words: String
             do {
@@ -166,10 +219,16 @@ final class GatewayCall: CallEngine {
             } catch {
                 self?.hearing = nil
                 guard !Task.isCancelled else { return }
-                self?.fail(GatewayTranscriber.problem(for: error, use: .call))
+                self?.fail(GatewayTranscriber.problem(for: error, use: .call), reason: Trace.reason(error))
                 return
             }
             guard let self, !Task.isCancelled else { return }
+            let count = CallTrace.words(in: words)
+            Trace.event(
+                "call.words",
+                "engine=gateway count=\(count) ms=\(Trace.milliseconds(since: waited))\(Self.isShort(audio) ? " short=yes" : "")"
+            )
+            if let raised = watch.turnEnded(words: count) { raise(raised) } else if count > 0 { notice = nil }
             await send(words)
             // Until it's sent, nothing you say cuts in: there's no reply to cut off yet.
             hearing = nil
@@ -181,29 +240,38 @@ final class GatewayCall: CallEngine {
         _ turn: TranscriptionStream, audio: Data, transcriber: GatewayTranscriber?, profile: String?
     ) async throws -> String {
         if let words = await turn.finish() { return words }
-        // Under 0.3 s is a noise, not words.
-        guard audio.count >= 16_000 * 2 * 3 / 10, let transcriber else { return "" }
+        guard !isShort(audio), let transcriber else { return "" }
         return try await transcriber.transcribe(TurnTap.wav(audio), mimeType: "audio/wav", profile: profile)
+    }
+
+    /// Under 0.3 s is a noise, not words.
+    private static func isShort(_ audio: Data) -> Bool {
+        audio.count < 16_000 * 2 * 3 / 10
     }
 
     private func send(_ words: String) async {
         heard = ""
         detector.reset()
         guard !words.isEmpty else {
+            // Never a silent return to listening: the bar says it didn't catch that.
+            ear = .missed
+            missedAt = now
             phase = .listening
             return
         }
+        ear = .waiting
         // A reply you cut off is still stopping; sending now would steer it instead.
         for _ in 0..<30 where thread.state.isRunning {
             try? await Task.sleep(for: .milliseconds(100))
         }
         guard phase == .thinking else { return }
         guard thread.canSend else {
-            fail(String(localized: "The chat disconnected. Call again when it's back."))
+            fail(String(localized: "The chat disconnected. Call again when it's back."), reason: "chat-disconnected")
             return
         }
         transcript.append(VoiceCall.Line(fromYou: true, text: words))
         thread.send(words)
+        sentAt = now
         replyStart = thread.state.items.count
         detector.startAfter = TurnDetector.bargeInAfter
         reply = SpokenReply()
@@ -219,6 +287,9 @@ final class GatewayCall: CallEngine {
         let done = !thread.state.isRunning
         let new = reply.sentences(in: replyText(from: replyStart), final: done)
         if !new.isEmpty {
+            if sentences.isEmpty, let sentAt {
+                Trace.event("call.reply.text", "engine=gateway ms=\(Int((now - sentAt) * 1000))")
+            }
             let speech = speech ?? openSpeech()
             for sentence in new {
                 sentences.append(sentence)
@@ -281,7 +352,7 @@ final class GatewayCall: CallEngine {
     }
 
     private func play(_ pcm: Data, rate: Double) {
-        if phase == .thinking { phase = .speaking }
+        startSpeaking()
         audio?.play(pcm16: pcm, sampleRate: rate)
     }
 
@@ -295,7 +366,8 @@ final class GatewayCall: CallEngine {
             fail(
                 String(
                     localized:
-                        "The gateway's voice came back as noise. Try again, or use On-device."))
+                        "The gateway's voice came back as noise. Try again, or use On-device."),
+                reason: "voice-noise")
             return nil
         }
     }
@@ -311,14 +383,16 @@ final class GatewayCall: CallEngine {
                 do {
                     let clip = try await speaker.speak(sentence, profile: profile)
                     guard !Task.isCancelled else { return }
-                    if phase == .thinking { phase = .speaking }
+                    startSpeaking()
                     guard audio?.play(clip: clip.audio, fileExtension: clip.fileExtension) == true else {
-                        fail(String(localized: "The gateway's voice came in a format this device can't play."))
+                        fail(
+                            String(localized: "The gateway's voice came in a format this device can't play."),
+                            reason: "voice-format")
                         return
                     }
                 } catch {
                     guard !Task.isCancelled else { return }
-                    fail(GatewaySpeaker.problem(for: error))
+                    fail(GatewaySpeaker.problem(for: error), reason: Trace.reason(error))
                     return
                 }
             } else if sentDone {
@@ -330,7 +404,20 @@ final class GatewayCall: CallEngine {
         }
     }
 
+    /// The reply's voice is playing: how long it took from your words to it, once a reply.
+    private func startSpeaking() {
+        guard phase == .thinking else { return }
+        phase = .speaking
+        if let sentAt {
+            Trace.event("call.reply.first", "engine=gateway ms=\(Int((now - sentAt) * 1000))")
+            self.sentAt = nil
+        }
+    }
+
     private func replyFinished() {
+        Trace.event(
+            "call.reply.end", "engine=gateway sentences=\(sentences.count) spoke=\(sentAt == nil ? "yes" : "no")")
+        sentAt = nil
         stopSpeech()
         replyStart = nil
         detector.reset()
@@ -370,66 +457,4 @@ final class GatewayCall: CallEngine {
     }
 
     private static let log = Logger(subsystem: "UsualBot", category: "call")
-}
-
-/// The microphone's PCM on its way to a turn: the last moment before you started is kept, so a
-/// turn begins with your first word, not after it. Fed on the audio thread.
-final class TurnTap: Sendable {
-    private struct State {
-        var preroll = Data()
-        var turn: TranscriptionStream?
-        var recorded = Data()
-    }
-
-    /// Half a second of 16 kHz 16-bit audio.
-    private static let prerollBytes = 16_000
-    private let state = OSAllocatedUnfairLock(initialState: State())
-
-    func add(_ pcm: Data) {
-        let turn = state.withLock { state -> TranscriptionStream? in
-            if state.turn != nil {
-                state.recorded.append(pcm)
-            } else {
-                state.preroll.append(pcm)
-                if state.preroll.count > Self.prerollBytes {
-                    state.preroll.removeFirst(state.preroll.count - Self.prerollBytes)
-                }
-            }
-            return state.turn
-        }
-        turn?.push(pcm)
-    }
-
-    /// Starts sending to `turn`, with what came just before.
-    func begin(_ turn: TranscriptionStream) {
-        let preroll = state.withLock { state -> Data in
-            state.turn = turn
-            state.recorded = state.preroll
-            state.preroll = Data()
-            return state.recorded
-        }
-        turn.push(preroll)
-    }
-
-    /// Stops sending, and gives the turn's audio.
-    @discardableResult
-    func end() -> Data {
-        state.withLock { state in
-            state.turn = nil
-            defer { state.recorded = Data() }
-            return state.recorded
-        }
-    }
-
-    /// 16 kHz mono 16-bit PCM in a WAV file, for uploading a turn.
-    static func wav(_ pcm: Data) -> Data {
-        func le<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
-        var data = Data("RIFF".utf8)
-        data += le(UInt32(36 + pcm.count))
-        data += Data("WAVEfmt ".utf8)
-        data += le(UInt32(16)) + le(UInt16(1)) + le(UInt16(1)) + le(UInt32(16_000)) + le(UInt32(32_000))
-        data += le(UInt16(2)) + le(UInt16(16))
-        data += Data("data".utf8) + le(UInt32(pcm.count))
-        return data + pcm
-    }
 }

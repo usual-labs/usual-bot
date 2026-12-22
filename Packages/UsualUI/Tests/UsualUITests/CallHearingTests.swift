@@ -1,0 +1,206 @@
+import AVFoundation
+import Foundation
+import Synchronization
+import Testing
+
+@testable import UsualUI
+
+/// A call hears a voice by the room it's in, says so when it can't, and mute keeps what it hides.
+struct CallHearingTests {
+    /// What `detector` made of `seconds` of samples every 50 ms from `start`, each from `decibels`.
+    private func feed(
+        _ detector: inout TurnDetector, from start: Double, for seconds: Double, _ decibels: (Double) -> Double
+    ) -> [(TurnDetector.Event, Double)] {
+        var events: [(TurnDetector.Event, Double)] = []
+        var time = start
+        while time < start + seconds - 0.0001 {
+            if let event = detector.heard(decibels(time), at: time) { events.append((event, time)) }
+            time += 0.05
+        }
+        return events
+    }
+
+    private func feed(
+        _ detector: inout TurnDetector, _ decibels: Double, from start: Double, for seconds: Double
+    ) -> [TurnDetector.Event] {
+        feed(&detector, from: start, for: seconds) { _ in decibels }.map(\.0)
+    }
+
+    /// A voice that rises and falls between words, around `level`.
+    private func speech(around level: Double) -> (Double) -> Double {
+        { time in level + 6 * sin(time * 9) }
+    }
+
+    /// A MacBook's own microphone a little way off: the voice at −40 dB in a −60 dB room. Under the
+    /// fixed −30 dB bar the dots moved and no turn ever started (December 2026).
+    @Test func aQuietMicrophoneStartsAndEndsTurns() {
+        var detector = TurnDetector()
+        #expect(feed(&detector, -60, from: 0, for: 2).isEmpty)
+        let voice = feed(&detector, from: 2, for: 3, speech(around: -40)).map(\.0)
+        #expect(voice == [.started])
+        #expect(feed(&detector, -60, from: 5, for: 2) == [.ended])
+        // And the next one.
+        #expect(feed(&detector, from: 7, for: 2, speech(around: -40)).map(\.0) == [.started])
+    }
+
+    @Test func steadyNoiseIsNotATurn() {
+        var detector = TurnDetector()
+        #expect(feed(&detector, from: 0, for: 20) { time in -35 + 1.5 * sin(time * 40) }.isEmpty)
+    }
+
+    /// Before the microphone's first buffer, and while it settles, it reads as nothing at all:
+    /// learnt as the room, a −35 dB room then counted as you for seconds (seen with the call feed).
+    @Test func silenceBeforeTheFirstBufferIsNotTheRoom() {
+        var detector = TurnDetector()
+        #expect(feed(&detector, NoiseFloor.silence, from: 0, for: 0.3).isEmpty)
+        #expect(feed(&detector, from: 0.3, for: 15) { time in -35 + 1.5 * sin(time * 40) }.isEmpty)
+    }
+
+    @Test func aLoudRoomStillEndsATurn() {
+        var detector = TurnDetector()
+        #expect(feed(&detector, -30, from: 0, for: 2).isEmpty)
+        #expect(feed(&detector, from: 2, for: 2, speech(around: -12)).map(\.0) == [.started])
+        #expect(feed(&detector, -30, from: 4, for: 1.5) == [.ended])
+    }
+
+    /// A fan coming on mid-call may start a turn, but the room is learnt and it ends.
+    @Test func noiseThatStartsMidCallEnds() {
+        var detector = TurnDetector()
+        _ = feed(&detector, -60, from: 0, for: 2)
+        let events = feed(&detector, from: 2, for: 15) { time in -35 + 1.5 * sin(time * 40) }
+        #expect(events.map(\.0) == [.started, .ended])
+        #expect((events.last?.1 ?? 99) < 12)
+        #expect(feed(&detector, from: 17, for: 10) { time in -35 + 1.5 * sin(time * 40) }.isEmpty)
+    }
+
+    /// Over the Bot's own voice, cutting in still takes 0.4 s of you, not 0.15.
+    @Test func cuttingInKeepsItsLongerRule() {
+        var detector = TurnDetector()
+        _ = feed(&detector, -55, from: 0, for: 2)
+        detector.startAfter = TurnDetector.bargeInAfter
+        #expect(feed(&detector, -30, from: 2, for: 0.3).isEmpty)
+        #expect(feed(&detector, -55, from: 2.3, for: 0.2).isEmpty)
+        #expect(feed(&detector, -30, from: 2.5, for: 0.6) == [.started])
+    }
+
+    /// Muting mid-turn ends it as a pause would; the room isn't learnt from the muted quiet, so
+    /// unmuting in a −45 dB room doesn't count the room as you.
+    @Test func mutingEndsATurnAndTeachesNothing() {
+        var detector = TurnDetector()
+        _ = feed(&detector, -45, from: 0, for: 2)
+        #expect(feed(&detector, -15, from: 2, for: 1) == [.started])
+        var events: [TurnDetector.Event] = []
+        var time = 3.0
+        while time < 8 {
+            if let event = detector.muted(at: time) { events.append(event) }
+            time += 0.05
+        }
+        #expect(events == [.ended])
+        #expect(feed(&detector, -45, from: 8, for: 3).isEmpty)
+    }
+
+    // MARK: Never silent
+
+    /// `watch` fed every 100 ms for `seconds`: the notices it raised.
+    private func wait(
+        _ watch: inout CallWatch, from start: Double, for seconds: Double, sound: (Double) -> Bool
+    ) -> [CallWatch.Notice] {
+        var raised: [CallWatch.Notice] = []
+        var time = start
+        while time < start + seconds - 0.0001 {
+            if let notice = watch.waiting(isSound: sound(time), at: time) { raised.append(notice) }
+            time += 0.1
+        }
+        return raised
+    }
+
+    @Test func soundWithNoTurnSaysSo() {
+        var watch = CallWatch()
+        #expect(wait(&watch, from: 0, for: 5) { _ in true }.isEmpty)
+        #expect(wait(&watch, from: 5, for: 2) { _ in true } == [.notHeard])
+        // Said once, not again.
+        #expect(wait(&watch, from: 7, for: 10) { _ in true }.isEmpty)
+        // Heard at last: the line goes.
+        watch.turnStarted()
+        #expect(watch.notice == nil)
+    }
+
+    /// Speech has pauses: they don't start the count again, a long quiet does.
+    @Test func onlyALongQuietStartsTheCountAgain() {
+        var watch = CallWatch()
+        // Sound two seconds in three, for nine seconds: six of sound.
+        #expect(wait(&watch, from: 0, for: 9.5) { time in time.truncatingRemainder(dividingBy: 3) < 2 } == [.notHeard])
+        var quiet = CallWatch()
+        _ = wait(&quiet, from: 0, for: 4) { _ in true }
+        _ = wait(&quiet, from: 4, for: 4.5) { _ in false }
+        #expect(wait(&quiet, from: 8.5, for: 4) { _ in true }.isEmpty)
+    }
+
+    /// The Bot's turn, or a mute, in between isn't sound.
+    @Test func aPauseIsNotSound() {
+        var watch = CallWatch()
+        _ = wait(&watch, from: 0, for: 3) { _ in true }
+        watch.pause()
+        #expect(wait(&watch, from: 30, for: 2.5) { _ in true }.isEmpty)
+    }
+
+    @Test func twoTurnsWithNoWordsSaySo() {
+        var watch = CallWatch()
+        #expect(watch.turnEnded(words: 0) == nil)
+        #expect(watch.turnEnded(words: 0) == .noWords)
+        #expect(watch.turnEnded(words: 0) == nil)
+        #expect(watch.notice == .noWords)
+        #expect(watch.turnEnded(words: 4) == nil)
+        #expect(watch.notice == nil)
+        // A turn with words in between starts the count again.
+        #expect(watch.turnEnded(words: 0) == nil)
+        #expect(watch.turnEnded(words: 3) == nil)
+        #expect(watch.turnEnded(words: 0) == nil)
+    }
+
+    @Test func theLinesSayWhatToDo() {
+        for notice in [CallWatch.Notice.notHeard, .noWords] {
+            for gateway in [true, false] {
+                let text = notice.text(gateway: gateway)
+                #expect(text.contains("microphone"))
+                #expect(!text.hasSuffix("…") && !text.hasSuffix("..."))
+            }
+        }
+        #expect(CallWatch.Notice.notHeard.text(gateway: false).contains("language"))
+    }
+
+    // MARK: Mute
+
+    /// A loud buffer of the microphone's format.
+    private func buffer(decibels: Double) -> AVAudioPCMBuffer {
+        let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1024)!
+        buffer.frameLength = 1024
+        let amplitude = Float(pow(10, decibels / 20) * 2.0.squareRoot())
+        for index in 0..<1024 {
+            buffer.floatChannelData![0][index] = amplitude * sin(Float(index) * 0.2)
+        }
+        return buffer
+    }
+
+    /// While muted the dots are flat and nothing reaches a turn; unmuted, it does again. So
+    /// unmuting mid-turn never sends what was said while muted.
+    @Test func mutedAudioGoesNowhere() {
+        let mute = MuteSwitch()
+        let audio = CallAudio(testing: mute)
+        let sent = Mutex(0)
+        audio.listen(pcm: { data in sent.withLock { $0 += data.count } })
+        audio.heard(buffer(decibels: -20))
+        #expect(abs(audio.decibels - -20) < 1)
+        let before = sent.withLock { $0 }
+        #expect(before > 0)
+        mute.isOn = true
+        for _ in 0..<5 { audio.heard(buffer(decibels: -20)) }
+        #expect(audio.decibels == NoiseFloor.silence)
+        #expect(audio.level == 0)
+        #expect(sent.withLock { $0 } == before)
+        mute.isOn = false
+        audio.heard(buffer(decibels: -20))
+        #expect(sent.withLock { $0 } > before)
+    }
+}

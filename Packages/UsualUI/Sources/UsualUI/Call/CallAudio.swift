@@ -1,4 +1,5 @@
 import AVFoundation
+import HermesKit
 import Speech
 import os
 
@@ -24,7 +25,7 @@ final class CallAudio: @unchecked Sendable {
     /// The call's own switch (`CallMicrophone`), read for every buffer.
     private let mute: MuteSwitch
     private var pending = 0
-    private var latestLevel = 0.0
+    private var latestDecibels = NoiseFloor.silence
     /// Bumps when playback is cut short, so callbacks of dropped buffers count for nothing.
     private var generation = 0
     private var watch = MicWatch(at: CallAudio.now)
@@ -32,6 +33,10 @@ final class CallAudio: @unchecked Sendable {
 
     /// Whether the system's echo cancellation is on, so you can speak over the agent.
     let cancelsEcho: Bool
+    #if DEBUG
+        /// A sound file in place of the microphone (`CallFeed`).
+        private var feed: CallFeed.Player?
+    #endif
 
     /// With `cancellingEcho`, what the speakers play is taken out of what the microphone hears.
     /// It can fail to start on a Mac (error -10875, depending on the audio devices); the caller
@@ -46,7 +51,38 @@ final class CallAudio: @unchecked Sendable {
         engine.connect(player, to: engine.mainMixerNode, format: voiceFormat)
         try startEngine()
         observeStops()
+        let format = input.outputFormat(forBus: 0)
+        Trace.event(
+            "call.audio",
+            Trace.fields(
+                "echo=\(cancellingEcho ? "on" : "off")", "agc=\(input.isVoiceProcessingAGCEnabled ? "on" : "off")",
+                "channels=\(format.channelCount)", "rate=\(Int(format.sampleRate))",
+                "format=\(format.commonFormat.rawValue)"))
     }
+
+    #if DEBUG
+        /// Audio that hears only what a test hands `heard`, and plays nothing.
+        init(testing mute: MuteSwitch) {
+            self.mute = mute
+            cancelsEcho = false
+        }
+
+        /// The call hears `feed`'s clip instead of the microphone, and what it plays goes to its
+        /// file instead of the speakers. Never touches the microphone.
+        init(feed: CallFeed, mute: MuteSwitch) throws {
+            self.mute = mute
+            cancelsEcho = false
+            engine.attach(player)
+            engine.connect(player, to: engine.mainMixerNode, format: voiceFormat)
+            engine.mainMixerNode.outputVolume = 0
+            let player = try CallFeed.Player(feed, playback: self.player, format: voiceFormat)
+            engine.prepare()
+            try engine.start()
+            self.feed = player
+            player.start { [weak self] buffer in self?.heard(buffer) }
+            Trace.event("call.audio", "echo=off feed=yes rate=\(Int(player.sampleRate))")
+        }
+    #endif
 
     private static func activateSession(cancellingEcho: Bool) throws {
         #if os(iOS)
@@ -126,6 +162,9 @@ final class CallAudio: @unchecked Sendable {
     }
 
     private func restart() throws {
+        #if DEBUG
+            if feed != nil { return try engine.start() }
+        #endif
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
         // The player stopped with the engine, and its queued buffers won't finish.
@@ -152,6 +191,9 @@ final class CallAudio: @unchecked Sendable {
     /// Echo cancellation when it starts, otherwise without; muted while `mute` is on, from the
     /// first buffer. Slow: on `CallAudioQueue` (`CallMicrophone`), not the main thread.
     static func start(mute: MuteSwitch) throws -> CallAudio {
+        #if DEBUG
+            if let feed = CallFeed.current { return try CallAudio(feed: feed, mute: mute) }
+        #endif
         do {
             return try CallAudio(cancellingEcho: true, mute: mute)
         } catch {
@@ -171,15 +213,20 @@ final class CallAudio: @unchecked Sendable {
         lock.withLock { pcmSink = sink }
     }
 
-    /// The microphone's loudness, 0…1.
-    var level: Double { lock.withLock { latestLevel } }
+    /// The microphone's loudness, 0…1, for the dots.
+    var level: Double { Self.level(decibels: decibels) }
 
-    private func heard(_ buffer: AVAudioPCMBuffer) {
-        let level = Self.level(of: buffer)
+    /// The microphone's loudness in dB, `NoiseFloor.silence` while muted.
+    var decibels: Double { lock.withLock { latestDecibels } }
+
+    /// One buffer from the microphone (or the feed): its loudness, then on to whatever listens,
+    /// unless muted. Internal for tests.
+    func heard(_ buffer: AVAudioPCMBuffer) {
+        let decibels = Self.decibels(of: buffer)
         let muted = mute.isOn
         let (request, sink) = lock.withLock {
             () -> (SFSpeechAudioBufferRecognitionRequest?, (@Sendable (Data) -> Void)?) in
-            latestLevel = muted ? 0 : level
+            latestDecibels = muted ? NoiseFloor.silence : decibels
             watch.heardBuffer(at: Self.now)
             return muted ? (nil, nil) : (self.request, pcmSink)
         }
@@ -260,6 +307,13 @@ final class CallAudio: @unchecked Sendable {
         stopSpeaking()
         listen(into: nil)
         listen(pcm: nil)
+        #if DEBUG
+            if let feed {
+                feed.stop()
+                engine.stop()
+                return
+            }
+        #endif
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         #if os(iOS)
@@ -289,13 +343,17 @@ final class CallAudio: @unchecked Sendable {
         return error == nil && output.frameLength > 0 ? output : nil
     }
 
-    /// Loudness of one buffer, 0…1, from its RMS in decibels (−50 dB is silence).
-    private static func level(of buffer: AVAudioPCMBuffer) -> Double {
-        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
+    /// Loudness of one buffer: the RMS of its first channel in dB, `NoiseFloor.silence` at the least.
+    static func decibels(of buffer: AVAudioPCMBuffer) -> Double {
+        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return NoiseFloor.silence }
         let count = Int(buffer.frameLength)
         var sum: Float = 0
         for index in 0..<count { sum += samples[index] * samples[index] }
-        let decibels = 20 * log10(max(sqrt(sum / Float(count)), 0.000_01))
-        return Double(min(max((decibels + 50) / 50, 0), 1))
+        return Double(20 * log10(max(sqrt(sum / Float(count)), 0.000_01)))
+    }
+
+    /// The dots' height for a loudness, 0…1: −50 dB and under is flat.
+    static func level(decibels: Double) -> Double {
+        min(max((decibels + 50) / 50, 0), 1)
     }
 }

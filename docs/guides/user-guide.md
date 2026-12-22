@@ -925,6 +925,14 @@ Bot's name above the chat):
   - **Automatic** uses GPT-Live when the Bot's gateway is set to it, and On-device otherwise.
     Gateway is never picked for you.
 
+  A word under the dots says what the call is doing: **Listening**, **Hearing you**, **Thinking**,
+  **Speaking** or **Muted**, and **Didn't catch that** when what you said had no words in it. If
+  the call hears sound but not you for a few seconds, or two turns running have no words, a line
+  on the bar says so and what to try: speak up or move closer to the microphone, or check the
+  call's language. **Use On-device** or **Use Gateway** there carries on with the other one,
+  leaving the setting as it is. Gateway calls learn how quiet the room is in the first moments
+  and hear a voice by how far it rises over that, so a quiet microphone works too.
+
 ## The Usual Bot plugin
 
 Usual Bot's plugin runs on your gateway. It sends notifications to your devices, lets you watch a

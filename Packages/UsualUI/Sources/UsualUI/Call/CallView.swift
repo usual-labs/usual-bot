@@ -49,10 +49,18 @@ struct CallBar: View {
             // Never wider than it's offered (`CallBarRow`): the dots give way first.
             CallBarRow(roomy: .init(leading: 18, trailing: 10, gap: Self.gap)) {
                 AgentAvatar(contact: still, size: 40).hidesWhenSqueezed().callBarRole(.avatar)
-                VoiceDots(levels: call.levels, speaking: call.phase == .speaking, tint: tint)
-                    .accessibilityElement()
-                    .accessibilityLabel(Text(status))
-                    .callBarRole(.dots)
+                // The word under the dots says what the call is doing at each moment.
+                VStack(alignment: .leading, spacing: 0) {
+                    VoiceDots(levels: call.levels, speaking: call.phase == .speaking, tint: tint)
+                    Text(word)
+                        .scaledFont(size: 11, weight: .medium)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .accessibilityElement()
+                .accessibilityLabel(Text(status))
+                .callBarRole(.dots)
                 CallBarButton(
                     systemImage: "gearshape", label: String(localized: "Call settings"), active: panel == .settings
                 ) { toggle(.settings) }
@@ -85,22 +93,17 @@ struct CallBar: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                     // Nothing falls back on its own: you chose where your voice goes.
-                    if call is GatewayCall {
-                        Button("Use On-device") { Task { await useOnDevice() } }
-                            .buttonStyle(.clickable(.glass))
-                            .accessibilityHint(Text("Goes on with this device's speech"))
-                    }
+                    if call is GatewayCall { useOnDeviceButton }
                 }
                 .padding(16)
-            } else if let panel {
-                Divider().overlay(Theme.border)
-                switch panel {
-                case .settings:
-                    CallSettingsPanel(
-                        live: call is LiveCall, gateway: call is GatewayCall, liveStatus: liveStatus,
-                        languageChanged: { (call as? VoiceCall)?.languageChanged() },
-                        engineChanged: { Task { await restart() } })
-                case .transcript: TranscriptPanel(call: call, agentName: contact.name)
+            } else {
+                if let notice = hearing?.notice {
+                    Divider().overlay(Theme.border)
+                    noticeLine(notice)
+                }
+                if let panel {
+                    Divider().overlay(Theme.border)
+                    panelView(panel)
                 }
             }
         }
@@ -113,6 +116,7 @@ struct CallBar: View {
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30))
         .padding(.horizontal, 16)
         .animation(.smooth(duration: 0.2), value: panel)
+        .animation(.smooth(duration: 0.2), value: hearing?.notice)
         .task { await begin() }
         // The call has the microphone: nothing is read aloud until it ends.
         .onAppear { ReadAloud.shared.callStarted() }
@@ -122,6 +126,43 @@ struct CallBar: View {
         }
         // A call doesn't go on in the background.
         .onChange(of: scenePhase) { _, phase in if phase == .background { hangUp() } }
+    }
+
+    private var useOnDeviceButton: some View {
+        Button("Use On-device") { Task { await useOnDevice() } }
+            .buttonStyle(.clickable(.glass))
+            .accessibilityHint(Text("Goes on with this device's speech"))
+    }
+
+    /// The call is up but hasn't heard you: what's wrong, what to do, and the other engine where
+    /// it would help. The call goes on.
+    private func noticeLine(_ notice: CallWatch.Notice) -> some View {
+        VStack(spacing: 10) {
+            Text(notice.text(gateway: call is GatewayCall))
+                .scaledFont(size: 13.5)
+                .foregroundStyle(Theme.secondaryInk)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+            if call is GatewayCall {
+                useOnDeviceButton
+            } else if transcriber != nil, speaker != nil {
+                Button("Use Gateway") { Task { await useGateway() } }
+                    .buttonStyle(.clickable(.glass))
+                    .accessibilityHint(Text("Goes on with the Bot's speech on the gateway"))
+            }
+        }
+        .padding(16)
+    }
+
+    @ViewBuilder private func panelView(_ panel: Panel) -> some View {
+        switch panel {
+        case .settings:
+            CallSettingsPanel(
+                live: call is LiveCall, gateway: call is GatewayCall, liveStatus: liveStatus,
+                languageChanged: { (call as? VoiceCall)?.languageChanged() },
+                engineChanged: { Task { await restart() } })
+        case .transcript: TranscriptPanel(call: call, agentName: contact.name)
+        }
     }
 
     #if os(macOS)
@@ -179,7 +220,8 @@ struct CallBar: View {
         await begin()
     }
 
-    /// The gateway failed this call: go on with this device's speech, leaving the setting as it is.
+    /// The gateway failed or can't hear you: go on with this device's speech, leaving the setting
+    /// as it is.
     private func useOnDevice() async {
         call.end()
         engineProblem = nil
@@ -187,16 +229,45 @@ struct CallBar: View {
         await call.start()
     }
 
+    /// The recognizer hears no words: go on with the Bot's own speech-to-text, leaving the setting
+    /// as it is. Only when you press it: your voice then leaves the device.
+    private func useGateway() async {
+        guard let transcriber, let speaker else { return }
+        call.end()
+        engineProblem = nil
+        call = GatewayCall(thread: call.thread, profile: profile, transcriber: transcriber, speaker: speaker)
+        await call.start()
+    }
+
+    private var hearing: (any CallHearing)? { call as? any CallHearing }
+
+    /// For VoiceOver: the word on the bar, said in full.
     private var status: String {
         switch call.phase {
-        case .starting: String(localized: "Connecting")
-        case .listening: call.muted ? String(localized: "Muted") : String(localized: "Listening")
-        case .thinking:
-            call.thread.approvals.isEmpty && call.thread.secrets.isEmpty
-                ? String(localized: "Thinking") : String(localized: "Needs your OK in the chat")
-        case .speaking: String(localized: "\(contact.name) is speaking")
-        case .ended: String(localized: "Call ended")
+        case .speaking where !call.muted: String(localized: "\(contact.name) is speaking")
         case .failed(let message): message
+        default: word
+        }
+    }
+
+    /// The word under the dots.
+    private var word: String {
+        switch call.phase {
+        case .starting: return String(localized: "Connecting")
+        case .ended: return String(localized: "Call ended")
+        case .failed: return String(localized: "Stopped")
+        // Muted says so whatever else is going on: nothing you say is heard.
+        case _ where call.muted: return String(localized: "Muted")
+        case .listening:
+            switch hearing?.ear {
+            case .hearing: return String(localized: "Hearing you")
+            case .missed: return String(localized: "Didn't catch that")
+            case .waiting, nil: return String(localized: "Listening")
+            }
+        case .thinking:
+            return call.thread.approvals.isEmpty && call.thread.secrets.isEmpty
+                ? String(localized: "Thinking") : String(localized: "Needs your OK in the chat")
+        case .speaking: return String(localized: "Speaking")
         }
     }
 
@@ -299,164 +370,6 @@ private struct CallBarButton: View {
                     content.buttonStyle(.clickable(.glass))
                 #endif
             }
-        }
-    }
-}
-
-/// The engine, and for on-device calls voice, speed and language; kept between calls.
-private struct CallSettingsPanel: View {
-    /// The call runs on GPT-Live, whose voice is set on the gateway.
-    let live: Bool
-    /// The call runs on the gateway's own speech, set up in Hermes.
-    let gateway: Bool
-    let liveStatus: VoiceLiveStatus?
-    let languageChanged: () -> Void
-    let engineChanged: () -> Void
-    @AppStorage(CallSettings.engineKey) private var engine = ""
-    @AppStorage(CallSettings.voiceKey) private var voice = ""
-    @AppStorage(CallSettings.speedKey) private var speed = 1.0
-    @AppStorage(CallSettings.languageKey) private var language = ""
-
-    var body: some View {
-        VStack(spacing: 4) {
-            row("Engine") {
-                Picker("Engine", selection: $engine) {
-                    Text("Automatic").tag("")
-                    Text("On-device").tag("apple")
-                    Text("Gateway").tag(CallSettings.gateway)
-                    Text("GPT-Live").tag("gpt-live")
-                }
-                .clickable()
-            }
-            if gateway {
-                Text(
-                    "Set voice, speed and language in Hermes. Its provider may charge you."
-                )
-                .scaledFont(size: 12)
-                .foregroundStyle(Theme.secondaryInk)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 4)
-            } else if live {
-                HStack {
-                    Text("Voice")
-                        .scaledFont(size: 14.5)
-                        .foregroundStyle(Theme.ink)
-                    Spacer()
-                    Text(liveStatus.map { "\($0.voice) · \($0.model)" } ?? "")
-                        .scaledFont(size: 13.5)
-                        .foregroundStyle(Theme.secondaryInk)
-                }
-                .zoomedFrame(minHeight: 40)
-                Text("Voice set on the gateway. OpenAI bills by the minute.")
-                    .scaledFont(size: 12)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, 4)
-            } else {
-                appleRows
-            }
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .onChange(of: language) {
-            voice = ""
-            languageChanged()
-        }
-        .onChange(of: engine) { engineChanged() }
-    }
-
-    @ViewBuilder private var appleRows: some View {
-        row("Voice") {
-            Picker("Voice", selection: $voice) {
-                Text("Best available").tag("")
-                ForEach(CallSettings.voices(for: CallSettings.language), id: \.identifier) { voice in
-                    Text(voice.name).tag(voice.identifier)
-                }
-            }
-            .clickable()
-        }
-        row("Speed") {
-            Picker("Speed", selection: $speed) {
-                ForEach(CallSettings.speeds, id: \.self) { speed in
-                    Text(speed.formatted(.number.precision(.fractionLength(0...2))) + "×").tag(speed)
-                }
-            }
-            .clickable()
-        }
-        row("Language") {
-            Picker("Language", selection: $language) {
-                Text("Automatic").tag("")
-                ForEach(CallSettings.languages, id: \.identifier) { locale in
-                    Text(CallSettings.name(of: locale)).tag(locale.identifier)
-                }
-            }
-            .clickable()
-        }
-    }
-
-    /// The title and its menu side by side, or the menu under the title when they don't fit
-    /// (large text on a small phone): the bar doesn't grow past the width it's offered.
-    private func row(_ title: LocalizedStringKey, @ViewBuilder picker: () -> some View) -> some View {
-        let label = Text(title).scaledFont(size: 14.5).foregroundStyle(Theme.ink)
-        let menu = picker().labelsHidden().pickerStyle(.menu).fixedSize()
-        return ViewThatFits(in: .horizontal) {
-            HStack {
-                label
-                Spacer()
-                menu
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                label
-                menu
-            }
-        }
-        .zoomedFrame(minHeight: 40)
-    }
-}
-
-/// What was said in this call, newest at the bottom, with your words still being recognised.
-private struct TranscriptPanel: View {
-    let call: any CallEngine
-    let agentName: String
-
-    var body: some View {
-        Group {
-            if call.transcript.isEmpty, call.heard.isEmpty {
-                Text("Nothing said yet")
-                    .scaledFont(size: 14)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(call.transcript) { line in
-                            row(line.fromYou ? String(localized: "You") : agentName, line.text)
-                        }
-                        if !call.heard.isEmpty {
-                            row(String(localized: "You"), call.heard).opacity(0.6)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                }
-                .thinScroller()
-                .defaultScrollAnchor(.bottom)
-                .frame(maxHeight: 220)
-            }
-        }
-    }
-
-    private func row(_ who: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(who)
-                .scaledFont(size: 12, weight: .semibold)
-                .foregroundStyle(Theme.secondaryInk)
-            Text(text)
-                .scaledFont(size: 14)
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
