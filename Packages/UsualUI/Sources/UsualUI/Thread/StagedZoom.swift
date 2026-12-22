@@ -209,6 +209,7 @@ struct StagedZoom: ViewModifier {
                 widths[row] = width
             }
             anchor.hold(widths)
+            FrameMark.afterCommit { [anchor] in anchor.settleColumn() }
             // Back to a zoom some rows are still held at: they have it already.
             for (row, size) in held where size == zoom { drop(row) }
             self.laidAt = zoom
@@ -254,6 +255,7 @@ struct StagedZoom: ViewModifier {
 
         /// Lets go of the rows within `screens` of what's in sight.
         func letGo(within screens: CGFloat) {
+            anchor.settleColumn()
             guard !held.isEmpty else { return }
             release(within(screens, anchor.distances(of: held.keys, sight: nil)))
         }

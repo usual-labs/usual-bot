@@ -141,11 +141,12 @@ final class RowAnchor: Sendable {
         var ends: [Int: CGFloat] = [:]
         var width: CGFloat?
         /// The widths rows held at an earlier zoom were laid out at (`StagedZoom`), while the
-        /// stack is offered `heldAgainst`, the width it had as they were held: one it's offered
-        /// for another reason (a resize, a side panel) lays every row out again anyway, and the
-        /// holds go (`columnChanged`).
+        /// stack is offered `heldAgainst`, the new zoom's column; another (a resize, a side panel)
+        /// lets the holds go (`columnChanged`). Until the zoom's frame is committed, the last width
+        /// offered is the column: the pane takes the zoom a pass after the rows (`settleColumn`).
         var heldWidths: [Int: CGFloat] = [:]
         var heldAgainst: CGFloat?
+        var columnSettled = true
         #if DEBUG
             /// Each row's frame as last placed, for tests.
             var frames: [(row: Int?, frame: CGRect)] = []
@@ -293,7 +294,7 @@ final class RowAnchor: Sendable {
             placed.width = width
             var column = false
             if !placed.heldWidths.isEmpty, let width {
-                if placed.heldAgainst == nil {
+                if placed.heldAgainst == nil || !placed.columnSettled {
                     placed.heldAgainst = width
                 } else if placed.heldAgainst != width {
                     placed.heldWidths = [:]
@@ -373,10 +374,13 @@ final class RowAnchor: Sendable {
         guard !widths.isEmpty else { return }
         placed.withLock {
             $0.heldWidths.merge(widths) { old, _ in old }
-            // The column's width at the new zoom is the next one offered.
             $0.heldAgainst = nil
+            $0.columnSettled = false
         }
     }
+
+    /// The zoom's frame is committed: another width from now on is another column.
+    func settleColumn() { placed.withLock { $0.columnSettled = true } }
 
     /// These rows take the width the stack is offered again.
     func letGo(_ rows: [Int]) {
@@ -392,7 +396,7 @@ final class RowAnchor: Sendable {
     func heldWidths(offered: CGFloat?) -> [Int: CGFloat] {
         placed.withLock { placed in
             guard !placed.heldWidths.isEmpty else { return [:] }
-            if let against = placed.heldAgainst, against != offered { return [:] }
+            if placed.columnSettled, let against = placed.heldAgainst, against != offered { return [:] }
             return placed.heldWidths
         }
     }

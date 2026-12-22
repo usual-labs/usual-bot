@@ -70,7 +70,11 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   move brings one within a quarter screen of sight, a screen and a half's worth at a time, in
   that move (`TranscriptScrollView.sightMoved`). Each let-go lays the whole conversation out
   again, whatever it lets go, so there are few. A reload, or another column width (a resize, a
-  side panel), lets every row go. A row the last layout didn't place is new to the stack (a far
+  side panel), lets every row go. Not the column a press makes: the sidebar takes the zoom a
+  layout pass after the conversation, so where the pane narrows the column (150 % in a 1456 pt
+  window) the press offers it twice, 1066 then 996 pt; until the press's frame is committed
+  (`RowAnchor.settleColumn`), the last width is the column. Counting both as a change rebuilt
+  every row at 150 %. A row the last layout didn't place is new to the stack (a far
   jump's window, a lot added below it, the newest page the way back builds) and takes the zoom
   as it's built; holds of rows gone from the stack are forgotten, or they came back at the old
   zoom. A lot below a far jump's window waits two refreshes after a let-go
