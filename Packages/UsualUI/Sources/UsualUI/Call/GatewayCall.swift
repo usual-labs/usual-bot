@@ -17,14 +17,17 @@ final class GatewayCall: CallEngine {
     private(set) var heard = ""
     private(set) var levels = [Double](repeating: 0, count: 14)
     var muted = false {
-        didSet { audio?.setMuted(muted) }
+        // The audio reads the same switch, from before it's up (`CallMicrophone`).
+        didSet { microphone.muted = muted }
     }
 
     let thread: ChatThread
     @ObservationIgnored private let profile: String
     @ObservationIgnored private let transcriber: GatewayTranscriber
     @ObservationIgnored private let speaker: GatewaySpeaker
-    @ObservationIgnored private var audio: CallAudio?
+    @ObservationIgnored private let microphone = CallMicrophone<CallAudio>(
+        make: { try CallAudio.start(mute: $0) }, shut: { $0.shutdown() })
+    private var audio: CallAudio? { microphone.audio }
     @ObservationIgnored private let tap = TurnTap()
     @ObservationIgnored private var detector = TurnDetector()
     @ObservationIgnored private var loop: Task<Void, Never>?
@@ -59,10 +62,8 @@ final class GatewayCall: CallEngine {
         }
         guard phase == .starting else { return }
         do {
-            let audio = try await CallAudio.starting()
-            // Ended while the microphone started.
-            guard phase == .starting else { return audio.shutdown() }
-            self.audio = audio
+            // `nil`: the call ended while the microphone started, and it's stopped again.
+            guard let audio = try await microphone.start() else { return }
             Self.log.notice(
                 "Gateway call started, echo cancellation \(audio.cancelsEcho ? "on" : "off", privacy: .public)")
         } catch let error as CallAudio.Problem {
@@ -102,8 +103,7 @@ final class GatewayCall: CallEngine {
         hearing?.cancel()
         turn?.cancel()
         stopSpeech()
-        audio?.shutdown()
-        audio = nil
+        microphone.end()
         tap.end()
         transcriber.warmUp(lease, active: false, profile: profile)
         speaker.warmUp(lease, active: false, profile: profile)

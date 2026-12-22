@@ -36,7 +36,7 @@ struct CallBarRow: Layout {
     static let fewestDots: CGFloat = 3 * 4 + 2 * 4
 
     /// `avatar`, `dots` and `buttons` are their own widths; `width` is the room offered, `nil`
-    /// for the row's ideal.
+    /// for the row's ideal, which is the compact row: fewest dots.
     static func plan(
         width: CGFloat?, avatar: CGFloat, dots: CGFloat, buttons: [CGFloat], roomy: Spacing
     ) -> Plan {
@@ -45,7 +45,7 @@ struct CallBarRow: Layout {
             let gaps = CGFloat(buttons.count + (shown ? 1 : 0))
             return spacing.leading + spacing.trailing + buttonsWidth + gaps * spacing.gap + (shown ? avatar : 0)
         }
-        guard let width else { return Plan(spacing: roomy, showsAvatar: true, dots: dots) }
+        guard let width else { return Plan(spacing: roomy, showsAvatar: true, dots: min(dots, fewestDots)) }
         let roomyFixed = fixed(roomy, avatar: true)
         if width - roomyFixed >= min(dots, fewestDots) {
             return Plan(spacing: roomy, showsAvatar: true, dots: min(dots, width - roomyFixed))
@@ -58,51 +58,93 @@ struct CallBarRow: Layout {
         return Plan(spacing: tight, showsAvatar: false, dots: max(0, min(dots, width - fixed(tight, avatar: false))))
     }
 
-    /// Subviews: the avatar, the dots, then the buttons.
-    private func plan(_ proposal: ProposedViewSize, _ subviews: Subviews) -> Plan {
-        let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
-        return Self.plan(
-            width: proposal.width, avatar: widths[0], dots: widths[1], buttons: Array(widths.dropFirst(2)),
-            roomy: roomy)
+    /// What a child is to the row (`callBarRole`). By role, not by position: a child added
+    /// without one isn't laid out as a button by accident, it's an assertion (and draws nothing).
+    enum Role {
+        case avatar, dots, button
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let plan = plan(proposal, subviews)
-        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
-        guard let width = proposal.width else {
-            let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
-            let gaps = CGFloat(subviews.count - 1) * plan.spacing.gap
-            return CGSize(
-                width: plan.spacing.leading + plan.spacing.trailing + widths.reduce(0, +) + gaps, height: height)
+    private struct Children {
+        var avatar: LayoutSubview?
+        var dots: LayoutSubview?
+        var buttons: [LayoutSubview] = []
+        var unknown: [LayoutSubview] = []
+
+        init(_ subviews: Subviews) {
+            for subview in subviews {
+                switch subview[RoleKey.self] {
+                case .avatar: avatar = subview
+                case .dots: dots = subview
+                case .button: buttons.append(subview)
+                case nil: unknown.append(subview)
+                }
+            }
+            assert(unknown.isEmpty, "A call bar row's child has no callBarRole")
         }
+
+        func width(_ subview: LayoutSubview?) -> CGFloat { subview?.sizeThatFits(.unspecified).width ?? 0 }
+    }
+
+    private func plan(_ width: CGFloat?, _ children: Children) -> Plan {
+        Self.plan(
+            width: width, avatar: children.width(children.avatar), dots: children.width(children.dots),
+            buttons: children.buttons.map(children.width), roomy: roomy)
+    }
+
+    /// Offered no width, it says the compact row, fewest dots: a container asking for the ideal
+    /// is never told more than a 320 pt iPhone has room for.
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let children = Children(subviews)
+        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        if let width = proposal.width { return CGSize(width: width, height: height) }
+        let plan = plan(nil, children)
+        let buttons = children.buttons.map(children.width).reduce(0, +)
+        let gaps = CGFloat(children.buttons.count + 1) * plan.spacing.gap
+        let width =
+            plan.spacing.leading + plan.spacing.trailing + children.width(children.avatar) + plan.dots
+            + buttons + gaps
         return CGSize(width: width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let plan = plan(ProposedViewSize(width: bounds.width, height: proposal.height), subviews)
+        let children = Children(subviews)
+        let plan = plan(bounds.width, children)
+        let hidden = CGPoint(x: bounds.minX, y: bounds.midY)
+        for subview in children.unknown { subview.place(at: hidden, anchor: .leading, proposal: .zero) }
         var x = bounds.minX + plan.spacing.leading
-        func place(_ subview: LayoutSubview, width: CGFloat?) {
+        func place(_ subview: LayoutSubview?, width: CGFloat?) {
+            guard let subview else { return }
             let size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
-            subview.place(
-                at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
-                proposal: ProposedViewSize(width: size.width, height: size.height))
+            subview.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
             x += size.width + plan.spacing.gap
         }
         if plan.showsAvatar {
-            place(subviews[0], width: nil)
+            place(children.avatar, width: nil)
         } else {
-            // Out of sight: it takes no room and draws nothing (`hidesWhenSqueezed`).
-            subviews[0].place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: .zero)
+            // Out of sight: it takes no room and draws nothing (`hidesWhenSqueezed`). The avatar is
+            // hidden from VoiceOver whatever its size (`AgentAvatar`).
+            children.avatar?.place(at: hidden, anchor: .leading, proposal: .zero)
         }
-        place(subviews[1], width: plan.dots)
-        // The dots' slot is all the room left; they sit at its leading end.
+        // The dots' slot is all the room up to the buttons; they sit at its leading end.
+        place(children.dots, width: plan.dots)
         x = bounds.maxX - plan.spacing.trailing
-        for button in subviews.dropFirst(2).reversed() {
+        for button in children.buttons.reversed() {
             let size = button.sizeThatFits(.unspecified)
             x -= size.width
             button.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
             x -= plan.spacing.gap
         }
+    }
+
+    fileprivate struct RoleKey: LayoutValueKey {
+        static let defaultValue: Role? = nil
+    }
+}
+
+extension View {
+    /// What this child is to a `CallBarRow`.
+    func callBarRole(_ role: CallBarRow.Role) -> some View {
+        layoutValue(key: CallBarRow.RoleKey.self, value: role)
     }
 }
 

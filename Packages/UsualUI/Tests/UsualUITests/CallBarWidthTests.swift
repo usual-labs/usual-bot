@@ -184,6 +184,10 @@
             #expect(squeezed.showsAvatar && squeezed.dots == 20 && squeezed.spacing.gap < 8)
             #expect(plan(250) == .init(spacing: CallBarRow.tight, showsAvatar: false, dots: 28))
             #expect(plan(200).dots == 0)
+            // Asked for its ideal, the row is the compact one: 288 pt, the bar 320 with its margins.
+            #expect(
+                CallBarRow.plan(width: nil, avatar: 40, dots: 108, buttons: [40, 40, 40, 40], roomy: roomy)
+                    == .init(spacing: roomy, showsAvatar: true, dots: 20))
         }
 
         @Test(arguments: widths)
@@ -197,6 +201,100 @@
                     #expect(frames.bar.maxX <= width, "\(state) at \(zoom)")
                 }
             }
+        }
+
+        /// Plain children of known sizes in a `CallBarRow`, given in a scrambled order: the row goes
+        /// by their roles. Dots of 4 pt with 4 pt gaps, as `VoiceDots` draws them.
+        private struct Row: View {
+            let frames: [String: CGRect].Box
+
+            var body: some View {
+                CallBarRow(roomy: .init(leading: 18, trailing: 10, gap: 8)) {
+                    probe("end", Color.red.frame(width: 40, height: 40)).callBarRole(.button)
+                    NewestDots(spacing: 4) {
+                        ForEach(0..<14) { index in
+                            probe("dot \(index)", Capsule().frame(width: 4, height: 10))
+                        }
+                    }
+                    .clipped()
+                    .callBarRole(.dots)
+                    probe("avatar", Circle().frame(width: 40, height: 40)).callBarRole(.avatar)
+                    ForEach(0..<3) { _ in Color.gray.frame(width: 40, height: 40).callBarRole(.button) }
+                }
+            }
+
+            private func probe(_ name: String, _ view: some View) -> some View {
+                view.onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .named("pane"))
+                } action: {
+                    frames.value[name] = $0
+                }
+            }
+        }
+
+        private func row(width: CGFloat, direction: LayoutDirection) -> [String: CGRect] {
+            let frames = [String: CGRect].Box()
+            layOut(Row(frames: frames).environment(\.layoutDirection, direction), width: width)
+            return frames.value
+        }
+
+        /// Children go by role, not by where they're written; right to left, the row is mirrored,
+        /// dots included: the newest sit next to the buttons, and the oldest go first, at the
+        /// avatar's end.
+        @Test func theRowGoesByRolesAndMirrorsRightToLeft() throws {
+            let width: CGFloat = 288
+            let ltr = row(width: width, direction: .leftToRight)
+            #expect(ltr["avatar"]?.minX == 18)
+            // The buttons keep their written order among themselves: "end" was written first.
+            #expect(ltr["end"]?.maxX == width - 10 - 3 * (40 + 8))
+            // 3 dots fit: the newest three, beside the avatar.
+            let newest = try #require(ltr["dot 13"])
+            #expect(abs(newest.minX - (18 + 40 + 8 + 16)) < 0.5)
+            #expect(abs(try #require(ltr["dot 11"]).minX - (18 + 40 + 8)) < 0.5)
+            #expect(try #require(ltr["dot 10"]).maxX <= 18 + 40 + 8)
+
+            let rtl = row(width: width, direction: .rightToLeft)
+            for (name, frame) in ltr {
+                let mirrored = try #require(rtl[name])
+                #expect(abs(mirrored.minX - (width - frame.maxX)) < 0.5, "\(name)")
+            }
+        }
+
+        /// What `safeAreaBar` asks of what it holds: the pane's width, or nothing (its ideal).
+        @Test func whatAPaneBarIsOffered() {
+            let proposals = [CGFloat?].Box()
+            layOut(
+                ScrollView { Color.clear.frame(height: 2_000) }
+                    .safeAreaBar(edge: .top, spacing: 0) { ProposalRecorder(proposals: proposals) { Color.clear } },
+                width: 402)
+            #expect(!proposals.value.isEmpty)
+            #expect(proposals.value.allSatisfy { $0 != nil }, "\(proposals.value)")
+        }
+
+        private struct ProposalRecorder: Layout {
+            let proposals: [CGFloat?].Box
+
+            func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+                proposals.value.append(proposal.width)
+                return CGSize(width: proposal.width ?? 10, height: 40)
+            }
+
+            func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {}
+        }
+    }
+#endif
+
+#if os(macOS)
+    extension Array {
+        /// A value a view's callbacks write and the test reads.
+        final class Box {
+            var value: [Element] = []
+        }
+    }
+
+    extension Dictionary {
+        final class Box {
+            var value: [Key: Value] = [:]
         }
     }
 #endif

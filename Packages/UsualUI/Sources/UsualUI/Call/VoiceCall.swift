@@ -41,11 +41,14 @@ final class VoiceCall {
     /// How loud you are, 0…1.
     private(set) var level = 0.0
     var muted = false {
-        didSet { audio?.setMuted(muted) }
+        // The audio reads the same switch, from before it's up (`CallMicrophone`).
+        didSet { microphone.muted = muted }
     }
 
     let thread: ChatThread
-    private var audio: CallAudio?
+    @ObservationIgnored private let microphone = CallMicrophone<CallAudio>(
+        make: { try CallAudio.start(mute: $0) }, shut: { $0.shutdown() })
+    private var audio: CallAudio? { microphone.audio }
     // Made when the call starts, not with it: `CallBar` makes a call each time its chat's view
     // updates and keeps only the first, and these two cost the main thread at every one.
     @ObservationIgnored private lazy var recognizer = SFSpeechRecognizer(locale: CallSettings.language)
@@ -85,10 +88,8 @@ final class VoiceCall {
             return
         }
         do {
-            let audio = try await CallAudio.starting()
-            // Ended while the microphone started.
-            guard phase == .starting else { return audio.shutdown() }
-            self.audio = audio
+            // `nil`: the call ended while the microphone started, and it's stopped again.
+            guard let audio = try await microphone.start() else { return }
             cancelsEcho = audio.cancelsEcho
             Self.log.notice(
                 "Call audio started, echo cancellation \(audio.cancelsEcho ? "on" : "off", privacy: .public)")
@@ -127,8 +128,7 @@ final class VoiceCall {
         pause?.cancel()
         recognition?.cancel()
         synthesizer.stopSpeaking(at: .immediate)
-        audio?.shutdown()
-        audio = nil
+        microphone.end()
     }
 
     /// The language changed in the settings: listen in the new one.

@@ -48,26 +48,31 @@ struct CallBar: View {
         VStack(spacing: 0) {
             // Never wider than it's offered (`CallBarRow`): the dots give way first.
             CallBarRow(roomy: .init(leading: 18, trailing: 10, gap: Self.gap)) {
-                AgentAvatar(contact: still, size: 40).hidesWhenSqueezed()
+                AgentAvatar(contact: still, size: 40).hidesWhenSqueezed().callBarRole(.avatar)
                 VoiceDots(levels: call.levels, speaking: call.phase == .speaking, tint: tint)
                     .accessibilityElement()
                     .accessibilityLabel(Text(status))
+                    .callBarRole(.dots)
                 CallBarButton(
                     systemImage: "gearshape", label: String(localized: "Call settings"), active: panel == .settings
                 ) { toggle(.settings) }
+                .callBarRole(.button)
                 CallBarButton(
                     systemImage: "ellipsis.bubble", label: String(localized: "Transcript"), active: panel == .transcript
                 ) { toggle(.transcript) }
+                .callBarRole(.button)
                 CallBarButton(
                     systemImage: call.muted ? "mic.slash" : "mic",
                     label: call.muted ? String(localized: "Unmute") : String(localized: "Mute"), active: call.muted
                 ) { call.muted.toggle() }
+                .callBarRole(.button)
                 CallBarButton(
                     systemImage: "phone.down.fill", label: String(localized: "End call"), active: false,
                     role: .destructive, shortcut: "⇧⌘H", action: hangUp
                 )
                 // Not Esc, which also closes menus and cancels a reply: a missed one would hang up.
                 .keyboardShortcut("h", modifiers: [.command, .shift])
+                .callBarRole(.button)
             }
             .padding(.vertical, 10)
 
