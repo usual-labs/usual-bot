@@ -50,7 +50,6 @@
                     NeedsYouButton(count: count, isOpen: open == .needsYou) { toggle(.needsYou) }
                 }
             }
-            .needsYouCount(count)
             .fixedSize(horizontal: compact, vertical: false)
             .background(ViewProbe(box: footerView))
             // Above the footer, out of its glass container so the two don't melt together, and as
@@ -221,11 +220,11 @@
         #endif
     }
 
-    /// The round button: a checklist, with its yellow count drawn over the footer's glass
-    /// (`needsYouCount`). One button, one tooltip, one place the hand shows: its label is the
-    /// glass circle and, beside it, the count's shape (`NeedsYouCount` undrawn, its own
-    /// `contentShape`), so a click on the count is the button's whatever the glass does; the count
-    /// that shows takes no clicks and has no tooltip.
+    /// The round button: a checklist, with its yellow count at the top right. One button, one
+    /// tooltip, one place the hand shows: its label is the glass circle and, beside it, the
+    /// count's shape (`NeedsYouCount` undrawn, its own `contentShape`), so a click on the count is
+    /// the button's whatever the glass does. The count that shows is drawn over the button and
+    /// takes no clicks.
     struct NeedsYouButton: View {
         let count: Int
         let isOpen: Bool
@@ -244,9 +243,6 @@
                     // glass set on the whole button cut its clicks to the circle on CI's macOS
                     // 27.0.1, so the count's shape, beside it, took none (December 2026).
                     .glassEffect(.regular.interactive(), in: Circle())
-                    // None over its own list, which it would cover; after the list closes, only
-                    // once the pointer has left and come back (`TooltipMachine`).
-                    .tip(isOpen ? "" : String(localized: "Needs You"))
                     .overlay(alignment: .topTrailing) { NeedsYouCount(count: count, drawn: false) }
                     // The button's frame takes in the count's overhang: a button takes no click
                     // outside its frame.
@@ -254,24 +250,24 @@
                     .padding(.trailing, overhang)
             }
             .buttonStyle(.clickable)
+            // On the button, not in its label: there VoiceOver read its help twice. None over its
+            // own list, which it would cover; after the list closes, only once the pointer has left
+            // and come back (`TooltipMachine`).
+            .tip(isOpen ? "" : String(localized: "Needs You"))
             .accessibilityLabel(Text("Needs you"))
             .accessibilityValue(Text(count, format: .number))
             .accessibilityAddTraits(isOpen ? .isSelected : [])
             // The footer lays out the circle alone.
             .padding(.top, -overhang)
             .padding(.trailing, -overhang)
-        }
-    }
-
-    extension View {
-        /// The round button's count, at the top right of the footer's row, where the round button
-        /// is: over the glass container, not in it. In the glass it was cut at the circle's edge
-        /// and lit brighter whenever the glass answered the pointer; glass behind it in the
-        /// container drew over it (December 2026). Only drawn: a second control there, with its
-        /// own tooltip and pointer, moved the tooltip, lost the hand on the round button and drew
-        /// a line across the sidebar while the pointer was in the footer.
-        func needsYouCount(_ count: Int) -> some View {
-            overlay(alignment: .topTrailing) { NeedsYouCount(count: count, drawn: true) }
+            // Drawn over the button, out of its glass: in the glass it was cut at the circle's
+            // edge and lit brighter whenever the glass answered the pointer, and the container drew
+            // the circle's glass over it. In glass of its own (`identity`, which draws nothing), so
+            // the container keeps it on top; without glass, anywhere in the footer, it drew a line
+            // across the sidebar's bottom while the pointer was in the footer (December 2026).
+            .overlay(alignment: .topTrailing) {
+                NeedsYouCount(count: count, drawn: true).glassEffect(.identity, in: Capsule())
+            }
         }
     }
 

@@ -76,7 +76,8 @@
                 let before = presses.count
                 click(point, in: window, host: host)
                 #expect(
-                    presses.count == before + 1, "a click at \(point) on \(Self.machine)", sourceLocation: sourceLocation)
+                    presses.count == before + 1, "a click at \(point) on \(Self.machine)",
+                    sourceLocation: sourceLocation)
             }
         }
 
@@ -111,12 +112,11 @@
             let side = ThreadPane.barItemHeight
             for count in [0, 1, 12, 120] {
                 let presses = Presses()
-                // As the footer has them: the button in the glass container, the count over it.
+                // As the footer has it: in the glass container.
                 let (window, host) = host(
                     GlassEffectContainer {
                         NeedsYouButton(count: count, isOpen: false) { presses.count += 1 }
-                    }
-                    .needsYouCount(count),
+                    },
                     width: side, height: side)
                 defer { window.close() }
                 var points = Self.round(side)
