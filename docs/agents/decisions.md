@@ -618,6 +618,10 @@ read at Hermes `2bd378ed1b`.
 - **A GPT-Live call never sits silent.** A refused event, any error before words have come back,
   or no words within 12 s after someone spoke (you, or the greeting) ends the call with the
   reason. Later server errors are only traced (`live.error`: codes and event types, no words).
+- **The voice is muted until the session shows it's live:** `session.started`, or words or a
+  hand-off from the call. A frameless channel opening isn't enough: the owner's subscription call
+  opened and played only steady static. The cost is possibly the first word of a frameless
+  greeting, since its transcript arrives with the speech, not before.
 - **Gateway dictation is opt-in, one choice per device** (Settings › Voice › Dictation). On-device
   stays the default, because Gateway sends your voice off the device and may cost money. Each chat
   uses its Bot's profile; a room uses the gateway's own (no `profile`), since a room has no owner

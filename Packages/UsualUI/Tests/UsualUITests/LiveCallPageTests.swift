@@ -18,7 +18,7 @@ struct LiveCallPageTests {
         }
         context.evaluateScript(
             """
-            var window = this, sent = [], posted = [], timers = [], remote = null;
+            var window = this, sent = [], posted = [], timers = [], remote = null, peerListeners = {};
             function setTimeout(f, ms) { timers.push({f: f, ms: ms}); return timers.length }
             function clearTimeout(id) { if (timers[id - 1]) timers[id - 1].f = null }
             function setInterval() { return 0 }
@@ -39,14 +39,16 @@ struct LiveCallPageTests {
               this.localDescription = {sdp: 'v=0\\r\\n'};
             }
             RTCPeerConnection.prototype = {
-              addEventListener: function() {}, addTrack: function() {},
+              addEventListener: function(type, f) { peerListeners[type] = f }, addTrack: function() {},
               createDataChannel: function() { return channel },
               createOffer: async function() { return {} },
               setLocalDescription: async function() {},
               setRemoteDescription: async function(d) { remote = d },
               close: function() {},
             };
-            function Audio() {}
+            function MediaStream(tracks) { this.tracks = tracks }
+            function arriveTrack() { peerListeners.track({track: {kind: 'audio'}}) }
+            function Audio() { this.muted = false }
             Audio.prototype = {play: function() { return Promise.resolve() }, pause: function() {}};
             var navigator = {mediaDevices: {getUserMedia: async function() {
               return {getAudioTracks: function() { return [] }, getTracks: function() { return [] }} }}};
@@ -188,6 +190,33 @@ struct LiveCallPageTests {
         let context = try page(protocol: "frameless_bidi", greeting: "Hi there.")
         context.evaluateScript("runTimers()")
         #expect(posted(context, "silent") == #"[{"type":"silent","protocol":"frameless_bidi"}]"#)
+    }
+
+    /// The owner's subscription call hissed for its whole length with no voice: the voice's track
+    /// played from the moment it arrived. It's muted until the session shows it's live.
+    @Test func theVoiceStaysMutedUntilTheSessionIsConfirmed() throws {
+        let subscription = try page(protocol: "frameless_bidi", greeting: "Hi there.")
+        subscription.evaluateScript("arriveTrack()")
+        #expect(subscription.evaluateScript("audio.muted").toBool())  // the open channel isn't enough
+        subscription.evaluateScript(
+            "receive({type:'output_transcript.added',start_ms:0,end_ms:200,item:{text:' Hi'}})")
+        #expect(!subscription.evaluateScript("audio.muted").toBool())
+
+        let handOff = try page(protocol: "frameless_bidi")
+        handOff.evaluateScript("arriveTrack(); receive({type:'error',error:{code:'rate_limited'}})")
+        #expect(handOff.evaluateScript("audio.muted").toBool())  // an error confirms nothing
+        handOff.evaluateScript(
+            "receive({type:'delegation.created',item:{id:'item_d',target:'client',type:'delegation'}})")
+        #expect(!handOff.evaluateScript("audio.muted").toBool())
+
+        let apiKey = try page(protocol: "")
+        apiKey.evaluateScript("arriveTrack()")
+        #expect(apiKey.evaluateScript("audio.muted").toBool())
+        apiKey.evaluateScript("receive({type:'session.started',session:{id:'s1'}})")
+        #expect(!apiKey.evaluateScript("audio.muted").toBool())
+        // A track that arrives after the start plays at once.
+        apiKey.evaluateScript("arriveTrack()")
+        #expect(!apiKey.evaluateScript("audio.muted").toBool())
     }
 
     @Test func aCallThatAnswersOrHasHeardNobodyIsLeftAlone() throws {

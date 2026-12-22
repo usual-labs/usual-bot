@@ -35,6 +35,9 @@ let transcript = []
 let wire = 'live'
 let greeting = ''
 let started = false
+// The session has shown it's live (see `confirmed`): until then the voice's track stays muted, so
+// a call that never got going plays nothing rather than the transport's comfort noise.
+let audible = false
 let greeted = false
 // Words came back from the call (either side): it's alive.
 let alive = false
@@ -117,6 +120,7 @@ async function start(history) {
     audio = new Audio()
     audio.autoplay = true
     peer.addEventListener('track', event => {
+      audio.muted = !audible
       audio.srcObject = new MediaStream([event.track])
       audio.play().catch(() => undefined)
     })
@@ -177,6 +181,14 @@ function markStarted() {
   post('started', {})
 }
 
+// The Live API's `session.started`, or on either dialect words or a hand-off from the call. The
+// frameless dialect's open channel isn't enough: it opened on calls that then only hissed.
+function confirmed() {
+  if (audible || finalized) return
+  audible = true
+  if (audio) audio.muted = false
+}
+
 function checkAlive() {
   watchdog = null
   if (alive || finalized) return
@@ -213,6 +225,7 @@ function handle(raw) {
   }
   switch (event.type) {
     case 'session.started':
+      confirmed()
       markStarted()
       return
     case 'session.input_transcript.delta':
@@ -223,12 +236,14 @@ function handle(raw) {
         endMs: event.end_ms || 0,
       }
       if (fragment.text.trim()) alive = true
+      confirmed()
       transcript.push(fragment)
       if (transcript.length > 2000) transcript.splice(0, transcript.length - 1500)
       post('transcript', { speaker: fragment.speaker, text: fragment.text })
       return
     }
     case 'session.delegation.created':
+      confirmed()
       if (event.delegation && event.delegation.id) post('delegation', { id: event.delegation.id, ...delegation() })
       return
     case 'error': {
