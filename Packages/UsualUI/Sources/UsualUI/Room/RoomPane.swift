@@ -346,7 +346,8 @@ struct RoomPane: View {
         return AttachmentSending(
             attachments: $attachments, canSend: room.canSend,
             isUploading: room.pending.contains { !$0.files.isEmpty },
-            send: { await room.send($0, files: $1) })
+            send: { await room.send($0, files: $1) }, fileLimit: RoomThread.maxFileBytes,
+            messageLimit: RoomThread.maxMessageBytes, filesProblem: RoomThread.filesProblem)
     }
 
     /// A member's name and avatar: the agent's own from the sidebar when it's on this gateway.
