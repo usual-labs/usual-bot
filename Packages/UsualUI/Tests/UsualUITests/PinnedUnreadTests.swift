@@ -104,6 +104,39 @@ struct PinnedUnreadTests {
             return contact
         }
 
+        /// The name's width in a Mac tile of 76 pt (68 inside its padding), and the whole name's at
+        /// each weight.
+        private func nameWidths(_ name: String) -> (shown: CGFloat, regular: CGFloat, semibold: CGFloat) {
+            let frames = Frames()
+            host(
+                TileName(name: name, size: 12, isBold: true)
+                    .onGeometryChange(for: CGRect.self) {
+                        $0.frame(in: .global)
+                    } action: {
+                        frames.name = $0
+                    }
+                    .frame(width: 68),
+                width: 68, zoom: .large)
+            func whole(_ weight: Font.Weight?) -> CGFloat {
+                NSHostingView(rootView: Text(verbatim: name).scaledFont(size: 12, weight: weight)).fittingSize.width
+            }
+            return (frames.name.width, whole(nil), whole(.semibold))
+        }
+
+        /// "Bookkeeper" fits 68 pt at regular (67.3) but not at semibold (70.2): unread, it stays
+        /// regular and whole rather than lose letters to the weight.
+        @Test func aNameThatOnlyFitsAtRegularStaysRegularAndWhole() {
+            let widths = nameWidths("Bookkeeper")
+            #expect(widths.regular <= 68 && widths.semibold > 68)
+            #expect(abs(widths.shown - widths.regular) < 0.5, "\(widths)")
+        }
+
+        @Test func aNameThatFitsAtSemiboldIsSemibold() {
+            let widths = nameWidths("Translator")
+            #expect(widths.semibold - widths.regular > 2, "\(widths)")
+            #expect(abs(widths.shown - widths.semibold) < 0.5, "\(widths)")
+        }
+
         /// The tile's line, with a long name: 96 pt inside a 104 pt tile's padding.
         @Test(arguments: [3, 128])
         func aLongNameIsCutAndTheCountIsWhole(count: Int) {

@@ -114,11 +114,7 @@ struct PinnedTile: View {
                     if number == nil { rim.offset(x: -inward, y: -inward) }
                 }
                 NameBesideMark {
-                    Text(contact.name)
-                        .scaledFont(size: metrics.nameSize, weight: marks.nameIsBold ? .semibold : nil)
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1, accessibility: 2)
-                        .multilineTextAlignment(.center)
+                    TileName(name: contact.name, size: metrics.nameSize, isBold: marks.nameIsBold)
                     if marks.besideName != nil {
                         // The list's own count, or its marked-unread dot.
                         ContactIndicator(needsYou: false, unreadCount: contact.unreadCount, isMarkedUnread: true)
@@ -185,6 +181,33 @@ struct PinnedTile: View {
         #else
             static let current = mac
         #endif
+    }
+}
+
+/// A tile's name, semibold while unread only if the whole name fits so: a message arriving never
+/// costs it letters. Otherwise it stays regular, cut as it would be read.
+struct TileName: View {
+    let name: String
+    let size: CGFloat
+    let isBold: Bool
+
+    var body: some View {
+        if isBold {
+            ViewThatFits(in: .horizontal) {
+                text(weight: .semibold).lineLimit(1)
+                text(weight: nil)
+            }
+        } else {
+            text(weight: nil)
+        }
+    }
+
+    private func text(weight: Font.Weight?) -> some View {
+        Text(name)
+            .scaledFont(size: size, weight: weight)
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1, accessibility: 2)
+            .multilineTextAlignment(.center)
     }
 }
 
