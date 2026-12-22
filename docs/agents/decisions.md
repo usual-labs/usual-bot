@@ -2091,7 +2091,9 @@ read at Hermes `2bd378ed1b`.
   so a Bot's picture is there when it joins. A Bot is drawn again only when its picture, colour or
   main-Bot status changes, four a pass, so a launch with many Bots doesn't stall. Rooms keep their
   colour with two people. Without a file (no App Group, as in an unsigned build, or a Bot not drawn
-  yet) the extension draws the colour and initial, as before.
+  yet) the extension draws the colour and initial, as before. The share extension's list reads
+  the same files (`ShareView`'s `glance`), so a Bot with an uploaded picture wears it there too;
+  without a file it draws the character itself.
 - **The demo writes the snapshot only when asked** (`USUALBOT_DEMO_WIDGETS=1` or `--demo-widgets`),
   as with sharing: a development build signed for the same team shares the App Group with the
   installed app, and its demo Bots would show in the real widgets until the real app wrote again.
@@ -2174,8 +2176,8 @@ read at Hermes `2bd378ed1b`.
   silhouette, so each donation carries a PNG of what the chat list shows (`SuggestionPictures`):
   the uploaded picture (WebP turned into PNG on the way), the drawn character or Hermes's mark,
   or a room's two members shrunk to fit the circle the sheet crops to. 64 pt at 3× (the row shows
-  about 60 pt), in light appearance: one image serves both, and the dark disc would vanish on a
-  dark sheet. It goes on the recipient's `INPerson.image`, which the sheet uses when the intent
+  about 60 pt), in light appearance: the system shows one image in both. Samples of both
+  renders on both sheets read clearly, so this is a matter of taste, not legibility. It goes on the recipient's `INPerson.image`, which the sheet uses when the intent
   has no image of its own; a Bot gets no `speakableGroupName`, so it doesn't read as a group.
   A room also sets it on `speakableGroupName`. Drawn after the send, kept per chat until its look
   changes. A changed picture reaches the suggestion with the next message there: donating

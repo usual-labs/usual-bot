@@ -24,10 +24,9 @@ public final class SuggestionPictures {
         return png(for: contact, members: ContactList.members(of: contact, in: byID), pictures: model.pictures)
     }
 
-    /// Drawn in light appearance whatever the phone's: the system shows one image in both, and the
-    /// light one is an opaque pastel disc (white for Hermes's mark) that keeps its edge on a dark
-    /// sheet, where the dark one's near-black disc would melt into it. Only that disc changes with
-    /// the appearance; the characters, the colours and pictures are the same in both.
+    /// Drawn in light appearance whatever the phone's: the system shows one image in both. Only
+    /// the disc behind a character changes with the appearance (pastel in light, a deep shade of
+    /// the Bot's colour in dark); both keep their edge on either sheet.
     func png(for contact: Contact, members: [Contact], pictures: BotPictures) -> Data? {
         let shown = contact.kind == .agent ? [contact] : Array(members.prefix(2))
         let key = Key(ids: shown.map(\.id), looks: shown.map { AvatarSnapshot.look(of: $0, pictures: pictures) })
