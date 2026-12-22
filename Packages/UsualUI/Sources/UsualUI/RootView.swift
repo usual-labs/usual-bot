@@ -755,14 +755,8 @@ struct ContactsSplitView<Footer: View>: View {
         private func sidebarFooter(compact: Bool) -> some View {
             VStack(spacing: 8) {
                 if compact, canLeaveRail {
-                    sidebarToggle
+                    FooterCircleButton(title: "Expand Sidebar", systemImage: "sidebar.left", action: toggleSidebar)
                         .tip("Expand Sidebar", shortcut: TipShortcut.sidebar.spoken())
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.clickable(.borderless))
-                        .foregroundStyle(Theme.secondaryInk)
-                        .zoomedFrame(width: 32, height: 32)
-                        .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
-                        .glassEffect(.regular.interactive(), in: Circle())
                 }
                 if !compact, let update { UpdateBanner(update: update) }
                 footer(compact)

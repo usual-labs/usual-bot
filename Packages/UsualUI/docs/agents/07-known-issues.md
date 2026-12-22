@@ -511,6 +511,16 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   strip of it read as a grey band across the window's top, so `HeaderGlass` draws the colour under
   it there instead, under the same mask: text fades into the pane without blur. `.clear` glass
   stays clear in an inactive window, but its look in the window you're at wasn't compared.
+- **Glass holds what it's set on.** Interactive glass cut the Needs You count where it overhung the
+  circle and lit it brighter whenever the glass answered the pointer, so the count is drawn over
+  the footer's `GlassEffectContainer`, not in it. Glass behind a label (`.background { Color.clear.glassEffect(…) }`,
+  as the chat's name capsule has) doesn't work inside a container: the container drew the glass
+  over the label, hiding the capsule's words and the circle's glyph (macOS 27, December 2026).
+- **A button takes clicks only inside its own frame, and only on its label's shape.** A frame,
+  padding or `contentShape` set after the button moves it but doesn't widen what takes the click
+  or shows the hand (`.clickable` sets the pointer on the same view): they go inside the label.
+  `PressableAreaTests` clicks the footer's buttons and `IconButton` at their edges. What it can't
+  see: the pointer's shape itself, and buttons it doesn't host.
 - **A card on the message box's glass needs a fill relative to the box.** A system see-through
   fill (`.fill.tertiary` and kin) all but vanishes there in dark mode, and looks stronger in a
   screenshot than on screen. A solid grey doesn't work either: the box is #101010 in the window
