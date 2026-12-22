@@ -24,8 +24,9 @@ extension VoiceCall: CallEngine {}
 /// A call through GPT-Live, OpenAI's full-duplex voice model, which hands real work to Hermes: it
 /// listens and talks at once (speak over it to cut in), and when you ask for something it
 /// delegates; the delegation becomes an ordinary turn in this chat and Hermes's reply is what it
-/// says. The media runs in WebKit's WebRTC in a hidden web view (`live-call.html`); the gateway
-/// opens the session with its own OpenAI key. OpenAI bills the call's minutes.
+/// says. The media runs in WebKit's WebRTC in a hidden web view (`live-call.html`, speaking the
+/// session's dialect through `live-wire.js`); the gateway opens the session with its own OpenAI
+/// key, ChatGPT sign-in or Nous account.
 @MainActor
 @Observable
 final class LiveCall: CallEngine {
@@ -49,6 +50,8 @@ final class LiveCall: CallEngine {
     @ObservationIgnored private var delegation: Delegation?
     @ObservationIgnored private var watch: Task<Void, Never>?
     @ObservationIgnored private var speaking = false
+    /// The gateway session to end at hang-up (Nous credits), until it's asked for once.
+    @ObservationIgnored private var releaseID: String?
 
     init(thread: ChatThread, profile: String, service: VoiceLiveService) {
         self.thread = thread
@@ -78,9 +81,7 @@ final class LiveCall: CallEngine {
                 .playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetoothHFP])
             try? AVAudioSession.sharedInstance().setActive(true)
         #endif
-        guard let url = Bundle.module.url(forResource: "live-call", withExtension: "html"),
-            let page = try? String(contentsOf: url, encoding: .utf8)
-        else {
+        guard let page = Self.page() else {
             phase = .failed(String(localized: "The call couldn't start."))
             return
         }
@@ -88,11 +89,23 @@ final class LiveCall: CallEngine {
         webView.loadHTMLString(page, baseURL: URL(string: "https://call.usualbot.invalid/"))
     }
 
+    /// The call page with its wire translation inlined, so it loads as one document.
+    nonisolated static func page() -> String? {
+        guard let page = resource("live-call", "html"), let wire = resource("live-wire", "js") else { return nil }
+        return page.replacingOccurrences(of: "/* live-wire.js */", with: wire)
+    }
+
+    nonisolated static func resource(_ name: String, _ type: String) -> String? {
+        Bundle.module.url(forResource: name, withExtension: type)
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    }
+
     func end() {
         guard phase != .ended else { return }
         if case .failed = phase {} else { phase = .ended }
         watch?.cancel()
         run("close()")
+        release()
         // The page reports `closed` when the session is gone; drop the bridge after a grace period
         // either way, so the web view and this call can go.
         Task { [webView, bridge] in
@@ -140,7 +153,35 @@ final class LiveCall: CallEngine {
             guard let id = message["id"] as? String else { return }
             delegate(id, prompt: message["prompt"] as? String ?? "", context: message["context"] as? String ?? "")
         case "error":
+            let code = Self.identifier(message["code"])
+            let kind = Self.identifier(message["kind"])
+            let rejected = Self.identifier(message["rejected"])
+            let fatal = message["fatal"] as? Bool ?? false
+            Trace.event(
+                "live.error",
+                Trace.fields("code=\(code)", "kind=\(kind)", "rejected=\(rejected)", "fatal=\(fatal)"))
             Self.log.error("GPT-Live: \(message["message"] as? String ?? "", privacy: .public)")
+            if fatal {
+                fail(
+                    String(
+                        localized:
+                            "GPT-Live refused the call: \(message["message"] as? String ?? ""). Choose another engine in call settings."
+                    ))
+            }
+        case "silent":
+            Trace.event("live.silent", "protocol=\(Self.identifier(message["protocol"]))")
+            fail(
+                String(
+                    localized:
+                        "GPT-Live connected but isn't answering. Choose another engine in call settings, or call again."
+                ))
+        case "unsupported":
+            Trace.event("live.unsupported", "protocol=\(Self.identifier(message["protocol"]))")
+            fail(
+                String(
+                    localized:
+                        "This Hermes uses a voice protocol Usual Bot doesn't know. Update Usual Bot, or choose another engine in call settings."
+                ))
         case "failed":
             let name = message["name"] as? String ?? ""
             phase = .failed(
@@ -152,6 +193,8 @@ final class LiveCall: CallEngine {
             let reason = message["reason"] as? String ?? ""
             Self.log.notice("GPT-Live closed: \(reason, privacy: .public)")
             watch?.cancel()
+            release()
+            if case .failed = phase { return }  // already says why
             if phase != .ended, reason != "close_requested" {
                 phase = .failed(String(localized: "The call ended (\(reason))."))
             }
@@ -164,11 +207,40 @@ final class LiveCall: CallEngine {
     private func exchange(_ offer: String) async {
         do {
             let answer = try await service.answer(offer: offer, history: thread.liveHistory(), profile: profile)
-            run("answer(\(Self.literal(answer)))")
+            releaseID = answer.releaseID
+            Trace.event("live.session", "protocol=\(Self.identifier(answer.wireProtocol ?? "live"))")
+            // Hung up while the gateway opened it: a session on Nous credits is still ended.
+            if phase == .ended {
+                release()
+                return
+            }
+            if case .failed = phase {
+                release()
+                return
+            }
+            run(
+                "answer(\(Self.literal(answer.sdp)), \(Self.literal(answer.wireProtocol ?? "")), \(Self.literal(answer.greeting)))"
+            )
         } catch {
             phase = .failed(String(localized: "GPT-Live couldn't start: \(AppModel.describe(error))"))
             run("close()")
         }
+    }
+
+    /// The call can't go on: says why, ends it, and leaves the engine choice to the person.
+    private func fail(_ message: String) {
+        if case .failed = phase { return }
+        guard phase != .ended else { return }
+        phase = .failed(message)
+        watch?.cancel()
+        run("close()")
+        release()
+    }
+
+    private func release() {
+        guard let id = releaseID else { return }
+        releaseID = nil
+        Task { [service, profile] in await service.release(id, profile: profile) }
     }
 
     // MARK: Delegations
@@ -244,6 +316,13 @@ final class LiveCall: CallEngine {
 
     private func run(_ script: String) {
         webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    /// A vendor's code or event type for `Trace`: an identifier, never words.
+    nonisolated static func identifier(_ value: Any?) -> String {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789._-")
+        let kept = String(((value as? String) ?? "").lowercased().unicodeScalars.filter(allowed.contains)).prefix(48)
+        return kept.isEmpty ? "none" : String(kept)
     }
 
     /// A Swift string as a JavaScript string literal.

@@ -607,6 +607,17 @@ read at Hermes `2bd378ed1b`.
   dependency. The app, not the page, exchanges the SDP offer, so neither the sign-in nor the OpenAI
   key reaches the page.
 - Choosing GPT-Live where the gateway can't run it shows the gateway's reason rather than falling back.
+  Readiness comes from the status route's `engines["gpt-live"]` (the top level describes only the
+  Bot's mode), so a Bot in `chained` mode still runs GPT-Live when you choose it.
+- **The call page speaks the dialect the session answer names** (`protocol`). A ChatGPT
+  subscription's call speaks openai/codex's `frameless_bidi` and refuses every `session.*.append`;
+  `live-wire.js` is a port of Hermes's `voice-live-wire.ts`, kept as one file so a Hermes change
+  is easy to follow. Unlike Hermes's app, an unknown value ends the call with "update Usual Bot"
+  rather than opening it as the Live API. Not verified on a real subscription call: whether the
+  frameless call sends `session.started` (the page treats its open data channel as the start).
+- **A GPT-Live call never sits silent.** A refused event, any error before words have come back,
+  or no words within 12 s after someone spoke (you, or the greeting) ends the call with the
+  reason. Later server errors are only traced (`live.error`: codes and event types, no words).
 - **Gateway dictation is opt-in, one choice per device** (Settings › Voice › Dictation). On-device
   stays the default, because Gateway sends your voice off the device and may cost money. Each chat
   uses its Bot's profile; a room uses the gateway's own (no `profile`), since a room has no owner

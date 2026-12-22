@@ -1,17 +1,26 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>GPT-Live call</title>
+<script>/* live-wire.js */</script>
 <script>
 // A GPT-Live call's media and events, run by WebKit's WebRTC inside the app (LiveCall.swift).
 // Ported from the official Hermes desktop app (apps/desktop/src/lib/voice-live.ts). It never sees
 // the gateway or its sign-in: the app exchanges the SDP offer and answer, and turns each
 // delegation into a Hermes turn. Messages to the app go through `webkit.messageHandlers.live`.
+// Every event goes through live-wire.js (inlined above by LiveCall.page), which speaks the
+// dialect the session answer named.
 
 const APPEND_CHAR_LIMIT = 1400
 const CONTEXT_WINDOW_MS = 5 * 60000
 const CONTEXT_MAX_FRAGMENTS = 80
 const ICE_GATHER_TIMEOUT_MS = 10000
 const CLOSE_TIMEOUT_MS = 15000
+// A connected call where someone spoke (you, or the greeting) but no words came back this long:
+// it's silent, not slow.
+const SILENT_CALL_MS = 12000
+const SILENT_RECHECK_MS = 4000
+// Mic frames (100 ms each) loud enough to be speech before a silent call counts as one.
+const SPOKEN_FRAMES = 5
 
 let peer = null
 let events = null
@@ -23,6 +32,16 @@ let closeTimer = null
 let finalized = false
 let counter = 0
 let transcript = []
+let wire = 'live'
+let greeting = ''
+let started = false
+let greeted = false
+// Words came back from the call (either side): it's alive.
+let alive = false
+let spokenFrames = 0
+let watchdog = null
+// Which of our events each `event_id` was, so a rejection names it.
+const sentTypes = new Map()
 
 function post(type, body = {}) {
   window.webkit.messageHandlers.live.postMessage({ type, ...body })
@@ -35,7 +54,13 @@ function nextId(prefix) {
 
 function send(event) {
   if (!events || events.readyState !== 'open') return false
-  events.send(JSON.stringify(event))
+  for (const frame of encodeClientEvent(wire, event)) {
+    events.send(JSON.stringify(frame))
+    if (typeof frame.event_id === 'string') {
+      sentTypes.set(frame.event_id, String(frame.type))
+      if (sentTypes.size > 200) sentTypes.delete(sentTypes.keys().next().value)
+    }
+  }
   return true
 }
 
@@ -76,8 +101,10 @@ function armProbe() {
     probe = setInterval(() => {
       if (!voice && audio && audio.srcObject) voice = analyser(audio.srcObject)
       const spoken = level(voice)
+      const heard = level(mic)
+      if (heard > 0.3) spokenFrames += 1
       quiet = spoken > 0.09 ? 0 : quiet + 1
-      post('level', { mic: level(mic), speaking: quiet < 4 })
+      post('level', { mic: heard, speaking: quiet < 4 })
     }, 100)
   } catch {
     // No analyser: no dots, the call still works.
@@ -104,6 +131,7 @@ async function start(history) {
     events = peer.createDataChannel('oai-events')
     events.addEventListener('message', ({ data }) => handle(String(data)))
     events.addEventListener('close', () => finish('connection_lost', null))
+    events.addEventListener('open', opened)
     const offer = await peer.createOffer()
     await peer.setLocalDescription(offer)
     await waitForIce(peer)
@@ -115,12 +143,45 @@ async function start(history) {
   }
 }
 
-async function answer(sdp) {
+// The session answer: the SDP, the dialect its data channel speaks, and the line to greet with.
+async function answer(sdp, protocol, greetingText) {
+  const parsed = parseWireProtocol(protocol)
+  if (!parsed) {
+    post('unsupported', { protocol: String(protocol) })
+    finish('unsupported_protocol', null)
+    return
+  }
+  wire = parsed
+  greeting = String(greetingText || '').trim()
   try {
     await peer.setRemoteDescription({ type: 'answer', sdp })
   } catch (error) {
     post('failed', { message: String((error && error.message) || error), name: '' })
   }
+}
+
+function opened() {
+  watchdog = setTimeout(checkAlive, SILENT_CALL_MS)
+  // The Live API says `session.started`; the frameless dialect may not, so its open channel is the start.
+  if (wire === 'frameless_bidi') markStarted()
+}
+
+function markStarted() {
+  if (!started) {
+    started = true
+    if (greeting) {
+      greeted = true
+      speak(null, greeting)
+    }
+  }
+  post('started', {})
+}
+
+function checkAlive() {
+  watchdog = null
+  if (alive || finalized) return
+  if (greeted || spokenFrames >= SPOKEN_FRAMES) post('silent', { protocol: wire })
+  else watchdog = setTimeout(checkAlive, SILENT_RECHECK_MS)
 }
 
 // The delegation's text is the user's last words; the spoken exchange around it goes as context.
@@ -146,13 +207,13 @@ function delegation() {
 function handle(raw) {
   let event
   try {
-    event = JSON.parse(raw)
+    event = decodeServerEvent(JSON.parse(raw))
   } catch {
     return
   }
   switch (event.type) {
     case 'session.started':
-      post('started', {})
+      markStarted()
       return
     case 'session.input_transcript.delta':
     case 'session.output_transcript.delta': {
@@ -161,6 +222,7 @@ function handle(raw) {
         text: event.delta || '',
         endMs: event.end_ms || 0,
       }
+      if (fragment.text.trim()) alive = true
       transcript.push(fragment)
       if (transcript.length > 2000) transcript.splice(0, transcript.length - 1500)
       post('transcript', { speaker: fragment.speaker, text: fragment.text })
@@ -170,9 +232,19 @@ function handle(raw) {
       if (event.delegation && event.delegation.id) post('delegation', { id: event.delegation.id, ...delegation() })
       return
     case 'error': {
-      const code = (event.error && event.error.code) || ''
+      const error = event.error || {}
+      const code = String(error.code || '')
       if (code === 'context_injection_incomplete') return // late appends after our own close
-      post('error', { message: (event.error && event.error.message) || 'GPT-Live error' })
+      // One of our events refused: the call can't hear the app, so it can't go on.
+      const rejected = (error.event_id && sentTypes.get(error.event_id)) || ''
+      const refused = Boolean(rejected) || code === 'invalid_value' || error.type === 'invalid_request_error'
+      post('error', {
+        code,
+        kind: String(error.type || ''),
+        rejected,
+        fatal: refused || !alive,
+        message: String(error.message || 'GPT-Live error'),
+      })
       return
     }
     case 'session.closed':
@@ -208,7 +280,7 @@ function chunks(text) {
   return out
 }
 
-// Hermes's answer, for the voice to say (paraphrased).
+// Hermes's answer, or the greeting (no delegation), for the voice to say (paraphrased).
 function speak(delegationId, content) {
   for (const chunk of chunks(content)) {
     send({ type: 'session.commentary.append', delegation_id: delegationId, content: chunk, event_id: nextId('say') })
@@ -239,6 +311,7 @@ function finish(reason, seconds) {
   if (finalized) return
   finalized = true
   if (closeTimer) clearTimeout(closeTimer)
+  if (watchdog) clearTimeout(watchdog)
   if (probe) clearInterval(probe)
   if (context) context.close().catch(() => undefined)
   if (microphone) microphone.getTracks().forEach(track => track.stop())

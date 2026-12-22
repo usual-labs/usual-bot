@@ -77,8 +77,9 @@ polls every 2 seconds while on screen. Files go up with `groups.attachment.uploa
 `/api/cron/blueprints` for templates, `/api/skills`), and images in replies through the gateway's file routes (`MediaStore`).
 
 **Voice** (`Voice/`, `UsualUI/Call/`). On-device calls use Apple's speech recognition and voices.
-GPT-Live calls ask the gateway to open an OpenAI realtime session (the key stays on the gateway)
-and run the WebRTC media in a hidden `WKWebView` (`live-call.html`); when the voice model hands a
+GPT-Live calls ask the gateway to open an OpenAI realtime session (the key or sign-in stays on the
+gateway) and run the WebRTC media in a hidden `WKWebView` (`live-call.html`). A call on a ChatGPT
+subscription speaks another data-channel dialect, which `live-wire.js` translates; when the voice model hands a
 request to Hermes, it becomes an ordinary turn in the chat. Gateway calls send each turn to the
 gateway's speech-to-text and speak the reply through its text-to-speech socket (`GatewaySpeaker`).
 
