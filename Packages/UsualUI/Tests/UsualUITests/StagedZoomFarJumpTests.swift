@@ -9,7 +9,7 @@
     /// A zoom's held rows (`StagedZoom`) and a far jump's window of its own (`TranscriptWindow.go`)
     /// meet in the same rows: in the demo's Scribe chat, on real views, each row in sight is at the
     /// window's zoom and nothing is drawn over anything else, whichever came first.
-    @MainActor @Suite(.serialized) struct StagedZoomFarJumpTests {
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(10))) struct StagedZoomFarJumpTests {
         /// This suite's own catch-up: others running alongside zoom too.
         static let catchUp = ZoomCatchUp()
 
@@ -73,18 +73,14 @@
             /// A message of yours about 50 items in: about 830 up from the newest.
             var farUp: Int { items[50...].first { if case .user = $0.content { true } else { false } }!.id }
 
-            /// Lays out and lets the main queue run until `done`.
+            /// Lays out and lets the main queue run until `done`, however long a busy runner takes
+            /// (the suite's time limit ends a hang).
             func wait(
                 _ what: String, sourceLocation: SourceLocation = #_sourceLocation, until done: () -> Bool
             ) async throws {
-                for _ in 0..<4_000 {
-                    window.contentView?.layoutSubtreeIfNeeded()
-                    if done() { return }
-                    // sleep-ok: the transcript's own work waits for the main queue and its tasks.
-                    try await Task.sleep(for: .milliseconds(5))
-                }
-                Issue.record("Timed out waiting for \(what)", sourceLocation: sourceLocation)
-                throw CancellationError()
+                try await poll(
+                    what, sourceLocation: sourceLocation, step: { window.contentView?.layoutSubtreeIfNeeded() },
+                    until: done)
             }
 
             /// Time passing at a hand's pace, with the window laid out and the main queue running.
@@ -97,6 +93,21 @@
                 }
             }
 
+            /// Lays out and lets the main queue run until a layout changes no row's height and
+            /// nothing has been let go since it: what comparing heights needs, however many layouts
+            /// that takes. A fixed time (it was 50 ms) gave a busy runner fewer of them.
+            func settled(sourceLocation: SourceLocation = #_sourceLocation) async throws {
+                var last: [Int: CGFloat]?
+                try await wait("the rows to settle", sourceLocation: sourceLocation) {
+                    let now = heights
+                    defer { last = now }
+                    let letGo = anchor?.events.last.map { if case .released = $0 { true } else { false } } ?? false
+                    // Rows a spare lot adds meanwhile change nothing already placed.
+                    guard !letGo, let last else { return false }
+                    return now.allSatisfy { row, height in last[row].map { abs($0 - height) < 0.5 } ?? true }
+                }
+            }
+
             func opened() async throws {
                 let newest = try #require(items.last?.id)
                 try await wait("the newest") { built.contains(newest) && scroll?.anchor?.frames.isEmpty == false }
@@ -105,7 +116,7 @@
             func jump(to item: Int) async throws {
                 state.jump = MessageJump(contactID: "scribe", itemID: item)
                 try await wait("the jump") { built.contains(item) && state.jump == nil }
-                await pass(0.05)
+                try await settled()
             }
 
             /// ⌘+ as `Zoom.set` makes it.
@@ -220,6 +231,7 @@
                 let fresh = Chat(zoom: .xLarge)
                 try await fresh.opened()
                 try await fresh.jump(to: item)
+                try await chat.settled()
                 chat.expectHeights(as: fresh)
                 fresh.close()
             }
@@ -233,8 +245,13 @@
             let chat = Chat()
             try await chat.opened()
             let newest = try #require(chat.items.last?.id)
-            // Spare earlier rows built above, more than the zoom lets go at once.
-            await chat.pass(1.5)
+            // Spare earlier rows built above, further from sight than the zoom lets go at once.
+            try await chat.wait("rows a zoom holds") {
+                let placed = chat.heights.keys
+                return chat.anchor?.distances(of: placed, sight: nil).contains {
+                    ($0.screens ?? 0) > ZoomStage.nearSight
+                } == true
+            }
             chat.zoom(to: .xLarge)
             #expect(chat.stage?.heldCount ?? 0 > 0, "no row held to begin with")
             let wereHeld = Set(chat.stage?.heldRows.keys.map { $0 } ?? [])
@@ -246,6 +263,7 @@
             let fresh = Chat(zoom: .xLarge)
             try await fresh.opened()
             try await fresh.jump(to: chat.farUp)
+            try await chat.settled()
             chat.expectHeights(as: fresh)
             fresh.close()
 
@@ -253,12 +271,14 @@
             chat.stage?.builtHeld = []
             try #require(chat.scroll).scrollToEndOfDocument(nil)
             try await chat.wait("the newest page") { chat.built.contains(newest) && !chat.built.contains(chat.farUp) }
-            await chat.pass(0.05)
+            try await chat.settled()
             #expect(chat.heldPlaced.isEmpty, "rows of the newest page held")
             #expect(chat.stage?.builtHeld == [], "rows of the newest page built at the old zoom")
             chat.expectApart()
             let atEnd = Chat(zoom: .xLarge)
             try await atEnd.opened()
+            try await atEnd.settled()
+            try await chat.settled()
             chat.expectHeights(as: atEnd)
             atEnd.close()
 

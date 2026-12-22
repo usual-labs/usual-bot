@@ -13,7 +13,7 @@
     /// resize, a narrower column and a zoom step, every message's words still wrap at the text
     /// view's width, as a fresh layout does, and what's drawn from the layout (a selection and
     /// its Reply button, a link under the pointer, Find's marks) sits on the words.
-    @MainActor @Suite(.serialized) struct MessageTextFrameTests {
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(10))) struct MessageTextFrameTests {
         @MainActor @Observable final class State {
             var zoom: DynamicTypeSize = .large
             var sidebar: CGFloat = 0
@@ -78,15 +78,14 @@
             window.contentView = NSHostingView(rootView: Pane(thread: thread, finder: finder, state: state))
         }
 
-        private func wait(_ what: String, until done: () -> Bool) async throws {
-            for _ in 0..<2_000 {
-                window.contentView?.layoutSubtreeIfNeeded()
-                if done() { return }
-                // sleep-ok: a selection is reported to SwiftUI after the pass (`reportSelection`).
-                try await Task.sleep(for: .milliseconds(5))
-            }
-            Issue.record("Timed out waiting for \(what)")
-            throw CancellationError()
+        /// A selection is reported to SwiftUI after the pass (`reportSelection`), so this lets the
+        /// main queue run between layouts until `done`.
+        private func wait(
+            _ what: String, sourceLocation: SourceLocation = #_sourceLocation, until done: () -> Bool
+        ) async throws {
+            try await poll(
+                what, sourceLocation: sourceLocation, step: { window.contentView?.layoutSubtreeIfNeeded() }, until: done
+            )
         }
 
         private func settle() async {
