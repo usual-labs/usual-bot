@@ -82,9 +82,10 @@ extension AppModel {
         ranking.record(id)
         defaults.set(try? JSONEncoder().encode(ranking), forKey: Self.rankingKey + key)
         publishShareTargets()
-        // Suggestions only help where the share sheet can pick from the list.
-        if shared.container != nil, let contact = sidebarContacts.first(where: { $0.id == id }) {
-            messageSent?(contact, ShareTargets.conversationID(key: key, contactID: id), pictures.data(for: id))
+        // Suggestions only help where the share sheet can pick from the list, and the demo's
+        // made-up Bots stay out of the system's.
+        if shared.container != nil, !isDemo, let contact = sidebarContacts.first(where: { $0.id == id }) {
+            messageSent?(contact, ShareTargets.conversationID(key: key, contactID: id))
         }
     }
 

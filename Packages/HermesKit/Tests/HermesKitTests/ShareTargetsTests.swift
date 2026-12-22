@@ -146,7 +146,7 @@ struct ShareTargetsPublishingTests {
         defer { folder.remove() }
         let model = try await model(folder)
         var suggested: [String] = []
-        model.messageSent = { _, conversation, _ in suggested.append(conversation) }
+        model.messageSent = { _, conversation in suggested.append(conversation) }
 
         model.publishShareTargets()
         let first = try #require(folder.container.targets())
@@ -169,5 +169,17 @@ struct ShareTargetsPublishingTests {
         model.signOut()
         #expect(folder.container.targets() == nil)
         #expect(forgotten == [first.key])
+    }
+
+    /// The demo's made-up Bots stay out of the system's suggestions, even with the shared folder.
+    @Test func theDemoSuggestsNothingToTheShareSheet() throws {
+        let folder = ShareFolder()
+        defer { folder.remove() }
+        let demo = AppModel.demo(share: folder.container)
+        var suggested: [String] = []
+        demo.messageSent = { _, conversation in suggested.append(conversation) }
+        let bot = try #require(demo.sidebarContacts.first { $0.kind == .agent })
+        demo.noteSent(to: bot.id)
+        #expect(suggested.isEmpty)
     }
 }
