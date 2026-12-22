@@ -134,9 +134,22 @@ struct UsualBotApp: App {
         model.afterFrame = { FrameMark.afterCommit($0) }
         let glance = GlanceWatcher(model: model, store: glanceStore)
         _glance = State(initialValue: glance)
-        model.messageSent = { contact, conversation, picture in
-            ShareSuggestions.donate(contact, conversation: conversation, picture: picture)
-        }
+        #if os(iOS)
+            let suggestionPictures = SuggestionPictures()
+            model.messageSent = { [weak model] contact, conversation in
+                // After the send's own work: a picture that changed takes a few milliseconds to draw.
+                Task { @MainActor in
+                    guard let model else { return }
+                    // The phone's appearance is known in the background too, as for a notification's
+                    // reply; with no scene at all it counts as light.
+                    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                    let phoneIsDark = scenes.first?.traitCollection.userInterfaceStyle == .dark
+                    let picture = suggestionPictures.png(
+                        for: contact, in: model, dark: SuggestionPictures.isDark(phoneIsDark: phoneIsDark))
+                    ShareSuggestions.donate(contact, conversation: conversation, picture: picture)
+                }
+            }
+        #endif
         model.shareSuggestionsForgotten = { ShareSuggestions.forget(gateway: $0) }
         #if os(macOS)
             #if DEBUG

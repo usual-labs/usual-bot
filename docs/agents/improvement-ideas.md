@@ -101,10 +101,10 @@ Child-local ideas stay in their package KBs.
   keychain (`kSecUseDataProtectionKeychain`), which has no per-app ACL prompts, but it needs a
   team-signed app with a keychain access group; ad-hoc builds get `errSecMissingEntitlement`.
   Only worth it together with a migration of the existing login-keychain items.
-- **The share sheet's pictures.** The list the app leaves the extension (`ShareTargets`) has no
-  pictures, so Bots there wear the drawn characters, and a suggestion in the top row for a Bot
-  without a picture of its own shows initials. Small PNGs beside the list, and the drawn character
-  rendered for the donation, would match the sidebar.
+- **Notifications with the Bot's face.** Notifications show the app icon. A communication
+  notification (an `INSendMessageIntent` in `NotificationService`) could show the Bot's picture,
+  read from the avatars the app leaves for the widgets (`GlanceStore.picture`), as the share
+  extension's list does.
 - **Shared files in the outbox.** Shared text the app can't send yet waits in the chat's outbox,
   but files go in the message box (`AppModel.deliverShared`): the outbox holds text only.
 - **Goals: more than the bar.** Not built: a plainer way to set one than `/goal`; adding and

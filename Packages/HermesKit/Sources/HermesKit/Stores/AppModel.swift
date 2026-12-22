@@ -369,8 +369,8 @@ public final class AppModel {
         didSet { if reachesGatewayOnlyInApp != oldValue { publishShareTargets() } }
     }
     /// You messaged a Bot or room: the contact, its conversation ID for the system's share
-    /// suggestions (`ShareTargets.conversationID`) and its picture, if it has one.
-    @ObservationIgnored public var messageSent: ((Contact, String, Data?) -> Void)?
+    /// suggestions (`ShareTargets.conversationID`). Never in the demo.
+    @ObservationIgnored public var messageSent: ((Contact, String) -> Void)?
     /// Signing out of a gateway: the system's suggestions for its chats go (the `ShareTargets.key`).
     @ObservationIgnored public var shareSuggestionsForgotten: ((String) -> Void)?
     /// Something the share sheet sent through the app couldn't go as it was, and waits for you.

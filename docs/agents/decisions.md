@@ -2091,7 +2091,9 @@ read at Hermes `2bd378ed1b`.
   so a Bot's picture is there when it joins. A Bot is drawn again only when its picture, colour or
   main-Bot status changes, four a pass, so a launch with many Bots doesn't stall. Rooms keep their
   colour with two people. Without a file (no App Group, as in an unsigned build, or a Bot not drawn
-  yet) the extension draws the colour and initial, as before.
+  yet) the extension draws the colour and initial, as before. The share extension's list reads
+  the same files (`ShareView`'s `glance`), so a Bot with an uploaded picture wears it there too;
+  without a file it draws the character itself.
 - **The demo writes the snapshot only when asked** (`USUALBOT_DEMO_WIDGETS=1` or `--demo-widgets`),
   as with sharing: a development build signed for the same team shares the App Group with the
   installed app, and its demo Bots would show in the real widgets until the real app wrote again.
@@ -2168,7 +2170,24 @@ read at Hermes `2bd378ed1b`.
   `INSendMessageIntent` (`App/ShareSuggestions.swift`) with the chat's name, picture and a
   conversation ID of `<gateway hash>/<chat ID>`, grouped by gateway so sign-out deletes them.
   macOS doesn't give a share extension the suggestion picked (`NSExtensionContext.intent` is
-  unavailable there), so the Mac donates nothing. Only builds with the App Group donate.
+  unavailable there), so the Mac donates nothing. Only builds with the App Group donate, and
+  never the demo, whose made-up Bots would stay in the system's suggestions.
+- **A suggestion's picture is drawn, never empty.** Without an image the sheet shows a grey
+  silhouette, so each donation carries a PNG of what the chat list shows (`SuggestionPictures`):
+  the uploaded picture (WebP turned into PNG on the way), the drawn character or Hermes's mark,
+  or a room's two members shrunk to fit the circle the sheet crops to. 64 pt at 3× (the row shows
+  about 60 pt). The system shows one image in light and dark, so it's drawn in the appearance the
+  chat list has at the send (Settings › Theme, System following the phone): the Bot you just
+  messaged, with its deep disc for someone who uses the app in dark. Samples of both renders on
+  both sheets read clearly. After a change of appearance a suggestion keeps the old disc until
+  the next message there. A picture of its own and Hermes's mark look the same in both and are
+  drawn once. It goes on the recipient's `INPerson.image`, which the sheet uses when the intent
+  has no image of its own; a Bot gets no `speakableGroupName`, so it doesn't read as a group.
+  A room also sets it on `speakableGroupName`. Drawn after the send, kept per chat and appearance
+  until its look changes. A changed picture reaches the suggestion with the next message there:
+  donating without a send would count as one and move the chat up the row. Sends from the share
+  extension donate nothing. Not checked on a phone which of the two images iOS 26 prefers for a
+  room.
 - **Before the app has written a list** (signed out, an older app, a build without a team), the
   extension does what it did before: saves the item and opens the app, which shows **Send to**
   (`SharedItemSheet`) and puts what you pick in the message box for you to send.
