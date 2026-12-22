@@ -140,7 +140,12 @@ struct UsualBotApp: App {
                 // After the send's own work: a picture that changed takes a few milliseconds to draw.
                 Task { @MainActor in
                     guard let model else { return }
-                    let picture = suggestionPictures.png(for: contact, in: model)
+                    // The phone's appearance is known in the background too, as for a notification's
+                    // reply; with no scene at all it counts as light.
+                    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                    let phoneIsDark = scenes.first?.traitCollection.userInterfaceStyle == .dark
+                    let picture = suggestionPictures.png(
+                        for: contact, in: model, dark: SuggestionPictures.isDark(phoneIsDark: phoneIsDark))
                     ShareSuggestions.donate(contact, conversation: conversation, picture: picture)
                 }
             }

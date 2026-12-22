@@ -2176,13 +2176,18 @@ read at Hermes `2bd378ed1b`.
   silhouette, so each donation carries a PNG of what the chat list shows (`SuggestionPictures`):
   the uploaded picture (WebP turned into PNG on the way), the drawn character or Hermes's mark,
   or a room's two members shrunk to fit the circle the sheet crops to. 64 pt at 3× (the row shows
-  about 60 pt), in light appearance: the system shows one image in both. Samples of both
-  renders on both sheets read clearly, so this is a matter of taste, not legibility. It goes on the recipient's `INPerson.image`, which the sheet uses when the intent
+  about 60 pt). The system shows one image in light and dark, so it's drawn in the appearance the
+  chat list has at the send (Settings › Theme, System following the phone): the Bot you just
+  messaged, with its deep disc for someone who uses the app in dark. Samples of both renders on
+  both sheets read clearly. After a change of appearance a suggestion keeps the old disc until
+  the next message there. A picture of its own and Hermes's mark look the same in both and are
+  drawn once. It goes on the recipient's `INPerson.image`, which the sheet uses when the intent
   has no image of its own; a Bot gets no `speakableGroupName`, so it doesn't read as a group.
-  A room also sets it on `speakableGroupName`. Drawn after the send, kept per chat until its look
-  changes. A changed picture reaches the suggestion with the next message there: donating
-  without a send would count as one and move the chat up the row. Not checked on a phone which
-  of the two images iOS 26 prefers for a room.
+  A room also sets it on `speakableGroupName`. Drawn after the send, kept per chat and appearance
+  until its look changes. A changed picture reaches the suggestion with the next message there:
+  donating without a send would count as one and move the chat up the row. Sends from the share
+  extension donate nothing. Not checked on a phone which of the two images iOS 26 prefers for a
+  room.
 - **Before the app has written a list** (signed out, an older app, a build without a team), the
   extension does what it did before: saves the item and opens the app, which shows **Send to**
   (`SharedItemSheet`) and puts what you pick in the message box for you to send.
