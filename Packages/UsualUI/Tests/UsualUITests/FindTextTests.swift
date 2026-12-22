@@ -6,7 +6,7 @@ import Testing
 @testable import UsualUI
 
 /// Find counts in what a message draws (`FindText`), so what's counted and what's marked agree.
-@MainActor
+@MainActor @Suite(.timeLimit(.minutes(6)))
 struct FindTextTests {
     private func items(_ contents: [TranscriptItem.Content]) -> [TranscriptItem] {
         contents.enumerated().map { TranscriptItem(id: $0.offset, content: $0.element) }
@@ -224,10 +224,7 @@ struct FindTextTests {
         finder.jumpTaken()
         // Built: typing shows it once typing pauses.
         #expect(await counted("note 33 on", in: finder) == [33])
-        for _ in 0..<500 where finder.jump == nil {
-            // sleep-ok: polls until the jump is asked for, for at most ten seconds
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        try await poll("the jump", every: .milliseconds(20)) { finder.jump != nil }
         #expect(finder.jump?.itemID == 33)
     }
 

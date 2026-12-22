@@ -23,7 +23,8 @@ struct PinnedTiles<Actions: View>: View {
     #endif
 
     var body: some View {
-        let rows = TileRows(minWidth: PinnedTile.minWidth, maxWidth: PinnedTile.maxWidth, spacing: PinnedTile.spacing) {
+        let metrics = PinnedTile.Metrics.current
+        let rows = TileRows(minWidth: metrics.minWidth, maxWidth: metrics.maxWidth, spacing: metrics.spacing) {
             ForEach(contacts) { contact in
                 tile(contact)
             }
@@ -40,7 +41,7 @@ struct PinnedTiles<Actions: View>: View {
                 if let contact = contacts.first(where: { $0.id == pressed }) {
                     let members = ContactList.members(of: contact, in: byID)
                     PinnedTile(contact: contact, members: members, isSelected: false) {}
-                        .frame(width: PinnedTile.maxWidth)
+                        .frame(width: metrics.maxWidth)
                 }
             }
         #else
@@ -93,10 +94,11 @@ private struct AgentOrRoomAvatar: View {
     }
 }
 
-private struct PinnedTile: View {
+struct PinnedTile: View {
     let contact: Contact
     let members: [Contact]
     let isSelected: Bool
+    var metrics = Metrics.current
     let open: () -> Void
     @Environment(\.chatShortcuts) private var shortcuts
 
@@ -104,18 +106,20 @@ private struct PinnedTile: View {
         let shape = RoundedRectangle(cornerRadius: 12)
         let number = shortcuts[contact.id]
         Button(action: open) {
-            VStack(spacing: Self.gap) {
+            VStack(spacing: metrics.gap) {
                 avatar.overlay(alignment: .bottomTrailing) {
                     // On the circle's edge, which is this far in from the avatar's corner. The
                     // number takes its place while ⌘ is held.
-                    let inward = Self.avatarSize * 0.146 - 9
-                    if number == nil { AvatarBadge(contact: contact).offset(x: -inward, y: -inward) }
+                    let inward = metrics.avatarSize * 0.146 - 9
+                    if number == nil { rim.offset(x: -inward, y: -inward) }
                 }
-                Text(contact.name)
-                    .scaledFont(size: Self.nameSize)
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1, accessibility: 2)
-                    .multilineTextAlignment(.center)
+                NameBesideMark {
+                    TileName(name: contact.name, size: metrics.nameSize, isBold: marks.nameIsBold)
+                    if marks.besideName != nil {
+                        // The list's own count, or its marked-unread dot.
+                        ContactIndicator(needsYou: false, unreadCount: contact.unreadCount, isMarkedUnread: true)
+                    }
+                }
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 8)
@@ -143,26 +147,114 @@ private struct PinnedTile: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private var avatar: some View {
-        AgentOrRoomAvatar(contact: contact, members: members, size: Self.avatarSize)
+    private var marks: UnreadMarks { UnreadMarks(contact, countBesideName: metrics.countBesideName) }
+
+    /// The phone's rim keeps only the status, larger, centred where the Mac's badge is.
+    @ViewBuilder private var rim: some View {
+        if metrics.countBesideName {
+            switch marks.rim {
+            case .needsYou: NeedsYouDot(size: 16).frame(width: 18, height: 18)
+            case .working: WorkingDot(size: 16).frame(width: 18, height: 18)
+            default: EmptyView()
+            }
+        } else {
+            AvatarBadge(contact: contact)
+        }
     }
 
-    // Grok's sizes: the phone's tiles are much the larger.
-    #if os(iOS)
-        static let avatarSize: CGFloat = 88
-        static let nameSize: CGFloat = 16
-        static let gap: CGFloat = 8
-        static let minWidth: CGFloat = 104
-        static let maxWidth: CGFloat = 140
-        static let spacing: CGFloat = 8
-    #else
-        static let avatarSize: CGFloat = 56
-        static let nameSize: CGFloat = 12
-        static let gap: CGFloat = 6
-        static let minWidth: CGFloat = 76
-        static let maxWidth: CGFloat = 94
-        static let spacing: CGFloat = 4
-    #endif
+    private var avatar: some View {
+        AgentOrRoomAvatar(contact: contact, members: members, size: metrics.avatarSize)
+    }
+
+    /// Grok's sizes: the phone's tiles are much the larger. Tests lay out the phone's on the Mac.
+    struct Metrics {
+        var avatarSize, nameSize, gap, minWidth, maxWidth, spacing: CGFloat
+        /// The 88 pt picture's line art swallowed a count on its rim (`UnreadMarks`).
+        var countBesideName: Bool
+
+        static let phone = Metrics(
+            avatarSize: 88, nameSize: 16, gap: 8, minWidth: 104, maxWidth: 140, spacing: 8, countBesideName: true)
+        static let mac = Metrics(
+            avatarSize: 56, nameSize: 12, gap: 6, minWidth: 76, maxWidth: 94, spacing: 4, countBesideName: false)
+        #if os(iOS)
+            static let current = phone
+        #else
+            static let current = mac
+        #endif
+    }
+}
+
+/// A tile's name, semibold while unread only if the whole name fits so: a message arriving never
+/// costs it letters. Otherwise it stays regular, cut as it would be read.
+struct TileName: View {
+    let name: String
+    let size: CGFloat
+    let isBold: Bool
+
+    var body: some View {
+        if isBold {
+            ViewThatFits(in: .horizontal) {
+                text(weight: .semibold).lineLimit(1)
+                text(weight: nil)
+            }
+        } else {
+            text(weight: nil)
+        }
+    }
+
+    private func text(weight: Font.Weight?) -> some View {
+        Text(name)
+            .scaledFont(size: size, weight: weight)
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1, accessibility: 2)
+            .multilineTextAlignment(.center)
+    }
+}
+
+/// A tile's name, and its unread mark 6 pt after it, centred together. The mark keeps its size and
+/// the name gives way. The line is the name's height, so the taller count overhangs it rather than
+/// make the tile taller, and a count coming or going moves nothing but the name, sideways.
+struct NameBesideMark: Layout {
+    static let gap: CGFloat = 6
+
+    /// The name's width and where the name and the mark start, in `width`.
+    static func columns(name: CGFloat, mark: CGFloat, in width: CGFloat) -> (
+        name: CGFloat, nameX: CGFloat, markX: CGFloat
+    ) {
+        let fitted = max(0, min(name, width - gap - mark))
+        let start = (width - fitted - gap - mark) / 2
+        return (fitted, start, start + fitted + gap)
+    }
+
+    private func measure(_ subviews: Subviews, _ proposal: ProposedViewSize) -> (name: CGSize, mark: CGSize) {
+        let mark = subviews.count > 1 ? subviews[1].sizeThatFits(.unspecified) : nil
+        let taken = mark.map { Self.gap + $0.width } ?? 0
+        let room = proposal.width.map { max(0, $0 - taken) }
+        return (subviews[0].sizeThatFits(ProposedViewSize(width: room, height: proposal.height)), mark ?? .zero)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let (name, mark) = measure(subviews, proposal)
+        return CGSize(width: subviews.count > 1 ? name.width + Self.gap + mark.width : name.width, height: name.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let (name, mark) = measure(subviews, ProposedViewSize(width: bounds.width, height: proposal.height))
+        guard subviews.count > 1 else {
+            subviews[0].place(
+                at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: ProposedViewSize(name))
+            return
+        }
+        let columns = Self.columns(name: name.width, mark: mark.width, in: bounds.width)
+        subviews[0].place(
+            at: CGPoint(x: bounds.minX + columns.nameX, y: bounds.minY), anchor: .topLeading,
+            proposal: ProposedViewSize(width: columns.name, height: name.height))
+        subviews[1].place(
+            at: CGPoint(x: bounds.minX + columns.markX, y: bounds.midY), anchor: .leading,
+            proposal: ProposedViewSize(mark))
+    }
 }
 
 #if os(iOS)

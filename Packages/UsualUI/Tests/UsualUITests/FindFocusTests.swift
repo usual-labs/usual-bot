@@ -7,7 +7,7 @@
     @testable import UsualUI
 
     /// ⌘F puts the keyboard in the find bar's field, also when the message box had it.
-    @MainActor
+    @MainActor @Suite(.timeLimit(.minutes(6)))
     struct FindFocusTests {
         private struct Pane: View {
             let finder: ChatFinder
@@ -26,13 +26,13 @@
 
         private let window = FocusWindow.make(width: 500, height: 400)
 
-        /// Runs the window until `done`, for at most ten seconds: a busy runner takes its time.
+        /// Runs the window until `done`, however long a busy runner takes: a turn can wait behind
+        /// other tests' work. The suite's time limit ends a hang.
         private func settle(until done: () -> Bool) {
-            let end = Date().addingTimeInterval(10)
             repeat {
                 window.contentView?.layoutSubtreeIfNeeded()
                 RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-            } while !done() && Date() < end
+            } while !done() && !Task.isCancelled
         }
 
         /// The text field the keyboard is in, by its placeholder.
@@ -81,10 +81,7 @@
             finder.queryChanged()
             await finder.searched()
             // The jump waits for typing to pause, on the main actor, which `settle` holds.
-            for _ in 0..<500 where finder.jump == nil {
-                // sleep-ok: polls until the jump is asked for, for at most ten seconds
-                try await Task.sleep(for: .milliseconds(20))
-            }
+            try await poll("the jump", every: .milliseconds(20)) { finder.jump != nil }
             #expect(finder.jump?.itemID == 1)
             finder.jumpTaken()
             finder.query = "old plan"
