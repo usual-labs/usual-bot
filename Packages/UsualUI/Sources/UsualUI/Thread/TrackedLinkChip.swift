@@ -13,13 +13,10 @@ extension EnvironmentValues {
 /// A GitHub pull request or Linear issue a reply links to, as a chip with its live state: "PR #128
 /// Merged", "DOC-42 In Progress". Hermes 1.0 looks it up with the Bot's own GitHub or Linear access.
 /// Asks only once it's in sight. Where the state can't be told (offline, an older Hermes, no access)
-/// the link shows as the other links do: a page card when link previews are on, else only in the
-/// reply's words.
+/// there's no chip: the link shows only in the reply's words, as other links do.
 struct TrackedLinkChip: View {
     let url: URL
     let link: TrackedLink
-    /// Whether a page card stands in for the chip when the state can't be told.
-    let fallsBackToCard: Bool
 
     @Environment(\.trackedLinks) private var store
     /// The Bot that wrote the reply: the chat's, or in a room, the member's.
@@ -33,13 +30,13 @@ struct TrackedLinkChip: View {
     var body: some View {
         Group {
             if failed || store == nil || profile == nil {
-                if fallsBackToCard { LinkPreviewCard(url: url) }
+                EmptyView()
             } else {
                 chip(status ?? profile.flatMap { store?.kept(link, profile: $0) })
             }
         }
         .onInSight { inSight = $0 }
-        // Asked again when the connection comes back, as a page card is.
+        // Asked again when the connection comes back, as a post on X is.
         .task(id: TaskKey(link: link, profile: profile, isOnline: isOnline, inSight: inSight)) {
             guard inSight, status == nil, let store, let profile else { return }
             if let known = store.kept(link, profile: profile) {
@@ -48,7 +45,9 @@ struct TrackedLinkChip: View {
             }
             let answer = await store.status(of: link, profile: profile)
             status = answer
-            failed = answer == nil
+            // Offline it stays a chip without a state, so it's asked again when the connection
+            // comes back: nothing in its place would never ask.
+            failed = answer == nil && isOnline
         }
     }
 

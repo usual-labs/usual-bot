@@ -265,7 +265,7 @@
                 VStack(alignment: .leading, spacing: 4) {
                     VStack(alignment: .leading, spacing: 8) {
                         SplitReply(text: TableViewerTests.barReply)
-                        Text(verbatim: "A link preview")
+                        Text(verbatim: "A post card")
                     }
                     .alignmentGuide(.messageMiddle) { $0[explicit: .messageMiddle] ?? $0[VerticalAlignment.center] }
                 }

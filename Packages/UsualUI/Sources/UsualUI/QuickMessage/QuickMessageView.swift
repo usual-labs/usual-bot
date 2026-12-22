@@ -427,7 +427,6 @@ private struct QuickAnswer: View {
                     ItemView(
                         item: TranscriptView.shown(items, at: index), agentName: contact.name,
                         spokenTexts: TranscriptView.spokenTexts(in: items, at: index),
-                        sources: ThreadState.sources(in: items, replyAt: index),
                         isWriting: thread.state.isRunning && index == items.count - 1)
                 }
             case .exchange(let exchange, _):

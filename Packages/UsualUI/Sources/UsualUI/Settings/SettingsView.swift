@@ -321,7 +321,7 @@ private struct GeneralSettings: View {
     @AppStorage(AppPreferences.appearanceKey) private var appearance = "system"
     @AppStorage(AppPreferences.textSizeKey) private var textSize = 0
     @AppStorage(AppPreferences.showRoutineResultsKey) private var showsRoutineResults = true
-    @AppStorage(AppPreferences.linkPreviewsKey) private var showsLinkPreviews = true
+    @AppStorage(AppPreferences.xPostCardsKey) private var showsXPosts = true
     #if os(macOS)
         @AppStorage(AppPreferences.commandReturnKey) private var commandReturn = false
         @AppStorage(Zoom.key) private var zoom = Zoom.initialLevel(
@@ -382,12 +382,12 @@ private struct GeneralSettings: View {
                 #endif
             }
             .toggleStyle(.systemSwitch)
-            Toggle(isOn: $showsLinkPreviews) {
-                Text("Show link previews")
+            Toggle(isOn: $showsXPosts) {
+                Text("Show posts from X")
                 #if os(macOS)
-                    Text("This Mac fetches them, so each linked site sees your address.")
+                    Text("A link to a post on X shows the post. This Mac asks X for it, so X sees your address.")
                 #else
-                    Text("This iPhone fetches them, so each linked site sees your address.")
+                    Text("A link to a post on X shows the post. This iPhone asks X for it, so X sees your address.")
                 #endif
             }
             .toggleStyle(.systemSwitch)
