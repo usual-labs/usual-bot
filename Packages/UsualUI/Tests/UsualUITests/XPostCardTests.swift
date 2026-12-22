@@ -15,11 +15,10 @@ struct XPostCardTests {
         return calendar
     }
 
-    @Test func anXPostIsAPageLikeAnyOther() {
-        // So it counts towards the three cards, and only shows with link previews on.
-        let found = LinkPreviewRow.found(in: "See https://x.com/someone/status/1868000000000000001 and more.")
-        #expect(found.pages.map(\.absoluteString) == ["https://x.com/someone/status/1868000000000000001"])
-        #expect(found.pages.first.flatMap(XPost.id(in:)) == "1868000000000000001")
+    @Test func aReplyShowsAtMostThreePosts() {
+        let links = (1...4).map { "https://x.com/someone/status/186800000000000000\($0)" }.joined(separator: " ")
+        let found = LinkPreviewRow.found(in: "See \(links).")
+        #expect(found.posts.map(\.id) == ["1868000000000000001", "1868000000000000002", "1868000000000000003"])
     }
 
     @Test func saysHowOldAPostIsAsXDoes() {

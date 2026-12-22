@@ -2,7 +2,7 @@
     import Foundation
 
     /// Atlas's replies that show what a reply can hold beyond words: a diagram, maths, JSON to open
-    /// as a tree, and links with previews.
+    /// as a tree, links, and a post on X.
     enum DemoRichReplies {
         /// Atlas's comparison turn searches twice; these are its calls' IDs (`Demo.atlasChat`).
         static let pricingSearch = "demo-search-pricing"

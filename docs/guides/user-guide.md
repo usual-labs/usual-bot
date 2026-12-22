@@ -447,11 +447,10 @@ sending also puts the keyboard away; tap the message box to write again.
   opens the table over the window (full screen on iPhone), with Zoom In, Zoom Out and Copy at the
   bottom: ⌘+, ⌘− and ⌘0 on the Mac, or pinch on iPhone. The arrow keys, Page Up and Down, Space,
   Home and End scroll it. Esc, Close or a click beside it closes it.
-- **Link previews.** Links in a reply get a card with the page's title and icon, which your device
-  fetches from the site itself (so the site sees your address, as it does for a reply's web images).
-  A post on X shows as the post: who wrote it, its words, its first picture, and how many replies
-  and likes it has, which your device reads from X. Tap it to open the post.
-  Turn them off in Settings › General with **Show link previews**.
+- **Posts on X.** A post on X a reply links to shows as the post: who wrote it, its words, its
+  first picture, and how many replies and likes it has, which your device reads from X (so X sees
+  your address). Tap it to open the post. Turn them off in Settings › General with **Show posts
+  from X**. Other links show only in the reply's words.
 - **Pull requests and issues.** A GitHub pull request or Linear issue a reply links to gets a chip
   with its state, such as **PR #128 Merged** or **ENG-42 In Progress**. Hold the pointer over it on
   the Mac, or touch and hold it on iPhone, to see its title. Hermes 1.0 looks it up with the Bot's
@@ -1516,8 +1515,8 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   the window bigger or smaller, from 80% to 150%: text, pictures, the sidebar, the message column
   and the side panels. **View › Zoom In** (⌘+), **Zoom Out** (⌘−) and **Actual Size** (⌘0) do the
   same, and the quick message panel and sheets follow it. Switches, pop-up menus and the toolbar's
-  buttons, which the Mac draws itself, keep their size. **Show link previews** turns the cards for
-  links in replies on or off. **Hidden Bots** lists the Bots
+  buttons, which the Mac draws itself, keep their size. **Show posts from X** turns the cards for
+  posts on X in replies on or off. **Hidden Bots** lists the Bots
   you've hidden, with **Show** to put each back in the sidebar. On Mac, choose Return or ⌘Return to send messages, and whether to launch at login.
   **Labs** holds features being tried out, each off until you turn it on, with a line saying what
   it does. For now it's the Mac's **Show an outline beside long chats**.

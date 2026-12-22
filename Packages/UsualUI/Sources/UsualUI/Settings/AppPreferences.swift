@@ -17,8 +17,9 @@ public enum AppPreferences {
     public static let advancedViewKey = AppView.advancedKey
     /// Off: a routine's result folds into one line you click to read (`RoutineLine`).
     public static let showRoutineResultsKey = "showRoutineResults"
-    /// Off: replies show no cards for the pages they link to (`LinkPreviewRow`).
-    public static let linkPreviewsKey = "linkPreviews"
+    /// Off: a post on X a reply links to shows only as the link (`XPostCard`). Stored under its
+    /// old name, from when every linked page had a card, so the choice carries over.
+    public static let xPostCardsKey = "linkPreviews"
 }
 
 extension EnvironmentValues {

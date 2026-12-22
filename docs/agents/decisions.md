@@ -417,27 +417,29 @@ read at Hermes `2bd378ed1b`.
   what the Bot searched and read shows only as its tool rows in the Advanced view. An offline cache
   written before the removal still holds each search step's `sources`; `ToolStep`'s synthesized
   decoding ignores the key, and the next save drops it.
-- **Link previews are on by default.** The device fetches each page itself with LinkPresentation
-  (no proxy, nothing through the gateway), at most three a reply, a page the Bot also searched
-  or read included. On, because replies already load their web images directly, which tells a site the same
-  thing (the device's address) for the same reason (the Bot put the address there), and a card
-  with a title is what people expect from a link. Settings › General turns them off. The demo
-  fetches nothing: its cards use made-up titles.
+- **No page card for a link** (removed December 2026 with Sources, the owner's call: a reply's
+  cards weighed more than its words). A link shows only in the reply's text until links are drawn
+  inline, so a bare address no longer gets its page's title. No page is fetched for a link any
+  more (the LinkPresentation lookup is gone). What still leaves the device for a message's links:
+  a post on X's lookup, which goes to X, and a pull request's or issue's state, which goes to the
+  Bot's own Hermes (both below). A reply's web images still load from their sites.
 - **A post on X gets a card with the post** (`XPostCard`, `XPostStore`): its author, words, first
   picture, and reply and like counts. The device reads it from X's embed data
   (`cdn.syndication.twimg.com/tweet-result`, which X's embedded posts and react-tweet read), with
-  no sign-in. The rules are a page card's: link previews on, three cards at most a reply, and X
-  sees the device's address. That data is undocumented, so anything else (a deleted or private
-  post, an answer that changed shape) shows the page card. X answers some posts only with a
+  no sign-in. At most three a reply, and X sees the device's address. Settings › General's **Show
+  posts from X** turns them off (stored as `linkPreviews`, the old switch's key, so turning link
+  previews off in an older build keeps posts off). That data is undocumented, so anything else (a
+  deleted or private post, an answer that changed shape) shows no card, only the link; offline the
+  card keeps waiting so it's asked again on reconnect. X answers some posts only with a
   `token`, whatever its value, so the app works it out as the embed script does. The data has no
   repost or view counts. The demo's post is made up and asks X nothing.
 - **Pull requests and issues get a state chip from the Bot's own Hermes** (`TrackedLinkChip`,
   `TrackedLinkStore`). Hermes 1.0's `GET /api/git/github-pr` and `/api/linear/issue` answer with the
   profile's `GH_TOKEN`/`gh` login or `LINEAR_API_KEY`, so the app holds no tokens; `profile` is the
-  chat's Bot, or in a room the member that wrote the reply. The chip replaces that link's page card
-  and shows even with link previews off (nothing leaves for a third party). Asked only once the chip
-  is in sight, never in the background; answers kept 5 minutes per gateway and Bot, a failure
-  2 minutes. A failure shows the link as other links (card or nothing). The route's 404 says
+  chat's Bot, or in a room the member that wrote the reply. Nothing leaves for a third party, so no
+  switch turns it off. Asked only once the chip is in sight, never in the background; answers kept
+  5 minutes per gateway and Bot, a failure 2 minutes. A failure shows no chip, only the link in the
+  text; offline the chip stays, without a state, so it's asked again on reconnect. The route's 404 says
   "Not Found" (FastAPI's own) where a missing pull request says why, so `isMissingRoute` tells them
   apart; that, or a page where JSON was expected, stops asking that gateway until sign-out. The
   chips sit under the reply, not inline: inline would mean rebuilding the Mac's text view per answer.
@@ -2716,8 +2718,7 @@ sections above; where the web can't, web.md › Not on the web says so.
 - Rich replies were written without building or running anything (the batch's rule). Not run: any
   of it. In particular unverified are Mermaid's `suppressErrorRendering` and SVG sizing in the
   frame, KaTeX's fonts loading under a `loadHTMLString` page with no base URL, WebKit's cache in
-  `WKWebsiteDataStore(forIdentifier:)` keeping the CDN scripts offline, `LPMetadataProvider` from
-  the Mac app's sandbox.
+  `WKWebsiteDataStore(forIdentifier:)` keeping the CDN scripts offline.
 - Failed turns, lost turns and `session.reclaimed` are read from Hermes `main` five days past
   v0.23.6 (`tui_gateway/prompt_turn.py`, `agent/error_surface.py`, the contract) and not built or
   run when written, not even in the demo; `TurnFailureTests` were written but not run. Unchecked: a
