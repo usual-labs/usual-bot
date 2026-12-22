@@ -212,7 +212,8 @@ public final class GatewayCheckup {
         public var errorDescription: String? {
             // Where Hermes runs: a separate dashboard, which serves the plugin, isn't restarted with it.
             String(
-                localized: "The same process still runs the plugin. Try again shortly, or restart Hermes where it runs.")
+                localized: "The same process still runs the plugin. Try again shortly, or restart Hermes where it runs."
+            )
         }
     }
 
