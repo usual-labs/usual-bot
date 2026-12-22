@@ -21,7 +21,8 @@ final class CallAudio: @unchecked Sendable {
     private var pcmConverter: AVAudioConverter?
     private let pcmFormat = AVAudioFormat(
         commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
-    private var muted = false
+    /// The call's own switch (`CallMicrophone`), read for every buffer.
+    private let mute: MuteSwitch
     private var pending = 0
     private var latestLevel = 0.0
     /// Bumps when playback is cut short, so callbacks of dropped buffers count for nothing.
@@ -35,7 +36,8 @@ final class CallAudio: @unchecked Sendable {
     /// With `cancellingEcho`, what the speakers play is taken out of what the microphone hears.
     /// It can fail to start on a Mac (error -10875, depending on the audio devices); the caller
     /// then tries again without it.
-    init(cancellingEcho: Bool) throws {
+    init(cancellingEcho: Bool, mute: MuteSwitch) throws {
+        self.mute = mute
         try Self.activateSession(cancellingEcho: cancellingEcho)
         let input = engine.inputNode
         if cancellingEcho { try input.setVoiceProcessingEnabled(true) }
@@ -147,12 +149,13 @@ final class CallAudio: @unchecked Sendable {
     private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
     private static let log = Logger(subsystem: "UsualBot", category: "call")
 
-    /// Echo cancellation when it starts, otherwise without.
-    static func start() throws -> CallAudio {
+    /// Echo cancellation when it starts, otherwise without; muted while `mute` is on, from the
+    /// first buffer. Slow: on `CallAudioQueue` (`CallMicrophone`), not the main thread.
+    static func start(mute: MuteSwitch) throws -> CallAudio {
         do {
-            return try CallAudio(cancellingEcho: true)
+            return try CallAudio(cancellingEcho: true, mute: mute)
         } catch {
-            return try CallAudio(cancellingEcho: false)
+            return try CallAudio(cancellingEcho: false, mute: mute)
         }
     }
 
@@ -168,15 +171,12 @@ final class CallAudio: @unchecked Sendable {
         lock.withLock { pcmSink = sink }
     }
 
-    func setMuted(_ muted: Bool) {
-        lock.withLock { self.muted = muted }
-    }
-
     /// The microphone's loudness, 0…1.
     var level: Double { lock.withLock { latestLevel } }
 
     private func heard(_ buffer: AVAudioPCMBuffer) {
         let level = Self.level(of: buffer)
+        let muted = mute.isOn
         let (request, sink) = lock.withLock {
             () -> (SFSpeechAudioBufferRecognitionRequest?, (@Sendable (Data) -> Void)?) in
             latestLevel = muted ? 0 : level
@@ -253,6 +253,7 @@ final class CallAudio: @unchecked Sendable {
         player.stop()
     }
 
+    /// Slow: on `CallAudioQueue` (`CallMicrophone`), not the main thread.
     func shutdown() {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []

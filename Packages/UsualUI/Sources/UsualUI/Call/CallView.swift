@@ -25,39 +25,55 @@ struct CallBar: View {
         case settings, transcript
     }
 
+    /// Whether the call picks its engine from the settings as it starts; not for one handed in.
+    private let picksEngine: Bool
+
     init(contact: Contact, thread: ChatThread, end: @escaping () -> Void) {
         self.contact = contact
         self.end = end
+        picksEngine = true
         _call = State(initialValue: VoiceCall(thread: thread))
+    }
+
+    /// A call on `engine` as it is, with `panel` open: for tests, which mustn't reach a microphone.
+    init(contact: Contact, engine: any CallEngine, panel: Panel? = nil, end: @escaping () -> Void = {}) {
+        self.contact = contact
+        self.end = end
+        picksEngine = false
+        _call = State(initialValue: engine)
+        _panel = State(initialValue: panel)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: Self.gap) {
-                AgentAvatar(contact: still, size: 40)
+            // Never wider than it's offered (`CallBarRow`): the dots give way first.
+            CallBarRow(roomy: .init(leading: 18, trailing: 10, gap: Self.gap)) {
+                AgentAvatar(contact: still, size: 40).hidesWhenSqueezed().callBarRole(.avatar)
                 VoiceDots(levels: call.levels, speaking: call.phase == .speaking, tint: tint)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement()
                     .accessibilityLabel(Text(status))
+                    .callBarRole(.dots)
                 CallBarButton(
                     systemImage: "gearshape", label: String(localized: "Call settings"), active: panel == .settings
                 ) { toggle(.settings) }
+                .callBarRole(.button)
                 CallBarButton(
                     systemImage: "ellipsis.bubble", label: String(localized: "Transcript"), active: panel == .transcript
                 ) { toggle(.transcript) }
+                .callBarRole(.button)
                 CallBarButton(
                     systemImage: call.muted ? "mic.slash" : "mic",
                     label: call.muted ? String(localized: "Unmute") : String(localized: "Mute"), active: call.muted
                 ) { call.muted.toggle() }
+                .callBarRole(.button)
                 CallBarButton(
                     systemImage: "phone.down.fill", label: String(localized: "End call"), active: false,
                     role: .destructive, shortcut: "⇧⌘H", action: hangUp
                 )
                 // Not Esc, which also closes menus and cancels a reply: a missed one would hang up.
                 .keyboardShortcut("h", modifiers: [.command, .shift])
+                .callBarRole(.button)
             }
-            .padding(.leading, 18)
-            .padding(.trailing, 10)
             .padding(.vertical, 10)
 
             if let problem {
@@ -92,7 +108,8 @@ struct CallBar: View {
         .background {
             if let live = call as? LiveCall { LiveCallHost(webView: live.webView) }
         }
-        .zoomedFrame(maxWidth: 680)
+        // The width offered, up to 680, whatever a panel's contents would like.
+        .zoomedFrame(minWidth: 0, maxWidth: 680)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30))
         .padding(.horizontal, 16)
         .animation(.smooth(duration: 0.2), value: panel)
@@ -133,6 +150,7 @@ struct CallBar: View {
 
     /// Picks the engine (`CallSettings.resolve`) and starts the call.
     private func begin() async {
+        guard picksEngine else { return await call.start() }
         let choice = CallSettings.engine
         if choice != "apple", choice != CallSettings.gateway, let voiceLive {
             liveStatus = try? await voiceLive.status(profile: profile)
@@ -202,14 +220,16 @@ private struct VoiceDots: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 15, paused: !speaking || reduceMotion)) { context in
-            HStack(spacing: 4) {
+            // As many as there's room for, the newest (`CallBarRow`).
+            NewestDots(spacing: 4) {
                 ForEach(levels.indices, id: \.self) { index in
                     Capsule()
                         .fill(tint.opacity(height(index, at: context.date) > 4 ? 1 : 0.55))
                         .frame(width: 4, height: height(index, at: context.date))
                 }
             }
-            .zoomedFrame(height: 26)
+            .zoomedFrame(height: 26, alignment: .leading)
+            .clipped()
             .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: levels)
         }
     }
@@ -374,16 +394,21 @@ private struct CallSettingsPanel: View {
         }
     }
 
+    /// The title and its menu side by side, or the menu under the title when they don't fit
+    /// (large text on a small phone): the bar doesn't grow past the width it's offered.
     private func row(_ title: LocalizedStringKey, @ViewBuilder picker: () -> some View) -> some View {
-        HStack {
-            Text(title)
-                .scaledFont(size: 14.5)
-                .foregroundStyle(Theme.ink)
-            Spacer()
-            picker()
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .fixedSize()
+        let label = Text(title).scaledFont(size: 14.5).foregroundStyle(Theme.ink)
+        let menu = picker().labelsHidden().pickerStyle(.menu).fixedSize()
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                label
+                Spacer()
+                menu
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                label
+                menu
+            }
         }
         .zoomedFrame(minHeight: 40)
     }
