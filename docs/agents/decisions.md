@@ -613,15 +613,23 @@ read at Hermes `2bd378ed1b`.
   subscription's call speaks openai/codex's `frameless_bidi` and refuses every `session.*.append`;
   `live-wire.js` is a port of Hermes's `voice-live-wire.ts`, kept as one file so a Hermes change
   is easy to follow. Unlike Hermes's app, an unknown value ends the call with "update Usual Bot"
-  rather than opening it as the Live API. Not verified on a real subscription call: whether the
-  frameless call sends `session.started` (the page treats its open data channel as the start).
-- **A GPT-Live call never sits silent.** A refused event, any error before words have come back,
-  or no words within 12 s after someone spoke (you, or the greeting) ends the call with the
-  reason. Later server errors are only traced (`live.error`: codes and event types, no words).
+  rather than opening it as the Live API.
+- **The greeting waits for `session.started`**, as Hermes does. Not verified: whether a frameless
+  call sends it, so there the open data channel counts as the start 2 s after it opens.
+- **A GPT-Live call never sits silent.** Any error before words have come back ends the call with
+  the reason; after that, errors are only traced, as Hermes and the Live API carry on (a finished
+  hand-off's late append is refused on calls that work). With no words back 12 s after the later
+  of the greeting and your first speech (five 100 ms frames above about -30 dBFS RMS, so room
+  noise doesn't count), the call ends with "isn't answering".
 - **The voice is muted until the session shows it's live:** `session.started`, or words or a
-  hand-off from the call. A frameless channel opening isn't enough: the owner's subscription call
-  opened and played only steady static. The cost is possibly the first word of a frameless
-  greeting, since its transcript arrives with the speech, not before.
+  hand-off from the call, and again at hang-up. A frameless channel opening isn't enough: the
+  owner's subscription call opened and played only steady static. The cost is possibly the first
+  word of a frameless greeting, since its transcript arrives with the speech, not before. This
+  hides static on the voice's track; it can't hide static from the output route itself (a
+  Bluetooth headset in its hands-free profile).
+- **A call traces its connection, never its words** (`live.session`, `live.state`, `live.event`,
+  `live.stats`, `live.error`): nobody has run the page against a real call, so the first one's
+  codec, packet and level numbers are the evidence for what the voice's track carried.
 - **Gateway dictation is opt-in, one choice per device** (Settings › Voice › Dictation). On-device
   stays the default, because Gateway sends your voice off the device and may cost money. Each chat
   uses its Bot's profile; a room uses the gateway's own (no `profile`), since a room has no owner

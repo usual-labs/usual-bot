@@ -46,6 +46,18 @@ struct VoiceLiveTests {
             status == VoiceLiveStatus(mode: "chained", available: true, model: "gpt-live-1.1-codex", voice: "juniper"))
     }
 
+    /// Another engine's row in a shape this app doesn't know leaves GPT-Live's row readable.
+    @Test func anotherEnginesOddRowDoesntHideGPTLives() async throws {
+        let http = ScriptedHTTP { _ in
+            (
+                200,
+                #"{"ok":true,"mode":"chained","available":false,"engines":{"gemini-live":{"reason":"off"},"grok-live":"later","gpt-live":{"available":true,"model":"gpt-live-1.1-codex"}}}"#
+            )
+        }
+        let status = try await service(http).status(profile: "ops")
+        #expect(status == VoiceLiveStatus(mode: "chained", available: true, model: "gpt-live-1.1-codex"))
+    }
+
     @Test func statusSaysTheGatewaysReasonGPTLiveCantStart() async throws {
         let http = ScriptedHTTP { _ in
             (

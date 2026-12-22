@@ -30,14 +30,23 @@ public struct VoiceLiveStatus: Decodable, Equatable, Sendable {
 
     private enum Keys: String, CodingKey { case mode, available, reason, model, voice, engines }
 
+    private struct EngineKey: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+        static let gptLive = EngineKey(stringValue: "gpt-live")
+    }
+
     /// GPT-Live's own row in `engines` when the gateway lists them; the top level describes only
     /// the mode's engine, so a Bot in `chained` mode would read as unable to run GPT-Live. Older
     /// gateways have no `engines` and describe GPT-Live at the top level.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
         mode = try container.decode(String.self, forKey: .mode)
-        let engines = try? container.decodeIfPresent([String: Engine].self, forKey: .engines)
-        if let live = engines?["gpt-live"] {
+        // Only GPT-Live's row, so another engine's row in a shape we don't know can't hide it.
+        let engines = try? container.nestedContainer(keyedBy: EngineKey.self, forKey: .engines)
+        if let live = try? engines?.decodeIfPresent(Engine.self, forKey: .gptLive) {
             available = live.available
             reason = live.reason
             model = live.model ?? ""

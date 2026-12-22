@@ -157,17 +157,30 @@ final class LiveCall: CallEngine {
             let kind = Self.identifier(message["kind"])
             let rejected = Self.identifier(message["rejected"])
             let fatal = message["fatal"] as? Bool ?? false
+            let refused = message["refused"] as? Bool ?? false
             Trace.event(
                 "live.error",
                 Trace.fields("code=\(code)", "kind=\(kind)", "rejected=\(rejected)", "fatal=\(fatal)"))
-            Self.log.error("GPT-Live: \(message["message"] as? String ?? "", privacy: .public)")
-            if fatal {
-                fail(
-                    String(
+            let reason = message["message"] as? String ?? ""
+            Self.log.error("GPT-Live: \(reason, privacy: .public)")
+            // Fatal only before any words came back: after that the call carries on.
+            guard fatal else { return }
+            fail(
+                refused
+                    ? String(
                         localized:
-                            "GPT-Live refused the call: \(message["message"] as? String ?? ""). Choose another engine in call settings."
+                            "GPT-Live turned down what Usual Bot sent it (\(reason)). Choose another engine in call settings."
+                    )
+                    : String(
+                        localized:
+                            "GPT-Live stopped before the call got going (\(reason)). Choose another engine in call settings, or call again."
                     ))
-            }
+        case "event":
+            Trace.event("live.event", "type=\(Self.identifier(message["event"]))")
+        case "state":
+            Trace.event("live.state", LiveTrace.state(message))
+        case "stats":
+            Trace.event("live.stats", LiveTrace.stats(message))
         case "silent":
             Trace.event("live.silent", "protocol=\(Self.identifier(message["protocol"]))")
             fail(
@@ -206,9 +219,16 @@ final class LiveCall: CallEngine {
     /// The app, not the page, asks the gateway for the session: the page never sees the sign-in.
     private func exchange(_ offer: String) async {
         do {
+            // The model and voice the gateway will use, for the trace only: the session answer doesn't say.
+            async let status = try? service.status(profile: profile)
             let answer = try await service.answer(offer: offer, history: thread.liveHistory(), profile: profile)
             releaseID = answer.releaseID
-            Trace.event("live.session", "protocol=\(Self.identifier(answer.wireProtocol ?? "live"))")
+            let described = await status
+            Trace.event(
+                "live.session",
+                Trace.fields(
+                    "protocol=\(Self.identifier(answer.wireProtocol ?? "live"))",
+                    "model=\(Self.identifier(described?.model))", "voice=\(Self.identifier(described?.voice))"))
             // Hung up while the gateway opened it: a session on Nous credits is still ended.
             if phase == .ended {
                 release()
