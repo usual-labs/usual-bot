@@ -99,7 +99,7 @@ private struct PreferencesStyle: ViewModifier {
             // (`controlSize`) still picks its text. Not an `if`: that would rebuild the window.
             content
                 .dynamicTypeSize(size)
-                .font(size == .large ? nil : .system(size: NSFont.systemFontSize * Zoom.factor(size)))
+                .font(Zoom.defaultFont(size))
         }
     }
 #endif

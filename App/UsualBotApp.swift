@@ -145,6 +145,7 @@ struct UsualBotApp: App {
                 PanelBench.startIfAsked(model: model)
                 LookBench.startIfAsked(model: model)
                 ReplyBench.startIfAsked(model: model)
+                ZoomBench.startIfAsked(model: model)
             #endif
             #if DEBUG
                 // The demo has no screen to take from: a made-up window and selection stand in.

@@ -120,6 +120,7 @@ struct MessageRow<Content: View>: View {
     @Environment(\.selectText) private var selectText
     @Environment(\.chatContact) private var chatContact
     @Environment(\.playbackScope) private var playbackScope
+    @Environment(\.conversationSight) private var sight
     /// The pointer is over the message, or left it a moment ago (on its way to the bar).
     @State private var overMessage = false
     @State private var overBar = false
@@ -136,7 +137,7 @@ struct MessageRow<Content: View>: View {
     #endif
 
     var body: some View {
-        let _ = PerfCounts.rowBodyRan(item.id)
+        let _ = PerfCounts.rowBodyRan(item.id, hidden: sight?.quietlyShown == false)
         row
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(author))

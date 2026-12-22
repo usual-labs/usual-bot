@@ -273,9 +273,9 @@
 
             var body: some View {
                 ZStack {
-                    HeldWidth(order: nil) { measured { pane.widths.shown = $0 } }
+                    HeldWidth(chat: "shown", order: nil) { measured { pane.widths.shown = $0 } }
                     ForEach(0..<2, id: \.self) { index in
-                        HeldWidth(order: index) { measured { pane.widths.hidden[index] = $0 } }
+                        HeldWidth(chat: "kept \(index)", order: index) { measured { pane.widths.hidden[index] = $0 } }
                     }
                 }
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { pane.widths.pane = $0 }

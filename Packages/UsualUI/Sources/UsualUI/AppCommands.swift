@@ -299,14 +299,14 @@ struct ChatHistory: Equatable {
                         .keyboardShortcut("-")
                         .disabled(!picture.wrappedValue.isZoomed)
                 } else {
-                    Button("Actual Size") { zoom = Zoom.actualSize }
+                    Button("Actual Size") { Zoom.set(&zoom, to: Zoom.actualSize) }
                         .keyboardShortcut("0")
                         .disabled(Zoom.level(zoom) == Zoom.actualSize)
                     // ⌘= zooms in too, the key + shares on most keyboards (`ZoomKeys`).
-                    Button("Zoom In") { zoom = Zoom.zoomedIn(zoom) }
+                    Button("Zoom In") { Zoom.set(&zoom, to: Zoom.zoomedIn(zoom)) }
                         .keyboardShortcut("+")
                         .disabled(!Zoom.canZoomIn(zoom))
-                    Button("Zoom Out") { zoom = Zoom.zoomedOut(zoom) }
+                    Button("Zoom Out") { Zoom.set(&zoom, to: Zoom.zoomedOut(zoom)) }
                         .keyboardShortcut("-")
                         .disabled(!Zoom.canZoomOut(zoom))
                 }

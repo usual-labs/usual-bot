@@ -21,7 +21,7 @@
                 guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
                     event.charactersIgnoringModifiers == "="
                 else { return false }
-                zoom.wrappedValue = Zoom.zoomedIn(zoom.wrappedValue)
+                Zoom.set(&zoom.wrappedValue, to: Zoom.zoomedIn(zoom.wrappedValue))
                 return true
             }
         }
