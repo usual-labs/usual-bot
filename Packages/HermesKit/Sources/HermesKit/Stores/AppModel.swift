@@ -314,7 +314,8 @@ public final class AppModel {
         auth: { [weak self] in self?.auth }, channel: { [weak self] in self?.channel },
         profiles: { [weak self] in await self?.checkupProfiles() ?? [] },
         installPlugin: { [weak self] in try await self?.installPlugin() ?? false },
-        gatewayCameBack: { [weak self] in await self?.gatewayCameBack() })
+        gatewayCameBack: { [weak self] in await self?.gatewayCameBack() },
+        hermesRestarted: { [weak self] in self?.push.hermesRestarted() })
     /// Token use across Bots, for Settings › Usage.
     @ObservationIgnored public internal(set) lazy var usage = UsageOverview(
         auth: { [weak self] in self?.auth },
@@ -873,6 +874,11 @@ public final class AppModel {
         wireAlerts(of: thread, id: id)
         thread.storedAnswer = { [weak self] taskID in await self?.storedAnswer(taskID: taskID, profile: id) }
         thread.gateway = { [weak self] in self?.auth?.gateway }
+        thread.restarter = HermesRestarter(
+            runningWork: { [weak self] in await self?.checkup.runningWork() },
+            restart: { [weak self] in
+                await self?.restartForChat() ?? .failed(GatewayError.disconnected.localizedDescription)
+            })
         thread.replayEpoch = replayEpoch
         thread.wasRead = { [weak self] in self?.whenDrawn { self?.readSync.markRead(id) } }
         thread.earlyEvents = { [weak self] session in self?.earlyEvents.removeValue(forKey: session) ?? [] }

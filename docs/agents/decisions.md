@@ -2477,8 +2477,14 @@ read at Hermes `2bd378ed1b`.
   dashboard's own profile (`_plugin_mutation` → `_config_profile_scope(None)`), and the plugin
   belongs in every profile (The gateway plugin, above). For the same reason Update installs again
   rather than calling `/agent-plugins/{name}/update`.
-- **The gateway restarts only when Hermes says so** (`restart_required`). A running gateway loads
-  the plugin itself, and `POST /api/gateway/restart` runs `hermes gateway restart --interrupt`,
+- **The gateway restarts at once only when Hermes says so** (`restart_required`), but an install or
+  update of the plugin is owed a restart anyway (December 2026): Hermes 1.0.3+'s live reload of an
+  updated plugin answered `false` and left its routes calling code the process didn't have
+  (known-issues › Push notifications). The plugin's row says so, with a confirmed Restart, until
+  `/settings` answers from another `process` than the install's, or the app's restart succeeds; the
+  plugin's own `restart_owed` covers an update made any other way. Not dropped for 1.0.3+ even with
+  the plugin's fix: unproven on every Hermes the app supports (before 1.0.3 the update doesn't run
+  until a restart at all). `POST /api/gateway/restart` runs `hermes gateway restart --interrupt`,
   which stops running replies. After a restart the app polls the public `/api/status` until it goes
   quiet and answers again (or answers for 16 seconds straight). A Hermes without the route gets
   "Restart Hermes to finish".

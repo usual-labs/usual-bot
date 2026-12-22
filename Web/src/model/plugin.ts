@@ -16,7 +16,7 @@ import { Observable } from '@/model/observable'
 export const UsualPlugin = {
   name: 'usual-bot',
   /** The version this build was made with (the Apple apps' `UsualPlugin.version`). An older one is offered as an update. */
-  version: '0.21.1',
+  version: '0.22.0',
   path: '/api/plugins/usual-bot',
   oldPushPath: '/api/plugins/usual-push',
   oldBrowserPath: '/api/plugins/usual-browser',

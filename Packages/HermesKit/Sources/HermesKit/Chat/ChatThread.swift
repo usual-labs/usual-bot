@@ -193,6 +193,10 @@ public final class ChatThread {
     var storedAnswer: ((_ taskID: String) async -> String?)?
     /// Set by the app: the gateway this chat is on.
     var gateway: (@MainActor () -> GatewayAddress?)?
+    /// Set by the app: how `/restart` restarts Hermes (`ChatThread+Restart`).
+    var restarter: HermesRestarter?
+    /// When `/restart` last said replies were running, so the next one goes ahead.
+    var restartArmedAt: Date?
     /// The gateway process's event numbering (`gateway.ready`'s `replay_epoch`); set by the app.
     var replayEpoch: String?
     /// The newest event seen from the live session, and the numbering it belongs to, so a short
@@ -838,6 +842,11 @@ public final class ChatThread {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if canSend, let notice = Self.leftOutNotice(for: text) {
             state.addNotice(notice)
+            return
+        }
+        if canSend, Self.isRestart(text), restarter != nil {
+            noteSent()
+            runRestart(text)
             return
         }
         if holdForLater(text) {

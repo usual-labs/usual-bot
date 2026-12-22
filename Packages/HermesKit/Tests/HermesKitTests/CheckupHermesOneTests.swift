@@ -142,6 +142,7 @@ struct CheckupHermesOneTests {
         #expect(plugin.contains("weather"))
         #expect(plugin.contains("Forge"))
         #expect(plugin.contains("update_url mismatch"))
+        #expect(plugin.hasSuffix(BotRestart.askForIt))
     }
 
     @Test func theDemoShowsOnePluginUpdateAndOneConfigProblem() {

@@ -4,6 +4,7 @@ and a shell for its terminal drawer (``terminal_api.py``). The dashboard's own s
 from __future__ import annotations
 
 import base64
+import functools
 import importlib.util
 import logging
 import math
@@ -26,11 +27,50 @@ def _load(name: str, path: Path, package: Path | None = None):
     return module
 
 
+_PACKAGE = "usual_bot_plugin"
+log = logging.getLogger(__name__)
+
+
+def _load_package(path: Path):
+    """The plugin's package, every module of it from the files on disk now. Hermes 1.0.3 and later
+    import this file again after an update without a restart, forgetting only the modules it named
+    itself: a submodule left from before would be the old code under the new `__init__`, which takes
+    it from `sys.modules` (`from . import push`), and a route calling something new in it would fail."""
+    for name in [n for n in list(sys.modules) if n == _PACKAGE or n.startswith(_PACKAGE + ".")]:
+        sys.modules.pop(name, None)
+    return _load(_PACKAGE, path / "__init__.py", path)
+
+
 _here = Path(__file__).resolve().parent
-plugin = _load("usual_bot_plugin", _here.parent / "__init__.py", _here.parent)
+plugin = _load_package(_here.parent)
 store = plugin.store
 webpush = plugin.webpush
 router = APIRouter()
+STALE = "Restart Hermes to finish the update."
+_told_stale = False
+
+
+def _whole(route):
+    """The last resort if a route still meets older code than its own: a plain 409 that says what to
+    do, and one line in the log, rather than a traceback on every report."""
+
+    @functools.wraps(route)
+    def run(*args, **kwargs):
+        global _told_stale
+        try:
+            return route(*args, **kwargs)
+        except AttributeError as error:
+            owner = getattr(error, "obj", None)
+            if not str(getattr(owner, "__name__", "")).startswith(_PACKAGE):
+                raise
+            if not _told_stale:
+                _told_stale = True
+                log.warning("usual-bot: routes newer than the code they call (%s); restart Hermes", error)
+            raise HTTPException(status_code=409, detail=STALE) from None
+
+    return run
+
+
 try:
     router.include_router(_load("usual_bot_browser_api", _here / "browser_api.py").router)
 except ImportError as error:  # No aiohttp: everything but the browser view still works.
@@ -101,9 +141,14 @@ class Alerts(BaseModel):
 
 
 @router.get("/settings")
+@_whole
 def read_settings() -> dict:
     return {
         "version": plugin.VERSION,
+        # Its code changed under the running Hermes (`restart_owed`), and which Hermes process this
+        # is, so the app knows when it has restarted.
+        "restart_owed": plugin.restart_owed(),
+        "process": plugin.PROCESS.token,
         "devices": [store.public(key, value, plugin.phone.bot()) for key, value in store.devices().items()],
         # A list: the app's decoder would rewrite a dictionary's keys.
         "alerts": [{"chat": chat} | entry for chat, entry in store.alerts().items()],
@@ -111,6 +156,7 @@ def read_settings() -> dict:
 
 
 @router.put("/alerts/{chat}")
+@_whole
 def put_alerts(chat: str, new: Alerts) -> dict:
     """How much a Bot's chat (its profile) or a room (`room:<id>`) notifies, on every device."""
     if not _SESSION.match(chat):
@@ -123,6 +169,7 @@ def put_alerts(chat: str, new: Alerts) -> dict:
 
 
 @router.get("/web-push")
+@_whole
 def web_push() -> dict:
     """The key a browser subscribes with (`applicationServerKey`): base64url, 65 bytes."""
     return {"key": webpush.public_key()}
@@ -132,6 +179,7 @@ _RELAYED = ("relay", "send_key", "seal_key")
 
 
 @router.put("/devices/{device_id}")
+@_whole
 def put_device(device_id: str, new: Device) -> dict:
     changes = new.model_dump(exclude_none=True)
     known = store.devices().get(device_id)
@@ -172,6 +220,7 @@ def _put_browser(device_id: str, changes: dict, known: dict | None) -> dict:
 
 
 @router.delete("/devices/{device_id}")
+@_whole
 def delete_device(device_id: str) -> dict:
     store.remove_device(device_id)
     store.set_open(device_id, None)
@@ -179,6 +228,7 @@ def delete_device(device_id: str) -> dict:
 
 
 @router.put("/presence")
+@_whole
 def presence(new: Presence) -> dict:
     plugin.push.present(new.device, new.chat, new.active)
     if new.names is not None:
@@ -187,6 +237,7 @@ def presence(new: Presence) -> dict:
 
 
 @router.post("/test")
+@_whole
 def test(new: Test) -> dict:
     browser = webpush.is_web(store.devices().get(new.device) or {})
     fate = plugin.push.send_test(new.device)
@@ -199,6 +250,7 @@ def test(new: Test) -> dict:
 
 
 @router.put("/chats/{session_id}")
+@_whole
 def put_chat(session_id: str) -> dict:
     """The app opened this chat, so its Bot is told it's talking through Usual Bot."""
     if not _SESSION.match(session_id):
@@ -208,6 +260,7 @@ def put_chat(session_id: str) -> dict:
 
 
 @router.post("/links")
+@_whole
 def link_profiles() -> dict:
     """Makes every other Bot's usual-bot a link to the main Bot's copy. Answered only as the main Bot
     (the default profile): from another, it would relink its siblings."""

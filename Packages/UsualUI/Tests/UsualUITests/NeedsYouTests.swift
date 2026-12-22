@@ -9,7 +9,7 @@ struct NeedsYouTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private static let restart =
-        "Before you restart Hermes, tell me what will stop and for how long, and wait for my OK."
+        "You can't restart Hermes yourself, so when you've finished, tell me and ask me to send /restart here."
 
     // MARK: - Which rows, in which order, and the count
 
@@ -75,24 +75,32 @@ struct NeedsYouTests {
         )
     }
 
+    /// A Bot can't restart the Hermes it runs on, so each message about a plugin ends by asking you
+    /// to send /restart.
     @Test func thePluginGoesOnTheMainBotWhichTheOthersShare() {
         let model = AppModel.demo(now: now)
         #expect(
             NeedsYou.message(.worthDoing(.notifications(isUpdate: false)), in: model)
                 == "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
-                + Self.restart + " After the restart, check that the plugin loaded and tell me.")
+                + Self.restart)
         #expect(
             NeedsYou.message(.worthDoing(.notifications(isUpdate: true)), in: model)
                 == "Update the Usual Bot plugin to its newest version on the main Bot (Hermes profile `default`), which the other Bots share. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
-                + Self.restart + " After the restart, check which version of the plugin is running and tell me.")
+                + Self.restart)
+        #expect(BotRestart.askForIt == Self.restart)
+    }
+
+    @Test func aRestartOwedIsTheAppsToDoAndDraftsNothing() {
+        let model = AppModel.demo(now: now)
+        #expect(NeedsYou.message(.worthDoing(.pluginRestart(notificationsAway: true)), in: model) == nil)
+        #expect(!NeedsYou.draft(.worthDoing(.pluginRestart(notificationsAway: false)), in: model))
     }
 
     @Test func pluginUpdatesNameEachPluginAndBot() {
         let model = AppModel.demo(now: now)
         #expect(
             NeedsYou.message(.worthDoing(.pluginUpdates(count: 1)), in: model)
-                == "Update these plugins: github-review in Forge. " + Self.restart
-                + " After the restart, check which versions are running and tell me.")
+                == "Update these plugins: github-review in Forge. " + Self.restart)
         let rows = [
             PluginUpdateRow(profile: "ops", check: PluginCheck(name: "pager", updateAvailable: true)),
             PluginUpdateRow(profile: "forge", check: PluginCheck(name: "lint", updateAvailable: true)),
@@ -102,7 +110,7 @@ struct NeedsYouTests {
         #expect(
             NeedsYou.pluginUpdates(rows, bot: { names[$0] ?? $0 })
                 == "Update these plugins: pager in Ops and lint in Forge. Hermes won't update old in Ops until it's fixed: Its address moved. Fix it first. "
-                + Self.restart + " After the restart, check which versions are running and tell me.")
+                + Self.restart)
     }
 
     @Test func configProblemsAskForAListAndWaitForMyOK() {

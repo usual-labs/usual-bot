@@ -77,7 +77,7 @@ struct PluginUpdatesSheet: View {
                         ) {
                             Button("Restart") { restart() }
                         } message: {
-                            Text("Bots stop answering for a moment while it restarts.")
+                            Text(RestartWords.confirm)
                         }
                 }
             }

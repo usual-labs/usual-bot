@@ -63,7 +63,9 @@ struct GatewayCheckupTests {
         model.checkup.pollInterval = .zero
         await model.checkup.installThePlugin()
         #expect(model.checkup.pluginProgress == .done)
-        // The row stays to say it's on, but no longer counts.
+        // The row asks for a restart, which still counts, then stays to say it's on.
+        #expect(model.worthDoingCount == 4)
+        await model.checkup.restartToFinish()
         #expect(model.worthDoingCount == 3)
     }
 

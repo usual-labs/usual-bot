@@ -62,7 +62,8 @@ struct PluginsWordsTests {
         #expect(message.contains("sandbox that can't reach this Hermes, stop"))
         #expect(!message.contains("hermes -p"))
         #expect(!message.contains("config set"))
-        #expect(message.contains("Restart Hermes last"))
+        #expect(!message.contains("Restart Hermes last"))
+        #expect(message.hasSuffix(BotRestart.askForIt))
     }
 
     @Test func theBrowserRequestLeavesOutASideWithNoBots() {
@@ -83,6 +84,7 @@ struct PluginsWordsTests {
         #expect(message.contains("Hermes's installer said: plugins.manage: blocked by policy"))
         #expect(!PluginRequests.installPlugin(error: nil).contains("installer said"))
         #expect(!message.contains("git clone"))
+        #expect(message.hasSuffix(BotRestart.askForIt))
     }
 
     @Test func theComputerRequestAsksToInstallAndCheck() {

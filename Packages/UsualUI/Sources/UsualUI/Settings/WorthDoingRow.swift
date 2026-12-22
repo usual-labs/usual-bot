@@ -68,7 +68,7 @@ struct WorthDoingRow: View {
 
     private var title: String {
         switch row {
-        case .notifications: String(localized: "Push notifications")
+        case .notifications, .pluginRestart: String(localized: "Push notifications")
         case .hermesUpdate(let version, _):
             version.map { String(localized: "Hermes \($0) is out") } ?? String(localized: "A Hermes update is out")
         case .thisMacOnly: String(localized: "iPhone can't connect")
@@ -105,6 +105,15 @@ struct WorthDoingRow: View {
             case .needsRestart: Text("Installed. Restart Hermes to finish.").foregroundStyle(Theme.needsYouInk)
             case .done: secondary("On")
             case .failed(let message): Text(message).foregroundStyle(Theme.danger)
+            }
+        case .pluginRestart:
+            if checkup.isRestarting {
+                secondary("Restarting Hermes…")
+            } else if let problem = checkup.restartProblem {
+                Text(problem).foregroundStyle(Theme.danger)
+            } else {
+                Text(RestartWords.owed(model.push, canRestart: checkup.canRestart))
+                    .foregroundStyle(Theme.needsYouInk)
             }
         case .hermesUpdate(_, let current):
             switch checkup.updateProgress {
@@ -160,6 +169,12 @@ struct WorthDoingRow: View {
             case .failed: button("Try Again")
             case nil: button(isUpdate ? "Update" : "Install")
             }
+        case .pluginRestart:
+            if checkup.isRestarting {
+                ProgressView().controlSize(.small)
+            } else if checkup.canRestart {
+                button("Restart")
+            }
         case .hermesUpdate:
             switch checkup.updateProgress {
             case .some(let progress) where progress.canCancel:
@@ -213,6 +228,7 @@ struct WorthDoingRow: View {
     private var verb: LocalizedStringKey {
         switch row {
         case .notifications(let isUpdate): isUpdate ? "Update" : "Install"
+        case .pluginRestart: "Restart"
         default: "Update"
         }
     }
@@ -223,6 +239,7 @@ struct WorthDoingRow: View {
             isUpdate
                 ? String(localized: "Update the Usual Bot plugin?") : String(localized: "Install the Usual Bot plugin?")
         case .hermesUpdate: String(localized: "Update Hermes on \(name)?")
+        case .pluginRestart: String(localized: "Restart Hermes?")
         case .thisMacOnly, .configProblems, .pluginUpdates: ""
         }
     }
@@ -239,6 +256,7 @@ struct WorthDoingRow: View {
             } else {
                 Text("Bots stop answering for a minute while Hermes restarts.")
             }
+        case .pluginRestart: Text(RestartWords.confirm)
         case .thisMacOnly, .configProblems, .pluginUpdates: Text(verbatim: "")
         }
     }
@@ -246,6 +264,7 @@ struct WorthDoingRow: View {
     private func run() {
         switch row {
         case .notifications: Task { await checkup.installThePlugin() }
+        case .pluginRestart: Task { await checkup.restartToFinish() }
         case .hermesUpdate:
             checkup.dismissUpdateProgress()
             checkup.startUpdate()

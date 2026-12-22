@@ -842,6 +842,12 @@ Type `/` anywhere in the message box to open a menu of the Bot's skills (✦) an
 
 Commands that only make sense in a terminal or the desktop app are left out of the menu.
 
+**`/restart`** restarts Hermes, as Settings' **Restart** does. Hermes runs it only from a messaging
+app's chat, so Usual Bot runs it itself. If replies are running, it says how many and waits for
+`/restart` again, as a restart stops them. Your chats reconnect when Hermes is back, and the chat
+says so. When your main Bot installs or updates a plugin for you, it asks you to send `/restart`
+at the end: a Bot can't restart the Hermes it runs on.
+
 ## Side questions and background tasks
 
 - **`/btw <question>`** asks about the conversation without interrupting the Bot. The answer
@@ -948,9 +954,10 @@ it.
   older plugin can't link yet, so the first install gives each Bot its own copy, and the next
   update turns those into links. Hermes checks plugins first and marks this one "caution",
   because it reads your browser's version and its notifications mention sudo; agreeing accepts
-  that. A Bot you make in Usual Bot is linked to it too. When Hermes needs a
-  restart, the row says **Restart Hermes to finish**, with **Restart** if your Hermes can be
-  restarted from the app. If the install fails, the row shows Hermes's error and **Ask Hermes**,
+  that. A Bot you make in Usual Bot is linked to it too. Afterwards the row says **Updated.
+  Restart Hermes to finish.** (or Installed), with **Restart**, until Hermes has restarted, even
+  when Hermes says it loaded the plugin already. Restart asks first: replies still running stop.
+  A Hermes that can't be restarted from the app says to restart it where it runs. If the install fails, the row shows Hermes's error and **Ask Hermes**,
   which asks your main Bot to install the plugin and check it loaded.
 - **Bot's Browser** shows which Bots browse signed in as you. See [A Bot's browser](#a-bots-browser).
 - **Bot's Computer** shows whether your Hermes can give a Bot a computer. See

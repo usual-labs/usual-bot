@@ -6,13 +6,19 @@ extension AppModel {
     /// (`UsualPlugin.install`). Then asks the gateway again what it has. True when the gateway has
     /// to restart before the plugin runs.
     public func installPlugin() async throws -> Bool {
-        if isDemo { return false }
+        if isDemo {
+            push.installed(fresh: false)
+            return false
+        }
         guard let channel else { throw GatewayError.disconnected }
+        let fresh = push.phase == .notInstalled
         let list = try await channel.call("profiles.list", params: ["include_sessions": false])
         guard case .array(let rows) = list["profiles"] else { throw GatewayError.invalidResponse }
         let restart = try await UsualPlugin.install(
             profiles: rows.compactMap { $0["name"]?.stringValue }, on: channel, link: linker())
         await refreshPlugin()
+        // Hermes's "no restart needed" isn't trusted: its live reload left the plugin half old once.
+        push.installed(fresh: fresh)
         return restart
     }
 
@@ -37,5 +43,12 @@ extension AppModel {
     private func refreshPlugin() async {
         await push.refresh()
         for bot in contacts where bot.kind == .agent { await browser(for: bot).refresh() }
+    }
+
+    /// `/restart` in a chat: Settings' restart, said as the chat says it.
+    func restartForChat() async -> HermesRestarter.Outcome {
+        if await checkup.restartToFinish() { return .restarted }
+        if !checkup.canRestart { return .cantFromHere }
+        return .failed(checkup.restartProblem ?? String(localized: "Hermes didn't restart."))
     }
 }

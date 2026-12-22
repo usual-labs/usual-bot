@@ -224,6 +224,7 @@ public final class PluginUpdates {
                 localized:
                     "Find out what's wrong and whether the update is safe. Tell me what you found, and ask me before you update it."
             ))
+        parts.append(BotRestart.askForIt)
         return parts.joined(separator: "\n\n")
     }
 

@@ -76,7 +76,7 @@ extension ChatThread {
             return commands
         }()
         var seen: Set<String> = []
-        return pairs.compactMap { pair -> SlashCommand? in
+        let listed = pairs.compactMap { pair -> SlashCommand? in
             guard case .array(let fields) = pair, let name = fields.first?.stringValue, name.hasPrefix("/"),
                 seen.insert(name).inserted
             else { return nil }
@@ -89,6 +89,13 @@ extension ChatThread {
             }
             return SlashCommand(name: name, description: description, kind: .command)
         }
+        // Hermes lists `/restart` only for messaging apps' chats; Usual Bot runs it itself
+        // (`ChatThread+Restart`).
+        guard registry["/restart"] != nil, !listed.contains(where: { $0.name == "/restart" }) else {
+            return listed
+        }
+        let restart = SlashCommand(name: "/restart", description: String(localized: "Restart Hermes"), kind: .command)
+        return listed + [restart]
     }
 
     /// The menu command a message starts with, if any.
