@@ -112,8 +112,7 @@ its voice features, then try again. On-device calls work without it.
 
 ### A call doesn't hear you
 
-The dots move but the word under them stays on **Listening**. After a few seconds the bar says
-what's wrong. For a Gateway call: speak up or move closer to the microphone (a headset's
+The dots move but nothing happens. After a few seconds the bar says what's wrong. For a Gateway call: speak up or move closer to the microphone (a headset's
 microphone hears you best), or tap **Use On-device**. For an On-device call: check the language
 in call settings is the one you speak, and that Dictation is on in **System Settings › Keyboard**
 (**Settings › General › Keyboard** on iPhone), or tap **Use Gateway**.

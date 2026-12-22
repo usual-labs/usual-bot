@@ -31,25 +31,28 @@ struct GatewayCallTests {
 
     @Test func aClickIsNotATurn() {
         var detector = TurnDetector()
-        #expect(feed(&detector, decibels: -5, from: 0, for: 0.1).isEmpty)
-        #expect(feed(&detector, decibels: -45, from: 0.1, for: 2).isEmpty)
+        _ = feed(&detector, decibels: -45, from: 0, for: 1)
+        #expect(feed(&detector, decibels: -5, from: 1, for: 0.1).isEmpty)
+        #expect(feed(&detector, decibels: -45, from: 1.1, for: 2).isEmpty)
     }
 
     @Test func wordsFromTheGatewayKeepTheTurnOpen() {
         var detector = TurnDetector()
-        _ = feed(&detector, decibels: -15, from: 0, for: 0.5)
-        _ = feed(&detector, decibels: -45, from: 0.5, for: 1)
-        detector.heardWords(at: 1.5)
-        #expect(feed(&detector, decibels: -45, from: 1.5, for: 1).isEmpty)
-        #expect(feed(&detector, decibels: -45, from: 2.5, for: 0.5) == [.ended])
+        _ = feed(&detector, decibels: -45, from: 0, for: 1)
+        _ = feed(&detector, decibels: -15, from: 1, for: 0.5)
+        _ = feed(&detector, decibels: -45, from: 1.5, for: 1)
+        detector.heardWords(at: 2.5)
+        #expect(feed(&detector, decibels: -45, from: 2.5, for: 1).isEmpty)
+        #expect(feed(&detector, decibels: -45, from: 3.5, for: 0.5) == [.ended])
     }
 
     @Test func cuttingInTakesLongerThanStarting() {
         var detector = TurnDetector()
+        _ = feed(&detector, decibels: -45, from: 0, for: 1)
         detector.startAfter = TurnDetector.bargeInAfter
-        #expect(feed(&detector, decibels: -15, from: 0, for: 0.3).isEmpty)
-        #expect(feed(&detector, decibels: -45, from: 0.3, for: 0.2).isEmpty)
-        #expect(feed(&detector, decibels: -15, from: 0.5, for: 0.6) == [.started])
+        #expect(feed(&detector, decibels: -15, from: 1, for: 0.3).isEmpty)
+        #expect(feed(&detector, decibels: -45, from: 1.3, for: 0.2).isEmpty)
+        #expect(feed(&detector, decibels: -15, from: 1.5, for: 0.6) == [.started])
     }
 
     @Test func automaticKeepsChainedCallsOnTheDevice() {

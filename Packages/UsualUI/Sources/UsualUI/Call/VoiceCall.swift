@@ -77,6 +77,8 @@ final class VoiceCall: CallHearing {
     @ObservationIgnored private let started = Date()
     @ObservationIgnored private var sentAt: Date?
     @ObservationIgnored private var turns = 0
+    /// The loudest sound since you were last heard, for the trace.
+    @ObservationIgnored private var loudest = NoiseFloor.silence
 
     /// How long a pause ends what you're saying.
     private static let pauseLength: Duration = .milliseconds(1100)
@@ -309,12 +311,16 @@ final class VoiceCall: CallHearing {
         let now = Date().timeIntervalSince(started)
         let isSound = floor.isSound(decibels)
         floor.add(decibels, at: now)
-        guard heard.isEmpty, pause == nil else { return watch.pause() }
+        guard heard.isEmpty, pause == nil else {
+            loudest = NoiseFloor.silence
+            return watch.pause()
+        }
+        loudest = max(loudest, decibels)
         if let raised = watch.waiting(isSound: isSound, at: now) {
             notice = raised
             Trace.event(
                 "call.notice",
-                "engine=on-device kind=\(CallWatch.name(raised)) floor=\(CallTrace.dB(floor.decibels)) local=\(onDevice ? "yes" : "no")"
+                "engine=on-device kind=\(CallWatch.name(raised)) floor=\(CallTrace.dB(floor.decibels)) loudest=\(CallTrace.dB(loudest)) local=\(onDevice ? "yes" : "no")"
             )
         }
     }

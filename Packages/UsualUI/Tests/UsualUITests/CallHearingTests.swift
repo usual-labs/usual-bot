@@ -9,12 +9,13 @@ import Testing
 struct CallHearingTests {
     /// What `detector` made of `seconds` of samples every 50 ms from `start`, each from `decibels`.
     private func feed(
-        _ detector: inout TurnDetector, from start: Double, for seconds: Double, _ decibels: (Double) -> Double
+        _ detector: inout TurnDetector, from start: Double, for seconds: Double, overBot: Bool = false,
+        _ decibels: (Double) -> Double
     ) -> [(TurnDetector.Event, Double)] {
         var events: [(TurnDetector.Event, Double)] = []
         var time = start
         while time < start + seconds - 0.0001 {
-            if let event = detector.heard(decibels(time), at: time) { events.append((event, time)) }
+            if let event = detector.heard(decibels(time), at: time, overBot: overBot) { events.append((event, time)) }
             time += 0.05
         }
         return events
@@ -67,10 +68,64 @@ struct CallHearingTests {
     @Test func noiseThatStartsMidCallEnds() {
         var detector = TurnDetector()
         _ = feed(&detector, -60, from: 0, for: 2)
-        let events = feed(&detector, from: 2, for: 15) { time in -35 + 1.5 * sin(time * 40) }
+        let events = feed(&detector, from: 2, for: 25) { time in -35 + 1.5 * sin(time * 40) }
         #expect(events.map(\.0) == [.started, .ended])
-        #expect((events.last?.1 ?? 99) < 12)
-        #expect(feed(&detector, from: 17, for: 10) { time in -35 + 1.5 * sin(time * 40) }.isEmpty)
+        #expect((events.last?.1 ?? 99) < 2 + TurnDetector.longestTurn)
+        #expect(feed(&detector, from: 27, for: 10) { time in -35 + 1.5 * sin(time * 40) }.isEmpty)
+    }
+
+    /// Music or a car never drops under the bar: the turn still ends, after 30 s.
+    @Test func aTurnAlwaysEnds() {
+        var detector = TurnDetector()
+        _ = feed(&detector, -60, from: 0, for: 2)
+        let events = feed(&detector, from: 2, for: 40) { time in -15 + 3 * sin(time * 7) }
+        #expect(events.first?.0 == .started)
+        #expect(events.dropFirst().first?.0 == .ended)
+        let length = (events.dropFirst().first?.1 ?? 99) - (events.first?.1 ?? 0)
+        #expect(abs(length - TurnDetector.longestTurn) < 0.1)
+    }
+
+    /// Eight seconds of talk with no pause: the sentence's quietest sounds don't become the room,
+    /// so a softer stretch near its end doesn't end the turn.
+    @Test func aLongSentenceIsOneTurn() {
+        var detector = TurnDetector()
+        _ = feed(&detector, -62, from: 0, for: 2)
+        // Syllables four times a second, dipping 12 dB between them; softer from 7.5 s to 8.7 s.
+        let talk = feed(&detector, from: 2, for: 8) { time in
+            (7.5..<8.7).contains(time) ? -49 + 6 * sin(time * 8 * .pi) : -40 + 6 * sin(time * 8 * .pi)
+        }
+        #expect(talk.map(\.0) == [.started])
+        #expect(feed(&detector, -62, from: 10, for: 2) == [.ended])
+    }
+
+    /// The microphone's first moments start no turn and aren't the room: settling at −85 to
+    /// −67 dB, they made a −50 dB room count as you for seconds.
+    @Test func theFirstMomentsAreNotTheRoom() {
+        var detector = TurnDetector()
+        #expect(feed(&detector, from: 0, for: 0.4) { time in -85 + 45 * time }.isEmpty)
+        #expect(feed(&detector, from: 0.4, for: 15) { time in -50 + sin(time * 30) }.isEmpty)
+    }
+
+    /// After a mute the room is where it was: talking at once isn't taken for the room.
+    @Test func talkingRightAfterAMuteIsATurn() {
+        var detector = TurnDetector()
+        _ = feed(&detector, -60, from: 0, for: 2)
+        var time = 2.0
+        while time < 8 {
+            _ = detector.muted(at: time)
+            time += 0.05
+        }
+        #expect(feed(&detector, from: 8, for: 2, speech(around: -40)).map(\.0) == [.started])
+    }
+
+    /// Over the Bot, a voice must reach −30 dB, as before the bar followed the room: its own voice
+    /// leaking through at −40 dB in a −60 dB room, or a cough, doesn't cut it off.
+    @Test func cuttingInTakesALouderVoice() {
+        var detector = TurnDetector()
+        _ = feed(&detector, -60, from: 0, for: 2)
+        detector.startAfter = TurnDetector.bargeInAfter
+        #expect(feed(&detector, from: 2, for: 3, overBot: true) { time in -40 + 3 * sin(time * 9) }.isEmpty)
+        #expect(feed(&detector, from: 5, for: 0.6, overBot: true) { _ in -25 }.map(\.0) == [.started])
     }
 
     /// Over the Bot's own voice, cutting in still takes 0.4 s of you, not 0.15.

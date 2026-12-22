@@ -16,6 +16,12 @@ struct CallBar: View {
     @State private var liveStatus: VoiceLiveStatus?
     /// Set when the chosen engine can't run, e.g. GPT-Live without an OpenAI key on the gateway.
     @State private var engineProblem: String?
+    /// The engine was switched from Gateway on the bar: if On-device can't start, it offers the
+    /// way back.
+    @State private var cameFromGateway = false
+    /// The cards already in the chat when this call's words went: only a new one is waiting on
+    /// this call.
+    @State private var cardsBefore: Set<String> = []
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.voiceLive) private var voiceLive
     @Environment(\.transcriber) private var transcriber
@@ -49,18 +55,10 @@ struct CallBar: View {
             // Never wider than it's offered (`CallBarRow`): the dots give way first.
             CallBarRow(roomy: .init(leading: 18, trailing: 10, gap: Self.gap)) {
                 AgentAvatar(contact: still, size: 40).hidesWhenSqueezed().callBarRole(.avatar)
-                // The word under the dots says what the call is doing at each moment.
-                VStack(alignment: .leading, spacing: 0) {
-                    VoiceDots(levels: call.levels, speaking: call.phase == .speaking, tint: tint)
-                    Text(word)
-                        .scaledFont(size: 11, weight: .medium)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                .accessibilityElement()
-                .accessibilityLabel(Text(status))
-                .callBarRole(.dots)
+                VoiceDots(levels: call.levels, speaking: call.phase == .speaking, tint: tint)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(status))
+                    .callBarRole(.dots)
                 CallBarButton(
                     systemImage: "gearshape", label: String(localized: "Call settings"), active: panel == .settings
                 ) { toggle(.settings) }
@@ -93,13 +91,17 @@ struct CallBar: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                     // Nothing falls back on its own: you chose where your voice goes.
-                    if call is GatewayCall { useOnDeviceButton }
+                    if call is GatewayCall {
+                        useOnDeviceButton
+                    } else if call is VoiceCall, cameFromGateway {
+                        useGatewayButton
+                    }
                 }
                 .padding(16)
             } else {
                 if let notice = hearing?.notice {
                     Divider().overlay(Theme.border)
-                    noticeLine(notice)
+                    noticeLine(notice, last: panel == nil)
                 }
                 if let panel {
                     Divider().overlay(Theme.border)
@@ -126,6 +128,14 @@ struct CallBar: View {
         }
         // A call doesn't go on in the background.
         .onChange(of: scenePhase) { _, phase in if phase == .background { hangUp() } }
+        .onChange(of: hearing?.notice) { _, notice in
+            guard let notice else { return }
+            AccessibilityNotification.Announcement(notice.text(gateway: call is GatewayCall)).post()
+        }
+        .onChange(of: call.phase) { _, phase in
+            if phase == .thinking { cardsBefore = cards }
+        }
+        .onChange(of: state) { _, state in Trace.event("call.state", "state=\(state)") }
     }
 
     private var useOnDeviceButton: some View {
@@ -134,9 +144,16 @@ struct CallBar: View {
             .accessibilityHint(Text("Goes on with this device's speech"))
     }
 
+    private var useGatewayButton: some View {
+        Button("Use Gateway") { Task { await useGateway() } }
+            .buttonStyle(.clickable(.glass))
+            .accessibilityHint(Text("Goes on with the Bot's speech on the gateway"))
+    }
+
     /// The call is up but hasn't heard you: what's wrong, what to do, and the other engine where
-    /// it would help. The call goes on.
-    private func noticeLine(_ notice: CallWatch.Notice) -> some View {
+    /// it would help. The call goes on. Backed, so the chat showing through the glass doesn't
+    /// take the text under 4.5:1; `last` when it's the bar's bottom.
+    private func noticeLine(_ notice: CallWatch.Notice, last: Bool) -> some View {
         VStack(spacing: 10) {
             Text(notice.text(gateway: call is GatewayCall))
                 .scaledFont(size: 13.5)
@@ -146,12 +163,17 @@ struct CallBar: View {
             if call is GatewayCall {
                 useOnDeviceButton
             } else if transcriber != nil, speaker != nil {
-                Button("Use Gateway") { Task { await useGateway() } }
-                    .buttonStyle(.clickable(.glass))
-                    .accessibilityHint(Text("Goes on with the Bot's speech on the gateway"))
+                useGatewayButton
             }
         }
-        .padding(16)
+        // As far from the divider to the text as from the button to the bar's edge.
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 16)
+        .background(
+            Theme.pane.opacity(0.9),
+            in: UnevenRoundedRectangle(
+                bottomLeadingRadius: last ? 30 : 0, bottomTrailingRadius: last ? 30 : 0, style: .continuous))
     }
 
     @ViewBuilder private func panelView(_ panel: Panel) -> some View {
@@ -216,6 +238,7 @@ struct CallBar: View {
     private func restart() async {
         call.end()
         engineProblem = nil
+        cameFromGateway = false
         call = VoiceCall(thread: call.thread)
         await begin()
     }
@@ -223,6 +246,7 @@ struct CallBar: View {
     /// The gateway failed or can't hear you: go on with this device's speech, leaving the setting
     /// as it is.
     private func useOnDevice() async {
+        cameFromGateway = call is GatewayCall
         call.end()
         engineProblem = nil
         call = VoiceCall(thread: call.thread)
@@ -233,6 +257,7 @@ struct CallBar: View {
     /// as it is. Only when you press it: your voice then leaves the device.
     private func useGateway() async {
         guard let transcriber, let speaker else { return }
+        cameFromGateway = false
         call.end()
         engineProblem = nil
         call = GatewayCall(thread: call.thread, profile: profile, transcriber: transcriber, speaker: speaker)
@@ -241,21 +266,12 @@ struct CallBar: View {
 
     private var hearing: (any CallHearing)? { call as? any CallHearing }
 
-    /// For VoiceOver: the word on the bar, said in full.
+    /// For VoiceOver: what the call is doing. Not drawn: the dots and buttons say it on screen.
     private var status: String {
-        switch call.phase {
-        case .speaking where !call.muted: String(localized: "\(contact.name) is speaking")
-        case .failed(let message): message
-        default: word
-        }
-    }
-
-    /// The word under the dots.
-    private var word: String {
         switch call.phase {
         case .starting: return String(localized: "Connecting")
         case .ended: return String(localized: "Call ended")
-        case .failed: return String(localized: "Stopped")
+        case .failed(let message): return message
         // Muted says so whatever else is going on: nothing you say is heard.
         case _ where call.muted: return String(localized: "Muted")
         case .listening:
@@ -265,11 +281,35 @@ struct CallBar: View {
             case .waiting, nil: return String(localized: "Listening")
             }
         case .thinking:
-            return call.thread.approvals.isEmpty && call.thread.secrets.isEmpty
-                ? String(localized: "Thinking") : String(localized: "Needs your OK in the chat")
-        case .speaking: return String(localized: "Speaking")
+            return waitsOnCard ? String(localized: "Needs your OK in the chat") : String(localized: "Thinking")
+        case .speaking: return String(localized: "\(contact.name) is speaking")
         }
     }
+
+    /// The same, for the trace: never words.
+    private var state: String {
+        switch call.phase {
+        case .starting: return "connecting"
+        case .ended: return "ended"
+        case .failed: return "failed"
+        case _ where call.muted: return "muted"
+        case .listening:
+            switch hearing?.ear {
+            case .hearing: return "hearing"
+            case .missed: return "missed"
+            case .waiting, nil: return "listening"
+            }
+        case .thinking: return waitsOnCard ? "waiting-on-card" : "thinking"
+        case .speaking: return "speaking"
+        }
+    }
+
+    private var cards: Set<String> {
+        Set(call.thread.approvals.map { "a\($0.id)" } + call.thread.secrets.map { "s\($0.id)" })
+    }
+
+    /// A card came up after this call's words went: the turn waits on it.
+    private var waitsOnCard: Bool { !cards.subtracting(cardsBefore).isEmpty }
 
     private func toggle(_ panel: Panel) {
         self.panel = self.panel == panel ? nil : panel

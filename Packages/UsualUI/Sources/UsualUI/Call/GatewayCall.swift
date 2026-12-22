@@ -38,6 +38,8 @@ final class GatewayCall: CallEngine, CallHearing {
     @ObservationIgnored private var missedAt: TimeInterval = 0
     @ObservationIgnored private var sentAt: TimeInterval?
     @ObservationIgnored private var turns = 0
+    /// The loudest sound since your last turn started, for the trace.
+    @ObservationIgnored private var loudest = NoiseFloor.silence
     @ObservationIgnored private var loop: Task<Void, Never>?
     /// The turn being transcribed, between the end of your words and the message.
     @ObservationIgnored private var hearing: Task<Void, Never>?
@@ -156,8 +158,9 @@ final class GatewayCall: CallEngine, CallHearing {
             case nil:
                 if muted || detector.speaking {
                     watch.pause()
-                } else if let raised = watch.waiting(isSound: detector.floor.isSound(decibels), at: now) {
-                    raise(raised)
+                } else {
+                    loudest = max(loudest, decibels)
+                    if let raised = watch.waiting(isSound: detector.floor.isSound(decibels), at: now) { raise(raised) }
                 }
             }
             if ear == .missed, now - missedAt >= 3 { ear = .waiting }
@@ -165,7 +168,7 @@ final class GatewayCall: CallEngine, CallHearing {
             watch.pause()
             // Without echo cancellation the microphone hears the Bot: take turns instead.
             guard audio.cancelsEcho, hearing == nil, !muted else { return }
-            if detector.heard(decibels, at: now) == .started { interrupt() }
+            if detector.heard(decibels, at: now, overBot: true) == .started { interrupt() }
         default: break
         }
     }
@@ -174,8 +177,10 @@ final class GatewayCall: CallEngine, CallHearing {
         self.notice = notice
         Trace.event(
             "call.notice",
-            "engine=gateway kind=\(CallWatch.name(notice)) floor=\(CallTrace.dB(detector.floor.decibels)) threshold=\(CallTrace.dB(detector.threshold))"
-        )
+            Trace.fields(
+                "engine=gateway", "kind=\(CallWatch.name(notice))", "floor=\(CallTrace.dB(detector.floor.decibels))",
+                "threshold=\(CallTrace.dB(detector.threshold))", "loudest=\(CallTrace.dB(loudest))",
+                "peak=\(CallTrace.dB(detector.peak))"))
     }
 
     // MARK: Your turn
@@ -183,6 +188,7 @@ final class GatewayCall: CallEngine, CallHearing {
     private func beginTurn() {
         turnStarted = now
         turns += 1
+        loudest = NoiseFloor.silence
         watch.turnStarted()
         if notice == .notHeard { notice = nil }
         ear = .hearing

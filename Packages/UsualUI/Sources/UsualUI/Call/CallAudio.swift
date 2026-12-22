@@ -51,13 +51,19 @@ final class CallAudio: @unchecked Sendable {
         engine.connect(player, to: engine.mainMixerNode, format: voiceFormat)
         try startEngine()
         observeStops()
+        traceInput("start")
+    }
+
+    /// The microphone as the call hears it, for the trace: its kind, never its name.
+    private func traceInput(_ event: String) {
+        let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         Trace.event(
             "call.audio",
             Trace.fields(
-                "echo=\(cancellingEcho ? "on" : "off")", "agc=\(input.isVoiceProcessingAGCEnabled ? "on" : "off")",
-                "channels=\(format.channelCount)", "rate=\(Int(format.sampleRate))",
-                "format=\(format.commonFormat.rawValue)"))
+                "event=\(event)", "input=\(CallInput.kind)", "echo=\(cancelsEcho ? "on" : "off")",
+                "agc=\(input.isVoiceProcessingAGCEnabled ? "on" : "off")", "channels=\(format.channelCount)",
+                "rate=\(Int(format.sampleRate))", "format=\(format.commonFormat.rawValue)"))
     }
 
     #if DEBUG
@@ -121,6 +127,7 @@ final class CallAudio: @unchecked Sendable {
         observers.append(
             center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { _ in
                 Self.log.notice("Call audio configuration changed")
+                Trace.event("call.audio", "event=change input=\(CallInput.kind)")
             })
         #if os(iOS)
             observers.append(
@@ -134,6 +141,7 @@ final class CallAudio: @unchecked Sendable {
                 center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { note in
                     let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
                     Self.log.notice("Call audio route changed: reason \(reason ?? 99)")
+                    Trace.event("call.audio", "event=route input=\(CallInput.kind) reason=\(reason ?? 99)")
                 })
         #endif
     }
@@ -154,6 +162,11 @@ final class CallAudio: @unchecked Sendable {
                 "Call audio stopped (engine \(running ? "running" : "stopped", privacy: .public)); starting it again")
             do {
                 try restart()
+                #if DEBUG
+                    if feed == nil { traceInput("restart") }
+                #else
+                    traceInput("restart")
+                #endif
             } catch {
                 Self.log.error("Call audio didn't start again: \(error.localizedDescription, privacy: .public)")
             }
