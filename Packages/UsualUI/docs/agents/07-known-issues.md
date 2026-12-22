@@ -55,6 +55,66 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   gateway (2,500 pt window, November 2026). A page the screen doesn't need yet now comes 500 ms
   after the chat is drawn (`earlierCanWait`), and not at all if you've moved on. A chat too short to
   fill the screen still adds it at once, so those chats still open at the old speed.
+- **A zoom reaches the rows in sight first; the rest wait until they come near.** Every row of
+  every built conversation reads the zoom, and the stack isn't lazy (above), so ⌘+ built and
+  measured every loaded row of the chat on screen and of the seven kept out of sight before
+  anything changed: about 0.77 s a step on a Debug build with 98 rows on screen and 59 in kept
+  chats (`USUALBOT_ZOOM_BENCH`, December 2026), and 1.0–1.35 s on the developer's own chats.
+  Now `StagedZoom` (on every `.row(of:)`) holds a row at the zoom it was laid out at, and the
+  stack offers it the width it was laid out at (`RowAnchor.heldWidths`), except the rows within
+  half a screen of sight, and further by as much as a step down shrinks the rows: a kept chat
+  shown after steps from 150 % to 80 % shrinks to about half, and rows held beyond half a screen
+  came into sight with nothing moving to let them go (`ZoomStage.nearSight(from:to:)`). `KeptZooms` (in `HeldWidth`) holds each kept chat whole until it's
+  shown, when its rows near sight take the zoom as it appears. 300 ms after the last press,
+  `ZoomCatchUp` lets go of the rows within a screen and a half of sight, once; the rest go as a
+  move brings one within a quarter screen of sight, a screen and a half's worth at a time, in
+  that move (`TranscriptScrollView.sightMoved`). Each let-go lays the whole conversation out
+  again, whatever it lets go, so there are few. A reload, or another column width (a resize, a
+  side panel), lets every row go. Not the column a press makes: the sidebar takes the zoom a
+  layout pass after the conversation, so where the pane narrows the column (150 % in a 1456 pt
+  window) the press offers it twice, 1066 then 996 pt; until the press's frame is committed
+  (`RowAnchor.settleColumn`), the last width is the column. Counting both as a change rebuilt
+  every row at 150 %. A row the last layout didn't place is new to the stack (a far
+  jump's window, a lot added below it, the newest page the way back builds) and takes the zoom
+  as it's built; holds of rows gone from the stack are forgotten, or they came back at the old
+  zoom. A lot below a far jump's window waits two refreshes after a let-go
+  (`ZoomStage.lotWait`), so one scroll step doesn't lay out both. Traps: a hold changes the environment only, never the views:
+  a wrapper `Layout` around a row of several views (a date over a message, the cards at a
+  chat's end) made them one, sized and placed by its first, and the rest were drawn over it; a
+  value set from the zoom must be one `AtZoom` holds (dynamic type size, `windowZoom`, the
+  default font, `messageTextSize`), or held rows take it at once; and a row's body changes no
+  observed state (a row is let go by its own signal, from outside an update). Measured in the
+  test process (`StagedZoomBench`, eight kept chats each that long, main thread only, Debug,
+  on a shared and busy Mac, so ±50%): with every row of 100, 300 and 800 messages a chat built
+  the first frame took 211, 706 and 1,827 ms (1,475, 6,686 and 21,074 unstaged), then one pause
+  of 25, 145 and 201 ms; scrolling to the top afterwards stops 37–55, 150–210 and 180–330 ms at
+  each let-go, where a plain scroll step there takes 3–10, 15–30 and 35–95 ms. As a chat opens
+  (its newest page, 12 rows, in each of the eight) the first frame takes 46 ms. In a far jump's
+  window of 100 and 300 rows, a wheel step takes 7 and 13 ms, one with a let-go 49 and 90 ms
+  (longest 67 and 101), one with a lot 9 ms. The cost a kept chat defers is paid as it's shown:
+  a switch after a zoom took 149 and 438 ms with 100 and 300 messages built in each chat, where
+  `main`, which pays it in the press (3.0 and 12.8 s), switched in 21 and 49 ms; with each chat's
+  newest page only, 25 ms against 8. Bringing them to it at quiet moments is in the improvement
+  ideas.
+  `ZoomCatchUp` is one for the app; tests give their windows their own (`zoomCatchUp`). Left over: past about 100
+  rows a let-go costs more than 100 ms in a Debug build, as any update of a long conversation
+  does: SwiftUI updates and places every row of it. Not measured on screen, in a Release build
+  or on the developer's chats.
+- **An `NSTextView` hears of every view's frame change.** Until it finds a clip view to fill, a
+  text view observes `NSViewFrameDidChange` from any view (`_anyViewFrameChangedWithNotification:`,
+  read from AppKit's disassembly on macOS 27.3): for each, it asks `_shouldAcceptClipView:` (its
+  superview, or its enclosing scroll view's clip), and on a yes watches that clip alone and, as
+  the clip resizes, sets its `minSize` to the clip's size and resizes itself to fill it, as a
+  scroll view's document does. A message's text is never that: it isn't resizable, SwiftUI sizes
+  it. Until then each view SwiftUI moved was told to every message's text view in the window:
+  with eight kept chats of 300 messages, a zoom's let-go took 600 ms in a Debug build, almost
+  all of it there. `SelectableTextView` drops that observation as it joins a window, and its
+  holder stops posting frame changes. Neither touches wrapping: the text container's width
+  follows the text view's own frame notice (`widthTracksTextView`), which the container itself
+  observes, and `MessageTextFrameTests` checks wrapping, a selection's Reply button, a link and
+  Find's marks after a resize, a narrower column and a zoom. The holder's line alone keeps about
+  half the gain (300 messages a chat: let-go 160–205 ms with both, 460–520 with the holder's
+  alone, 910–1,020 with neither). A text view of another kind in a long list needs the same.
 - **Earlier messages come in differently on each platform.** iPhone adds a page of 30 and
   `ConversationScrollState` moves the offset by the growth, so the same message stays put. The Mac
   moves nothing: its rows stay where they were put and new ones go above them (`WholePixelStack`,

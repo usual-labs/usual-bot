@@ -189,7 +189,7 @@
         private var detectedMenu: Task<Void, Never>?
         /// Find's words in this text, and where they are in it.
         private var highlight: FindHighlight?
-        private var found: [NSRange] = []
+        private(set) var found: [NSRange] = []
 
         init() {
             let storage = NSTextStorage()
@@ -219,6 +219,25 @@
             // A view that doesn't clip counts as in sight wherever it is, and one that draws
             // itself is drawn again for it: every message's words, on every frame of a scroll.
             clipsToBounds = true
+        }
+
+        /// An `NSTextView` hears of every view's frame change until it finds a clip view to fill
+        /// as a scroll view's document (`_anyViewFrameChangedWithNotification:`, then
+        /// `_superviewClipViewFrameChanged:`, which sets its `minSize` and resizes it to the
+        /// clip). These words never fill one: SwiftUI sizes them. Meanwhile every view SwiftUI
+        /// moved was told to every message's text view in the window: a zoom letting ten rows of
+        /// a 300-row chat go took 600 ms in a Debug build, almost all of it there. So the holder
+        /// (its platform view host, which holds nothing else) doesn't post, and these don't
+        /// listen. The text container's width follows this view's own frame notice, which its
+        /// container observes and which stays (`MessageTextFrameTests`).
+        override func viewDidMoveToSuperview() {
+            super.viewDidMoveToSuperview()
+            superview?.postsFrameChangedNotifications = false
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
         }
 
         /// AppKit draws the part of a view it counts as visible and keeps the drawing in a layer
@@ -264,6 +283,7 @@
                 .underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand,
             ]
             textStorage.setAttributedString(RichText.string(for: content))
+            PerfCounts.textBuilt(hidden: isOutOfSight)
             if highlight != nil { markFound() }
         }
 
@@ -294,6 +314,9 @@
             if !was.isEmpty || !found.isEmpty { needsDisplay = true }
         }
 
+        /// In a conversation kept out of sight, for the timing marks' counts.
+        private var isOutOfSight: Bool { (enclosingScrollView as? TranscriptScrollView)?.isShown == false }
+
         /// As wide as its longest line, up to `width`, and as tall as its lines at that width.
         func fittingSize(width: CGFloat?) -> CGSize {
             // A width of 0 asks for the narrowest; one word a line is no use in a message.
@@ -301,6 +324,7 @@
             if let size = sizes[width] { return size }
             measuringContainer.size = CGSize(width: width, height: .greatestFiniteMagnitude)
             measuring.ensureLayout(for: measuringContainer)
+            PerfCounts.textMeasured(hidden: isOutOfSight)
             let used = measuring.usedRect(for: measuringContainer)
             let size = CGSize(width: min(ceil(used.width), width), height: ceil(used.height))
             sizes[width] = size

@@ -205,6 +205,20 @@ extension View {
 
 #if os(macOS)
     extension Zoom {
+        /// The window's default font at a level (`MacZoom`): unset at actual size.
+        static func defaultFont(_ size: DynamicTypeSize) -> Font? {
+            size == .large ? nil : .system(size: NSFont.systemFontSize * factor(size))
+        }
+
+        /// View ▸ Zoom's items and keys, and Settings' picker: stores `level` and times the frame
+        /// that shows it (`view.zoom`).
+        @MainActor static func set(_ stored: inout Int, to level: Int) {
+            guard level != stored else { return }
+            stored = level
+            FrameMark.untilFrame("view.zoom") { "level=\(percent(level))" }
+            ZoomCatchUp.zoomed()
+        }
+
         /// What each text style measures on the Mac, which has no Dynamic Type to change it.
         static func macSize(_ style: Font.TextStyle) -> CGFloat {
             switch style {

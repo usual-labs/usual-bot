@@ -17,6 +17,11 @@ import SwiftUI
 ///   the first frame that has moved; `USUALBOT_PANEL_BENCH` measures that. Only a toggle marks: going
 ///   from a room to a chat with the profile already open shows it with no mark.
 /// - `sidebar.fold`, `sidebar.unfold` (Mac): from the click or key, or from the change when a resize folded it.
+/// - `view.zoom` (Mac): from ⌘+, ⌘− or ⌘0 to the first frame at the new level, with the level.
+///
+/// Each line also counts what ran before its frame: `hidden_rows`, message rows of chats kept out
+/// of sight; `texts` and `hidden_texts`, messages' styled text built again; `measures` and
+/// `hidden_measures`, text laid out to measure it.
 @MainActor public enum FrameMark {
     /// Runs `work` once the frame being built now has been handed to the screen: after Core
     /// Animation's commit, at the end of this turn of the main run loop, or the next one if this
@@ -33,14 +38,16 @@ import SwiftUI
         _ name: String, from start: CFTimeInterval? = nil, fields: @escaping @MainActor () -> String = { "" }
     ) {
         let start = start ?? eventTime()
-        let rowsBefore = PerfCounts.rowBodies
+        let before = PerfCounts.now
         afterCommit {
             let ms = Int(((CACurrentMediaTime() - start) * 1000).rounded())
+            let ran = PerfCounts.now - before
             Trace.event(
                 name,
                 Trace.fields(
-                    "ms=\(ms)", "kept=\(PerfCounts.keptChats)", "row_bodies=\(PerfCounts.rowBodies - rowsBefore)",
-                    fields()))
+                    "ms=\(ms)", "kept=\(PerfCounts.keptChats)", "row_bodies=\(ran.rowBodies)",
+                    "hidden_rows=\(ran.hiddenRowBodies)", "texts=\(ran.texts)", "hidden_texts=\(ran.hiddenTexts)",
+                    "measures=\(ran.measures)", "hidden_measures=\(ran.hiddenMeasures)", fields()))
         }
     }
 
@@ -98,6 +105,14 @@ import SwiftUI
 @MainActor public enum PerfCounts {
     /// Message rows whose body has run since launch (`MessageRow`).
     public internal(set) static var rowBodies = 0
+    /// Those in chats kept out of sight.
+    public internal(set) static var hiddenRowBodies = 0
+    /// Messages' styled text built (`RichText`), and those in chats kept out of sight.
+    public internal(set) static var texts = 0
+    public internal(set) static var hiddenTexts = 0
+    /// Messages' text laid out to measure it, and those in chats kept out of sight.
+    public internal(set) static var measures = 0
+    public internal(set) static var hiddenMeasures = 0
     /// The chats kept built in the window (`RecentChats`), the one on screen with them.
     public internal(set) static var keptChats = 0
     #if DEBUG
@@ -105,10 +120,44 @@ import SwiftUI
         static var rowBodiesByItem: [Int: Int] = [:]
     #endif
 
-    static func rowBodyRan(_ item: Int) {
+    static func rowBodyRan(_ item: Int, hidden: Bool = false) {
         rowBodies += 1
+        if hidden { hiddenRowBodies += 1 }
         #if DEBUG
             rowBodiesByItem[item, default: 0] += 1
         #endif
+    }
+
+    static func textBuilt(hidden: Bool) {
+        texts += 1
+        if hidden { hiddenTexts += 1 }
+    }
+
+    static func textMeasured(hidden: Bool) {
+        measures += 1
+        if hidden { hiddenMeasures += 1 }
+    }
+
+    /// Every count, to take one from another.
+    public struct Snapshot: Sendable {
+        public var rowBodies = 0
+        public var hiddenRowBodies = 0
+        public var texts = 0
+        public var hiddenTexts = 0
+        public var measures = 0
+        public var hiddenMeasures = 0
+
+        public static func - (lhs: Self, rhs: Self) -> Self {
+            Snapshot(
+                rowBodies: lhs.rowBodies - rhs.rowBodies, hiddenRowBodies: lhs.hiddenRowBodies - rhs.hiddenRowBodies,
+                texts: lhs.texts - rhs.texts, hiddenTexts: lhs.hiddenTexts - rhs.hiddenTexts,
+                measures: lhs.measures - rhs.measures, hiddenMeasures: lhs.hiddenMeasures - rhs.hiddenMeasures)
+        }
+    }
+
+    public static var now: Snapshot {
+        Snapshot(
+            rowBodies: rowBodies, hiddenRowBodies: hiddenRowBodies, texts: texts, hiddenTexts: hiddenTexts,
+            measures: measures, hiddenMeasures: hiddenMeasures)
     }
 }

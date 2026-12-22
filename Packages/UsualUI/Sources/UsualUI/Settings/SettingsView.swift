@@ -342,7 +342,8 @@ private struct GeneralSettings: View {
             }
             .clickable()
             #if os(macOS)
-                Picker(selection: $zoom) {
+                // Through `Zoom.set`, as ⌘+ and ⌘−: the rows out of sight catch up after it.
+                Picker(selection: Binding(get: { zoom }, set: { Zoom.set(&zoom, to: $0) })) {
                     ForEach(Zoom.levels.indices, id: \.self) { level in
                         Text(verbatim: Zoom.percent(level)).tag(level)
                     }

@@ -42,14 +42,22 @@ struct WholePixelStack: Layout {
         return (tops, heights.isEmpty ? 0 : y - spacing)
     }
 
+    /// The width each row is offered: the stack's, or the one a row held at an earlier zoom was
+    /// laid out at (`StagedZoom`).
+    private func widths(of rows: [Int?], offered: CGFloat?) -> [CGFloat?] {
+        let held = anchor?.heldWidths(offered: offered) ?? [:]
+        return rows.map { row in row.flatMap { held[$0] } ?? offered }
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = subviews.filter { !$0[UsedSpace.self] }
-        let sizes = rows.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
+        let identities = rows.map { $0[RowIdentity.self] }
+        let widths = widths(of: identities, offered: proposal.width)
+        let sizes = rows.indices.map { rows[$0].sizeThatFits(ProposedViewSize(width: widths[$0], height: nil)) }
         let placed = Self.place(sizes.map(\.height), spacing: spacing, scale: scale)
         let top =
-            anchor?.top(
-                of: rows.map { $0[RowIdentity.self] }, at: placed.tops, height: placed.height, padding: padding,
-                hold: hold) ?? padding
+            anchor?.top(of: identities, at: placed.tops, height: placed.height, padding: padding, hold: hold)
+            ?? padding
         // As wide as offered, even when a row is wider: as wide as its widest row, the column
         // was centred wider than the chat, and every row lost its leading edge, a wide table's
         // first column with it. Such a row runs past the trailing edge instead.
@@ -58,18 +66,31 @@ struct WholePixelStack: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let offered = ProposedViewSize(width: proposal.width ?? bounds.width, height: nil)
+        // The width `sizeThatFits` measured the rows at, so they're placed as tall as measured.
+        let offered = ProposedViewSize(width: proposal.width, height: nil)
         let rows = subviews.filter { !$0[UsedSpace.self] }
-        let sizes = rows.map { $0.sizeThatFits(offered) }
-        let placed = Self.place(sizes.map(\.height), spacing: spacing, scale: scale)
         let identities = rows.map { $0[RowIdentity.self] }
+        let widths = widths(of: identities, offered: offered.width)
+        let sizes = rows.indices.map { rows[$0].sizeThatFits(ProposedViewSize(width: widths[$0], height: nil)) }
+        let placed = Self.place(sizes.map(\.height), spacing: spacing, scale: scale)
         let top =
-            anchor?.place(identities, at: placed.tops, height: placed.height, padding: padding, hold: hold) ?? padding
+            anchor?.place(
+                identities, at: placed.tops, height: placed.height, padding: padding, hold: hold,
+                heights: sizes.map(\.height), width: offered.width) ?? padding
         for (index, row) in rows.enumerated() {
             row.place(
                 at: CGPoint(x: bounds.minX, y: bounds.minY + top + placed.tops[index]), anchor: .topLeading,
-                proposal: ProposedViewSize(width: offered.width, height: sizes[index].height))
+                proposal: ProposedViewSize(width: widths[index], height: sizes[index].height))
         }
+        #if DEBUG
+            anchor?.record(
+                rows.indices.map {
+                    (
+                        identities[$0],
+                        CGRect(x: 0, y: top + placed.tops[$0], width: sizes[$0].width, height: sizes[$0].height)
+                    )
+                })
+        #endif
         for marker in subviews where marker[UsedSpace.self] {
             marker.place(
                 at: CGPoint(x: bounds.minX, y: bounds.minY + top - padding), anchor: .topLeading,
@@ -116,11 +137,28 @@ final class RowAnchor: Sendable {
         /// the conversation takes it.
         var heldLoad: Int?
         var landing: Landing?
+        /// Where each row ends, and the width the rows were last offered (`ZoomStage`).
+        var ends: [Int: CGFloat] = [:]
+        var width: CGFloat?
+        /// The widths rows held at an earlier zoom were laid out at (`StagedZoom`), while the
+        /// stack is offered `heldAgainst`, the new zoom's column; another (a resize, a side panel)
+        /// lets the holds go (`columnChanged`). Until the zoom's frame is committed, the last width
+        /// offered is the column: the pane takes the zoom a pass after the rows (`settleColumn`).
+        var heldWidths: [Int: CGFloat] = [:]
+        var heldAgainst: CGFloat?
+        var columnSettled = true
+        #if DEBUG
+            /// Each row's frame as last placed, for tests.
+            var frames: [(row: Int?, frame: CGRect)] = []
+            var events: [Event] = []
+        #endif
     }
 
     private let placed = Mutex(Placed())
     /// Told when a layout made a `Landing`.
     private let told = Mutex<(@Sendable () -> Void)?>(nil)
+    /// Told when the stack was offered another width while rows were held at theirs.
+    private let columnChanged = Mutex<(@Sendable () -> Void)?>(nil)
 
     /// The opening's own load (`ConversationOpening`): the row its first layout puts `margin`
     /// below the top of what's in sight, without moving the scroll view.
@@ -233,11 +271,12 @@ final class RowAnchor: Sendable {
         }
     }
 
-    /// The same, remembered: the rows are being placed.
-    func place(_ rows: [Int?], at offsets: [CGFloat], height: CGFloat = 0, padding: CGFloat, hold: Hold? = nil)
-        -> CGFloat
-    {
-        let (top, landed) = placed.withLock { placed in
+    /// The same, remembered: the rows are being placed, each `heights` tall, `width` wide.
+    func place(
+        _ rows: [Int?], at offsets: [CGFloat], height: CGFloat = 0, padding: CGFloat, hold: Hold? = nil,
+        heights: [CGFloat] = [], width: CGFloat? = nil
+    ) -> CGFloat {
+        let (top, landed, column) = placed.withLock { placed in
             let resolved = Self.resolve(rows, offsets, height: height, padding: padding, hold: hold, in: placed)
             if let hold, let landed = resolved.landed {
                 placed.heldLoad = hold.load
@@ -251,8 +290,24 @@ final class RowAnchor: Sendable {
             placed.padding = padding
             placed.bottom = resolved.top + height + padding
             placed.tops = [:]
+            placed.ends = [:]
+            placed.width = width
+            var column = false
+            if !placed.heldWidths.isEmpty, let width {
+                if placed.heldAgainst == nil || !placed.columnSettled {
+                    placed.heldAgainst = width
+                } else if placed.heldAgainst != width {
+                    placed.heldWidths = [:]
+                    placed.heldAgainst = nil
+                    column = true
+                }
+            }
             for (index, row) in rows.enumerated() {
-                guard let row, index == 0 || rows[index - 1] != row else { continue }
+                guard let row else { continue }
+                if index < heights.count {
+                    placed.ends[row] = max(placed.ends[row] ?? 0, resolved.top + offsets[index] + heights[index])
+                }
+                guard index == 0 || rows[index - 1] != row else { continue }
                 placed.tops[row] = resolved.top + offsets[index]
             }
             placed.isMeasured = false
@@ -260,9 +315,10 @@ final class RowAnchor: Sendable {
                 placed.seen = nil
                 Self.look(at: seen, in: &placed)
             }
-            return (resolved.top, resolved.landed != nil)
+            return (resolved.top, resolved.landed != nil, column)
         }
         if landed, let tell = told.withLock({ $0 }) { tell() }
+        if column, let tell = columnChanged.withLock({ $0 }) { tell() }
         return top
     }
 
@@ -308,6 +364,107 @@ final class RowAnchor: Sendable {
         }
     }
 
+    /// The rows last placed and the width they were offered, for a zoom to hold them at.
+    func laidOut() -> (rows: [Int], width: CGFloat?) {
+        placed.withLock { (Array($0.tops.keys), $0.width) }
+    }
+
+    /// Rows held at an earlier zoom, each offered `widths` (`StagedZoom`).
+    func hold(_ widths: [Int: CGFloat]) {
+        guard !widths.isEmpty else { return }
+        placed.withLock {
+            $0.heldWidths.merge(widths) { old, _ in old }
+            $0.heldAgainst = nil
+            $0.columnSettled = false
+        }
+    }
+
+    /// The zoom's frame is committed: another width from now on is another column.
+    func settleColumn() { placed.withLock { $0.columnSettled = true } }
+
+    /// These rows take the width the stack is offered again.
+    func letGo(_ rows: [Int]) {
+        guard !rows.isEmpty else { return }
+        placed.withLock { placed in
+            for row in rows { placed.heldWidths[row] = nil }
+            if placed.heldWidths.isEmpty { placed.heldAgainst = nil }
+        }
+    }
+
+    /// The widths held rows are offered while the stack is offered `offered`: none once it's
+    /// offered another width than it had when they were held.
+    func heldWidths(offered: CGFloat?) -> [Int: CGFloat] {
+        placed.withLock { placed in
+            guard !placed.heldWidths.isEmpty else { return [:] }
+            if placed.columnSettled, let against = placed.heldAgainst, against != offered { return [:] }
+            return placed.heldWidths
+        }
+    }
+
+    /// `tell` hears when the stack is offered another width while rows are held at theirs,
+    /// maybe off the main thread, in a layout.
+    func onColumnChange(_ tell: @escaping @Sendable () -> Void) { columnChanged.withLock { $0 = tell } }
+
+    /// What's in sight: the scroll view's word, or where it was last seen. A conversation never
+    /// scrolled counts as at its end.
+    private static func sight(of placed: Placed, _ sight: (top: CGFloat, height: CGFloat)?) -> (
+        top: CGFloat, height: CGFloat
+    ) {
+        sight ?? (placed.sight ?? placed.bottom - placed.sightHeight, placed.sightHeight)
+    }
+
+    /// How far each row is from what's in sight, in screens: 0 for one in sight.
+    private static func screens(to row: Int, in placed: Placed, sight: (top: CGFloat, height: CGFloat)) -> CGFloat? {
+        guard let start = placed.tops[row], sight.height > 0 else { return nil }
+        let end = max(placed.ends[row] ?? start, start)
+        let bottom = sight.top + sight.height
+        let distance = end < sight.top ? sight.top - end : start > bottom ? start - bottom : 0
+        return distance / sight.height
+    }
+
+    /// Whether `row` is within `screens` of what's in sight; `nil` for a row the last layout
+    /// didn't place, which is new to the stack.
+    func isNear(_ row: Int, screens: CGFloat) -> Bool? {
+        placed.withLock { placed in
+            guard placed.tops[row] != nil else { return nil }
+            return Self.screens(to: row, in: placed, sight: Self.sight(of: placed, nil)).map { $0 <= screens } ?? false
+        }
+    }
+
+    /// How far these rows are from what's in sight, in screens, or from `sight`; `nil` for rows
+    /// the last layout didn't place: gone from the stack.
+    func distances(of rows: some Sequence<Int>, sight: (top: CGFloat, height: CGFloat)?) -> [(
+        row: Int, screens: CGFloat?
+    )] {
+        placed.withLock { placed in
+            let sight = Self.sight(of: placed, sight)
+            return rows.map { row in
+                (row, placed.tops[row] == nil ? nil : Self.screens(to: row, in: placed, sight: sight) ?? .infinity)
+            }
+        }
+    }
+
+    #if DEBUG
+        /// Tests: each row's frame as last placed, in the stack, with the row it shows.
+        func record(_ frames: [(row: Int?, frame: CGRect)]) {
+            placed.withLock {
+                $0.frames = frames
+                $0.events.append(.placed(rows: $0.tops.count))
+                if $0.events.count > 400 { $0.events.removeFirst(200) }
+            }
+        }
+        var frames: [(row: Int?, frame: CGRect)] { placed.withLock { $0.frames } }
+
+        /// Tests: the layouts, and the rows let go from outside an update between them.
+        enum Event: Equatable {
+            case placed(rows: Int)
+            case released(Int)
+        }
+
+        func noteReleased(_ count: Int) { placed.withLock { $0.events.append(.released(count)) } }
+        var events: [Event] { placed.withLock { $0.events } }
+    #endif
+
     /// How many rows were placed at the last layout.
     var rows: Int { placed.withLock { $0.tops.count } }
 
@@ -333,7 +490,10 @@ private struct UsedSpace: LayoutValueKey {
 extension View {
     /// Says which message a conversation's row shows, so its stack can tell the rows it had
     /// from new ones. Rows without one are placed by their neighbours.
-    func row(of item: Int) -> some View { layoutValue(key: RowIdentity.self, value: item) }
+    /// On the Mac a row out of sight takes a new zoom a moment later (`StagedZoom`).
+    func row(of item: Int) -> some View {
+        modifier(StagedZoom(row: item)).layoutValue(key: RowIdentity.self, value: item)
+    }
 
     /// Laid by a `WholePixelStack` over the space its rows take up, padding included.
     func usedSpace() -> some View { layoutValue(key: UsedSpace.self, value: true) }

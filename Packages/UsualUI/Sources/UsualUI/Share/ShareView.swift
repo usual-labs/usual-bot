@@ -10,6 +10,9 @@ import SwiftUI
 public struct ShareView: View {
     let providers: [NSItemProvider]
     let container: ShareContainer?
+    /// The Bots' avatars the app leaves for the widgets, drawn as it draws them: the list shows a
+    /// Bot's uploaded picture from there, which `ShareTargets` doesn't carry.
+    let glance: GlanceStore?
     /// The conversation a suggestion in the share sheet's top row picked, if any.
     let suggested: String?
     let sender: ShareSender
@@ -21,12 +24,13 @@ public struct ShareView: View {
     let cancel: () -> Void
 
     public init(
-        providers: [NSItemProvider], container: ShareContainer?, suggested: String? = nil,
+        providers: [NSItemProvider], container: ShareContainer?, glance: GlanceStore? = nil, suggested: String? = nil,
         sender: ShareSender = .live(), handOff: @escaping (_ inFront: Bool) async -> Bool,
         done: @escaping () -> Void, cancel: @escaping () -> Void
     ) {
         self.providers = providers
         self.container = container
+        self.glance = glance
         self.suggested = suggested
         self.sender = sender
         self.handOff = handOff
@@ -53,6 +57,9 @@ public struct ShareView: View {
     @State private var content = SharedContent()
     @State private var targets: ShareTargets?
     @State private var picked: Contact.ID?
+    /// The Bots' avatars from `glance`, for light (`false`) and dark (`true`).
+    @State private var pictures: [Bool: BotPictures] = [:]
+    @Environment(\.colorScheme) private var colorScheme
     @State private var note = ""
     @State private var incoming = FileManager.default.temporaryDirectory.appending(
         path: "Shared-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -62,7 +69,7 @@ public struct ShareView: View {
             header
             Divider().overlay(Theme.border)
             switch phase {
-            case .picking: picker
+            case .picking: picker.environment(\.botPictures, pictures[colorScheme == .dark])
             default: notice
             }
         }
@@ -260,6 +267,13 @@ public struct ShareView: View {
             return await leave(nil, inFront: true, reason: nil)
         }
         self.targets = targets
+        if let glance {
+            let bots = targets.contacts.filter { $0.kind == .agent }.map(\.id)
+            for dark in [false, true] {
+                let drawn = bots.compactMap { id in glance.picture(for: id, dark: dark).map { (id, $0) } }
+                pictures[dark] = BotPictures(pictures: Dictionary(drawn, uniquingKeysWith: { first, _ in first }))
+            }
+        }
         picked = targets.contact(forConversation: suggested).flatMap { refusal(for: $0) == nil ? $0.id : nil }
         show(.picking)
     }

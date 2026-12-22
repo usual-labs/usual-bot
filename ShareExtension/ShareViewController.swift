@@ -102,6 +102,7 @@ private func shareView(for context: NSExtensionContext?, handOff: @escaping (Boo
     #endif
     return ShareView(
         providers: items.flatMap { $0.attachments ?? [] }, container: ShareContainer.appGroup(),
+        glance: GlanceStore.appGroup(),
         suggested: suggested, handOff: handOff,
         done: { context?.completeRequest(returningItems: nil) },
         cancel: { context?.cancelRequest(withError: CocoaError(.userCancelled)) })

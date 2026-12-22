@@ -121,6 +121,7 @@ struct ConversationScroll<Content: View>: View {
                     .usedSpace()
                 content
             }
+            .environment(\.zoomStage, tracker.link.zoomStage)
         #else
             VStack(alignment: .leading, spacing: 12) { content }
         #endif
@@ -231,6 +232,10 @@ struct ConversationScroll<Content: View>: View {
         scrollView
             .onChange(of: reload) {
                 settledReload = reload
+                #if os(macOS)
+                    // Rows are numbered afresh: a hold kept by number would be another message's.
+                    tracker.link.zoomStage.letGoAll()
+                #endif
                 #if os(iOS)
                     // Before the reload, which would otherwise take the chat to the end.
                     takeLineLoad()
@@ -494,17 +499,19 @@ struct ConversationScroll<Content: View>: View {
         #if os(macOS)
             tracker.later(\.laterQueued) {
                 guard tracker.link.isShown, scroll.nearsBottom, hasLater() else { return }
-                if scroll.laterIsSpare {
+                // Spare ones wait for a quiet moment; any waits a step after rows held at an
+                // earlier zoom were let go, so one step doesn't lay out both (`ZoomStage.lotWait`).
+                let spare = scroll.laterIsSpare ? tracker.spareWait().map { Duration.seconds($0) } : nil
+                if scroll.laterIsSpare, tracker.laterSoon != nil { return }
+                if let wait = [spare, tracker.link.zoomStage.lotWait()].compactMap(\.self).max() {
                     guard tracker.laterSoon == nil else { return }
-                    if let wait = tracker.spareWait() {
-                        tracker.laterSoon = Task {
-                            try? await Task.sleep(for: .seconds(wait))
-                            guard !Task.isCancelled else { return }
-                            tracker.laterSoon = nil
-                            if scroll.nearsBottom { addLater() }
-                        }
-                        return
+                    tracker.laterSoon = Task {
+                        try? await Task.sleep(for: wait)
+                        guard !Task.isCancelled else { return }
+                        tracker.laterSoon = nil
+                        if scroll.nearsBottom { addLater() }
                     }
+                    return
                 }
                 tracker.link.carryOn()
                 tracker.built = ProcessInfo.processInfo.systemUptime

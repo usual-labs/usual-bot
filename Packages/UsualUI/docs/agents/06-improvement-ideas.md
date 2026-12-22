@@ -13,6 +13,7 @@ Add only actionable observations with impact, rough effort, affected area and st
   thread is left in a switch between kept chats on the Mac, none of it in the messages: the
   sidebar, the header, the message box and the window. With a click that isn't held, the
   Electron app the Mac is measured against is still about 10 ms ahead.
+- **Kept chats brought to the zoom at quiet moments** (open, medium). A hidden kept chat takes a ⌘+/⌘− zoom only when it's shown (`KeptZooms`, 149 and 438 ms a switch with 100 and 300 rows); bringing them to it one at a time when nothing moves, as spare lots are built (`ScrollTracker.spareWait`), would have them ready.
 - **Opening a chat with a first batch of earlier messages in the same half second** (open,
   small). In the demo, opening a chat whose newest messages don't fill the screen held the main
   thread for about 150 ms shortly after it was drawn (December 2026, one sampled run each of two

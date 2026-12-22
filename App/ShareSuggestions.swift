@@ -11,7 +11,13 @@ import HermesKit
 /// the suggestion picked (`NSExtensionContext.intent` is unavailable there).
 ///
 /// The donation stays on this device, in the system's own store: the chat's name, its picture
-/// when it has one, and the conversation ID (`ShareTargets.conversationID`), never what you wrote.
+/// and the conversation ID (`ShareTargets.conversationID`), never what you wrote.
+///
+/// The picture (`SuggestionPictures`, a PNG of what the chat list shows) goes on the recipient,
+/// which the sheet falls back to when the intent has no image of its own: a Bot's chat stays one
+/// to one, with no group name. A room also carries it as its group's image, as Apple's sample does.
+/// A suggestion's picture changes only with the next message sent there: donating without a send
+/// would count as one and move the chat up the row.
 enum ShareSuggestions {
     static func donate(_ contact: Contact, conversation: String, picture: Data?) {
         #if os(iOS)
