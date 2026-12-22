@@ -8,6 +8,11 @@
     /// A widget's page in real WebKit: a send carries a tap only when you really tapped. Clicks
     /// are made as AppKit events, which WebKit marks trusted; a page's own `el.click()` and timers
     /// aren't.
+    ///
+    /// Every wait here is for the page's own message, not for a time or a number of tries: the
+    /// suite's tests share the main thread, and on a busy runner a turn on it can take seconds.
+    /// How long a tap lets a widget send (`WidgetIntent.tapWindow`) is tested with a given clock,
+    /// in HermesKit's `WidgetSendTests`.
     @MainActor @Suite(.serialized)
     struct WidgetGestureTests {
         private static let html = """
@@ -15,8 +20,32 @@
               style="display:block;position:absolute;left:0;top:0;width:200px;height:100px">Check again</a>
             """
 
-        private final class Box {
+        /// What the page has told the app, and the tests waiting on it.
+        @MainActor private final class Box {
             var requests: [WidgetSendRequest] = []
+            /// The page has reported its size: its scripts are in and it's laid out.
+            var laidOut = false
+            private var waiting: [(done: () -> Bool, resume: CheckedContinuation<Void, Never>)] = []
+
+            func heard(_ message: WidgetMessage) {
+                switch message {
+                case .send(let request):
+                    requests.append(request)
+                    request.reply(.sent)
+                case .size: laidOut = true
+                }
+                waiting.removeAll { waiter in
+                    guard waiter.done() else { return false }
+                    waiter.resume.resume()
+                    return true
+                }
+            }
+
+            /// Returns once `done`, checked each time the page says something.
+            func until(_ done: @escaping () -> Bool) async {
+                if done() { return }
+                await withCheckedContinuation { waiting.append((done, $0)) }
+            }
         }
 
         private func open() async throws -> (WKWebView, NSWindow, Box) {
@@ -27,12 +56,7 @@
                     dark: false, foreground: "black", mutedForeground: "gray", accent: "blue", border: "gray",
                     card: "white", fontSize: 15),
                 scrolls: false, canSend: true
-            ) { message in
-                if case .send(let request) = message {
-                    box.requests.append(request)
-                    request.reply(.sent)
-                }
-            }
+            ) { box.heard($0) }
             let coordinator = frame.makeCoordinator()
             let view = frame.make(coordinator)
             let window = NSWindow(
@@ -42,23 +66,13 @@
             view.frame = NSRect(x: 0, y: 0, width: 300, height: 200)
             window.contentView = view
             window.orderFrontRegardless()
-            // The view starts on an empty page of its own, without the scripts.
-            try await waitFor {
-                let state = try? await view.evaluateJavaScript("document.readyState + typeof window.hermes")
-                return state as? String == "completeobject"
-            }
             // Keeps the coordinator, which the view holds only weakly.
             objc_setAssociatedObject(view, "coordinator", coordinator, .OBJC_ASSOCIATION_RETAIN)
+            // The size report runs at the document's end, after the tap and send scripts that
+            // run at its start: a click from here on reaches them. The view's first, empty
+            // page has none of the scripts, so it never reports.
+            await box.until { box.laidOut }
             return (view, window, box)
-        }
-
-        private func waitFor(_ condition: () async -> Bool) async throws {
-            for _ in 0..<200 {
-                if await condition() { return }
-                // sleep-ok: WebKit runs in another process; this waits for its answer.
-                try await Task.sleep(for: .milliseconds(25))
-            }
-            Issue.record("Timed out")
         }
 
         private func click(_ view: WKWebView, _ window: NSWindow) {
@@ -75,12 +89,14 @@
         @Test func aRealClickOnADataHermesSendElementCarriesItsTap() async throws {
             let (view, window, box) = try await open()
             defer { window.close() }
+            let clicked = ContinuousClock.now
             click(view, window)
-            try await waitFor { box.requests.count == 1 }
+            await box.until { !box.requests.isEmpty }
             let request = try #require(box.requests.first)
             #expect(request.body as? String == "Check again")
+            // This click's tap, not one from before it.
             let tappedAt = try #require(request.tappedAt)
-            #expect(ContinuousClock.now - tappedAt < .seconds(3))
+            #expect(tappedAt >= clicked)
         }
 
         @Test func aScriptedClickOrATimerCarriesNoTap() async throws {
@@ -92,7 +108,7 @@
                 document.getElementById("again").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}));
                 setTimeout(function() { window.hermes.send("Clear old logs") }, 10);
                 """)
-            try await waitFor { box.requests.count == 2 }
+            await box.until { box.requests.count == 2 }
             #expect(box.requests.map { $0.body as? String } == ["Check again", "Clear old logs"])
             #expect(box.requests.allSatisfy { $0.tappedAt == nil })
         }
