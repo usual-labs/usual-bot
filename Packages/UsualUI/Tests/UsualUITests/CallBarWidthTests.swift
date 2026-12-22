@@ -190,16 +190,27 @@
                     == .init(spacing: roomy, showsAvatar: true, dots: 20))
         }
 
+        /// Every zoom and state at once, in one window: each bar in a pane of its own, `width` by
+        /// 900 as `layOut` offers, measured from that pane's edge. A window each was 24 windows a
+        /// width, and the suite's longest test.
         @Test(arguments: widths)
         func theBarNeverAsksForMoreThanItIsOffered(width: CGFloat) {
-            for zoom in Zoom.levels {
-                for state in State.allCases {
-                    let frames = Frames()
-                    layOut(bar(state, frames: frames).frame(maxWidth: .infinity), width: width, zoom: zoom)
-                    #expect(frames.bar.width > 0, "\(state) at \(zoom)")
-                    #expect(frames.bar.minX >= 0, "\(state) at \(zoom)")
-                    #expect(frames.bar.maxX <= width, "\(state) at \(zoom)")
-                }
+            let cases = Zoom.levels.flatMap { zoom in State.allCases.map { (zoom: zoom, state: $0) } }
+            let frames = cases.map { _ in Frames() }
+            let bars = cases.indices.map { index in
+                AnyView(
+                    bar(cases[index].state, frames: frames[index])
+                        .frame(maxWidth: .infinity)
+                        .frame(width: width, height: 900)
+                        .coordinateSpace(.named("pane"))
+                        .environment(\.windowZoom, cases[index].zoom)
+                        .dynamicTypeSize(cases[index].zoom))
+            }
+            layOut(VStack(spacing: 0) { ForEach(bars.indices, id: \.self) { bars[$0] } }, width: width)
+            for (index, (zoom, state)) in cases.enumerated() {
+                #expect(frames[index].bar.width > 0, "\(state) at \(zoom)")
+                #expect(frames[index].bar.minX >= 0, "\(state) at \(zoom)")
+                #expect(frames[index].bar.maxX <= width, "\(state) at \(zoom)")
             }
         }
 

@@ -13,7 +13,7 @@
     /// suite's tests share the main thread, and on a busy runner a turn on it can take seconds.
     /// How long a tap lets a widget send (`WidgetIntent.tapWindow`) is tested with a given clock,
     /// in HermesKit's `WidgetSendTests`.
-    @MainActor @Suite(.serialized)
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(6)))
     struct WidgetGestureTests {
         private static let html = """
             <a id="again" role="button" data-hermes-send="Check again"
@@ -41,10 +41,21 @@
                 }
             }
 
-            /// Returns once `done`, checked each time the page says something.
-            func until(_ done: @escaping () -> Bool) async {
+            /// Returns once `done`, checked each time the page says something. The suite's time
+            /// limit cancels a wait the page never answers, which ends it with an error.
+            func until(_ done: @escaping () -> Bool) async throws {
                 if done() { return }
-                await withCheckedContinuation { waiting.append((done, $0)) }
+                await withTaskCancellationHandler {
+                    await withCheckedContinuation { waiting.append((done, $0)) }
+                } onCancel: {
+                    Task { @MainActor in self.letGo() }
+                }
+                try Task.checkCancellation()
+            }
+
+            private func letGo() {
+                waiting.forEach { $0.resume.resume() }
+                waiting.removeAll()
             }
         }
 
@@ -71,7 +82,7 @@
             // The size report runs at the document's end, after the tap and send scripts that
             // run at its start: a click from here on reaches them. The view's first, empty
             // page has none of the scripts, so it never reports.
-            await box.until { box.laidOut }
+            try await box.until { box.laidOut }
             return (view, window, box)
         }
 
@@ -91,7 +102,7 @@
             defer { window.close() }
             let clicked = ContinuousClock.now
             click(view, window)
-            await box.until { !box.requests.isEmpty }
+            try await box.until { !box.requests.isEmpty }
             let request = try #require(box.requests.first)
             #expect(request.body as? String == "Check again")
             // This click's tap, not one from before it.
@@ -108,7 +119,7 @@
                 document.getElementById("again").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}));
                 setTimeout(function() { window.hermes.send("Clear old logs") }, 10);
                 """)
-            await box.until { box.requests.count == 2 }
+            try await box.until { box.requests.count == 2 }
             #expect(box.requests.map { $0.body as? String } == ["Check again", "Clear old logs"])
             #expect(box.requests.allSatisfy { $0.tappedAt == nil })
         }

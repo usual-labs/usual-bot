@@ -75,6 +75,15 @@ git config core.hooksPath .githooks
   - Extend an existing test before adding one, and test at one layer: the lowest that fails.
   - Wait for the event with `waitUntil`, not a fixed sleep. A sleep with a real reason needs a
     `// sleep-ok: <why>` comment on the line above; CI rejects one without it.
+  - Don't assert on elapsed wall-clock time: on a loaded runner a test waits seconds for the main
+    thread, so check the order things happened in and test a time rule with an injected clock. A
+    test that hosts a window says what it costs (windows, rows laid out, real waits) and shares one
+    window or a small fixture where the behaviour allows. To reproduce a slow runner, hold the main
+    thread with `USUALUI_TEST_MAIN_LOAD` (asleep, so it costs no CPU): the developer's gateway
+    shares the Mac.
+  - A wait has no count of tries and no deadline of its own (a number of tries around a sleep is
+    a deadline too): it waits for its condition (UsualUI's `poll`), and the suite's `.timeLimit` ends a
+    hang. A wait that never sleeps, such as a continuation, ends when the test is cancelled.
 - **Show it in the demo.** New features should appear in `AppModel.demo()` so reviewers can see
   them without a gateway.
 - **Match the surrounding code.** `swift format` settles layout. Comments explain why, in plain
