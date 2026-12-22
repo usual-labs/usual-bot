@@ -50,8 +50,6 @@
 	<!-- Usual's update check, set only in TestFlight builds (Shared.xcconfig). -->
 	<key>UsualUpdatesURL</key>
 	<string>$(USUAL_UPDATES_URL)</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Dictate messages to your Bots, and record voice notes to send them.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Turn what you say into message text, on this device when it can.</string>
 	<!-- iPhone: Phone access, a Bot using the calendars, reminders, contacts and location you share with

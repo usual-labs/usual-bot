@@ -107,8 +107,17 @@ Allow the microphone in **System Settings › Privacy & Security › Microphone*
 
 ### GPT-Live isn't offered, or "GPT-Live can't start"
 
-GPT-Live runs through your gateway with its OpenAI key. Make sure the gateway has one set up for
-its voice features, then try again. On-device calls work without it.
+GPT-Live runs through your gateway with an OpenAI key, a ChatGPT sign-in (`hermes auth add
+openai-codex`) or a paid Nous account. The call shows the gateway's reason when it has none of them;
+set one up there, then try again. On-device calls work without it.
+
+### A GPT-Live call connects but nothing answers
+
+If no words come back within about 12 seconds of the greeting or of you first speaking, or GPT-Live
+reports an error before it has said anything, the call ends and says so. Until GPT-Live shows the
+call is live, you hear nothing from it, not even background hiss. Choose another engine in call settings, or call again. "A
+voice protocol Usual Bot doesn't know" means the gateway's Hermes is newer than this app: update
+Usual Bot.
 
 ### A call doesn't hear you
 

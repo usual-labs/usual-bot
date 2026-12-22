@@ -15,6 +15,24 @@ struct AttachmentSending {
     /// Chats only: a voice note goes with its transcript from the Bot's own speech-to-text. A room
     /// has no one Bot to hear it, and shows its files as tiles with no player.
     var takesVoiceNotes = false
+    /// The largest file that can go: what a video from Photos or the camera is made to fit
+    /// (`VideoPreparing`). A room takes less than a chat.
+    var fileLimit = Attachment.fileSizeLimit
+    /// Rooms: what a message's files may come to in all, and why these can't go together.
+    var messageLimit: Int?
+    var filesProblem: (([Attachment]) -> String?)?
+
+    /// Where a video prepared for this box goes, with the room left when its turn comes.
+    @MainActor var videoDestination: PreparingVideos.Destination {
+        PreparingVideos.Destination(
+            budget: {
+                guard let messageLimit else { return fileLimit }
+                return min(fileLimit, messageLimit - attachments.reduce(0) { $0 + $1.data.count })
+            },
+            fileLimit: fileLimit,
+            problem: { filesProblem?(attachments + [$0]) },
+            attach: { attachments.append($0) })
+    }
 }
 
 // MARK: - Reading files
@@ -76,6 +94,11 @@ struct AttachButton: View {
     let add: ([Attachment]) -> Void
     /// Starts recording a voice note; `nil` where one can't be made now.
     var voiceNote: (() -> Void)?
+    /// iPhone: starts preparing a video by its name, from a file the closure hands over
+    /// (`PreparingVideos`); `nil` offers photos only.
+    var addVideo: ((String, @escaping @Sendable () async throws -> URL) -> Void)?
+    /// The largest file that can go, which caps a recording's length.
+    var fileLimit = Attachment.fileSizeLimit
 
     @State private var choosingFiles = false
     #if os(iOS)
@@ -132,7 +155,11 @@ struct AttachButton: View {
             Menu {
                 Button("Photo Library", systemImage: "photo.on.rectangle") { choosingPhotos = true }
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    Button("Take Photo", systemImage: "camera") { takingPhoto = true }
+                    if recordsVideo {
+                        Button("Take Photo or Video", systemImage: "camera") { takingPhoto = true }
+                    } else {
+                        Button("Take Photo", systemImage: "camera") { takingPhoto = true }
+                    }
                 }
                 if ScannedDocument.isSupported {
                     Button("Scan Document", systemImage: "doc.viewfinder") { scanning = true }
@@ -148,15 +175,27 @@ struct AttachButton: View {
             .menuStyle(.button)
             .composerGlass()
             .accessibilityLabel(Text("Attach"))
-            .photosPicker(isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
+            // As stored: a video is made smaller here anyway, and Photos converting it first would
+            // only add a wait.
+            .photosPicker(
+                isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: 10,
+                matching: addVideo == nil ? .images : .any(of: [.images, .videos]), preferredItemEncoding: .current
+            )
             .onChange(of: photos) { _, items in
                 guard !items.isEmpty else { return }
                 photos = []
-                Task { add(await Self.load(items)) }
+                Task { add(await load(items)) }
             }
             .fullScreenCover(isPresented: $takingPhoto) {
-                CameraPicker { data in add([AttachmentLoader.make(name: "Photo.jpg", data: data)]) }
-                    .ignoresSafeArea()
+                CameraPicker(
+                    recordsVideo: recordsVideo, longestVideo: VideoPlan.longestSeconds(budget: fileLimit)
+                ) { taken in
+                    switch taken {
+                    case .photo(let data): add([AttachmentLoader.make(name: "Photo.jpg", data: data)])
+                    case .video(let url): addVideo?("Video") { url }
+                    }
+                }
+                .ignoresSafeArea()
             }
             .fullScreenCover(isPresented: $scanning) {
                 DocumentScanner { pages in
@@ -166,14 +205,38 @@ struct AttachButton: View {
             }
         }
 
-        private static func load(_ items: [PhotosPickerItem]) async -> [Attachment] {
+        /// The camera offers video where there's somewhere to prepare it and the camera records.
+        private var recordsVideo: Bool {
+            addVideo != nil
+                && UIImagePickerController.availableMediaTypes(for: .camera)?.contains(UTType.movie.identifier) == true
+        }
+
+        /// Photos are read whole, as they're small; each video starts preparing at once, from a
+        /// file, and its chip shows meanwhile. A Live Photo is a photo.
+        private func load(_ items: [PhotosPickerItem]) async -> [Attachment] {
             var attachments: [Attachment] = []
-            for (index, item) in items.enumerated() {
+            var videos = 0
+            for item in items {
+                if let addVideo, Self.isVideo(item) {
+                    videos += 1
+                    addVideo("Video \(videos)") {
+                        guard let movie = try await item.loadTransferable(type: PickedMovie.self) else {
+                            throw CocoaError(.fileReadNoSuchFile)
+                        }
+                        return movie.url
+                    }
+                    continue
+                }
                 guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
                 let ext = item.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
-                attachments.append(AttachmentLoader.make(name: "Photo \(index + 1).\(ext)", data: data))
+                attachments.append(AttachmentLoader.make(name: "Photo \(attachments.count + 1).\(ext)", data: data))
             }
             return attachments
+        }
+
+        static func isVideo(_ item: PhotosPickerItem) -> Bool {
+            let types = item.supportedContentTypes
+            return types.contains { $0.conforms(to: .movie) } && !types.contains { $0.conforms(to: .image) }
         }
     #endif
 
@@ -181,42 +244,6 @@ struct AttachButton: View {
         ComposerGlyph(systemImage: "plus")
     }
 }
-
-#if os(iOS)
-    /// The system camera, returning the photo as JPEG.
-    private struct CameraPicker: UIViewControllerRepresentable {
-        let take: (Data) -> Void
-        @Environment(\.dismiss) private var dismiss
-
-        func makeUIViewController(context: Context) -> UIImagePickerController {
-            let picker = UIImagePickerController()
-            picker.sourceType = .camera
-            picker.delegate = context.coordinator
-            return picker
-        }
-
-        func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
-
-        func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-        final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-            let parent: CameraPicker
-            init(_ parent: CameraPicker) { self.parent = parent }
-
-            func imagePickerController(
-                _ picker: UIImagePickerController,
-                didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
-            ) {
-                if let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.85) {
-                    parent.take(data)
-                }
-                parent.dismiss()
-            }
-
-            func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { parent.dismiss() }
-        }
-    }
-#endif
 
 // MARK: - Showing attachments
 
@@ -226,6 +253,8 @@ struct AttachButton: View {
 struct AttachmentChips: View {
     @Binding var attachments: [Attachment]
     var voiceNotes: VoiceNoteRecorder?
+    /// Videos being made small enough to send, after the attachments; and the stills of those ready.
+    var videos: PreparingVideos?
     /// Takes a paste out of the attachments and puts its text in the box.
     var putBack: ((Attachment, String) -> Void)?
 
@@ -250,22 +279,17 @@ struct AttachmentChips: View {
                             if attachment.kind == .image { markUpButton(attachment) }
                         }
                         .overlay(alignment: .topTrailing) {
-                            Button {
-                                attachments.removeAll { $0.id == attachment.id }
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .zoomedFont(size: 9, weight: .bold)
-                                    .foregroundStyle(Theme.primaryInk)
-                                    .zoomedFrame(width: 18, height: 18)
-                                    .background(Theme.primary, in: Circle())
-                                    .padding(4)
-                                    .contentShape(Circle())
-                                    .touchTarget(width: 26, height: 26)
-                            }
-                            .buttonStyle(.clickable)
-                            .macTip("Remove", hint: false)
-                            .accessibilityLabel(Text("Remove \(attachment.name)"))
+                            removeButton(attachment.name) { attachments.removeAll { $0.id == attachment.id } }
                         }
+                }
+                if let videos {
+                    ForEach(videos.items) { video in
+                        VideoChip(name: video.name, still: video.still, seconds: video.seconds, state: video.chipState)
+                            .overlay(alignment: .topTrailing) {
+                                // Stops the export, and its work files go.
+                                removeButton(video.name) { videos.remove(video.id) }
+                            }
+                    }
                 }
             }
             .padding(.horizontal, Self.margin)
@@ -279,7 +303,24 @@ struct AttachmentChips: View {
         }
         .onChange(of: attachments.map(\.id)) { _, ids in
             marked = marked.filter { ids.contains($0.key) }
+            videos?.keep(ids)
         }
+    }
+
+    private func removeButton(_ name: String, remove: @escaping () -> Void) -> some View {
+        Button(action: remove) {
+            Image(systemName: "xmark")
+                .zoomedFont(size: 9, weight: .bold)
+                .foregroundStyle(Theme.primaryInk)
+                .zoomedFrame(width: 18, height: 18)
+                .background(Theme.primary, in: Circle())
+                .padding(4)
+                .contentShape(Circle())
+                .touchTarget(width: 26, height: 26)
+        }
+        .buttonStyle(.clickable)
+        .macTip("Remove", hint: false)
+        .accessibilityLabel(Text("Remove \(name)"))
     }
 
     private func markUpButton(_ attachment: Attachment) -> some View {

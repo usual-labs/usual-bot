@@ -921,7 +921,8 @@ Bot's name above the chat):
     sentence as it's written. Voice, speed and language are set on the gateway. If the gateway
     can't hear or speak, the call says why; **Use On-device** carries on with your device's speech.
   - **GPT-Live** uses OpenAI's realtime voice through your gateway, for a more natural
-    conversation. It's offered when the gateway has an OpenAI key, and OpenAI bills the minutes.
+    conversation. It's offered when the gateway has an OpenAI key (OpenAI bills the minutes), a
+    ChatGPT sign-in (your subscription's voice allowance) or a paid Nous account.
   - **Automatic** uses GPT-Live when the Bot's gateway is set to it, and On-device otherwise.
     Gateway is never picked for you.
 

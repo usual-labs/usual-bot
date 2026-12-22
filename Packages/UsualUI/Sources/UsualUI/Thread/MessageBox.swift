@@ -75,6 +75,9 @@ struct MessageBox: View {
     @State private var dictation = Dictation()
     /// A voice note being recorded, and the transcripts of those waiting in the box.
     @State private var voiceNotes = VoiceNoteRecorder()
+    /// iPhone: videos from Photos or the camera being made small enough to send. They stop with
+    /// the box, or when it moves to another conversation.
+    @State private var videos = PreparingVideos()
     /// A long paste becomes a file; ⌘Z right after puts it back.
     @State private var longPaste = LongPaste()
     /// The conversation dictation was started in; words that land after the box moved on don't
@@ -229,6 +232,7 @@ struct MessageBox: View {
                 talking = false
                 dictation.leave()
                 voiceNotes.cancel()
+                videos.cancelAll()
                 longPaste.begin(pasteOwner)
                 // Should this run before the text's own change, the next chat's draft isn't a paste.
                 longPaste.expect(text)
@@ -314,21 +318,13 @@ struct MessageBox: View {
                         selection = TextSelection(insertionPoint: text.endIndex)
                     }
                 }
-                if let attaching, !attaching.attachments.isEmpty {
-                    AttachmentChips(
-                        attachments: attaching.$attachments, voiceNotes: voiceNotes, putBack: { putBack($0, $1) })
-                    if isRunning, !pastesGoAsText {
-                        // Files can't join a running reply: they wait in the queue with the
-                        // message, or, with no queue, for the reply to end.
-                        Text(
-                            queue != nil
-                                ? "Queued with your message until the reply ends."
-                                : "Files go when the reply ends. Stop it to send now."
-                        )
-                        .scaledFont(size: 12)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .padding(.horizontal, 8)
+                if let attaching {
+                    if !attaching.attachments.isEmpty || videos.isPreparing {
+                        AttachmentChips(
+                            attachments: attaching.$attachments, voiceNotes: voiceNotes, videos: videos,
+                            putBack: { putBack($0, $1) })
                     }
+                    attachmentNote
                 }
                 // At accessibility text sizes the text always gets the whole width.
                 ComposerLayout(
@@ -348,8 +344,14 @@ struct MessageBox: View {
                         VoiceNoteLevels(recorder: voiceNotes)
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
                     } else if let attaching {
-                        AttachButton(add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote)
-                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
+                        AttachButton(
+                            add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
+                            addVideo: { name, load in
+                                videos.add(name: name, to: attaching.videoDestination, load: load)
+                            },
+                            fileLimit: attaching.fileLimit
+                        )
+                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
                     }
                     field
                     buttons
@@ -679,7 +681,33 @@ struct MessageBox: View {
 
     private var transcribing: Bool { dictation.state == .transcribing }
 
-    private var hasAttachments: Bool { attaching?.attachments.isEmpty == false }
+    /// The one line under the box's attachments: a video that couldn't be added, videos being
+    /// prepared, or files waiting for a reply to end. While a video's tile is in the box the line
+    /// keeps its place, empty once they're ready, so the box doesn't jump as a video finishes.
+    private var attachmentNote: some View {
+        let note: AttachmentNote.Note? =
+            if let problem = videos.problem {
+                .problem(problem)
+            } else if videos.isPreparing {
+                .info(
+                    videos.items.count == 1
+                        ? String(localized: "Preparing the video. Send once it's ready.")
+                        : String(localized: "Preparing the videos. Send once they're ready."))
+            } else if isRunning, !pastesGoAsText, attaching?.attachments.isEmpty == false {
+                // Files can't join a running reply: they wait in the queue with the message, or,
+                // with no queue, for the reply to end.
+                .info(
+                    queue != nil
+                        ? String(localized: "Queued with your message until the reply ends.")
+                        : String(localized: "Files go when the reply ends. Stop it to send now."))
+            } else {
+                nil
+            }
+        let videoTiles = attaching?.attachments.contains { videos.ready[$0.id] != nil } == true
+        return AttachmentNote(note: note, keepsPlace: videoTiles) { videos.problem = nil }
+    }
+
+    private var hasAttachments: Bool { attaching?.attachments.isEmpty == false || videos.isPreparing }
 
     /// `focusing`: the field takes the keyboard, to type on after the words. Push-to-talk doesn't:
     /// on iPhone the keys coming up would move the mic from under the finger holding it.
@@ -759,7 +787,7 @@ struct MessageBox: View {
 
     private var canSubmit: Bool {
         // Gateway words are still to come; sending now would leave them for the next message.
-        if dictation.holdsSending || voiceNotes.isSending { return false }
+        if dictation.holdsSending || voiceNotes.isSending || videos.isPreparing { return false }
         if pastesGoAsText { return canSend }
         if let attaching, !attaching.attachments.isEmpty { return attaching.canSend }
         return canSend && !hasNothingToSay

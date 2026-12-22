@@ -31,8 +31,11 @@ public struct Attachment: Identifiable, Equatable, Sendable {
         Self.imageExtensions.contains((name as NSString).pathExtension.lowercased()) ? .image : .file
     }
 
-    /// The gateway's cap for images; files get the same room as its largest upload (PDFs).
-    public var sizeLimit: Int { kind == .image ? 25 * 1024 * 1024 : 50 * 1024 * 1024 }
+    /// The gateway's largest upload (PDFs), which files get.
+    public static let fileSizeLimit = 50 * 1024 * 1024
+
+    /// The gateway's cap for images; files get the same room as its largest upload.
+    public var sizeLimit: Int { kind == .image ? 25 * 1024 * 1024 : Self.fileSizeLimit }
 
     public var isTooLarge: Bool { data.count > sizeLimit }
 
