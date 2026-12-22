@@ -32,6 +32,8 @@
             var dy: CGFloat = 0
             var phase = Phase.changed
             var momentum = Momentum.none
+            /// A trackpad's or Magic Mouse's deltas; a wheel's aren't (`hasPreciseScrollingDeltas`).
+            var precise = true
         }
 
         /// Where the gesture is, in the window (and, with the window at the screen's origin, on it).
@@ -41,7 +43,7 @@
             let event = CGEvent(
                 scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(step.dy),
                 wheel2: Int32(step.dx), wheel3: 0)!
-            event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            event.setIntegerValueField(.scrollWheelEventIsContinuous, value: step.precise ? 1 : 0)
             event.setIntegerValueField(.scrollWheelEventScrollPhase, value: step.phase.rawValue)
             event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: step.momentum.rawValue)
             event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(step.dy))
@@ -79,14 +81,15 @@
 
             /// What reached AppKit through the view's `scrollWheel(with:)`.
             var handedOn: [NSEvent] = []
-            /// Diagnostic: each event as `send` took it from the queue.
-            var received: [String] = []
 
             init(reveal: Bool, startingAt offset: CGFloat = 1000, height: CGFloat = Chat.height) {
                 window = NSWindow(
                     contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.borderless],
                     backing: .buffered, defer: false)
                 window.isReleasedWhenClosed = false
+                // Followed, not jumped to the cap, whatever this machine's Reduce Motion is: CI's
+                // runners have it on.
+                TimeSwipe.reduceMotionForTests = false
                 view = TranscriptScrollView()
                 let host = NSHostingView(
                     rootView: VStack(spacing: 0) {
@@ -136,11 +139,6 @@
                     var dispatched = 0
                     while let event = app.nextEvent(matching: .scrollWheel, until: nil, inMode: .default, dequeue: true)
                     {
-                        self.received.append(
-                            "sdx \(event.scrollingDeltaX) sdy \(event.scrollingDeltaY) dx \(event.deltaX) "
-                                + "precise \(event.hasPreciseScrollingDeltas) phase \(event.phase.rawValue) "
-                                + "momentum \(event.momentumPhase.rawValue) inverted \(event.isDirectionInvertedFromDevice) "
-                                + "window \(event.windowNumber) t \(event.timestamp)")
                         if let target { target(event) } else { self.view.scrollWheel(with: event) }
                         self.settle(0)
                         // An event handed round and round would never end the loop.
@@ -276,15 +274,34 @@
             #expect(reveal.isOpen == false)
             chat.send([Step(dx: -3, dy: 0)])
             #expect(reveal.isOpen)
-            #expect(reveal.offset == 6, "\(chat.received)")
+            #expect(reveal.offset == 6)
             chat.send([Step(dx: -30, dy: 0), Step(dx: 0, dy: -40), Step(dx: -2, dy: 25)])
-            #expect(reveal.offset == 38, "\(chat.received)")
+            #expect(reveal.offset == 38)
             #expect(chat.offset == start)
             chat.send((0..<10).map { _ in Step(dx: -20, dy: 0) })
             #expect(reveal.offset == 64)
             chat.send([Step(phase: .ended)])
             #expect(reveal.offset == 0)
             #expect(reveal.isOpen == false)
+            #expect(chat.offset == start)
+            chat.close()
+        }
+
+        /// With Reduce Motion nothing follows the fingers: the times open whole once the swipe is
+        /// decided, and close whole.
+        @Test func withReduceMotionTheTimesOpenWholeAtOnce() {
+            let chat = Chat(reveal: true)
+            TimeSwipe.reduceMotionForTests = true
+            defer { TimeSwipe.reduceMotionForTests = false }
+            let start = chat.offset
+            chat.send([Step(phase: .mayBegin), Step(dx: -3, dy: 0, phase: .began)])
+            #expect(chat.reveal?.isOpen == false)
+            chat.send([Step(dx: -3, dy: 0)])
+            #expect(chat.reveal?.isOpen == true)
+            #expect(chat.reveal?.offset == 64)
+            chat.send([Step(phase: .ended)])
+            #expect(chat.reveal?.offset == 0)
+            #expect(chat.reveal?.isOpen == false)
             #expect(chat.offset == start)
             chat.close()
         }
@@ -338,8 +355,36 @@
             let chat = Chat(reveal: true)
             chat.send(Self.gesture((0..<3).map { _ in Step(dx: 10, dy: 0) }, end: .changed), inverted: false)
             #expect(chat.reveal?.isOpen == true)
-            #expect(chat.reveal?.offset == 30, "\(chat.received)")
+            #expect(chat.reveal?.offset == 30)
             chat.close()
+        }
+
+        /// Only a trackpad's or a Magic Mouse's phased, precise deltas can open the times: a
+        /// wheel's sideways notches (no phases), and phased events without precise deltas, are
+        /// AppKit's from their first event, untouched, as on `main`.
+        @Test(arguments: [false, true])
+        func aWheelOrAnythingNotPreciseIsAppKitsUntouched(phased: Bool) {
+            let steps =
+                phased
+                ? Self.gesture((0..<6).map { _ in Step(dx: -12, dy: 0, precise: false) }).map {
+                    var step = $0
+                    step.precise = false
+                    return step
+                }
+                : (0..<6).map { _ in Step(dx: -12, dy: 0, phase: .none, precise: false) }
+            let chat = Chat(reveal: true)
+            chat.send(steps)
+            #expect(chat.reveal?.isOpen == false)
+            #expect(chat.reveal?.offset == 0)
+            #expect(!chat.handedOn.isEmpty)
+            #expect(chat.handedOn.allSatisfy { !$0.hasPreciseScrollingDeltas })
+            // Each reaches AppKit once, as it came, and never through the queue again.
+            #expect(chat.handedOn.count <= steps.count)
+            let twin = Chat(reveal: false)
+            twin.send(steps)
+            #expect(chat.offset == twin.offset)
+            chat.close()
+            twin.close()
         }
 
         // MARK: Coasting, as AppKit knows it
@@ -418,44 +463,9 @@
             #expect(chat.reveal?.offset == 50)
             // The fingers go on from where they are, under the new cap.
             chat.send([Step(dx: 70, dy: 0)])
-            #expect(chat.reveal?.offset == 30, "\(chat.received)")
+            #expect(chat.reveal?.offset == 30)
             chat.send([Step(phase: .ended)])
             chat.close()
-        }
-
-        /// Diagnostic, for one CI run: what a made event reports on this machine.
-        @Test func diagnosticWhatAMadeEventReports() {
-            func line(_ label: String, _ n: NSEvent) -> String {
-                let c = n.cgEvent!
-                let fields = [11, 12, 13, 22, 93, 94, 96, 97, 99, 123, 137].map { (raw: UInt32) -> String in
-                    let field = CGEventField(rawValue: raw)!
-                    return "\(raw)=\(c.getIntegerValueField(field))/\(c.getDoubleValueField(field))"
-                }
-                return "\(label): sdx \(n.scrollingDeltaX) sdy \(n.scrollingDeltaY) dx \(n.deltaX) dy \(n.deltaY) "
-                    + "precise \(n.hasPreciseScrollingDeltas) phase \(n.phase.rawValue) momentum \(n.momentumPhase.rawValue) "
-                    + "inverted \(n.isDirectionInvertedFromDevice) subtype \(n.subtype.rawValue) fields \(fields.joined(separator: " "))"
-            }
-            var out = ["screens \(NSScreen.screens.map { "\($0.frame) x\($0.backingScaleFactor)" })",
-                "defaults scaling \(UserDefaults.standard.object(forKey: "com.apple.scrollwheel.scaling") ?? "nil") "
-                + "natural \(UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") ?? "nil")"]
-            out.append(line("began -3", Self.event(Step(dx: -3, dy: 0, phase: .began), at: Self.open, inverted: true)))
-            out.append(line("changed -3", Self.event(Step(dx: -3, dy: 0), at: Self.open, inverted: true)))
-            out.append(line("changed +10 not inverted", Self.event(Step(dx: 10, dy: 0), at: Self.open, inverted: false)))
-            out.append(line("changed dy -15", Self.event(Step(dx: 0, dy: -15), at: Self.open, inverted: true)))
-            let fresh = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: -3, wheel3: 0)!
-            out.append(line("fresh pixel -3, nothing set", NSEvent(cgEvent: fresh)!))
-            // Through the queue, as `send` hands them on.
-            let chat = Chat(reveal: true)
-            var seen: [String] = []
-            chat.view.times.handedOn = nil
-            let steps = [Step(phase: .mayBegin), Step(dx: -3, dy: 0, phase: .began), Step(dx: -3, dy: 0)]
-            chat.send(steps)
-            seen.append("after two -3: offset \(chat.reveal?.offset ?? -1) open \(chat.reveal?.isOpen ?? false)")
-            seen += chat.received
-            chat.send([Step(phase: .ended)])
-            chat.close()
-            for text in out + seen { print("time swipe diagnostic: \(text)") }
-            #expect(Bool(true))
         }
 
         // MARK: A chat too short to scroll

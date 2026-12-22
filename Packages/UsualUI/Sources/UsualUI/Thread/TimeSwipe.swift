@@ -323,7 +323,17 @@ struct SidewaysSwipe: Equatable {
             }
         }
 
-        private static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+        #if DEBUG
+            /// Tests: Reduce Motion as given, not as this Mac has it (CI's runners have it on).
+            nonisolated(unsafe) static var reduceMotionForTests: Bool?
+        #endif
+
+        private static var reduceMotion: Bool {
+            #if DEBUG
+                if let reduceMotionForTests { return reduceMotionForTests }
+            #endif
+            return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        }
 
         private func show(_ distance: CGFloat) {
             guard let reveal, !forced else { return }
