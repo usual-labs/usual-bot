@@ -374,6 +374,30 @@
             chat.close()
         }
 
+        /// AppKit's end of a live scroll can go missing (the chat's own scroll view ends its own
+        /// then: `TranscriptScrollView.endLiveScroll`). A chat that leaves its window, or goes out
+        /// of sight, mid-coast doesn't keep handing resting fingers to AppKit afterwards.
+        @Test(arguments: [false, true])
+        func aChatThatLeavesItsWindowOrSightMidCoastOpensOnTheNextSwipe(hides: Bool) {
+            let chat = Chat(reveal: true)
+            NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: chat.view)
+            #expect(chat.view.times.appKitScrolling)
+            if hides {
+                chat.view.isHidden = true
+                chat.view.isHidden = false
+            } else {
+                chat.window.contentView = nil
+                chat.window.contentView = chat.view
+            }
+            chat.settle()
+            chat.handedOn = []
+            chat.send([Step(phase: .mayBegin), Step(dx: -6, dy: 0, phase: .began), Step(dx: -6, dy: 0)])
+            #expect(chat.handedOn.isEmpty)
+            #expect(chat.reveal?.isOpen == true)
+            chat.send([Step(phase: .ended)])
+            chat.close()
+        }
+
         // MARK: A chat too short to scroll
 
         /// A chat shorter than its view, bouncing or not: AppKit still tracks a gesture from its

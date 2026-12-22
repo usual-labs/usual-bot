@@ -285,6 +285,9 @@ struct SidewaysSwipe: Equatable {
         func cancel() {
             held = []
             replayed = []
+            // AppKit's end of a live scroll can go missing then (`TranscriptScrollView` ends its
+            // own here too); kept, resting fingers would be AppKit's until the next scroll ends.
+            appKitScrolling = false
             if swipe.cancel() == .release || reveal?.isOpen == true, !forced { close(animated: false) }
         }
 
