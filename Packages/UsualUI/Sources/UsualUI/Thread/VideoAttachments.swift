@@ -119,11 +119,8 @@ import UniformTypeIdentifiers
     /// Stops one and deletes its work files.
     func remove(_ id: Item.ID) {
         drop(id)
-        if running?.id == id {
-            running?.task.cancel()
-            running = nil
-        }
-        startNext()
+        if running?.id == id { running?.task.cancel() }
+        turnEnded(id)
     }
 
     func cancelAll() {
@@ -138,30 +135,51 @@ import UniformTypeIdentifiers
         ready = ready.filter { ids.contains($0.key) }
     }
 
-    /// The first waiting one, once nothing else is being prepared.
+    /// The one way on after a video's turn, however it ended (ready, refused, failed, removed):
+    /// the next waiting one starts.
+    private func turnEnded(_ id: Item.ID) {
+        if running?.id == id { running = nil }
+        startNext()
+    }
+
+    /// The first waiting one, once nothing else is being prepared. One with no room left is
+    /// refused, and the one after it tried.
     private func startNext() {
-        guard running == nil,
-            let item = items.first(where: { $0.phase == .waiting }), let source = sources[item.id],
-            let destination = destinations[item.id]
-        else { return }
-        let id = item.id
-        let budget = destination.budget()
-        if let full = Self.noRoom(budget: budget) {
-            failed(id, full)
-            return
+        while running == nil, let item = items.first(where: { $0.phase == .waiting }) {
+            guard let source = sources[item.id], let destination = destinations[item.id] else {
+                drop(item.id)
+                continue
+            }
+            let budget = destination.budget()
+            if let full = Self.noRoom(budget: budget) {
+                failed(item.id, full)
+                continue
+            }
+            start(item, from: source, budget: budget, to: destination)
         }
+    }
+
+    private func start(_ item: Item, from source: URL, budget: Int, to destination: Destination) {
+        let id = item.id
         // What's attached took some of the room.
         let shared = budget < destination.fileLimit
         update(id) { $0.phase = .preparing(0) }
         let prepare = prepare
         let task = Task { [weak self] in
             defer { try? FileManager.default.removeItem(at: source) }
+            let result: Result<Attachment, any Error>
             do {
-                let attachment = try await prepare(source, item.name, budget) { progress in
-                    Task { @MainActor in self?.update(id) { $0.phase = .preparing(progress) } }
-                }
-                guard let self, !Task.isCancelled else { return }
-                running = nil
+                result = .success(
+                    try await prepare(source, item.name, budget) { progress in
+                        Task { @MainActor in self?.update(id) { $0.phase = .preparing(progress) } }
+                    })
+            } catch {
+                result = .failure(error)
+            }
+            // Removed meanwhile: `remove` has moved on already.
+            guard let self, !Task.isCancelled else { return }
+            switch result {
+            case .success(let attachment):
                 if let problem = destination.problem(attachment) {
                     failed(id, problem)
                 } else {
@@ -169,13 +187,10 @@ import UniformTypeIdentifiers
                     drop(id)
                     destination.attach(attachment)
                 }
-                startNext()
-            } catch {
-                guard let self, !Task.isCancelled else { return }
-                running = nil
+            case .failure(let error):
                 failed(id, VideoPreparing.problem(error, withOthers: shared))
-                startNext()
             }
+            turnEnded(id)
         }
         running = (id, task)
     }
@@ -219,6 +234,7 @@ import UniformTypeIdentifiers
                 return try await VideoPreparing.prepare(url, name: name, budget: budget, progress: progress)
             } catch {
                 guard tries < 2, !(error is CancellationError), !(error is VideoPreparing.TooLong),
+                    !VideoPreparing.cantPrepare(error),
                     await waitedForTheScreen(after: error)
                 else { throw error }
                 tries += 1
@@ -259,9 +275,9 @@ struct PickedMovie: Transferable {
     }
 }
 
-/// A video in the message box: a still from it and, in the sent video card's pill, its length
-/// and, once it's ready, its size. While it's prepared a ring over the dimmed still says how far
-/// along it is; one behind it says it's waiting.
+/// A video in the message box: a still from it and, in the sent video card's pill, its length.
+/// Until it's ready the still is dimmed: waiting says so in the pill, and while it's prepared a
+/// ring above the pill says how far along it is. A ready tile is the bright one.
 struct VideoChip: View {
     enum State: Equatable {
         /// Still coming from Photos: no still or length yet.
@@ -278,36 +294,45 @@ struct VideoChip: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The pill's height with its 4 pt inset: the ring is centred in what's left above it.
+    private static let pillSpace: CGFloat = 24
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 12).fill(Theme.selection)
             if let still {
                 Image(decorative: still, scale: 1).resizable().scaledToFill()
             }
-            switch state {
-            case .loading:
-                Color.black.opacity(0.45)
-                ring(nil)
-            case .preparing(let progress):
-                Color.black.opacity(0.45)
-                ring(progress)
-            case .waiting, .ready:
-                EmptyView()
-            }
+            if !isReady { Color.black.opacity(0.45) }
         }
         .zoomedFrame(width: 104, height: 64)
-        // After the frame: a still filling the tile is wider than it, and the pill goes by the tile.
+        // After the frame: a still filling the tile is wider than it, and these go by the tile.
+        .overlay {
+            VStack(spacing: 0) {
+                switch state {
+                case .loading: ring(nil)
+                case .preparing(let progress): ring(progress)
+                case .waiting, .ready: Color.clear
+                }
+                Color.clear.zoomedFrame(height: Self.pillSpace)
+            }
+        }
         .overlay(alignment: .bottomLeading) { pill }
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(spoken))
     }
 
-    /// 3 pt white over a 3 pt track at 30 % white, 28 pt across. Before there's progress, a part
+    private var isReady: Bool {
+        if case .ready = state { return true }
+        return false
+    }
+
+    /// 3 pt white over a 3 pt track at 45 % white, 28 pt across. Before there's progress, a part
     /// of the ring turns, or stands still with Reduce Motion.
     private func ring(_ progress: Double?) -> some View {
         ZStack {
-            Circle().stroke(.white.opacity(0.3), lineWidth: 3)
+            Circle().stroke(.white.opacity(0.45), lineWidth: 3)
             if let progress {
                 Circle().trim(from: 0, to: max(0.02, progress))
                     .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
@@ -323,6 +348,7 @@ struct VideoChip: View {
             }
         }
         .zoomedFrame(width: 28, height: 28)
+        .frame(maxHeight: .infinity)
     }
 
     private var arc: some View {
@@ -331,44 +357,28 @@ struct VideoChip: View {
             .rotationEffect(.degrees(-90))
     }
 
-    /// The sent video card's pill, 4 pt in from the corner and never wider than the tile less
-    /// 8 pt: what doesn't fit goes, the glyph first and then the size.
+    /// The sent video card's pill, 4 pt in from the corner: the length, the same on every tile,
+    /// or "Waiting". The size is for VoiceOver.
     @ViewBuilder private var pill: some View {
-        if let words = pillWords.first {
-            ViewThatFits(in: .horizontal) {
-                pillText(words, glyph: true)
-                pillText(words, glyph: false)
-                if let shorter = pillWords.dropFirst().first { pillText(shorter, glyph: false) }
-            }
-            .zoomedFrame(maxWidth: 96, alignment: .leading)
-            .padding(4)
+        if let words = pillWords {
+            Text(words)
+                .monospacedDigit()
+                .lineLimit(1)
+                .zoomedFont(size: 11.5, weight: .semibold)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(.black.opacity(0.6), in: Capsule())
+                .zoomedFrame(maxWidth: 96, alignment: .leading)
+                .padding(4)
         }
     }
 
-    private func pillText(_ words: String, glyph: Bool) -> some View {
-        HStack(spacing: 3) {
-            if glyph { Image(systemName: "video.fill") }
-            Text(words).monospacedDigit()
-        }
-        .lineLimit(1)
-        .fixedSize()
-        .zoomedFont(size: 11.5, weight: .semibold)
-        .foregroundStyle(.white)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(.black.opacity(0.6), in: Capsule())
-    }
-
-    /// The pill's words, longest first.
-    private var pillWords: [String] {
-        let time = seconds.map(PlayableText.time)
+    private var pillWords: String? {
         switch state {
-        case .loading: return []
-        case .waiting: return [String(localized: "Waiting")]
-        case .preparing: return time.map { [$0] } ?? []
-        case .ready(let bytes):
-            guard let time else { return [bytes.formatted(.byteCount(style: .file))] }
-            return [time + " · " + bytes.formatted(.byteCount(style: .file)), time]
+        case .loading: nil
+        case .waiting: String(localized: "Waiting")
+        case .preparing, .ready: seconds.map(PlayableText.time)
         }
     }
 

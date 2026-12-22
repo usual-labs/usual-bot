@@ -102,7 +102,10 @@ import Testing
         let second = try original(in: folder)
         videos.add(name: "Video 1", to: box.destination) { first }
         videos.add(name: "Video 2", to: box.destination) { second }
-        try await poll("one waiting") { videos.items.contains { $0.phase == .waiting } }
+        // The export is called a moment after its video is marked preparing: both, then.
+        try await poll("one preparing and one waiting") {
+            exports.names.count == 1 && videos.items.contains { $0.phase == .waiting }
+        }
         let waiting = try #require(videos.items.first { $0.phase == .waiting })
         let running = try #require(exports.names.first)
 
@@ -166,6 +169,40 @@ import Testing
         try await poll("the video given up on") { !videos.isPreparing }
         #expect(box.attachments.map(\.name) == ["Photo 1.jpg", "Photo 2.jpg"])
         #expect(videos.problem == "Together these are over 25 MB. Send them in parts.")
+    }
+
+    /// A video whose turn finds no room left is refused, and the one behind it still starts:
+    /// it doesn't wait for ever with Send off.
+    @Test func theVideoAfterOneRefusedStillStarts() async throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let exports = Exports()
+        let videos = PreparingVideos(prepare: exports.prepare)
+        let box = Box(messageLimit: RoomThread.maxMessageBytes)
+        box.attachments = [HermesKit.Attachment(name: "Photo 1.jpg", data: Data(count: 14_000_000))]
+        let first = try original(in: folder)
+        let second = try original(in: folder)
+        let third = try original(in: folder)
+        // One at a time, so they wait in this order.
+        videos.add(name: "Video 1", to: box.destination) { first }
+        try await poll("the first preparing") { exports.names == ["Video 1"] }
+        videos.add(name: "Video 2", to: box.destination) { second }
+        try await poll("the second waiting") { videos.items.last?.phase == .waiting }
+        // Its own box: a chat's, with room. In the same room it would be refused too.
+        let chat = Box()
+        videos.add(name: "Video 3", to: chat.destination) { third }
+        try await poll("the third waiting") { videos.items.count == 3 && videos.items.last?.phase == .waiting }
+
+        // The first leaves 1 MB of the message's 25: too little for the second.
+        exports.finish("Video 1", bytes: 10_000_000)
+
+        try await poll("the third preparing") { exports.names == ["Video 1", "Video 3"] }
+        #expect(videos.items.map(\.name) == ["Video 3"])
+        #expect(
+            videos.problem == "There's no room left in this message for a video. Send what's attached first.")
+        #expect(!FileManager.default.fileExists(atPath: second.path))
+        exports.finish("Video 3", bytes: 100)
+        try await poll("the third attached") { chat.attachments.map(\.name) == ["Video 3.mp4"] }
     }
 
     @Test func aRoomMessageWithNoRoomLeftSaysSoWhenTheVideoIsPicked() throws {

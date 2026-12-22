@@ -147,16 +147,117 @@ struct VideoPlanTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let clip = try await TestClip.make(seconds: 3, in: folder)
         let appended = Mutex(0)
-        let export = VideoExport(
-            asset: AVURLAsset(url: clip), output: folder.appending(path: "out.mp4"), step: .hd, progress: { _ in }
-        ) { input, buffer in
+        var hooks = VideoExport.Hooks()
+        hooks.append = { input, buffer in
             appended.withLock { count in
                 count += 1
                 return count <= 10 && input.append(buffer)
             }
         }
+        let export = VideoExport(
+            asset: AVURLAsset(url: clip), output: folder.appending(path: "out.mp4"), step: .hd, progress: { _ in },
+            hooks: hooks)
         await #expect(throws: VideoExport.Failed.self) { try await export.run() }
         #expect(appended.withLock { $0 } == 11)
+    }
+
+    /// An export whose inputs are asked once and never again, as when the encoder goes away with
+    /// no sample in hand: nothing calls back. Its clock is the test's, its checks run when the
+    /// test says.
+    private final class Stalling: Sendable {
+        let export: VideoExport
+        let task: Task<Void, any Error>
+        /// The test's clock, in seconds.
+        let now = Clock()
+
+        final class Clock: Sendable {
+            let seconds = Mutex(100.0)
+        }
+
+        init(_ clip: URL, in folder: URL) async {
+            let started = AsyncStream<Void>.makeStream()
+            var hooks = VideoExport.Hooks()
+            hooks.ticks = false
+            hooks.clock = { [now] in now.seconds.withLock { $0 } }
+            hooks.schedule = { _, queue, pump in queue.async(execute: pump) }
+            let export = VideoExport(
+                asset: AVURLAsset(url: clip), output: folder.appending(path: "out.mp4"), step: .hd,
+                progress: { _ in started.continuation.yield() }, hooks: hooks)
+            task = Task {
+                defer { started.continuation.finish() }
+                try await export.run()
+            }
+            // The first samples have gone in, or the export has ended.
+            for await _ in started.stream { break }
+            self.export = export
+        }
+
+        /// Moves the clock on and runs a check.
+        func pass(_ seconds: Double) async {
+            now.seconds.withLock { $0 += seconds }
+            await export.checkNow()
+        }
+    }
+
+    @Test func anExportNothingAsksForEndsAfter30SecondsOfRunningTime() async throws {
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try await TestClip.make(seconds: 6, in: folder)
+        let stalling = await Stalling(clip, in: folder)
+        // Takes in the samples that went in before the stall.
+        await stalling.pass(0)
+        #expect(stalling.export.idleForTesting == 0)
+
+        // Suspended for 10 minutes: no checks ran, and the gap counts as one late check.
+        await stalling.pass(600)
+        #expect(stalling.export.idleForTesting == 2)
+        for _ in 0..<27 { await stalling.pass(1) }
+        #expect(stalling.export.idleForTesting == 29)
+
+        await stalling.pass(1)
+        await #expect(throws: VideoExport.Stopped.self) { try await stalling.task.value }
+        #expect(VideoPreparing.wasInterrupted(VideoExport.Stopped()))
+    }
+
+    @Test func aWriterThatStopsWithoutRefusingAnAppendEndsTheExport() async throws {
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try await TestClip.make(seconds: 6, in: folder)
+        let stalling = await Stalling(clip, in: folder)
+        // As the encoder going away mid-encode does, with no append to refuse.
+        stalling.export.writerForTesting?.cancelWriting()
+
+        await stalling.pass(0)
+
+        await #expect(throws: VideoExport.Stopped.self) { try await stalling.task.value }
+    }
+
+    @Test func aClipThatCantBeReadSaysSoRatherThanTryAgain() async throws {
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = folder.appending(path: "not-a-video.mov")
+        try Data(repeating: 7, count: 10_000).write(to: clip)
+        let error = await #expect(throws: VideoExport.Unpreparable.self) {
+            try await VideoPreparing.prepare(clip, name: "Video 1", budget: Attachment.fileSizeLimit, in: folder)
+        }
+        let problem = VideoPreparing.problem(try #require(error))
+        #expect(problem == "That video can't be sent. Usual Bot can't convert it.")
+        #expect(VideoPreparing.cantPrepare(try #require(error)))
+        #expect(!VideoPreparing.wasInterrupted(try #require(error)))
+    }
+
+    /// The sound ends 4 s before the picture, so its track runs out first, whatever the order of
+    /// the writer's asking: the picture still runs to the end.
+    @Test func aPictureOutlastingItsSoundKeepsItsLength() async throws {
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try await TestClip.make(seconds: 6, soundSeconds: 2, in: folder)
+        let out = try await Self.export(clip, in: folder)
+        let asset = AVURLAsset(url: out)
+        let video = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let audio = try #require(try await asset.loadTracks(withMediaType: .audio).first)
+        #expect(abs(CMTimeGetSeconds(try await video.load(.timeRange).duration) - 6) < 0.2)
+        #expect(abs(CMTimeGetSeconds(try await audio.load(.timeRange).duration) - 2) < 0.2)
     }
 
     @Test func aFasterClipComesOutAt30FramesASecond() async throws {
@@ -278,7 +379,9 @@ private enum TestClip {
 
     /// An HLG clip here is 8-bit H.264 tagged as HLG: the tags are what make the export convert,
     /// and a 10-bit encoder isn't on every Mac that runs these.
-    static func make(seconds: Int, fps: Int32 = 15, color: Color = .untagged, in folder: URL) async throws -> URL {
+    static func make(
+        seconds: Int, soundSeconds: Int? = nil, fps: Int32 = 15, color: Color = .untagged, in folder: URL
+    ) async throws -> URL {
         let url = folder.appending(path: "clip-\(UUID().uuidString).mov")
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let location = AVMutableMetadataItem()
@@ -309,7 +412,8 @@ private enum TestClip {
         writer.startSession(atSourceTime: .zero)
 
         let feeder = Feeder(
-            frameCount: seconds * Int(fps), fps: fps, sampleCount: seconds * sampleRate, frames: frames, audio: audio)
+            frameCount: seconds * Int(fps), fps: fps, sampleCount: (soundSeconds ?? seconds) * sampleRate,
+            frames: frames, audio: audio)
         await feeder.run()
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }

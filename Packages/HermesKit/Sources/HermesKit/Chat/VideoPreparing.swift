@@ -54,7 +54,7 @@ public enum VideoPreparing {
         progress: @escaping @Sendable (Double) -> Void = { _ in }
     ) async throws -> Attachment {
         let asset = AVURLAsset(url: source)
-        let seconds = CMTimeGetSeconds(try await asset.load(.duration))
+        let seconds = CMTimeGetSeconds(try await VideoExport.unpreparable { try await asset.load(.duration) })
         var step = VideoPlan.step(seconds: seconds, budget: budget)
         while let current = step {
             // A folder of its own: the writer's moving the index to the front leaves a work file
@@ -79,6 +79,9 @@ public enum VideoPreparing {
     /// already took some of the message's room.
     public static func problem(_ error: any Error, withOthers: Bool = false) -> String {
         if let tooLong = error as? TooLong { return VideoPlan.tooLong(budget: tooLong.budget, withOthers: withOthers) }
+        if error is VideoExport.Unpreparable {
+            return String(localized: "That video can't be sent. Usual Bot can't convert it.")
+        }
         let error = error as NSError
         if error.domain == AVFoundationErrorDomain, error.code == interrupted {
             return String(localized: "The video stopped preparing while Usual Bot was in the background. Add it again.")
@@ -86,9 +89,13 @@ public enum VideoPreparing {
         return String(localized: "Couldn't prepare the video. Try adding it again.")
     }
 
-    /// Whether `error` came from the app leaving the screen mid-export, so trying again once it's
-    /// back can work.
+    /// Whether the clip itself can't be prepared, so trying again won't help.
+    public static func cantPrepare(_ error: any Error) -> Bool { error is VideoExport.Unpreparable }
+
+    /// Whether `error` came from the app leaving the screen mid-export, or an export that stopped
+    /// getting anywhere, so trying again can work.
     public static func wasInterrupted(_ error: any Error) -> Bool {
+        if error is VideoExport.Stopped { return true }
         let error = error as NSError
         return error.domain == AVFoundationErrorDomain
             && error.code == interrupted
@@ -101,17 +108,43 @@ public enum VideoPreparing {
 /// Every way it ends (the last sample, a failed append, a failed reader, a cancel) finishes each
 /// track exactly once (`finishAll`), so the export always returns: a track left unfinished would
 /// keep `run` waiting for ever.
+///
+/// That mustn't rest on AVFoundation calling back: a writer that fails, or stops asking for
+/// samples, while no track is being fed calls nothing. So a check runs every second (`check`): a
+/// writer or reader that stopped ends the export, and so does 30 s of running time with no
+/// sample appended. Running time is the sum of the gaps between checks, each counted as two
+/// seconds at most, so time the app spent suspended (no checks run) can't end it.
 final class VideoExport: @unchecked Sendable {
     /// An append the writer refused without saying why.
     struct Failed: Error {}
+    /// The writer stopped, or nothing went in for `stallLimit`: worth another try.
+    struct Stopped: Error {}
+    /// The clip itself can't be read or converted: another try won't help.
+    struct Unpreparable: Error {
+        var underlying: (any Error)?
+    }
+
+    /// What a test stands in: the writer's append, how an input asks for samples, and the clock.
+    struct Hooks: Sendable {
+        var append: @Sendable (AVAssetWriterInput, CMSampleBuffer) -> Bool = { $0.append($1) }
+        var schedule: @Sendable (AVAssetWriterInput, DispatchQueue, @escaping @Sendable () -> Void) -> Void = {
+            $0.requestMediaDataWhenReady(on: $1, using: $2)
+        }
+        /// Seconds, only ever compared.
+        var clock: @Sendable () -> Double = { ProcessInfo.processInfo.systemUptime }
+        /// Whether `check` runs by itself every second; a test calls `checkNow` instead.
+        var ticks = true
+    }
+
+    static let stallLimit = 30.0
+    static let tick = 1.0
 
     // Set up before `run`, then touched only on `queue`.
     let asset: AVURLAsset
     let output: URL
     let step: VideoStep
     let progress: @Sendable (Double) -> Void
-    /// The writer's append; tests stand in a failing one.
-    let append: @Sendable (AVAssetWriterInput, CMSampleBuffer) -> Bool
+    let hooks: Hooks
     private let queue = DispatchQueue(label: "dev.usual.video-export")
     private var reader: AVAssetReader?
     private var writer: AVAssetWriter?
@@ -121,6 +154,12 @@ final class VideoExport: @unchecked Sendable {
     private let group = DispatchGroup()
     private var failure: (any Error)?
     private var lastReported = -1
+    private var timer: (any DispatchSourceTimer)?
+    private var appended = 0
+    private var appendedAtCheck = 0
+    private var lastCheck = 0.0
+    /// Running time since a sample last went in.
+    private var idle = 0.0
     /// When the next frame is due, so a faster clip comes out at 30 frames a second.
     private var nextFrame = -Double.infinity
     /// Set the moment the task is cancelled, from any thread; the export stops at the next sample.
@@ -130,13 +169,13 @@ final class VideoExport: @unchecked Sendable {
 
     init(
         asset: AVURLAsset, output: URL, step: VideoStep, progress: @escaping @Sendable (Double) -> Void,
-        append: @escaping @Sendable (AVAssetWriterInput, CMSampleBuffer) -> Bool = { $0.append($1) }
+        hooks: Hooks = Hooks()
     ) {
         self.asset = asset
         self.output = output
         self.step = step
         self.progress = progress
-        self.append = append
+        self.hooks = hooks
     }
 
     /// Stereo, which the reader mixes any other layout down to.
@@ -156,16 +195,19 @@ final class VideoExport: @unchecked Sendable {
     ]
 
     func run() async throws {
-        guard let video = try await asset.loadTracks(withMediaType: .video).first else {
-            throw CocoaError(.fileReadCorruptFile)
+        let (video, audio, natural, transform, sourceRate, duration) = try await Self.unpreparable {
+            guard let video = try await asset.loadTracks(withMediaType: .video).first else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            let audio = try await asset.loadTracks(withMediaType: .audio).first
+            let (natural, transform, sourceRate) = try await video.load(
+                .naturalSize, .preferredTransform, .estimatedDataRate)
+            let duration = CMTimeGetSeconds(try await asset.load(.duration))
+            return (video, audio, natural, transform, sourceRate, duration)
         }
-        let audio = try await asset.loadTracks(withMediaType: .audio).first
-        let (natural, transform, sourceRate) = try await video.load(
-            .naturalSize, .preferredTransform, .estimatedDataRate)
-        let duration = CMTimeGetSeconds(try await asset.load(.duration))
         let frame = step.frameSize(for: natural)
 
-        let reader = try AVAssetReader(asset: asset)
+        let reader = try await Self.unpreparable { try AVAssetReader(asset: asset) }
         let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
         writer.shouldOptimizeForNetworkUse = true
         // A source already below the step's rate isn't made larger.
@@ -178,6 +220,8 @@ final class VideoExport: @unchecked Sendable {
                 AVVideoColorPropertiesKey: Self.rec709,
             ])
         frames.alwaysCopiesSampleData = false
+        // A source the reader can't give as 709 8-bit frames.
+        guard reader.canAdd(frames) else { throw Unpreparable() }
         reader.add(frames)
         let picture = AVAssetWriterInput(
             mediaType: .video,
@@ -206,6 +250,7 @@ final class VideoExport: @unchecked Sendable {
                     AVChannelLayoutKey: Self.stereo,
                 ])
             samples.alwaysCopiesSampleData = false
+            guard reader.canAdd(samples) else { throw Unpreparable() }
             reader.add(samples)
             let sound = AVAssetWriterInput(
                 mediaType: .audio,
@@ -222,7 +267,7 @@ final class VideoExport: @unchecked Sendable {
         self.writer = writer
         tracks = pairs
         finished = pairs.map { _ in false }
-        guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadUnknown) }
+        guard reader.startReading() else { throw Unpreparable(underlying: reader.error) }
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         writer.startSession(atSourceTime: .zero)
         for _ in tracks { group.enter() }
@@ -235,10 +280,11 @@ final class VideoExport: @unchecked Sendable {
                         finishAll()
                     } else {
                         for index in tracks.indices {
-                            tracks[index].input.requestMediaDataWhenReady(on: queue) { [self] in
+                            hooks.schedule(tracks[index].input, queue) { [self] in
                                 pump(index, duration: duration)
                             }
                         }
+                        startChecks()
                     }
                     group.notify(queue: queue) { [self] in end(done) }
                 }
@@ -256,6 +302,8 @@ final class VideoExport: @unchecked Sendable {
 
     /// Once every track has finished: the file, or why there isn't one. On `queue`.
     private func end(_ done: CheckedContinuation<Void, any Error>) {
+        timer?.cancel()
+        timer = nil
         guard let reader, let writer else { return }
         if let error = problem(reader, writer) {
             if writer.status == .writing { writer.cancelWriting() }
@@ -275,7 +323,7 @@ final class VideoExport: @unchecked Sendable {
     private func problem(_ reader: AVAssetReader, _ writer: AVAssetWriter) -> (any Error)? {
         if stopped.withLock({ $0 }) { return CancellationError() }
         if let failure { return failure }
-        if reader.status == .failed { return reader.error ?? Failed() }
+        if reader.status == .failed { return Self.readerProblem(reader.error) }
         if writer.status == .failed { return writer.error ?? Failed() }
         if reader.status == .cancelled { return Failed() }
         return nil
@@ -286,7 +334,11 @@ final class VideoExport: @unchecked Sendable {
         guard let reader, !finished[index] else { return }
         let (source, input) = tracks[index]
         while input.isReadyForMoreMediaData {
-            guard !stopped.withLock({ $0 }), reader.status == .reading else { return finishAll() }
+            // `.completed` isn't an end for a track that hasn't had its last sample: it gets nil
+            // next, and ends alone.
+            guard !stopped.withLock({ $0 }), reader.status == .reading || reader.status == .completed else {
+                return finishAll()
+            }
             guard let buffer = source.copyNextSampleBuffer() else {
                 // A reader that failed ends the other track too. One track at its end leaves the
                 // reader `.reading` until the other is done too, so only this one ends.
@@ -297,11 +349,83 @@ final class VideoExport: @unchecked Sendable {
                 report(time, of: duration)
                 guard keepsFrame(at: time) else { continue }
             }
-            if !append(input, buffer) {
+            if !hooks.append(input, buffer) {
                 failure = writer?.error ?? Failed()
                 reader.cancelReading()
                 return finishAll()
             }
+            appended += 1
+        }
+    }
+
+    private func startChecks() {
+        lastCheck = hooks.clock()
+        guard hooks.ticks else { return }
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + Self.tick, repeating: Self.tick)
+        timer.setEventHandler { [weak self] in self?.check() }
+        timer.resume()
+        self.timer = timer
+    }
+
+    /// Ends the export if the writer or reader stopped, or nothing has gone in for `stallLimit`
+    /// of running time. On `queue`.
+    private func check() {
+        guard let reader, let writer, finished.contains(false), !stopped.withLock({ $0 }) else { return }
+        if writer.status != .writing || reader.status == .failed || reader.status == .cancelled {
+            failure =
+                failure ?? (reader.status == .failed ? Self.readerProblem(reader.error) : writer.error ?? Stopped())
+            reader.cancelReading()
+            return finishAll()
+        }
+        let now = hooks.clock()
+        // A longer gap is the app suspended, with nothing running: it counts as one late check.
+        idle += min(max(0, now - lastCheck), 2 * Self.tick)
+        lastCheck = now
+        if appended != appendedAtCheck {
+            appendedAtCheck = appended
+            idle = 0
+        }
+        guard idle >= Self.stallLimit else { return }
+        failure = Stopped()
+        reader.cancelReading()
+        finishAll()
+    }
+
+    /// Runs `check` now, for a test with `ticks` off.
+    func checkNow() async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            queue.async { [self] in
+                check()
+                done.resume()
+            }
+        }
+    }
+
+    /// Running time since a sample last went in, for a test.
+    var idleForTesting: Double { queue.sync { idle } }
+
+    /// The writer, for a test to stop.
+    var writerForTesting: AVAssetWriter? { queue.sync { writer } }
+
+    /// A clip the reader can't decode is the clip's fault; anything else may pass another time.
+    private static func readerProblem(_ error: (any Error)?) -> any Error {
+        let codes: Set<AVError.Code> = [
+            .decodeFailed, .invalidSourceMedia, .fileFormatNotRecognized, .fileFailedToParse, .decoderNotFound,
+            .failedToParse,
+        ]
+        if let error = error as? AVError, codes.contains(error.code) { return Unpreparable(underlying: error) }
+        return error ?? Failed()
+    }
+
+    /// Reading the clip before the export: a failure there is the clip's.
+    static func unpreparable<T>(_ work: () async throws -> T) async throws -> T {
+        do {
+            return try await work()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw Unpreparable(underlying: error)
         }
     }
 
