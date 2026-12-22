@@ -2481,13 +2481,25 @@ read at Hermes `2bd378ed1b`.
   update of the plugin is owed a restart anyway (December 2026): Hermes 1.0.3+'s live reload of an
   updated plugin answered `false` and left its routes calling code the process didn't have
   (known-issues › Push notifications). The plugin's row says so, with a confirmed Restart, until
-  `/settings` answers from another `process` than the install's, or the app's restart succeeds; the
-  plugin's own `restart_owed` covers an update made any other way. Not dropped for 1.0.3+ even with
-  the plugin's fix: unproven on every Hermes the app supports (before 1.0.3 the update doesn't run
-  until a restart at all). `POST /api/gateway/restart` runs `hermes gateway restart --interrupt`,
-  which stops running replies. After a restart the app polls the public `/api/status` until it goes
-  quiet and answers again (or answers for 16 seconds straight). A Hermes without the route gets
-  "Restart Hermes to finish".
+  `/settings` answers from another `process` than the install's; the plugin's own `restart_owed`
+  covers an update made any other way (read from Hermes 1.0.6's `plugins_activation._go_live`,
+  never run on a live gateway). Not dropped for 1.0.3+ even with the plugin's fix: unproven on
+  every Hermes the app supports (before 1.0.3 the update doesn't run until a restart at all).
+- **A restart counts only when another process answers.** `POST /api/gateway/restart` runs
+  `hermes gateway restart --interrupt` in a child, which stops running replies, and answers 200
+  whatever the child then does: Hermes folds a request into a restart from the last few seconds,
+  the child can refuse, and a Hermes in Docker or a separate dashboard process may not bounce the
+  gateway at all. So after polling the public `/api/status` (until it goes quiet and answers again,
+  or answers for 16 seconds straight) the app reads `/settings` again: done only when its `process`
+  changed, or, for a plugin older than 0.22.0 or no answer, when the gateway went quiet. Otherwise
+  "Hermes didn't restart", and what waited for the restart still waits. A Hermes without the route
+  gets "Restart Hermes where it runs to finish".
+- **Failing presence reports name an update only when one waits.** A 409 from the plugin, or an
+  owed restart, reads "Restart Hermes to finish the plugin update"; three 5xx in a row (a proxy's
+  502 is enough) only say the plugin keeps failing and that a restart may fix it.
+- **`/restart` runs only typed alone in a chat's message box** (`ChatThread.sendFromBox`). `send`
+  is also what shared text, Shortcuts, push-to-talk, calls, the ⌥Space panel and a Bot's widget page
+  (`window.hermes.send`) use, and none of those may restart Hermes: there it goes to Hermes as words.
 - **A Hermes update is offered only when `can_apply`** (git installs) and isn't a step back
   (`rollback_to`). Before it starts, `active-work`'s count says what stops. Progress is the newest
   receipt, counted only when its `action_id` is this run's, plus the `active-work` count while

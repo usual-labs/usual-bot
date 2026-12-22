@@ -8,8 +8,10 @@ import functools
 import importlib.util
 import logging
 import math
+import os
 import re
 import sys
+import time
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -42,17 +44,30 @@ def _load_package(path: Path):
 
 
 _here = Path(__file__).resolve().parent
+# Before the package loads: a module whose file changed after this moment is older than its file.
+_loaded_at = time.time()
 plugin = _load_package(_here.parent)
 store = plugin.store
 webpush = plugin.webpush
 router = APIRouter()
 STALE = "Restart Hermes to finish the update."
+_FAILED = "The Usual Bot plugin failed. Hermes's log says why."
 _told_stale = False
+
+
+def _older_than_its_file(module) -> bool:
+    """The module was loaded before its file last changed: an update this process hasn't run yet."""
+    try:
+        return os.path.getmtime(module.__file__) > _loaded_at
+    except (AttributeError, TypeError, OSError):
+        return False
 
 
 def _whole(route):
     """The last resort if a route still meets older code than its own: a plain 409 that says what to
-    do, and one line in the log, rather than a traceback on every report."""
+    do, and one line in the log, rather than a traceback on every report. Only when the module the
+    route called changed on disk after it loaded: any other missing attribute is a bug, logged in
+    full, and a 500."""
 
     @functools.wraps(route)
     def run(*args, **kwargs):
@@ -63,6 +78,9 @@ def _whole(route):
             owner = getattr(error, "obj", None)
             if not str(getattr(owner, "__name__", "")).startswith(_PACKAGE):
                 raise
+            if not _older_than_its_file(owner):
+                log.exception("usual-bot: %s failed", route.__name__)
+                raise HTTPException(status_code=500, detail=_FAILED) from None
             if not _told_stale:
                 _told_stale = True
                 log.warning("usual-bot: routes newer than the code they call (%s); restart Hermes", error)

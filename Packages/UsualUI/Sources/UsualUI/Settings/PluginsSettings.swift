@@ -153,7 +153,7 @@ private struct PluginRow: View {
             return Text(restartProblem).foregroundStyle(Theme.danger)
         }
         if restartOwed {
-            return Text(RestartWords.owed(push, canRestart: checkup.canRestart)).foregroundStyle(Theme.needsYouInk)
+            return Text(RestartWords.owed(in: model)).foregroundStyle(Theme.needsYouInk)
         }
         if isInstalling {
             return (isUpdate ? Text("Updating…") : Text("Installing…")).foregroundStyle(Theme.secondaryInk)
@@ -191,13 +191,18 @@ private struct PluginRow: View {
             }
         } else if restartOwed {
             if checkup.canRestart {
-                small("Restart") { confirmsRestart = true }
-                    .disabled(!model.link.isOnline)
-                    .confirmationDialog("Restart Hermes?", isPresented: $confirmsRestart, titleVisibility: .visible) {
-                        Button("Restart") { Task { await checkup.restartToFinish() } }
-                    } message: {
-                        Text(RestartWords.confirm)
+                small("Restart") {
+                    Task {
+                        await checkup.readRunningForRestart()
+                        confirmsRestart = true
                     }
+                }
+                .disabled(!model.link.isOnline)
+                .confirmationDialog("Restart Hermes?", isPresented: $confirmsRestart, titleVisibility: .visible) {
+                    Button("Restart") { Task { await checkup.restartToFinish() } }
+                } message: {
+                    Text(RestartWords.confirm(running: checkup.runningAtRestart))
+                }
             }
         } else if offersInstall {
             small(isUpdate ? "Update" : "Install") { confirmsInstall = true }

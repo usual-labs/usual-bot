@@ -79,7 +79,7 @@
             case .worthDoing(.pluginRestart(let away)):
                 away
                     ? String(localized: "Notifications think you're away")
-                    : String(localized: "Restart Hermes to finish the plugin")
+                    : String(localized: "Restart Hermes to finish the update")
             case .browser: String(localized: "Bot's Browser is off")
             }
         }
@@ -104,7 +104,7 @@
             switch item {
             case .worthDoing(.thisMacOnly): String(localized: "Opens the guide on reaching Hermes from your iPhone")
             case .worthDoing(.pluginRestart):
-                RestartWords.owed(model.push, canRestart: model.checkup.canRestart)
+                RestartWords.owed(in: model)
             default: String(localized: "Puts a message for your main Bot in its message box, for you to send")
             }
         }

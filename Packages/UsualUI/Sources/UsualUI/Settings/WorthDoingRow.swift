@@ -112,7 +112,7 @@ struct WorthDoingRow: View {
             } else if let problem = checkup.restartProblem {
                 Text(problem).foregroundStyle(Theme.danger)
             } else {
-                Text(RestartWords.owed(model.push, canRestart: checkup.canRestart))
+                Text(RestartWords.owed(in: model))
                     .foregroundStyle(Theme.needsYouInk)
             }
         case .hermesUpdate(_, let current):
@@ -210,7 +210,9 @@ struct WorthDoingRow: View {
     }
 
     private func ask() {
-        guard case .hermesUpdate = row else {
+        switch row {
+        case .hermesUpdate, .pluginRestart: break
+        default:
             confirms = true
             return
         }
@@ -256,7 +258,7 @@ struct WorthDoingRow: View {
             } else {
                 Text("Bots stop answering for a minute while Hermes restarts.")
             }
-        case .pluginRestart: Text(RestartWords.confirm)
+        case .pluginRestart: Text(RestartWords.confirm(running: runningWork))
         case .thisMacOnly, .configProblems, .pluginUpdates: Text(verbatim: "")
         }
     }

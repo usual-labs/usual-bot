@@ -315,7 +315,10 @@ public final class AppModel {
         profiles: { [weak self] in await self?.checkupProfiles() ?? [] },
         installPlugin: { [weak self] in try await self?.installPlugin() ?? false },
         gatewayCameBack: { [weak self] in await self?.gatewayCameBack() },
-        hermesRestarted: { [weak self] in self?.push.hermesRestarted() })
+        pluginProcess: { [weak self] in self?.push.processNow },
+        restartSeen: { [weak self] before, wentQuiet in
+            self?.push.restartSeen(since: before, wentQuiet: wentQuiet) ?? false
+        })
     /// Token use across Bots, for Settings › Usage.
     @ObservationIgnored public internal(set) lazy var usage = UsageOverview(
         auth: { [weak self] in self?.auth },

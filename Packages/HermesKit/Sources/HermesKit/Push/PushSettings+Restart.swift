@@ -16,11 +16,23 @@ extension PushSettings {
         installedFresh = fresh
     }
 
-    /// The app restarted Hermes.
-    func hermesRestarted() {
-        installedUnder = nil
-        pluginSaysRestart = false
+    /// After the app asked Hermes to restart and read `/settings` again: whether it restarted. A plugin
+    /// that names its process restarted when another process answers; an older one (or no answer)
+    /// only when the gateway went quiet and came back. Hermes can answer the request and not restart:
+    /// it folds one into a restart from the last few seconds, refuses it in the process it starts, or
+    /// runs where it can't bounce itself. What waited for the restart ends only when it's seen.
+    func restartSeen(since before: String?, wentQuiet: Bool) -> Bool {
+        let after = processNow
+        let seen = after.map { $0 != before } ?? wentQuiet
+        if seen {
+            installedUnder = nil
+            pluginSaysRestart = false
+        }
+        return seen
     }
+
+    /// The process `/settings` last named, while it answers.
+    var processNow: String? { phase == .ready ? pluginProcess : nil }
 
     /// What `/settings` said about the process. A different process than the install's is a restart;
     /// so is the first answer with one when the install's had none, from a route Hermes hadn't
@@ -37,11 +49,13 @@ extension PushSettings {
         guard let error else {
             failedReports = 0
             reportsFailing = false
+            reportsRefused = false
             return
         }
         switch error {
         case GatewayError.http(status: 409, _):
             reportsFailing = true
+            reportsRefused = true
         case GatewayError.http(let status, _) where status >= 500:
             failedReports += 1
             if failedReports >= Self.failuresToSay { reportsFailing = true }
@@ -59,6 +73,7 @@ extension PushSettings {
         installedUnder = nil
         installedFresh = false
         reportsFailing = false
+        reportsRefused = false
         failedReports = 0
     }
 }

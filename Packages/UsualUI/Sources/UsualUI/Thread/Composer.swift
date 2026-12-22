@@ -227,7 +227,8 @@ struct Composer: View {
         }
         guard let item = edited else {
             editing = nil
-            return thread.send(text)
+            // The one place `/restart` restarts Hermes: typed here, alone (`ChatThread.sendFromBox`).
+            return thread.sendFromBox(text)
         }
         guard thread.canRewind, let cost = thread.rewindCost(of: item) else {
             if isLast(item) {

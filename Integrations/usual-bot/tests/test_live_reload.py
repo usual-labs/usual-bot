@@ -5,6 +5,7 @@ never what was loaded before them, and say that a restart is owed until there is
 import importlib.util
 import json
 import logging
+import os
 import shutil
 import sys
 import tempfile
@@ -151,6 +152,9 @@ class LiveReloadTests(unittest.TestCase):
         self._install(older=False)
         route = _import(ROUTE, self.plugin / "dashboard" / "plugin_api.py")
         del route.plugin.push.present
+        # The file changed after the route loaded it: an update this process hasn't run.
+        later = route._loaded_at + 60
+        os.utime(self.plugin / "push.py", (later, later))
         with self.assertLogs(route.log, "WARNING") as logged:
             for _ in range(3):
                 with self.assertRaises(HTTPException) as refused:
@@ -158,6 +162,64 @@ class LiveReloadTests(unittest.TestCase):
                 self.assertEqual(refused.exception.status_code, 409)
                 self.assertEqual(refused.exception.detail, "Restart Hermes to finish the update.")
         self.assertEqual(len(logged.records), 1)
+
+    def test_a_missing_attribute_with_the_file_unchanged_is_a_bug_not_a_restart(self):
+        self._install(older=False)
+        route = _import(ROUTE, self.plugin / "dashboard" / "plugin_api.py")
+        del route.plugin.push.present
+        with self.assertLogs(route.log, "ERROR") as logged:
+            with self.assertRaises(HTTPException) as failed:
+                route.presence(route.Presence(device="mac", chat=None, active=False))
+        self.assertEqual(failed.exception.status_code, 500)
+        self.assertNotIn("Restart", failed.exception.detail)
+        # In full: the traceback goes to the log.
+        self.assertIsNotNone(logged.records[0].exc_info)
+
+
+try:
+    import fastapi
+    from fastapi.testclient import TestClient
+except ImportError:  # The macOS check's Python; CI's plugin job installs both (`requirements.txt`).
+    fastapi = None
+
+
+@unittest.skipIf(fastapi is None, "needs FastAPI and httpx (tests/requirements.txt)")
+class WrappedRouteTests(unittest.TestCase):
+    """`_whole` wraps every route: FastAPI must still see each one's path parameters and body."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        home = Path(folder.name)
+        constants = _stubs(home)["hermes_constants"]
+        patcher = mock.patch.dict(sys.modules, {"hermes_constants": constants, "aiohttp": None})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        sys.modules.pop("usual_bot_process", None)
+        quiet = logging.NullHandler()
+        logging.getLogger(ROUTE).addHandler(quiet)
+        self.addCleanup(logging.getLogger(ROUTE).removeHandler, quiet)
+        plugin = home / "plugins" / "usual-bot"
+        shutil.copytree(ROOT, plugin, ignore=shutil.ignore_patterns("tests", "__pycache__", "dist"))
+        route = _import(ROUTE, plugin / "dashboard" / "plugin_api.py")
+        app = fastapi.FastAPI()
+        app.include_router(route.router, prefix="/api/plugins/usual-bot")
+        self.client = TestClient(app)
+        self.home = home
+
+    def test_path_parameters_and_bodies_reach_a_wrapped_route(self):
+        device = {"relay": "https://relay.example.com", "send_key": "k", "seal_key": "B" * 43 + "="}
+        put = self.client.put("/api/plugins/usual-bot/devices/mac", json=device)
+        self.assertEqual(put.status_code, 200, put.text)
+        presence = self.client.put(
+            "/api/plugins/usual-bot/presence", json={"device": "mac", "chat": "forge", "active": True}
+        )
+        self.assertEqual(presence.status_code, 200, presence.text)
+        settings = self.client.get("/api/plugins/usual-bot/settings").json()
+        self.assertEqual([d["id"] for d in settings["devices"]], ["mac"])
+        self.assertEqual(json.loads((self.home / "usual-push" / "presence.json").read_text())["mac"]["chat"], "forge")
+        # A body that isn't one is still FastAPI's 422, from the route's own signature.
+        self.assertEqual(self.client.put("/api/plugins/usual-bot/presence", json={}).status_code, 422)
 
 
 if __name__ == "__main__":

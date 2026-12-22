@@ -6,8 +6,10 @@ public enum WorthDoing: Hashable, Sendable, Identifiable {
     /// The usual-bot plugin is missing, or older than this build's: no notifications with the app
     /// closed. `isUpdate` when it's there but older.
     case notifications(isUpdate: Bool)
-    /// The plugin was installed or updated, and finishes when Hermes restarts. `notificationsAway`
-    /// when this device's presence reports fail meanwhile, so every push goes out as if you were away.
+    /// The plugin was installed or updated, and finishes when Hermes restarts (`pluginRestartOwed`),
+    /// or this device's presence reports to it keep failing, so every push goes out as if you were
+    /// away (`notificationsAway`). A restart is what's offered for both; only the first is said to
+    /// finish an update.
     case pluginRestart(notificationsAway: Bool)
     /// A newer Hermes, which Hermes can install itself.
     case hermesUpdate(version: String?, current: String?)
@@ -36,7 +38,7 @@ extension AppModel {
     public var worthDoing: [WorthDoing] {
         guard isSignedIn, link.isOnline else { return [] }
         var rows: [WorthDoing] = []
-        if pluginRestartOwed {
+        if pluginRestartOwed || pluginReportsFailing {
             // The plugin's own row, saying what's left: a restart, whatever its version reads as.
             rows.append(.pluginRestart(notificationsAway: push.reportsFailing))
         } else if needsPlugin || checkup.pluginProgress != nil {
@@ -78,13 +80,20 @@ extension AppModel {
     /// real check from another device exists, the address is all the Mac can tell.
     public var gatewayReach: GatewayReach? { activeGateway.map { GatewayReach($0.address) } }
 
-    /// The plugin waits for Hermes to restart, or this device's reports to it fail, and nothing
-    /// about it is running or just failed, which its row shows instead.
+    /// The plugin's update waits for Hermes to restart: the app installed it, the plugin says so, or
+    /// it refused a report for older code (409). Not while its install runs or just failed, which its
+    /// row shows instead.
     public var pluginRestartOwed: Bool {
-        guard push.restartOwed || push.reportsFailing else { return false }
+        (push.restartOwed || push.reportsRefused) && !pluginBusy
+    }
+
+    /// This device's reports to the plugin keep failing, with or without an update waiting.
+    public var pluginReportsFailing: Bool { push.reportsFailing && !pluginBusy }
+
+    private var pluginBusy: Bool {
         switch checkup.pluginProgress {
-        case .installing?, .restarting?, .failed?: return false
-        default: return true
+        case .installing?, .restarting?, .failed?: true
+        default: false
         }
     }
 

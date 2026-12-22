@@ -82,7 +82,7 @@
             .confirmationDialog("Restart Hermes?", isPresented: $confirmsRestart, titleVisibility: .visible) {
                 Button("Restart") { Task { await model.checkup.restartToFinish() } }
             } message: {
-                Text(RestartWords.confirm)
+                Text(RestartWords.confirm(running: model.checkup.runningAtRestart))
             }
             #if DEBUG
                 .task { await openForStills() }
@@ -164,7 +164,10 @@
                 openURL(WorthDoingRow.reachGuide)
             } else if case .worthDoing(.pluginRestart) = item {
                 if model.checkup.canRestart {
-                    confirmsRestart = true
+                    Task {
+                        await model.checkup.readRunningForRestart()
+                        confirmsRestart = true
+                    }
                 } else {
                     // Settings › Gateway's row says to restart it where it runs.
                     model.requestedCheckup = true

@@ -35,6 +35,9 @@ public final class GatewayCheckup {
     public private(set) var restartProblem: String?
     /// False once this Hermes answered that it has no restart route: it's restarted where it runs.
     public private(set) var canRestart = true
+    /// Replies and routines running when a Restart was pressed, for its confirm: the restart stops
+    /// them. `nil` when Hermes doesn't say.
+    public private(set) var runningAtRestart: Int?
     /// Other plugins' updates, on a Hermes with `plugins.manage check`.
     public let plugins: PluginUpdates
     /// The parts of each Bot's config Hermes ignores, on a Hermes with `/api/config/issues`.
@@ -46,8 +49,11 @@ public final class GatewayCheckup {
     private let installPlugin: @MainActor () async throws -> Bool
     /// Reads the plugin, version and the rest again once the gateway is back from a restart.
     private let gatewayCameBack: @MainActor () async -> Void
-    /// The app restarted Hermes, so what waited for it runs now.
-    private let hermesRestarted: @MainActor () -> Void
+    /// The plugin's process before a restart, to tell afterwards whether one happened.
+    private let pluginProcess: @MainActor () -> String?
+    /// After a restart and the reads that follow it: whether another Hermes answers, so what waited
+    /// for a restart is done (`PushSettings.restartSeen`).
+    private let restartSeen: @MainActor (_ before: String?, _ wentQuiet: Bool) -> Bool
     /// Every Bot's Hermes profile, the main Bot's first.
     private let profiles: @MainActor () async -> [String]
     /// Between reads while waiting on Hermes. Tests make it short.
@@ -69,13 +75,15 @@ public final class GatewayCheckup {
         profiles: @escaping @MainActor () async -> [String],
         installPlugin: @escaping @MainActor () async throws -> Bool,
         gatewayCameBack: @escaping @MainActor () async -> Void,
-        hermesRestarted: @escaping @MainActor () -> Void = {}
+        pluginProcess: @escaping @MainActor () -> String? = { nil },
+        restartSeen: @escaping @MainActor (_ before: String?, _ wentQuiet: Bool) -> Bool = { _, _ in true }
     ) {
         self.auth = auth
         self.profiles = profiles
         self.installPlugin = installPlugin
         self.gatewayCameBack = gatewayCameBack
-        self.hermesRestarted = hermesRestarted
+        self.pluginProcess = pluginProcess
+        self.restartSeen = restartSeen
         plugins = PluginUpdates(channel: channel)
         config = ConfigProblems(auth: auth)
     }
@@ -150,13 +158,15 @@ public final class GatewayCheckup {
                 return
             }
             pluginProgress = .restarting
+            let before = pluginProcess()
             guard try await restartGateway() else {
                 pluginProgress = .needsRestart
                 return
             }
-            await waitForGateway()
+            let wentQuiet = await waitForGateway()
             await gatewayCameBack()
-            hermesRestarted()
+            // Not seen: the row asks for the restart still (`PushSettings.restartOwed`).
+            if restartSeen(before, wentQuiet) { plugins.restarted() }
             pluginProgress = .done
         } catch {
             pluginProgress = .failed(AppModel.describe(error))
@@ -169,7 +179,6 @@ public final class GatewayCheckup {
         guard let auth = auth() else { throw GatewayError.disconnected }
         do {
             _ = try await auth.json(Reply.self, path: "/api/gateway/restart", method: "POST", timeout: 30)
-            plugins.restarted()
             return true
         } catch GatewayError.http(status: 404, _), GatewayError.http(status: 405, _) {
             canRestart = false
@@ -178,20 +187,31 @@ public final class GatewayCheckup {
     }
 
     /// Restarts Hermes, as after an install that asks for it, and waits for it to come back. False
-    /// when this Hermes can't be restarted from here: it has no restart route.
+    /// when this Hermes can't be restarted from here: it has no restart route. Throws `NotRestarted`
+    /// when Hermes answered but the same process is running: it folded the request into a restart
+    /// from moments before, refused it, or can't bounce itself.
     public func restartHermes() async throws -> Bool {
         if isDemo {
             // sleep-ok: the demo's restart takes a moment, so its progress shows.
             try? await Task.sleep(for: pollInterval)
             plugins.restarted()
-            hermesRestarted()
+            _ = restartSeen(nil, true)
             return true
         }
+        let before = pluginProcess()
         guard try await restartGateway() else { return false }
-        await waitForGateway()
+        let wentQuiet = await waitForGateway()
         await gatewayCameBack()
-        hermesRestarted()
+        guard restartSeen(before, wentQuiet) else { throw NotRestarted() }
+        plugins.restarted()
         return true
+    }
+
+    /// Hermes said yes to a restart, and the same Hermes is still running.
+    public struct NotRestarted: LocalizedError {
+        public var errorDescription: String? {
+            String(localized: "It's still running as before. Try again in a few seconds, or restart it where it runs.")
+        }
     }
 
     /// A Restart button's or `/restart`'s restart: `restartHermes`, with how it went kept here for
@@ -211,24 +231,31 @@ public final class GatewayCheckup {
     }
 
     /// Until `/api/status` answers again after going quiet, or a while passes with it never going
-    /// quiet (a restart quicker than a poll).
-    private func waitForGateway() async {
-        guard let auth = auth() else { return }
+    /// quiet (a restart quicker than a poll). True when it went quiet.
+    @discardableResult
+    private func waitForGateway() async -> Bool {
+        guard let auth = auth() else { return false }
         var wentQuiet = false
         var answered = 0
         for _ in 0..<90 {
             try? await Task.sleep(for: pollInterval)
-            if Task.isCancelled { return }
+            if Task.isCancelled { return wentQuiet }
             do {
                 struct Status: Decodable, Sendable {}
                 _ = try await auth.json(Status.self, path: "/api/status", timeout: 5)
                 answered += 1
-                if wentQuiet || answered >= 8 { return }
+                if wentQuiet || answered >= 8 { return wentQuiet }
             } catch {
                 wentQuiet = true
                 answered = 0
             }
         }
+        return wentQuiet
+    }
+
+    /// Reads `runningAtRestart`, before a Restart's confirm shows.
+    public func readRunningForRestart() async {
+        runningAtRestart = await runningWork()
     }
 
     // MARK: - Updating Hermes

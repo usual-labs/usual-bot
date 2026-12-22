@@ -55,6 +55,9 @@ public final class PushSettings {
     /// than its routes (409), or failing on the gateway again and again. Notifications then think
     /// you're away. Cleared by the next one that goes through.
     public internal(set) var reportsFailing = false
+    /// The plugin refused the last report for code older than its routes (409): an update this
+    /// Hermes hasn't run. Not a run of other failures, which say nothing about an update.
+    public internal(set) var reportsRefused = false
     var failedReports = 0
     /// The gateway has the plugin, but older than this build's: from before the merge, or before
     /// a change since.

@@ -69,16 +69,21 @@ struct PluginUpdatesSheet: View {
                 if isRestarting {
                     ProgressView().controlSize(.small)
                 } else if canRestart {
-                    Button("Restart") { confirmsRestart = true }
-                        .disabled(!model.link.isOnline)
-                        .clickable()
-                        .confirmationDialog(
-                            "Restart Hermes?", isPresented: $confirmsRestart, titleVisibility: .visible
-                        ) {
-                            Button("Restart") { restart() }
-                        } message: {
-                            Text(RestartWords.confirm)
+                    Button("Restart") {
+                        Task {
+                            await model.checkup.readRunningForRestart()
+                            confirmsRestart = true
                         }
+                    }
+                    .disabled(!model.link.isOnline)
+                    .clickable()
+                    .confirmationDialog(
+                        "Restart Hermes?", isPresented: $confirmsRestart, titleVisibility: .visible
+                    ) {
+                        Button("Restart") { restart() }
+                    } message: {
+                        Text(RestartWords.confirm(running: model.checkup.runningAtRestart))
+                    }
                 }
             }
         }

@@ -19,9 +19,22 @@ struct HermesRestarter {
 /// runs on either, so the messages drafted for a Bot ask you to send it (`BotRestart`), and Usual Bot
 /// runs it itself. Hermes's own drains running replies first; this one stops them, so when any are
 /// running it says so and waits for `/restart` again.
+///
+/// Only typed in a chat's message box (`sendFromBox`), and only alone: `send` itself, which shared
+/// text, Shortcuts, push-to-talk, calls, the quick panel and Bots' widget pages go through, sends it
+/// as words like any other message.
 extension ChatThread {
     nonisolated static func isRestart(_ text: String) -> Bool {
-        text.split(whereSeparator: \.isWhitespace).first?.lowercased() == "/restart"
+        text.trimmingCharacters(in: .whitespacesAndNewlines) == "/restart"
+    }
+
+    /// What you send from a chat's message box: `/restart` alone restarts Hermes, everything else
+    /// goes as `send`.
+    public func sendFromBox(_ text: String) {
+        guard canSend, Self.isRestart(text), restarter != nil else { return send(text) }
+        readBeforeLoad = nil
+        noteSent()
+        runRestart("/restart")
     }
 
     /// How long a second `/restart` counts as the answer to the first's warning.
@@ -31,12 +44,12 @@ extension ChatThread {
         guard let restarter else { return }
         state.showCommand(text)
         Task {
-            let armed = restartArmedAt.map { Date.now.timeIntervalSince($0) < Self.restartArmedFor } ?? false
+            let armed = restartArmedAt.map { now().timeIntervalSince($0) < Self.restartArmedFor } ?? false
             restartArmedAt = nil
             if !armed {
                 let running = await restarter.runningWork()
                 if running != 0 {
-                    restartArmedAt = .now
+                    restartArmedAt = now()
                     state.addNotice(Self.restartWarning(running: running))
                     return
                 }

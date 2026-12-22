@@ -20,6 +20,10 @@ struct PluginRestartTests {
         let presence = Mutex(200)
         let restart = Mutex(200)
         let restarts = Mutex(0)
+        /// What `/settings` answers once a restart was asked for: `nil` when Hermes doesn't restart.
+        let settingsAfterRestart = Mutex<String?>(nil)
+        /// `/api/status` fails this many times after a restart was asked for: the gateway going quiet.
+        let quietPolls = Mutex(0)
     }
 
     private func makeModel(_ gateway: Gateway) async throws -> AppModel {
@@ -41,7 +45,15 @@ struct PluginRestartTests {
                 }
                 if path == "/api/gateway/restart" {
                     gateway.restarts.withLock { $0 += 1 }
-                    return (gateway.restart.withLock { $0 }, "{}")
+                    let status = gateway.restart.withLock { $0 }
+                    if status == 200, let after = gateway.settingsAfterRestart.withLock({ $0 }) {
+                        gateway.settings.withLock { $0 = after }
+                    }
+                    return (status, "{}")
+                }
+                if path == "/api/status", gateway.quietPolls.withLock({ $0 }) > 0 {
+                    gateway.quietPolls.withLock { $0 -= 1 }
+                    return (502, "{}")
                 }
                 if path.contains("/devices/") { return (200, #"{"id":"dev1","muted":[]}"#) }
                 return (200, "{}")
@@ -119,9 +131,58 @@ struct PluginRestartTests {
         #expect(model.push.restartOwed)
 
         gateway.restart.withLock { $0 = 200 }
+        gateway.settingsAfterRestart.withLock { $0 = settings(owed: false, process: "p2") }
         #expect(await model.checkup.restartToFinish())
         #expect(!model.push.restartOwed)
+        #expect(model.checkup.restartProblem == nil)
         #expect(gateway.restarts.withLock { $0 } == 2)
+    }
+
+    /// Hermes answered the restart and its status, but the same process answers `/settings`: it
+    /// folded the request into one from moments before, refused it, or can't bounce itself.
+    @Test func aRestartCountsOnlyWhenAnotherProcessAnswers() async throws {
+        let gateway = Gateway()
+        gateway.settings.withLock { $0 = settings(owed: true, process: "p1") }
+        let model = try await makeModel(gateway)
+        await model.push.refresh()
+        model.push.installed(fresh: false)
+
+        #expect(!(await model.checkup.restartToFinish()))
+        #expect(model.push.restartOwed)
+        #expect(model.pluginRestartOwed)
+        #expect(model.checkup.restartProblem?.hasPrefix("Hermes didn't restart.") == true)
+        #expect(await model.restartForChat() != .restarted)
+    }
+
+    /// The Restart pressed again within seconds of one that worked: Hermes folds it into the last.
+    @Test func aSecondRestartMomentsAfterTheFirstIsNotOne() async throws {
+        let gateway = Gateway()
+        gateway.settings.withLock { $0 = settings(owed: false, process: "p1") }
+        let model = try await makeModel(gateway)
+        await model.push.refresh()
+        model.push.installed(fresh: false)
+        gateway.settingsAfterRestart.withLock { $0 = settings(owed: false, process: "p2") }
+        #expect(await model.checkup.restartToFinish())
+
+        model.push.installed(fresh: false)
+        gateway.settingsAfterRestart.withLock { $0 = nil }
+        #expect(!(await model.checkup.restartToFinish()))
+        #expect(model.push.restartOwed)
+    }
+
+    /// A plugin from before 0.22.0 names no process: only the gateway going quiet and coming back
+    /// is a restart.
+    @Test func withAnOlderPluginARestartIsTheGatewayGoingQuiet() async throws {
+        let gateway = Gateway()
+        let model = try await makeModel(gateway)
+        await model.push.refresh()
+        model.push.installed(fresh: false)
+        #expect(!(await model.checkup.restartToFinish()))
+        #expect(model.push.restartOwed)
+
+        gateway.quietPolls.withLock { $0 = 2 }
+        #expect(await model.checkup.restartToFinish())
+        #expect(!model.push.restartOwed)
     }
 
     @Test func refusedReportsSayNotificationsThinkYoureAwayUntilOneGoesThrough() async throws {
@@ -153,6 +214,10 @@ struct PluginRestartTests {
         #expect(!push.reportsFailing)
         await push.report(visible: "forge", names: [:])
         #expect(push.reportsFailing)
+        // A proxy's 502s say nothing about an update: the row says reports fail, not that one waits.
+        #expect(!push.reportsRefused)
+        #expect(!model.pluginRestartOwed)
+        #expect(model.pluginReportsFailing)
     }
 
     @Test func theDemosInstallAsksForARestartAndItsRestartEndsIt() async throws {
@@ -205,7 +270,7 @@ struct RestartCommandTests {
     @Test func restartWithNothingRunningRestartsAndSendsNothingToTheBot() async throws {
         let calls = Calls()
         let (thread, gateway) = try await openThread(calls)
-        thread.send("/restart")
+        thread.sendFromBox("/restart")
         try await waitUntilOnMain { thread.state.items.count == 3 }
         #expect(calls.restarts == 1)
         #expect(gateway.socket.sent.count == 1)
@@ -220,21 +285,56 @@ struct RestartCommandTests {
         let calls = Calls()
         calls.running = 2
         let (thread, _) = try await openThread(calls)
-        thread.send("/restart")
+        thread.sendFromBox("/restart")
         try await waitUntilOnMain { thread.state.items.count == 2 }
         #expect(calls.restarts == 0)
         #expect(
             thread.state.items.last?.content
                 == .notice("2 replies still running, which a restart stops. Send /restart again to restart anyway."))
-        thread.send("/restart")
+        thread.sendFromBox("/restart")
         try await waitUntilOnMain { calls.restarts == 1 }
+    }
+
+    @Test func theWarningLastsTwoMinutes() async throws {
+        let calls = Calls()
+        calls.running = 1
+        var clock = Date(timeIntervalSinceReferenceDate: 0)
+        let (thread, _) = try await openThread(calls)
+        thread.now = { clock }
+        thread.sendFromBox("/restart")
+        try await waitUntilOnMain { thread.restartArmedAt != nil }
+        clock += ChatThread.restartArmedFor + 1
+        thread.sendFromBox("/restart")
+        // Too late to count as the answer: it warns again, and nothing restarted.
+        try await waitUntilOnMain { thread.state.items.count == 4 }
+        #expect(calls.restarts == 0)
+        #expect(thread.restartArmedAt == clock)
+        clock += ChatThread.restartArmedFor - 1
+        thread.sendFromBox("/restart")
+        try await waitUntilOnMain { calls.restarts == 1 }
+    }
+
+    /// Shared text, a Shortcut, push-to-talk, a call, the quick panel and a Bot's widget page all
+    /// send through `send`: `/restart` from them goes to Hermes like any command, and restarts nothing.
+    @Test func onlyTheMessageBoxRestartsAndOnlyForTheCommandAlone() async throws {
+        let calls = Calls()
+        let (thread, gateway) = try await openThread(calls)
+        thread.send("/restart")
+        try await waitUntilOnMain { gateway.socket.sent.count == 2 }
+        thread.sendFromBox("/restart please")
+        try await waitUntilOnMain { gateway.socket.sent.count == 3 }
+        thread.sendFromBox("/Restart")
+        try await waitUntilOnMain { gateway.socket.sent.count == 4 }
+        #expect(calls.restarts == 0)
+        #expect(!ChatThread.isRestart("/restart now"))
+        #expect(ChatThread.isRestart(" /restart \n"))
     }
 
     @Test func aHermesWithNoRestartRouteSaysWhereToRestartIt() async throws {
         let calls = Calls()
         calls.outcome = .cantFromHere
         let (thread, _) = try await openThread(calls)
-        thread.send("/restart")
+        thread.sendFromBox("/restart")
         try await waitUntilOnMain { thread.state.items.count == 3 }
         #expect(
             thread.state.items.last?.content
