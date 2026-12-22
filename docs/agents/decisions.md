@@ -1287,7 +1287,10 @@ read at Hermes `2bd378ed1b`.
   keeps it with its own list of rooms. `SidebarSections` saves a pin through the same queue and
   holds as a section move, so the two can't overwrite each other's write of `hermes-bots`.
 - **Pinned chats are tiles above the sections, as in Grok,** not rows with a pin as in the official
-  app. A tile has no preview, so its badge carries what's waiting.
+  app. A tile has no preview, so its badge carries what's waiting, and its name is bold while it
+  has anything unread. On iPhone the count sits beside the name and the rim keeps only the status
+  (needs you, working), larger: on an 88 pt picture an 18 pt count read as part of the line art,
+  and needs you hid it. The Mac's 56 pt tile keeps one badge on the rim (`UnreadMarks`).
 - **A pinned chat keeps its section but isn't listed in it,** so folding a section can't hide a
   chat you pinned, and unpinning puts it back. Its menu leaves out the section items. On the Mac,
   dragging it to a section unpins it and files it there, and dragging a chat onto the pinned chats
