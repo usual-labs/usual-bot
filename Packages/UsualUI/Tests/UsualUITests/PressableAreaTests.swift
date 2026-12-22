@@ -75,8 +75,20 @@
             for point in points {
                 let before = presses.count
                 click(point, in: window, host: host)
-                #expect(presses.count == before + 1, "a click at \(point)", sourceLocation: sourceLocation)
+                #expect(
+                    presses.count == before + 1, "a click at \(point) on \(Self.machine)", sourceLocation: sourceLocation)
             }
+        }
+
+        /// What a miss may depend on, for the failure to say: the OS and the display settings
+        /// that change how glass draws (CI's runner differs from a developer's Mac).
+        private static var machine: String {
+            let workspace = NSWorkspace.shared
+            return "macOS \(ProcessInfo.processInfo.operatingSystemVersionString), "
+                + "reduce transparency \(workspace.accessibilityDisplayShouldReduceTransparency), "
+                + "increase contrast \(workspace.accessibilityDisplayShouldIncreaseContrast), "
+                + "reduce motion \(workspace.accessibilityDisplayShouldReduceMotion), "
+                + "scale \(NSScreen.main?.backingScaleFactor ?? 0)"
         }
 
         /// A click at `point` does nothing.

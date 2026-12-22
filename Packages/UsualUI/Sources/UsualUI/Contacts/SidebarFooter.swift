@@ -222,9 +222,10 @@
     }
 
     /// The round button: a checklist, with its yellow count drawn over the footer's glass
-    /// (`needsYouCount`). Built as the capsule is: one button, one tooltip, one place the hand
-    /// shows. Its label is the circle and the count's shape (`NeedsYouCount` undrawn), so a click
-    /// on the count is the button's; the count that shows takes no clicks and has no tooltip.
+    /// (`needsYouCount`). One button, one tooltip, one place the hand shows: its label is the
+    /// glass circle and, beside it, the count's shape (`NeedsYouCount` undrawn, its own
+    /// `contentShape`), so a click on the count is the button's whatever the glass does; the count
+    /// that shows takes no clicks and has no tooltip.
     struct NeedsYouButton: View {
         let count: Int
         let isOpen: Bool
@@ -239,7 +240,10 @@
                     .foregroundStyle(Theme.secondaryInk)
                     .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
                     .contentShape(Circle())
-                    // On the circle, where it was before the button reached over the count.
+                    // On the circle alone, inside the label, as `CallView`'s round buttons have it:
+                    // glass set on the whole button cut its clicks to the circle on CI's macOS
+                    // 27.0.1, so the count's shape, beside it, took none (December 2026).
+                    .glassEffect(.regular.interactive(), in: Circle())
                     // None over its own list, which it would cover; after the list closes, only
                     // once the pointer has left and come back (`TooltipMachine`).
                     .tip(isOpen ? "" : String(localized: "Needs You"))
@@ -250,23 +254,12 @@
                     .padding(.trailing, overhang)
             }
             .buttonStyle(.clickable)
-            .glassEffect(.regular.interactive(), in: CircleBelowLeft(margin: overhang))
             .accessibilityLabel(Text("Needs you"))
             .accessibilityValue(Text(count, format: .number))
             .accessibilityAddTraits(isOpen ? .isSelected : [])
             // The footer lays out the circle alone.
             .padding(.top, -overhang)
             .padding(.trailing, -overhang)
-        }
-    }
-
-    /// A circle in the bottom left of its frame, `margin` in from the top and the right.
-    private struct CircleBelowLeft: Shape {
-        let margin: CGFloat
-
-        func path(in rect: CGRect) -> Path {
-            let side = min(rect.width, rect.height) - margin
-            return Circle().path(in: CGRect(x: rect.minX, y: rect.minY + margin, width: side, height: side))
         }
     }
 
