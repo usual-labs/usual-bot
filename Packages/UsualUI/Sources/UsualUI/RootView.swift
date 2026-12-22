@@ -586,20 +586,21 @@ struct ContactsSplitView<Footer: View>: View {
             }, saveSettings: saveRoomSettings, updateMembers: updateRoomMembers)
     }
 
-    /// Hiding or deleting the open Bot, or deleting the open room, closes its chat: on the Mac the
-    /// chat below it in the sidebar opens, or the one above; on iPhone you're back at the list.
-    /// Asked while it's still listed; what it returns runs once it's gone.
-    /// Diagnostics' word for what the window shows, and a line when the chat changes.
+    /// Diagnostics' word for what the window shows, and a line when the chat changes. Off, only
+    /// the ID is kept, with nothing looked up or hashed.
     private func traceShown(old: Contact.ID?, _ selected: Contact.ID?) {
-        let contact = contacts.first { $0.id == selected }
+        guard Diagnostics.isRecording else {
+            Diagnostics.showing(selected == nil ? "list" : "chat", chat: selected)
+            return
+        }
         let screen: String =
-            switch contact?.kind {
+            switch contacts.first(where: { $0.id == selected })?.kind {
             case nil: "list"
             case .agent: "chat"
             case .room: "room"
             }
-        Diagnostics.showing(screen, chat: selected.map(Trace.tag))
-        guard old != selected, Diagnostics.isRecording else { return }
+        Diagnostics.showing(screen, chat: selected)
+        guard old != selected else { return }
         Trace.verbose(
             selected == nil ? "ui.chat_close" : "ui.chat_open",
             Trace.fields(
@@ -607,6 +608,9 @@ struct ContactsSplitView<Footer: View>: View {
                 old.map { "from=\(Trace.tag($0))" } ?? ""))
     }
 
+    /// Hiding or deleting the open Bot, or deleting the open room, closes its chat: on the Mac the
+    /// chat below it in the sidebar opens, or the one above; on iPhone you're back at the list.
+    /// Asked while it's still listed; what it returns runs once it's gone.
     private func leave(_ contact: Contact) -> () -> Void {
         #if os(macOS)
             let ids = shownChats.map(\.id)

@@ -57,6 +57,34 @@ class DiagnosticsSummaryTests(unittest.TestCase):
         self.assertIn("-3.00s  ui.scroll", out)
         self.assertIn("metrickit-", out)
 
+    def test_by_uptime_compares_the_first_hour_with_the_last(self):
+        def at(hours, minutes, event, **fields):
+            seconds = hours * 3600 + minutes * 60
+            return json.dumps({"t": "2026-12-22T16:00:00.000Z", "up": seconds * 1000, "s": "0000abcd", "e": event,
+                               **fields})
+        text = "\n".join([
+            at(0, 0, "session.start", build="7"),
+            at(0, 5, "chat.switch", ms=120),
+            at(0, 6, "chat.switch", ms=140),
+            at(0, 10, "perf.stall", ms=150),
+            at(0, 30, "perf.sample", reason="minute", mem_mb=140.0, threads=20, busy_ms=900, turns=400,
+               built_total=400, read_work=2),
+            at(2, 5, "chat.switch", ms=380),
+            at(2, 10, "perf.stall", ms=700),
+            at(2, 11, "perf.stall", ms=900),
+            at(2, 12, "perf.frames_late", count=4, frames=60, worst_ms=80.0, expected_ms=16.7),
+            at(2, 30, "perf.sample", reason="minute", mem_mb=610.0, threads=21, busy_ms=4000, turns=410,
+               built_total=5200, read_work=90),
+        ])
+        out = "\n".join(reader.by_uptime(reader.load(self.export(text))[0]))
+        self.assertIn("switch_med", out)
+        self.assertIn("Hour 0 against hour 2:", out)
+        self.assertIn("stalls 1 → 2", out)
+        self.assertIn("switch_med 130 → 380", out)
+        self.assertIn("mem_mb 140 → 610", out)
+        self.assertIn("built_total 400 → 5200", out)
+        self.assertIn("read_work 2 → 90", out)
+
 
 if __name__ == "__main__":
     unittest.main()

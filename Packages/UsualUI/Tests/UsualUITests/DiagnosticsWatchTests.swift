@@ -43,6 +43,24 @@ struct DiagnosticsWatchTests {
         #expect(counter.finish()?.late == 1)
     }
 
+    /// Frames that stopped for longer than a second (asleep, hidden, suspended) aren't one late
+    /// frame of that length: the counting starts again after them.
+    @Test func aGapOverASecondIsTimeAwayNotALateFrame() {
+        var counter = LateFrameCounter()
+        var said: [LateFrameCounter.Second] = []
+        for index in 0..<30 {
+            if let second = counter.frame(at: Double(index) * Self.frame, expected: Self.frame) { said.append(second) }
+        }
+        // The Mac slept for an hour.
+        for index in 0..<30 {
+            let time = 3_600 + Double(index) * Self.frame
+            if let second = counter.frame(at: time, expected: Self.frame) { said.append(second) }
+        }
+        if let second = counter.finish() { said.append(second) }
+        #expect(said.isEmpty)
+        #expect(counter.ring.allSatisfy { $0 < 1 })
+    }
+
     @Test func aBurstEndsAfterItsGap() {
         var burst: InputBurst?
         #expect(InputBurst.add(&burst, at: 10, distance: -30, gap: 0.5) == nil)
@@ -52,6 +70,19 @@ struct DiagnosticsWatchTests {
         #expect(ended == InputBurst(started: 10, last: 10.6, count: 3, distance: 60))
         #expect(ended?.ms == 600)
         #expect(burst?.count == 1)
+    }
+
+    /// A sample says each built conversation's size, largest first, and the totals: never which.
+    @MainActor @Test func builtTranscriptsAreCountsLargestFirst() {
+        let fields = BuiltTranscripts.fields([
+            .init(items: 300, built: 40, reloads: 1), .init(items: 1_394, built: 1_394, reloads: 0),
+            .init(items: 12, built: 12, reloads: 3),
+        ])
+        #expect(
+            fields
+                == "transcripts=3 kept_items=1394,300,12 kept_built=1394,40,12 kept_reloads=0,1,3 items_total=1706 "
+                + "built_total=1446 built_max=1394")
+        #expect(BuiltTranscripts.fields([]) == "transcripts=0 items_total=0 built_total=0 built_max=0")
     }
 
     @Test func settingsSaysTheSizeAndTheDays() {

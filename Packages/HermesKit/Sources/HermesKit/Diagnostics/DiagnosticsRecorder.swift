@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import os
 
@@ -8,6 +9,10 @@ import os
 /// appends them every few seconds, when the app goes inactive and when it quits, each flush one
 /// write of whole lines. A crash loses what was buffered, and at worst cuts the last line short,
 /// which the reader skips. Off, there's no buffer, no file and no timer.
+///
+/// A write that fails (the disk full, the file taken away) drops that file, and the lines until a
+/// new one opens are counted as lost. A new file is tried at a flush a minute later, no sooner, so
+/// a full disk costs one try a minute and never a loop.
 final class DiagnosticsRecorder: @unchecked Sendable {
     // @unchecked: `pending` is behind its lock; everything else is touched only on `queue`.
 
@@ -31,6 +36,13 @@ final class DiagnosticsRecorder: @unchecked Sendable {
     /// Once per file: the build, device, system and settings the lines ran under.
     let header: @Sendable () -> [String: String]
     private let flushEvery: DispatchTimeInterval
+    /// Where this device's key for `Trace.tag`s is kept (`DiagnosticsLine.salted`): beside the
+    /// folder, so an export of the folder never holds it.
+    let saltFile: URL
+    /// Appends to the file; tests give one that fails.
+    private let writer: @Sendable (FileHandle, Data) throws -> Void
+    private let clock: @Sendable () -> Date
+    static let retryAfter: TimeInterval = 60
 
     private let pending = OSAllocatedUnfairLock<(entries: [Entry], lost: Int)?>(initialState: nil)
     private let queue = DispatchQueue(label: "UsualBot.diagnostics", qos: .utility)
@@ -42,16 +54,31 @@ final class DiagnosticsRecorder: @unchecked Sendable {
     /// Files this launch has started.
     private var parts = 0
     private(set) var session = ""
+    private var salt: SymmetricKey?
+    /// After a failed write: when a new file may be tried, and the lines lost meanwhile.
+    private var retryAt: Date?
+    private var lostWhileFailing = 0
+    /// Files tried, for tests.
+    private var opens = 0
 
     init(
         folder: URL, limits: Limits = Limits(), flushEvery: DispatchTimeInterval = .seconds(5),
+        saltFile: URL? = nil,
+        writer: @escaping @Sendable (FileHandle, Data) throws -> Void = { try $0.write(contentsOf: $1) },
+        clock: @escaping @Sendable () -> Date = { .now },
         header: @escaping @Sendable () -> [String: String] = { [:] }
     ) {
         self.folder = folder
         self.limits = limits
         self.flushEvery = flushEvery
+        self.saltFile = saltFile ?? folder.deletingLastPathComponent().appending(path: "DiagnosticsKey")
+        self.writer = writer
+        self.clock = clock
         self.header = header
     }
+
+    /// Files tried since this recorder was made.
+    var fileOpens: Int { queue.sync { opens } }
 
     var isOn: Bool { pending.withLock { $0 != nil } }
 
@@ -77,6 +104,9 @@ final class DiagnosticsRecorder: @unchecked Sendable {
         queue.async { [self] in
             session = Self.newSession()
             parts = 0
+            salt = Self.salt(at: saltFile)
+            retryAt = nil
+            lostWhileFailing = 0
             openFile()
             let timer = DispatchSource.makeTimerSource(queue: queue)
             timer.schedule(deadline: .now() + flushEvery, repeating: flushEvery, leeway: .seconds(2))
@@ -122,42 +152,64 @@ final class DiagnosticsRecorder: @unchecked Sendable {
     }
 
     private func write(_ batch: (entries: [Entry], lost: Int)) {
-        guard handle != nil, !batch.entries.isEmpty || batch.lost > 0 else { return }
+        guard !batch.entries.isEmpty || batch.lost > 0 else { return }
+        if handle == nil, let retryAt, clock() >= retryAt {
+            self.retryAt = nil
+            openFile()
+        }
+        guard handle != nil else {
+            if retryAt != nil { lostWhileFailing += batch.entries.count + batch.lost }
+            return
+        }
         var text = ""
-        if batch.lost > 0, let first = batch.entries.first {
+        let lost = batch.lost + lostWhileFailing
+        if lost > 0, let first = batch.entries.first {
             text +=
                 DiagnosticsLine.json(
-                    "diag.lost lines=\(batch.lost)", at: first.at, sinceLaunch: first.sinceLaunch, session: session)!
+                    "diag.lost lines=\(lost)", at: first.at, sinceLaunch: first.sinceLaunch, session: session)!
                 + "\n"
         }
         for entry in batch.entries {
             guard
                 let line = DiagnosticsLine.json(
-                    entry.text, at: entry.at, sinceLaunch: entry.sinceLaunch, session: session)
+                    entry.text, at: entry.at, sinceLaunch: entry.sinceLaunch, session: session,
+                    tags: salt.map { .salted($0) } ?? .leftOut)
             else { continue }
             text += line + "\n"
         }
-        append(Data(text.utf8))
+        guard append(Data(text.utf8)) else { return }
+        lostWhileFailing = 0
         if written >= limits.fileBytes {
             try? handle?.close()
             openFile()
         }
     }
 
-    private func append(_ data: Data) {
-        guard let handle, !data.isEmpty else { return }
+    /// `false` when the write failed, and the file was dropped.
+    @discardableResult private func append(_ data: Data) -> Bool {
+        guard let handle else { return false }
+        guard !data.isEmpty else { return true }
         do {
-            try handle.write(contentsOf: data)
+            try writer(handle, data)
             written += Int64(data.count)
+            return true
         } catch {
-            // The disk is full, or the file went (Delete). Start again with a new one.
-            try? handle.close()
-            self.handle = nil
-            openFile()
+            failed()
+            return false
         }
     }
 
+    /// The disk is full, or the file went: drop it, and try a new one a minute from now.
+    private func failed() {
+        try? handle?.close()
+        handle = nil
+        if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
+        fileURL = nil
+        retryAt = clock().addingTimeInterval(Self.retryAfter)
+    }
+
     private func openFile() {
+        opens += 1
         let manager = FileManager.default
         try? manager.createDirectory(at: folder, withIntermediateDirectories: true)
         var values = URLResourceValues()
@@ -171,7 +223,10 @@ final class DiagnosticsRecorder: @unchecked Sendable {
         guard !manager.fileExists(atPath: url.path(percentEncoded: false)),
             manager.createFile(atPath: url.path(percentEncoded: false), contents: nil),
             let handle = try? FileHandle(forWritingTo: url)
-        else { return }
+        else {
+            retryAt = clock().addingTimeInterval(Self.retryAfter)
+            return
+        }
         self.handle = handle
         fileURL = url
         written = 0
@@ -181,7 +236,7 @@ final class DiagnosticsRecorder: @unchecked Sendable {
         fields["e"] = "session.start"
         fields["up"] = String(Trace.milliseconds(since: Trace.launched))
         if let data = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]) {
-            append(data + Data("\n".utf8))
+            guard append(data + Data("\n".utf8)) else { return }
         }
         prune()
     }
@@ -251,6 +306,26 @@ final class DiagnosticsRecorder: @unchecked Sendable {
     func withFilesWritten<T>(_ work: (URL) throws -> T) rethrows -> T {
         flush(wait: true)
         return try queue.sync { try work(folder) }
+    }
+
+    /// This device's key for tags: made once, kept beside the folder, never in an export or a
+    /// backup. `nil` when it can't be kept, and then tags are left out (`DiagnosticsLine`).
+    static func salt(at url: URL) -> SymmetricKey? {
+        if let data = try? Data(contentsOf: url), data.count == 32 { return SymmetricKey(data: data) }
+        let key = SymmetricKey(size: .bits256)
+        let data = key.withUnsafeBytes { Data($0) }
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        } catch {
+            return nil
+        }
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var url = url
+        try? url.setResourceValues(values)
+        return key
     }
 
     /// Eight hex digits, for lines from one launch.

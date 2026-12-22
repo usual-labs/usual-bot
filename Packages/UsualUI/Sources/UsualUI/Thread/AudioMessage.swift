@@ -287,6 +287,7 @@ struct Waveform: View {
 @MainActor enum KnownAudio {
     /// Levels are 64 numbers each; this many memos is well under a megabyte.
     private static var phases = RecentCache<String, PlayablePhase<AudioSummary>>(limit: 1000)
+    static var cacheSize: Int { phases.sizes.newer + phases.sizes.older }
 
     static func phase(_ key: String) -> PlayablePhase<AudioSummary>? { phases.value(key) }
 

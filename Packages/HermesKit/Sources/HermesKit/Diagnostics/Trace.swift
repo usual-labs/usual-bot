@@ -11,7 +11,8 @@ import os
 /// random IDs and `tag`s: never words, names, paths or tokens. Lines are `notice`s, the lowest level
 /// iOS keeps for `log collect`. The last few minutes of them are also kept in memory, for a problem
 /// report to show (`recent`, `ReportRedaction`). While Settings › Diagnostics records, each line
-/// also goes to a file on the device (`Diagnostics`), and so do spans too quick for the log.
+/// also goes to a file on the device (`Diagnostics`), and so do spans too quick for the log and
+/// `verbose` lines, which go nowhere else.
 public enum Trace {
     static let log = Logger(subsystem: "UsualBot", category: "perf")
     static let signposter = OSSignposter(subsystem: "UsualBot", category: "perf")
@@ -28,11 +29,13 @@ public enum Trace {
         Diagnostics.record(line, at: now)
     }
 
-    /// `event`, only while Settings › Diagnostics records: the many small lines (a scroll, a
-    /// sheet, a send) that would otherwise crowd the system log and a problem report's events.
+    /// A line for the diagnostics file alone, only while Settings › Diagnostics records: the many
+    /// small lines (a scroll, a sheet, a send) that would crowd the system log and a problem
+    /// report's events, so they go to neither.
     public static func verbose(_ name: String, _ fields: @autoclosure () -> String = "") {
         guard Diagnostics.isRecording else { return }
-        event(name, fields())
+        let fields = fields()
+        Diagnostics.record(fields.isEmpty ? name : name + " " + fields, at: .now)
     }
 
     /// A line `event` logged, and when.
@@ -115,10 +118,11 @@ public enum Trace {
 
     private static let logged = OSAllocatedUnfairLock(initialState: Set<String>())
 
-    /// `event`, only the first time this process logs `name`: steps of a launch.
-    public static func first(_ name: String, _ fields: String = "") {
+    /// `event`, only the first time this process logs `name`: steps of a launch. `fields` are
+    /// worked out only then.
+    public static func first(_ name: String, _ fields: @autoclosure () -> String = "") {
         guard logged.withLock({ $0.insert(name).inserted }) else { return }
-        event(name, Trace.fields(fields, since(launched, "since_launch_ms")))
+        event(name, Trace.fields(fields(), since(launched, "since_launch_ms")))
     }
 
     public static func fields(_ parts: String...) -> String {

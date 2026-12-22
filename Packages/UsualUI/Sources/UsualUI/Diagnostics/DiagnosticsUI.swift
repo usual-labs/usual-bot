@@ -2,6 +2,12 @@ import HermesKit
 import QuartzCore
 import SwiftUI
 
+#if os(macOS)
+    import AppKit
+#else
+    import UIKit
+#endif
+
 /// The views' part of Settings › Diagnostics (`Diagnostics` in HermesKit): frames, input, the
 /// views' counts in each sample, and the names of sheets and panels as they open.
 @MainActor public enum DiagnosticsUI {
@@ -66,8 +72,53 @@ import SwiftUI
                 "row_bodies=\(ran.rowBodies)", "hidden_rows=\(ran.hiddenRowBodies)", "texts=\(ran.texts)",
                 "hidden_texts=\(ran.hiddenTexts)", "measures=\(ran.measures)",
                 "hidden_measures=\(ran.hiddenMeasures)", "kept=\(PerfCounts.keptChats)",
-                "chats_loaded=\(loaded.chats)", "rows=\(loaded.rows)")
+                "chats_loaded=\(loaded.chats)", "rows=\(loaded.rows)",
+                BuiltTranscripts.fields(Array(BuiltTranscripts.sizes.values)), model?.heldCounts ?? "", heldCounts)
         }
+        Diagnostics.watchers.append { on in watchActive(on) }
+    }
+
+    /// What the views hold that could grow the longer the app runs: the caches' sizes (Markdown's
+    /// two generations), decoded images' bytes and the windows open. Counts only.
+    static var heldCounts: String {
+        let markdown = MarkdownBlock.cacheSizes
+        let detected = DetectedText.cacheSizes
+        #if os(macOS)
+            let windows = NSApp.windows.count(where: \.isVisible)
+        #else
+            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .reduce(0) { $0 + $1.windows.count(where: { !$0.isHidden }) }
+        #endif
+        return Trace.fields(
+            "md_newer=\(markdown.newer)", "md_older=\(markdown.older)", "detected=\(detected.found)",
+            "marked=\(detected.marked)", "audio=\(KnownAudio.cacheSize)", "json=\(JSONNode.cacheSize)",
+            "image_kb=\(DecodedImages.shared.bytes / 1024)", "windows=\(windows)")
+    }
+
+    private static var activeObservers: [any NSObjectProtocol] = []
+
+    /// The stall watch's watchdog runs only while the app is active (`Diagnostics.appActive`).
+    private static func watchActive(_ on: Bool) {
+        let center = NotificationCenter.default
+        for observer in activeObservers { center.removeObserver(observer) }
+        activeObservers = []
+        guard on else { return }
+        #if os(macOS)
+            let became = NSApplication.didBecomeActiveNotification
+            let resigned = NSApplication.didResignActiveNotification
+            let isActive = NSApp.isActive
+        #else
+            let became = UIApplication.didBecomeActiveNotification
+            let resigned = UIApplication.willResignActiveNotification
+            let isActive = UIApplication.shared.applicationState == .active
+        #endif
+        for (name, active) in [(became, true), (resigned, false)] {
+            activeObservers.append(
+                center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                    MainActor.assumeIsolated { Diagnostics.appActive(active) }
+                })
+        }
+        Diagnostics.appActive(isActive)
     }
 }
 

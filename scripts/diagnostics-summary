@@ -3,9 +3,10 @@
 
     scripts/diagnostics-summary "Usual Bot Diagnostics 20261222-161500.zip"
 
-Takes the zip, or a folder of its files. Prints the sessions, the worst stalls with what was on
-screen, bursts of late frames, the slowest timed steps by name, CPU and memory over time, and what
-happened in the ten seconds before each mark. Plain Python 3, nothing to install.
+Takes the zip, or a folder of its files. Prints the sessions, what changed hour by hour since each
+launch (for what gets worse the longer the app runs), the worst stalls with what was on screen,
+bursts of late frames, the slowest timed steps by name, CPU and memory over time, and what happened
+in the ten seconds before each mark. Plain Python 3, nothing to install.
 
 Each `.jsonl` file is one launch: one JSON object per line (`t` wall time, `up` milliseconds since
 launch, `s` the session, `e` the event, then its fields). A line a crash cut short is skipped.
@@ -120,6 +121,82 @@ def sessions(events):
     return lines
 
 
+# A sample's counts added up over an hour, and those whose last value in the hour is what it held.
+UPTIME_SUMS = ("busy_ms", "turns", "presence_sent", "presence_failed")
+UPTIME_HELD = (
+    "mem_mb", "threads", "transcripts", "items_total", "built_total", "built_max", "read_work",
+    "early_sessions", "early_events", "md_newer", "md_older", "detected", "marked", "audio", "json",
+    "image_kb", "windows",
+)
+
+
+def by_uptime(events):
+    """Per session, a row per hour since launch: stalls, late frames, chat switches, memory and
+    the samples' counts, then the first hour against the last."""
+    lines = []
+    by_session = {}
+    for event in events:
+        by_session.setdefault(event.get("s", "?"), []).append(event)
+    for session, items in by_session.items():
+        hours = {}
+        for event in items:
+            hour = int(number(event.get("up")) // 3_600_000)
+            row = hours.setdefault(hour, {"minutes": 0, "stalls": 0, "stall_ms": 0, "late_s": 0, "switches": []})
+            name = event["e"]
+            if name == "perf.stall":
+                row["stalls"] += 1
+                row["stall_ms"] += int(number(event.get("ms")))
+            elif name == "perf.frames_late":
+                row["late_s"] += 1
+            elif name == "chat.switch":
+                row["switches"].append(number(event.get("ms")))
+            elif name == "perf.sample":
+                if event.get("reason") == "minute":
+                    row["minutes"] += 1
+                for key in UPTIME_SUMS:
+                    if key in event:
+                        row[key] = row.get(key, 0) + number(event[key])
+                for key in UPTIME_HELD:
+                    if key in event:
+                        row[key] = number(event[key])
+        if not hours:
+            continue
+        columns = ["hour", "minutes", "stalls", "stall_ms", "late_s", "switch_med", "switch_max", *UPTIME_SUMS, *UPTIME_HELD]
+        table = []
+        for hour in sorted(hours):
+            row = hours[hour]
+            switches = row["switches"]
+            row["switch_med"] = statistics.median(switches) if switches else None
+            row["switch_max"] = max(switches) if switches else None
+            row["hour"] = hour
+            table.append(row)
+        def show(value):
+            if value is None:
+                return "-"
+            return f"{value:.0f}" if isinstance(value, float) else str(value)
+        cells = [[show(row.get(column)) for column in columns] for row in table]
+        widths = [max(len(column), *(len(cell[index]) for cell in cells)) for index, column in enumerate(columns)]
+        lines.append(f"  Session {session}")
+        lines.append("  " + " ".join(column.rjust(width) for column, width in zip(columns, widths)))
+        for cell in cells:
+            lines.append("  " + " ".join(value.rjust(width) for value, width in zip(cell, widths)))
+        # Counts over an hour are compared only between hours mostly recorded: a last hour of a
+        # few minutes would look like everything got better.
+        full = [row for row in table if row["minutes"] >= 30] or table
+        first, last = full[0], full[-1]
+        if first is last:
+            lines.append("  One hour recorded: nothing to compare yet.")
+            continue
+        changes = []
+        for column in columns[2:]:
+            before, after = first.get(column), last.get(column)
+            if before is not None and after is not None and show(before) != show(after):
+                changes.append(f"{column} {show(before)} → {show(after)}")
+        lines.append(
+            f"  Hour {first['hour']} against hour {last['hour']}: " + (", ".join(changes) if changes else "no change"))
+    return lines
+
+
 def worst_stalls(events, count=10):
     stalls = [event for event in events if event["e"] in ("perf.stall", "perf.hang")]
     stalls.sort(key=lambda event: -number(event.get("ms")))
@@ -215,6 +292,7 @@ def summary(path):
     out = [f"{len(events)} lines" + (f", {broken} broken lines skipped" if broken else "")]
     parts = [
         ("Sessions", sessions(events)),
+        ("By uptime", by_uptime(events)),
         ("Worst stalls", worst_stalls(events)),
         ("Late-frame bursts", late_frame_bursts(events)),
         ("Slowest timed steps", slowest_spans(events)),

@@ -68,8 +68,8 @@ struct TurnTiming {
                     Trace.since(submittedAt, "since_submit_ms"), "deltas=\(deltas)"))
             // The reply's words show whole as it ends: how long until the frame that shows them.
             if Diagnostics.isRecording { Diagnostics.untilFrame?("turn.shown", "chat=\(tag)") }
-            if Diagnostics.isRecording, let second, second.deltas > 0 {
-                Trace.event(
+            if let second, second.deltas > 0 {
+                Trace.verbose(
                     "turn.rate", "chat=\(tag) events=\(second.deltas) ms=\(Trace.milliseconds(since: second.start))")
             }
             second = nil
@@ -92,7 +92,7 @@ struct TurnTiming {
         }
         current.deltas += 1
         if now - current.start >= .seconds(1) {
-            Trace.event(
+            Trace.verbose(
                 "turn.rate",
                 "chat=\(Trace.tag(chat)) events=\(current.deltas) ms=\(Trace.milliseconds(now - current.start))")
             second = (now, 0)

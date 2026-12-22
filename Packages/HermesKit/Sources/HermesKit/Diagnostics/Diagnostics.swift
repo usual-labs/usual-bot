@@ -19,7 +19,7 @@ public enum Diagnostics {
         .appending(path: Bundle.main.bundleIdentifier ?? "UsualBot", directoryHint: .isDirectory)
         .appending(path: "Diagnostics", directoryHint: .isDirectory)
     /// Replaced only by tests, before recording starts, to write somewhere of their own.
-    nonisolated(unsafe) static var recorder = DiagnosticsRecorder(folder: defaultFolder) { header() }
+    nonisolated(unsafe) static var recorder = DiagnosticsRecorder(folder: defaultFolder, header: { header() })
     static var folder: URL { recorder.folder }
 
     /// Settings the app adds to each file's first line, such as `zoom` and `appearance`. Called
@@ -31,8 +31,18 @@ public enum Diagnostics {
 
     /// A `Trace` line, while recording.
     static func record(_ line: String, at date: Date) {
+        guard recorder.isOn else { return }
         recorder.record(line, at: date, sinceLaunch: Trace.milliseconds(since: Trace.launched))
+        let name = line.prefix { $0 != " " }
+        recent.withLock { names in
+            names.append((date, String(name)))
+            if names.count > 6 { names.removeFirst(names.count - 6) }
+        }
     }
+
+    /// The last few lines' names, for a stall's or a mark's context: `verbose` lines aren't in
+    /// `Trace.recent`.
+    private static let recent = OSAllocatedUnfairLock(initialState: [(at: Date, name: String)]())
 
     // MARK: - On and off
 
@@ -106,6 +116,32 @@ public enum Diagnostics {
         recorder.stop()
     }
 
+    /// Counts since the last sample, by name (`presence_sent`), while recording.
+    private static let counts = OSAllocatedUnfairLock(initialState: [String: Int]())
+    /// Named here so a sample says 0 rather than leaving them out.
+    private static let countedNames = ["presence_sent", "presence_failed"]
+
+    /// One more `name` for the next sample.
+    public static func count(_ name: String) {
+        guard recorder.isOn else { return }
+        counts.withLock { $0[name, default: 0] += 1 }
+    }
+
+    private static func takeCounts() -> String {
+        let taken = counts.withLock { counts in
+            defer { counts = [:] }
+            return counts
+        }
+        let names = Set(countedNames).union(taken.keys).sorted()
+        return names.map { "\($0)=\(taken[$0] ?? 0)" }.joined(separator: " ")
+    }
+
+    /// The app became active or stopped being: `StallWatch` drops the turn and pauses its
+    /// watchdog while inactive.
+    @MainActor public static func appActive(_ isActive: Bool) {
+        stalls?.active(isActive)
+    }
+
     /// Writes what's waiting: the app went inactive, or `wait`, it's quitting.
     public static func flush(wait: Bool = false) {
         guard recorder.isOn else { return }
@@ -116,13 +152,14 @@ public enum Diagnostics {
 
     private struct Context {
         var screen = "none"
+        /// The chat's ID, made a tag only when a line needs it.
         var chat: String?
         var sheets: [String] = []
     }
 
     private static let shown = OSAllocatedUnfairLock(initialState: Context())
 
-    /// The window's place: `list`, `chat`, `room`, `settings`; `chat` its `Trace.tag`.
+    /// The window's place: `list`, `chat`, `room`, `settings`; `chat` the open chat's ID.
     public static func showing(_ screen: String, chat: String? = nil) {
         shown.withLock {
             $0.screen = screen
@@ -139,16 +176,17 @@ public enum Diagnostics {
                 context.sheets.remove(at: index)
             }
         }
-        if isRecording { Trace.event(open ? "ui.sheet" : "ui.sheet_close", "name=\(name)") }
+        Trace.verbose(open ? "ui.sheet" : "ui.sheet_close", "name=\(name)")
     }
 
     /// `screen=… chat=… sheet=… last=…`: what a stall or a mark happened in, with the names of
     /// the last few events before it.
     static var context: String {
         let shown = shown.withLock { $0 }
-        let last = Trace.recent(within: 10).suffix(6).compactMap { $0.text.split(separator: " ").first }
+        let now = Date.now
+        let last = recent.withLock { $0 }.filter { now.timeIntervalSince($0.at) <= 10 }.map(\.name)
         return Trace.fields(
-            "screen=\(shown.screen)", shown.chat.map { "chat=\($0)" } ?? "",
+            "screen=\(shown.screen)", shown.chat.map { "chat=\(Trace.tag($0))" } ?? "",
             shown.sheets.last.map { "sheet=\($0)" } ?? "",
             last.isEmpty ? "" : "last=" + last.joined(separator: ","))
     }
@@ -164,8 +202,15 @@ public enum Diagnostics {
     /// The process's CPU since the last sample, its memory and threads, and the app's counts.
     @MainActor static func sample(_ reason: String) {
         let now = ResourceSample.now()
+        // The minute's own: how much of it the main thread spent in turns, and the counts.
+        var minute = ""
+        if reason == "minute" {
+            let busy = stalls?.takeBusy() ?? (.zero, 0)
+            minute = Trace.fields("busy_ms=\(Trace.milliseconds(busy.busy)) turns=\(busy.turns)", takeCounts())
+        }
         Trace.event(
-            "perf.sample", Trace.fields("reason=\(reason)", now.fields(since: lastSample), sampleFields?() ?? ""))
+            "perf.sample",
+            Trace.fields("reason=\(reason)", now.fields(since: lastSample), minute, sampleFields?() ?? ""))
         lastSample = now
     }
 

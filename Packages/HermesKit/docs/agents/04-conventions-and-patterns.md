@@ -20,12 +20,15 @@ stable `ErrorCode`; a new code needs a row in `docs/guides/error-codes.md` (`Err
 the fixed ones).
 
 While Record diagnostics is on, `Diagnostics` also appends each `Trace` line to a JSON-lines file
-(`DiagnosticsLine` turns it into fields), and `Trace.verbose` lines, which log nothing otherwise,
-go there too. `DiagnosticsLine` refuses values with spaces, slashes, quotes, `@`, hosts or
-addresses, but a single plain word still gets through: Trace's rule for callers is what keeps names
-out of the file. Spans ended with `logging: false` are written to the file anyway, so every gateway
-call is timed there. Off means no file, no buffer and no timers; `scripts/diagnostics-summary`
-reads an export.
+(`DiagnosticsLine` turns it into fields). `Trace.verbose` lines go to that file only, never the
+system log or the ring a problem report reads. `DiagnosticsLine` refuses values with spaces,
+slashes, quotes, `@` or `:`, and dotted values other than a plain decimal, so no sentence, path,
+dotted host or IPv4/IPv6 address gets in; a single plain word still does, a host name without dots
+included, so Trace's rule for callers is what keeps names out of the file. `Trace.tag` stays
+unsalted (the plugin's `push.tag` pins it), so the recorder hashes `chat`, `from` and `device` tags
+again with a per-install key kept beside the folder (`DiagnosticsKey`), never in an export. Spans
+ended with `logging: false` are written to the file anyway, so every gateway call is timed there.
+Off means no file, no buffer and no timers; `scripts/diagnostics-summary` reads an export.
 
 ## Maintenance rule
 

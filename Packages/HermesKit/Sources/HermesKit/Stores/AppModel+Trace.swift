@@ -45,6 +45,14 @@ extension AppModel {
     public var loadedRows: (chats: Int, rows: Int) {
         (threads.count, threads.values.reduce(0) { $0 + $1.state.items.count })
     }
+
+    /// For diagnostics' samples: what the model holds that could grow the longer the app runs.
+    /// Counts only.
+    public var heldCounts: String {
+        Trace.fields(
+            "read_work=\(readSync.workCount)", "early_sessions=\(earlyEvents.count)",
+            "early_events=\(earlyEvents.values.reduce(0) { $0 + $1.count })")
+    }
 }
 
 extension AppModel {

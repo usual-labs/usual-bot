@@ -42,6 +42,8 @@ struct TranscriptView: View, @MainActor Equatable {
             of: items, cardsAt: cardsIndex, from: start, until: end < items.count ? end : nil, folding: exchanges,
             showingTools: showsTools, keeping: kept)
         let lineRow = Self.newLineRow(in: rows, items: items, line: newLine)
+        let _ = BuiltTranscripts.note(
+            thread.contactID, items: items.count, built: end - start, reloads: thread.transcriptLoad)
         // A reloaded transcript numbers its items afresh, so a position kept by item would now
         // point at an older message: start over at the newest one.
         ConversationScroll(
@@ -94,6 +96,7 @@ struct TranscriptView: View, @MainActor Equatable {
         }
         .environment(\.waitingAsks, thread.waitingAsks)
         .onAppear { window.hold(items) }
+        .onDisappear { BuiltTranscripts.forget(thread.contactID) }
         .modifier(WhenShown(waiting: waiting, agentName: agentName, opened: opened))
         .modifier(
             ConversationHaptics(

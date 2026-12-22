@@ -237,7 +237,7 @@ public final class AppModel {
     /// The gateway process's event numbering, for replaying what a short drop missed.
     @ObservationIgnored private var replayEpoch: String?
     /// Events for a session no chat holds yet, by session: what arrived while a chat attached.
-    @ObservationIgnored private var earlyEvents: [String: [GatewayEvent]] = [:]
+    @ObservationIgnored private(set) var earlyEvents: [String: [GatewayEvent]] = [:]
     @ObservationIgnored var threads: [Contact.ID: ChatThread] = [:]
     @ObservationIgnored var routineLists: [Contact.ID: RoutineList] = [:]
     /// The gateway's Hermes version, read once for what its cron routes take (`routineFeatures()`).

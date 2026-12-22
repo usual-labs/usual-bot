@@ -21,6 +21,9 @@ struct LateFrameCounter {
 
     /// The last gaps, newest last, written out around a stall or a burst of late frames.
     static let ringSize = 120
+    /// A gap longer than this isn't a late frame but frames that stopped: the display asleep, the
+    /// app hidden or suspended. A main thread held that long is a stall, which `StallWatch` reports.
+    static let longestGap = 1.0
     private(set) var ring: [Double] = []
     private var last: Double?
     private var current: (start: Double, second: Second)?
@@ -34,6 +37,11 @@ struct LateFrameCounter {
             return nil
         }
         let gap = time - last
+        if gap > Self.longestGap {
+            let ended = finish()
+            current = (time, Second(frames: 0, late: 0, worst: 0, expected: expected))
+            return ended
+        }
         ring.append(gap)
         if ring.count > Self.ringSize { ring.removeFirst(ring.count - Self.ringSize) }
         var ended: Second?
@@ -67,10 +75,18 @@ struct LateFrameCounter {
 /// render server or GPU drops after, nor a frame that had nothing new to draw.
 @MainActor final class FrameWatch: NSObject {
     static let shared = FrameWatch()
+    /// Run-loop modes of tests' own, the link runs in as well as the common ones.
+    static var alsoModes: [RunLoop.Mode] = []
 
     var isOn = false {
-        didSet { if !isOn { stopLink() } }
+        didSet {
+            if !isOn { stopLink() }
+            watchActive()
+        }
     }
+    /// Going inactive stops the link: a frame after the Mac sleeps or the iPhone suspends would
+    /// otherwise count the time away as a gap.
+    private var resigning: (any NSObjectProtocol)?
     private var link: CADisplayLink?
     private var lastPoke: CFTimeInterval = 0
     private var counter = LateFrameCounter()
@@ -93,6 +109,7 @@ struct LateFrameCounter {
             let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         #endif
         link.add(to: .main, forMode: .common)
+        for mode in Self.alsoModes { link.add(to: .main, forMode: mode) }
         self.link = link
     }
 
@@ -106,6 +123,23 @@ struct LateFrameCounter {
             writeRing()
         }
         if CACurrentMediaTime() - lastPoke > 1 { stopLink() }
+    }
+
+    private func watchActive() {
+        if isOn, resigning == nil {
+            #if os(macOS)
+                let name = NSApplication.didResignActiveNotification
+            #else
+                let name = UIApplication.willResignActiveNotification
+            #endif
+            resigning = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
+                [weak self] _ in
+                MainActor.assumeIsolated { self?.stopLink() }
+            }
+        } else if !isOn, let resigning {
+            NotificationCenter.default.removeObserver(resigning)
+            self.resigning = nil
+        }
     }
 
     private func stopLink() {

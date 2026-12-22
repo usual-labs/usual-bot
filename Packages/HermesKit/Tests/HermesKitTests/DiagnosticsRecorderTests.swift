@@ -69,7 +69,7 @@ struct DiagnosticsRecorderTests {
     @Test func whatTheRecorderWritesHoldsNoWordsWhateverItWasGiven() throws {
         let folder = Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let recorder = DiagnosticsRecorder(folder: folder) { ["build": "1"] }
+        let recorder = DiagnosticsRecorder(folder: folder, header: { ["build": "1"] })
         recorder.start()
         recorder.record(Self.leaky, at: .now, sinceLaunch: 1)
         recorder.record("Some sentence someone typed", at: .now, sinceLaunch: 2)

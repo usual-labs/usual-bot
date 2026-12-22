@@ -51,7 +51,8 @@ struct InputBurst: Equatable {
     #if os(macOS)
         private var monitor: Any?
     #else
-        private var touches: TouchWatch?
+        /// One on each window of each active scene.
+        private var touches: [TouchWatch] = []
     #endif
 
     static let scrollGap = 0.5
@@ -63,12 +64,7 @@ struct InputBurst: Equatable {
         let center = NotificationCenter.default
         #if os(macOS)
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .keyDown]) { [weak self] event in
-                guard let self else { return event }
-                if event.type == .scrollWheel {
-                    scrolled(by: event.scrollingDeltaY)
-                } else if !event.modifierFlags.contains(.command) {
-                    typed()
-                }
+                self?.handle(event)
                 return event
             }
             observers.append(
@@ -102,11 +98,42 @@ struct InputBurst: Equatable {
                         MainActor.assumeIsolated { self?.typed() }
                     })
             }
-            let touches = TouchWatch { [weak self] distance in self?.scrolled(by: distance) }
-            touches.attach()
-            self.touches = touches
+            // Recording restored at launch starts before there's a window, and a new scene brings
+            // its own: each scene that becomes active gets watched.
+            observers.append(
+                center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) {
+                    [weak self] _ in
+                    MainActor.assumeIsolated { self?.attachTouches() }
+                })
+            attachTouches()
         #endif
     }
+
+    #if os(iOS)
+        private func attachTouches() {
+            touches.removeAll { $0.view == nil }
+            let windows = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .filter { $0.activationState == .foregroundActive }
+                .flatMap(\.windows)
+            for window in windows where !touches.contains(where: { $0.view === window }) {
+                let watch = TouchWatch { [weak self] distance in self?.scrolled(by: distance) }
+                window.addGestureRecognizer(watch)
+                touches.append(watch)
+            }
+        }
+    #endif
+
+    #if os(macOS)
+        /// A scroll or a key, as the monitor hears it.
+        func handle(_ event: NSEvent) {
+            if event.type == .scrollWheel {
+                scrolled(by: event.scrollingDeltaY)
+            } else if event.type == .keyDown, !event.modifierFlags.contains(.command) {
+                typed()
+            }
+        }
+    #endif
 
     func stop() {
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
@@ -115,8 +142,8 @@ struct InputBurst: Equatable {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
         #else
-            touches?.detach()
-            touches = nil
+            for watch in touches { watch.view?.removeGestureRecognizer(watch) }
+            touches = []
         #endif
         endBursts()
     }
@@ -151,11 +178,10 @@ struct InputBurst: Equatable {
 }
 
 #if os(iOS)
-    /// Hears every touch that moves in the key window, and how far, without taking part: it never
+    /// Hears every touch that moves in its window, and how far, without taking part: it never
     /// recognises, doesn't delay or cancel touches, and lets every other recogniser run with it.
     @MainActor final class TouchWatch: UIGestureRecognizer, UIGestureRecognizerDelegate {
         private let moved: (Double) -> Void
-        private weak var window: UIWindow?
 
         init(moved: @escaping (Double) -> Void) {
             self.moved = moved
@@ -164,17 +190,6 @@ struct InputBurst: Equatable {
             delaysTouchesBegan = false
             delaysTouchesEnded = false
             delegate = self
-        }
-
-        func attach() {
-            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) else { return }
-            window.addGestureRecognizer(self)
-            self.window = window
-        }
-
-        func detach() {
-            window?.removeGestureRecognizer(self)
         }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {

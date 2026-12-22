@@ -34,6 +34,7 @@ indirect enum JSONNode: Equatable {
     }
 
     @MainActor private static var parsed = RecentCache<String, JSONNode?>(limit: 50)
+    @MainActor static var cacheSize: Int { parsed.sizes.newer + parsed.sizes.older }
 
     /// `text` as a tree; `nil` unless it's one whole JSON value.
     static func parse(_ text: String) -> JSONNode? {

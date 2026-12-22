@@ -1796,8 +1796,9 @@ When the app feels slow now and then, turn on **Settings › General › Diagnos
 diagnostics**. It's off until you turn it on. While it's on, the app keeps timings and counts in a
 file on this device: how long each step took, moments the app stopped responding, frames that came
 late while something moved, CPU and memory once a minute, and which screen and sheet were open. It
-never keeps messages, Bot or chat names, file names, addresses or keys; a chat shows only as a short
-code that can't be turned back into its name. Turning it off stops it at once.
+never keeps messages, Bot or chat names, file names, addresses or keys. A chat shows only as a short
+code, made with a key that stays on this device and isn't in an export, so the export alone can't
+be turned back into a name. Turning it off stops it at once.
 
 When something feels slow, mark the moment: **Help › Mark a Slow Moment** (⇧⌘M) on the Mac. On
 iPhone, use the **Mark a Slow Moment** shortcut: add it in the Shortcuts app, or set it on Back Tap

@@ -191,6 +191,7 @@ struct RoomPane: View {
         // Not before the start, should what was shown go from the middle.
         let end = max(window.end(in: items), start)
         let lineRow = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: newLineID)
+        BuiltTranscripts.note(contact.id, items: items.count, built: end - start, reloads: 0)
         return ConversationScroll(
             arrival: { arrival },
             // A message stays the same count from sending to the room confirming it.
@@ -257,6 +258,7 @@ struct RoomPane: View {
             window.hold(room.state.items)
             room.opened()
         }
+        .onDisappear { BuiltTranscripts.forget(contact.id) }
         .onChange(of: room.state.items.isEmpty) {
             window.reset(room.state.items)
             goToTarget()
