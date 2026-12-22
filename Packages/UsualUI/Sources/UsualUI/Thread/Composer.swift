@@ -210,7 +210,8 @@ struct Composer: View {
 
     private var queue: ((String) -> Void)? {
         guard thread.canQueue, editing == nil else { return nil }
-        return { thread.enqueue($0) }
+        // ⌥Return with `/restart` alone does what Return does: Hermes refuses it as a command here.
+        return { ChatThread.isRestart($0) ? thread.sendFromBox($0) : thread.enqueue($0) }
     }
 
     private var edited: TranscriptItem? {

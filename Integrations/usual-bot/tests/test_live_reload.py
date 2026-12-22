@@ -168,12 +168,13 @@ class LiveReloadTests(unittest.TestCase):
         route = _import(ROUTE, self.plugin / "dashboard" / "plugin_api.py")
         del route.plugin.push.present
         with self.assertLogs(route.log, "ERROR") as logged:
-            with self.assertRaises(HTTPException) as failed:
-                route.presence(route.Presence(device="mac", chat=None, active=False))
-        self.assertEqual(failed.exception.status_code, 500)
-        self.assertNotIn("Restart", failed.exception.detail)
-        # In full: the traceback goes to the log.
-        self.assertIsNotNone(logged.records[0].exc_info)
+            for _ in range(3):
+                with self.assertRaises(HTTPException) as failed:
+                    route.presence(route.Presence(device="mac", chat=None, active=False))
+                self.assertEqual(failed.exception.status_code, 500)
+                self.assertNotIn("Restart", failed.exception.detail)
+        # In full once, the traceback in the log; then one line each.
+        self.assertEqual([r.exc_info is not None for r in logged.records], [True, False, False])
 
 
 try:

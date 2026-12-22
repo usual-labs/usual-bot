@@ -24,6 +24,9 @@ struct PluginRestartTests {
         let settingsAfterRestart = Mutex<String?>(nil)
         /// `/api/status` fails this many times after a restart was asked for: the gateway going quiet.
         let quietPolls = Mutex(0)
+        /// `/api/status` answers this many times that the gateway isn't running: a separate dashboard
+        /// answering while the gateway restarts.
+        let gatewayDownPolls = Mutex(0)
     }
 
     private func makeModel(_ gateway: Gateway) async throws -> AppModel {
@@ -54,6 +57,10 @@ struct PluginRestartTests {
                 if path == "/api/status", gateway.quietPolls.withLock({ $0 }) > 0 {
                     gateway.quietPolls.withLock { $0 -= 1 }
                     return (502, "{}")
+                }
+                if path == "/api/status", gateway.gatewayDownPolls.withLock({ $0 }) > 0 {
+                    gateway.gatewayDownPolls.withLock { $0 -= 1 }
+                    return (200, #"{"gateway_running":false}"#)
                 }
                 if path.contains("/devices/") { return (200, #"{"id":"dev1","muted":[]}"#) }
                 return (200, "{}")
@@ -170,18 +177,50 @@ struct PluginRestartTests {
         #expect(model.push.restartOwed)
     }
 
-    /// A gateway that went quiet and never came back (a container whose main process it was): the
-    /// plugin named its process before and names none now.
-    @Test func aGatewayThatDoesntComeBackDidntRestart() async throws {
+    /// A gateway that hasn't answered by the time limit (a container whose main process it was):
+    /// it hasn't come back, and the row stays.
+    @Test func aGatewayThatDoesntComeBackInTimeSaysSo() async throws {
         let gateway = Gateway()
         gateway.settings.withLock { $0 = settings(owed: false, process: "p1") }
         let model = try await makeModel(gateway)
         await model.push.refresh()
         model.push.installed(fresh: false)
-        gateway.quietPolls.withLock { $0 = 1000 }
-        gateway.settingsAfterRestart.withLock { $0 = "" }
+        model.checkup.restartWaitLimit = .zero
         #expect(!(await model.checkup.restartToFinish()))
         #expect(model.push.restartOwed)
+        #expect(model.checkup.restartProblem == GatewayCheckup.RestartProblem.notBack.errorDescription)
+        // A new process answering later still clears it.
+        gateway.settings.withLock { $0 = settings(owed: false, process: "p2") }
+        await model.push.refresh()
+        #expect(!model.push.restartOwed)
+    }
+
+    /// A separate dashboard serves the plugin and isn't restarted with the gateway: Hermes restarted,
+    /// so `/restart` and other plugins' Restart say so, but the plugin's row stays.
+    @Test func aSeparateDashboardsGatewayRestartIsARestartButNotThePlugins() async throws {
+        let gateway = Gateway()
+        gateway.settings.withLock { $0 = settings(owed: false, process: "p1") }
+        let model = try await makeModel(gateway)
+        await model.push.refresh()
+        model.push.installed(fresh: false)
+        gateway.gatewayDownPolls.withLock { $0 = 2 }
+        #expect(await model.checkup.restartToFinish())
+        #expect(model.push.restartOwed)
+    }
+
+    /// A second `/restart`, or one while Settings' Restart runs, waits for that one.
+    @Test func aRestartWhileOneRunsIsAlreadyRestarting() async throws {
+        let gateway = Gateway()
+        gateway.settings.withLock { $0 = settings(owed: false, process: "p1") }
+        let model = try await makeModel(gateway)
+        await model.push.refresh()
+        gateway.quietPolls.withLock { $0 = .max }
+        let first = Task { await model.checkup.restartToFinish() }
+        try await waitUntilOnMain { model.checkup.isRestarting }
+        #expect(await model.restartForChat() == .alreadyRestarting)
+        first.cancel()
+        _ = await first.value
+        #expect(gateway.restarts.withLock { $0 } == 1)
     }
 
     /// A plugin from before 0.22.0 names no process: only the gateway going quiet and coming back
@@ -342,6 +381,16 @@ struct RestartCommandTests {
         #expect(calls.restarts == 0)
         #expect(!ChatThread.isRestart("/restart now"))
         #expect(ChatThread.isRestart(" /restart \n"))
+    }
+
+    @Test func aSecondRestartWhileOneRunsSaysSo() async throws {
+        let calls = Calls()
+        let (thread, _) = try await openThread(calls)
+        thread.restarter?.isRestarting = { true }
+        thread.sendFromBox("/restart")
+        try await waitUntilOnMain { thread.state.items.count == 2 }
+        #expect(calls.restarts == 0)
+        #expect(thread.state.items.last?.content == .notice("Already restarting."))
     }
 
     @Test func aHermesWithNoRestartRouteSaysWhereToRestartIt() async throws {

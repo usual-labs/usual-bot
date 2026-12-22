@@ -70,10 +70,8 @@ struct PluginUpdatesSheet: View {
                     ProgressView().controlSize(.small)
                 } else if canRestart {
                     Button("Restart") {
-                        Task {
-                            await model.checkup.readRunningForRestart()
-                            confirmsRestart = true
-                        }
+                        confirmsRestart = true
+                        Task { await model.checkup.readRunningForRestart() }
                     }
                     .disabled(!model.link.isOnline)
                     .clickable()
@@ -96,7 +94,7 @@ struct PluginUpdatesSheet: View {
             do {
                 if !(try await model.checkup.restartHermes()) { canRestart = false }
             } catch {
-                restartProblem = String(localized: "Hermes didn't restart. \(AppModel.describe(error))")
+                restartProblem = GatewayCheckup.describeRestart(error)
             }
             isRestarting = false
         }

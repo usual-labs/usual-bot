@@ -53,6 +53,7 @@ router = APIRouter()
 STALE = "Restart Hermes to finish the update."
 _FAILED = "The Usual Bot plugin failed. Hermes's log says why."
 _told_stale = False
+_told_failed: set[tuple[str, str]] = set()
 
 
 def _older_than_its_file(module) -> bool:
@@ -79,7 +80,13 @@ def _whole(route):
             if not str(getattr(owner, "__name__", "")).startswith(_PACKAGE):
                 raise
             if not _older_than_its_file(owner):
-                log.exception("usual-bot: %s failed", route.__name__)
+                # The traceback once per distinct error: reports come about every 3 seconds.
+                key = (route.__name__, str(error))
+                if key in _told_failed:
+                    log.error("usual-bot: %s failed again: %s", route.__name__, error)
+                else:
+                    _told_failed.add(key)
+                    log.exception("usual-bot: %s failed", route.__name__)
                 raise HTTPException(status_code=500, detail=_FAILED) from None
             if not _told_stale:
                 _told_stale = True

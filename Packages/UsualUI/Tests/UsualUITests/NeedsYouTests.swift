@@ -9,7 +9,7 @@ struct NeedsYouTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private static let restart =
-        "You can't restart Hermes yourself, so when you've finished, tell me and ask me to send /restart here."
+        "You can't restart Hermes yourself: when you've finished, ask me to send /restart here."
 
     // MARK: - Which rows, in which order, and the count
 

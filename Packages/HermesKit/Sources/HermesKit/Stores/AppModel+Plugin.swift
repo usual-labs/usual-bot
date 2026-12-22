@@ -47,6 +47,8 @@ extension AppModel {
 
     /// `/restart` in a chat: Settings' restart, said as the chat says it.
     func restartForChat() async -> HermesRestarter.Outcome {
+        // A second `/restart`, or one while Settings' Restart runs: that restart's outcome shows.
+        if checkup.isRestarting { return .alreadyRestarting }
         if await checkup.restartToFinish() { return .restarted }
         if !checkup.canRestart { return .cantFromHere }
         return .failed(checkup.restartProblem ?? String(localized: "Hermes didn't restart."))

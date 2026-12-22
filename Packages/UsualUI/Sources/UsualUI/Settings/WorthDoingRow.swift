@@ -211,7 +211,12 @@ struct WorthDoingRow: View {
 
     private func ask() {
         switch row {
-        case .hermesUpdate, .pluginRestart: break
+        case .hermesUpdate: break
+        case .pluginRestart:
+            // At once, in plain words; the count fills in when Hermes answers.
+            confirms = true
+            Task { await checkup.readRunningForRestart() }
+            return
         default:
             confirms = true
             return
@@ -258,7 +263,7 @@ struct WorthDoingRow: View {
             } else {
                 Text("Bots stop answering for a minute while Hermes restarts.")
             }
-        case .pluginRestart: Text(RestartWords.confirm(running: runningWork))
+        case .pluginRestart: Text(RestartWords.confirm(running: checkup.runningAtRestart))
         case .thisMacOnly, .configProblems, .pluginUpdates: Text(verbatim: "")
         }
     }

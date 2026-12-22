@@ -845,8 +845,9 @@ Commands that only make sense in a terminal or the desktop app are left out of t
 **`/restart`** restarts Hermes, as Settings' **Restart** does. Hermes runs it only from a messaging
 app's chat, so Usual Bot runs it itself when you type it alone in a chat's message box. If replies
 are running, it says how many and waits for `/restart` again within two minutes, as a restart
-stops them. Your chats reconnect when Hermes is back, and the chat says so; if the same Hermes is
-still running afterwards, it says Hermes didn't restart. When your main Bot installs or updates a plugin for you, it asks you to send `/restart`
+stops them. Your chats reconnect when Hermes is back, and the chat says so. If the same Hermes is
+still running afterwards, it says Hermes didn't restart; if Hermes isn't back within two minutes,
+it says so. Sent any other way, such as from a Shortcut, Hermes doesn't run it. When your main Bot installs or updates a plugin for you, it asks you to send `/restart`
 at the end: a Bot can't restart the Hermes it runs on.
 
 ## Side questions and background tasks

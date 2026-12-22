@@ -881,7 +881,8 @@ public final class AppModel {
             runningWork: { [weak self] in await self?.checkup.runningWork() },
             restart: { [weak self] in
                 await self?.restartForChat() ?? .failed(GatewayError.disconnected.localizedDescription)
-            })
+            },
+            isRestarting: { [weak self] in self?.checkup.isRestarting ?? false })
         thread.replayEpoch = replayEpoch
         thread.wasRead = { [weak self] in self?.whenDrawn { self?.readSync.markRead(id) } }
         thread.earlyEvents = { [weak self] session in self?.earlyEvents.removeValue(forKey: session) ?? [] }

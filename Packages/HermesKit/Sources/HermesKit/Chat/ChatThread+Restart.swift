@@ -5,6 +5,8 @@ import Foundation
 struct HermesRestarter {
     enum Outcome: Equatable {
         case restarted
+        /// One is under way already, from this chat or elsewhere.
+        case alreadyRestarting
         /// This Hermes has no restart route.
         case cantFromHere
         case failed(String)
@@ -12,6 +14,8 @@ struct HermesRestarter {
 
     let runningWork: @MainActor () async -> Int?
     let restart: @MainActor () async -> Outcome
+    /// A restart is under way, from any chat or Settings.
+    var isRestarting: @MainActor () -> Bool = { false }
 }
 
 /// `/restart` in a chat. Hermes runs it only in a messaging app's chat (`gateway_only`): from Usual
@@ -24,7 +28,7 @@ struct HermesRestarter {
 /// text, Shortcuts, push-to-talk, calls, the quick panel and Bots' widget pages go through, sends it
 /// as words like any other message.
 extension ChatThread {
-    nonisolated static func isRestart(_ text: String) -> Bool {
+    public nonisolated static func isRestart(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines) == "/restart"
     }
 
@@ -43,6 +47,10 @@ extension ChatThread {
     func runRestart(_ text: String) {
         guard let restarter else { return }
         state.showCommand(text)
+        if restarter.isRestarting() {
+            state.addNotice(String(localized: "Already restarting."))
+            return
+        }
         Task {
             let armed = restartArmedAt.map { now().timeIntervalSince($0) < Self.restartArmedFor } ?? false
             restartArmedAt = nil
@@ -57,6 +65,7 @@ extension ChatThread {
             state.addNotice(String(localized: "Restarting Hermes. Your chats reconnect when it's back."))
             switch await restarter.restart() {
             case .restarted: state.addNotice(String(localized: "Hermes restarted."))
+            case .alreadyRestarting: state.addNotice(String(localized: "Already restarting."))
             case .cantFromHere:
                 state.addNotice(String(localized: "Usual Bot can't restart this Hermes. Restart it where it runs."))
             case .failed(let problem): state.addNotice(problem)
