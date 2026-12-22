@@ -32,18 +32,83 @@ struct VoiceLiveTests {
         #expect(http.requests.first?.url?.query == "profile=ops")
     }
 
+    /// Hermes 1.0.6 describes the mode's engine at the top level and every engine in `engines`:
+    /// a Bot in `chained` mode can still run GPT-Live when you choose it.
+    @Test func statusReadsGPTLivesOwnRowWhenTheGatewayListsEngines() async throws {
+        let http = ScriptedHTTP { _ in
+            (
+                200,
+                #"{"ok":true,"selected":"chained","mode":"chained","available":false,"reason":null,"model":"","voice":"","greeting":false,"engines":{"gpt-live":{"available":true,"reason":null,"model":"gpt-live-1.1-codex","voice":"juniper","nous_login":null},"grok-live":{"available":false,"reason":"no xAI key"}}}"#
+            )
+        }
+        let status = try await service(http).status(profile: "ops")
+        #expect(
+            status == VoiceLiveStatus(mode: "chained", available: true, model: "gpt-live-1.1-codex", voice: "juniper"))
+    }
+
+    /// Another engine's row in a shape this app doesn't know leaves GPT-Live's row readable.
+    @Test func anotherEnginesOddRowDoesntHideGPTLives() async throws {
+        let http = ScriptedHTTP { _ in
+            (
+                200,
+                #"{"ok":true,"mode":"chained","available":false,"engines":{"gemini-live":{"reason":"off"},"grok-live":"later","gpt-live":{"available":true,"model":"gpt-live-1.1-codex"}}}"#
+            )
+        }
+        let status = try await service(http).status(profile: "ops")
+        #expect(status == VoiceLiveStatus(mode: "chained", available: true, model: "gpt-live-1.1-codex"))
+    }
+
+    @Test func statusSaysTheGatewaysReasonGPTLiveCantStart() async throws {
+        let http = ScriptedHTTP { _ in
+            (
+                200,
+                #"{"ok":true,"selected":"gpt-live","mode":"gpt-live","available":true,"model":"x","voice":"y","engines":{"gpt-live":{"available":false,"reason":"Sign in with ChatGPT (hermes auth add openai-codex)","model":"gpt-live-1.1","voice":"cedar"}}}"#
+            )
+        }
+        let status = try await service(http).status(profile: "ops")
+        #expect(!status.available)
+        #expect(status.reason == "Sign in with ChatGPT (hermes auth add openai-codex)")
+        #expect(status.mode == "gpt-live")
+    }
+
     @Test func theOfferIsExchangedForTheAnswer() async throws {
         let http = ScriptedHTTP { _ in
             (200, #"{"ok":true,"session":{"id":"sess_1"},"transport":{"type":"webrtc","sdp":"v=0 answer\r\n"}}"#)
         }
         let answer = try await service(http).answer(offer: "v=0 offer\r\n", history: [], profile: "ops")
-        #expect(answer == "v=0 answer\r\n")
+        #expect(answer == VoiceLiveAnswer(sdp: "v=0 answer\r\n"))
         let request = try #require(http.requests.first)
         #expect(request.httpMethod == "POST")
         let body = try JSONDecoder().decode(JSONValue.self, from: request.httpBody ?? Data())
         // Byte-exact, trailing CRLF included: the vendor's SDP parser needs it.
         #expect(body["sdp"] == "v=0 offer\r\n")
         #expect(body["history"] == [])
+        #expect(body["engine"] == "gpt-live")
+    }
+
+    /// A call on a ChatGPT subscription names its dialect; one on Nous credits carries the id to end it with.
+    @Test func theAnswerCarriesTheDialectTheGreetingAndTheRelease() async throws {
+        let http = ScriptedHTTP { _ in
+            (
+                200,
+                #"{"ok":true,"engine":"gpt-live","greeting":" Hi, what's up? ","protocol":"frameless_bidi","release_id":"rel_1","session":{"id":"rtc_1"},"transport":{"type":"webrtc","sdp":"v=0\r\n"}}"#
+            )
+        }
+        let answer = try await service(http).answer(offer: "v=0\r\n", history: [], profile: "ops")
+        #expect(
+            answer
+                == VoiceLiveAnswer(
+                    sdp: "v=0\r\n", wireProtocol: "frameless_bidi", greeting: "Hi, what's up?", releaseID: "rel_1"))
+    }
+
+    @Test func aReleaseEndsTheSessionOnItsProfile() async throws {
+        let http = ScriptedHTTP { _ in (200, #"{"ok":true,"outcome":"closed"}"#) }
+        await service(http).release("rel_1", profile: "ops")
+        let request = try #require(http.requests.first)
+        #expect(request.url?.path == "/api/audio/voice-live/release")
+        #expect(request.url?.query == "profile=ops")
+        let body = try JSONDecoder().decode(JSONValue.self, from: request.httpBody ?? Data())
+        #expect(body == ["engine": "gpt-live", "release_id": "rel_1"])
     }
 
     @Test func historyIsTheLatestTextTurnsOldestFirst() {
