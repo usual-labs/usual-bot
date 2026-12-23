@@ -178,21 +178,28 @@
         }
 
         override func draw(withFrame cellFrame: NSRect, in controlView: NSView?) {
+            draw(in: cellFrame, middle: cellFrame.midY)
+        }
+
+        /// Draws the symbol with its middle at `middle`, down from the top of the view.
+        private func draw(in cellFrame: NSRect, middle: CGFloat) {
             // Resolved now, in the text view's appearance.
             let color = color.usingColorSpace(.sRGB) ?? color
-            let configuration = NSImage.SymbolConfiguration(pointSize: box, weight: .medium)
+            // About 11.5 pt of ink in the 13 pt box at 15 pt: drawn at its own size, which keeps
+            // the symbol's shape (scaled into a box, a symbol image drew squeezed).
+            let configuration = NSImage.SymbolConfiguration(pointSize: box * 0.88, weight: .medium)
                 .applying(.init(paletteColors: [color]))
             guard
                 let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
                     .withSymbolConfiguration(configuration)
             else { return }
-            // About 11.5 pt of ink in a 13 pt box, at 15 pt.
-            let ink = box * 11.5 / 13
-            let scale = ink / max(image.size.width, image.size.height)
-            let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
-            let square = NSRect(x: cellFrame.minX, y: cellFrame.minY, width: box, height: box)
+            let size = image.size
+            let square = NSRect(x: cellFrame.minX, y: middle - box / 2, width: box, height: box)
+            // Centred on the symbol's own drawing (its alignment rectangle, measured from the
+            // bottom), not its image, whose room above and below differs from symbol to symbol.
+            let ink = image.alignmentRect
             let rect = NSRect(
-                x: square.midX - size.width / 2, y: square.midY - size.height / 2, width: size.width,
+                x: square.midX - ink.midX, y: square.midY - (size.height - ink.midY), width: size.width,
                 height: size.height)
             image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
@@ -201,7 +208,16 @@
             withFrame cellFrame: NSRect, in controlView: NSView?, characterIndex charIndex: Int,
             layoutManager: NSLayoutManager
         ) {
-            draw(withFrame: cellFrame, in: controlView)
+            // TextKit placed the box within about a point of `cellBaselineOffset`: the middle is
+            // taken from the line's own baseline instead, so it holds at every zoom.
+            let glyph = layoutManager.glyphIndexForCharacter(at: charIndex)
+            guard let view = controlView as? NSTextView, glyph < layoutManager.numberOfGlyphs else {
+                return draw(withFrame: cellFrame, in: controlView)
+            }
+            let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            let next = min(glyph + 2, layoutManager.numberOfGlyphs - 1)
+            let baseline = view.textContainerOrigin.y + line.minY + layoutManager.location(forGlyphAt: next).y
+            draw(in: cellFrame, middle: baseline - self.middle)
         }
     }
 
