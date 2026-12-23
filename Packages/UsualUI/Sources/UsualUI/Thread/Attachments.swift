@@ -129,7 +129,7 @@ struct AttachButton: View {
         @ViewBuilder private var picker: some View {
             if let voiceNote {
                 Menu {
-                    Button("Choose Files…", systemImage: "folder") { choosingFiles = true }
+                    Button("Choose Files", systemImage: "folder") { choosingFiles = true }
                     Button("Record Voice Note", systemImage: "waveform", action: voiceNote)
                 } label: {
                     icon
@@ -164,7 +164,7 @@ struct AttachButton: View {
                 if ScannedDocument.isSupported {
                     Button("Scan Document", systemImage: "doc.viewfinder") { scanning = true }
                 }
-                Button("Choose Files…", systemImage: "folder") { choosingFiles = true }
+                Button("Choose Files", systemImage: "folder") { choosingFiles = true }
                 if let voiceNote {
                     Divider()
                     Button("Record Voice Note", systemImage: "waveform", action: voiceNote)

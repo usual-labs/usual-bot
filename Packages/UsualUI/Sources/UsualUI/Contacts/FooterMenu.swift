@@ -111,8 +111,8 @@
         private func words(_ row: Row) -> (String, String, String?) {
             switch row {
             case .copyCode: (String(localized: "Copy Error Code"), "doc.on.doc", nil)
-            case .report: (String(localized: "Report a Problem…"), "exclamationmark.bubble", nil)
-            case .gateways: (String(localized: "Gateways…"), "server.rack", nil)
+            case .report: (String(localized: "Report a Problem"), "exclamationmark.bubble", nil)
+            case .gateways: (String(localized: "Gateways"), "server.rack", nil)
             case .routines: (String(localized: "Routines"), "clock", "⇧⌘R")
             case .settings: (String(localized: "Settings"), "gearshape", "⌘,")
             }

@@ -67,8 +67,8 @@
             menu.addItem(pauseAll)
             let resumeAll = entry(String(localized: "Resume All"), #selector(resumeEveryBot))
             menu.addItem(resumeAll)
-            menu.addItem(entry(String(localized: "Settings…"), #selector(showSettings)))
-            menu.addItem(entry(String(localized: "Report a Problem…"), #selector(reportProblem)))
+            menu.addItem(entry(String(localized: "Settings"), #selector(showSettings)))
+            menu.addItem(entry(String(localized: "Report a Problem"), #selector(reportProblem)))
             menu.addItem(.separator())
             let quit = NSMenuItem(
                 title: String(localized: "Quit Usual Bot"), action: #selector(NSApplication.terminate(_:)),
@@ -130,7 +130,7 @@
             lock.refresh()
             if lock.isLocked {
                 return [
-                    ActionItem(String(localized: "Unlock to See What's Waiting…")) {
+                    ActionItem(String(localized: "Unlock to See What's Waiting")) {
                         Task { await lock.unlock() }
                     },
                     .separator(),
@@ -140,7 +140,7 @@
             items += rows.prefix(Self.shownRows).map(menuItem)
             if rows.count > Self.shownRows {
                 items.append(
-                    ActionItem(String(localized: "\(rows.count - Self.shownRows) More in Quick Message…")) {
+                    ActionItem(String(localized: "\(rows.count - Self.shownRows) More in Quick Message")) {
                         [weak self] in self?.controller.show()
                     })
             }

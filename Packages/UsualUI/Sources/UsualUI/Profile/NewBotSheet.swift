@@ -64,7 +64,7 @@ struct NewBotSheet: View {
                 VStack(spacing: 10) {
                     preview
                     HStack(spacing: 8) {
-                        Button(picture == nil ? "Choose Picture…" : "Change Picture…") { choosingPicture = true }
+                        Button(picture == nil ? "Choose Picture" : "Change Picture") { choosingPicture = true }
                         if picture != nil {
                             Button("Remove", role: .destructive) { picture = nil }
                         }
@@ -97,7 +97,7 @@ struct NewBotSheet: View {
             }
             if editing.backups.canRestore, made == nil {
                 Section {
-                    Button("Restore from a Backup…") { choosingBackup = true }
+                    Button("Restore from a Backup") { choosingBackup = true }
                         .buttonStyle(.clickable(.borderless))
                 } footer: {
                     Text("Makes a new Bot from a file saved with Back Up.")

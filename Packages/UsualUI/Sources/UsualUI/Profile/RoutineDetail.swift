@@ -214,7 +214,7 @@ struct RoutineDetail: View {
         }
         Button("Edit") { page = .editing }
             .buttonStyle(.clickable(.bordered))
-        Button("Delete…", role: .destructive) { confirmingDelete = true }
+        Button("Delete", role: .destructive) { confirmingDelete = true }
             .buttonStyle(.clickable(.bordered))
     }
 

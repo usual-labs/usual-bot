@@ -336,7 +336,7 @@ struct PictureViewer: View {
         if let shown {
             Button("Copy", systemImage: "doc.on.doc") { run(.copy) }
             #if os(macOS)
-                Button("Save As…", systemImage: "square.and.arrow.down") { run(.saveAs) }
+                Button("Save As", systemImage: "square.and.arrow.down") { run(.saveAs) }
             #else
                 Button("Save to Photos", systemImage: "square.and.arrow.down") { run(.saveAs) }
             #endif
@@ -459,7 +459,7 @@ struct PictureViewer: View {
         PictureViewerButton(title: "Copy", systemImage: "doc.on.doc", shortcut: TipShortcut("c")) { run(.copy) }
             .disabled(shown == nil)
         #if os(macOS)
-            PictureViewerButton(title: "Save As…", systemImage: "square.and.arrow.down") { run(.saveAs) }
+            PictureViewerButton(title: "Save As", systemImage: "square.and.arrow.down") { run(.saveAs) }
                 .disabled(shown == nil)
         #else
             PictureViewerButton(title: "Save to Photos", systemImage: "square.and.arrow.down") { run(.saveAs) }

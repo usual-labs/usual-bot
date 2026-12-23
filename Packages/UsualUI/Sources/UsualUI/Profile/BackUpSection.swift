@@ -32,7 +32,7 @@ struct BackUpSection: View {
                     }
                     .accessibilityElement(children: .combine)
                 } else {
-                    Button("Back Up…") { start(editing) }
+                    Button("Back Up") { start(editing) }
                         .buttonStyle(.clickable(.borderless))
                         .disabled(editing.unavailable != nil)
                         .accessibilityHint(Text("Saves \(contact.name) to one file"))

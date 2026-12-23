@@ -262,7 +262,7 @@ struct RoutineEditor: View {
         case .hourly: "Every hour"
         case .every15Minutes: "Every 15 minutes"
         case .interval: "Interval"
-        case .once: "Once, in…"
+        case .once: "Once, in"
         case .custom: "Custom"
         }
     }

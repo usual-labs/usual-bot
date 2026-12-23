@@ -166,7 +166,7 @@ private struct AccountRow: View {
         case nil:
             if account.isSignedIn {
                 if account.canSignOut {
-                    Button("Sign Out…") { confirmsSignOut = true }.disabled(!isOnline)
+                    Button("Sign Out") { confirmsSignOut = true }.disabled(!isOnline)
                 }
             } else if account.flow == .elsewhere {
                 // Shown only when signed in, but say how in case Hermes changes its mind.
@@ -246,7 +246,7 @@ struct KeysSection: View {
         Section {
             ForEach(keys.filter(\.isSet)) { key in
                 LabeledContent {
-                    Button("Remove…", role: .destructive) { removing = key }.disabled(!isOnline)
+                    Button("Remove", role: .destructive) { removing = key }.disabled(!isOnline)
                 } label: {
                     Text(key.providerName).foregroundStyle(Theme.ink)
                     Text("Key saved").foregroundStyle(Theme.secondaryInk)
@@ -254,7 +254,7 @@ struct KeysSection: View {
             }
             if setup.checksKeys, !unset.isEmpty {
                 Picker("Add a key for", selection: $adding) {
-                    Text("Choose…").tag(ModelSetup.Key.ID?.none)
+                    Text("Choose").tag(ModelSetup.Key.ID?.none)
                     ForEach(unset) { Text($0.providerName).tag(Optional($0.id)) }
                 }
                 if let key = unset.first(where: { $0.id == adding }) { field(for: key) }

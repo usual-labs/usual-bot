@@ -519,7 +519,7 @@ struct MessageBox: View {
 
     private var field: some View {
         TextField(
-            transcribing ? "" : quotes?.wrappedValue.isEmpty == false ? String(localized: "Reply…") : placeholder,
+            transcribing ? "" : quotes?.wrappedValue.isEmpty == false ? String(localized: "Reply") : placeholder,
             text: $text, selection: $selection, axis: .vertical
         )
         .textFieldStyle(.plain)
