@@ -1,5 +1,6 @@
 import HermesKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The chat column for one contact: the conversation runs the pane's full height, under the
 /// name at the top and the message box at the bottom.
@@ -43,6 +44,8 @@ struct ThreadPane: View {
 
     /// Files waiting to go with the next message.
     @State private var attachments: [Attachment] = []
+    /// What a drop left out, under the message box.
+    @State private var attachmentNotice: AttachmentNotice?
     /// The message of yours you're rewriting.
     @State private var editing: TranscriptItem.ID?
     /// An edit or Try Again that removes enough to ask first.
@@ -50,6 +53,11 @@ struct ThreadPane: View {
     @State private var calling = false
     private static let callBarSlide = Animation.smooth(duration: 0.25)
     @State private var isDropTarget = false
+    #if os(macOS)
+        private static let dropTypes = DroppedItems.types
+    #else
+        private static let dropTypes: [UTType] = [.fileURL, .image]
+    #endif
     @State private var showsComputer = false
     @State private var showsBrowser = false
     @State private var showsExport = false
@@ -148,7 +156,7 @@ struct ThreadPane: View {
                     if let thread, thread.phase == .ready {
                         Composer(
                             thread: thread, chatID: contact.id, agentName: contact.name,
-                            attachments: $attachments, quotes: quotesBinding,
+                            attachments: $attachments, attachmentNotice: $attachmentNotice, quotes: quotesBinding,
                             editing: $editing, confirm: { rewindRequest = $0 },
                             inCall: calling, startCall: { calling = true },
                             showAllowed: offersAllowed ? { showsAllowed = true } : nil,
@@ -168,9 +176,16 @@ struct ThreadPane: View {
                 .tooltipClearance()
             }
             // Drop files anywhere on the chat to attach them.
-            .onDrop(of: [.fileURL, .image], isTargeted: $isDropTarget) { providers in
+            .onDrop(of: Self.dropTypes, isTargeted: $isDropTarget) { providers in
                 guard thread?.phase == .ready else { return false }
-                Task { attachments.append(contentsOf: await AttachmentLoader.load(providers)) }
+                // Taken in now: a screenshot's floating thumbnail takes its file away once dropped.
+                let dropped = DroppedItems.capture(providers)
+                Task {
+                    let intake = await dropped.load()
+                    attachments.append(contentsOf: intake.attachments)
+                    attachmentNotice = intake.notice
+                    if let notice = intake.notice { AccessibilityNotification.Announcement(notice.text).post() }
+                }
                 return true
             }
             .overlay {
@@ -223,6 +238,7 @@ struct ThreadPane: View {
             #endif
             .onChange(of: contact.id) {
                 attachments = []
+                attachmentNotice = nil
                 calling = false
                 showsExport = false
                 showsAllowed = false

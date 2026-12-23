@@ -44,16 +44,23 @@
             return key == "v"
         }
 
-        static func load(_ item: Item) async -> [Attachment] {
+        /// Copied files stay where they are, so they're read in place; one that can't be, or is
+        /// over `limit`, says so.
+        static func load(_ item: Item, limit: Int = Attachment.fileSizeLimit) async -> AttachmentIntake {
             switch item {
             case .files(let urls):
-                var attachments: [Attachment] = []
-                for url in urls {
-                    if let attachment = await AttachmentLoader.load(url) { attachments.append(attachment) }
-                }
-                return attachments
+                Trace.event("attach.paste", "files=\(urls.count)")
+                return await DroppedItems(sources: urls.map { .file($0) }, folder: DroppedItems.folder).load(
+                    limit: limit)
             case .image(let data, let type):
-                return [AttachmentLoader.make(name: "Image." + (type.preferredFilenameExtension ?? "png"), data: data)]
+                Trace.event("attach.paste", "image=1 bytes=\(data.count)")
+                let attachment = AttachmentLoader.make(
+                    name: "Image." + (type.preferredFilenameExtension ?? "png"), data: data)
+                guard attachment.data.count <= min(limit, attachment.sizeLimit) else {
+                    let problem = DroppedItems.Problem(name: nil, reason: .tooLarge(min(limit, attachment.sizeLimit)))
+                    return AttachmentIntake(notice: DroppedItems.Problem.notice([problem]))
+                }
+                return AttachmentIntake(attachments: [attachment])
             }
         }
     }
@@ -63,9 +70,12 @@
         /// or nothing else takes typing; text pastes as usual. The field's editor takes ⌘V before
         /// SwiftUI's `onPasteCommand` sees it, and pastes a copied file as its name, so this watches
         /// the key itself. Edit ▸ Paste in the menu bar still goes to the field.
-        func pastesAttachments(enabled: Bool, focused: Bool, add: @escaping ([Attachment]) -> Void) -> some View {
+        func pastesAttachments(
+            enabled: Bool, focused: Bool, limit: Int = Attachment.fileSizeLimit,
+            add: @escaping (AttachmentIntake) -> Void
+        ) -> some View {
             background(
-                PasteMonitor(enabled: enabled, focused: focused, add: add)
+                PasteMonitor(enabled: enabled, focused: focused, limit: limit, add: add)
                     .frame(width: 0, height: 0).accessibilityHidden(true))
         }
     }
@@ -73,7 +83,8 @@
     private struct PasteMonitor: NSViewRepresentable {
         let enabled: Bool
         let focused: Bool
-        let add: ([Attachment]) -> Void
+        let limit: Int
+        let add: (AttachmentIntake) -> Void
 
         func makeNSView(context: Context) -> NSView {
             let view = NSView()
@@ -86,6 +97,7 @@
         func updateNSView(_ view: NSView, context: Context) {
             context.coordinator.enabled = enabled
             context.coordinator.focused = focused
+            context.coordinator.limit = limit
             context.coordinator.add = add
         }
 
@@ -99,7 +111,8 @@
             weak var view: NSView?
             var enabled = true
             var focused = false
-            var add: ([Attachment]) -> Void = { _ in }
+            var limit = Attachment.fileSizeLimit
+            var add: (AttachmentIntake) -> Void = { _ in }
             private var monitor: Any?
 
             func start() {
@@ -120,7 +133,8 @@
                     let item = PastedAttachments.item(on: .general)
                 else { return false }
                 let add = add
-                Task { add(await PastedAttachments.load(item)) }
+                let limit = limit
+                Task { add(await PastedAttachments.load(item, limit: limit)) }
                 return true
             }
         }

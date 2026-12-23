@@ -39,7 +39,7 @@
         }
 
         @Test func pastedImagesAreNamedForTheirType() async {
-            let attachments = await PastedAttachments.load(.image(png, .png))
+            let attachments = await PastedAttachments.load(.image(png, .png)).attachments
             #expect(attachments.map(\.name) == ["Image.png"])
         }
 

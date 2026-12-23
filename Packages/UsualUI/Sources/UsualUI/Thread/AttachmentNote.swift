@@ -1,5 +1,9 @@
 import SwiftUI
 
+#if os(macOS)
+    import AppKit
+#endif
+
 /// The line under the message box's attachments. Every note takes the same height, the ✕ of a
 /// problem included, so one taking another's place doesn't move the box; `keepsPlace` holds that
 /// height with nothing to say.
@@ -12,6 +16,8 @@ struct AttachmentNote: View {
 
     let note: Note?
     var keepsPlace = false
+    /// Mac: copies kept of dropped files that couldn't go, for Show in Finder.
+    var kept: [URL] = []
     let dismiss: () -> Void
 
     var body: some View {
@@ -23,6 +29,14 @@ struct AttachmentNote: View {
                 case .problem(let text):
                     Text(text).foregroundStyle(Theme.primary)
                     Spacer(minLength: 0)
+                    #if os(macOS)
+                        if !kept.isEmpty {
+                            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(kept) }
+                                .buttonStyle(.clickable)
+                                .foregroundStyle(Theme.secondaryInk)
+                                .fixedSize()
+                        }
+                    #endif
                     Button(action: dismiss) {
                         Image(systemName: "xmark")
                             .zoomedFont(size: 10, weight: .bold)

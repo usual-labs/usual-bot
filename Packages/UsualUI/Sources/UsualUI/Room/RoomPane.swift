@@ -33,6 +33,7 @@ struct RoomPane: View {
     @State private var finder = ChatFinder()
     /// Files waiting to go with the next message, where the gateway takes them.
     @State private var attachments: [Attachment] = []
+    @State private var attachmentNotice: AttachmentNotice?
     /// Mac: the room each room's conversation leaves for its message box, as in a chat.
     @State private var composerRooms = ComposerRooms()
     @Environment(\.drafts) private var drafts
@@ -105,6 +106,7 @@ struct RoomPane: View {
             .onChange(of: room.roomID) {
                 showsInfo = false
                 attachments = []
+                attachmentNotice = nil
             }
             // Inside the side panel's row: outside, the name drops below the window buttons' line.
             .paneChrome()
@@ -344,7 +346,7 @@ struct RoomPane: View {
     private var attaching: AttachmentSending? {
         guard room.takesFiles else { return nil }
         return AttachmentSending(
-            attachments: $attachments, canSend: room.canSend,
+            attachments: $attachments, notice: $attachmentNotice, canSend: room.canSend,
             isUploading: room.pending.contains { !$0.files.isEmpty },
             send: { await room.send($0, files: $1) }, fileLimit: RoomThread.maxFileBytes,
             messageLimit: RoomThread.maxMessageBytes, filesProblem: RoomThread.filesProblem)

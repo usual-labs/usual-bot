@@ -108,6 +108,14 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Mac
 
+- **A screenshot's floating thumbnail takes its file away once dropped.** Dragged onto the app, it
+  hands over a file URL in `…/TemporaryItems/NSIRD_screencaptureui_*/` (as other apps' reports
+  describe; not yet seen in this app's trace), and macOS keeps no copy. SwiftUI's `onDrop`
+  providers load only after the drop ends, so the file could be gone. `DroppedItems.capture` reads
+  the drag pasteboard inside the drop handler and clones each file into `Dropped Files` in
+  Application Support; a copy that can't be attached is kept there when its original is gone or
+  temporary. Any new drop target that takes files should go through it. The trace lines are
+  `attach.drop*` and `attach.read*`.
 - **The push plugin hears one chat on screen.** Its presence names a single chat, the one in the
   window in front (`reportFocus`), so with a chat window and the main window both showing chats,
   your iPhone can be notified about the one behind. This Mac's banners and Hermes's

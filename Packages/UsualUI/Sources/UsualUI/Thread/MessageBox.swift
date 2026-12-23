@@ -177,8 +177,13 @@ struct MessageBox: View {
                     if let window = note.object as? NSWindow, window === input.window { focused = true }
                 }
                 .typingFocuses($focused, enabled: takesTyping, input: input)
-                .pastesAttachments(enabled: attaching != nil && takesTyping, focused: focused) {
-                    attaching?.attachments.append(contentsOf: $0)
+                .pastesAttachments(
+                    enabled: attaching != nil && takesTyping, focused: focused,
+                    limit: attaching?.fileLimit ?? Attachment.fileSizeLimit
+                ) { intake in
+                    attaching?.attachments.append(contentsOf: intake.attachments)
+                    attaching?.notice = intake.notice
+                    if let notice = intake.notice { AccessibilityNotification.Announcement(notice.text).post() }
                 }
                 .onChange(of: text) { if text.isEmpty { wrapped = nil } else { wrapIfTall() } }
                 .dictateKey(
@@ -681,13 +686,16 @@ struct MessageBox: View {
 
     private var transcribing: Bool { dictation.state == .transcribing }
 
-    /// The one line under the box's attachments: a video that couldn't be added, videos being
-    /// prepared, or files waiting for a reply to end. While a video's tile is in the box the line
-    /// keeps its place, empty once they're ready, so the box doesn't jump as a video finishes.
+    /// The one line under the box's attachments: a video or a dropped or pasted file that couldn't
+    /// be added, videos being prepared, or files waiting for a reply to end. While a video's tile
+    /// is in the box the line keeps its place, empty once they're ready, so the box doesn't jump as
+    /// a video finishes.
     private var attachmentNote: some View {
         let note: AttachmentNote.Note? =
             if let problem = videos.problem {
                 .problem(problem)
+            } else if let notice = attaching?.notice {
+                .problem(notice.text)
             } else if videos.isPreparing {
                 .info(
                     videos.items.count == 1
@@ -704,7 +712,11 @@ struct MessageBox: View {
                 nil
             }
         let videoTiles = attaching?.attachments.contains { videos.ready[$0.id] != nil } == true
-        return AttachmentNote(note: note, keepsPlace: videoTiles) { videos.problem = nil }
+        let kept = videos.problem == nil ? attaching?.notice?.kept ?? [] : []
+        return AttachmentNote(note: note, keepsPlace: videoTiles, kept: kept) {
+            videos.problem = nil
+            attaching?.notice = nil
+        }
     }
 
     private var hasAttachments: Bool { attaching?.attachments.isEmpty == false || videos.isPreparing }
