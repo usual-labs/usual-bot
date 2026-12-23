@@ -361,7 +361,7 @@
                             + dated(DemoSending.pasteTurn, from: ago(1440 + 120), to: ago(1440 + 118))
                             // Yesterday's screenshots, for the picture viewer (`DemoPictures`).
                             + dated(DemoPictures.turn, from: ago(1440 + 40), to: ago(1440 + 30))
-                            + dated(forgeChat, from: ago(6), to: ago(2)),
+                            + dated(forgeChat, from: ago(6), to: ago(2.5)),
                         running: false)),
             ]
             // Forge left a command watching its pull request's checks, so the bar above the message
