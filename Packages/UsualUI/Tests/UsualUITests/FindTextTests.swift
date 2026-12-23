@@ -404,7 +404,8 @@ struct FindTextTests {
                         #expect(
                             found.contains(item.id) == !marks.isEmpty,
                             "\"\(query)\" in \(item.content): counted \(found.contains(item.id)), marks \(marks)")
-                        for mark in marks {
+                        // A match in an address shown short marks the whole link: its icon and label.
+                        for mark in marks where !mark.hasPrefix("\u{FFFC}") {
                             #expect(words(mark) == words(query), "\"\(query)\" marked as \"\(mark)\"")
                         }
                         checked += 1

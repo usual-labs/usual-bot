@@ -20,6 +20,8 @@
         private var foundWords = FoundWords()
         /// Where the first line sits, as last measured.
         @State private var baseline = FirstBaseline()
+        /// The states of the pull requests and issues its links name, as they come.
+        @State private var states: [TrackedLink: TrackedLinkStatus] = [:]
 
         var body: some View {
             let anchor = quoteSelection == nil || replying != nil ? nil : selection?.anchor
@@ -27,8 +29,9 @@
             MessageTextView(
                 content: content, highlight: foundWords.highlight,
                 reply: quoteSelection == nil ? nil : { replying = $0 },
-                holding: replying != nil, button: button, baseline: baseline
+                holding: replying != nil, button: button, baseline: baseline, states: states
             ) { selection = $0 }
+            .modifier(InlineLinkLookup(links: InlineLink.tracked(in: content), states: $states))
             // SwiftUI doesn't ask AppKit's view where its words sit: what lines up with the first
             // line (`StripTime`) would line up with the top.
             .alignmentGuide(.firstTextBaseline) { baseline.offset ?? $0[.top] }
@@ -137,6 +140,7 @@
         /// Where Reply is drawn over the text.
         let button: CGRect?
         let baseline: FirstBaseline
+        let states: [TrackedLink: TrackedLinkStatus]
         let selected: (SelectedWords?) -> Void
 
         func makeNSView(context: Context) -> SelectableTextView {
@@ -149,6 +153,7 @@
             view.selected = selected
             view.button = button
             view.show(content)
+            view.show(states: states)
             view.mark(highlight)
         }
 
@@ -190,6 +195,8 @@
         /// Find's words in this text, and where they are in it.
         private var highlight: FindHighlight?
         private(set) var found: [NSRange] = []
+        /// Its links as the pointer and keyboard leave them (`InlineLinkDrawing+Mac`).
+        var inlineMarks = InlineLinkMarks()
 
         init() {
             let storage = NSTextStorage()
@@ -278,11 +285,13 @@
             self.content = content
             sizes = [:]
             // A link's colour is in the text (`RichText`), where Find's ink for the match shown can
-            // take its place: the text view's link colour would win over it.
-            linkTextAttributes = [
-                .underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand,
-            ]
+            // take its place: the text view's link colour would win over it. Its underline is
+            // drawn under the label only, not the icon (`drawLinkMarks`).
+            linkTextAttributes = [.cursor: NSCursor.pointingHand]
+            endHover()
+            inlineMarks = InlineLinkMarks(tracking: inlineMarks.tracking)
             textStorage.setAttributedString(RichText.string(for: content))
+            updateLinkTracking()
             PerfCounts.textBuilt(hidden: isOutOfSight)
             if highlight != nil { markFound() }
         }
@@ -344,6 +353,8 @@
             _ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool
         ) {
             super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+            // A drag that started on a link selects: it isn't a press on the link any more.
+            if stillSelecting, selectedRange().length > 0 { release() }
             if !stillSelecting { reportSelection() }
         }
 
@@ -352,6 +363,7 @@
         override func resignFirstResponder() -> Bool {
             let resigned = super.resignFirstResponder()
             if resigned, !holdsSelection { setSelectedRange(NSRange(location: selectedRange().location, length: 0)) }
+            if resigned { loseLinkFocus() }
             return resigned
         }
 
@@ -394,10 +406,11 @@
             isRewrapping ? false : super.scrollToVisible(rect)
         }
 
-        /// The selected words, as they'd be pasted.
+        /// The selected words, as they'd be pasted: a link as written, whole, wherever the
+        /// selection starts or ends in it.
         var selectedWords: String {
-            let string = self.string as NSString
-            return selectedRanges.map { RichText.plain(string.substring(with: $0.rangeValue)) }
+            guard let textStorage else { return "" }
+            return selectedRanges.map { RichText.plain(WrittenText.words(of: textStorage, in: $0.rangeValue)) }
                 .joined(separator: "\n")
         }
 
@@ -481,8 +494,10 @@
             detectedMenu = nil
             let point = convert(event.locationInWindow, from: nil)
             let item = event.clickCount == 1 ? detectedItem(at: point) : nil
+            press(at: point)
             // Tracks the drag until the button comes up.
             super.mouseDown(with: event)
+            release()
             guard let item, selectedRange().length == 0 else { return }
             detectedMenu = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
@@ -509,7 +524,7 @@
         }
 
         /// The character drawn under `point`, if one is.
-        private func characterIndex(under point: NSPoint) -> Int? {
+        func characterIndex(under point: NSPoint) -> Int? {
             guard let layoutManager, let textContainer, textStorage?.length ?? 0 > 0 else { return nil }
             let inContainer = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
             var fraction: CGFloat = 0
@@ -568,6 +583,16 @@
 
         /// Copies the words as they read, with list markers but no layout tabs.
         override func writeSelection(to pboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
+            // Rich text would carry a link's icon and short label: with a link, only the words.
+            let links = writtenLinks.map(\.range)
+            if types.contains(.string),
+                selectedRanges.contains(where: { range in
+                    links.contains { NSIntersectionRange($0, range.rangeValue).length > 0 }
+                })
+            {
+                pboard.declareTypes([.string], owner: nil)
+                return pboard.setString(selectedWords, forType: .string)
+            }
             let written = super.writeSelection(to: pboard, types: types)
             if written, types.contains(.string) { pboard.setString(selectedWords, forType: .string) }
             return written
@@ -624,7 +649,39 @@
         }
 
         override func mouseMoved(with event: NSEvent) {
+            pointerMoved(to: isUnderHand(event) ? nil : convert(event.locationInWindow, from: nil))
             if isUnderHand(event) { NSCursor.pointingHand.set() } else { super.mouseMoved(with: event) }
+        }
+
+        override func mouseExited(with event: NSEvent) {
+            super.mouseExited(with: event)
+            pointerMoved(to: nil)
+        }
+
+        override func keyDown(with event: NSEvent) {
+            if !linkKey(event) { super.keyDown(with: event) }
+        }
+
+        // MARK: VoiceOver
+
+        // A link's icon and its joiner read as spaces: VoiceOver reads the label and "link".
+        // NSTextView's own isn't declared to Swift, so this stands in for it: its words.
+        @objc(accessibilityValue) func spokenValue() -> Any? { Self.spoken(string) }
+
+        override func accessibilityString(for range: NSRange) -> String? {
+            super.accessibilityString(for: range).map(Self.spoken)
+        }
+
+        override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
+            guard
+                let text = super.accessibilityAttributedString(for: range)?.mutableCopy() as? NSMutableAttributedString
+            else { return nil }
+            let all = NSRange(location: 0, length: text.length)
+            text.removeAttribute(.attachment, range: all)
+            for (index, unit) in text.string.utf16.enumerated() where unit == 0xFFFC || unit == 0x2060 {
+                text.replaceCharacters(in: NSRange(location: index, length: 1), with: " ")
+            }
+            return text
         }
 
         override func cursorUpdate(with event: NSEvent) {
@@ -666,6 +723,7 @@
                 }
             }
             drawFound()
+            drawLinkMarks(mine: { if case .mine = content { true } else { false } }())
             super.draw(dirtyRect)
         }
 
@@ -716,6 +774,15 @@
             let url = (link as? URL) ?? (link as? String).flatMap(URL.init(string:))
             if let url, let scheme = url.scheme, scheme != "file" { NSWorkspace.shared.open(url) }
             return true
+        }
+
+        /// A click on a link's icon opens the link, as one on its label does.
+        func textView(
+            _ textView: NSTextView, clickedOn cell: any NSTextAttachmentCellProtocol, in cellFrame: NSRect,
+            at charIndex: Int
+        ) {
+            guard let link = textStorage?.attribute(.link, at: charIndex, effectiveRange: nil) else { return }
+            _ = self.textView(textView, clickedOnLink: link, at: charIndex)
         }
     }
 #endif

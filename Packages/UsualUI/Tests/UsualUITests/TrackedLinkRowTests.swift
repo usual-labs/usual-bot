@@ -34,18 +34,33 @@ struct TrackedLinkRowTests {
         #expect(found.parts(showingPosts: true).isEmpty)
     }
 
-    @Test func chipsComeBeforeAPostsCard() {
-        let found = LinkPreviewRow.found(
-            in: "See https://x.com/someone/status/1868000000000000001 then https://docs.example.com/a "
-                + "and https://github.com/acme/web/pull/12 today")
-        let chip = LinkPreviewRow.Tracked(
-            url: URL(string: "https://github.com/acme/web/pull/12")!,
-            link: .pullRequest(owner: "acme", repo: "web", number: 12))
-        let post = URL(string: "https://x.com/someone/status/1868000000000000001")!
-        #expect(found.parts(showingPosts: true) == [.chips([chip]), .post(post, id: "1868000000000000001")])
-        // The switch in Settings › General hides the post, not the chip.
-        #expect(found.parts(showingPosts: false) == [.chips([chip])])
-    }
+    #if os(macOS)
+        /// On the Mac a pull request's state is in its link's icon: only the post's card is left.
+        @Test func theMacDrawsPostsButNoChips() {
+            let found = LinkPreviewRow.found(
+                in: "See https://x.com/someone/status/1868000000000000001 and https://github.com/acme/web/pull/12 "
+                    + "and https://linear.app/acme/issue/ENG-4 today")
+            #expect(found.tracked.count == 2)
+            let post = URL(string: "https://x.com/someone/status/1868000000000000001")!
+            #expect(found.parts(showingPosts: true) == [.post(post, id: "1868000000000000001")])
+            #expect(found.parts(showingPosts: false).isEmpty)
+        }
+    #endif
+
+    #if os(iOS)
+        @Test func chipsComeBeforeAPostsCard() {
+            let found = LinkPreviewRow.found(
+                in: "See https://x.com/someone/status/1868000000000000001 then https://docs.example.com/a "
+                    + "and https://github.com/acme/web/pull/12 today")
+            let chip = LinkPreviewRow.Tracked(
+                url: URL(string: "https://github.com/acme/web/pull/12")!,
+                link: .pullRequest(owner: "acme", repo: "web", number: 12))
+            let post = URL(string: "https://x.com/someone/status/1868000000000000001")!
+            #expect(found.parts(showingPosts: true) == [.chips([chip]), .post(post, id: "1868000000000000001")])
+            // The switch in Settings › General hides the post, not the chip.
+            #expect(found.parts(showingPosts: false) == [.chips([chip])])
+        }
+    #endif
 
     @Test func saysTheStateToVoiceOver() {
         let status = TrackedLinkStatus(state: .merged, name: "Merged", title: "Add search")

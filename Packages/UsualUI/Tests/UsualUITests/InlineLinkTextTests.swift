@@ -1,0 +1,224 @@
+#if os(macOS)
+    import AppKit
+    import HermesKit
+    import SwiftUI
+    import Testing
+
+    @testable import UsualUI
+
+    /// A reply's links in the Mac's text view: an icon and a short label, read as written.
+    @MainActor
+    struct InlineLinkTextTests {
+        private let pull = "https://github.com/usual-demo/docs-site/pull/128"
+        private let page = "https://docs.example.com/write"
+        private let dashboard = "https://grafana.example.com/d/8f3a2c/search"
+
+        private var reply: String {
+            "I merged \(pull) into main. See [the search dashboard](\(dashboard)) and \(page) today."
+        }
+
+        private func view(_ markdown: String, width: CGFloat = 500) -> SelectableTextView {
+            let view = SelectableTextView()
+            view.show(.reply(MarkdownBlock.parse(markdown), size: 15))
+            view.frame = NSRect(x: 0, y: 0, width: width, height: view.fittingSize(width: width).height)
+            return view
+        }
+
+        @Test func theTextShowsShortLabelsAndKeepsALinksOwnWords() {
+            let string = view(reply).string
+            #expect(string.contains("\u{FFFC}\u{2060}#128 into main"))
+            #expect(string.contains("\u{FFFC}\u{2060}the search dashboard"))
+            #expect(string.contains("\u{FFFC}\u{2060}docs.example.com/write today"))
+            #expect(!string.contains("https://"))
+        }
+
+        @Test func copyingGivesTheWordsAsWritten() {
+            let view = view(reply)
+            let string = view.string as NSString
+            let from = string.range(of: "merged").location
+            view.setSelectedRange(NSRange(location: from, length: NSMaxRange(string.range(of: "today")) - from))
+            #expect(
+                view.selectedWords == "merged \(pull) into main. See the search dashboard and \(page) today")
+            // Only part of a label still copies the whole address.
+            view.setSelectedRange(NSRange(location: string.range(of: "#128").location + 1, length: 2))
+            #expect(view.selectedWords == pull)
+            view.setSelectedRange(NSRange(location: string.range(of: "search").location, length: 3))
+            #expect(view.selectedWords == "the search dashboard")
+            #expect(!view.selectedWords.contains("\u{FFFC}") && !view.selectedWords.contains("\u{2060}"))
+            // What's pasted is the same words, without the icon in rich text.
+            view.setSelectedRange(NSRange(location: from, length: NSMaxRange(string.range(of: "today")) - from))
+            let board = NSPasteboard(name: NSPasteboard.Name("InlineLinkTextTests"))
+            #expect(view.writeSelection(to: board, types: [.string, .rtf]))
+            #expect(board.string(forType: .string) == view.selectedWords)
+            #expect(board.data(forType: .rtf) == nil)
+        }
+
+        @Test func findCountsAndMarksAsWritten() {
+            let text = RichText.reply(MarkdownBlock.parse(reply), size: 15)
+            let string = text.string as NSString
+            let marks = { (query: String) in
+                FindHighlight(query: query, isCurrent: true).ranges(in: text).map { string.substring(with: $0) }
+            }
+            // In an address shown as "#128": the whole link, once, though "docs" is there twice.
+            #expect(marks("docs-site") == ["\u{FFFC}\u{2060}#128"])
+            #expect(marks("docs") == ["\u{FFFC}\u{2060}#128", "\u{FFFC}\u{2060}docs.example.com/write"])
+            // A link's own words: just the words.
+            #expect(marks("dashboard") == ["dashboard"])
+            #expect(marks("#128").isEmpty)
+            // As Find counts: a message is counted exactly when it's marked.
+            for query in ["docs-site", "dashboard", "grafana", "#128", "write today"] {
+                let counted = FindText.reply(MarkdownBlock.parse(reply)).contains {
+                    !FindHighlight(query: query, isCurrent: true).ranges(in: $0).isEmpty
+                }
+                #expect(counted == !marks(query).isEmpty, "\(query)")
+            }
+        }
+
+        @Test func anIconStaysOnItsLabelsLine() throws {
+            let markdown =
+                "Merged \(pull), \(pull)/files and \(page) after [the search dashboard](\(dashboard)) went in."
+            for width in stride(from: CGFloat(200), through: 560, by: 4) {
+                let view = view(markdown, width: width)
+                let layout = try #require(view.layoutManager)
+                let string = view.string as NSString
+                var at = 0
+                while case let icon = string.range(
+                    of: "\u{FFFC}", range: NSRange(location: at, length: string.length - at)),
+                    icon.location != NSNotFound
+                {
+                    let mine = layout.lineFragmentRect(
+                        forGlyphAt: layout.glyphIndexForCharacter(at: icon.location), effectiveRange: nil)
+                    let label = layout.lineFragmentRect(
+                        forGlyphAt: layout.glyphIndexForCharacter(at: icon.location + 2), effectiveRange: nil)
+                    #expect(mine == label, "width \(width)")
+                    at = icon.location + 1
+                }
+            }
+        }
+
+        @Test func anIconDoesntMakeItsLineTaller() throws {
+            let words = "the docs index now builds every night and the batch size comes from the docs"
+            let linked = view("See \(pull) and \(words) and \(page) and \(words) end.", width: 260)
+            let plain = view("See #128 and \(words) and docs.example.com/write and \(words) end.", width: 260)
+            func heights(_ view: SelectableTextView) throws -> [CGFloat] {
+                let layout = try #require(view.layoutManager)
+                var heights: [CGFloat] = []
+                layout.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: layout.numberOfGlyphs)) {
+                    line, _, _, _, _ in heights.append(line.height)
+                }
+                return heights
+            }
+            let lines = try heights(linked)
+            #expect(lines.count >= 3)
+            // A paragraph's last line has no line spacing under it.
+            #expect(Set(lines.dropLast()) == [23], "\(lines)")
+            #expect(Set(lines) == Set(try heights(plain)))
+        }
+
+        @Test func theUnderlineIsUnderTheLabelNotTheIcon() throws {
+            let view = view("I merged \(pull) into main.")
+            let layout = try #require(view.layoutManager)
+            let container = try #require(view.textContainer)
+            let label = (view.string as NSString).range(of: "#128")
+            let first = layout.boundingRect(
+                forGlyphRange: layout.glyphRange(
+                    forCharacterRange: NSRange(location: label.location, length: 1), actualCharacterRange: nil),
+                in: container)
+            let underline = try #require(view.underlines.first?.rect)
+            #expect(abs(underline.minX - first.minX) < 0.01)
+            #expect(underline.height == 1)
+            // 3 pt under the baseline, 1 pt thick.
+            let baseline =
+                layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).minY + layout.location(forGlyphAt: 0).y
+            #expect(abs(underline.midY - (baseline + 3)) < 0.01)
+            // No underline attribute anywhere: the icon would get one.
+            #expect(view.linkTextAttributes?[.underlineStyle] == nil)
+        }
+
+        @Test func theIconCentresOnTheLabelsLetters() throws {
+            let view = view("See \(pull) and \(page).")
+            let storage = try #require(view.textStorage)
+            let font = NSFont.systemFont(ofSize: 15)
+            var middles: [CGFloat] = []
+            storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: storage.length)) { value, _, _ in
+                guard let cell = (value as? NSTextAttachment)?.attachmentCell as? InlineLinkIcon else { return }
+                middles.append(cell.cellBaselineOffset().y + cell.cellSize().height / 2)
+                #expect(cell.cellSize() == NSSize(width: 16, height: 13))
+            }
+            // "#128" on half the cap height, "docs…" on the x-height's middle.
+            #expect(middles.count == 2)
+            #expect(abs(middles[0] - font.capHeight / 2) < 0.01)
+            #expect(abs(middles[1] - font.xHeight / 2) < 0.01)
+        }
+
+        @Test func aStateThatComesKeepsTheSelection() throws {
+            let view = view("Re-run once \(pull) is reviewed.")
+            view.setSelectedRange(NSRange(location: 0, length: 6))
+            let link = TrackedLink.pullRequest(owner: "usual-demo", repo: "docs-site", number: 128)
+            let icon = try #require(view.writtenLinks.first?.link.icon)
+            #expect(icon.status == nil)
+            #expect(icon.symbol == "arrow.triangle.pull")
+            let height = view.frame.height
+            view.show(states: [link: TrackedLinkStatus(state: .open, name: "Open", title: "Backfill")])
+            #expect(view.selectedRange() == NSRange(location: 0, length: 6))
+            #expect(icon.status?.state == .open)
+            #expect(view.fittingSize(width: 500).height == height)
+            #expect(icon.color == NSColor(Theme.openLink))
+            view.show(states: [link: TrackedLinkStatus(state: .merged, name: "Merged", title: "Backfill")])
+            #expect(icon.symbol == "arrow.triangle.merge")
+        }
+
+        @Test func yourBubblesIconsTakeItsInk() throws {
+            let view = SelectableTextView()
+            view.show(.mine("Can you look at \(pull) before Friday?", size: 15))
+            #expect(view.string.contains("\u{FFFC}\u{2060}#128 before"))
+            let icon = try #require(view.writtenLinks.first?.link.icon)
+            icon.status = TrackedLinkStatus(state: .merged, name: "Merged", title: "")
+            #expect(icon.color == RichText.userInk)
+            #expect(InlineLink.tracked(in: .mine("Can you look at \(pull)?", size: 15)).count == 1)
+        }
+
+        @Test func voiceOverReadsTheLabelNotAnAttachment() throws {
+            let view = view("I merged \(pull) into main.")
+            let value = try #require(view.accessibilityValue() as? String)
+            #expect(value.contains("#128 into main"))
+            #expect(!value.contains("\u{FFFC}") && !value.contains("\u{2060}"))
+            let all = NSRange(location: 0, length: (view.string as NSString).length)
+            let attributed = try #require(view.accessibilityAttributedString(for: all))
+            #expect(!attributed.string.contains("\u{FFFC}"))
+            #expect(attributed.string.count == view.string.count)
+        }
+
+        @Test func aTextAsksAboutAtMostSixLinksEachOnce() {
+            let pulls = (1...8).map { "https://github.com/acme/web/pull/\($0)" }
+            let markdown = "\(pulls.joined(separator: " ")) and again \(pulls[0])"
+            let links = InlineLink.tracked(in: .reply(MarkdownBlock.parse(markdown), size: 15))
+            #expect(links == (1...6).map { .pullRequest(owner: "acme", repo: "web", number: $0) })
+        }
+
+        @Test func theCardSitsAboveTheLineOrBelowWithoutRoom() {
+            let room = NSRect(x: 0, y: 0, width: 800, height: 600)
+            let line = NSRect(x: 100, y: 300, width: 40, height: 18)
+            let above = LinkCardPanel.frame(anchor: line, room: room, zoom: 1)
+            #expect(above == NSRect(x: 100, y: 324, width: 300, height: 78))
+            let high = NSRect(x: 700, y: 560, width: 40, height: 18)
+            let below = LinkCardPanel.frame(anchor: high, room: room, zoom: 1)
+            #expect(below == NSRect(x: 492, y: 476, width: 300, height: 78))
+        }
+
+        @Test func theCardSaysWhatTheLinkIs() throws {
+            let url = URL(string: pull)!
+            let link = try #require(InlineLink.make(url: url, written: pull))
+            let merged = TrackedLinkStatus(state: .merged, name: "Merged", title: "Build the docs index every night")
+            #expect(LinkHoverCard.stateLine(link, merged, url: url) == "Merged · PR #128")
+            #expect(LinkHoverCard.stateLine(link, nil, url: url) == "PR #128")
+            #expect(LinkHoverCard.title(link, merged, url: url) == "Build the docs index every night")
+            #expect(LinkHoverCard.place(link, url: url) == "github.com/usual-demo/docs-site")
+            let web = URL(string: page)!
+            let site = try #require(InlineLink.make(url: web, written: page))
+            #expect(LinkHoverCard.stateLine(site, nil, url: web) == "docs.example.com")
+            #expect(LinkHoverCard.title(site, nil, url: web) == page)
+            #expect(LinkHoverCard.place(site, url: web) == nil)
+        }
+    }
+#endif

@@ -20,13 +20,13 @@
     /// selects across paragraphs, headings, list items and quotes. Laid out as `MarkdownView`
     /// lays out the rest: blocks `Theme.messageBlockSpacing` apart and a list's items closer, a
     /// little more room above a heading, list markers in a column of their own.
-    enum RichText {
+    @MainActor enum RichText {
         /// Marks a quote's text, which gets a bar down its leading edge.
-        static let quoteBar = NSAttributedString.Key("UsualQuoteBar")
+        nonisolated static let quoteBar = NSAttributedString.Key("UsualQuoteBar")
         /// Marks a detected date, place, number or path (a `DetectedTextBox`), which a click acts on.
-        static let detected = NSAttributedString.Key("UsualDetectedText")
+        nonisolated static let detected = NSAttributedString.Key("UsualDetectedText")
         /// Marks a reply's block by its place: Find marks within each, as it counts (`FindText`).
-        static let findable = NSAttributedString.Key("UsualFindable")
+        nonisolated static let findable = NSAttributedString.Key("UsualFindable")
 
         static func string(for content: MessageTextContent) -> NSAttributedString {
             switch content {
@@ -116,7 +116,7 @@
             paragraph.lineSpacing = Theme.messageLineSpacing
             let words = Links.detect(in: text)
             let result = runs(
-                found.isEmpty ? words : DetectedText.mark(words, with: found), size: size, color: userInk, link: userInk
+                found.isEmpty ? words : DetectedText.mark(words, with: found), size: size, color: userInk, mine: true
             )
             result.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: result.length))
             return result
@@ -151,13 +151,21 @@
                 .joined(separator: "\n")
         }
 
-        /// Gives bold, italic, inline code and struck-out runs their fonts, and keeps links in
-        /// `link`'s colour.
+        /// Gives bold, italic, inline code and struck-out runs their fonts, and links an icon and
+        /// a short label in the words' own colour (`link(_:url:ink:size:)`). In `mine`, your
+        /// bubble, a link's icon takes the bubble's ink too.
         private static func runs(
             _ text: AttributedString, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor,
-            link linkColor: NSColor = .linkColor
+            mine: Bool = false
         ) -> NSMutableAttributedString {
             let result = NSMutableAttributedString()
+            // A link's runs, kept until the link ends.
+            var linked: (url: URL, runs: [NSAttributedString])?
+            func endLink() {
+                guard let done = linked else { return }
+                result.append(link(done.runs, url: done.url, ink: mine ? color : nil, size: size))
+                linked = nil
+            }
             for run in text.runs {
                 // A line break inside a block, which mustn't start a paragraph with its spacing.
                 let words = String(text[run.range].characters).replacingOccurrences(of: "\n", with: "\u{2028}")
@@ -183,10 +191,7 @@
                 if inline.contains(.strikethrough) {
                     attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
                 }
-                if let link = run.link {
-                    attributes[.link] = link
-                    attributes[.foregroundColor] = linkColor
-                }
+                if let link = run.link { attributes[.link] = link }
                 // A quiet underline in the words' own colour, not a link's: a click shows its menu.
                 if let item = run[DetectedTextAttribute.self] {
                     attributes[detected] = DetectedTextBox(item)
@@ -194,8 +199,15 @@
                     attributes[.underlineColor] = color.withAlphaComponent(0.5)
                     attributes[.cursor] = NSCursor.pointingHand
                 }
-                result.append(NSAttributedString(string: words, attributes: attributes))
+                let piece = NSAttributedString(string: words, attributes: attributes)
+                if linked?.url != run.link { endLink() }
+                if let url = run.link {
+                    linked = (url, (linked?.runs ?? []) + [piece])
+                } else {
+                    result.append(piece)
+                }
             }
+            endLink()
             return result
         }
 
