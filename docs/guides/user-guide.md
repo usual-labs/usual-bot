@@ -377,7 +377,8 @@ chat). The Mac shows them stacked. Opening a fold near the bottom of a chat scro
 A plan limit's notice says when the subscription a chat runs on is at 90% of a limit or past it.
 In a chat it has **Switch Model**, and a click or tap on its words does the same: both open the
 chat's models, as a failed reply's **Switch Model** does. It's left out while the chat isn't
-connected. A room's notice has none, since its Bots don't share one model.
+connected. While a used-up limit's Bot is replying on a fallback model, the notice says so in place
+of when it can reply again. A room's notice has none, since its Bots don't share one model.
 
 On the Mac, a chat with messages you haven't read opens at the first of them, with the **NEW** line
 near the top, so a long reply reads from its start. When everything new fits on the screen, or
@@ -1830,8 +1831,8 @@ out.
 When the app feels slow now and then, turn on **Settings › General › Diagnostics › Record
 diagnostics**. It's off until you turn it on. While it's on, the app keeps timings and counts in a
 file on this device: how long each step took, moments the app stopped responding, frames that came
-late while something moved, how much you scrolled and typed and, on iPhone, tapped (counts, never
-which keys or what), CPU and memory once a minute, and which screen and sheet were open.
+late while something moved, how much you scrolled, typed and tapped or clicked (counts, never
+which keys, what or where), CPU and memory once a minute, and which screen and sheet were open.
 Each file starts with the app's version, this device's model code (such as `Mac15,6`) and its
 system version and build, zoom or text size, and theme. It never keeps messages, Bot or chat names, file names, addresses or keys. A chat shows only as a short
 code, made with a key that stays on this device and isn't in an export, so the export alone can't

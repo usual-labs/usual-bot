@@ -143,7 +143,9 @@ struct Composer: View {
             if let warning = thread.planLimitWarning {
                 let switchable = thread.modelSwitchUnavailable == nil
                 PlanLimitNotice(
-                    warning: warning, text: warning.chatText(agentName: agentName, switchable: switchable),
+                    warning: warning,
+                    text: warning.chatText(
+                        agentName: agentName, switchable: switchable, onFallback: thread.state.isReplyingOnFallback),
                     switching: switchable
                         ? .init(thread: thread, agentName: agentName, isOpen: $picksModelForLimit) : nil)
             }

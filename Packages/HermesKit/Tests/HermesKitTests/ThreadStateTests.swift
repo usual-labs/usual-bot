@@ -150,6 +150,20 @@ struct ThreadStateTests {
         #expect(contents(state) == [.notice("compression failed")])
     }
 
+    /// The plan limit notice reads this: a fallback line in the reply running, gone with the reply.
+    @Test func aFallbackLineMarksTheReplyRunningOnly() {
+        var state = ThreadState()
+        state.apply(event("message.start"))
+        #expect(!state.isReplyingOnFallback)
+        let text = "⚠️ Provider fallback: anthropic unavailable; using openrouter for this response."
+        state.apply(event("status.update", ["kind": "warn", "text": .string(text)]))
+        #expect(state.isReplyingOnFallback)
+        state.apply(event("message.complete", ["text": "Done."]))
+        #expect(!state.isReplyingOnFallback, "the reply ended")
+        state.apply(event("message.start"))
+        #expect(!state.isReplyingOnFallback, "the next reply hasn't said so")
+    }
+
     @Test func aQuestionThatTimedOutSaysSoOnce() {
         var state = ThreadState()
         state.apply(event("message.start"))

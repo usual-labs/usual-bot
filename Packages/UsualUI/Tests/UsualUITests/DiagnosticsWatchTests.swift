@@ -4,6 +4,10 @@ import Testing
 @testable import HermesKit
 @testable import UsualUI
 
+#if os(macOS)
+    import AppKit
+#endif
+
 /// Late frames a second at a time, bursts of input, and Settings' words for what's saved: all with
 /// times passed in, so nothing waits.
 struct DiagnosticsWatchTests {
@@ -71,6 +75,28 @@ struct DiagnosticsWatchTests {
         #expect(ended?.ms == 600)
         #expect(burst?.count == 1)
     }
+
+    #if os(macOS)
+        /// The Mac's clicks, left and right, in bursts as iPhone's taps are: counts, never where.
+        @MainActor @Test func clicksCountInBurstsLikeTaps() throws {
+            func mouseDown(_ type: NSEvent.EventType, at time: Double) throws -> NSEvent {
+                try #require(
+                    NSEvent.mouseEvent(
+                        with: type, location: .zero, modifierFlags: [], timestamp: time, windowNumber: 0,
+                        context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            }
+            let watch = InputWatch()
+            watch.handle(try mouseDown(.leftMouseDown, at: 10))
+            watch.handle(try mouseDown(.rightMouseDown, at: 10.4))
+            watch.handle(try mouseDown(.leftMouseDown, at: 10.8))
+            #expect(watch.taps?.count == 3)
+            watch.handle(try mouseDown(.leftMouseDown, at: 12))
+            #expect(watch.taps == InputBurst(started: 12, last: 12, count: 1, distance: 0))
+            // A mouse-up isn't another click.
+            watch.handle(try mouseDown(.leftMouseUp, at: 12.2))
+            #expect(watch.taps?.count == 1)
+        }
+    #endif
 
     /// iPhone's taps: a touch that ends where it began, give or take a finger's wobble, is a tap
     /// and no scroll; one that travels scrolls by all of the way it went.
