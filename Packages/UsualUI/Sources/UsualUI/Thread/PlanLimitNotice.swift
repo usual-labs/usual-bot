@@ -6,11 +6,20 @@ import SwiftUI
 /// resets; a used-up limit stays, since replies won't come until then. The message box stays
 /// usable: Hermes's numbers can be minutes old, and a fallback model may still answer.
 /// In a chat with a model to switch, Switch Model at its end, and its text, open the model list
-/// (`onSwitch`); a room's has neither, its Bots having no one model.
+/// (`switching`), hung from the button; a room's has neither, its Bots having no one model.
 struct PlanLimitNotice: View {
+    /// The chat whose model list the notice opens, and whether it's open.
+    struct Switching {
+        let thread: ChatThread
+        let agentName: String
+        let isOpen: Binding<Bool>
+
+        func open() { isOpen.wrappedValue = true }
+    }
+
     let warning: PlanLimitWarning
     let text: String
-    var onSwitch: (() -> Void)? = nil
+    var switching: Switching? = nil
     @AppStorage(PlanLimitNotice.dismissedKey) private var dismissed = ""
 
     var body: some View {
@@ -29,15 +38,18 @@ struct PlanLimitNotice: View {
                 }
                 // A click on the words opens the list too. VoiceOver reads them as text,
                 // with Switch Model as the button after.
-                .modifier(OpensModelList(action: onSwitch))
-                if let onSwitch {
-                    Button(action: onSwitch) {
+                .modifier(OpensModelList(action: switching?.open))
+                if let switching {
+                    Button(action: switching.open) {
                         Text("Switch Model").touchTarget(width: 44, height: 16)
                     }
                     .buttonStyle(.clickable(.borderless))
                     .scaledFont(size: 12.5, weight: .semibold)
                     .fixedSize()
                     .accessibilityHint(Text("Shows the models you can switch this chat to"))
+                    // From the button, whichever was clicked: it's what says "model".
+                    .modelListPopover(
+                        isPresented: switching.isOpen, thread: switching.thread, agentName: switching.agentName)
                 }
                 if !warning.limit.isUsedUp {
                     Button {

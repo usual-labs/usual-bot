@@ -143,9 +143,8 @@ struct Composer: View {
                 let switchable = thread.modelSwitchUnavailable == nil
                 PlanLimitNotice(
                     warning: warning, text: warning.chatText(agentName: agentName, switchable: switchable),
-                    onSwitch: switchable ? { picksModelForLimit = true } : nil
-                )
-                .modelListPopover(isPresented: $picksModelForLimit, thread: thread, agentName: agentName)
+                    switching: switchable
+                        ? .init(thread: thread, agentName: agentName, isOpen: $picksModelForLimit) : nil)
             }
         case .goal:
             if let goal = thread.goal, let phase = thread.goalPhase {

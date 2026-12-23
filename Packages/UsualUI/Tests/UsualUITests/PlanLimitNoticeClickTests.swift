@@ -13,6 +13,14 @@
     struct PlanLimitNoticeClickTests {
         @MainActor private final class Opens {
             var count = 0
+
+            /// The notice's model list, counting each time it's asked open and never opening it.
+            var switching: PlanLimitNotice.Switching {
+                PlanLimitNotice.Switching(
+                    thread: ChatThread.sample("forge", state: ThreadState(history: [], running: false)),
+                    agentName: "Forge",
+                    isOpen: Binding(get: { false }, set: { if $0 { self.count += 1 } }))
+            }
         }
 
         private static let width: CGFloat = 360
@@ -69,9 +77,8 @@
             let (defaults, name) = store()
             defer { UserDefaults().removePersistentDomain(forName: name) }
             let opens = Opens()
-            let notice = PlanLimitNotice(warning: warning, text: "You've used 92% of Anthropic's weekly limit.") {
-                opens.count += 1
-            }
+            let notice = PlanLimitNotice(
+                warning: warning, text: "You've used 92% of Anthropic's weekly limit.", switching: opens.switching)
             let (window, host, height) = host(notice, store: defaults)
             defer { window.close() }
 
@@ -89,9 +96,8 @@
             let (defaults, name) = store()
             defer { UserDefaults().removePersistentDomain(forName: name) }
             let opens = Opens()
-            let notice = PlanLimitNotice(warning: try warning(100), text: "Anthropic's weekly limit is used up.") {
-                opens.count += 1
-            }
+            let notice = PlanLimitNotice(
+                warning: try warning(100), text: "Anthropic's weekly limit is used up.", switching: opens.switching)
             let (window, host, height) = host(notice, store: defaults)
             defer { window.close() }
             click(x: Self.width - 8 - 6, height: height, in: window, host: host)
