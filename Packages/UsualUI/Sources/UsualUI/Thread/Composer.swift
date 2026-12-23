@@ -37,6 +37,8 @@ struct Composer: View {
     @State private var connectionNoted = false
     /// iPhone: "+N" shows every bar, not only the first.
     @State private var showsAllBars = false
+    /// The limit notice's Switch Model has the model list open.
+    @State private var picksModelForLimit = false
 
     var body: some View {
         // The goal, the queue, background work, branches and notices float above the box.
@@ -138,7 +140,11 @@ struct Composer: View {
             PausedBar(chatID: chatID, agentName: agentName)
         case .planLimit:
             if let warning = thread.planLimitWarning {
-                PlanLimitNotice(warning: warning, text: warning.chatText(agentName: agentName))
+                let switchable = thread.modelSwitchUnavailable == nil
+                PlanLimitNotice(
+                    warning: warning, text: warning.chatText(agentName: agentName, switchable: switchable),
+                    switching: switchable
+                        ? .init(thread: thread, agentName: agentName, isOpen: $picksModelForLimit) : nil)
             }
         case .goal:
             if let goal = thread.goal, let phase = thread.goalPhase {

@@ -5,23 +5,52 @@ import SwiftUI
 /// (90% and up), or past it. The ✕ hides a warning until the next band (95%) or the limit
 /// resets; a used-up limit stays, since replies won't come until then. The message box stays
 /// usable: Hermes's numbers can be minutes old, and a fallback model may still answer.
+/// In a chat with a model to switch, Switch Model at its end, and its text, open the model list
+/// (`switching`), hung from the button; a room's has neither, its Bots having no one model.
 struct PlanLimitNotice: View {
+    /// The chat whose model list the notice opens, and whether it's open.
+    struct Switching {
+        let thread: ChatThread
+        let agentName: String
+        let isOpen: Binding<Bool>
+
+        func open() { isOpen.wrappedValue = true }
+    }
+
     let warning: PlanLimitWarning
     let text: String
+    var switching: Switching? = nil
     @AppStorage(PlanLimitNotice.dismissedKey) private var dismissed = ""
 
     var body: some View {
         if !isDismissed {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: warning.limit.isUsedUp ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                    .zoomedFont(size: 12)
-                    .foregroundStyle(warning.limit.isUsedUp ? Theme.danger : Theme.needsYouInk)
-                    .accessibilityHidden(true)
-                Text(text)
-                    .scaledFont(size: 12.5)
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: warning.limit.isUsedUp ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                        .zoomedFont(size: 12)
+                        .foregroundStyle(warning.limit.isUsedUp ? Theme.danger : Theme.needsYouInk)
+                        .accessibilityHidden(true)
+                    Text(text)
+                        .scaledFont(size: 12.5)
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                // A click on the words opens the list too. VoiceOver reads them as text,
+                // with Switch Model as the button after.
+                .modifier(OpensModelList(action: switching?.open))
+                if let switching {
+                    Button(action: switching.open) {
+                        Text("Switch Model").touchTarget(width: 44, height: 16)
+                    }
+                    .buttonStyle(.clickable(.borderless))
+                    .scaledFont(size: 12.5, weight: .semibold)
+                    .fixedSize()
+                    .accessibilityHint(Text("Shows the models you can switch this chat to"))
+                    // From the button, whichever was clicked: it's what says "model".
+                    .modelListPopover(
+                        isPresented: switching.isOpen, thread: switching.thread, agentName: switching.agentName)
+                }
                 if !warning.limit.isUsedUp {
                     Button {
                         dismissed = Self.adding(warning.dismissKey, to: dismissed)
@@ -39,11 +68,13 @@ struct PlanLimitNotice: View {
                 }
             }
             .padding(.leading, 14)
-            .padding(.trailing, 8)
+            // 8 beside the ✕, whose 22 pt frame pads its glyph; Switch Model's words end where the
+            // icon starts, 14 from the edge. Without either, the text's room stays as it was.
+            .padding(.trailing, warning.limit.isUsedUp && switching != nil ? 14 : 8)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
         }
     }
 
@@ -62,9 +93,25 @@ struct PlanLimitNotice: View {
     }
 }
 
+/// The notice's icon and text take a click or tap for the model list, with the pointing hand on
+/// the Mac; nothing without one.
+private struct OpensModelList: ViewModifier {
+    let action: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content.contentShape(Rectangle()).onTapGesture(perform: action).clickable()
+                .accessibilityElement(children: .combine)
+        } else {
+            content.accessibilityElement(children: .combine)
+        }
+    }
+}
+
 extension PlanLimitWarning {
-    /// "You've used 91% of Anthropic's weekly limit. It resets Mon 07:59."
-    func chatText(agentName: String, now: Date = .now) -> String {
+    /// "You've used 91% of Anthropic's weekly limit. It resets Mon 07:59." A used-up limit says
+    /// what to do only where Switch Model isn't beside it (`switchable`).
+    func chatText(agentName: String, switchable: Bool, now: Date = .now) -> String {
         let limit = "\(provider)'s \(self.limit.name)"
         guard self.limit.isUsedUp else {
             let percent = min(99, Int(self.limit.usedPercent))
@@ -73,14 +120,21 @@ extension PlanLimitWarning {
             }
             return String(localized: "You've used \(percent)% of \(limit) limit. It resets \(reset).")
         }
-        guard let reset = resetText(now: now) else {
+        switch (resetText(now: now), switchable) {
+        case (let reset?, true):
+            return String(localized: "\(limit) limit is used up. \(agentName) can reply again \(reset).")
+        case (let reset?, false):
             return String(
-                localized: "\(limit) limit is used up. Switch \(agentName) to another model.")
+                localized:
+                    "\(limit) limit is used up. \(agentName) can reply again \(reset). Or switch its model."
+            )
+        case (nil, true):
+            // Short, so it stays on as few lines as before Switch Model took its room; and a
+            // fallback model may still answer, so it doesn't say the Bot can't.
+            return String(localized: "\(limit) limit is used up.")
+        case (nil, false):
+            return String(localized: "\(limit) limit is used up. Switch \(agentName) to another model.")
         }
-        return String(
-            localized:
-                "\(limit) limit is used up. \(agentName) can reply again \(reset). Or switch its model."
-        )
     }
 
     /// "You've used 91% of Anthropic's weekly limit, which Forge and Atlas run on. It resets Mon 07:59."

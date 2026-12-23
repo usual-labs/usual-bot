@@ -374,6 +374,11 @@ answered side question), then the connection note, a paused Bot, running work (t
 tasks, the goal, and in the Advanced view background commands) and last the notices (a plan limit, what you allowed in this
 chat). The Mac shows them stacked. Opening a fold near the bottom of a chat scrolls it into sight.
 
+A plan limit's notice says when the subscription a chat runs on is at 90% of a limit or past it.
+In a chat it has **Switch Model**, and a click or tap on its words does the same: both open the
+chat's models, as a failed reply's **Switch Model** does. It's left out while the chat isn't
+connected. A room's notice has none, since its Bots don't share one model.
+
 On the Mac, a chat with messages you haven't read opens at the first of them, with the **NEW** line
 near the top, so a long reply reads from its start. When everything new fits on the screen, or
 there's nothing new, it opens at its newest message, as it always does on iPhone. It follows new
