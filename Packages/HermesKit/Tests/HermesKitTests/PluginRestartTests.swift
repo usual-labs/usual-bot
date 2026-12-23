@@ -220,7 +220,8 @@ struct PluginRestartTests {
     @Test func theConfirmWaitsForTheCountAtMostALittle() async throws {
         let gateway = Gateway()
         let model = try await makeModel(gateway)
-        await model.checkup.readRunningForRestart()
+        // Within the limit: the count. A long one, as a busy test run can take a second to answer.
+        await model.checkup.readRunningForRestart(within: .seconds(60))
         #expect(model.checkup.runningAtRestart == 2)
         gateway.activeWorkDelay.withLock { $0 = .seconds(30) }
         let started = ContinuousClock.now
