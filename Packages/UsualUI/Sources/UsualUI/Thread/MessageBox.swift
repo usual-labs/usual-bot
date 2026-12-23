@@ -233,7 +233,6 @@ struct MessageBox: View {
                 // In the keyboard's own animation, which this change arrives in.
                 .onChange(of: keyboardUp) { _, up in
                     open = up && focused
-                    if Self.dictationBar, !up, dictation.isActive { onBar = true }
                 }
                 .onChange(of: focused) { _, focused in
                     // Focus came to keys already up, or left with none up: no keyboard will move.
@@ -809,6 +808,23 @@ struct MessageBox: View {
     private func startDictation(focusing: Bool) {
         let here = conversation
         dictatingIn = here
+        if Self.dictationBar {
+            let keepsKeys = DictationBar.focusOnStart(tapped: focusing, keyboardUp: keysUp)
+            // The bar's layout starts at the tap, in one transaction with the take's start, so the
+            // box and what sits above it (the ops pill) change together; the keys then go down
+            // under it, in their own animation.
+            withAnimation(barMotion) {
+                onBar = true
+                listen(in: here)
+            }
+            if keepsKeys == false { focused = false }
+        } else {
+            listen(in: here)
+            if focusing { focused = true }
+        }
+    }
+
+    private func listen(in here: Contact.ID) {
         dictation.start(
             after: text, ears: gatewayEars, current: { text },
             update: { words in
@@ -820,16 +836,6 @@ struct MessageBox: View {
                 // otherwise keep wherever it was, often the first character.
                 if dictatingIn == here { selection = TextSelection(insertionPoint: text.endIndex) }
             })
-        if Self.dictationBar {
-            // Tapped with the keys up: they go down, and the bar comes in their animation.
-            if DictationBar.focusOnStart(tapped: focusing, keyboardUp: keysUp) == false {
-                focused = false
-            } else {
-                withAnimation(barMotion) { onBar = true }
-            }
-        } else if focusing {
-            focused = true
-        }
     }
 
     private func startDictation() { startDictation(focusing: true) }
