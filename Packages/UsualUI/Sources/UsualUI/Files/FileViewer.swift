@@ -162,8 +162,8 @@ struct FileViewer: View {
                         SidePanelIcon(systemName: "square.and.arrow.down")
                     }
                     .buttonStyle(.clickable)
-                    .tip("Save…", hint: false)
-                    .accessibilityLabel(Text("Save \(file.name)…"))
+                    .tip("Save", hint: false)
+                    .accessibilityLabel(Text("Save \(file.name)"))
                 }
                 .sidePanelTopRow(beforeClose: true)
             }

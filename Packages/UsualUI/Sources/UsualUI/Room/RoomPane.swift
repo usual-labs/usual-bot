@@ -58,7 +58,7 @@ struct RoomPane: View {
                         Menu("More", systemImage: "ellipsis") {
                             ChatLinkItems(chat: contact.id)
                             Button("Find in Room", systemImage: "magnifyingglass", action: finder.open)
-                            Button("Go To…", systemImage: "list.bullet.indent") { finder.showsOutline = true }
+                            Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
                         }
                     }
                 #endif

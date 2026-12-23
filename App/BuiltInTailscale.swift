@@ -151,7 +151,7 @@
             case .stopped, .starting:
                 Text("Starting…")
             case .needsLogin:
-                Button("Sign In to Tailscale…", action: tailscale.signIn)
+                Button("Sign In to Tailscale", action: tailscale.signIn)
             case .running(let device):
                 Text("Connected as \(device.name)\(device.address.map { " (\($0))" } ?? "")")
                 Button("Sign Out of Tailscale", role: .destructive) {

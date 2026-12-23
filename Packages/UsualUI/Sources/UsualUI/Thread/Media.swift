@@ -311,7 +311,7 @@ struct MediaViewer: View {
                 }
                 #if os(macOS)
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Save…", systemImage: "square.and.arrow.down") { saving = true }
+                        Button("Save", systemImage: "square.and.arrow.down") { saving = true }
                     }
                 #endif
             }

@@ -489,7 +489,7 @@ struct MessageRow<Content: View>: View {
                             }
                         }
                     }
-                    Button("More Reactions…", systemImage: "face.smiling") { picking = true }
+                    Button("More Reactions", systemImage: "face.smiling") { picking = true }
                 }
                 .controlGroupStyle(.palette)
                 Divider()

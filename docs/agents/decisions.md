@@ -1439,7 +1439,7 @@ read at Hermes `2bd378ed1b`.
   file); turning it off lasts for that export only. The file is named for the Bot and the day, not Hermes's `filename`.
 - **Rooms get the Library but no Export.** A room is a hosted-room log, not a session, and Hermes
   has no export for one. Writing our own would be a second renderer to keep in step with Hermes's.
-- **Mac: File › Export Chat… (⇧⌘E) and Window › Library (⇧⌘L).** The sidebar footer's Library
+- **Mac: File › Export Chat (⇧⌘E) and Window › Library (⇧⌘L).** The sidebar footer's Library
   button left in December 2026, when the footer became two buttons (the developer's call). iPhone: Export in the chat's
   **…** menu, Library at the top of the chat list. Neither is in the ⌥Space panel: it's for a
   quick message.
@@ -1853,7 +1853,7 @@ read at Hermes `2bd378ed1b`.
   the override exists. No `live` at all, or `applied` false → "starts when Hermes restarts" with
   `detail`. The app never restarts Hermes itself.
 - **Catalog platforms** (1.0's `available` rows: official and verified only, not installed here)
-  show under More apps with Install…, confirmed, to `POST /api/messaging/catalog/{name}/install`
+  show under More apps with Install, confirmed, to `POST /api/messaging/catalog/{name}/install`
   (600 s: it clones and fetches dependencies). A row with `blocked_reason` (lazy installs off)
   goes to Ask Hermes instead. Hermes's `warnings` show in the page's problem line. `available`
   decodes on its own, so a changed row shape hides the catalog, not the apps.
@@ -2053,7 +2053,7 @@ read at Hermes `2bd378ed1b`.
 - **Text and frames are told apart by their first byte.** `ScreenSocket` hands over text and binary
   messages alike, as bytes. The feed's text is always a JSON object (`{`), and JPEG and PNG never
   start with one.
-- **The Plugins sheet: one card, and the main Bot does the setup.** **Plugins…** in the Usual Bot menu
+- **The Plugins sheet: one card, and the main Bot does the setup.** **Plugins** in the Usual Bot menu
   (a puzzle-piece button in the sidebar's footer until December 2026, when the footer became two
   buttons; what it would update shows in the footer's Needs You list), not a Settings tab (tried,
   and turned down). Mac only. Three rows (the plugin, Bot's Browser, Bot's Computer),

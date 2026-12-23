@@ -181,14 +181,14 @@ struct RoomPanel: View {
     private func actions(_ editing: RoomEditing) -> some View {
         Section {
             if thread.settings != nil {
-                RoomActionRow(title: "Room Settings…") { showsSettings = true }
+                RoomActionRow(title: "Room Settings") { showsSettings = true }
             }
             // Hermes after 0.23.6; before it, a room's Bots are the ones it was made with.
             if thread.editsMembers, !everyone.isEmpty {
-                RoomActionRow(title: "Change Members…") { changesMembers = true }
+                RoomActionRow(title: "Change Members") { changesMembers = true }
             }
-            RoomActionRow(title: "Rename Room…") { edit = .rename(room) }
-            RoomActionRow(title: "Delete Room…", role: .destructive) { edit = .delete(room) }
+            RoomActionRow(title: "Rename Room") { edit = .rename(room) }
+            RoomActionRow(title: "Delete Room", role: .destructive) { edit = .delete(room) }
         } footer: {
             if let reason = editing.unavailable { Text(reason) }
         }

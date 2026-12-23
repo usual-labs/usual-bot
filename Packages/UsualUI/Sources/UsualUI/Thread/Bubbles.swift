@@ -193,9 +193,11 @@ struct WorkingRow: View {
         if case .activity(let steps) = state.items.last?.content,
             let step = steps.last(where: { $0.state == .running })
         {
+            // ellipsis: a step still running ("Reading a file…").
             return Words(text: String(localized: "\(ActivitySummary.doing(step.name))…"))
         }
         if let mood = state.live.mood {
+            // ellipsis: still going on, Hermes's verb ("pondering…").
             let verb = String(localized: "\(mood.verb)…")
             return Words(text: [mood.face, verb].compactMap(\.self).joined(separator: " "), spoken: verb)
         }

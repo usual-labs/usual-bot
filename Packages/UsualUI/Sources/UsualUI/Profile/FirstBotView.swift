@@ -110,7 +110,7 @@ public struct FirstBotView: View {
             }
             if isEditing {
                 HStack(spacing: 8) {
-                    Button("Choose Picture…") { choosingPicture = true }
+                    Button("Choose Picture") { choosingPicture = true }
                     Spacer(minLength: 0)
                     Button("Done") { isEditing = false }
                         .disabled(nameProblem != nil)

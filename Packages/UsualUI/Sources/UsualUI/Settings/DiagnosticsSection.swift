@@ -81,14 +81,14 @@ struct DiagnosticsSection: View {
         #if os(macOS)
             Button(exporting ? "Exporting" : "Export", action: export).disabled(exporting)
         #else
-            Button(exporting ? "Exporting…" : "Export…", systemImage: "square.and.arrow.up", action: export)
+            Button(exporting ? "Exporting…" : "Export", systemImage: "square.and.arrow.up", action: export)
                 .disabled(exporting)
         #endif
     }
 
     /// Asks on its own button, as Sign Out does (`signOutConfirmation`), so the question points at it.
     private var deleteButton: some View {
-        Button("Delete…", systemImage: "trash", role: .destructive) { asksToDelete = true }
+        Button("Delete", systemImage: "trash", role: .destructive) { asksToDelete = true }
             .disabled(exporting)
             #if os(macOS)
                 .labelStyle(.titleOnly)

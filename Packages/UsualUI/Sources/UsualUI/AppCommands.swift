@@ -195,10 +195,10 @@ struct ChatHistory: Equatable {
             CommandGroup(replacing: .newItem) {
                 // Off behind Settings › Privacy's lock, like the window they act on.
                 Group {
-                    Button("New Bot…") { window?.newBot?() }
+                    Button("New Bot") { window?.newBot?() }
                         .keyboardShortcut("n")
                         .disabled(window?.newBot == nil)
-                    Button("New Room…") { window?.newRoom?() }
+                    Button("New Room") { window?.newRoom?() }
                         .keyboardShortcut("n", modifiers: [.command, .shift])
                         .disabled(window?.newRoom == nil)
                     Divider()
@@ -214,12 +214,12 @@ struct ChatHistory: Equatable {
                 // Off behind Settings › Privacy's lock, like the window they act on.
                 Group {
                     // Over the main window, signed in or not: before sign-in it asks for Hermes first.
-                    Button("Bring Over from Another Bot…") {
+                    Button("Bring Over from Another Bot") {
                         model?.requestedBringOver = true
                         BringOverWindow.showMain(openWindow)
                     }
                     .disabled(model == nil)
-                    Button("Export Chat…") { exportChat?.open() }
+                    Button("Export Chat") { exportChat?.open() }
                         .keyboardShortcut("e", modifiers: [.command, .shift])
                         .disabled(exportChat == nil)
                 }
@@ -230,7 +230,7 @@ struct ChatHistory: Equatable {
                 Group {
                     Divider()
                     // In the open chat or room; with none open, search everything (⌘K).
-                    Button(chatFind == nil ? "Find…" : "Find in Chat…") {
+                    Button(chatFind == nil ? "Find" : "Find in Chat") {
                         if let chatFind { chatFind.find() } else { window?.search() }
                     }
                     .keyboardShortcut("f")
@@ -267,7 +267,7 @@ struct ChatHistory: Equatable {
                     } else {
                         Menu("Notifications") {}.disabled(true)
                     }
-                    Button("What You've Allowed…") { showAllowed?.open() }
+                    Button("What You've Allowed") { showAllowed?.open() }
                         .disabled(showAllowed == nil)
                     Divider()
                     // Where Safari keeps Stop, on the same key.
@@ -326,7 +326,7 @@ struct ChatHistory: Equatable {
             CommandMenu("Go") {
                 // Off behind Settings › Privacy's lock, like the window they act on.
                 Group {
-                    Button("Search…") { window?.search() }
+                    Button("Search") { window?.search() }
                         .keyboardShortcut("k")
                         .disabled(window == nil)
                     Divider()
@@ -368,23 +368,23 @@ struct ChatHistory: Equatable {
                 // Off behind Settings › Privacy's lock, like the window they act on.
                 Group {
                     // Settings › Gateway: what works on Hermes and what's worth doing.
-                    Button("Check Hermes…") {
+                    Button("Check Hermes") {
                         model?.requestedCheckup = true
                         openSettings()
                     }
                     .disabled(model?.isSignedIn != true)
                     // The plugin, the Bot's browser and computer. Shown in the main window.
-                    Button("Plugins…") {
+                    Button("Plugins") {
                         model?.requestedPlugins = true
                         BringOverWindow.showMain(openWindow)
                     }
                     .disabled(model?.isSignedIn != true)
                     // The Hermes in use as a code for the iPhone to scan.
-                    Button("Add iPhone…") { openWindow(id: AddPhoneWindow.id) }
+                    Button("Add iPhone") { openWindow(id: AddPhoneWindow.id) }
                         .disabled(model?.isSignedIn != true)
                     Divider()
                     // Shown in the window in front, Settings included (`asksHermes(model:)`).
-                    Button("Ask Hermes…") { model?.askHermes() }
+                    Button("Ask Hermes") { model?.askHermes() }
                         .disabled(model?.isSignedIn != true)
                     Button("Pause Every Bot") { window?.pauseAll?() }
                         .disabled(window?.pauseAll == nil)
@@ -408,7 +408,7 @@ struct ChatHistory: Equatable {
                         .keyboardShortcut("m", modifiers: [.command, .shift])
                         .disabled(!recordsDiagnostics)
                     // Shows everything a report would include; nothing is sent from the app.
-                    Button("Report a Problem…") {
+                    Button("Report a Problem") {
                         if let model { ProblemReportWindow.ask(model) }
                         openWindow(id: ProblemReportWindow.id)
                     }

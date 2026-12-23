@@ -146,7 +146,7 @@ struct ProfilePanel: View {
                 Section {
                     Button("Hide Bot") { botEdit = .hide(contact) }
                     if botEditing.canDelete(contact) {
-                        Button("Delete Bot…", role: .destructive) { botEdit = .delete(contact) }
+                        Button("Delete Bot", role: .destructive) { botEdit = .delete(contact) }
                     }
                 } footer: {
                     if let reason = botEditing.unavailable {

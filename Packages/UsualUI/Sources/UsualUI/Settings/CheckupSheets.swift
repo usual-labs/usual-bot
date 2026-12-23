@@ -27,7 +27,7 @@ struct PluginUpdatesSheet: View {
                         PluginUpdateLine(model: model, row: row, ask: { ask(row, $0) })
                     }
                     if plugins.waiting.count > 1 {
-                        Button("Update All…") { confirmsAll = true }
+                        Button("Update All") { confirmsAll = true }
                             .disabled(!model.link.isOnline || plugins.isUpdatingAll)
                             .clickable()
                             .confirmationDialog(

@@ -75,13 +75,13 @@
                 switch entry.item {
                 case .copy: Button("Copy", systemImage: "doc.on.doc") { run(.copy) }.disabled(!entry.isEnabled)
                 case .saveAs:
-                    Button("Save As…", systemImage: "square.and.arrow.down") { run(.saveAs) }
+                    Button("Save As", systemImage: "square.and.arrow.down") { run(.saveAs) }
                         .disabled(!entry.isEnabled)
                 case .share:
                     if entry.isEnabled, let file = shown?.file {
-                        ShareLink(item: file) { Label("Share…", systemImage: "square.and.arrow.up") }
+                        ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") }
                     } else {
-                        Button("Share…", systemImage: "square.and.arrow.up") {}.disabled(true)
+                        Button("Share", systemImage: "square.and.arrow.up") {}.disabled(true)
                     }
                 case .openInPreview:
                     Button("Open in Preview", systemImage: "eye") { run(.openInPreview) }

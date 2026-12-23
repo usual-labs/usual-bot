@@ -78,7 +78,7 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   something unread or waiting on you, and the chat you have open; **Show All** at the top of the
   list turns it off. Mark All as Read covers every chat and room, snoozed ones too.
 - On the Mac, ⌘K or the Search button at the top of the sidebar (in the narrow rail, ⌘K or
-  **Go › Search…**) finds a chat or room, and opens New
+  **Go › Search**) finds a chat or room, and opens New
   Bot, New Room, Settings or a theme. On iPhone, search filters the list.
 - Search also finds messages once you type two letters or more: under the chats, Messages lists
   the newest that hold every word you typed, from all your chats and rooms, ignoring case and
@@ -102,7 +102,7 @@ list. Pinned chats come first, in the order you put them, then the rest by their
 - On the Mac, **Go › Back** (⌘[) and **Forward** (⌘]) step through the chats and rooms you opened,
   as a browser steps through pages, skipping any you've deleted or hidden since.
 - The capsule at the bottom of the Mac sidebar shows the connection. Click it for a menu: the
-  gateway and its state, **Gateways…** (Settings › Gateway, to switch to your other gateway, add one
+  gateway and its state, **Gateways** (Settings › Gateway, to switch to your other gateway, add one
   or sign out), **Routines** and **Settings**. A blue count at its right end is the Routines Inbox's
   unread results. Beside it, the round **Needs You** button lists what needs doing on your gateway,
   with a yellow count; see [Needs You](#needs-you-mac). On iPhone the dot sits on the settings gear at the top
@@ -126,7 +126,7 @@ A chat on the gateway that isn't in use offers to switch to it.
 
 Usual Bot signs in to two gateways and uses one at a time: the sidebar, search, Quick Message and
 sharing show only the one in use. Switch from the top of Settings (on the Mac, its Gateway tab, which
-**Gateways…** in the sidebar capsule's menu opens). The gateway you leave disconnects; a
+**Gateways** in the sidebar capsule's menu opens). The gateway you leave disconnects; a
 reply still running there carries on. Each gateway reopens the chat you left open in it.
 
 The other gateway still notifies you, with its name under the Bot's, and tapping a notification
@@ -156,7 +156,7 @@ connection does.
 
 A Cloud machine counts as one of the two gateways. At two, **Add** turns off and the list says to
 sign out of one first. When Hermes isn't signed in to Nous, the section is one line with **Ask
-Hermes…**, which asks your main Bot to sign in. Before Hermes 1.0 it doesn't show.
+Hermes**, which asks your main Bot to sign in. Before Hermes 1.0 it doesn't show.
 
 On the Mac, press the sidebar button or drag the sidebar narrower and it becomes a rail of avatars, with a line under
 the pinned chats and between sections. Rest the pointer on an avatar and a card beside it shows the chat's name
@@ -230,7 +230,7 @@ Swipe a row right to mark it read or unread. Swipe it left for **Pin** or **Unpi
 
 ## Making and changing Bots
 
-- **New Bot:** **+** › **New Bot…** at the top of the sidebar (or ⌘N on the Mac). Give it
+- **New Bot:** **+** › **New Bot** at the top of the sidebar (or ⌘N on the Mac). Give it
   a name, and if you like a picture and a line on what it's for. It starts with Hermes's own model,
   skills and tools, and the gateway's sign-ins; change those in the Hermes app. Its chat opens once
   it's made. If Hermes has no model it can use, the app says so before opening it.
@@ -241,7 +241,7 @@ Swipe a row right to mark it read or unread. Swipe it left for **Pin** or **Unpi
 - **An empty chat** shows the Bot's picture, name and role, and three things to try for its role.
   Tap one to send it. A Bot made elsewhere, or whose role you changed, offers Just chat's three.
 - **Rename, change or remove its picture, hide or delete it:** right-click the Bot in the sidebar (touch
-  and hold on iPhone), or use **…** in its profile. On iPhone, **Hide Bot** and **Delete Bot…**
+  and hold on iPhone), or use **…** in its profile. On iPhone, **Hide Bot** and **Delete Bot**
   are at the bottom of the profile instead. On the Mac you can also drop a picture on the
   profile's avatar. On iPhone a picture comes from Photos or Files. Pictures are cropped to the
   middle square.
@@ -264,14 +264,14 @@ These need the gateway: offline, they're greyed out and say why.
 
 ### Backing up and restoring a Bot
 
-- **Back Up…** near the end of a Bot's profile saves it to one file, such as "Scout backup
+- **Back Up** near the end of a Bot's profile saves it to one file, such as "Scout backup
   2026-12-09.tar.gz". Hermes packs it first, which can take a while for a Bot with long chats; then
   the Mac asks where to save it, and iPhone opens Files. It needs Hermes 1.0, and doesn't show on
   older versions.
 - **What's in it:** the Bot's settings, SOUL.md, memory, skills, routines and chats. Hermes leaves
   out its keys and sign-ins, and blanks secrets it finds in text files. The main Bot's backup has no
   chats either. It still holds what your Bot knows about you, so keep it private.
-- **Restore from a Backup…** at the bottom of New Bot makes a new Bot from a backup file, `.tar.gz`
+- **Restore from a Backup** at the bottom of New Bot makes a new Bot from a backup file, `.tar.gz`
   or `.tgz`, including one made with `hermes profile export`. It's named from the file; change the
   name before you restore. A name a Bot already has is refused, so restoring never changes a Bot
   that's there. Add the restored Bot's keys again in the Hermes app if it needs its own.
@@ -309,7 +309,7 @@ Moving from OpenClaw, Grok Bot, OpenBot, Claude Code, Codex or Cursor? Hermes's 
 (`hermes migrate`) brings over your Bots, what they know about you, their skills and their
 routines. Your main Bot (Hermes, the `default` profile) runs it in its chat, so you see each
 command and approve it as usual. Open it from Settings › Gateway › **Bring Over Another Bot**,
-or on the Mac from **File › Bring Over from Another Bot…**.
+or on the Mac from **File › Bring Over from Another Bot**.
 
 - **Grok Bot** keeps everything in its cloud account and has no export button, so each Bot packs
   itself up. **Copy** Hermes's message, paste it into each Grok Bot's chat, and add the file each
@@ -470,9 +470,9 @@ sending also puts the keyboard away; tap the message box to write again.
   close button at the top right or **Esc** closes it. Zoom with the buttons at the top, pinch,
   a double-click on the picture, **⌘+** and **⌘−** (**⌘0** goes back) or a scroll with **⌘**
   held; zoomed in, drag or scroll to move around, and a click no longer closes it. Right-click the
-  picture for **Copy**, **Save As…**, **Share…**, **Open in Preview** and **Show in Chat**. On
+  picture for **Copy**, **Save As**, **Share**, **Open in Preview** and **Show in Chat**. On
   iPhone it fills the screen: swipe across to move, pinch or double-tap to zoom, and swipe down to
-  close. **Share**, **Save As…** on the Mac or **Save to Photos** on iPhone, **Copy**, and **Show
+  close. **Share**, **Save As** on the Mac or **Save to Photos** on iPhone, **Copy**, and **Show
   in Chat**, which closes it and scrolls to the message the picture came with. It shows the
   pictures this device has loaded. A picture opened from the ⌥Space panel opens in the main
   window.
@@ -665,8 +665,8 @@ sending also puts the keyboard away; tap the message box to write again.
 
 ### Exporting a chat
 
-**Export Chat…** saves a Bot's chat as a file: on iPhone it's in the chat's **…** menu, and on the
-Mac in **File › Export Chat…** (⇧⌘E). Choose **Markdown**, a **Web Page (HTML)** or **JSON**. Hermes
+**Export Chat** saves a Bot's chat as a file: on iPhone it's in the chat's **…** menu, and on the
+Mac in **File › Export Chat** (⇧⌘E). Choose **Markdown**, a **Web Page (HTML)** or **JSON**. Hermes
 writes the file, so it looks as Hermes's own `/save` makes it. **Hide secrets**, on for each export, has
 Hermes mask the keys, tokens and passwords it recognises; read the file before you share it, since it
 can miss some. The Mac then asks where to save; iPhone opens the share sheet, with **Save to Files**.
@@ -704,7 +704,7 @@ These work the same in a chat and a room.
 - **Days and your messages.** On the Mac, with **Show an outline beside long chats** on in Settings ›
   General › Labs (it's off at first: in a long chat its marks crowd together), and when the window
   leaves room beside the messages, a slim rail at the conversation's right marks where each day starts (a line) and each message of yours
-  (a dot). Point at one to see the day or your words, and click to go there. On iPhone, **Go To…**
+  (a dot). Point at one to see the day or your words, and click to go there. On iPhone, **Go To**
   in the **…** menu lists the days and your messages in each; tap one to go there.
 - **Your previous and next message.** On the Mac, ⌥↑ and ⌥↓ (or **Go › Your Previous Message** and
   **Your Next Message**) step through what you wrote, starting from the newest. While there's text
@@ -766,7 +766,7 @@ and the numbers go to your message as usual. When several cards wait, the keys a
 After **Allow in This Chat**, a line above the message box says what you allowed (Advanced view), such as
 **Allowed in this chat: “docker system df” and commands like it**. Click or tap it for **What
 You've Allowed**, which is also in the chat's **…** menu on iPhone, under **View › What You've
-Allowed…** on the Mac, and on the Bot's profile as **Allowed**. It lists:
+Allowed** on the Mac, and on the Bot's profile as **Allowed**. It lists:
 
 - **In this chat:** what you allowed for this chat. Hermes keeps these until the chat is summarised
   or the gateway restarts, and can't take one back sooner, so there's no Turn off. **✕** on the line
@@ -961,7 +961,7 @@ the reminder to write like a chat.
 
 ### The Plugins sheet (Mac)
 
-**Plugins…**, in the Usual Bot menu, is one card with three rows: the Usual Bot plugin, Bot's
+**Plugins**, in the Usual Bot menu, is one card with three rows: the Usual Bot plugin, Bot's
 Browser and Bot's Computer. Each says where it stands and has at most one button. **Check Again**
 looks again; **Done** closes it. When a plugin update is waiting, **Needs You** in the sidebar lists
 it.
@@ -1006,7 +1006,7 @@ connect** links to [how to reach Hermes from your iPhone](#reach-hermes-from-you
 
 ## Ask Hermes
 
-For setup Usual Bot has no screen for, **Ask Hermes…** writes a message to your main Bot (the
+For setup Usual Bot has no screen for, **Ask Hermes** writes a message to your main Bot (the
 gateway's own Bot, `default`), which does the work in its chat. It's in Settings › Gateway, and on
 the Mac in the Usual Bot menu too.
 
@@ -1069,7 +1069,7 @@ Hermes gives a Bot a computer when its gateway runs on Linux with the desktop pa
 or when the Bot's terminal runs in a Docker or SSH sandbox whose image has them. Set that up in
 Hermes; Usual Bot only shows it. On the Mac, **Plugins** sums it up across your Bots: On or
 Ready (naming the Bots when it's one or two), Not installed, or Not on this gateway. When your
-Hermes could run one but hasn't the desktop installed, **Set Up…** asks your main Bot to install
+Hermes could run one but hasn't the desktop installed, **Set Up** asks your main Bot to install
 it and check it works. Rooms have no Computer button: open the Bot's own chat.
 
 ## A Bot's browser
@@ -1079,11 +1079,11 @@ that runs out of sight on your gateway (Hermes' `browser.use_real_profile`). Wit
 [Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway, its chat
 shows a **Browser** button (a globe) beside **Computer**, with a green dot while the Bot is browsing.
 
-On the Mac, **Plugins…** in the Usual Bot menu helps set it up. Its Bot's
+On the Mac, **Plugins** in the Usual Bot menu helps set it up. Its Bot's
 Browser row says Off, the Bots that browse signed in as you (by name for one or two), or "Needs
-the plugin". **Set Up…** asks "Who can browse signed in as you?" and lists every Bot, with the ones
+the plugin". **Set Up** asks "Who can browse signed in as you?" and lists every Bot, with the ones
 that do now checked and marked On. They get your browser's sign-ins, so check only Bots you trust
-with them. **Ask Hermes…** writes your main Bot a message to turn it on for the Bots you added and
+with them. **Ask Hermes** writes your main Bot a message to turn it on for the Bots you added and
 off for the ones you cleared; you read it before it goes. The message gives the goal, not
 commands: the main Bot works out what your Hermes needs (Hermes's `browser.use_real_profile`,
 for each Bot's profile, with the browser running headless), does it, checks it works, and asks
@@ -1129,13 +1129,13 @@ Bot's own chat.
 
 ## Rooms
 
-Rooms are group chats with several Bots. Create one with **+** › **New Room…** at the top of the sidebar
+Rooms are group chats with several Bots. Create one with **+** › **New Room** at the top of the sidebar
 (⇧⌘N on the Mac) and pick two to six members. Leave the name blank and the room is named after them,
 like "Forge, Atlas & Scribe".
 
 - A message goes to every Bot in the room; `@name` talks to just one.
 - **Who answers** a message without an `@name` is the room's choice, made in New Room and changed
-  later under **Room Settings…** in the room's panel:
+  later under **Room Settings** in the room's panel:
   - **Everyone answers**, the default.
   - **A lead picks.** You choose one Bot as the lead. It reads the message first and picks who
     answers, itself included. A small line says what it chose, like "Forge, the lead, gave this to
@@ -1156,12 +1156,12 @@ like "Forge, Atlas & Scribe".
 - Type `/` for the members' skills. ⌘I (or the room's name) shows its members and the model each
   answers with; on iPhone, so does flicking the room to the left. Click a member there (tap it on
   iPhone) to open its own chat.
-- **Change Members…** in the room's panel adds or removes Bots, two to six as when you made it.
+- **Change Members** in the room's panel adds or removes Bots, two to six as when you made it.
   The room keeps its messages and files, and a line says who joined or left; a Bot that joins
   reads the recent conversation when it first answers. It works while nothing runs or waits in
   the room, and the lead stays until you choose another in Room Settings. It needs a Hermes newer
   than 0.23.6 on the gateway; on an older one the button isn't there.
-- To rename or delete a room, use **Rename Room…** or **Delete Room…** at the bottom of its panel,
+- To rename or delete a room, use **Rename Room** or **Delete Room** at the bottom of its panel,
   or right-click it in the sidebar (touch and hold on iPhone). Deleting stops any Bot still
   answering and removes the room and its messages for good; the Bots and their own chats stay. On
   the Mac the next chat in the sidebar opens in its place.
@@ -1207,7 +1207,7 @@ button (or Esc, or ⌘[) returns to the profile.
   clock, like "8:00 AM UTC".
   - **New Routine** (the **+** beside Scheduled) asks for a name, what to do, when, and where results go. **When** offers every
     day, weekdays, every week, every month, every hour and every 15 minutes, **Interval** (every
-    so many minutes, hours or days), **Once, in…** (a single run after a delay), or **Custom** for
+    so many minutes, hours or days), **Once, in** (a single run after a delay), or **Custom** for
     text like "every monday 9am" or "0 9 * * 1-5". If the gateway can't read it, it says which
     forms it accepts. The routine keeps this device's clock, so 8:00 AM is your 8:00 AM wherever
     the gateway is.
@@ -1295,7 +1295,7 @@ Bot from 0.23.6. Usual Bot is the phone that answers. When a Bot asks, Hermes wa
 a silent notification (with the Usual Bot plugin 0.20.0 or later), and Usual Bot answers in the
 background. It also answers whenever you open the app, and at once while you watch the chat. If
 iOS doesn't wake the app in time, the Bot hears its answer is pending and gets it a little later.
-A gateway without Hermes Mobile says **Needs Hermes 0.23.6 or later**, with **Ask Hermes…** to have
+A gateway without Hermes Mobile says **Needs Hermes 0.23.6 or later**, with **Ask Hermes** to have
 the main Bot turn it on.
 
 - Hermes's own text for these tools tells the Bot to send you to "Hermes Agent Settings → Device
@@ -1461,7 +1461,7 @@ into the message box, after anything you'd typed, for you to read and send.
 | `usualbot://chat/<id>?text=<text>` | That chat, with the text in its message box |
 | `usualbot://new` | New Message on iPhone; the ⌥Space panel on the Mac |
 | `usualbot://waiting` | **Waiting on you**: everything that waits on you, across chats and rooms |
-| `usualbot://setup?address=<url>&name=<name>` | Asks to add that gateway, then signs in as usual. What **Add iPhone…** shows |
+| `usualbot://setup?address=<url>&name=<name>` | Asks to add that gateway, then signs in as usual. What **Add iPhone** shows |
 
 `<id>` is the Bot's profile name on the gateway, such as `forge` (`default` for Hermes), or a room's
 ID, such as `room:abc-123`. Encode the text as in a web address: spaces as `%20`, line breaks as
@@ -1532,7 +1532,7 @@ connection or Tailscale, then choose **Try Again** to reconnect without waiting 
 
 ## Settings
 
-Open **Settings…** from the Usual Bot menu (⌘, on Mac), the menu bar item, or **Settings** in the menu of
+Open **Settings** from the Usual Bot menu (⌘, on Mac), the menu bar item, or **Settings** in the menu of
 the capsule at the foot of the sidebar. On iPhone the gear sits at the top of the list, with a dot for the connection,
 and Settings opens with your gateway at the top. Preferences stay on this device.
 
@@ -1651,7 +1651,7 @@ The About section has the app version, guide, source and license links, and
 
 The top names your gateway, with its Hermes version, how many Bots it has and how you reach it:
 Tailscale, your network, the internet or, for an address like `localhost`, this Mac only. On the
-Mac, **Check Hermes…** in the Usual Bot menu opens this page.
+Mac, **Check Hermes** in the Usual Bot menu opens this page.
 
 - **Working** lists what works: the model your main Bot uses, and on the Mac, whether your iPhone
   can connect.
@@ -1677,7 +1677,7 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
     and its Bot filled in. You read the message, and can change it, before it goes.
   - **Plugin updates** (Hermes 1.0) lists your other plugins with an update, in each Bot, with the
     version you have and the newest. **Update** asks first, then Hermes updates the plugin from
-    where it came; **Update All…** does each in turn. An update that asks for more access, or that
+    where it came; **Update All** does each in turn. An update that asks for more access, or that
     Hermes's safety scan flags, changes nothing and offers **Ask Hermes**, as does a plugin whose
     update address changed. If an update needs a restart, the list offers **Restart**. The Usual
     Bot plugin isn't listed here: it has its own row.
@@ -1689,7 +1689,7 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
   - **Free Model:** on Hermes 1.0, Nous's free model (`nous/welcome`), which needs no account or
     key. It shows only when Hermes offers it, and Hermes offers it only once its own Desktop app
     or `hermes setup` on that computer has claimed it; Usual Bot can't claim it. **Use Free
-    Model…** asks first, then makes it the default like **Make Default**. It's free with limits;
+    Model** asks first, then makes it the default like **Make Default**. It's free with limits;
     signing in to Nous Portal gives a bigger allowance. While Hermes is on the free trial, Accounts
     shows Nous Portal as **Free trial** with **Sign In**, and signing in ends the trial. When Nous
     wants a quick check in the browser, **Open Check** opens it.
@@ -1716,10 +1716,10 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
   place on the Mac, with **Gateway** to go back) is described in [Messaging apps](#messaging-apps).
 - Install and Update each ask first, in one sentence. Offline, the page says it checks again when
   you're back. Parts an older Hermes can't do don't show.
-- Below the checkup: on the Mac, the gateways to switch between and **Add Gateway…**; then the
+- Below the checkup: on the Mac, the gateways to switch between and **Add Gateway**; then the
   gateway's name (for this device only), its notifications on this device, its address, **Add
-  iPhone…** (Mac, also in the **Usual Bot** menu: the code your iPhone scans, and whether it can
-  connect), its status, who you're signed in as, and **Sign Out…**. Signing out
+  iPhone** (Mac, also in the **Usual Bot** menu: the code your iPhone scans, and whether it can
+  connect), its status, who you're signed in as, and **Sign Out**. Signing out
   removes the saved sign-in and cached chats for that gateway from this device, so the app asks
   first; with two gateways, the app goes on to the other one.
 
@@ -1732,7 +1732,7 @@ list.
 
 Hermes at `localhost` or `127.0.0.1` answers only the Mac it runs on. To use it from your iPhone,
 reach it over Tailscale (turn on Web Access in Hermes, or serve it with `tailscale serve`) and sign
-in on the iPhone with that address. On the Mac, **Usual Bot › Add iPhone…** (or **Add iPhone…** in Settings › Gateway)
+in on the iPhone with that address. On the Mac, **Usual Bot › Add iPhone** (or **Add iPhone** in Settings › Gateway)
 gives the iPhone the address to scan.
 
 ### Messaging apps
@@ -1744,7 +1744,7 @@ they change.
 
 - **Test** asks Hermes whether the app works and whether anyone can reach your Bots there. It
   sends no message.
-- **Telegram › Connect…** gives a link, and a code to scan with your phone. Open it and tap
+- **Telegram › Connect** gives a link, and a code to scan with your phone. Open it and tap
   Start in Telegram: Telegram makes a new bot for Hermes, and Hermes receives its token itself.
   Then enter the Telegram user IDs that may message it (yours is filled in) and **Connect**.
   Hermes restarts to start it, so the app asks first. If you already have a bot from
@@ -1753,24 +1753,24 @@ they change.
   asks before sending it. A Hermes that starts the bot without a restart (Hermes 1.0, and 0.23.6)
   shows **Connecting…** until it's up, or says why it didn't connect, with **Try Again**. An older
   Hermes saves it, and it starts the next time Hermes restarts.
-- **WhatsApp › Connect…** asks which number answers: a separate one, or your own (you then message
+- **WhatsApp › Connect** asks which number answers: a separate one, or your own (you then message
   yourself). Scan the code in WhatsApp › Settings › Linked Devices › Link a Device, then
   **Connect**; Hermes restarts. The first time, Hermes may take a few minutes to fetch what it
   needs.
-- **Other apps** (under **More apps**) need details only you have, so **Set Up with Hermes…**
+- **Other apps** (under **More apps**) need details only you have, so **Set Up with Hermes**
   opens [Ask Hermes](#ask-hermes) on a message asking your main Bot to walk you through
   it. You can change it before **Send**.
 - **Apps from Hermes's catalog**, such as Feishu / Lark, show under **More apps** on Hermes 1.0.
-  **Install…** asks first, then Hermes adds the app from its plugin catalog and turns it on. It
-  moves to **Your apps** as "Setup isn't finished", with **Set Up with Hermes…** to have your main
-  Bot finish it. When Hermes has catalog installs turned off, **Set Up with Hermes…** asks your
+  **Install** asks first, then Hermes adds the app from its plugin catalog and turns it on. It
+  moves to **Your apps** as "Setup isn't finished", with **Set Up with Hermes** to have your main
+  Bot finish it. When Hermes has catalog installs turned off, **Set Up with Hermes** asks your
   main Bot instead.
 - **Waiting for your OK:** when someone messages one of your Bots on an app and isn't allowed
   yet, Hermes gives them a code and the request shows here, and in **Waiting on you** (sidebar,
   iPhone list, ⌥Space panel and menu bar) under your main Bot. **Approve** lets them message
   your Bots on that app. Hermes has no way to turn one person down, so **Deny** hides the request
   on this device; Hermes drops it after an hour. Requests don't send notifications.
-- **Allowed people** lists who you let in. **Remove…** takes their access away.
+- **Allowed people** lists who you let in. **Remove** takes their access away.
 
 Offline, the page shows what it last knew and its buttons wait for the gateway. A gateway whose
 Hermes predates these routes doesn't show Messaging apps.
@@ -1813,7 +1813,7 @@ you to paste it. The link can't carry the screenshot: attach it there yourself i
 that collects reports.
 
 Where the app shows an error (signing in, the gateway being offline, a reply that failed) it also
-shows a short code such as `UB-CONN-401`, with **Copy** and **Report a Problem…**, which opens the
+shows a short code such as `UB-CONN-401`, with **Copy** and **Report a Problem**, which opens the
 form with the code filled in. On the Mac the gateway menu in the sidebar has them while offline;
 on iPhone, Settings › Gateway does. [Error codes](error-codes.md) lists every code, what it
 means and what to do.

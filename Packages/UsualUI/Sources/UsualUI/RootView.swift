@@ -1188,9 +1188,9 @@ struct ContactsSplitView<Footer: View>: View {
     @ViewBuilder private var newButton: some View {
         if botEditing != nil {
             Menu {
-                Button("New Bot…", systemImage: "person.crop.circle.badge.plus") { showsNewBot = true }
+                Button("New Bot", systemImage: "person.crop.circle.badge.plus") { showsNewBot = true }
                 if createRoom != nil {
-                    Button("New Room…", systemImage: "person.2") { showsNewRoom = true }
+                    Button("New Room", systemImage: "person.2") { showsNewRoom = true }
                 }
             } label: {
                 Label("New", systemImage: "plus")

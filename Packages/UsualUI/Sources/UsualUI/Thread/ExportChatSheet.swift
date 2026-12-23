@@ -120,7 +120,7 @@ struct ExportChatSheet: View {
         Section {
             LabeledContent("File", value: done.name)
             #if os(macOS)
-                Button("Save…") { saving = true }
+                Button("Save") { saving = true }
             #else
                 if let file = done.file {
                     ShareLink(item: file) {

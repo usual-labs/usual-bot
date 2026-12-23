@@ -53,7 +53,7 @@ struct PhoneAccessPage: View {
     @ViewBuilder private var missing: some View {
         Section {
             Text("Needs Hermes 0.23.6 or later")
-            Button("Ask Hermes…") { askHermes(PhoneAccess.installRequest) }
+            Button("Ask Hermes") { askHermes(PhoneAccess.installRequest) }
         } footer: {
             Text("Hermes Mobile lets a Bot use this iPhone's calendar, reminders and contacts.")
         }

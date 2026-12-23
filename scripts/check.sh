@@ -25,6 +25,7 @@ checks() {
     swift format lint --strict --recursive App NotificationService ShareExtension Widgets Packages scripts/fixtures
     scripts/check-test-waits.sh
     scripts/check-text-tint.sh
+    scripts/check-ellipsis.sh
     scripts/check-shortcuts.sh
     scripts/test-version.sh
     scripts/test-upload-retry.sh

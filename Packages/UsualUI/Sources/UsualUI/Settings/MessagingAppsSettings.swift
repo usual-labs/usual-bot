@@ -107,7 +107,7 @@ struct MessagingAppsSections: View {
             Section {
                 ForEach(builtIn) { platform in
                     LabeledContent(platform.name) {
-                        Button("Connect…") { dialogs.connecting = MessagingSetup.Platform(rawValue: platform.id) }
+                        Button("Connect") { dialogs.connecting = MessagingSetup.Platform(rawValue: platform.id) }
                             .disabled(!online)
                     }
                 }
@@ -116,7 +116,7 @@ struct MessagingAppsSections: View {
                         ForEach(others) { platform in
                             LabeledContent(platform.name) {
                                 // Ask Hermes's sheet says what's wrong when the main Bot can't take it.
-                                Button("Set Up with Hermes…") {
+                                Button("Set Up with Hermes") {
                                     model.askHermes(
                                         AppModel.messagingSetupRequest(for: platform), command: "hermes gateway setup")
                                 }
@@ -139,9 +139,9 @@ struct MessagingAppsSections: View {
     /// its catalog: Test would only say it isn't set up.
     private func finish(_ platform: MessagingPlatform) -> MessagingPlatformRow.Finish {
         if Self.builtIn.contains(platform.id), let connect = MessagingSetup.Platform(rawValue: platform.id) {
-            return MessagingPlatformRow.Finish(title: "Connect…") { dialogs.connecting = connect }
+            return MessagingPlatformRow.Finish(title: "Connect") { dialogs.connecting = connect }
         }
-        return MessagingPlatformRow.Finish(title: "Set Up with Hermes…") {
+        return MessagingPlatformRow.Finish(title: "Set Up with Hermes") {
             model.askHermes(AppModel.messagingSetupRequest(for: platform), command: "hermes gateway setup")
         }
     }
@@ -152,10 +152,10 @@ struct MessagingAppsSections: View {
             if apps.installing == app.id {
                 ProgressView().controlSize(.small)
             } else if app.canInstall {
-                Button("Install…") { dialogs.installing = app }
+                Button("Install") { dialogs.installing = app }
                     .disabled(!online || apps.installing != nil)
             } else {
-                Button("Set Up with Hermes…") {
+                Button("Set Up with Hermes") {
                     model.askHermes(
                         AppModel.messagingInstallRequest(for: app), command: "hermes plugins install \(app.name)")
                 }
@@ -181,7 +181,7 @@ struct MessagingAppsSections: View {
             Section {
                 ForEach(apps.paired) { user in
                     LabeledContent {
-                        Button("Remove…") { dialogs.removing = user }
+                        Button("Remove") { dialogs.removing = user }
                             .disabled(!online || apps.busy.contains(user.id))
                     } label: {
                         Text(user.displayName)

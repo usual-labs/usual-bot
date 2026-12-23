@@ -34,7 +34,7 @@ struct CloudMachinesSection: View {
             if offersSignIn {
                 Section {
                     LabeledContent {
-                        Button("Ask Hermes…") {
+                        Button("Ask Hermes") {
                             model.askHermes(
                                 String(localized: "Sign in to Nous Portal so you can list my Hermes Cloud machines."))
                         }
@@ -105,7 +105,7 @@ struct CloudMachinesSection: View {
         } else if cloud.adding?.id == machine.id {
             ProgressView().controlSize(.small)
         } else {
-            Button(machine.state == .asleep ? "Add…" : "Add") {
+            Button("Add") {
                 if machine.state == .asleep { confirming = machine } else { add(machine) }
             }
             .disabled(cloud.adding != nil || !model.canAddCloudMachine || !isOnline)

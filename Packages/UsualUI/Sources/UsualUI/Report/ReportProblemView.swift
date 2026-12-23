@@ -157,15 +157,15 @@ struct ReportProblemView: View {
                     SharePreview(file.isImage ? "Usual Bot window" : "Usual Bot problem report")
                 }
             ) {
-                Label("Share…", systemImage: "square.and.arrow.up")
+                Label("Share", systemImage: "square.and.arrow.up")
             }
             #if os(macOS)
-                Button("Save Report…", systemImage: "square.and.arrow.down") {
+                Button("Save Report", systemImage: "square.and.arrow.down") {
                     saved = ReportFile(data: Data(text.utf8), isImage: false)
                     saving = true
                 }
                 if includesScreenshot, let screenshot = request.screenshot {
-                    Button("Save Screenshot…", systemImage: "photo") {
+                    Button("Save Screenshot", systemImage: "photo") {
                         saved = ReportFile(data: screenshot, isImage: true)
                         saving = true
                     }
@@ -175,7 +175,7 @@ struct ReportProblemView: View {
                 ReportPasteboard.copy(text)
                 copied = true
             }
-            Button("Open a GitHub Issue…", systemImage: "arrow.up.right.square") {
+            Button("Open a GitHub Issue", systemImage: "arrow.up.right.square") {
                 guard let issue = report?.issue(whatHappened: whatHappened) else { return }
                 if !issue.carriesReport { ReportPasteboard.copy(text) }
                 copiedForIssue = !issue.carriesReport
