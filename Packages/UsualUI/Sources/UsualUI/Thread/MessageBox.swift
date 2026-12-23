@@ -86,6 +86,11 @@ struct MessageBox: View {
     /// Push-to-talk is listening (`MicButton.Talk`): when it stops, what it heard sends.
     @State private var talking = false
     @Environment(\.transcriber) private var transcriber
+    #if DEBUG
+        @Environment(\.dictationFake) private var dictationFakeHere
+        /// Tests', or the demo's (`USUALBOT_SHOW_DICTATION`).
+        private var dictationFake: DictationFake? { dictationFakeHere ?? DictationDemo.fake }
+    #endif
     @AppStorage(DictationSettings.engineKey) private var dictationEngine = ""
     #if os(iOS)
         @Environment(\.keyboardUp) private var keyboardUp
@@ -223,6 +228,14 @@ struct MessageBox: View {
             .onChange(of: text) { _, text in dictation.boxChanged(to: text) }
             .onChange(of: text) { old, new in pasteChanged(from: old, to: new) }
             .onAppear { longPaste.begin(pasteOwner) }
+            #if DEBUG
+                // Tests, and USUALBOT_SHOW_DICTATION=1: the box opens listening (`DictationFake`).
+                .onAppear {
+                    guard dictationFake?.opensListening == true else { return }
+                    DictationDemo.opened = true
+                    startDictation()
+                }
+            #endif
             .undoesLongPaste(enabled: longPaste.undo != nil && focused) { undoPaste() }
             // Push-to-talk that couldn't listen sends nothing; the problem shows under the box.
             .onChange(of: dictation.state) { _, state in
@@ -727,8 +740,7 @@ struct MessageBox: View {
         let here = conversation
         dictatingIn = here
         dictation.start(
-            after: text, transcriber: dictatesThroughGateway ? transcriber : nil,
-            profile: transcriptionProfile, current: { text },
+            after: text, ears: gatewayEars, current: { text },
             update: { words in
                 longPaste.expect(words)
                 text = words
@@ -773,7 +785,21 @@ struct MessageBox: View {
         return { dictation.useOnDevice() }
     }
 
-    private var dictatesThroughGateway: Bool { dictationEngine == DictationSettings.gateway && transcriber != nil }
+    private var dictatesThroughGateway: Bool {
+        #if DEBUG
+            if dictationFake != nil { return true }
+        #endif
+        return dictationEngine == DictationSettings.gateway && transcriber != nil
+    }
+
+    /// What gateway dictation hears with, when it's chosen.
+    private var gatewayEars: (any GatewayEars)? {
+        #if DEBUG
+            if let dictationFake { return dictationFake.ears() }
+        #endif
+        guard dictatesThroughGateway, let transcriber else { return nil }
+        return GatewayMicrophone(transcriber: transcriber, profile: transcriptionProfile)
+    }
 
     private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 

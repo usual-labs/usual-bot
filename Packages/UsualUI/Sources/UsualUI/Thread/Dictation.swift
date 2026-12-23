@@ -90,11 +90,11 @@ final class Dictation {
     var holdsSending: Bool { throughGateway && isActive }
 
     /// Starts listening. `update` gets the box's whole new text each time the words change, and
-    /// `current` reads it. With a `transcriber` the gateway hears you, as `profile`'s Bot. On-device
+    /// `current` reads it. With `ears` the gateway hears you (`GatewayMicrophone`). On-device
     /// returns the task that starts the recognizer, for tests to wait on.
     @discardableResult
     func start(
-        after text: String, transcriber: GatewayTranscriber? = nil, profile: String? = nil,
+        after text: String, ears: (any GatewayEars)? = nil,
         current: @escaping @MainActor () -> String = { "" }, update: @escaping @MainActor (String) -> Void
     ) -> Task<Void, Never>? {
         guard !isActive else { return nil }
@@ -113,8 +113,8 @@ final class Dictation {
             update(text)
         }
         box = (current, write)
-        if let transcriber {
-            startGateway(transcriber, profile: profile, current: current, update: write)
+        if let ears {
+            startGateway(ears, current: current, update: write)
             return nil
         }
         throughGateway = false

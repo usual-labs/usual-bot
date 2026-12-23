@@ -103,8 +103,11 @@ public final class PushToTalk {
         recipientName = contact.name
         let isRoom = model.room(for: contact) != nil
         dictation.start(
-            after: "", transcriber: throughGateway ? model.transcriber : nil,
-            profile: isRoom ? nil : contact.details?.profile ?? contact.id,
+            after: "",
+            ears: throughGateway
+                ? GatewayMicrophone(
+                    transcriber: model.transcriber, profile: isRoom ? nil : contact.details?.profile ?? contact.id)
+                : nil,
             current: { [weak self] in self?.words ?? "" }, update: { [weak self] in self?.words = $0 })
         phase = .listening
         let press = press

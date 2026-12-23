@@ -14,20 +14,19 @@ extension Dictation {
     static let countdown: Double = 15
 
     func startGateway(
-        _ transcriber: GatewayTranscriber, profile: String?, current: @escaping @MainActor () -> String,
+        _ ears: any GatewayEars, current: @escaping @MainActor () -> String,
         update: @escaping @MainActor (String) -> Void
     ) {
         throughGateway = true
         Task { [weak self] in
-            let problem = await Self.permissionProblem(speech: false)
+            let problem = await ears.permissionProblem()
             guard let self else { return }
             if let problem {
                 state = .denied(problem)
                 return
             }
             guard state == .starting else { return }  // Stopped while asking.
-            let job = GatewayJob(
-                transcriber: transcriber, profile: profile, prefix: prefix, current: current, update: update)
+            let job = GatewayJob(ears: ears, prefix: prefix, current: current, update: update)
             do {
                 try job.begin { [weak self, weak job] level in
                     guard let self, let job, self.gateway === job else { return }
@@ -104,7 +103,7 @@ extension Dictation {
             }
             let outcome: Result<String, any Error>
             do {
-                outcome = .success(try await Self.recognize(job.file))
+                outcome = .success(try await Self.recognize(job.ears.file))
             } catch {
                 outcome = .failure(error)
             }
@@ -185,47 +184,51 @@ extension Dictation {
     }
 }
 
-/// One gateway recording and where its words go. `detached` once the box has moved on: the
-/// words still go to the draft they were for, and nothing is shown.
+/// What gateway dictation hears with: the microphone and the Bot's speech-to-text
+/// (`GatewayMicrophone`), or a fake (the demo's `DemoEars`, the tests').
 @MainActor
-final class GatewayJob {
+protocol GatewayEars: AnyObject {
+    /// What stops it listening (the microphone is off for the app), asked before `begin`.
+    func permissionProblem() async -> String?
+    /// Starts hearing: live words, where the gateway streams them, go to `onWords`.
+    func begin(onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void)
+        throws
+    /// Stops the microphone; the recording is complete.
+    func end()
+    /// The live words if the stream gave them, else the uploaded recording's. Empty: nothing heard.
+    func transcript() async throws -> String
+    /// The recording, for On-device to try.
+    var file: URL { get }
+    /// Lets the gateway's model go.
+    func release()
+    /// Done with the recording: the stream, the lease and the file go.
+    func close()
+}
+
+/// The microphone, recorded on the device and heard by `profile`'s speech-to-text on the gateway.
+@MainActor
+final class GatewayMicrophone: GatewayEars {
     let transcriber: GatewayTranscriber
     let profile: String?
     /// Lets the gateway load its local model while you speak (`stt-lease`).
     private let lease = "usualbot:dictation:\(UUID().uuidString)"
-    private let prefix: String
-    private let current: @MainActor () -> String
-    private let update: @MainActor (String) -> Void
     private var stream: TranscriptionStream?
     private var recording: GatewayRecording?
     private(set) var file = URL(filePath: "/dev/null")
-    /// The box as the live words last left it, if any came: the final words replace them.
-    private var shown: String?
     private var leased = false
-    var detached = false
-    var limit: Task<Void, Never>?
-    var work: Task<Void, Never>?
 
-    init(
-        transcriber: GatewayTranscriber, profile: String?, prefix: String, current: @escaping @MainActor () -> String,
-        update: @escaping @MainActor (String) -> Void
-    ) {
+    init(transcriber: GatewayTranscriber, profile: String?) {
         self.transcriber = transcriber
         self.profile = profile
-        self.prefix = prefix
-        self.current = current
-        self.update = update
     }
 
+    func permissionProblem() async -> String? { await Dictation.permissionProblem(speech: false) }
+
     /// Opens the stream and starts the microphone.
-    func begin(onLevel: @escaping @MainActor (Double) -> Void) throws {
-        let stream = transcriber.stream(profile: profile) { [weak self] words in
-            guard let self, !words.isEmpty,
-                let text = Self.showing(words, prefix: prefix, now: current(), shown: shown)
-            else { return }
-            shown = text
-            update(text)
-        }
+    func begin(onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void)
+        throws
+    {
+        let stream = transcriber.stream(profile: profile, onPartial: onWords)
         do {
             let recording = try GatewayRecording(onPCM: { stream.push($0) }, onLevel: onLevel)
             self.stream = stream
@@ -239,12 +242,10 @@ final class GatewayJob {
         leased = true
     }
 
-    /// Stops the microphone; the file is complete.
     func end() {
         recording?.stop()
     }
 
-    /// The live words if the stream gave them, else the uploaded recording's.
     func transcript() async throws -> String {
         if let words = await stream?.finish() { return words }
         try Task.checkCancellation()
@@ -256,6 +257,60 @@ final class GatewayJob {
         }
         return try await transcriber.transcribe(audio, mimeType: GatewayRecording.mimeType, profile: profile)
     }
+
+    func release() {
+        guard leased else { return }
+        leased = false
+        transcriber.warmUp(lease, active: false, profile: profile)
+    }
+
+    func close() {
+        stream?.cancel()
+        release()
+        try? FileManager.default.removeItem(at: file)
+    }
+}
+
+/// One gateway recording and where its words go. `detached` once the box has moved on: the
+/// words still go to the draft they were for, and nothing is shown.
+@MainActor
+final class GatewayJob {
+    let ears: any GatewayEars
+    private let prefix: String
+    private let current: @MainActor () -> String
+    private let update: @MainActor (String) -> Void
+    /// The box as the live words last left it, if any came: the final words replace them.
+    private var shown: String?
+    var detached = false
+    var limit: Task<Void, Never>?
+    var work: Task<Void, Never>?
+
+    init(
+        ears: any GatewayEars, prefix: String, current: @escaping @MainActor () -> String,
+        update: @escaping @MainActor (String) -> Void
+    ) {
+        self.ears = ears
+        self.prefix = prefix
+        self.current = current
+        self.update = update
+    }
+
+    /// Starts hearing; live words go in the box while it's as they last left it.
+    func begin(onLevel: @escaping @MainActor (Double) -> Void) throws {
+        try ears.begin(
+            onWords: { [weak self] words in
+                guard let self, !words.isEmpty,
+                    let text = Self.showing(words, prefix: prefix, now: current(), shown: shown)
+                else { return }
+                shown = text
+                update(text)
+            }, onLevel: onLevel)
+    }
+
+    func end() { ears.end() }
+    func transcript() async throws -> String { try await ears.transcript() }
+    func release() { ears.release() }
+    func close() { ears.close() }
 
     /// The box with the live words after `prefix`, while it's as they last left it. Typed in since,
     /// it's `nil`: they'd write over that, and the final words go after the typing instead.
@@ -280,20 +335,6 @@ final class GatewayJob {
         // A longer last word was typed into the live words, not after them.
         if let first = typed.first, first.isLetter || first.isNumber { return nil }
         return Dictation.merge(prefix, words) + typed
-    }
-
-    /// Lets the gateway's model go.
-    func release() {
-        guard leased else { return }
-        leased = false
-        transcriber.warmUp(lease, active: false, profile: profile)
-    }
-
-    /// Done with the recording: the stream, the lease and the file go.
-    func close() {
-        stream?.cancel()
-        release()
-        try? FileManager.default.removeItem(at: file)
     }
 }
 
