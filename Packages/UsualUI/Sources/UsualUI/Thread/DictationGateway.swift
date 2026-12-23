@@ -93,8 +93,10 @@ extension Dictation {
         guard canUseOnDevice, let job = gateway else { return }
         canUseOnDevice = false
         state = .transcribing
+        let permission = permission
+        let recognize = recognizeFile
         job.work = Task { [weak self] in
-            if let problem = await Self.permissionProblem() {
+            if let problem = await permission() {
                 job.close()
                 guard let self, self.gateway === job else { return }
                 self.gateway = nil
@@ -103,7 +105,7 @@ extension Dictation {
             }
             let outcome: Result<String, any Error>
             do {
-                outcome = .success(try await Self.recognize(job.ears.file))
+                outcome = .success(try await recognize(job.ears.file))
             } catch {
                 outcome = .failure(error)
             }
@@ -145,7 +147,7 @@ extension Dictation {
     }
 
     /// The words in a recording, by Apple's recognizer: on the device when it can be.
-    private static func recognize(_ file: URL) async throws -> String {
+    static func recognize(_ file: URL) async throws -> String {
         guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
             throw GatewayRecording.Problem(
                 message: String(localized: "Dictation isn't available for your language right now."))

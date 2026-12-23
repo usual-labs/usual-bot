@@ -40,16 +40,11 @@ struct ComposerGlass: ViewModifier {
     #endif
     let prominent: Bool
     @Environment(\.chatContact) private var contact
-    @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
         if prominent {
-            // Off, the system draws it grey, and in dark a white arrow on grey still reads as on:
-            // dimmed like the plain buttons' off state (`BareButtonStyle`).
             content.buttonStyle(.clickable(.glassProminent)).tint(contact?.accent ?? Theme.primary).buttonBorderShape(
-                .circle
-            )
-            .opacity(isEnabled ? 1 : 0.4)
+                .circle)
         } else {
             content.buttonStyle(.bare(inset: Self.inset, filled: true))
         }

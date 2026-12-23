@@ -685,7 +685,8 @@ struct MessageBox: View {
                         help: dictation.isActive
                             ? String(localized: "Stops dictation, then queues your message for when this reply ends")
                             : String(localized: "Sends when this reply ends"),
-                        shortcut: queueShortcut, prominent: queuesOnly, pressed: dictation.sending == true
+                        shortcut: queueShortcut, prominent: queuesOnly, dimsWhenOff: true,
+                        pressed: dictation.sending == true
                     ) { submit(queueing: true) }
                     .disabled(!canSubmit && dictation.sending != true)
                 }
@@ -693,7 +694,7 @@ struct MessageBox: View {
                     RoundButton(
                         systemImage: "arrow.up", label: String(localized: "Send"),
                         help: dictation.isActive ? String(localized: "Stops dictation and sends what you said") : nil,
-                        shortcut: sendShortcut, pressed: dictation.sending == false
+                        shortcut: sendShortcut, dimsWhenOff: true, pressed: dictation.sending == false
                     ) { submit() }
                     .disabled(!canSubmit && dictation.sending != false)
                 }
@@ -767,6 +768,9 @@ struct MessageBox: View {
             },
             send: {
                 guard talking else { return }
+                // Let go: from here it's Send's wait (`dictation.sending`), which ends however the
+                // recording does, failure included.
+                talking = false
                 sendOnceHeard()
             },
             cancel: cancelDictation)
@@ -776,10 +780,7 @@ struct MessageBox: View {
     /// and sends the box with them, once. Nothing heard and nothing else to say sends nothing; a
     /// failure, or a message that can't go now, stays in the box, unsent.
     private func sendOnceHeard(queueing: Bool = false) {
-        dictation.sendOnceHeard(queueing: queueing) { queueing in
-            talking = false
-            submit(queueing: queueing)
-        }
+        dictation.sendOnceHeard(queueing: queueing) { submit(queueing: $0) }
     }
 
     /// ✕: the recording goes, with its words, and nothing waiting on it sends.
@@ -1004,15 +1005,20 @@ private struct RoundButton: View {
     var help: String?
     var shortcut: TipShortcut?
     var prominent = true
+    /// Send and Queue: off, dimmed like the plain buttons' off state (`BareButtonStyle`). Off, the
+    /// system draws prominent glass grey, and in dark a white arrow on grey still reads as on.
+    var dimsWhenOff = false
     /// Pressed while dictating: held down until the words are in and it sends, and not again.
     var pressed = false
     let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             ComposerGlyph(systemImage: systemImage, scale: 12, weight: .bold, prominent: prominent)
         }
         .composerGlass(prominent: prominent)
+        .opacity(prominent && dimsWhenOff && !isEnabled ? 0.4 : 1)
         .scaleEffect(pressed ? 0.86 : 1)
         .animation(.snappy(duration: 0.15), value: pressed)
         .allowsHitTesting(!pressed)

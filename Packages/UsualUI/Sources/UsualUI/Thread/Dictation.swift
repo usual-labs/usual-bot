@@ -32,7 +32,12 @@ final class Dictation {
 
     // Set here and in DictationGateway.swift; views only read them.
     var state = State.idle {
-        didSet { Self.running[ObjectIdentifier(self)] = isActive ? Running(dictation: self) : nil }
+        didSet {
+            Self.running[ObjectIdentifier(self)] = isActive ? Running(dictation: self) : nil
+            // However a recording ends (its words, a failure, a refusal, the limit, Use On-device),
+            // what waits for its last words (`stop(then:)`) runs then: nothing stays held.
+            if !isActive { settle() }
+        }
     }
     /// Every dictation listening or transcribing now, so push-to-talk doesn't take the
     /// microphone from the message box's. Held weakly: a box that goes mid-dictation mustn't
@@ -72,6 +77,12 @@ final class Dictation {
     @ObservationIgnored var gateway: GatewayJob?
     /// Asks for what On-device needs, then starts Apple's recognizer. Tests put fakes here.
     @ObservationIgnored var permission: @MainActor () async -> String? = { await Dictation.permissionProblem() }
+    /// Turns a kept gateway recording into words on the device (`useOnDevice`). Tests put a fake here.
+    @ObservationIgnored var recognizeFile: @MainActor (URL) async throws -> String = {
+        try await Dictation.recognize($0)
+    }
+    /// How long `stop(then:)` waits for On-device's final words; tests shorten it.
+    @ObservationIgnored var settleWait = Dictation.settleLimit
     @ObservationIgnored var recognizer: @MainActor (SpeechCallbacks) throws -> any SpeechRecording = {
         try SpeechSession(callbacks: $0)
     }
@@ -101,6 +112,7 @@ final class Dictation {
         guard !isActive else { return nil }
         discardKeptRecording()
         settled = nil
+        sending = nil
         recording += 1
         let recording = recording
         prefix = text
@@ -177,19 +189,22 @@ final class Dictation {
             if isListening { finishGateway() }
             return
         }
-        guard session != nil else {
-            // Still asking for permission or starting: nothing was heard.
-            stop()
-            return settle()
+        guard let session else {
+            // Still asking for permission or starting: nothing was heard. Going idle settles.
+            return stop()
         }
         let recording = recording
-        stop()
+        // Transcribing before the recognizer stops: one that ends at once, inside `stop()`, goes
+        // idle and settles (`finish`), and no spinner is left behind.
         state = .transcribing
+        session.stop()
+        self.session = nil
+        guard state == .transcribing else { return }
+        let wait = settleWait
         Task { [weak self] in
-            try? await Task.sleep(for: Self.settleLimit)
+            try? await Task.sleep(for: wait)
             guard let self, self.recording == recording, state == .transcribing else { return }
             state = .idle
-            settle()
         }
     }
 

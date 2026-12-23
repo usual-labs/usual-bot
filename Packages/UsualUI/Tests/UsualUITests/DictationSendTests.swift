@@ -232,22 +232,31 @@
         }
     }
 
-    @MainActor private final class TestBox {
+    @MainActor final class TestBox {
         var text = ""
     }
 
-    @MainActor private final class OnDeviceFake: SpeechRecording {
+    /// Apple's recognizer for a test. With `endsOnStop`, it sends its final words and ends inside
+    /// `stop()`, as it can.
+    @MainActor final class OnDeviceFake: SpeechRecording {
         var callbacks: SpeechCallbacks?
+        var endsOnStop: String?
         func start(_ callbacks: SpeechCallbacks) -> OnDeviceFake {
             self.callbacks = callbacks
             return self
         }
-        nonisolated func stop() {}
+        nonisolated func stop() {
+            MainActor.assumeIsolated {
+                guard let words = endsOnStop, let callbacks else { return }
+                callbacks.onText(words, false)
+                callbacks.onEnd(nil)
+            }
+        }
     }
 
     /// Gateway dictation's ears for a test: live words and the transcript come when it says.
     @MainActor
-    private final class TestEars: GatewayEars {
+    final class TestEars: GatewayEars {
         private var onWords: (@MainActor (String) -> Void)?
         private var answer: CheckedContinuation<String, any Error>?
         private var outcome: Result<String, any Error>?
@@ -258,7 +267,10 @@
 
         let file = URL(filePath: "/dev/null")
 
-        func permissionProblem() async -> String? { nil }
+        /// What the microphone's permission says: `nil`, it's on.
+        var problem: String?
+
+        func permissionProblem() async -> String? { problem }
 
         func begin(onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void) {
             self.onWords = onWords
