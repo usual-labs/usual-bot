@@ -58,11 +58,16 @@ struct LinkPreviewRow: View {
         /// are no chips.
         func parts(showingPosts: Bool) -> [Part] {
             #if os(macOS)
-                let chips: [Part] = []
+                parts(showingPosts: showingPosts, chips: false)
             #else
-                let chips: [Part] = tracked.isEmpty ? [] : [.chips(tracked)]
+                parts(showingPosts: showingPosts, chips: true)
             #endif
-            return chips + (showingPosts ? posts.map { .post($0.url, id: $0.id) } : [])
+        }
+
+        /// The order, on any platform, so the iPhone's is tested on the Mac too.
+        func parts(showingPosts: Bool, chips: Bool) -> [Part] {
+            let row: [Part] = chips && !tracked.isEmpty ? [.chips(tracked)] : []
+            return row + (showingPosts ? posts.map { .post($0.url, id: $0.id) } : [])
         }
     }
 
