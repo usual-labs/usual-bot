@@ -929,11 +929,26 @@
                 HistoryMessage(
                     role: "assistant",
                     text: """
-                        Started: the nightly job is in `jobs/index-docs.ts`, and the fallback has a test. The \
-                        search index migration needs a database migration on staging, which I've asked for.
+                        I merged \(DemoTrackedLinks.pullRequest) into main, so the docs index now builds every \
+                        night. The flaky search test is still open as \(DemoTrackedLinks.issue), and the batch size \
+                        comes from \(DemoTrackedLinks.page).
 
-                        The fallback went in with \(DemoTrackedLinks.pullRequest), and ranking exact titles first \
-                        is \(DemoTrackedLinks.issue).
+                        Next:
+
+                        - Re-run the backfill on staging once \(DemoTrackedLinks.openPullRequest) is reviewed.
+                        - Watch query times on [the search dashboard](\(DemoTrackedLinks.dashboard)) for a week, \
+                        then switch the default.
+                        - Close \(DemoTrackedLinks.issue) if the test passes ten runs in a row.
+
+                        The index uses `pages.body_tsv`, so nothing changes for readers until then; Ivy asked for \
+                        the numbers in [the search dashboard](\(DemoTrackedLinks.dashboard)) and \
+                        \(DemoTrackedLinks.longPage) before Friday.
+
+                        | Check | Result | Link |
+                        |---|---|---|
+                        | Index build | 4 min | \(DemoTrackedLinks.pullRequest) |
+                        | Search test | Flaky | \(DemoTrackedLinks.issue) |
+                        | Batch size | 5,000 rows | \(DemoTrackedLinks.page) |
                         """),
                 // A card a plugin posted, as Hermes stores it: the line is for the model, the words for people.
                 HistoryMessage(

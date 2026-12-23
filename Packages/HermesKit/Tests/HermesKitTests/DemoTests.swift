@@ -206,4 +206,36 @@ struct DemoTests {
         model.showWorkDemo(now: .now, longConversations: false)
         #expect(model.runningRoutines.profiles.isEmpty)
     }
+
+    /// Forge's reply with links in it (the inline links' demo) was rewritten in place: the rows
+    /// around it are the ones that were there, so nothing picked by place moved.
+    @Test func forgesLinkReplyHoldsEveryKindInPlace() throws {
+        let model = AppModel.demo()
+        let items = model.thread(for: try #require(model.sidebarContacts.first { $0.id == "forge" })).state.items
+        let index = try #require(
+            items.firstIndex {
+                guard case .assistant(let text) = $0.content else { return false }
+                return text.contains(DemoTrackedLinks.openPullRequest)
+            })
+        guard case .assistant(let text) = items[index].content else { return }
+        for link in [
+            DemoTrackedLinks.pullRequest, DemoTrackedLinks.issue, DemoTrackedLinks.page, DemoTrackedLinks.longPage,
+            "[the search dashboard](\(DemoTrackedLinks.dashboard))",
+        ] {
+            #expect(text.contains(link), "\(link)")
+        }
+        #expect(text.contains("\n- Re-run the backfill"))
+        #expect(text.contains("| Check | Result | Link |"))
+        #expect(DemoTrackedLinks.page.count - "https://".count <= 28)
+        let merged = try #require(TrackedLink(url: URL(string: DemoTrackedLinks.pullRequest)!))
+        let open = try #require(TrackedLink(url: URL(string: DemoTrackedLinks.openPullRequest)!))
+        #expect(DemoTrackedLinks.status(of: merged)?.state == .merged)
+        #expect(DemoTrackedLinks.status(of: open)?.state == .open)
+        // The rows on either side are the ones before the rewrite.
+        guard case .activity(let steps) = items[index - 1].content, case .pluginCard = items[index + 1].content else {
+            Issue.record("The rows around Forge's reply moved")
+            return
+        }
+        #expect(steps.last?.context == "npm test -- search")
+    }
 }
