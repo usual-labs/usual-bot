@@ -929,6 +929,9 @@
                 HistoryMessage(
                     role: "assistant",
                     text: """
+                        Started: the nightly job is in `jobs/index-docs.ts`, and the fallback has a test. The \
+                        search index migration needs a database migration on staging, which I've asked for.
+
                         I merged \(DemoTrackedLinks.pullRequest) into main, so the docs index now builds every \
                         night. The flaky search test is still open as \(DemoTrackedLinks.issue), and the batch size \
                         comes from \(DemoTrackedLinks.page).
