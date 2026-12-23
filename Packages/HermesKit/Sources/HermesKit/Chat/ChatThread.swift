@@ -841,6 +841,8 @@ public final class ChatThread {
     /// Sends a message. While the agent works, the message steers the running turn instead.
     public func send(_ text: String) {
         readBeforeLoad = nil
+        // Another message in between: a later `/restart` counts what's running again.
+        restartArmedAt = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         Trace.verbose("ui.send", "chat=\(Trace.tag(contactID)) chars=\(text.count) files=0")
         if canSend, let notice = Self.leftOutNotice(for: text) {
@@ -915,6 +917,7 @@ public final class ChatThread {
     /// running turn takes only text.
     public func send(_ text: String, attachments: [Attachment]) async -> Bool {
         readBeforeLoad = nil
+        restartArmedAt = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !attachments.isEmpty else {
             guard canSend || canHold, !text.isEmpty else { return false }

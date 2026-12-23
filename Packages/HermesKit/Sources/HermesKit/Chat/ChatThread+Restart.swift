@@ -42,12 +42,15 @@ extension ChatThread {
         runRestart("/restart")
     }
 
-    /// How long a second `/restart` counts as the answer to the first's warning.
+    /// How long a second `/restart` counts as the answer to the first's warning. Any other message
+    /// sent here ends it sooner (`send`).
     static let restartArmedFor: TimeInterval = 120
 
     func runRestart(_ text: String) {
         guard let restarter else { return }
-        state.showCommand(text)
+        // Not your message, nor the chat's preview: nothing went to the Bot. Hermes's other commands
+        // show as yours, since Hermes ran them in the chat.
+        state.addNotice(String(localized: "You asked Hermes to restart."))
         if restarter.isRestarting() {
             state.addNotice(String(localized: "Already restarting."))
             return

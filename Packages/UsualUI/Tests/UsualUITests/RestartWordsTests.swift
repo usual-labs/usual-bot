@@ -16,6 +16,16 @@ struct RestartWordsTests {
                 == "Installed. Restart Hermes where it runs to finish.")
     }
 
+    /// The link route didn't answer, so each Bot got a copy: said once, after the install's line.
+    @Test func botsGivenCopiesAreToldSo() {
+        #expect(
+            RestartWords.owed(away: false, updateWaits: true, fresh: false, copies: true, canRestart: true)
+                == "Updated. Restart Hermes to finish. Each Bot has its own copy, not a link to the main Bot's.")
+        #expect(
+            !RestartWords.owed(away: false, updateWaits: true, fresh: true, copies: false, canRestart: true)
+                .contains("copy"))
+    }
+
     @Test func theConfirmSaysHowManyRepliesStop() {
         #expect(RestartWords.confirm(running: 0) == "Bots stop answering for a moment while Hermes restarts.")
         #expect(

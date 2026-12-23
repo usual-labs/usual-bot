@@ -305,6 +305,14 @@ struct PluginRestartTests {
         #expect(model.worthDoing.first == .notifications(isUpdate: false))
     }
 
+    @Test func theDemosFirstInstallSaysInstalled() async throws {
+        // The demo's gateway has no plugin yet (`GatewayCheckup.showDemo`).
+        let model = AppModel.demo()
+        #expect(model.needsPlugin)
+        _ = try await model.installPlugin()
+        #expect(model.push.installedFresh)
+    }
+
     /// The demo's chats are built apart from `makeThread`, and `/restart` in them still restarts.
     @Test func theDemosChatsRunRestart() async throws {
         let model = AppModel.demo()
@@ -378,7 +386,8 @@ struct RestartCommandTests {
         #expect(gateway.socket.sent.count == 1)
         #expect(
             thread.state.items.map(\.content) == [
-                .user("/restart"), .notice("Restarting Hermes. Your chats reconnect when it's back."),
+                .notice("You asked Hermes to restart."),
+                .notice("Restarting Hermes. Your chats reconnect when it's back."),
                 .notice("Hermes restarted."),
             ])
     }
@@ -414,6 +423,29 @@ struct RestartCommandTests {
         clock += ChatThread.restartArmedFor - 1
         thread.sendFromBox("/restart")
         try await waitUntilOnMain { calls.restarts == 1 }
+    }
+
+    @Test func anotherMessageEndsTheWarning() async throws {
+        let calls = Calls()
+        calls.running = 1
+        let (thread, gateway) = try await openThread(calls)
+        thread.sendFromBox("/restart")
+        try await waitUntilOnMain { thread.restartArmedAt != nil }
+        thread.sendFromBox("hello")
+        try await waitUntilOnMain { gateway.socket.sent.count == 2 }
+        #expect(thread.restartArmedAt == nil)
+        thread.sendFromBox("/restart")
+        try await waitUntilOnMain { thread.restartArmedAt != nil }
+        #expect(calls.restarts == 0)
+    }
+
+    @Test func restartIsntYourMessageNorTheChatsPreview() async throws {
+        let calls = Calls()
+        let (thread, _) = try await openThread(calls)
+        thread.sendFromBox("/restart")
+        try await waitUntilOnMain { calls.restarts == 1 }
+        #expect(!thread.state.items.contains { if case .user = $0.content { true } else { false } })
+        #expect(SidebarSummary(thread.state, forABot: true).line?.text != "/restart")
     }
 
     /// Shared text, a Shortcut, push-to-talk, a call, the quick panel and a Bot's widget page all
