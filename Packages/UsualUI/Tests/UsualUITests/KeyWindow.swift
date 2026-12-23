@@ -22,6 +22,17 @@
             return editor
         }
 
+        /// Puts the cursor back at the end of the window's first text field, which a layout may
+        /// have made anew or another window's field taken the keyboard from.
+        static func refocusField(in window: NSWindow) throws {
+            window.contentView?.layoutSubtreeIfNeeded()
+            let field = try #require(window.contentView.flatMap { field(in: $0) })
+            if let editor = window.firstResponder as? NSTextView, editor.delegate === field { return }
+            try #require(window.makeFirstResponder(field))
+            let editor = try #require(window.firstResponder as? NSTextView)
+            editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+        }
+
         private static func field(in view: NSView) -> NSTextField? {
             if let field = view as? NSTextField, field.isEditable { return field }
             return view.subviews.lazy.compactMap { field(in: $0) }.first

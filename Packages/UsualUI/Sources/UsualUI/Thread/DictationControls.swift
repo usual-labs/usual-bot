@@ -14,6 +14,8 @@ struct MicButton: View {
     var talk: Talk?
     /// Push-to-talk is listening: Stop sends what it heard.
     var talking = false
+    /// Send was pressed while dictating, or push-to-talk let go: the message goes once the words are in.
+    var sending = false
     let start: () -> Void
     @Environment(\.composerButtonSize) private var size
     #if os(iOS)
@@ -37,6 +39,9 @@ struct MicButton: View {
         let cancel: () -> Void
     }
 
+    /// Stop's square, as large to the eye as the ✕ and Send beside it.
+    static let stopScale: CGFloat = 12
+
     /// Held this long, the mic is push-to-talk; a shorter press is a tap.
     static let holdDelay = 0.35
     /// Sliding this far from the button while holding cancels.
@@ -49,7 +54,7 @@ struct MicButton: View {
             ProgressView()
                 .controlSize(.small)
                 .frame(width: size, height: size)
-                .accessibilityLabel(Text(talking ? "Transcribing, then sending" : "Transcribing"))
+                .accessibilityLabel(Text(sending || talking ? "Transcribing, then sending" : "Transcribing"))
         } else {
             button
         }
@@ -71,7 +76,9 @@ struct MicButton: View {
                 start()
             }
         } label: {
-            ComposerGlyph(systemImage: glyph, scale: dictation.isActive ? 11 : 13)
+            // While dictating, Stop in full ink like the ✕, so it reads as a button and not as off.
+            ComposerGlyph(
+                systemImage: glyph, scale: dictation.isActive ? Self.stopScale : 13, inked: dictation.isActive)
         }
         .composerGlass()
         .overlay {
@@ -198,12 +205,12 @@ struct MicButton: View {
 /// the words it put in the box.
 struct DictationCancelButton: View {
     let dictation: Dictation
+    /// Drops the recording and anything waiting to send with it.
+    let cancel: () -> Void
 
     var body: some View {
-        Button {
-            dictation.cancel()
-        } label: {
-            ComposerGlyph(systemImage: "xmark", scale: 12)
+        Button(action: cancel) {
+            ComposerGlyph(systemImage: "xmark", scale: 12, inked: true)
         }
         .composerGlass()
         .tip(label)

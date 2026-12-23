@@ -22,7 +22,8 @@ final class Dictation {
         case idle
         case starting
         case listening
-        /// The recording is with the gateway, or with On-device after the gateway failed.
+        /// The recording is with the gateway, or with On-device after the gateway failed; or, after
+        /// `stop(then:)`, On-device's recognizer is finishing its last words.
         case transcribing
         /// Microphone or speech recognition is off for the app; the message says where to turn it on.
         case denied(String)
@@ -52,6 +53,8 @@ final class Dictation {
     var canUseOnDevice = false
     /// Seconds before gateway dictation stops by itself, in its last 15.
     var secondsLeft: Double?
+    /// Send was pressed while dictating, or push-to-talk let go (`sendOnceHeard`): `true` to queue.
+    private(set) var sending: Bool?
 
     @ObservationIgnored private var session: (any SpeechRecording)?
     /// Counts recordings. Only the latest may write to the box or end: a stopped recognizer still
@@ -86,8 +89,6 @@ final class Dictation {
     var isListening: Bool { state == .listening || state == .starting }
     /// Listening or transcribing: the button belongs to dictation.
     var isActive: Bool { isListening || state == .transcribing }
-    /// Gateway words are still to come, so the box mustn't send yet.
-    var holdsSending: Bool { throughGateway && isActive }
 
     /// Starts listening. `update` gets the box's whole new text each time the words change, and
     /// `current` reads it. With `ears` the gateway hears you (`GatewayMicrophone`). On-device
@@ -162,12 +163,13 @@ final class Dictation {
         if !keepingLateWords { recording += 1 }
         session?.stop()
         session = nil
-        if isListening { state = .idle }
+        if isActive { state = .idle }
     }
 
-    /// Push-to-talk: stops listening, then calls `done` once the last words are in the box: when
-    /// On-device's recognizer has sent its final ones (or after `settleLimit`, if it doesn't), or
-    /// when the gateway's transcript has arrived or failed. `state` then says whether it failed.
+    /// Push-to-talk, and Send while dictating: stops listening, then calls `done` once the last
+    /// words are in the box: when On-device's recognizer has sent its final ones (or after
+    /// `settleLimit`, if it doesn't), or when the gateway's transcript has arrived or failed.
+    /// Meanwhile it's `transcribing`; `state` then says whether it failed.
     func stop(then done: @escaping @MainActor () -> Void) {
         guard isActive else { return done() }
         settled = done
@@ -182,10 +184,29 @@ final class Dictation {
         }
         let recording = recording
         stop()
+        state = .transcribing
         Task { [weak self] in
             try? await Task.sleep(for: Self.settleLimit)
-            guard let self, self.recording == recording else { return }
+            guard let self, self.recording == recording, state == .transcribing else { return }
+            state = .idle
             settle()
+        }
+    }
+
+    /// Send while dictating, and push-to-talk let go: stops the recording and, once its last words
+    /// are in the box, calls `submit` (with `queueing`) once; pressed again meanwhile, nothing more.
+    /// A failure or a refusal calls nothing: the words stay in the box, unsent. ✕ (`cancel`) and
+    /// leaving drop it.
+    func sendOnceHeard(queueing: Bool = false, submit: @escaping @MainActor (Bool) -> Void) {
+        guard sending == nil else { return }
+        sending = queueing
+        stop { [weak self] in
+            guard let self, let queueing = sending else { return }
+            sending = nil
+            switch state {
+            case .failed, .denied: return
+            default: submit(queueing)
+            }
         }
     }
 
@@ -203,6 +224,7 @@ final class Dictation {
     /// of the box if it's as dictation left it.
     func cancel() {
         settled = nil
+        sending = nil
         recording += 1
         if gateway != nil { dropGateway() } else { stop() }
         if let box, written != prefix, box.current() == written { box.update(prefix) }
@@ -219,6 +241,7 @@ final class Dictation {
     /// in the draft they were for (`update` writes to it); a problem with them is then lost.
     func leave() {
         settled = nil
+        sending = nil
         guard throughGateway else { return stop() }
         if canUseOnDevice {
             discardKeptRecording()
@@ -260,7 +283,7 @@ final class Dictation {
                     : String(
                         localized:
                             "Dictation isn't available on this device right now."))
-        } else if isListening {
+        } else if isActive {
             state = .idle
         }
         settle()
