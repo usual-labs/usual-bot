@@ -397,6 +397,8 @@ struct UsualBotApp: App {
                 SettingsView(model: model, desktopControls: AnyView(DesktopSettings(controller: quickPanel)))
                     .coveredWhileLocked(model.lock)
             }
+            // Its own "Settings…" item: Usual Bot › Settings in `UsualBotCommands` is the one.
+            .commandsRemoved()
         #endif
     }
 

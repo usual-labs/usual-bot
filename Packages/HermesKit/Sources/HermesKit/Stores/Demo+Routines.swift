@@ -372,7 +372,7 @@
                         nextRun: hours(2), lastRun: hours(-22),
                         prompt: "Check whether early-bird tickets for VectorConf are on sale yet.",
                         deliver: "bot-chat:atlas", repeatTimes: 5, repeatCompleted: 2),
-                    // A one-off reminder, set with Once, in…
+                    // A one-off reminder, set with Once.
                     Routine(
                         id: "invoice", name: "Remind me to send the invoice", schedule: "once in 3h", isOn: true,
                         nextRun: hours(3), prompt: "Remind me to send this month's invoice to Northwind.",

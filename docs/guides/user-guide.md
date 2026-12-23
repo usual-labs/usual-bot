@@ -1207,7 +1207,7 @@ button (or Esc, or ⌘[) returns to the profile.
   clock, like "8:00 AM UTC".
   - **New Routine** (the **+** beside Scheduled) asks for a name, what to do, when, and where results go. **When** offers every
     day, weekdays, every week, every month, every hour and every 15 minutes, **Interval** (every
-    so many minutes, hours or days), **Once, in** (a single run after a delay), or **Custom** for
+    so many minutes, hours or days), **Once** (a single run after a delay), or **Custom** for
     text like "every monday 9am" or "0 9 * * 1-5". If the gateway can't read it, it says which
     forms it accepts. The routine keeps this device's clock, so 8:00 AM is your 8:00 AM wherever
     the gateway is.

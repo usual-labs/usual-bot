@@ -23,6 +23,11 @@ struct RoutineViewsTests {
         #expect(RoutineDescriptions.status(.didNotRun) == "Didn't run")
     }
 
+    /// The row under the picker says "In 30 minutes", so the option itself needs no "in".
+    @Test func theOnceOptionIsOneWord() {
+        #expect(RoutineEditor.title(.once) == "Once")
+    }
+
     @Test func aScheduleOnAnotherClockSaysWhich() {
         let berlin = TimeZone(identifier: "Europe/Berlin")!
         let utc = Routine(

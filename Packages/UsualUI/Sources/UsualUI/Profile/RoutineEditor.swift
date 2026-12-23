@@ -253,17 +253,18 @@ struct RoutineEditor: View {
         }
     }
 
-    private static func title(_ preset: RoutineSchedule.Preset) -> LocalizedStringKey {
+    /// The row under the picker says how long: "In 30 minutes".
+    static func title(_ preset: RoutineSchedule.Preset) -> String {
         switch preset {
-        case .daily: "Every day"
-        case .weekdays: "Weekdays"
-        case .weekly: "Every week"
-        case .monthly: "Every month, on the 1st"
-        case .hourly: "Every hour"
-        case .every15Minutes: "Every 15 minutes"
-        case .interval: "Interval"
-        case .once: "Once, in"
-        case .custom: "Custom"
+        case .daily: String(localized: "Every day")
+        case .weekdays: String(localized: "Weekdays")
+        case .weekly: String(localized: "Every week")
+        case .monthly: String(localized: "Every month, on the 1st")
+        case .hourly: String(localized: "Every hour")
+        case .every15Minutes: String(localized: "Every 15 minutes")
+        case .interval: String(localized: "Interval")
+        case .once: String(localized: "Once")
+        case .custom: String(localized: "Custom")
         }
     }
 }
