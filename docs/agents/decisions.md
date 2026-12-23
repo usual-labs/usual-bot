@@ -549,6 +549,9 @@ read at Hermes `2bd378ed1b`.
   cached reading is taken at its own moment, so 10.2% and 10.4% can be the same week. Multi-login pools (`usage.accounts`) aren't
   shown. The warning starts at 90%, comes back at 95% and when used up, and never blocks the
   message box: the numbers can be minutes old and a fallback model may still answer.
+  A chat's notice opens the same model list as a failed reply's Switch Model, under the same rule
+  (`ChatThread.modelSwitchUnavailable`); where it can't, it keeps the sentence that says to
+  switch. A room's has no button: its Bots have no one model to switch.
 - **Rooms have no row of their own.** A member's room turns run in a `bot_room` session in that
   member's profile, so they're in its Bot's numbers and can't be told apart in the report.
 - **No per-chat split.** The report has none; `/api/sessions` rows carry lifetime totals per session

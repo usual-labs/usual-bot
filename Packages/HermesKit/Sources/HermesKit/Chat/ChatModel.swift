@@ -155,6 +155,13 @@ extension ChatThread {
         return PlanLimitWarning(provider: provider, model: model.name)
     }
 
+    /// Why this chat's model can't be switched now, in words; `nil` when it can. A reply running
+    /// doesn't stop it: the new model takes over from the next message.
+    public var modelSwitchUnavailable: String? {
+        guard model != nil else { return String(localized: "Hermes hasn't said which model this chat uses yet.") }
+        return canSend ? nil : String(localized: "Not connected to the gateway. Try again once it's back.")
+    }
+
     /// Whether the gateway gave limits for this chat's provider. Hermes fetches them in the
     /// background the first time it's asked, so the first answer can come without them.
     public var hasPlanLimits: Bool {

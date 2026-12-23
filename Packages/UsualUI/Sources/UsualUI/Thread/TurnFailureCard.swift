@@ -13,7 +13,6 @@ struct TurnFailureCard: View {
     @Environment(\.modelSetup) private var modelSetup
     @State private var picksModel = false
     @State private var showsModelSetup = false
-    @State private var picking = ModelPicking()
 
     var body: some View {
         if failure.reason == .stopped {
@@ -74,7 +73,6 @@ struct TurnFailureCard: View {
             if let code = failure.errorCode { ErrorCodeLine(code: code) }
         }
         .cardSurface()
-        .modelPickingAlerts(picking, thread: thread)
     }
 
     /// The button, or the retry waiting for a limit with a way to call it off.
@@ -130,18 +128,10 @@ struct TurnFailureCard: View {
                 .cardButton(prominent: true)
                 .accessibilityHint(Text("Opens the provider's billing page"))
         case .switchModel:
+            // Disabled with its reason by `actionRow`, from `modelSwitchUnavailable`.
             Button("Switch Model") { picksModel = true }
                 .cardButton(prominent: true)
-                .disabled(thread.model == nil)
-                .popover(isPresented: $picksModel, arrowEdge: .bottom) {
-                    ModelList(thread: thread, agentName: agentName, agentDefault: nil, picking: picking) {
-                        picksModel = false
-                    }
-                    #if os(iOS)
-                        .presentationDetents([.medium, .large])
-                    #endif
-                    .task { await thread.loadModels() }
-                }
+                .modelListPopover(isPresented: $picksModel, thread: thread, agentName: agentName)
         case .setUpModel:
             if let modelSetup = modelPage(for: action) {
                 Button("Set Up Model") { showsModelSetup = true }

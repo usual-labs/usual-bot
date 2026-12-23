@@ -65,7 +65,9 @@ extension ChatThread {
         case .tryAgainAt:
             // It goes later, so being offline or busy now doesn't matter.
             return failedMessage == nil ? noMessage : nil
-        case .carryOn, .switchModel:
+        case .switchModel:
+            return modelSwitchUnavailable
+        case .carryOn:
             return canSend ? nil : String(localized: "Not connected to the gateway. Try again once it's back.")
         case .openBilling, nil:
             return nil
