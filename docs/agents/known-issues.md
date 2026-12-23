@@ -496,6 +496,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   modules before loading it. The hooks' copy (`hermes_plugins.<key>`) Hermes purges itself. Keep
   every module the routes load under `usual_bot_plugin` or reloaded by path, never imported by a
   fixed name that survives a remount.
+- **A launch before the first unlock reads every preference as unset.** A notification can start
+  the iPhone app then, and `UserDefaults` answers as if nothing were saved; a write made then can
+  replace what's there. Diagnostics' restore waits for `protectedDataDidBecomeAvailable`
+  (`ProtectedPreferences`). `UsualBotApp.init` runs before `UIApplication.shared` exists, so the
+  check opens the preferences plist itself (`EPERM` while locked). Not verified on a device: that
+  the same process's `UserDefaults` reads the saved switch once the notification arrives.
 - **Don't use the `async` forms of `UNUserNotificationCenterDelegate`.** Their thunk calls the
   completion handler from Swift's thread pool; tapping a notification then aborts the iPhone app in
   `-[UIApplication _performBlockAfterCATransactionCommitSynchronizes:]`. `AgentNotifications` uses

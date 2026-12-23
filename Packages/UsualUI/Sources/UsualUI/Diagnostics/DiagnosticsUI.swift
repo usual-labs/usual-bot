@@ -30,9 +30,34 @@ import SwiftUI
     /// left it on. The recorder and the stall watch start now; the watchers that ask the app or
     /// its windows (frames, input, active state) start at the first frame.
     public static func start(model: AppModel, defaults: UserDefaults = .standard) {
+        #if os(iOS)
+            let readable = ProtectedPreferences.readable()
+        #else
+            let readable = true
+        #endif
+        start(model: model, defaults: defaults, readable: readable, center: .default)
+    }
+
+    /// `readable`: whether this launch can read its preferences yet. An iPhone launched in the
+    /// background before its first unlock (a notification) can't, and reads recording as off, so
+    /// `restore` waits for `ProtectedPreferences.becameReadable` on `center`. Until then nothing
+    /// reads or writes the switch or the launch guard.
+    static func start(model: AppModel, defaults: UserDefaults, readable: Bool, center: NotificationCenter) {
         install(model: model)
         appReady = false
-        Diagnostics.restore(settings: headerSettings, defaults: defaults)
+        launchFinished = false
+        if let waitingForUnlock { center.removeObserver(waitingForUnlock) }
+        waitingForUnlock = nil
+        if readable {
+            Diagnostics.restore(settings: headerSettings, defaults: defaults)
+        } else {
+            unlockDefaults = defaults
+            waitingForUnlock = center.addObserver(
+                forName: ProtectedPreferences.becameReadable, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { restoreAfterUnlock(center: center) }
+            }
+        }
         // The first frame drawn after launch.
         FrameMark.afterCommit { launched(defaults: defaults) }
         #if os(iOS)
@@ -53,6 +78,22 @@ import SwiftUI
         #endif
     }
 
+    /// Set while `restore` waits for the first unlock.
+    private static var waitingForUnlock: (any NSObjectProtocol)?
+    /// The launch finished starting (a frame, or a launch into the background) while `restore`
+    /// waited: the guard it sets is cleared as soon as recording has started.
+    private static var launchFinished = false
+    private static var unlockDefaults = UserDefaults.standard
+
+    private static func restoreAfterUnlock(center: NotificationCenter) {
+        guard let waitingForUnlock else { return }
+        let defaults = unlockDefaults
+        center.removeObserver(waitingForUnlock)
+        self.waitingForUnlock = nil
+        Diagnostics.restore(settings: headerSettings, defaults: defaults)
+        if launchFinished { Diagnostics.launched(defaults: defaults) }
+    }
+
     #if os(iOS)
         private static func launchedInBackground() {
             let app = UIApplication.shared
@@ -60,6 +101,9 @@ import SwiftUI
                 $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive
             }
             guard app.applicationState == .background, !front, !appReady else { return }
+            launchFinished = true
+            // Not while the preferences can't be read: `restoreAfterUnlock` clears the guard.
+            guard waitingForUnlock == nil else { return }
             Diagnostics.launched(defaults: launchDefaults)
             // Written now: the app may be suspended within seconds, before the recorder's own
             // write, and the reader tells this launch from one that died.
@@ -71,7 +115,8 @@ import SwiftUI
     /// The first frame: the app and a window exist. The launch finished starting.
     static func launched(defaults: UserDefaults = .standard) {
         Trace.first("launch.first_frame")
-        Diagnostics.launched(defaults: defaults)
+        launchFinished = true
+        if waitingForUnlock == nil { Diagnostics.launched(defaults: defaults) }
         guard !appReady else { return }
         appReady = true
         if let on = heldOn {

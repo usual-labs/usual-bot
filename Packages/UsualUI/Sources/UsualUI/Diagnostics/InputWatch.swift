@@ -54,19 +54,21 @@ struct TouchTravel: Equatable {
 }
 
 /// What the person does, as event names and numbers, while diagnostics record: scrolling, typing
-/// and (on iPhone) taps in bursts, and on the Mac menus opening and windows resizing or moving to another
-/// screen. Each kind pokes `FrameWatch`, so the frames are timed while it moves.
+/// and taps or clicks in bursts, and on the Mac menus opening and windows resizing or moving to
+/// another screen. Each kind pokes `FrameWatch`, so the frames are timed while it moves.
 ///
 /// The Mac sees every scroll and key through a local event monitor (keys with ⌘ are shortcuts,
 /// not typing). iPhone counts text changes in any field for typing, and touches through a gesture
 /// recogniser that never recognises, so it takes nothing from the app's own gestures: one that
-/// moves is scrolling, one that ends where it began a tap. The Mac doesn't count clicks.
+/// moves is scrolling, one that ends where it began a tap. The Mac counts left and right mouse-downs
+/// as clicks, never what was clicked or where.
 @MainActor final class InputWatch {
     static let shared = InputWatch()
 
     private var scroll: InputBurst?
     private var typing: InputBurst?
-    private var taps: InputBurst?
+    /// Taps on iPhone, clicks on the Mac.
+    private(set) var taps: InputBurst?
     private var observers: [any NSObjectProtocol] = []
     #if os(macOS)
         private var monitor: Any?
@@ -84,7 +86,8 @@ struct TouchTravel: Equatable {
         FrameWatch.shared.stopped = { [weak self] in self?.endBursts() }
         let center = NotificationCenter.default
         #if os(macOS)
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .keyDown]) { [weak self] event in
+            let kinds: NSEvent.EventTypeMask = [.scrollWheel, .keyDown, .leftMouseDown, .rightMouseDown]
+            monitor = NSEvent.addLocalMonitorForEvents(matching: kinds) { [weak self] event in
                 self?.handle(event)
                 return event
             }
@@ -163,12 +166,18 @@ struct TouchTravel: Equatable {
     #endif
 
     #if os(macOS)
-        /// A scroll or a key, as the monitor hears it.
+        /// A scroll, a key or a click, as the monitor hears it.
         func handle(_ event: NSEvent) {
-            if event.type == .scrollWheel {
+            switch event.type {
+            case .scrollWheel:
                 scrolled(by: event.scrollingDeltaY)
-            } else if event.type == .keyDown, !event.modifierFlags.contains(.command) {
+            case .keyDown where !event.modifierFlags.contains(.command):
                 typed()
+            case .leftMouseDown, .rightMouseDown:
+                // The event's own time, on the same clock as `CACurrentMediaTime`.
+                tapped(at: event.timestamp)
+            default:
+                break
             }
         }
     #endif
@@ -198,10 +207,13 @@ struct TouchTravel: Equatable {
         FrameWatch.shared.poke()
     }
 
-    /// A touch ended where it began.
-    func tapped() {
-        if let ended = InputBurst.add(&taps, at: CACurrentMediaTime(), gap: Self.tapGap) { report(taps: ended) }
+    /// A touch ended where it began, or a mouse button went down. Returns the burst it ended.
+    @discardableResult
+    func tapped(at time: Double = CACurrentMediaTime()) -> InputBurst? {
+        let ended = InputBurst.add(&taps, at: time, gap: Self.tapGap)
+        if let ended { report(taps: ended) }
         FrameWatch.shared.poke()
+        return ended
     }
 
     /// Motion stopped, a second after the last input: the bursts are over.
@@ -223,7 +235,11 @@ struct TouchTravel: Equatable {
     }
 
     private func report(taps burst: InputBurst) {
-        Trace.verbose("ui.tap", "taps=\(burst.count) ms=\(burst.ms)")
+        #if os(macOS)
+            Trace.verbose("ui.click", "clicks=\(burst.count) ms=\(burst.ms)")
+        #else
+            Trace.verbose("ui.tap", "taps=\(burst.count) ms=\(burst.ms)")
+        #endif
     }
 }
 

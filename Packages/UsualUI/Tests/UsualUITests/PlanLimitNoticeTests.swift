@@ -50,6 +50,22 @@ struct PlanLimitNoticeTests {
         #expect(text.hasSuffix(". Or switch its model."))
     }
 
+    /// A fallback model answering the reply running: the Bot is replying, so no reset time.
+    @Test func aUsedUpLimitWhileAFallbackRepliesSaysSo() throws {
+        let used = try warning(100, resetsIn: 3 * 86_400)
+        #expect(
+            used.chatText(agentName: "Forge", switchable: true, onFallback: true, now: now)
+                == "Anthropic's weekly limit is used up. Forge is replying on a fallback model.")
+        #expect(
+            used.chatText(agentName: "Forge", switchable: false, onFallback: true, now: now)
+                == "Anthropic's weekly limit is used up. Forge is replying on a fallback model. Or switch its model.")
+        // The warnings before it's used up don't change.
+        let near = try warning(91.7, resetsIn: nil)
+        #expect(
+            near.chatText(agentName: "Forge", switchable: true, onFallback: true, now: now)
+                == near.chatText(agentName: "Forge", switchable: true, now: now))
+    }
+
     /// Switch Model shows in a chat that has a model and a gateway to switch it on; the failure
     /// card's goes by the same rule.
     @MainActor @Test func switchModelNeedsAModelAndTheGateway() {

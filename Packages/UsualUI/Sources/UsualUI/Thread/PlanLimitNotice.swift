@@ -110,8 +110,9 @@ private struct OpensModelList: ViewModifier {
 
 extension PlanLimitWarning {
     /// "You've used 91% of Anthropic's weekly limit. It resets Mon 07:59." A used-up limit says
-    /// what to do only where Switch Model isn't beside it (`switchable`).
-    func chatText(agentName: String, switchable: Bool, now: Date = .now) -> String {
+    /// what to do only where Switch Model isn't beside it (`switchable`). While a fallback model
+    /// answers the reply running (`onFallback`), it says so in place of when the Bot can reply.
+    func chatText(agentName: String, switchable: Bool, onFallback: Bool = false, now: Date = .now) -> String {
         let limit = "\(provider)'s \(self.limit.name)"
         guard self.limit.isUsedUp else {
             let percent = min(99, Int(self.limit.usedPercent))
@@ -119,6 +120,11 @@ extension PlanLimitWarning {
                 return String(localized: "You've used \(percent)% of \(limit) limit.")
             }
             return String(localized: "You've used \(percent)% of \(limit) limit. It resets \(reset).")
+        }
+        if onFallback {
+            let replying = String(localized: "\(agentName) is replying on a fallback model.")
+            return String(localized: "\(limit) limit is used up.") + " " + replying
+                + (switchable ? "" : " " + String(localized: "Or switch its model."))
         }
         switch (resetText(now: now), switchable) {
         case (let reset?, true):
