@@ -189,7 +189,8 @@
             let room = enclosingScrollView.map { $0.convert($0.bounds, to: nil) } ?? window.contentLayoutRect
             let card = LinkHoverCard(url: url, link: link, status: status)
             LinkCardPanel.shared.show(
-                card, for: self, under: window, anchor: window.convertToScreen(inWindow), room: window.convertToScreen(room),
+                card, for: self, under: window, anchor: window.convertToScreen(inWindow),
+                room: window.convertToScreen(room),
                 zoom: first.size / 15
             ) { NSWorkspace.shared.open(url) }
         }

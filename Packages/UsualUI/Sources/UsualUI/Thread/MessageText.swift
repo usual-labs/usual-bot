@@ -637,7 +637,8 @@
             }
             let clamped = NSIntersectionRange(range, NSRange(location: 0, length: textStorage.length))
             actualRange?.pointee = clamped
-            let font = textStorage.length > 0 ? textStorage.attribute(.font, at: clamped.location, effectiveRange: nil) : nil
+            let font =
+                textStorage.length > 0 ? textStorage.attribute(.font, at: clamped.location, effectiveRange: nil) : nil
             return NSAttributedString(
                 string: WrittenText.words(of: textStorage, in: clamped),
                 attributes: (font as? NSFont).map { [.font: $0] } ?? [:])

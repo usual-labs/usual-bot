@@ -94,7 +94,8 @@
                 panel.show(
                     LinkHoverCard(url: url, link: link, status: nil), for: mine,
                     under: window, anchor: NSRect(x: 10, y: 10, width: 40, height: 20),
-                    room: NSRect(x: 0, y: 0, width: 600, height: 400), zoom: 1) {}
+                    room: NSRect(x: 0, y: 0, width: 600, height: 400), zoom: 1
+                ) {}
             }
             try showCard()
             other.show(.reply(MarkdownBlock.parse("See \(page) again."), size: 15))

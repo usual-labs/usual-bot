@@ -49,18 +49,18 @@ struct TrackedLinkRowTests {
 
     /// The iPhone's row, run wherever the tests run.
     @Test func chipsComeBeforeAPostsCard() {
-            let found = LinkPreviewRow.found(
-                in: "See https://x.com/someone/status/1868000000000000001 then https://docs.example.com/a "
-                    + "and https://github.com/acme/web/pull/12 today")
-            let chip = LinkPreviewRow.Tracked(
-                url: URL(string: "https://github.com/acme/web/pull/12")!,
-                link: .pullRequest(owner: "acme", repo: "web", number: 12))
-            let post = URL(string: "https://x.com/someone/status/1868000000000000001")!
-            #expect(
-                found.parts(showingPosts: true, chips: true) == [.chips([chip]), .post(post, id: "1868000000000000001")])
-            // The switch in Settings › General hides the post, not the chip.
-            #expect(found.parts(showingPosts: false, chips: true) == [.chips([chip])])
-        }
+        let found = LinkPreviewRow.found(
+            in: "See https://x.com/someone/status/1868000000000000001 then https://docs.example.com/a "
+                + "and https://github.com/acme/web/pull/12 today")
+        let chip = LinkPreviewRow.Tracked(
+            url: URL(string: "https://github.com/acme/web/pull/12")!,
+            link: .pullRequest(owner: "acme", repo: "web", number: 12))
+        let post = URL(string: "https://x.com/someone/status/1868000000000000001")!
+        #expect(
+            found.parts(showingPosts: true, chips: true) == [.chips([chip]), .post(post, id: "1868000000000000001")])
+        // The switch in Settings › General hides the post, not the chip.
+        #expect(found.parts(showingPosts: false, chips: true) == [.chips([chip])])
+    }
 
     @Test func saysTheStateToVoiceOver() {
         let status = TrackedLinkStatus(state: .merged, name: "Merged", title: "Add search")

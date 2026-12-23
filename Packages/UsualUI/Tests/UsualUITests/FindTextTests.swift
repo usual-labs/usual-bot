@@ -312,7 +312,8 @@ struct FindTextTests {
                     return FindHighlight(query: query, isCurrent: true).ranges(in: text).map { range in
                         // Words a link keeps are marked as they read; an address shown short, whole.
                         let shown = (text.string as NSString).substring(with: range)
-                        return shown.hasPrefix("\u{FFFC}") ? (WrittenText.words(of: text, in: range), true) : (shown, false)
+                        return shown.hasPrefix("\u{FFFC}")
+                            ? (WrittenText.words(of: text, in: range), true) : (shown, false)
                     }
                 case .maths(let markdown):
                     let html = MathText.html(paragraph: markdown, find: (query, "M"))

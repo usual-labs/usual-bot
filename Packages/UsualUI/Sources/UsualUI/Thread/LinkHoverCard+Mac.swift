@@ -213,7 +213,8 @@
                     MainActor.assumeIsolated { self?.hide() }
                 }
                 resigned = [
-                    center.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main, using: hide),
+                    center.addObserver(
+                        forName: NSWindow.didResignKeyNotification, object: window, queue: .main, using: hide),
                     center.addObserver(
                         forName: NSApplication.didResignActiveNotification, object: nil, queue: .main, using: hide),
                 ]
