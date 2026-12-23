@@ -85,6 +85,25 @@ struct CallHearingTests {
         #expect(abs(length - TurnDetector.longestTurn) < 0.1)
     }
 
+    /// Wind in the microphone: the capped turn isn't followed by another straight away, which
+    /// would send 30 s of it to speech-to-text again and again. A quiet moment ends the wait.
+    @Test func aCappedTurnWaitsForAQuietMoment() {
+        var detector = TurnDetector()
+        var events: [(TurnDetector.Event, Double)] = []
+        for step in 0..<320 {
+            let time = Double(step) / 10
+            if let event = detector.heard(-15, at: time) { events.append((event, time)) }
+        }
+        #expect(events.map(\.0) == [.started, .ended])
+        #expect(abs((events.last?.1 ?? 0) - (events.first?.1 ?? 0) - TurnDetector.longestTurn) < 0.15)
+        #expect(detector.waitsForQuiet)
+        #expect(detector.heard(-60, at: 32.0) == nil)
+        #expect(!detector.waitsForQuiet)
+        #expect(detector.heard(-15, at: 32.1) == nil)
+        #expect(detector.heard(-15, at: 32.2) == nil)
+        #expect(detector.heard(-15, at: 32.3) == .started)
+    }
+
     /// Eight seconds of talk with no pause: the sentence's quietest sounds don't become the room,
     /// so a softer stretch near its end doesn't end the turn.
     @Test func aLongSentenceIsOneTurn() {
@@ -214,7 +233,7 @@ struct CallHearingTests {
     }
 
     @Test func theLinesSayWhatToDo() {
-        for notice in [CallWatch.Notice.notHeard, .noWords] {
+        for notice in [CallWatch.Notice.notHeard, .noWords, .tooNoisy] {
             for gateway in [true, false] {
                 let text = notice.text(gateway: gateway)
                 #expect(text.contains("microphone"))

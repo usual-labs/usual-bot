@@ -646,9 +646,12 @@ read at Hermes `2bd378ed1b`.
   call sends it, so there the open data channel counts as the start 2 s after it opens.
 - **A GPT-Live call never sits silent.** Any error before words have come back ends the call with
   the reason; after that, errors are only traced, as Hermes and the Live API carry on (a finished
-  hand-off's late append is refused on calls that work). With no words back 12 s after the later
-  of the greeting and your first speech (five 100 ms frames above about -30 dBFS RMS, so room
-  noise doesn't count), the call ends with "isn't answering".
+  hand-off's late append is refused on calls that work). With no words and no voice back 12 s
+  after the later of the greeting and your first speech (five 100 ms frames above about -30 dBFS
+  RMS, so room noise doesn't count), the call ends with "isn't answering". The Bot's voice counts
+  once the track plays: half a second over the floor the dots use for it speaking, so a voice
+  whose transcripts don't decode isn't cut. It stops only the watchdog; an error still ends the
+  call until words come back.
 - **The voice is muted until the session shows it's live:** `session.started`, or words or a
   hand-off from the call, and again at hang-up. A frameless channel opening isn't enough: the
   owner's subscription call opened and played only steady static. The cost is possibly the first
@@ -657,7 +660,9 @@ read at Hermes `2bd378ed1b`.
   Bluetooth headset in its hands-free profile).
 - **A call traces its connection, never its words** (`live.session`, `live.state`, `live.event`,
   `live.stats`, `live.error`): nobody has run the page against a real call, so the first one's
-  codec, packet and level numbers are the evidence for what the voice's track carried.
+  codec, packet and level numbers are the evidence for what the voice's track carried. Only the
+  first frame of each type is a `live.event` line, with counts of all of them on `live.stats`: a
+  line per frame filled `Trace`'s 400-line ring during a call.
 - **Gateway dictation is opt-in, one choice per device** (Settings › Voice › Dictation). On-device
   stays the default, because Gateway sends your voice off the device and may cost money. Each chat
   uses its Bot's profile; a room uses the gateway's own (no `profile`), since a room has no owner

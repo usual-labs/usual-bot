@@ -27,6 +27,9 @@ struct CallWatch {
         case notHeard
         /// Two turns running came back with no words, or were too short to have any.
         case noWords
+        /// A turn ran to its 30 s cap and the room stayed as loud: no turn starts until it drops
+        /// (`TurnDetector.waitsForQuiet`). Gateway calls only.
+        case tooNoisy
     }
 
     /// How much sound, in seconds, with no turn before the call says so.
@@ -87,6 +90,7 @@ struct CallWatch {
         switch notice {
         case .notHeard: "not-heard"
         case .noWords: "no-words"
+        case .tooNoisy: "too-noisy"
         }
     }
 }
@@ -104,6 +108,11 @@ extension CallWatch.Notice {
             )
         case .noWords:
             String(localized: "No words heard twice running. Speak up or move closer to the microphone.")
+        case .tooNoisy:
+            String(
+                localized:
+                    "Too noisy to tell when you've finished. Move somewhere quieter, or shield the microphone from wind."
+            )
         }
     }
 }

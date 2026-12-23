@@ -948,7 +948,8 @@ Bot's name above the chat):
   line on the bar says so and what to try: speak up or move closer to the microphone, or check
   the call's language. **Use On-device** or **Use Gateway** there carries on with the other one,
   leaving the setting as it is. VoiceOver says what the call is doing (Listening, Hearing you,
-  Didn't catch that, Thinking, Speaking or Muted) and reads the line when it comes. Gateway calls
+  Didn't catch that, Thinking, Speaking or Muted) and reads the line when it comes. Muting partway
+  through a sentence still sends what you said before you muted. Gateway calls
   learn how quiet the room is and hear a voice by how far it rises over that, so a quiet
   microphone works too; talking over the Bot still takes a clearly raised voice, and a turn ends
   after 30 seconds whatever the noise.

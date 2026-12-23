@@ -438,7 +438,9 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   happened, muted or not (December 2026; a headset's microphone worked minutes later). Turns are
   now heard by how far they rise over the room (`TurnDetector`, `NoiseFloor`), and a call that
   hears sound but no turn, or no words twice, says so on the bar (`CallWatch`). Talking over the
-  Bot still needs −30 dB, and a turn ends after 30 s. Unverified: what
+  Bot still needs −30 dB, and a turn ends after 30 s; after one that ran that long, no turn
+  starts until a quiet moment and the bar says it's too noisy, or wind sent 30 s chunks to
+  speech-to-text back to back. Unverified: what
   level a MacBook's own microphone gives through voice processing. `call.audio` (input
   kind, voice processing, format) and `call.turn.*` (the room's level, the bar, each turn's peak)
   trace lines say on the next call. The Debug call feed can't: it enters after voice processing.

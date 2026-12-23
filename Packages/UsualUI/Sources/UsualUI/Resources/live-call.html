@@ -23,6 +23,12 @@ const SPOKEN_FRAMES = 5
 // A speaking voice's RMS after the microphone's own gain control (about -30 dBFS). A room's hum,
 // a fan or typing, after noise suppression, sit well below it.
 const VOICE_RMS = 0.03
+// The Bot's voice, as the dots read it (`read(voice).peak`, doubled), that counts as it speaking:
+// the floor the dots already use to say it speaks. Comfort noise and a muted track sit far under.
+const BOT_VOICE_PEAK = 0.09
+// Voice frames (100 ms each) over it in a row before the call counts as answering without words:
+// half a second, so a click or a burst of static doesn't.
+const BOT_VOICE_FRAMES = 5
 // The frameless dialect's `session.started` this long after the channel opens, or the open
 // channel counts as the start (Hermes waits for the event; it may never come).
 const START_FALLBACK_MS = 2000
@@ -50,6 +56,10 @@ let audible = false
 // Words came back from the call (either side): it's alive.
 let alive = false
 let spokenFrames = 0
+// The Bot was heard speaking, words or not: the watchdog stands down. Kept apart from `alive`,
+// which also decides whether an error ends the call.
+let voiceHeard = false
+let voiceFrames = 0
 // When you were first heard speaking, and when the greeting went out (`now()`), for the watchdog.
 let spokeAt = null
 let greetedAt = null
@@ -133,7 +143,8 @@ function armProbe() {
       const spoken = read(voice).peak
       const heard = read(mic)
       micFrame(heard.rms)
-      quiet = spoken > 0.09 ? 0 : quiet + 1
+      voiceFrame(spoken)
+      quiet = spoken > BOT_VOICE_PEAK ? 0 : quiet + 1
       post('level', { mic: heard.peak, speaking: quiet < 4 })
     }, 100)
   } catch {
@@ -240,16 +251,29 @@ function micFrame(rms) {
   armWatchdog()
 }
 
+// One frame of the Bot's voice at this peak. A voice that speaks without transcripts the page can
+// decode still answers: half a second of it over the floor stands the watchdog down. Only once
+// the track plays (`audible`): until then nothing is heard, so the call isn't answering.
+function voiceFrame(peak) {
+  if (voiceHeard || !audible || hangingUp) return
+  voiceFrames = peak > BOT_VOICE_PEAK ? voiceFrames + 1 : 0
+  if (voiceFrames < BOT_VOICE_FRAMES) return
+  voiceHeard = true
+  if (watchdog) clearTimeout(watchdog)
+  watchdog = null
+}
+
 // The later of your first words and the greeting; -Infinity before either.
 function silentSince() {
   return Math.max(spokeAt === null ? -Infinity : spokeAt, greetedAt === null ? -Infinity : greetedAt)
 }
 
-// Fires SILENT_CALL_MS after the later of your first words and the greeting, unless words came back.
+// Fires SILENT_CALL_MS after the later of your first words and the greeting, unless words or the
+// Bot's voice came back.
 function armWatchdog() {
   if (watchdog) clearTimeout(watchdog)
   watchdog = null
-  if (alive || finalized || hangingUp) return
+  if (alive || voiceHeard || finalized || hangingUp) return
   const since = silentSince()
   if (since === -Infinity) return
   watchdog = setTimeout(checkAlive, Math.max(0, since + SILENT_CALL_MS - now()))
@@ -257,7 +281,7 @@ function armWatchdog() {
 
 function checkAlive() {
   watchdog = null
-  if (alive || finalized || hangingUp) return
+  if (alive || voiceHeard || finalized || hangingUp) return
   const since = silentSince()
   if (now() - since >= SILENT_CALL_MS) post('silent', { protocol: wire })
   else armWatchdog()

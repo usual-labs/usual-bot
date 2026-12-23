@@ -43,6 +43,10 @@ struct TurnDetector {
 
     private(set) var floor = NoiseFloor()
     private(set) var speaking = false
+    /// The last turn ran to `longestTurn`: no turn starts until a quiet moment, or a room that never
+    /// drops under the bar (wind in the microphone) sends 30 s of it to speech-to-text again and
+    /// again, and made-up words could go as your message. Kept through `reset()`: it's the room.
+    private(set) var waitsForQuiet = false
     /// The loudest moment of the turn under way, for the trace.
     private(set) var peak = NoiseFloor.silence
     private var loudSince: TimeInterval?
@@ -73,6 +77,7 @@ struct TurnDetector {
             if time - turnStart >= Self.longestTurn {
                 speaking = false
                 loudSince = nil
+                waitsForQuiet = true
                 return .ended
             }
         }
@@ -86,7 +91,7 @@ struct TurnDetector {
 
     private mutating func voice(at time: TimeInterval, _ decibels: Double) -> Event? {
         lastVoice = time
-        if speaking { return nil }
+        if speaking || waitsForQuiet { return nil }
         let since = loudSince ?? time
         loudSince = since
         guard time - since >= startAfter else { return nil }
@@ -98,6 +103,7 @@ struct TurnDetector {
 
     private mutating func quiet(at time: TimeInterval) -> Event? {
         loudSince = nil
+        waitsForQuiet = false
         guard speaking, time - lastVoice >= endAfter else { return nil }
         speaking = false
         return .ended

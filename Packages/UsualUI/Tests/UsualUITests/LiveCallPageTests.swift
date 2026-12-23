@@ -39,6 +39,8 @@ struct LiveCallPageTests {
             }
             // `frames` microphone frames of 100 ms at this RMS.
             function hear(rms, frames) { for (var i = 0; i < frames; i++) { advance(100); micFrame(rms) } }
+            // `frames` frames of 100 ms of the Bot's voice at this peak, as the dots read it.
+            function voiceBack(peak, frames) { for (var i = 0; i < frames; i++) { advance(100); voiceFrame(peak) } }
             var webkit = {messageHandlers: {live: {postMessage: function(m) { posted.push(m) }}}};
             var channel = {
               readyState: 'connecting', listeners: {},
@@ -293,6 +295,23 @@ struct LiveCallPageTests {
         context.evaluateScript("receive({type:'session.started'}); hear(0.01, 600); advance(60000)")
         #expect(posted(context, "silent") == "[]")
         #expect(context.evaluateScript("spokeAt").isNull)
+    }
+
+    /// A voice that speaks with no transcripts the page can decode is answering, not silent.
+    @Test func aVoiceWithoutTranscriptsIsLeftAlone() throws {
+        let context = try page(protocol: "frameless_bidi", greeting: "Hi there.")
+        context.evaluateScript("receive({type:'session.started'}); advance(3000); voiceBack(0.3, 5); advance(60000)")
+        #expect(posted(context, "silent") == "[]")
+        #expect(posted(context, "transcript") == "[]")
+    }
+
+    /// Comfort noise or a click on the voice's track isn't it answering: the call still says so.
+    @Test func aFaintOrShortVoiceStillCountsAsSilent() throws {
+        let context = try page(protocol: "frameless_bidi", greeting: "Hi there.")
+        context.evaluateScript(
+            "receive({type:'session.started'}); voiceBack(0.05, 50); voiceBack(0.3, 4); voiceBack(0, 1); advance(12000)"
+        )
+        #expect(posted(context, "silent") == #"[{"type":"silent","protocol":"frameless_bidi"}]"#)
     }
 
     @Test func aCallThatAnswersIsLeftAlone() throws {
