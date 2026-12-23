@@ -10,7 +10,7 @@
     /// builds the rows around it, not every row between it and the newest: in the demo's Scribe
     /// chat, 800 rows up, that held the Mac for seconds (December 2026). Counted by the rows Find
     /// knows are built (`FindMark`), which are also the only ones typing in Find goes to.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct FarJumpTests {
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(6)), .focusTurn) struct FarJumpTests {
         /// A jump the test makes itself, as a search result's would come.
         @MainActor @Observable final class Jumps {
             var jump: MessageJump?

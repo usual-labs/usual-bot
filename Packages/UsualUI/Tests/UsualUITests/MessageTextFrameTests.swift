@@ -208,7 +208,7 @@
             }
         }
 
-        @Test func wordsWrapAtTheirWidthAfterAResizeANarrowerColumnAndAZoom() async throws {
+        @Test(.focusTurn) func wordsWrapAtTheirWidthAfterAResizeANarrowerColumnAndAZoom() async throws {
             try await wait("the messages") { texts.count > 20 }
             await settle()
             expectWrapped("as opened")

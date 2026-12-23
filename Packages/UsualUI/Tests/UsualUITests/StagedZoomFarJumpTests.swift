@@ -13,6 +13,11 @@
         /// This suite's own catch-up: others running alongside zoom too.
         static let catchUp = ZoomCatchUp()
 
+        /// When this test's demos are made: each window has a demo of its own, and one made later
+        /// would date every message later, so a message near midnight then would fall on the next
+        /// day and its date line on another row.
+        let now = Date.now
+
         @MainActor @Observable final class State {
             var zoom: DynamicTypeSize = .large
             var jump: MessageJump?
@@ -46,12 +51,13 @@
 
         /// One window of the chat.
         @MainActor final class Chat {
-            let model = AppModel.demo()
+            let model: AppModel
             let finder = ChatFinder()
             let state = State()
             let window = FocusWindow.make(width: 900, height: 800)
 
-            init(zoom: DynamicTypeSize = .large) {
+            init(zoom: DynamicTypeSize = .large, now: Date) {
+                model = AppModel.demo(now: now)
                 state.zoom = zoom
                 window.contentView = NSHostingView(
                     rootView: Pane(thread: model.threads["scribe"]!, finder: finder, state: state))
@@ -83,14 +89,16 @@
                     until: done)
             }
 
-            /// Time passing at a hand's pace, with the window laid out and the main queue running.
+            /// Time passing at a hand's pace: the main queue runs, then the window is laid out, as
+            /// the app's run loop has them. In the full run each turn of the main queue waits
+            /// behind every other suite's, half a second or more, so a step is one turn.
             func pass(_ seconds: Double) async {
                 let end = Date().addingTimeInterval(seconds)
-                while Date() < end {
-                    window.contentView?.layoutSubtreeIfNeeded()
+                repeat {
                     // sleep-ok: the time between a hand's wheel steps is what's being modelled.
                     try? await Task.sleep(for: .milliseconds(5))
-                }
+                    window.contentView?.layoutSubtreeIfNeeded()
+                } while Date() < end
             }
 
             /// Lays out and lets the main queue run until a check finds no row's height changed and
@@ -191,10 +199,7 @@
                     for _ in 0..<8 {
                         let offset = scroll.viewport.offset + (up ? -step : step)
                         scroll.scroll(toOffset: min(max(offset, 0), scroll.viewport.end))
-                        // The main queue first, then the update, as the app's run loop has them.
-                        // sleep-ok: a hand's step
-                        try? await Task.sleep(for: .milliseconds(5))
-                        await pass(0.011)
+                        await pass(0.016)
                         check()
                     }
                     scroll.endLiveScroll()
@@ -210,7 +215,7 @@
         /// asked for, nothing overlaps, and the lots scrolling down adds are at the zoom and width
         /// a fresh layout gives them.
         @Test func aZoomInAFarJumpsWindowReachesItsRowsAndTheLotsBelow() async throws {
-            let chat = Chat()
+            let chat = Chat(now: now)
             try await chat.opened()
             let target = chat.farUp
             try await chat.jump(to: target)
@@ -233,7 +238,7 @@
             // around the first and the last of them.
             let last = try #require(chat.items.last { added.contains($0.id) }?.id)
             for item in [target, last] {
-                let fresh = Chat(zoom: .xLarge)
+                let fresh = Chat(zoom: .xLarge, now: now)
                 try await fresh.opened()
                 try await fresh.jump(to: item)
                 try await chat.settled()
@@ -247,7 +252,7 @@
         /// window's zoom, and so is the newest page the way back builds afterwards, though both
         /// were held when they were last shown.
         @Test func aFarJumpAndTheWayBackWhileRowsAreHeldAreAtTheZoom() async throws {
-            let chat = Chat()
+            let chat = Chat(now: now)
             try await chat.opened()
             let newest = try #require(chat.items.last?.id)
             // Spare earlier rows built above, further from sight than the zoom lets go at once.
@@ -265,7 +270,7 @@
             #expect(chat.heldPlaced.isEmpty, "rows of the far jump's window held")
             #expect(chat.stage?.builtHeld == [], "rows of the far jump's window built at the old zoom")
             chat.expectApart()
-            let fresh = Chat(zoom: .xLarge)
+            let fresh = Chat(zoom: .xLarge, now: now)
             try await fresh.opened()
             try await fresh.jump(to: chat.farUp)
             try await chat.settled()
@@ -280,7 +285,7 @@
             #expect(chat.heldPlaced.isEmpty, "rows of the newest page held")
             #expect(chat.stage?.builtHeld == [], "rows of the newest page built at the old zoom")
             chat.expectApart()
-            let atEnd = Chat(zoom: .xLarge)
+            let atEnd = Chat(zoom: .xLarge, now: now)
             try await atEnd.opened()
             try await atEnd.settled()
             try await chat.settled()
@@ -298,7 +303,7 @@
 
         /// Find's Return to a far match right after ⌘+ lands the match where it lands at that zoom
         /// from the start, and it stays there as the held rows catch up.
-        @Test func findsReturnRightAfterAZoomLandsOnTheMatch() async throws {
+        @Test(.focusTurn) func findsReturnRightAfterAZoomLandsOnTheMatch() async throws {
             func found(_ chat: Chat) async throws -> (row: Int, top: CGFloat) {
                 chat.finder.open()
                 chat.finder.query = "noted for tomorrow"
@@ -313,7 +318,7 @@
                 let top = try #require(chat.anchor?.top(of: match))
                 return (match, top - scroll.viewport.offset)
             }
-            let chat = Chat()
+            let chat = Chat(now: now)
             try await chat.opened()
             chat.zoom(to: .xLarge)
             let zoomed = try await found(chat)
@@ -324,7 +329,7 @@
             let after = try #require(chat.anchor?.top(of: zoomed.row)).rounded() - (chat.scroll?.viewport.offset ?? 0)
             #expect(abs(after - zoomed.top) < 1, "the match moved from \(zoomed.top) to \(after)")
 
-            let fresh = Chat(zoom: .xLarge)
+            let fresh = Chat(zoom: .xLarge, now: now)
             try await fresh.opened()
             let landed = try await found(fresh)
             #expect(landed.row == zoomed.row)
@@ -337,7 +342,7 @@
         /// into sight) and a lot below (rows wanted ready further down) both lay the conversation
         /// out, so the lot waits for the next step rather than share a layout with the let-go.
         @Test func aScrollStepLetsGoOrBuildsALotNotBoth() async throws {
-            let chat = Chat()
+            let chat = Chat(now: now)
             try await chat.opened()
             try await chat.jump(to: chat.farUp)
             let before = chat.built.count
