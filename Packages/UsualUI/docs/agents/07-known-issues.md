@@ -100,6 +100,20 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   rows a let-go costs more than 100 ms in a Debug build, as any update of a long conversation
   does: SwiftUI updates and places every row of it. Not measured on screen, in a Release build
   or on the developer's chats.
+- **Tests: two demos made at different times aren't the same chat.** `AppModel.demo()` dates
+  every message from `now`, and a date line goes on the first message of each calendar day
+  (`DateLabels`). A demo made a minute later moves a message just before midnight to the next
+  day, and the date line (24 pt at 125 %) to another row. A test that lays out a second window
+  of a demo to compare row heights with makes both from one `now` (`StagedZoomFarJumpTests`):
+  otherwise it fails only on a slow run at one time of day, as two rows swapping a date line.
+- **Tests: a Find bar opening in one window takes the keyboard from a field in another.** The
+  bar asks for focus as it appears (`@FocusState`), and in the test run's windows, none of them
+  key, SwiftUI then unfocuses Find or the message box in any other window (seen between two
+  `StagedZoomFarJumpTests` windows, December 2026). A test of what keys do in a field across
+  awaits then typed into nothing, or waited out its time limit for Find's field
+  (`FarJumpTests`), whenever another suite's Find opened meanwhile. Such tests, and tests that
+  open a Find bar in a window, take `.focusTurn`, one at a time. Whether it happens between two
+  of the app's windows, one of them key, hasn't been checked.
 - **An `NSTextView` hears of every view's frame change.** Until it finds a clip view to fill, a
   text view observes `NSViewFrameDidChange` from any view (`_anyViewFrameChangedWithNotification:`,
   read from AppKit's disassembly on macOS 27.3): for each, it asks `_shouldAcceptClipView:` (its

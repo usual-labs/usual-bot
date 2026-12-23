@@ -47,7 +47,7 @@
             return view.subviews.lazy.compactMap { field(placeholder, in: $0) }.first
         }
 
-        @Test func findTakesTheKeyboardFromTheMessageBoxAtOnce() throws {
+        @Test(.focusTurn) func findTakesTheKeyboardFromTheMessageBoxAtOnce() throws {
             let finder = ChatFinder()
             window.contentView = NSHostingView(rootView: Pane(finder: finder))
             // The pane settles first: `.chatFinding` shows the chat a turn later, which can build
