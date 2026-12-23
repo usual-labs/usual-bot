@@ -16,13 +16,50 @@ Hooks never stop a turn: anything going wrong here is logged and the turn goes o
 from __future__ import annotations
 
 import logging
+import secrets
+import sys
+import types
+from pathlib import Path
 
-from . import context, flags, links, phone, push, secret_prompt, store, webpush
+
+def _older_ran() -> bool:
+    """Modules of this package's folder are loaded already, under other names (the hooks' and the
+    routes' copies): an older plugin, from before `PROCESS` (0.22.0), ran in this process. Read before
+    this package loads its own. `dashboard/` is left out: the route loading this is there."""
+    here = Path(__file__).resolve().parent
+    for name, module in list(sys.modules.items()):
+        origin = getattr(module, "__file__", None)
+        if not origin or name == __name__ or name.startswith(__name__ + "."):
+            continue
+        try:
+            if Path(str(origin)).resolve().parent == here:
+                return True
+        except (OSError, RuntimeError, ValueError):
+            continue
+    return False
+
+
+_OLDER_RAN = _older_ran()
+
+from . import context, flags, links, phone, push, secret_prompt, store, webpush  # noqa: E402 - after `_older_ran`
 
 log = logging.getLogger(__name__)
 
 # As in plugin.yaml. The app reads it to offer an update.
-VERSION = "0.21.1"
+VERSION = "0.22.0"
+
+# Outside the package, so a live reload after an update keeps it and only a restart starts it again:
+# which version this Hermes process first ran, and a token for the process, so the app can tell
+# that code changed under a running Hermes and when it has restarted (`GET /settings`).
+PROCESS = sys.modules.setdefault("usual_bot_process", types.ModuleType("usual_bot_process"))
+if not hasattr(PROCESS, "token"):
+    PROCESS.first_version = None if _OLDER_RAN else VERSION
+    PROCESS.token = secrets.token_hex(8)
+
+
+def restart_owed() -> bool:
+    """This plugin's code changed under the running Hermes: it finishes updating when Hermes restarts."""
+    return PROCESS.first_version != VERSION
 
 # Where a person talks to the agent. Leaves out helpers ("subagent"), routines ("cron") and rooms
 # ("bot_room"), whose sessions continue no chat of the app's. A gateway's own chats can say "local".

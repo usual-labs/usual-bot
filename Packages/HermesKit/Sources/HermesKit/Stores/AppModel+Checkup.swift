@@ -6,6 +6,11 @@ public enum WorthDoing: Hashable, Sendable, Identifiable {
     /// The usual-bot plugin is missing, or older than this build's: no notifications with the app
     /// closed. `isUpdate` when it's there but older.
     case notifications(isUpdate: Bool)
+    /// The plugin was installed or updated, and finishes when Hermes restarts (`pluginRestartOwed`),
+    /// or this device's presence reports to it keep failing, so every push goes out as if you were
+    /// away (`notificationsAway`). A restart is what's offered for both; only the first is said to
+    /// finish an update.
+    case pluginRestart(notificationsAway: Bool)
     /// A newer Hermes, which Hermes can install itself.
     case hermesUpdate(version: String?, current: String?)
     /// Parts of the Bots' config Hermes ignores (Hermes 1.0), listed by Bot behind the row.
@@ -18,6 +23,7 @@ public enum WorthDoing: Hashable, Sendable, Identifiable {
     public var id: String {
         switch self {
         case .notifications: "notifications"
+        case .pluginRestart: "plugin-restart"
         case .hermesUpdate: "hermes-update"
         case .configProblems: "config-problems"
         case .pluginUpdates: "plugin-updates"
@@ -32,7 +38,10 @@ extension AppModel {
     public var worthDoing: [WorthDoing] {
         guard isSignedIn, link.isOnline else { return [] }
         var rows: [WorthDoing] = []
-        if needsPlugin || checkup.pluginProgress != nil {
+        if pluginRestartOwed || pluginReportsFailing {
+            // The plugin's own row, saying what's left: a restart, whatever its version reads as.
+            rows.append(.pluginRestart(notificationsAway: push.reportsFailing))
+        } else if needsPlugin || checkup.pluginProgress != nil {
             rows.append(.notifications(isUpdate: push.needsUpdate))
         }
         if let update = checkup.update, update.isOffered || checkup.updateProgress != nil {
@@ -58,6 +67,7 @@ extension AppModel {
         worthDoing.filter { row in
             switch row {
             case .notifications: needsPlugin && checkup.pluginProgress?.isRunning != true
+            case .pluginRestart: !checkup.isRestarting
             case .hermesUpdate: checkup.update?.isOffered == true && checkup.updateProgress == nil
             case .configProblems: true
             case .pluginUpdates: checkup.plugins.rows.contains { checkup.plugins.progress[$0.id] == nil }
@@ -69,6 +79,23 @@ extension AppModel {
     /// How other devices reach the gateway in use, for the top of Settings › Gateway. Until a
     /// real check from another device exists, the address is all the Mac can tell.
     public var gatewayReach: GatewayReach? { activeGateway.map { GatewayReach($0.address) } }
+
+    /// The plugin's update waits for Hermes to restart: the app installed it, the plugin says so, or
+    /// it refused a report for older code (409). Not while its install runs or just failed, which its
+    /// row shows instead.
+    public var pluginRestartOwed: Bool {
+        (push.restartOwed || push.reportsRefused) && !pluginBusy
+    }
+
+    /// This device's reports to the plugin keep failing, with or without an update waiting.
+    public var pluginReportsFailing: Bool { push.reportsFailing && !pluginBusy }
+
+    private var pluginBusy: Bool {
+        switch checkup.pluginProgress {
+        case .installing?, .restarting?, .failed?: true
+        default: false
+        }
+    }
 
     /// The usual-bot plugin is missing or older than this build's.
     var needsPlugin: Bool {

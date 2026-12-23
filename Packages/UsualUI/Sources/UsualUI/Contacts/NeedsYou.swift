@@ -58,10 +58,10 @@ enum NeedsYou {
 
     // MARK: - Messages
 
-    /// Every row's message: what to do, then, for an update or install, the restart only after
-    /// telling what stops and getting an OK, then a check afterwards. Set Up rows end with
-    /// `AskHermes.care(secretTool:)` as Ask Hermes's own do. `nil` for iPhone can't connect, which
-    /// links to the guide instead.
+    /// Every row's message: what to do, then, for an update or install, `restartByYou`, as a Bot
+    /// can't restart the Hermes it runs on. Set Up rows end with `AskHermes.care(secretTool:)` as Ask
+    /// Hermes's own do. `nil` for iPhone can't connect, which links to the guide instead, and for a
+    /// restart owed, which the app does.
     static func message(_ item: NeedsYouItem, in model: AppModel) -> String? {
         let mainBot = BotProfile(name: model.botName(profile: "default"), profile: "default")
         switch item {
@@ -86,11 +86,7 @@ enum NeedsYou {
                     localized:
                         "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share. It's the \(PluginRequests.folder) folder of \(PluginRequests.repository) on GitHub."
                 )
-            let check =
-                isUpdate
-                ? String(localized: "After the restart, check which version of the plugin is running and tell me.")
-                : String(localized: "After the restart, check that the plugin loaded and tell me.")
-            return [goal, restartFirst, check].joined(separator: " ")
+            return [goal, BotRestart.askForIt].joined(separator: " ")
         case .worthDoing(.pluginUpdates):
             return pluginUpdates(model.checkup.plugins.rows, bot: { model.botName(profile: $0) })
         case .worthDoing(.configProblems):
@@ -102,7 +98,8 @@ enum NeedsYou {
                 String(
                     localized: "List each problem and how you'd fix it, and wait for my OK before you change anything."),
             ].joined(separator: " ")
-        case .worthDoing(.thisMacOnly):
+        case .worthDoing(.thisMacOnly), .worthDoing(.pluginRestart):
+            // A guide, and a restart the app does itself: a Bot can't restart the Hermes it runs on.
             return nil
         case .browser:
             return AskHermes.message(PluginRequests.browser(on: [mainBot], off: []), secretTool: model.hasSecretTool)
@@ -126,8 +123,7 @@ enum NeedsYou {
                         "Hermes won't update \(row.check.name) in \(bot(row.profile)) until it's fixed: \(reason(row)). Fix it first."
                 ))
         }
-        parts.append(restartFirst)
-        parts.append(String(localized: "After the restart, check which versions are running and tell me."))
+        parts.append(BotRestart.askForIt)
         return parts.joined(separator: " ")
     }
 
@@ -137,9 +133,6 @@ enum NeedsYou {
         while reason.hasSuffix(".") { reason.removeLast() }
         return reason
     }
-
-    private static let restartFirst = String(
-        localized: "Before you restart Hermes, tell me what will stop and for how long, and wait for my OK.")
 
     /// "Hermes (Hermes profile `default`)".
     private static func named(_ bot: BotProfile) -> String {

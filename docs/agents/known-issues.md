@@ -478,6 +478,15 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   legacy dashboard's Bot Chats run the hooks in that process, and `hermes gateway restart` leaves the old gateway running until its
   turns end, still on the old code. The plugin's `presence.json` from 0.1 held one
   `{"focused", "at"}` entry, which 0.2's reader skips.
+- **Hermes 1.0.3+ imports an updated plugin's routes again without a restart, and forgets only its
+  own module names** (`hermes_cli/web_server_plugin_remount.py`: `hermes_dashboard_plugin_<name>`
+  and siblings in `dashboard/`). `plugin_api.py` loads the package as `usual_bot_plugin`, so up to
+  0.21.1 the new `__init__` took its submodules from `sys.modules`: the old `push`, without
+  `present`, and every presence report failed with a traceback until a restart (December 2026; nothing
+  counted as read and every message buzzed the phone). 0.22.0's `plugin_api.py` drops the package's
+  modules before loading it. The hooks' copy (`hermes_plugins.<key>`) Hermes purges itself. Keep
+  every module the routes load under `usual_bot_plugin` or reloaded by path, never imported by a
+  fixed name that survives a remount.
 - **Don't use the `async` forms of `UNUserNotificationCenterDelegate`.** Their thunk calls the
   completion handler from Swift's thread pool; tapping a notification then aborts the iPhone app in
   `-[UIApplication _performBlockAfterCATransactionCommitSynchronizes:]`. `AgentNotifications` uses

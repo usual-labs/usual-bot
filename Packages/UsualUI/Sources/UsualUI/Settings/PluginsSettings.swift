@@ -112,6 +112,8 @@ struct PluginsChecking: View {
 /// The `usual-bot` plugin: Installed, Update available, Not installed, an older one, or Hermes's
 /// error. Install and Update go through Hermes's own installer, into every Bot, once you say yes
 /// to its "caution" rating. When the installer fails, Ask Hermes hands the job to the main Bot.
+/// Afterwards it asks for a restart until Hermes has had one (`AppModel.pluginRestartOwed`), kept
+/// by the model, so closing the sheet doesn't lose it.
 private struct PluginRow: View {
     let model: AppModel
     let bots: [Contact]
@@ -122,13 +124,11 @@ private struct PluginRow: View {
     @State private var isInstalling = false
     /// Hermes's installer refused, in its words.
     @State private var problem: String?
-    @State private var needsRestart = false
-    @State private var isRestarting = false
-    /// This Hermes has no restart route, so the line says to restart it where it runs.
-    @State private var canRestart = true
-    @State private var restartProblem: String?
 
     private var push: PushSettings { model.push }
+    private var checkup: GatewayCheckup { model.checkup }
+    private var restartOwed: Bool { model.pluginRestartOwed && !isInstalling }
+    private var restartProblem: String? { restartOwed ? checkup.restartProblem : nil }
     private var hasOldPlugin: Bool { bots.contains { model.browser(for: $0).usesOldPlugin } }
     private var offersInstall: Bool { push.phase == .notInstalled || push.needsUpdate }
     private var isUpdate: Bool { push.needsUpdate || hasOldPlugin }
@@ -148,11 +148,13 @@ private struct PluginRow: View {
         if let problem {
             return Text(problem).foregroundStyle(Theme.danger)
         }
-        if isRestarting { return Text("Restarting Hermes…").foregroundStyle(Theme.secondaryInk) }
+        if checkup.isRestarting { return Text("Restarting Hermes…").foregroundStyle(Theme.secondaryInk) }
         if let restartProblem {
             return Text(restartProblem).foregroundStyle(Theme.danger)
         }
-        if needsRestart { return Text("Restart Hermes to finish.").foregroundStyle(Theme.needsYouInk) }
+        if restartOwed {
+            return Text(RestartWords.owed(in: model)).foregroundStyle(Theme.needsYouInk)
+        }
         if isInstalling {
             return (isUpdate ? Text("Updating…") : Text("Installing…")).foregroundStyle(Theme.secondaryInk)
         }
@@ -163,8 +165,10 @@ private struct PluginRow: View {
     }
 
     @ViewBuilder private var status: some View {
-        if isInstalling || isRestarting {
+        if isInstalling || checkup.isRestarting {
             PluginsChecking()
+        } else if restartOwed {
+            Text("Restart needed").foregroundStyle(Theme.needsYouInk)
         } else {
             switch push.phase {
             case .loading: PluginsChecking()
@@ -179,21 +183,26 @@ private struct PluginRow: View {
     }
 
     @ViewBuilder private var action: some View {
-        if isInstalling || isRestarting {
+        if isInstalling || checkup.isRestarting {
             EmptyView()
         } else if problem != nil {
             small("Ask Hermes") {
                 ask(PluginRequests.installPlugin(error: problem))
             }
-        } else if needsRestart {
-            if canRestart {
-                small("Restart") { confirmsRestart = true }
-                    .disabled(!model.link.isOnline)
-                    .confirmationDialog("Restart Hermes?", isPresented: $confirmsRestart, titleVisibility: .visible) {
-                        Button("Restart") { restart() }
-                    } message: {
-                        Text("Bots stop answering for a moment while it restarts.")
+        } else if restartOwed {
+            if checkup.canRestart {
+                small("Restart") {
+                    Task {
+                        await checkup.readRunningForRestart()
+                        confirmsRestart = true
                     }
+                }
+                .disabled(!model.link.isOnline)
+                .confirmationDialog("Restart Hermes?", isPresented: $confirmsRestart, titleVisibility: .visible) {
+                    Button("Restart") { Task { await checkup.restartToFinish() } }
+                } message: {
+                    Text(RestartWords.confirm(running: checkup.runningAtRestart))
+                }
             }
         } else if offersInstall {
             small(isUpdate ? "Update" : "Install") { confirmsInstall = true }
@@ -221,31 +230,14 @@ private struct PluginRow: View {
     private func install() {
         isInstalling = true
         problem = nil
-        restartProblem = nil
         Task {
             do {
-                needsRestart = try await model.installPlugin()
+                // Whatever Hermes says about restarting, the row then asks for one.
+                _ = try await model.installPlugin()
             } catch {
                 problem = AppModel.describe(error)
             }
             isInstalling = false
-        }
-    }
-
-    private func restart() {
-        isRestarting = true
-        restartProblem = nil
-        Task {
-            do {
-                if try await model.checkup.restartHermes() {
-                    needsRestart = false
-                } else {
-                    canRestart = false
-                }
-            } catch {
-                restartProblem = String(localized: "Hermes didn't restart. \(AppModel.describe(error))")
-            }
-            isRestarting = false
         }
     }
 }

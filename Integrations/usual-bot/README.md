@@ -20,7 +20,9 @@ It does nothing for chats you have in a terminal, the Hermes app or anywhere els
 In Usual Bot, open **Plugins** from the sidebar's footer on a Mac and choose **Install**. Hermes
 installs one copy, in the main Bot (the default profile's `plugins/usual-bot`), and every other Bot's
 `plugins/usual-bot` becomes a link to it, turned on there. Update changes that one copy, and a Bot
-you make in the app afterwards gets a link. A folder by that name that isn't this plugin is left
+you make in the app afterwards gets a link. Hermes 1.0.3 and later load an update into the running
+gateway, but the app still asks you to restart Hermes afterwards, and the plugin's row says so until
+it has restarted: a live reload once left the plugin's routes calling code the gateway didn't have. A folder by that name that isn't this plugin is left
 alone.
 
 Or, where your gateway runs:
@@ -164,7 +166,11 @@ Under `/api/plugins/usual-bot`, behind the gateway's sign-in, like the app's:
   load: browsers renew it, and the plugin forgets a browser whose subscription ended. Answers `200`
   with the device as `/settings` lists it, or `400 {"detail": "…"}` for an endpoint that isn't
   `https://`, keys that aren't a P-256 point and a 16-byte secret, or relay keys in the same body.
-- `GET /settings` answers `{"version": "0.21.1", "devices": [...]}`; find yours by `id`. A browser's
+- `GET /settings` answers `{"version": "0.22.0", "devices": [...], "restart_owed": false, "process":
+  "…"}`; find yours by `id`. `restart_owed` is true after the plugin's code changed under the running
+  Hermes, until it restarts; `process` changes with each restart (0.22.0 and later). Any route can
+  answer `409 {"detail": "Restart Hermes to finish the update."}` if it calls plugin code whose file
+  changed after it loaded; any other failure is a `500`, with the traceback in Hermes's log. A browser's
   entry has `platform`, `name`, `gateway`, `always`, `message`, `needs_you`, `previews`, `sound` and
   `muted`, never its subscription.
 - `DELETE /devices/<id>` answers `{"ok": true}`. Send it when the browser signs out of that gateway

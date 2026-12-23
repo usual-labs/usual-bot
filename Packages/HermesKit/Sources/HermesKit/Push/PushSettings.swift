@@ -41,6 +41,24 @@ public final class PushSettings {
     public private(set) var tagsGateway = false
     /// The plugin's version, when it says. It's also `usual-push`'s from before the plugins merged.
     public private(set) var pluginVersion: String?
+    /// The plugin says its code changed under the running Hermes (0.22.0 and later): it finishes
+    /// updating when Hermes restarts.
+    public internal(set) var pluginSaysRestart = false
+    /// Which Hermes process answered, by the plugin's token for it (0.22.0 and later).
+    var pluginProcess: String?
+    /// The app installed or updated the plugin under this process (`nil` when the plugin didn't say
+    /// one): what it put there waits for a restart, whatever Hermes answered (`PushSettings+Restart`).
+    var installedUnder: String??
+    /// That was an install, not an update.
+    public internal(set) var installedFresh = false
+    /// This device's reports of what you're looking at fail on the plugin: refused for code older
+    /// than its routes (409), or failing on the gateway again and again. Notifications then think
+    /// you're away. Cleared by the next one that goes through.
+    public internal(set) var reportsFailing = false
+    /// The plugin refused the last report for code older than its routes (409): an update this
+    /// Hermes hasn't run. Not a run of other failures, which say nothing about an update.
+    public internal(set) var reportsRefused = false
+    var failedReports = 0
     /// The gateway has the plugin, but older than this build's: from before the merge, or before
     /// a change since.
     public var needsUpdate: Bool { phase == .ready && UsualPlugin.isOlder(pluginVersion) }
@@ -130,6 +148,9 @@ public final class PushSettings {
         /// Each chat's notification level and mute, on every device (0.17.0 and later). A list,
         /// as the gateway decoder would rewrite a dictionary's keys from snake case.
         let alerts: [AlertEntry]?
+        /// 0.22.0 and later.
+        let restartOwed: Bool?
+        let process: String?
     }
 
     private struct Done: Decodable, Sendable {}
@@ -146,6 +167,7 @@ public final class PushSettings {
             }
             tagsGateway = known.version != nil
             pluginVersion = known.version
+            heard(restartOwed: known.restartOwed, process: known.process)
             phase = .ready
             if gateway()?.notifies == false {
                 // Turned off here: a device the gateway still has (a failed removal) goes now.
@@ -300,12 +322,14 @@ public final class PushSettings {
                 _ = try await auth.json(Done.self, path: "\(path)/presence", method: "PUT", body: presence)
             }
             traced?.end("ok")
+            reported(nil)
             Diagnostics.count("presence_sent")
             lastNames = names
             reportedChat = .some(chat)
             reportedActive = active
         } catch {
             traced?.end("error=\(Trace.reason(error))")
+            reported(error)
             Diagnostics.count("presence_failed")
             Self.log.error("Couldn't report the open chat: \(AppModel.describe(error), privacy: .public)")
         }
@@ -341,6 +365,7 @@ public final class PushSettings {
         clearAlerts()
         tagsGateway = false
         pluginVersion = nil
+        forgetRestart()
         path = UsualPlugin.path
         lastNames = nil
         reportedChat = nil

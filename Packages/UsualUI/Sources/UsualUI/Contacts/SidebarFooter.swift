@@ -23,6 +23,8 @@
         @State private var popUpView = ViewProbe.Box()
         /// A click outside closed the pop-up: its mouse-up is kept from the app too.
         @State private var closedByClick = false
+        /// Needs You's Restart asks first, as every Restart does.
+        @State private var confirmsRestart = false
         @Zoomed private var itemHeight = ThreadPane.barItemHeight
         /// From the capsule to the menu, and from the circle to the list (the count rises 2 pt
         /// above the circle, and the list sits 8 pt above the count).
@@ -77,6 +79,11 @@
             // Signing out, switching gateways or folding into the rail takes what it was about away.
             .onChange(of: compact) { close() }
             .onChange(of: model.activeGateway?.id) { close() }
+            .confirmationDialog("Restart Hermes?", isPresented: $confirmsRestart, titleVisibility: .visible) {
+                Button("Restart") { Task { await model.checkup.restartToFinish() } }
+            } message: {
+                Text(RestartWords.confirm(running: model.checkup.runningAtRestart))
+            }
             #if DEBUG
                 .task { await openForStills() }
             #endif
@@ -155,6 +162,17 @@
             close()
             if item == .worthDoing(.thisMacOnly) {
                 openURL(WorthDoingRow.reachGuide)
+            } else if case .worthDoing(.pluginRestart) = item {
+                if model.checkup.canRestart {
+                    Task {
+                        await model.checkup.readRunningForRestart()
+                        confirmsRestart = true
+                    }
+                } else {
+                    // Settings › Gateway's row says to restart it where it runs.
+                    model.requestedCheckup = true
+                    showSettings()
+                }
             } else {
                 NeedsYou.draft(item, in: model)
             }

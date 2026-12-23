@@ -844,6 +844,14 @@ Type `/` anywhere in the message box to open a menu of the Bot's skills (✦) an
 
 Commands that only make sense in a terminal or the desktop app are left out of the menu.
 
+**`/restart`** restarts Hermes, as Settings' **Restart** does. Hermes runs it only from a messaging
+app's chat, so Usual Bot runs it itself when you type it alone in a chat's message box. If replies
+are running, it says how many and waits for `/restart` again within two minutes, as a restart
+stops them. Your chats reconnect when Hermes is back, and the chat says so. If the same Hermes is
+still running afterwards, it says Hermes didn't restart; if Hermes isn't back within two minutes,
+it says so. Sent any other way, such as from a Shortcut, Hermes doesn't run it. When your main Bot installs or updates a plugin for you, it asks you to send `/restart`
+at the end: a Bot can't restart the Hermes it runs on.
+
 ## Side questions and background tasks
 
 - **`/btw <question>`** asks about the conversation without interrupting the Bot. The answer
@@ -960,9 +968,11 @@ it.
   older plugin can't link yet, so the first install gives each Bot its own copy, and the next
   update turns those into links. Hermes checks plugins first and marks this one "caution",
   because it reads your browser's version and its notifications mention sudo; agreeing accepts
-  that. A Bot you make in Usual Bot is linked to it too. When Hermes needs a
-  restart, the row says **Restart Hermes to finish**, with **Restart** if your Hermes can be
-  restarted from the app. If the install fails, the row shows Hermes's error and **Ask Hermes**,
+  that. A Bot you make in Usual Bot is linked to it too. Afterwards the row says **Updated.
+  Restart Hermes to finish.** (or Installed), with **Restart**, until Hermes has restarted, even
+  when Hermes says it loaded the plugin already. Restart asks first, saying how many replies still
+  running it stops.
+  A Hermes that can't be restarted from the app says to restart it where it runs. If the install fails, the row shows Hermes's error and **Ask Hermes**,
   which asks your main Bot to install the plugin and check it loaded.
 - **Bot's Browser** shows which Bots browse signed in as you. See [A Bot's browser](#a-bots-browser).
 - **Bot's Computer** shows whether your Hermes can give a Bot a computer. See
@@ -1646,7 +1656,11 @@ Mac, **Check Hermes…** in the Usual Bot menu opens this page.
   - **Push notifications** installs the [Usual Bot plugin](#the-usual-bot-plugin),
     or updates it. Hermes installs it into every Bot from Usual Bot's GitHub. If Hermes says it
     needs a restart, Usual Bot restarts it and waits for it to come back; a Hermes that can't be
-    restarted from the app says to restart it yourself.
+    restarted from the app says to restart it yourself. Afterwards the row says **Restart Hermes to
+    finish.**, with **Restart**, until Hermes has restarted. If this device can't tell the plugin
+    you're here, the row says **Notifications think you're away**: when an update waits, restarting
+    Hermes finishes it; otherwise the plugin keeps failing, and a restart may fix it. It goes once
+    the plugin hears from this device again. On the Mac, **Needs You** lists the same row.
   - **Hermes 0.23.7 is out** updates Hermes, when Hermes can update itself (a git install; Docker
     and package installs update where they run). Before it starts, Usual Bot says what stops:
     replies that are running finish first, then Hermes restarts and Bots stop answering for about a

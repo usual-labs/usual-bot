@@ -69,16 +69,21 @@ struct PluginUpdatesSheet: View {
                 if isRestarting {
                     ProgressView().controlSize(.small)
                 } else if canRestart {
-                    Button("Restart") { confirmsRestart = true }
-                        .disabled(!model.link.isOnline)
-                        .clickable()
-                        .confirmationDialog(
-                            "Restart Hermes?", isPresented: $confirmsRestart, titleVisibility: .visible
-                        ) {
-                            Button("Restart") { restart() }
-                        } message: {
-                            Text("Bots stop answering for a moment while it restarts.")
+                    Button("Restart") {
+                        Task {
+                            await model.checkup.readRunningForRestart()
+                            confirmsRestart = true
                         }
+                    }
+                    .disabled(!model.link.isOnline)
+                    .clickable()
+                    .confirmationDialog(
+                        "Restart Hermes?", isPresented: $confirmsRestart, titleVisibility: .visible
+                    ) {
+                        Button("Restart") { restart() }
+                    } message: {
+                        Text(RestartWords.confirm(running: model.checkup.runningAtRestart))
+                    }
                 }
             }
         }
@@ -91,7 +96,7 @@ struct PluginUpdatesSheet: View {
             do {
                 if !(try await model.checkup.restartHermes()) { canRestart = false }
             } catch {
-                restartProblem = String(localized: "Hermes didn't restart. \(AppModel.describe(error))")
+                restartProblem = GatewayCheckup.describeRestart(error)
             }
             isRestarting = false
         }

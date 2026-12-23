@@ -29,6 +29,15 @@ public final class GatewayCheckup {
     public private(set) var update: HermesUpdateCheck?
     public private(set) var updateProgress: HermesUpdateProgress?
     public private(set) var pluginProgress: PluginProgress?
+    /// Restarting Hermes from a Restart button or `/restart`, so every place shows it.
+    public private(set) var isRestarting = false
+    /// Why the last restart didn't happen, in Hermes's words.
+    public private(set) var restartProblem: String?
+    /// False once this Hermes answered that it has no restart route: it's restarted where it runs.
+    public private(set) var canRestart = true
+    /// Replies and routines running when a Restart was pressed, for its confirm: the restart stops
+    /// them. `nil` when Hermes doesn't say.
+    public private(set) var runningAtRestart: Int?
     /// Other plugins' updates, on a Hermes with `plugins.manage check`.
     public let plugins: PluginUpdates
     /// The parts of each Bot's config Hermes ignores, on a Hermes with `/api/config/issues`.
@@ -40,10 +49,18 @@ public final class GatewayCheckup {
     private let installPlugin: @MainActor () async throws -> Bool
     /// Reads the plugin, version and the rest again once the gateway is back from a restart.
     private let gatewayCameBack: @MainActor () async -> Void
+    /// The plugin's process before a restart, to tell afterwards whether one happened.
+    private let pluginProcess: @MainActor () -> String?
+    /// After a restart and the reads that follow it: whether another Hermes answers, so what waited
+    /// for a restart is done (`PushSettings.restartSeen`).
+    private let restartSeen: @MainActor (_ before: String?, _ wentQuiet: Bool) -> Bool
     /// Every Bot's Hermes profile, the main Bot's first.
     private let profiles: @MainActor () async -> [String]
     /// Between reads while waiting on Hermes. Tests make it short.
     var pollInterval: Duration = .seconds(2)
+    /// How long a restart may take, from asking to Hermes answering again, before the app says it
+    /// hasn't come back. Tests make it short.
+    var restartWaitLimit: Duration = .seconds(120)
     private var updateTask: Task<Void, Never>?
     /// Plugin updates and config problems, read after the rest: a plugin check asks each source.
     private var slowTask: Task<Void, Never>?
@@ -60,12 +77,16 @@ public final class GatewayCheckup {
         auth: @escaping @MainActor () -> AuthSession?, channel: @escaping @MainActor () -> JSONRPCChannel?,
         profiles: @escaping @MainActor () async -> [String],
         installPlugin: @escaping @MainActor () async throws -> Bool,
-        gatewayCameBack: @escaping @MainActor () async -> Void
+        gatewayCameBack: @escaping @MainActor () async -> Void,
+        pluginProcess: @escaping @MainActor () -> String? = { nil },
+        restartSeen: @escaping @MainActor (_ before: String?, _ wentQuiet: Bool) -> Bool = { _, _ in true }
     ) {
         self.auth = auth
         self.profiles = profiles
         self.installPlugin = installPlugin
         self.gatewayCameBack = gatewayCameBack
+        self.pluginProcess = pluginProcess
+        self.restartSeen = restartSeen
         plugins = PluginUpdates(channel: channel)
         config = ConfigProblems(auth: auth)
     }
@@ -120,12 +141,15 @@ public final class GatewayCheckup {
         update = nil
         updateProgress = nil
         pluginProgress = nil
+        restartProblem = nil
+        canRestart = true
     }
 
     // MARK: - The plugin
 
     /// Installs (or updates) the plugin with Hermes's installer, restarts the gateway when Hermes
-    /// says it must, and waits for it to come back.
+    /// says it must, and waits for it to come back. When Hermes says it needn't, the plugin's row
+    /// still asks for a restart (`PushSettings.restartOwed`).
     public func installThePlugin() async {
         guard pluginProgress?.isRunning != true else { return }
         pluginProgress = .installing
@@ -137,13 +161,12 @@ public final class GatewayCheckup {
                 return
             }
             pluginProgress = .restarting
-            guard try await restartGateway() else {
-                pluginProgress = .needsRestart
-                return
+            do {
+                pluginProgress = try await restartAndWait() ? .done : .needsRestart
+            } catch is RestartProblem {
+                // The row asks for the restart still (`PushSettings.restartOwed`).
+                pluginProgress = .done
             }
-            await waitForGateway()
-            await gatewayCameBack()
-            pluginProgress = .done
         } catch {
             pluginProgress = .failed(AppModel.describe(error))
         }
@@ -155,46 +178,128 @@ public final class GatewayCheckup {
         guard let auth = auth() else { throw GatewayError.disconnected }
         do {
             _ = try await auth.json(Reply.self, path: "/api/gateway/restart", method: "POST", timeout: 30)
-            plugins.restarted()
             return true
         } catch GatewayError.http(status: 404, _), GatewayError.http(status: 405, _) {
+            canRestart = false
             return false
         }
     }
 
     /// Restarts Hermes, as after an install that asks for it, and waits for it to come back. False
-    /// when this Hermes can't be restarted from here: it has no restart route.
+    /// when this Hermes can't be restarted from here: it has no restart route. Throws a
+    /// `RestartProblem` when it didn't restart or hasn't come back.
     public func restartHermes() async throws -> Bool {
         if isDemo {
             // sleep-ok: the demo's restart takes a moment, so its progress shows.
             try? await Task.sleep(for: pollInterval)
             plugins.restarted()
+            _ = restartSeen(nil, true)
             return true
         }
+        return try await restartAndWait()
+    }
+
+    /// `restartHermes` on a real gateway. Hermes answers the request whatever then happens: it
+    /// folds one into a restart from the last 10 seconds, the process it starts can refuse, and a
+    /// container whose main process the gateway was may not come back.
+    private func restartAndWait() async throws -> Bool {
+        let deadline = ContinuousClock.now + restartWaitLimit
+        let before = pluginProcess()
         guard try await restartGateway() else { return false }
-        await waitForGateway()
+        let back = await waitForGateway(until: deadline)
+        if back == .notBack { throw RestartProblem.notBack }
         await gatewayCameBack()
+        // The plugin's own row goes only when its process changed. A separate dashboard (the
+        // Docker image's, Hermes Cloud's) serves the plugin and isn't restarted with the gateway,
+        // so the gateway going down and coming back is what says Hermes restarted.
+        let pluginSeen = restartSeen(before, back == .cameBack)
+        guard back == .cameBack || pluginSeen else { throw RestartProblem.sameHermes }
+        plugins.restarted()
         return true
     }
 
-    /// Until `/api/status` answers again after going quiet, or a while passes with it never going
-    /// quiet (a restart quicker than a poll).
-    private func waitForGateway() async {
-        guard let auth = auth() else { return }
-        var wentQuiet = false
-        var answered = 0
-        for _ in 0..<90 {
-            try? await Task.sleep(for: pollInterval)
-            if Task.isCancelled { return }
-            do {
-                struct Status: Decodable, Sendable {}
-                _ = try await auth.json(Status.self, path: "/api/status", timeout: 5)
-                answered += 1
-                if wentQuiet || answered >= 8 { return }
-            } catch {
-                wentQuiet = true
-                answered = 0
+    /// Hermes said yes to a restart and then didn't, or isn't back.
+    public enum RestartProblem: LocalizedError, Equatable {
+        /// The same Hermes answered throughout.
+        case sameHermes
+        /// Nothing answered within `restartWaitLimit`.
+        case notBack
+
+        public var errorDescription: String? {
+            switch self {
+            case .sameHermes:
+                String(localized: "Hermes didn't restart. Try again in a minute, or restart it where it runs.")
+            case .notBack:
+                String(localized: "Hermes hasn't come back yet. If it doesn't soon, check it where it runs.")
             }
+        }
+    }
+
+    /// A Restart button's or `/restart`'s restart: `restartHermes`, with how it went kept here for
+    /// every place that offers it. True when Hermes restarted; false at once while one runs.
+    @discardableResult
+    public func restartToFinish() async -> Bool {
+        guard !isRestarting else { return false }
+        isRestarting = true
+        restartProblem = nil
+        defer { isRestarting = false }
+        do {
+            return try await restartHermes()
+        } catch {
+            restartProblem = Self.describeRestart(error)
+            return false
+        }
+    }
+
+    /// Why `restartHermes` threw, for wherever its restart is offered.
+    public static func describeRestart(_ error: any Error) -> String {
+        (error as? RestartProblem)?.errorDescription
+            ?? String(localized: "Hermes didn't restart. \(AppModel.describe(error))")
+    }
+
+    enum GatewayBack { case cameBack, answeredThroughout, notBack }
+
+    /// Polls the public `/api/status` until the gateway goes down and answers again (`cameBack`),
+    /// answers eight times running without going down (`answeredThroughout`: a restart quicker
+    /// than a poll, or none), or `deadline` passes (`notBack`). Down is no answer, or a separate
+    /// dashboard answering that its gateway isn't running.
+    private func waitForGateway(until deadline: ContinuousClock.Instant) async -> GatewayBack {
+        guard let auth = auth() else { return .notBack }
+        // `gateway_running`, by the transport's snake-case keys.
+        struct Status: Decodable, Sendable { let gatewayRunning: Bool? }
+        var wentDown = false
+        var answered = 0
+        while ContinuousClock.now < deadline {
+            try? await Task.sleep(for: pollInterval)
+            if Task.isCancelled { return .notBack }
+            let left = Double(ContinuousClock.now.duration(to: deadline).components.seconds)
+            let status = try? await auth.json(Status.self, path: "/api/status", timeout: max(1, min(5, left)))
+            guard let status, status.gatewayRunning != false else {
+                wentDown = true
+                answered = 0
+                continue
+            }
+            if wentDown { return .cameBack }
+            answered += 1
+            if answered >= 8 { return .answeredThroughout }
+        }
+        return wentDown || answered == 0 ? .notBack : .answeredThroughout
+    }
+
+    /// Reads `runningAtRestart` before a Restart's confirm shows, for at most `limit`: a Mac alert
+    /// keeps the words it opened with, so the count can't fill in later. Past the limit, nil (the
+    /// confirm's plain words).
+    public func readRunningForRestart(within limit: Duration = .seconds(1)) async {
+        runningAtRestart = nil
+        runningAtRestart = await withTaskGroup(of: Int?.self) { group in
+            group.addTask { await self.runningWork() }
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
         }
     }
 
@@ -322,12 +427,11 @@ public final class GatewayCheckup {
         }
     #endif
 
+    /// As on Hermes 1.0.3 and later: installed without a restart, which the row then asks for.
     private func demoInstall() async {
         // sleep-ok: the demo's installer takes a moment, so its progress shows.
         try? await Task.sleep(for: pollInterval)
-        pluginProgress = .restarting
-        // sleep-ok: and so does the restart.
-        try? await Task.sleep(for: pollInterval)
+        _ = try? await installPlugin()
         demoNeedsPlugin = false
         pluginProgress = .done
     }

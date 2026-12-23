@@ -316,7 +316,11 @@ public final class AppModel {
         auth: { [weak self] in self?.auth }, channel: { [weak self] in self?.channel },
         profiles: { [weak self] in await self?.checkupProfiles() ?? [] },
         installPlugin: { [weak self] in try await self?.installPlugin() ?? false },
-        gatewayCameBack: { [weak self] in await self?.gatewayCameBack() })
+        gatewayCameBack: { [weak self] in await self?.gatewayCameBack() },
+        pluginProcess: { [weak self] in self?.push.processNow },
+        restartSeen: { [weak self] before, wentQuiet in
+            self?.push.restartSeen(since: before, wentQuiet: wentQuiet) ?? false
+        })
     /// Token use across Bots, for Settings › Usage.
     @ObservationIgnored public internal(set) lazy var usage = UsageOverview(
         auth: { [weak self] in self?.auth },
@@ -581,6 +585,8 @@ public final class AppModel {
             self.rooms = rooms
             for (id, thread) in threads {
                 wireAlerts(of: thread, id: id)
+                // `/restart` in the demo's chats runs the demo's restart.
+                wireRestart(of: thread)
             }
             for (id, room) in rooms { wireAlerts(of: room, id: id) }
             routineLists = routines
@@ -878,6 +884,7 @@ public final class AppModel {
         wireAlerts(of: thread, id: id)
         thread.storedAnswer = { [weak self] taskID in await self?.storedAnswer(taskID: taskID, profile: id) }
         thread.gateway = { [weak self] in self?.auth?.gateway }
+        wireRestart(of: thread)
         thread.replayEpoch = replayEpoch
         thread.wasRead = { [weak self] in self?.whenDrawn { self?.readSync.markRead(id) } }
         thread.earlyEvents = { [weak self] session in self?.earlyEvents.removeValue(forKey: session) ?? [] }
