@@ -2554,7 +2554,8 @@ read at Hermes `2bd378ed1b`.
   owed restart, reads "Restart Hermes to finish the plugin update"; three 5xx in a row (a proxy's
   502 is enough) only say the plugin keeps failing and that a restart may fix it.
 - **`/restart` runs only typed alone in a chat's message box** (`ChatThread.sendFromBox`; ⌥Return
-  does the same). Everything else goes through `send`: shared text, Shortcuts, push-to-talk, calls,
+  does the same), also while the chat's session is still opening or offline: the restart doesn't
+  use it. Everything else goes through `send`: shared text, Shortcuts, push-to-talk, calls,
   the ⌥Space panel, a Bot's widget page (`window.hermes.send`) and notification replies. Hermes
   refuses `/restart` from there (`slash.exec`, `gateway/session_commands.py` `refusal_hint`), so the
   chat shows "/restart didn't run: /restart only runs in a messaging chat (Telegram, Discord,

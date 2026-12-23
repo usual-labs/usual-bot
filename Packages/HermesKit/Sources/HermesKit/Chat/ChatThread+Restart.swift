@@ -33,9 +33,10 @@ extension ChatThread {
     }
 
     /// What you send from a chat's message box: `/restart` alone restarts Hermes, everything else
-    /// goes as `send`.
+    /// goes as `send`. Not only once the chat's session is open: the restart doesn't use it, and
+    /// `send` would hold it for later and then hand it to Hermes, which refuses it.
     public func sendFromBox(_ text: String) {
-        guard canSend, Self.isRestart(text), restarter != nil else { return send(text) }
+        guard Self.isRestart(text), restarter != nil else { return send(text) }
         readBeforeLoad = nil
         noteSent()
         runRestart("/restart")

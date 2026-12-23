@@ -45,6 +45,16 @@ extension AppModel {
         for bot in contacts where bot.kind == .agent { await browser(for: bot).refresh() }
     }
 
+    /// What a chat's `/restart` runs (`ChatThread.runRestart`).
+    func wireRestart(of thread: ChatThread) {
+        thread.restarter = HermesRestarter(
+            runningWork: { [weak self] in await self?.checkup.runningWork() },
+            restart: { [weak self] in
+                await self?.restartForChat() ?? .failed(GatewayError.disconnected.localizedDescription)
+            },
+            isRestarting: { [weak self] in self?.checkup.isRestarting ?? false })
+    }
+
     /// `/restart` in a chat: Settings' restart, said as the chat says it.
     func restartForChat() async -> HermesRestarter.Outcome {
         // A second `/restart`, or one while Settings' Restart runs: that restart's outcome shows.

@@ -24,6 +24,8 @@ struct PluginRestartTests {
         let settingsAfterRestart = Mutex<String?>(nil)
         /// `/api/status` fails this many times after a restart was asked for: the gateway going quiet.
         let quietPolls = Mutex(0)
+        /// How long `active-work` takes to answer that two replies are running.
+        let activeWorkDelay = Mutex(Duration.zero)
         /// `/api/status` answers this many times that the gateway isn't running: a separate dashboard
         /// answering while the gateway restarts.
         let gatewayDownPolls = Mutex(0)
@@ -61,6 +63,10 @@ struct PluginRestartTests {
                 if path == "/api/status", gateway.gatewayDownPolls.withLock({ $0 }) > 0 {
                     gateway.gatewayDownPolls.withLock { $0 -= 1 }
                     return (200, #"{"gateway_running":false}"#)
+                }
+                if path == "/api/hermes/update/active-work" {
+                    try? await Task.sleep(for: gateway.activeWorkDelay.withLock { $0 })
+                    return (200, #"{"count":2}"#)
                 }
                 if path.contains("/devices/") { return (200, #"{"id":"dev1","muted":[]}"#) }
                 return (200, "{}")
@@ -209,6 +215,19 @@ struct PluginRestartTests {
     }
 
     /// A second `/restart`, or one while Settings' Restart runs, waits for that one.
+    /// A Mac alert keeps the words it opened with, so the confirm waits for the count, but not long.
+    @Test func theConfirmWaitsForTheCountAtMostALittle() async throws {
+        let gateway = Gateway()
+        let model = try await makeModel(gateway)
+        await model.checkup.readRunningForRestart()
+        #expect(model.checkup.runningAtRestart == 2)
+        gateway.activeWorkDelay.withLock { $0 = .seconds(30) }
+        let started = ContinuousClock.now
+        await model.checkup.readRunningForRestart(within: .milliseconds(50))
+        #expect(model.checkup.runningAtRestart == nil)
+        #expect(started.duration(to: .now) < .seconds(5))
+    }
+
     @Test func aRestartWhileOneRunsIsAlreadyRestarting() async throws {
         let gateway = Gateway()
         gateway.settings.withLock { $0 = settings(owed: false, process: "p1") }
@@ -283,6 +302,18 @@ struct PluginRestartTests {
         await model.checkup.restartToFinish()
         #expect(model.worthDoing.first == .notifications(isUpdate: false))
     }
+
+    /// The demo's chats are built apart from `makeThread`, and `/restart` in them still restarts.
+    @Test func theDemosChatsRunRestart() async throws {
+        let model = AppModel.demo()
+        model.checkup.pollInterval = .zero
+        let thread = try #require(model.threads["finch"])
+        thread.sendFromBox("/restart")
+        // The demo has a reply running: the first asks, the second restarts.
+        try await waitUntilOnMain { thread.state.items.count == 2 }
+        thread.sendFromBox("/restart")
+        try await waitUntilOnMain { thread.state.items.last?.content == .notice("Hermes restarted.") }
+    }
 }
 
 @MainActor
@@ -318,6 +349,22 @@ struct RestartCommandTests {
         ]
         #expect(ChatThread.commands(in: catalog).map(\.name) == ["/help", "/restart"])
         #expect(ChatThread.commands(in: ["pairs": [["/help", "Show help"]]]).map(\.name) == ["/help"])
+    }
+
+    /// A chat still opening, offline, or the demo's: no session, and `/restart` restarts all the same.
+    @Test func restartInAChatWithNoSessionYetStillRestarts() async throws {
+        let calls = Calls()
+        let thread = ChatThread(contactID: "hermes", channel: { nil })
+        thread.restarter = HermesRestarter(
+            runningWork: { calls.running },
+            restart: {
+                calls.restarts += 1
+                return calls.outcome
+            })
+        #expect(!thread.canSend)
+        thread.sendFromBox("/restart")
+        try await waitUntilOnMain { calls.restarts == 1 }
+        #expect(thread.state.items.last?.content == .notice("Hermes restarted."))
     }
 
     @Test func restartWithNothingRunningRestartsAndSendsNothingToTheBot() async throws {

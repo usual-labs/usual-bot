@@ -70,8 +70,10 @@ struct PluginUpdatesSheet: View {
                     ProgressView().controlSize(.small)
                 } else if canRestart {
                     Button("Restart") {
-                        confirmsRestart = true
-                        Task { await model.checkup.readRunningForRestart() }
+                        Task {
+                            await model.checkup.readRunningForRestart()
+                            confirmsRestart = true
+                        }
                     }
                     .disabled(!model.link.isOnline)
                     .clickable()

@@ -164,8 +164,10 @@
                 openURL(WorthDoingRow.reachGuide)
             } else if case .worthDoing(.pluginRestart) = item {
                 if model.checkup.canRestart {
-                    confirmsRestart = true
-                    Task { await model.checkup.readRunningForRestart() }
+                    Task {
+                        await model.checkup.readRunningForRestart()
+                        confirmsRestart = true
+                    }
                 } else {
                     // Settings › Gateway's row says to restart it where it runs.
                     model.requestedCheckup = true

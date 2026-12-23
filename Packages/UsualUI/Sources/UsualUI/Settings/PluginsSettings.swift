@@ -192,8 +192,10 @@ private struct PluginRow: View {
         } else if restartOwed {
             if checkup.canRestart {
                 small("Restart") {
-                    confirmsRestart = true
-                    Task { await checkup.readRunningForRestart() }
+                    Task {
+                        await checkup.readRunningForRestart()
+                        confirmsRestart = true
+                    }
                 }
                 .disabled(!model.link.isOnline)
                 .confirmationDialog("Restart Hermes?", isPresented: $confirmsRestart, titleVisibility: .visible) {

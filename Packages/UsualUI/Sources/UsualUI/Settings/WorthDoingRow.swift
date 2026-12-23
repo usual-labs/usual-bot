@@ -213,9 +213,10 @@ struct WorthDoingRow: View {
         switch row {
         case .hermesUpdate: break
         case .pluginRestart:
-            // At once, in plain words; the count fills in when Hermes answers.
-            confirms = true
-            Task { await checkup.readRunningForRestart() }
+            Task {
+                await checkup.readRunningForRestart()
+                confirms = true
+            }
             return
         default:
             confirms = true

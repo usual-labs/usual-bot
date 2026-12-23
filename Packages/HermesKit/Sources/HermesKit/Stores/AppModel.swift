@@ -585,6 +585,8 @@ public final class AppModel {
             self.rooms = rooms
             for (id, thread) in threads {
                 wireAlerts(of: thread, id: id)
+                // `/restart` in the demo's chats runs the demo's restart.
+                wireRestart(of: thread)
             }
             for (id, room) in rooms { wireAlerts(of: room, id: id) }
             routineLists = routines
@@ -882,12 +884,7 @@ public final class AppModel {
         wireAlerts(of: thread, id: id)
         thread.storedAnswer = { [weak self] taskID in await self?.storedAnswer(taskID: taskID, profile: id) }
         thread.gateway = { [weak self] in self?.auth?.gateway }
-        thread.restarter = HermesRestarter(
-            runningWork: { [weak self] in await self?.checkup.runningWork() },
-            restart: { [weak self] in
-                await self?.restartForChat() ?? .failed(GatewayError.disconnected.localizedDescription)
-            },
-            isRestarting: { [weak self] in self?.checkup.isRestarting ?? false })
+        wireRestart(of: thread)
         thread.replayEpoch = replayEpoch
         thread.wasRead = { [weak self] in self?.whenDrawn { self?.readSync.markRead(id) } }
         thread.earlyEvents = { [weak self] session in self?.earlyEvents.removeValue(forKey: session) ?? [] }

@@ -286,11 +286,21 @@ public final class GatewayCheckup {
         return wentDown || answered == 0 ? .notBack : .answeredThroughout
     }
 
-    /// Reads `runningAtRestart` while a Restart's confirm shows: it says the plain words until the
-    /// count arrives.
-    public func readRunningForRestart() async {
+    /// Reads `runningAtRestart` before a Restart's confirm shows, for at most `limit`: a Mac alert
+    /// keeps the words it opened with, so the count can't fill in later. Past the limit, nil (the
+    /// confirm's plain words).
+    public func readRunningForRestart(within limit: Duration = .seconds(1)) async {
         runningAtRestart = nil
-        runningAtRestart = await runningWork()
+        runningAtRestart = await withTaskGroup(of: Int?.self) { group in
+            group.addTask { await self.runningWork() }
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
     }
 
     // MARK: - Updating Hermes
