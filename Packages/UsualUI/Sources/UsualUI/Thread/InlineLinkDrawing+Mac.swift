@@ -106,7 +106,11 @@
             writtenLinks.flatMap { range, link in
                 lines(of: label(of: range, link)).map { span, baseline, size in
                     let scale = size / 15
-                    return (range, NSRect(x: span.minX, y: baseline + 2.5 * scale, width: span.width, height: scale))
+                    // On whole pixels, so it's one crisp line rather than two faint ones, and
+                    // inside the view: the last line's would be clipped at its bottom edge.
+                    let y = min(baseline + 2.5 * scale, bounds.maxY - scale)
+                    let rect = NSRect(x: span.minX, y: y, width: span.width, height: scale)
+                    return (range, window == nil ? rect : backingAlignedRect(rect, options: .alignAllEdgesNearest))
                 }
             }
         }

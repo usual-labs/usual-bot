@@ -175,7 +175,7 @@
         }
 
         @Test func theUnderlineIsUnderTheLabelNotTheIcon() throws {
-            let view = view("I merged \(pull) into main.")
+            let view = view("I merged \(pull) into main.\n\nThe last line.")
             let layout = try #require(view.layoutManager)
             let container = try #require(view.textContainer)
             let label = (view.string as NSString).range(of: "#128")
@@ -190,6 +190,11 @@
             let baseline =
                 layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).minY + layout.location(forGlyphAt: 0).y
             #expect(abs(underline.midY - (baseline + 3)) < 0.01)
+            // On the last line it's drawn whole, inside the view: up to half a point higher.
+            let last = self.view("Re-run once \(pull)")
+            let bottom = try #require(last.underlines.last?.rect)
+            #expect(bottom.maxY <= last.bounds.maxY)
+            #expect(bottom.height == 1)
             // No underline attribute anywhere: the icon would get one.
             #expect(view.linkTextAttributes?[.underlineStyle] == nil)
         }
