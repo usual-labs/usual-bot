@@ -53,7 +53,7 @@ struct UsualPluginTests {
         // A folder by that name that isn't ours stays as it was: no copy over it, nor turning it on.
         try await expectReplacedRemoved(from: "odd", at: 9, on: gateway)
 
-        #expect(try await restart)
+        #expect(try await restart.restart)
         #expect(asked.withLock { $0 } == 1)
         #expect(gateway.socket.sent.count == 11)
     }
@@ -72,7 +72,7 @@ struct UsualPluginTests {
             try await expectReplacedRemoved(from: profile, at: index + 1, on: gateway)
             index += 3
         }
-        #expect(try await restart)
+        #expect(try await restart.restart)
     }
 
     @Test func aBotTheRouteSkippedGetsACopyAndOneAlreadyLinkedIsTurnedOn() async throws {
@@ -94,7 +94,7 @@ struct UsualPluginTests {
         let lab = try await gateway.answer(7, method: "plugins.manage", result: ["ok": true])
         #expect(lab == ["action": "toggle", "name": "usual-bot", "enable": true, "profile": "lab"])
         try await expectReplacedRemoved(from: "lab", at: 8, on: gateway)
-        #expect(try await restart == false)
+        #expect(try await restart.restart == false)
     }
 
     @Test func aNewBotIsLinkedAndTurnedOnOrGetsACopy() async throws {
@@ -127,6 +127,76 @@ struct UsualPluginTests {
         // Nothing more once it threw: not the old plugins' removal, the links, nor the next Bot.
         #expect(gateway.socket.sent.count == 1)
         #expect(!asked.withLock { $0 })
+    }
+
+    private static let stillSettingUp = "Plugin configuration changed since this selection was read; retry"
+
+    /// Hermes refuses a new Bot's toggle while it's still setting the profile up: tried again.
+    @Test func aToggleRefusedWhileHermesSetsTheBotUpIsTriedAgain() async throws {
+        let gateway = ScriptedGateway()
+        let channel = await channel(gateway)
+        async let turnedOn = UsualPlugin.install(into: "new", on: channel, waits: [.zero, .zero, .zero]) {
+            ["new": "linked"]
+        }
+        for index in 0..<2 {
+            _ = try await gateway.answer(index, method: "plugins.manage", error: (5026, Self.stillSettingUp))
+        }
+        let toggle = try await gateway.answer(2, method: "plugins.manage", result: ["ok": true])
+        #expect(toggle == ["action": "toggle", "name": "usual-bot", "enable": true, "profile": "new"])
+        #expect(try await turnedOn == false)
+        #expect(gateway.socket.sent.count == 3)
+    }
+
+    @Test func aToggleThatKeepsFailingNamesTheBot() async throws {
+        let gateway = ScriptedGateway()
+        let channel = await channel(gateway)
+        let install = Task {
+            try await UsualPlugin.install(
+                profiles: ["default", "ops", "lab"], on: channel, waits: [.zero, .zero, .zero]
+            ) {
+                ["ops": "linked", "lab": "linked"]
+            }
+        }
+        _ = try await gateway.answer(0, method: "plugins.manage", result: ["ok": true])
+        try await expectReplacedRemoved(from: "default", at: 1, on: gateway)
+        for index in 3..<7 {
+            _ = try await gateway.answer(index, method: "plugins.manage", error: (5026, Self.stillSettingUp))
+        }
+        do {
+            _ = try await install.value
+            Issue.record("installed")
+        } catch let error as UsualPlugin.ToggleFailed {
+            #expect(error.bot == "ops")
+            #expect(error.renamed("Ops").localizedDescription.contains("Ops"))
+        }
+        // Three more tries, then it stops at that Bot, as for any other failure.
+        #expect(gateway.socket.sent.count == 7)
+    }
+
+    @Test func anotherToggleErrorIsntTriedAgain() async throws {
+        let gateway = ScriptedGateway()
+        let channel = await channel(gateway)
+        let install = Task {
+            try await UsualPlugin.install(into: "new", on: channel, waits: [.zero, .zero, .zero]) { ["new": "linked"] }
+        }
+        _ = try await gateway.answer(0, method: "plugins.manage", error: (5026, "plugin not found"))
+        await #expect(throws: GatewayError.self) { try await install.value }
+        #expect(gateway.socket.sent.count == 1)
+    }
+
+    @Test func installingSaysWhenBotsGotCopiesInsteadOfLinks() async throws {
+        let gateway = ScriptedGateway()
+        let channel = await channel(gateway)
+        async let copies = UsualPlugin.install(profiles: ["default", "ops"], on: channel) { nil }
+        for index in [0, 3] { _ = try await gateway.answer(index, method: "plugins.manage", result: ["ok": true]) }
+        for index in [1, 2, 4, 5] {
+            _ = try await gateway.answer(index, method: "plugins.manage", result: ["ok": true])
+        }
+        #expect(try await copies.copies)
+
+        async let links = UsualPlugin.install(profiles: ["default", "ops"], on: channel) { ["ops": "linked"] }
+        for index in 6..<10 { _ = try await gateway.answer(index, method: "plugins.manage", result: ["ok": true]) }
+        #expect(try await links.copies == false)
     }
 
     @Test func aChatTellsThePluginItsStoredSessionWhenItOpens() async throws {

@@ -9,13 +9,14 @@ enum RestartWords {
     @MainActor static func owed(in model: AppModel) -> String {
         owed(
             away: model.push.reportsFailing, updateWaits: model.pluginRestartOwed, fresh: model.push.installedFresh,
-            canRestart: model.checkup.canRestart)
+            copies: model.push.installedCopies, canRestart: model.checkup.canRestart)
     }
 
     /// `away`: reports fail, so notifications think you're away. `updateWaits`: an update waits for
     /// the restart; without one, failing reports are only said to fail, since nothing says why.
-    /// `canRestart` is false for a Hermes with no restart route.
-    static func owed(away: Bool, updateWaits: Bool, fresh: Bool, canRestart: Bool) -> String {
+    /// `copies`: the Bots each got their own copy, which the owner would otherwise take for one
+    /// shared copy. `canRestart` is false for a Hermes with no restart route.
+    static func owed(away: Bool, updateWaits: Bool, fresh: Bool, copies: Bool = false, canRestart: Bool) -> String {
         if away, updateWaits {
             return canRestart
                 ? String(localized: "Notifications think you're away. Restart Hermes to finish the plugin update.")
@@ -28,14 +29,20 @@ enum RestartWords {
             return String(
                 localized: "Notifications think you're away: the plugin keeps failing. Restarting Hermes may fix it.")
         }
+        let done: String
         if fresh {
-            return canRestart
+            done =
+                canRestart
                 ? String(localized: "Installed. Restart Hermes to finish.")
                 : String(localized: "Installed. Restart Hermes where it runs to finish.")
+        } else {
+            done =
+                canRestart
+                ? String(localized: "Updated. Restart Hermes to finish.")
+                : String(localized: "Updated. Restart Hermes where it runs to finish.")
         }
-        return canRestart
-            ? String(localized: "Updated. Restart Hermes to finish.")
-            : String(localized: "Updated. Restart Hermes where it runs to finish.")
+        guard copies else { return done }
+        return done + " " + String(localized: "Each Bot has its own copy, not a link to the main Bot's.")
     }
 
     /// The confirm's message: the app's restart doesn't wait for running replies. `running` is how

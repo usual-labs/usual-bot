@@ -856,7 +856,8 @@ Commands that only make sense in a terminal or the desktop app are left out of t
 **`/restart`** restarts Hermes, as Settings' **Restart** does. Hermes runs it only from a messaging
 app's chat, so Usual Bot runs it itself when you type it alone in a chat's message box. If replies
 are running, it says how many and waits for `/restart` again within two minutes, as a restart
-stops them. Your chats reconnect when Hermes is back, and the chat says so. If the same Hermes is
+stops them; a message you send in between ends that wait, so the next `/restart` counts again. The
+chat shows "You asked Hermes to restart." rather than your message, since nothing goes to the Bot. Your chats reconnect when Hermes is back, and the chat says so. If the same Hermes is
 still running afterwards, it says Hermes didn't restart; if Hermes isn't back within two minutes,
 it says so. Sent any other way, such as from a Shortcut, Hermes doesn't run it. When your main Bot installs or updates a plugin for you, it asks you to send `/restart`
 at the end: a Bot can't restart the Hermes it runs on.
@@ -976,7 +977,7 @@ it.
   your main Bot, from Usual Bot's GitHub, and links each other Bot, hidden ones included, to it,
   so an update changes that one copy. A Bot with a different plugin of the same name keeps it. An
   older plugin can't link yet, so the first install gives each Bot its own copy, and the next
-  update turns those into links. Hermes checks plugins first and marks this one "caution",
+  update turns those into links; when that happens, the row says each Bot has its own copy. Hermes checks plugins first and marks this one "caution",
   because it reads your browser's version and its notifications mention sudo; agreeing accepts
   that. A Bot you make in Usual Bot is linked to it too. Afterwards the row says **Updated.
   Restart Hermes to finish.** (or Installed), with **Restart**, until Hermes has restarted, even

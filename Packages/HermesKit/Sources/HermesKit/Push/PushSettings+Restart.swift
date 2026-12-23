@@ -10,10 +10,11 @@ extension PushSettings {
     public var restartOwed: Bool { pluginSaysRestart || installedUnder != nil }
 
     /// The app has just installed (`fresh`) or updated the plugin, and read it again: owed until
-    /// another Hermes process answers.
-    func installed(fresh: Bool) {
+    /// another Hermes process answers. `copies`: the other Bots each got their own copy.
+    func installed(fresh: Bool, copies: Bool = false) {
         installedUnder = .some(pluginProcess)
         installedFresh = fresh
+        installedCopies = copies
     }
 
     /// After the app asked Hermes to restart and read `/settings` again: whether it restarted. A plugin
@@ -74,6 +75,7 @@ extension PushSettings {
         pluginProcess = nil
         installedUnder = nil
         installedFresh = false
+        installedCopies = false
         reportsFailing = false
         reportsRefused = false
         failedReports = 0

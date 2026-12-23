@@ -1965,6 +1965,11 @@ read at Hermes `2bd378ed1b`.
   then neither copies over nor toggles. Where the route doesn't answer (a plugin from before 0.19.0,
   which is what GitHub's default branch serves until this ships, or a Webapp serving another profile)
   each profile gets its own copy as before, and a later Install or Update turns copies into links.
+  The row then adds "Each Bot has its own copy, not a link to the main Bot's." (`installedCopies`),
+  so the owner doesn't take them for one copy. A new or imported Bot's toggle can be refused with
+  "Plugin configuration changed since this selection was read; retry" while Hermes still sets the
+  profile up (seen in a 12-21 log): that error alone is tried three more times (0.5, 1, 2 s), then
+  the error names the Bot.
   Read in Hermes's source, not seen on a gateway: discovery follows a linked folder
   (`scan_directory`'s `is_dir()`); an update publishes with `os.replace` at the same path
   (`pm/publication.py`), so relative links resolve again once it's done; a secondary profile's
