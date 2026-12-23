@@ -20,6 +20,8 @@ struct AttachmentNote: View {
     /// Mac: copies kept of dropped files that couldn't go, for Show in Finder.
     var kept: [URL] = []
     let dismiss: () -> Void
+    /// The line's width: narrow, Show in Finder is its folder alone, so the words keep their room.
+    @State private var width: CGFloat = .infinity
 
     var body: some View {
         if note != nil || keepsPlace {
@@ -43,10 +45,20 @@ struct AttachmentNote: View {
                     Spacer(minLength: kept.isEmpty ? 0 : 12)
                     #if os(macOS)
                         if !kept.isEmpty {
-                            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(kept) }
-                                .buttonStyle(.clickable)
-                                .foregroundStyle(Theme.secondaryInk)
-                                .fixedSize()
+                            Button {
+                                NSWorkspace.shared.activateFileViewerSelecting(kept)
+                            } label: {
+                                if width < 440 {
+                                    Image(systemName: "folder").zoomedFrame(width: 18, height: 18)
+                                } else {
+                                    Text("Show in Finder")
+                                }
+                            }
+                            .buttonStyle(.clickable)
+                            .foregroundStyle(Theme.secondaryInk)
+                            .fixedSize()
+                            .macTip("Show in Finder", hint: false)
+                            .accessibilityLabel(Text("Show in Finder"))
                         }
                     #endif
                     Button(action: dismiss) {
@@ -69,6 +81,7 @@ struct AttachmentNote: View {
             .fixedSize(horizontal: false, vertical: true)
             .zoomedFrame(minHeight: 18, alignment: .leading)
             .padding(.horizontal, 8)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         }
     }
 }

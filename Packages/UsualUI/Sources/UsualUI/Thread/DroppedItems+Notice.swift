@@ -55,7 +55,7 @@ extension DroppedItems {
             // Longest first: the whole name, then the name cut shorter, then the shorter sentence.
             var variants: [String] = []
             for long in [true, false] {
-                for length in [Int.max, 40, 28, 18] {
+                for length in [Int.max, 40, 28, 18, 12] {
                     let named = first.name.map { "“\(cut($0, to: length))”" }
                     let text = sentence(first.reason, named: named, long: long) + after
                     if !variants.contains(text) { variants.append(text) }
