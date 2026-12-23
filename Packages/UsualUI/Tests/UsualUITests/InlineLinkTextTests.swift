@@ -53,6 +53,65 @@
             #expect(board.data(forType: .rtf) == nil)
         }
 
+        /// ⌘C, drag and Services write each declared type by itself; Look Up, Translate, Share
+        /// and Speech read the selection's attributed text. Each gets the words as written.
+        @Test func everyWayOutGivesTheWordsAsWritten() throws {
+            let view = view(reply)
+            let string = view.string as NSString
+            let from = string.range(of: "merged").location
+            let range = NSRange(location: from, length: NSMaxRange(string.range(of: "into ma")) - from)
+            view.setSelectedRange(range)
+            #expect(view.writablePasteboardTypes == [.string])
+            let board = NSPasteboard(name: NSPasteboard.Name("InlineLinkTextTests.type"))
+            board.declareTypes(view.writablePasteboardTypes, owner: nil)
+            #expect(view.writeSelection(to: board, type: .string))
+            #expect(board.string(forType: .string) == "merged \(pull) into ma")
+            #expect(!view.writeSelection(to: board, type: .rtf))
+            let read = try #require(view.attributedSubstring(forProposedRange: range, actualRange: nil))
+            #expect(read.string == "merged \(pull) into ma")
+            // Words with no link in them copy as AppKit copies them.
+            let plain = string.range(of: "into main")
+            view.setSelectedRange(plain)
+            #expect(view.writablePasteboardTypes != [.string])
+            #expect(view.attributedSubstring(forProposedRange: plain, actualRange: nil)?.string == "into main")
+        }
+
+        /// The card is its text's: another text's rebuild leaves it, and it goes when its own
+        /// link goes or its text leaves the window.
+        @Test func theCardGoesWithItsText() throws {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled], backing: .buffered,
+                defer: false)
+            window.isReleasedWhenClosed = false
+            let mine = view("I merged \(pull) into main.")
+            let other = view("See \(page).")
+            window.contentView?.addSubview(mine)
+            window.contentView?.addSubview(other)
+            let panel = LinkCardPanel.shared
+            func showCard() throws {
+                let url = try #require(URL(string: pull))
+                let link = try #require(InlineLink.make(url: url, written: pull))
+                panel.show(
+                    LinkHoverCard(url: url, link: link, status: nil), for: mine,
+                    under: window, anchor: NSRect(x: 10, y: 10, width: 40, height: 20),
+                    room: NSRect(x: 0, y: 0, width: 600, height: 400), zoom: 1) {}
+            }
+            try showCard()
+            other.show(.reply(MarkdownBlock.parse("See \(page) again."), size: 15))
+            other.endHover()
+            #expect(panel.owner === mine && panel.isVisible)
+            mine.show(.reply(MarkdownBlock.parse("I merged \(page) into main."), size: 15))
+            #expect(panel.owner == nil && !panel.isVisible)
+            try showCard()
+            mine.removeFromSuperview()
+            #expect(panel.owner == nil && !panel.isVisible)
+            window.close()
+        }
+
+        @Test func theSystemsLinkTooltipStaysOff() {
+            #expect(!view(reply).displaysLinkToolTips)
+        }
+
         @Test func findCountsAndMarksAsWritten() {
             let text = RichText.reply(MarkdownBlock.parse(reply), size: 15)
             let string = text.string as NSString

@@ -117,8 +117,11 @@
         static let gap: CGFloat = 6
 
         private(set) var isPointerInside = false
+        /// The text view whose link the card is for: only it hides or replaces the card, so a
+        /// row rebuilt elsewhere (a reply streaming in) leaves it be.
+        private(set) weak var owner: NSView?
         private var monitor: Any?
-        private var resigned: (any NSObjectProtocol)?
+        private var resigned: [any NSObjectProtocol] = []
         private var open: () -> Void = {}
 
         private init() {
@@ -150,9 +153,10 @@
         }
 
         func show(
-            _ card: LinkHoverCard, under window: NSWindow, anchor: NSRect, room: NSRect, zoom: CGFloat,
-            open: @escaping () -> Void
+            _ card: LinkHoverCard, for owner: NSView, under window: NSWindow, anchor: NSRect, room: NSRect,
+            zoom: CGFloat, open: @escaping () -> Void
         ) {
+            self.owner = owner
             self.open = open
             var card = card
             card.zoom = zoom
@@ -172,15 +176,22 @@
             watch(window)
         }
 
+        /// Hides the card if it's `owner`'s.
+        func hide(for owner: NSView) {
+            if self.owner === owner { hide() }
+        }
+
         func hide() {
-            guard isVisible || parent != nil else { return }
+            owner = nil
+            open = {}
+            guard isVisible || parent != nil || monitor != nil else { return }
             parent?.removeChildWindow(self)
             orderOut(nil)
             isPointerInside = false
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
-            if let resigned { NotificationCenter.default.removeObserver(resigned) }
-            resigned = nil
+            resigned.forEach(NotificationCenter.default.removeObserver)
+            resigned = []
         }
 
         private func watch(_ window: NSWindow) {
@@ -190,20 +201,28 @@
                 ) { [weak self] event in
                     guard let self else { return event }
                     if event.window === self, event.type == .leftMouseDown { return event }
-                    if event.type == .keyDown, event.keyCode != 53 { return event }
+                    // Any key may change what's under the card (another chat, Find, the message
+                    // box), so the card goes and the key goes on where it was going: Esc too.
                     hide()
-                    return event.type == .keyDown ? nil : event
+                    return event
                 }
             }
-            if resigned == nil {
-                resigned = NotificationCenter.default.addObserver(
-                    forName: NSWindow.didResignKeyNotification, object: window, queue: .main
-                ) { [weak self] _ in MainActor.assumeIsolated { self?.hide() } }
+            if resigned.isEmpty {
+                let center = NotificationCenter.default
+                let hide: @Sendable (Notification) -> Void = { [weak self] _ in
+                    MainActor.assumeIsolated { self?.hide() }
+                }
+                resigned = [
+                    center.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main, using: hide),
+                    center.addObserver(
+                        forName: NSApplication.didResignActiveNotification, object: nil, queue: .main, using: hide),
+                ]
             }
         }
 
         private func clicked() {
-            open()
+            // Only while the text it's for is still in the window: never another chat's link.
+            if owner?.window != nil { open() }
             hide()
         }
 

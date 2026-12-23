@@ -242,6 +242,17 @@
             superview?.postsFrameChangedNotifications = false
         }
 
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            // The card belongs to this text: it goes with it (another chat, a closed window).
+            if newWindow !== window { endHover() }
+            super.viewWillMove(toWindow: newWindow)
+        }
+
+        override func viewDidHide() {
+            endHover()
+            super.viewDidHide()
+        }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
@@ -288,9 +299,21 @@
             // take its place: the text view's link colour would win over it. Its underline is
             // drawn under the label only, not the icon (`drawLinkMarks`).
             linkTextAttributes = [.cursor: NSCursor.pointingHand]
-            endHover()
+            // A link's card says where it goes; the system's tooltip would say it twice.
+            displaysLinkToolTips = false
+            // The card stays while the link it's for is still there, as it was: a rebuild for a
+            // new word or a state keeps it, one that moves or drops the link hides it.
+            let hovered = inlineMarks.hovered.flatMap { range in writtenLinks.first { $0.range == range } }
+            inlineMarks.card?.cancel()
             inlineMarks = InlineLinkMarks(tracking: inlineMarks.tracking)
             textStorage.setAttributedString(RichText.string(for: content))
+            if let hovered,
+                writtenLinks.contains(where: { $0.range == hovered.range && $0.link.url == hovered.link.url })
+            {
+                inlineMarks.hovered = hovered.range
+            } else {
+                LinkCardPanel.shared.hide(for: self)
+            }
             updateLinkTracking()
             PerfCounts.textBuilt(hidden: isOutOfSight)
             if highlight != nil { markFound() }
@@ -584,18 +607,48 @@
         /// Copies the words as they read, with list markers but no layout tabs.
         override func writeSelection(to pboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
             // Rich text would carry a link's icon and short label: with a link, only the words.
-            let links = writtenLinks.map(\.range)
-            if types.contains(.string),
-                selectedRanges.contains(where: { range in
-                    links.contains { NSIntersectionRange($0, range.rangeValue).length > 0 }
-                })
-            {
+            if types.contains(.string), selectionTouchesLink {
                 pboard.declareTypes([.string], owner: nil)
                 return pboard.setString(selectedWords, forType: .string)
             }
             let written = super.writeSelection(to: pboard, types: types)
             if written, types.contains(.string) { pboard.setString(selectedWords, forType: .string) }
             return written
+        }
+
+        /// ⌘C, drag and Services declare these types and then write each one by itself
+        /// (`writeSelection(to:type:)`), not through the call above.
+        override var writablePasteboardTypes: [NSPasteboard.PasteboardType] {
+            selectionTouchesLink ? [.string] : super.writablePasteboardTypes
+        }
+
+        override func writeSelection(to pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+            if type == .string { return pboard.setString(selectedWords, forType: .string) }
+            return selectionTouchesLink ? false : super.writeSelection(to: pboard, type: type)
+        }
+
+        /// What Look Up, Translate, Share and Speech read: the words as written, never a link's
+        /// icon and short label.
+        override func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?)
+            -> NSAttributedString?
+        {
+            guard let textStorage, touchesLink(range) else {
+                return super.attributedSubstring(forProposedRange: range, actualRange: actualRange)
+            }
+            let clamped = NSIntersectionRange(range, NSRange(location: 0, length: textStorage.length))
+            actualRange?.pointee = clamped
+            let font = textStorage.length > 0 ? textStorage.attribute(.font, at: clamped.location, effectiveRange: nil) : nil
+            return NSAttributedString(
+                string: WrittenText.words(of: textStorage, in: clamped),
+                attributes: (font as? NSFont).map { [.font: $0] } ?? [:])
+        }
+
+        private var selectionTouchesLink: Bool {
+            selectedRanges.contains { touchesLink($0.rangeValue) }
+        }
+
+        private func touchesLink(_ range: NSRange) -> Bool {
+            writtenLinks.contains { NSIntersectionRange($0.range, range).length > 0 }
         }
 
         // MARK: Pointer

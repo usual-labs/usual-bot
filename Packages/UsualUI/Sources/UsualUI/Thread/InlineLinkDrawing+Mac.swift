@@ -158,10 +158,10 @@
             inlineMarks.card?.cancel()
             guard let under, let link = under.link.link, NSEvent.pressedMouseButtons == 0 else {
                 // A moment to cross the gap onto the card.
-                inlineMarks.card = Task {
+                inlineMarks.card = Task { [weak self] in
                     try? await Task.sleep(for: .milliseconds(250))
-                    guard !Task.isCancelled, !LinkCardPanel.shared.isPointerInside else { return }
-                    LinkCardPanel.shared.hide()
+                    guard !Task.isCancelled, let self, !LinkCardPanel.shared.isPointerInside else { return }
+                    LinkCardPanel.shared.hide(for: self)
                 }
                 return
             }
@@ -185,7 +185,7 @@
             let room = enclosingScrollView.map { $0.convert($0.bounds, to: nil) } ?? window.contentLayoutRect
             let card = LinkHoverCard(url: url, link: link, status: status)
             LinkCardPanel.shared.show(
-                card, under: window, anchor: window.convertToScreen(inWindow), room: window.convertToScreen(room),
+                card, for: self, under: window, anchor: window.convertToScreen(inWindow), room: window.convertToScreen(room),
                 zoom: first.size / 15
             ) { NSWorkspace.shared.open(url) }
         }
@@ -193,7 +193,7 @@
         /// Hides the card and forgets the pointer, for a click, a drag or the pointer leaving.
         func endHover() {
             inlineMarks.card?.cancel()
-            LinkCardPanel.shared.hide()
+            LinkCardPanel.shared.hide(for: self)
             if inlineMarks.hovered != nil {
                 inlineMarks.hovered = nil
                 needsDisplay = true
@@ -220,10 +220,6 @@
         /// With keyboard navigation on, Tab and Shift-Tab step through this text's links, and
         /// Return or Space opens the one stepped to. Past the last, Tab goes on to the next view.
         func linkKey(_ event: NSEvent) -> Bool {
-            if event.keyCode == 53, LinkCardPanel.shared.isVisible {
-                endHover()
-                return true
-            }
             guard NSApp.isFullKeyboardAccessEnabled else { return false }
             let links = writtenLinks.map(\.range)
             switch event.charactersIgnoringModifiers {
