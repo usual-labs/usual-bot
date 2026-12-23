@@ -129,19 +129,46 @@
             #expect(intake.notice?.text == "“missing.pdf” couldn't be read, so it isn't attached.")
         }
 
-        @Test func aDropReadAfterLeavingItsChatIsKeptAndSaysSo() throws {
+        @Test func aDropReadAfterLeavingItsChatIsKeptAndSaysSo() async throws {
             let read = AttachmentIntake(attachments: [Attachment(name: "Screenshot.png", data: Data([1, 2, 3]))])
-            let stayed = DroppedItems.deliver(read, droppedOn: "forge", open: "forge", keepIn: folder)
+            let stayed = await DroppedItems.deliver(read, droppedOn: "forge", open: "forge", keepIn: folder)
             #expect(stayed.attachments.count == 1)
             #expect(stayed.notice == nil)
 
-            let left = DroppedItems.deliver(read, droppedOn: "forge", open: "atlas", keepIn: folder)
+            let left = await DroppedItems.deliver(read, droppedOn: "forge", open: "atlas", keepIn: folder)
             #expect(left.attachments.isEmpty)
             #expect(
                 left.notice?.text
                     == "“Screenshot.png” isn't attached: you left the chat it was dropped on. A copy is kept.")
             let kept = try #require(left.notice?.kept.first)
             #expect(try Data(contentsOf: kept) == Data([1, 2, 3]))
+        }
+
+        @Test func aDropReadAfterItsPaneWentIsKeptToo() async throws {
+            // A room picked, or the window closed: the pane says no chat is open.
+            let read = AttachmentIntake(attachments: [Attachment(name: "Screen Recording.mov", data: Data([4]))])
+            let gone = await DroppedItems.deliver(read, droppedOn: "forge", open: nil, keepIn: folder)
+            #expect(gone.attachments.isEmpty)
+            #expect(gone.notice?.text.hasSuffix("A copy is kept.") == true)
+            let kept = try #require(gone.notice?.kept.first)
+            #expect(FileManager.default.fileExists(atPath: kept.path))
+        }
+
+        @Test func aFileStillWhereItLastsIsShownNotCopied() async throws {
+            let home = FileManager.default.homeDirectoryForCurrentUser.appending(
+                path: "Library/Caches/DroppedItemsTests-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: home) }
+            let url = home.appending(path: "report.pdf")
+            try Data(repeating: 1, count: 16).write(to: url)
+            drag([url])
+            let read = await DroppedItems.capture(pasteboard, providers: [], into: folder).load()
+            #expect(read.attachments.count == 1)
+
+            let left = await DroppedItems.deliver(read, droppedOn: "forge", open: "atlas", keepIn: folder)
+            #expect(left.notice?.text == "“report.pdf” isn't attached: you left the chat it was dropped on.")
+            #expect(left.notice?.kept.map(\.path) == [url.path])
+            #expect(contents(folder).isEmpty)
         }
 
         @Test func aCopyNoNoticeTellsOfGoesAtOnce() async throws {

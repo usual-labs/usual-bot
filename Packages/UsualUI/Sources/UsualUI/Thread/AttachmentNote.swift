@@ -39,10 +39,13 @@ struct AttachmentNote: View {
                         }
                     }
                     .foregroundStyle(Theme.primary)
+                    // First claim on the width, ahead of the spacer, so a sentence that fits beside
+                    // the button stays on one line.
+                    .layoutPriority(1)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(text))
-                    // Room between the words and Show in Finder.
-                    Spacer(minLength: kept.isEmpty ? 0 : 12)
+                    // With the row's spacing on each side, 12 pt between the words and Show in Finder.
+                    Spacer(minLength: 0)
                     #if os(macOS)
                         if !kept.isEmpty {
                             Button {

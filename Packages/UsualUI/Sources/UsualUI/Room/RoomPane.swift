@@ -108,6 +108,13 @@ struct RoomPane: View {
                 attachments = []
                 attachmentNotice = nil
             }
+            // A drop on a chat read after you'd come here (`DropNotices`), where the box can show it.
+            .onChange(of: DropNotices.shared.waiting, initial: true) { _, waiting in
+                guard let waiting, room.takesFiles else { return }
+                DropNotices.shared.waiting = nil
+                attachmentNotice = waiting
+                AccessibilityNotification.Announcement(waiting.text).post()
+            }
             // Inside the side panel's row: outside, the name drops below the window buttons' line.
             .paneChrome()
             .fileViewer(

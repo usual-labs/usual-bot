@@ -7,9 +7,19 @@ import UniformTypeIdentifiers
 #endif
 
 /// What a drop or a paste added, and why the rest of it wasn't.
-struct AttachmentIntake {
+struct AttachmentIntake: Sendable {
     var attachments: [Attachment] = []
     var notice: AttachmentNotice?
+    /// Where attachments read in place came from, while that's a lasting place: if one can't go
+    /// after all, Show in Finder points there and no copy is made.
+    var originals: [Attachment.ID: URL] = [:]
+}
+
+/// A drop's notice whose chat pane has gone by the time its read ends (a room picked, the window
+/// closed): the next chat or room on screen shows it. Its copies are kept meanwhile.
+@MainActor @Observable final class DropNotices {
+    static let shared = DropNotices()
+    var waiting: AttachmentNotice?
 }
 
 /// Files dropped on a chat, taken in while the drop happens (`capture`) and read afterwards
@@ -51,10 +61,18 @@ struct AttachmentIntake {
     func load(limit: Int? = Attachment.fileSizeLimit, keeps: Bool = true) async -> AttachmentIntake {
         var attachments: [Attachment] = []
         var problems: [Problem] = []
+        var originals: [Attachment.ID: URL] = [:]
+        // Off the Mac nothing could show a copy or clean it up: none is kept.
+        #if os(macOS)
+            let keeps = keeps
+        #else
+            let keeps = false
+        #endif
         for source in sources {
             switch await Self.read(source, limit: limit, keeps: keeps) {
             case .success(let attachment):
                 Trace.event("attach.read.item", "ok=1 bytes=\(attachment.data.count)")
+                if case .file(let url) = source, !DroppedFiles.isTemporary(url) { originals[attachment.id] = url }
                 attachments.append(attachment)
             case .failure(let problem):
                 Trace.event("attach.read.item", "ok=0 reason=\(problem.traced) kept=\(problem.kept == nil ? 0 : 1)")
@@ -62,20 +80,32 @@ struct AttachmentIntake {
             }
         }
         Trace.event("attach.read", "attached=\(attachments.count) failed=\(problems.count)")
-        return AttachmentIntake(attachments: attachments, notice: Problem.notice(problems))
+        return AttachmentIntake(attachments: attachments, notice: Problem.notice(problems), originals: originals)
     }
 
     /// What a drop read goes to: the chat it was dropped on. If that chat is no longer the one
     /// open, its files are kept as copies and the notice says so where you are now, since a chat
     /// keeps no attachments of its own while it's closed.
+    /// `open` is `nil` once the chat's pane has gone: a room picked, the window closed.
     nonisolated static func deliver(
         _ intake: AttachmentIntake, droppedOn chat: Contact.ID, open: Contact.ID?, keepIn folder: URL
-    ) -> AttachmentIntake {
+    ) async -> AttachmentIntake {
         guard open != chat, !intake.attachments.isEmpty else { return intake }
-        Trace.event("attach.drop.left", "files=\(intake.attachments.count)")
-        let problems = intake.attachments.map {
-            Problem(name: $0.name, reason: .chatLeft, kept: DroppedFiles.keep($0, in: folder))
-        }
+        Trace.event("attach.drop.left", "files=\(intake.attachments.count) pane=\(open == nil ? 0 : 1)")
+        // Off the main thread: a copy can be 50 MB.
+        let problems = await Task.detached(priority: .userInitiated) {
+            intake.attachments.map { attachment in
+                if let original = intake.originals[attachment.id], !DroppedFiles.isTemporary(original) {
+                    return Problem(name: attachment.name, reason: .chatLeft, kept: original, copied: false)
+                }
+                #if os(macOS)
+                    return Problem(
+                        name: attachment.name, reason: .chatLeft, kept: DroppedFiles.keep(attachment, in: folder))
+                #else
+                    return Problem(name: attachment.name, reason: .chatLeft)
+                #endif
+            }
+        }.value
         var notice = Problem.notice(problems)
         if let earlier = intake.notice, let left = notice {
             notice = AttachmentNotice(text: left.text + " " + earlier.text, kept: left.kept + earlier.kept)

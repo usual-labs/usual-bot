@@ -149,7 +149,8 @@
                     // Too late, given up on already: nothing tells of it, so it goes.
                     let late = !promised.land(.success(url))
                     Trace.event("attach.drop.promise", "landed=1 bytes=\(bytes) ms=\(ms) late=\(late ? 1 : 0)")
-                    if late { try? FileManager.default.removeItem(at: holder) }
+                    // Only this one: a promise can bring several, and an earlier one may be being read.
+                    if late { try? FileManager.default.removeItem(at: url) }
                 }
             }
             return promised

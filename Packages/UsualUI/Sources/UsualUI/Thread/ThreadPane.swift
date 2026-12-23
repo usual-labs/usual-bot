@@ -185,8 +185,17 @@ struct ThreadPane: View {
                 let chat = contact.id
                 let openChat = openChat
                 Task {
-                    let intake = DroppedItems.deliver(
+                    var intake = await DroppedItems.deliver(
                         await dropped.load(), droppedOn: chat, open: openChat.value, keepIn: dropped.folder)
+                    // Left while that was going on: these weren't for what's open now.
+                    if !intake.attachments.isEmpty, openChat.value != chat {
+                        intake = await DroppedItems.deliver(intake, droppedOn: chat, open: nil, keepIn: dropped.folder)
+                    }
+                    guard openChat.value == chat else {
+                        // This pane may be gone: the next chat or room to show takes the notice.
+                        if let notice = intake.notice { DropNotices.shared.waiting = notice }
+                        return
+                    }
                     attachments.append(contentsOf: intake.attachments)
                     attachmentNotice = intake.notice
                     if let notice = intake.notice { AccessibilityNotification.Announcement(notice.text).post() }
@@ -216,6 +225,16 @@ struct ThreadPane: View {
                 }
             #endif
             .task(id: contact.id) { open() }
+            // Gone (a room picked, the window closed) or covered (iPhone's pushed profile): a drop
+            // still being read keeps its files as copies and says so wherever you are next.
+            .onAppear { openChat.value = contact.id }
+            .onDisappear { openChat.value = nil }
+            .onChange(of: DropNotices.shared.waiting, initial: true) { _, waiting in
+                guard let waiting else { return }
+                DropNotices.shared.waiting = nil
+                attachmentNotice = waiting
+                AccessibilityNotification.Announcement(waiting.text).post()
+            }
             .onChange(of: contact.id, initial: true) {
                 openChat.value = contact.id
                 recent.value.use(contact.id)

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Under the message box: what was dropped or pasted that isn't attached, and why.
-struct AttachmentNotice: Equatable {
+struct AttachmentNotice: Equatable, Sendable {
     let text: String
     /// Copies the app kept of files that would otherwise be gone, for Show in Finder.
     let kept: [URL]
@@ -26,7 +26,10 @@ extension DroppedItems {
 
         let name: String?
         let reason: Reason
+        /// What Show in Finder shows: a copy of ours, or the original where it lasts.
         var kept: URL?
+        /// `kept` is a copy, which the notice says.
+        var copied = true
 
         var traced: String {
             switch reason {
@@ -40,6 +43,7 @@ extension DroppedItems {
         static func notice(_ problems: [Problem]) -> AttachmentNotice? {
             guard let first = problems.first else { return nil }
             let kept = problems.compactMap(\.kept)
+            let copies = problems.contains { $0.kept != nil && $0.copied }
             guard problems.count == 1 else {
                 let left = problems.allSatisfy { if case .chatLeft = $0.reason { true } else { false } }
                 let text =
@@ -49,9 +53,9 @@ extension DroppedItems {
                     : String(
                         localized: "\(problems.count) files aren't attached: they couldn't be read or are too big.")
                 return AttachmentNotice(
-                    text: text + (kept.isEmpty ? "" : " " + String(localized: "Copies are kept.")), kept: kept)
+                    text: text + (copies ? " " + String(localized: "Copies are kept.") : ""), kept: kept)
             }
-            let after = kept.isEmpty ? "" : " " + String(localized: "A copy is kept.")
+            let after = copies ? " " + String(localized: "A copy is kept.") : ""
             // Longest first: the whole name, then the name cut shorter, then the shorter sentence.
             var variants: [String] = []
             for long in [true, false] {
