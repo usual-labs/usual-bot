@@ -128,5 +128,97 @@
             #expect(intake.attachments.isEmpty)
             #expect(intake.notice?.text == "“missing.pdf” couldn't be read, so it isn't attached.")
         }
+
+        @Test func aDropReadAfterLeavingItsChatIsKeptAndSaysSo() throws {
+            let read = AttachmentIntake(attachments: [Attachment(name: "Screenshot.png", data: Data([1, 2, 3]))])
+            let stayed = DroppedItems.deliver(read, droppedOn: "forge", open: "forge", keepIn: folder)
+            #expect(stayed.attachments.count == 1)
+            #expect(stayed.notice == nil)
+
+            let left = DroppedItems.deliver(read, droppedOn: "forge", open: "atlas", keepIn: folder)
+            #expect(left.attachments.isEmpty)
+            #expect(
+                left.notice?.text
+                    == "“Screenshot.png” isn't attached: you left the chat it was dropped on. A copy is kept.")
+            let kept = try #require(left.notice?.kept.first)
+            #expect(try Data(contentsOf: kept) == Data([1, 2, 3]))
+        }
+
+        @Test func aCopyNoNoticeTellsOfGoesAtOnce() async throws {
+            // The Bot picture drop: over its limit, with nothing to say so.
+            let url = try staged("Screenshot.png", bytes: 2048)
+            drag([url])
+            let dropped = DroppedItems.capture(pasteboard, providers: [], into: folder)
+            try FileManager.default.removeItem(at: staging)
+            let intake = await dropped.load(limit: 1024, keeps: false)
+            #expect(intake.notice?.kept == [])
+            #expect(contents(folder).isEmpty)
+        }
+
+        @Test func aFolderIsntCopiedAndSaysSo() async throws {
+            let dragged = staging.appending(path: "Screenshots")
+            try FileManager.default.createDirectory(at: dragged, withIntermediateDirectories: true)
+            drag([dragged])
+            let intake = await DroppedItems.capture(pasteboard, providers: [], into: folder).load()
+            #expect(
+                intake.notice?.text == "“Screenshots” is a folder, so it isn't attached. Drop the files in it.")
+            #expect(contents(folder).isEmpty)
+        }
+
+        @Test func aPromiseLandingAfterItWasGivenUpOnIsRefused() {
+            let promised = PromisedFile(name: "Screenshot.png")
+            promised.discard()
+            #expect(!promised.land(.success(staging.appending(path: "Screenshot.png"))))
+        }
+
+        @Test func aRoomsLimitReadsAsTheRoomSaysIt() {
+            #expect(DroppedItems.Problem.megabytes(RoomThread.maxFileBytes) == 15)
+            #expect(DroppedItems.Problem.megabytes(Attachment.fileSizeLimit) == 50)
+        }
+
+        @Test func aLongNameIsCutInItsMiddleBeforeTheSentenceIs() throws {
+            let name = "Screen Recording 2026-12-23 at 14.02.11 for the quarterly review.mov"
+            let notice = try #require(
+                DroppedItems.Problem.notice([
+                    .init(name: name, reason: .tooLarge(Attachment.fileSizeLimit), kept: folder)
+                ]))
+            #expect(notice.variants.first == notice.text)
+            #expect(notice.variants.dropFirst().first?.contains("…") == true)
+            #expect(notice.variants.allSatisfy { $0.hasSuffix("A copy is kept.") })
+            #expect(DroppedItems.Problem.cut(name, to: 18).count == 18)
+            #expect(DroppedItems.Problem.cut(name, to: 18).hasSuffix("w.mov"))
+        }
+    }
+
+    /// The week a kept copy lives.
+    struct DroppedFilesSweepTests {
+        @Test func oldEntriesAndEmptyFoldersGoFreshOnesStay() throws {
+            let folder = FileManager.default.temporaryDirectory.appending(
+                path: "DroppedFilesSweep-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let old = try DroppedFiles.holder(in: folder)
+            try Data([1]).write(to: old.appending(path: "old.png"))
+            let fresh = try DroppedFiles.holder(in: folder)
+            try Data([1]).write(to: fresh.appending(path: "fresh.png"))
+            let empty = try DroppedFiles.holder(in: folder)
+            let now = Date.now.addingTimeInterval(120)
+            var values = URLResourceValues()
+            values.contentModificationDate = now.addingTimeInterval(-DroppedFiles.keptFor - 60)
+            var url = old
+            try url.setResourceValues(values)
+
+            DroppedFiles.sweep(folder, now: now)
+            #expect(!FileManager.default.fileExists(atPath: old.path))
+            #expect(FileManager.default.fileExists(atPath: fresh.appending(path: "fresh.png").path))
+            #expect(!FileManager.default.fileExists(atPath: empty.path))
+            #expect(try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+        }
+
+        @Test func aDebugBuildKeepsItsOwnFolder() {
+            #expect(
+                DroppedFiles.folder.pathComponents.suffix(2) == [
+                    Bundle.main.bundleIdentifier ?? "UsualBot", "Dropped Files",
+                ])
+        }
     }
 #endif

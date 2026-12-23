@@ -50,7 +50,7 @@
             switch item {
             case .files(let urls):
                 Trace.event("attach.paste", "files=\(urls.count)")
-                return await DroppedItems(sources: urls.map { .file($0) }, folder: DroppedItems.folder).load(
+                return await DroppedItems(sources: urls.map { .file($0) }, folder: DroppedFiles.folder).load(
                     limit: limit)
             case .image(let data, let type):
                 Trace.event("attach.paste", "image=1 bytes=\(data.count)")

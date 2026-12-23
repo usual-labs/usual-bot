@@ -23,7 +23,7 @@ extension View {
                 // Taken in now: a screenshot's floating thumbnail takes its file away once dropped.
                 let dropped = DroppedItems.capture(providers)
                 Task {
-                    if let data = await dropped.load().attachments.first?.data { picked(data) }
+                    if let data = await dropped.load(keeps: false).attachments.first?.data { picked(data) }
                 }
                 return true
             }

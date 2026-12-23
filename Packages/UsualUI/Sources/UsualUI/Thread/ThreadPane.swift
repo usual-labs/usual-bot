@@ -64,6 +64,8 @@ struct ThreadPane: View {
     @State private var showsAllowed = false
     /// Unobserved: the body keeps what `showing` says, which already counts the chat shown.
     @State private var recent = Unobserved(RecentChats())
+    /// The chat on screen now, for a drop's read that ends after you've moved on.
+    @State private var openChat = Unobserved<Contact.ID?>(nil)
     /// Which of the kept chats is on screen.
     @State private var sights = KeptSights()
     #if os(macOS)
@@ -180,8 +182,11 @@ struct ThreadPane: View {
                 guard thread?.phase == .ready else { return false }
                 // Taken in now: a screenshot's floating thumbnail takes its file away once dropped.
                 let dropped = DroppedItems.capture(providers)
+                let chat = contact.id
+                let openChat = openChat
                 Task {
-                    let intake = await dropped.load()
+                    let intake = DroppedItems.deliver(
+                        await dropped.load(), droppedOn: chat, open: openChat.value, keepIn: dropped.folder)
                     attachments.append(contentsOf: intake.attachments)
                     attachmentNotice = intake.notice
                     if let notice = intake.notice { AccessibilityNotification.Announcement(notice.text).post() }
@@ -212,6 +217,7 @@ struct ThreadPane: View {
             #endif
             .task(id: contact.id) { open() }
             .onChange(of: contact.id, initial: true) {
+                openChat.value = contact.id
                 recent.value.use(contact.id)
                 PerfCounts.keptChats = recent.value.ids.count
                 sights.show(contact.id, of: recent.value.ids)
@@ -244,7 +250,7 @@ struct ThreadPane: View {
                     attachmentNotice = DroppedItems.Problem.notice([
                         DroppedItems.Problem(
                             name: "Screen Recording 2026-12-23 at 14.02.11.mov",
-                            reason: .tooLarge(Attachment.fileSizeLimit), kept: DroppedItems.folder)
+                            reason: .tooLarge(Attachment.fileSizeLimit), kept: DroppedFiles.folder)
                     ])
                 }
             #endif

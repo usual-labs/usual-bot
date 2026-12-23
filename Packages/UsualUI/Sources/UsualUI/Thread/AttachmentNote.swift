@@ -10,8 +10,9 @@ import SwiftUI
 struct AttachmentNote: View {
     enum Note {
         case info(String)
-        /// Goes with its ✕, or with the next video added.
-        case problem(String)
+        /// Goes with its ✕, or with the next video added. `shorter`: other ways to say it,
+        /// shortest last, for the first that fits in two lines.
+        case problem(String, shorter: [String] = [])
     }
 
     let note: Note?
@@ -26,9 +27,20 @@ struct AttachmentNote: View {
                 switch note {
                 case .info(let text):
                     Text(text).foregroundStyle(Theme.secondaryInk)
-                case .problem(let text):
-                    Text(text).foregroundStyle(Theme.primary)
-                    Spacer(minLength: 0)
+                case .problem(let text, let shorter):
+                    FirstFitting(lines: 2) {
+                        let all = [text] + shorter
+                        ForEach(Array(all.enumerated()), id: \.offset) { index, words in
+                            // Each measured whole; only the last is cut, if even it doesn't fit.
+                            Text(words).lineLimit(index == all.count - 1 ? 2 : nil).truncationMode(.middle)
+                                .clipped()
+                        }
+                    }
+                    .foregroundStyle(Theme.primary)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(text))
+                    // Room between the words and Show in Finder.
+                    Spacer(minLength: kept.isEmpty ? 0 : 12)
                     #if os(macOS)
                         if !kept.isEmpty {
                             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(kept) }
@@ -58,5 +70,33 @@ struct AttachmentNote: View {
             .zoomedFrame(minHeight: 18, alignment: .leading)
             .padding(.horizontal, 8)
         }
+    }
+}
+
+/// Shows the first of its texts that fits in `lines` lines at the width it's given, the last
+/// one otherwise. The others are laid out at no size, so they don't show.
+private struct FirstFitting: Layout {
+    let lines: Int
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let index = chosen(proposal, subviews) else { return .zero }
+        return subviews[index].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let index = chosen(proposal, subviews)
+        for (each, subview) in subviews.enumerated() {
+            let size = each == index ? ProposedViewSize(width: bounds.width, height: nil) : .zero
+            subview.place(at: bounds.origin, anchor: .topLeading, proposal: size)
+        }
+    }
+
+    private func chosen(_ proposal: ProposedViewSize, _ subviews: Subviews) -> Int? {
+        guard !subviews.isEmpty else { return nil }
+        // One line's height: a text given all the width it wants.
+        let line = subviews[0].sizeThatFits(.unspecified).height
+        let most = line * CGFloat(lines) + 1
+        let width = ProposedViewSize(width: proposal.width, height: nil)
+        return subviews.indices.first { subviews[$0].sizeThatFits(width).height <= most } ?? subviews.count - 1
     }
 }

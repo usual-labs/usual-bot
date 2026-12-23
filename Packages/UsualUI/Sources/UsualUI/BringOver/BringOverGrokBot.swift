@@ -60,7 +60,7 @@ struct GrokBotSteps: View {
                 }
                 .onDrop(of: [.fileURL], isTargeted: $isDropTarget) { providers in
                     let dropped = DroppedItems.capture(providers)
-                    Task { progress.addExports(await dropped.load(limit: nil).attachments) }
+                    Task { progress.addExports(await dropped.load(limit: nil, keeps: false).attachments) }
                     return true
                 }
             #endif

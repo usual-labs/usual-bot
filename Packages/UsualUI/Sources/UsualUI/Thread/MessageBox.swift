@@ -695,7 +695,7 @@ struct MessageBox: View {
             if let problem = videos.problem {
                 .problem(problem)
             } else if let notice = attaching?.notice {
-                .problem(notice.text)
+                .problem(notice.text, shorter: Array(notice.variants.dropFirst()))
             } else if videos.isPreparing {
                 .info(
                     videos.items.count == 1

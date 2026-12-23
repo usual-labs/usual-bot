@@ -398,7 +398,8 @@ sending also puts the keyboard away; tap the message box to write again.
   On iPhone, pick from Photos, the camera or Files. Images up to 25 MB and other files up to
   50 MB. On the Mac you can drop a screenshot or screen recording straight from its thumbnail in
   the corner of the screen. A dropped or pasted file that can't be read or is too big says so under
-  the box; if it was a thumbnail's, the app keeps a copy, and **Show in Finder** shows it.
+  the box; if it was a thumbnail's, the app keeps a copy for a week, and **Show in Finder** shows
+  it.
 - **Long pastes.** Paste more than 3,000 characters or 40 lines and it goes in as a **Pasted
   text** attachment showing its first line and size, so the box stays yours to write in. The Bot
   still gets all of it. Click or tap the attachment to read or change the text, or **Put Back in
