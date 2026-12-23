@@ -241,6 +241,7 @@ import os
 
     /// Shows what a search found: the count, the rail, and the marks of the rows they change.
     private func publish(_ found: [Int], for query: String, keeping shown: Int?) {
+        Trace.verbose("ui.find", "matches=\(found.count) chars=\(query.count)")
         if found != matches { matches = found }
         let before = marked
         marked = Set(found)

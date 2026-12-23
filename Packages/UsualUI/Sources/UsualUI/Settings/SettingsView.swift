@@ -75,6 +75,7 @@ public struct SettingsView: View {
             .asksHermes(model: model)
             .appPreferences(zooms: false)
             .reportsProblems(model: model)
+            .diagnosticsName("settings")
         #else
             // Grok's phone settings: a close button at the top left, the account (here, the
             // gateway) on top, then plain rows.
@@ -250,6 +251,7 @@ public struct SettingsView: View {
                 }
                 BrowserSettings()
                 LabsSection()
+                DiagnosticsSection()
                 if let desktopControls { desktopControls }
                 #if os(macOS)
                     about

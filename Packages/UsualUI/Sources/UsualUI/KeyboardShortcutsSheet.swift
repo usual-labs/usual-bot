@@ -52,6 +52,9 @@
                         row("Actual size", keys: ["⌘0"])
                         row("Full screen", keys: ["⌃⌘F"])
                     }
+                    Section("Help") {
+                        row("Mark a slow moment", hint: "While recording diagnostics", keys: ["⇧⌘M"])
+                    }
                 }
             }
             .zoomedFrame(width: 480, height: 640)

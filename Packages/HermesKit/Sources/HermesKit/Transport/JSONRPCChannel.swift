@@ -321,16 +321,17 @@ public actor JSONRPCChannel {
                     }
                     let refusal = CanonicalRefusal(
                         code: code, reason: reason, message: message, detail: error["data"]?["detail"]?.stringValue)
-                    resolve(id: id, with: .failure(refusal))
+                    resolve(id: id, with: .failure(refusal), bytes: text.utf8.count)
                 } else {
-                    resolve(id: id, with: .failure(GatewayError.rpc(code: code, message: message)))
+                    resolve(
+                        id: id, with: .failure(GatewayError.rpc(code: code, message: message)), bytes: text.utf8.count)
                 }
             } else {
                 let result = frame["result"] ?? .null
                 if let context {
                     absorb(result, of: context.method, session: context.sessionID, profile: context.profile)
                 }
-                resolve(id: id, with: .success(result))
+                resolve(id: id, with: .success(result), bytes: text.utf8.count)
             }
             return
         }
@@ -365,7 +366,8 @@ public actor JSONRPCChannel {
             ))
     }
 
-    private func resolve(id: Int, with result: Result<JSONValue, any Error>) {
+    /// `bytes`: the answer's frame, for the call's line.
+    private func resolve(id: Int, with result: Result<JSONValue, any Error>, bytes: Int? = nil) {
         callContexts[id] = nil  // A call that timed out gets no reply to take it.
         timeouts.removeValue(forKey: id)?.cancel()
         guard let continuation = pending.removeValue(forKey: id) else { return }
@@ -377,7 +379,9 @@ public actor JSONRPCChannel {
             }
             // Pings are the link's round trip, worth a line each.
             let slow = timing.span.elapsed >= Trace.milliseconds(Self.slowCall)
-            timing.span.end(outcome, logging: slow || outcome != "ok" || timing.method == "gateway.ping")
+            timing.span.end(
+                Trace.fields(bytes.map { "in_bytes=\($0)" } ?? "", outcome),
+                logging: slow || outcome != "ok" || timing.method == "gateway.ping")
         }
         continuation.resume(with: result)
     }

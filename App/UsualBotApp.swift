@@ -126,6 +126,8 @@ struct UsualBotApp: App {
             let glanceStore = GlanceStore.appGroup()
         #endif
         _model = State(initialValue: model)
+        // Settings › Diagnostics: records from here if it was left on.
+        DiagnosticsUI.start(model: model)
         QuickActions.model = model
         // On a Mac, a chat on screen while you're away isn't read (`UserIdle`).
         model.watchAway()
@@ -159,6 +161,7 @@ struct UsualBotApp: App {
                 LookBench.startIfAsked(model: model)
                 ReplyBench.startIfAsked(model: model)
                 ZoomBench.startIfAsked(model: model)
+                DiagnosticsLook.startIfAsked(model: model)
             #endif
             #if DEBUG
                 // The demo has no screen to take from: a made-up window and selection stand in.
@@ -184,6 +187,8 @@ struct UsualBotApp: App {
                 forName: NSApplication.willTerminateNotification, object: nil, queue: .main
             ) { _ in
                 MainActor.assumeIsolated { model.drafts.save() }
+                Trace.verbose("app.quit")
+                Diagnostics.flush(wait: true)
             }
             PowerTrace.start()
             ActivationTrace.start()
@@ -205,6 +210,7 @@ struct UsualBotApp: App {
             ) { _ in
                 MainActor.assumeIsolated {
                     QuickActions.refresh()
+                    Diagnostics.flush()
                     // The ⌥Space panel doesn't make the app active; using it counts as being here.
                     if !quickPanel.isVisible { model.lock.wentAway() }
                 }
@@ -290,6 +296,10 @@ struct UsualBotApp: App {
                     // iOS suspends a backgrounded app's sockets; reconnect on return instead.
                     .onChange(of: scenePhase) { _, phase in
                         backgroundLink.sceneChanged(to: phase)
+                        Trace.verbose(
+                            "app.phase",
+                            "phase=\(phase == .active ? "active" : phase == .inactive ? "inactive" : "background")")
+                        if phase != .active { Diagnostics.flush() }
                         // Back from another app, where you may have shared something to a Bot.
                         if phase == .active {
                             model.lookForSharedItems()
@@ -321,6 +331,7 @@ struct UsualBotApp: App {
             WindowGroup("Chat", id: ChatWindowID.scene, for: ChatWindowID.self) { $id in
                 if let id {
                     ChatWindow(model: model, id: id) { quickPanel.showMainWindow() }
+                        .diagnosticsName("chat_window")
                         .providesMainWindow(to: quickPanel)
                         .reportsProblems(model: model)
                         .coveredWhileLocked(model.lock)
@@ -336,7 +347,10 @@ struct UsualBotApp: App {
 
             // An agent's computer, live, from the chat's Computer button.
             WindowGroup("Computer", id: "bot-screen", for: String.self) { $contactID in
-                if let contactID { BotScreenWindow(model: model, contactID: contactID).coveredWhileLocked(model.lock) }
+                if let contactID {
+                    BotScreenWindow(model: model, contactID: contactID).coveredWhileLocked(model.lock)
+                        .diagnosticsName("computer")
+                }
             }
             .defaultSize(width: 1000, height: 680)
             // Opened only from a chat, for its agent: File › New would show an empty window.
@@ -346,6 +360,7 @@ struct UsualBotApp: App {
             WindowGroup("Browser", id: "bot-browser", for: String.self) { $contactID in
                 if let contactID {
                     BotBrowserWindow(model: model, contactID: contactID).coveredWhileLocked(model.lock)
+                        .diagnosticsName("browser")
                 }
             }
             // 1440 wide pages show at full size, with room for the bar above them.
@@ -354,21 +369,21 @@ struct UsualBotApp: App {
 
             // Every Bot's routines, from the sidebar's Routines button and Go › Routines.
             Window("Routines", id: RoutinesWindow.id) {
-                RoutinesWindow(model: model).coveredWhileLocked(model.lock)
+                RoutinesWindow(model: model).coveredWhileLocked(model.lock).diagnosticsName("routines")
             }
             .defaultSize(width: 920, height: 640)
             .commandsRemoved()
 
             // Help › Report a Problem, the menu bar item, About, and an error's Report link.
             Window("Report a Problem", id: ProblemReportWindow.id) {
-                ProblemReportWindow(model: model).coveredWhileLocked(model.lock)
+                ProblemReportWindow(model: model).coveredWhileLocked(model.lock).diagnosticsName("report")
             }
             .defaultSize(width: 560, height: 720)
             .commandsRemoved()
 
             // Usual Bot › Add iPhone…: the gateway as a code for the iPhone, and whether it can connect.
             Window("Add iPhone", id: AddPhoneWindow.id) {
-                AddPhoneWindow(model: model).coveredWhileLocked(model.lock)
+                AddPhoneWindow(model: model).coveredWhileLocked(model.lock).diagnosticsName("add_iphone")
             }
             .windowResizability(.contentSize)
             .commandsRemoved()

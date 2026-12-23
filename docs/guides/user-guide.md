@@ -934,6 +934,15 @@ Bot's name above the chat):
   - **Automatic** uses GPT-Live when the Bot's gateway is set to it, and On-device otherwise.
     Gateway is never picked for you.
 
+  If the call hears sound but not you for a few seconds, or two turns running have no words, a
+  line on the bar says so and what to try: speak up or move closer to the microphone, or check
+  the call's language. **Use On-device** or **Use Gateway** there carries on with the other one,
+  leaving the setting as it is. VoiceOver says what the call is doing (Listening, Hearing you,
+  Didn't catch that, Thinking, Speaking or Muted) and reads the line when it comes. Gateway calls
+  learn how quiet the room is and hear a voice by how far it rises over that, so a quiet
+  microphone works too; talking over the Bot still takes a clearly raised voice, and a turn ends
+  after 30 seconds whatever the noise.
+
 ## The Usual Bot plugin
 
 Usual Bot's plugin runs on your gateway. It sends notifications to your devices, lets you watch a
@@ -1805,6 +1814,32 @@ means and what to do.
 In the demo (`USUALBOT_DEMO=1`) the form shows made-up details, with the private parts already taken
 out.
 
+### Recording diagnostics
+
+When the app feels slow now and then, turn on **Settings › General › Diagnostics › Record
+diagnostics**. It's off until you turn it on. While it's on, the app keeps timings and counts in a
+file on this device: how long each step took, moments the app stopped responding, frames that came
+late while something moved, how much you scrolled and typed and, on iPhone, tapped (counts, never
+which keys or what), CPU and memory once a minute, and which screen and sheet were open.
+Each file starts with the app's version, this device's model code (such as `Mac15,6`) and its
+system version and build, zoom or text size, and theme. It never keeps messages, Bot or chat names, file names, addresses or keys. A chat shows only as a short
+code, made with a key that stays on this device and isn't in an export, so the export alone can't
+be turned back into a name. A message you send is kept by the ID it carries to your gateway,
+unchanged, so a recording can be lined up with the gateway's own log. On iPhone it records only while
+the app is in front. Turning it off stops it at once. If the app ever fails to finish starting
+while it records, it opens next time with recording off, and the section says so.
+
+When something feels slow, mark the moment: **Help › Mark a Slow Moment** (⇧⌘M) on the Mac. On
+iPhone, use the **Mark a Slow Moment** shortcut, and set it on Back Tap (Settings › Accessibility ›
+Touch › Back Tap) or the Action button, so it's one move away while you use the app. If Back Tap
+doesn't list it, add it in the Shortcuts app first. A small **Slow moment marked** note confirms it.
+
+The section shows the space used and the days kept: 7 days and 200 MB at most, oldest first out.
+**Export** makes a zip, shown in the Finder on the Mac and in the share sheet on iPhone, for you to
+send to whoever's looking into it; nothing goes anywhere on its own. **Delete** removes it all. Apple's
+own performance reports for the app (MetricKit) are kept beside it when the system delivers them,
+with any text they hold taken out.
+
 ## Keyboard shortcuts
 
 On the Mac these are also in the menu bar (File, View, Go and Window), and **Help › Keyboard Shortcuts**
@@ -1833,6 +1868,7 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | ⌘+ / ⌘− / ⌘0 | Mac | Zoom the window in, out, or back to actual size |
 | ⌃⌘F | Mac | Full screen |
 | ⌘/ | Mac | Show the keyboard shortcuts |
+| ⇧⌘M | Mac, while recording diagnostics | Mark a slow moment |
 | ⌘D | Mac message box | Dictate: press to start and again to stop, or hold while you talk and let go |
 | The key chosen in Settings (hold) | Anywhere (Mac) | Push to talk: let go to send, Esc to cancel |
 | Return | Message box | Send by default, or pick from the open `/` or `@` menu |

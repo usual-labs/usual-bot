@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""Summarises a Usual Bot diagnostics export (Settings > Diagnostics > Export).
+
+    scripts/diagnostics-summary "Usual Bot Diagnostics 20261222-161500.zip"
+
+Takes the zip, or a folder of its files. Prints the sessions, what changed hour by hour since each
+launch (for what gets worse the longer the app runs), the worst stalls with what was on screen,
+bursts of late frames, the slowest timed steps by name, CPU and memory over time, and what happened
+in the ten seconds before each mark. Plain Python 3, nothing to install.
+
+Each `.jsonl` file is one launch: one JSON object per line (`t` wall time, `up` milliseconds since
+launch, `s` the session, `e` the event, then its fields). A line a crash cut short is skipped.
+"""
+
+import json
+import statistics
+import sys
+import zipfile
+from datetime import datetime
+from pathlib import Path
+
+
+def read_lines(text):
+    """The JSON objects in a file's text, and how many lines couldn't be read (a cut-short last one)."""
+    events, broken = [], 0
+    for raw in text.splitlines():
+        raw = raw.strip()
+        if not raw:
+            continue
+        try:
+            value = json.loads(raw)
+        except ValueError:
+            broken += 1
+            continue
+        if isinstance(value, dict) and "e" in value:
+            events.append(value)
+        else:
+            broken += 1
+    return events, broken
+
+
+def load(path):
+    """Every event in the export, oldest first, the MetricKit files' names, the broken lines, and
+    the files with no line at all (a launch that ended before its first write)."""
+    path = Path(path)
+    texts, metrickit = [], []
+    if path.is_dir():
+        for file in sorted(path.rglob("*")):
+            if file.suffix == ".jsonl":
+                texts.append((file.name, file.read_text(encoding="utf-8", errors="replace")))
+            elif file.name.startswith("metrickit-"):
+                metrickit.append(file.name)
+    else:
+        with zipfile.ZipFile(path) as archive:
+            for name in sorted(archive.namelist()):
+                base = name.rsplit("/", 1)[-1]
+                if base.endswith(".jsonl"):
+                    texts.append((base, archive.read(name).decode("utf-8", errors="replace")))
+                elif base.startswith("metrickit-"):
+                    metrickit.append(base)
+    events, broken, empty = [], 0, []
+    for name, text in texts:
+        found, bad = read_lines(text)
+        events.extend(found)
+        broken += bad
+        if not found:
+            empty.append(name)
+    for event in events:
+        event["_at"] = parse_time(event.get("t"))
+    events.sort(key=lambda event: (event["_at"] or datetime.min, number(event.get("up"))))
+    return events, metrickit, broken, empty
+
+
+def parse_time(text):
+    if not isinstance(text, str):
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def number(value, default=0.0):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def clock(event):
+    at = event.get("_at")
+    return at.astimezone().strftime("%Y-%m-%d %H:%M:%S") if at else "?"
+
+
+def fields(event, leave_out=("t", "up", "s", "e", "_at")):
+    return " ".join(f"{key}={short(key, value)}" for key, value in event.items() if key not in leave_out)
+
+
+def short(key, value):
+    """A frame ring is up to 120 gaps: say how many, and the late ones in order."""
+    if key != "gaps" or not isinstance(value, str):
+        return value
+    gaps = [float(gap) for gap in value.split(",") if gap]
+    if not gaps:
+        return value
+    usual = sorted(gaps)[len(gaps) // 2]
+    late = [f"{gap:g}" for gap in gaps if gap > usual * 1.5]
+    return f"{len(gaps)} frames, usual {usual:g} ms, late " + (",".join(late) or "none")
+
+
+def sessions(events, empty=()):
+    """A line per launch, then the launches with nothing past their first lines: launches into the
+    background (a notification, a check-in), which draw nothing, and launches that ended before
+    the recorder's first write, a few seconds in, whether closed, stopped by the system or crashed:
+    the file can't tell which."""
+    by_session = {}
+    for event in events:
+        by_session.setdefault(event.get("s", "?"), []).append(event)
+    lines, nothing, background = [], [], []
+    for session, items in by_session.items():
+        names = {item["e"] for item in items}
+        if names <= {"session.start", "diag.start", "launch.background", "app.phase"} and "launch.background" in names:
+            background.append(f"{session} at {clock(items[0])}")
+            continue
+        if names <= {"session.start"}:
+            nothing.append(f"{session} at {clock(items[0])}")
+            continue
+        header = next((item for item in items if item["e"] == "session.start"), {})
+        first, last = items[0], items[-1]
+        seconds = (last["_at"] - first["_at"]).total_seconds() if first["_at"] and last["_at"] else 0
+        about = " ".join(
+            f"{key}={header[key]}" for key in ("version", "build", "device", "os", "zoom", "text_size", "theme")
+            if key in header)
+        lines.append(f"  {session}  {clock(first)}  {seconds / 60:.1f} min  {len(items)} lines  {about}")
+    nothing += [f"{name} (empty file)" for name in empty]
+    if background:
+        launches = "launch" if len(background) == 1 else "launches"
+        lines.append(f"  {len(background)} {launches} into the background, with no screen: " + ", ".join(background))
+    if nothing:
+        launches = "launch" if len(nothing) == 1 else "launches"
+        lines.append(
+            f"  {len(nothing)} {launches} ended before the first write (closed, suspended, stopped or crashed"
+            " within a few seconds; the file can't tell which): " + ", ".join(nothing))
+    return lines
+
+
+# A sample's counts added up over an hour, and those whose last value in the hour is what it held.
+UPTIME_SUMS = ("busy_ms", "turns", "presence_sent", "presence_failed")
+UPTIME_HELD = (
+    "mem_mb", "threads", "transcripts", "items_total", "built_total", "built_max", "read_work",
+    "early_sessions", "early_events", "md_newer", "md_older", "detected", "marked", "audio", "json",
+    "image_kb", "windows",
+)
+
+
+def by_uptime(events):
+    """Per session, a row per hour since launch: stalls, late frames, chat switches, memory and
+    the samples' counts, then the first hour with samples against the last, per recorded minute."""
+    lines = []
+    by_session = {}
+    for event in events:
+        by_session.setdefault(event.get("s", "?"), []).append(event)
+    for session, items in by_session.items():
+        hours = {}
+        for event in items:
+            hour = int(number(event.get("up")) // 3_600_000)
+            row = hours.setdefault(hour, {"minutes": 0, "stalls": 0, "stall_ms": 0, "late_s": 0, "switches": []})
+            name = event["e"]
+            if name == "perf.stall":
+                row["stalls"] += 1
+                row["stall_ms"] += int(number(event.get("ms")))
+            elif name == "perf.frames_late":
+                row["late_s"] += 1
+            elif name == "chat.switch":
+                row["switches"].append(number(event.get("ms")))
+            elif name == "perf.sample":
+                if event.get("reason") == "minute":
+                    row["minutes"] += 1
+                for key in UPTIME_SUMS:
+                    if key in event:
+                        row[key] = row.get(key, 0) + number(event[key])
+                for key in UPTIME_HELD:
+                    if key in event:
+                        row[key] = number(event[key])
+        if not hours:
+            continue
+        columns = ["hour", "minutes", "stalls", "stall_ms", "late_s", "switch_med", "switch_max", *UPTIME_SUMS, *UPTIME_HELD]
+        table = []
+        for hour in sorted(hours):
+            row = hours[hour]
+            switches = row["switches"]
+            row["switch_med"] = statistics.median(switches) if switches else None
+            row["switch_max"] = max(switches) if switches else None
+            row["hour"] = hour
+            table.append(row)
+        def show(value):
+            if value is None:
+                return "-"
+            return f"{value:.0f}" if isinstance(value, float) else str(value)
+        cells = [[show(row.get(column)) for column in columns] for row in table]
+        widths = [max(len(column), *(len(cell[index]) for cell in cells)) for index, column in enumerate(columns)]
+        lines.append(f"  Session {session}")
+        lines.append("  " + " ".join(column.rjust(width) for column, width in zip(columns, widths)))
+        for cell in cells:
+            lines.append("  " + " ".join(value.rjust(width) for value, width in zip(cell, widths)))
+        lines.append("  `up` is time since launch, and keeps counting while the device sleeps or the app is suspended.")
+        # Hours are compared per recorded minute: an iPhone records only in the foreground, and a
+        # last hour of a few minutes would otherwise look like everything got better.
+        recorded = [row for row in table if row["minutes"] > 0]
+        if len(recorded) < 2:
+            lines.append("  Fewer than two hours with a minute's sample: nothing to compare yet.")
+            continue
+        first, last = recorded[0], recorded[-1]
+        per_minute = {"stalls", "stall_ms", "late_s", *UPTIME_SUMS}
+        def rate(row, column):
+            value = row.get(column)
+            if value is None or column not in per_minute:
+                return value
+            return value / row["minutes"]
+        def shown(row, column):
+            value = rate(row, column)
+            if value is None or column not in per_minute:
+                return show(value)
+            return f"{value:.2f}".rstrip("0").rstrip(".") + "/min"
+        changes = []
+        for column in columns[2:]:
+            before, after = shown(first, column), shown(last, column)
+            if before != "-" and after != "-" and before != after:
+                changes.append(f"{column} {before} → {after}")
+        lines.append(
+            f"  Hour {first['hour']} ({first['minutes']} min) against hour {last['hour']} ({last['minutes']} min): "
+            + (", ".join(changes) if changes else "no change"))
+    return lines
+
+
+def worst_stalls(events, count=10):
+    stalls = [event for event in events if event["e"] in ("perf.stall", "perf.hang")]
+    stalls.sort(key=lambda event: -number(event.get("ms")))
+    lines = []
+    for stall in stalls[:count]:
+        sample = next(
+            (event for event in events
+             if event["e"] == "perf.sample" and event.get("reason") == "stall" and event.get("s") == stall.get("s")
+             and event["_at"] and stall["_at"] and 0 <= (event["_at"] - stall["_at"]).total_seconds() < 1),
+            None)
+        context = fields(stall, leave_out=("t", "up", "s", "e", "_at", "ms"))
+        lines.append(f"  {int(number(stall.get('ms'))):>6} ms  {clock(stall)}  {stall['e']}  {context}")
+        if sample:
+            lines.append("            " + fields(sample, leave_out=("t", "up", "s", "e", "_at", "reason")))
+    return lines
+
+
+def late_frame_bursts(events, count=10, gap=2.0):
+    """Runs of `perf.frames_late` seconds no more than `gap` seconds apart."""
+    bursts, current = [], None
+    for event in events:
+        if event["e"] != "perf.frames_late" or not event["_at"]:
+            continue
+        if current and event.get("s") == current["s"] and (event["_at"] - current["end"]).total_seconds() <= gap:
+            current["end"] = event["_at"]
+            current["late"] += int(number(event.get("count")))
+            current["frames"] += int(number(event.get("frames")))
+            current["worst"] = max(current["worst"], number(event.get("worst_ms")))
+            current["seconds"] += 1
+        else:
+            current = {
+                "s": event.get("s"), "start": event["_at"], "end": event["_at"],
+                "late": int(number(event.get("count"))), "frames": int(number(event.get("frames"))),
+                "worst": number(event.get("worst_ms")), "seconds": 1, "first": event,
+            }
+            bursts.append(current)
+    bursts.sort(key=lambda burst: (-burst["late"], -burst["worst"]))
+    lines = []
+    for burst in bursts[:count]:
+        lines.append(
+            f"  {burst['late']:>4} late of {burst['frames']:>5} frames over {burst['seconds']:>3} s, "
+            f"worst {burst['worst']:.1f} ms  {clock(burst['first'])}")
+    return lines
+
+
+def slowest_spans(events, count=20):
+    timings = {}
+    for event in events:
+        # Bursts of input and a reply's rate carry how long they lasted, not a wait.
+        if event["e"].startswith(("perf.", "ui.")) or event["e"] == "turn.rate" or "ms" not in event:
+            continue
+        name = event["e"]
+        if name == "rpc" and event.get("method"):
+            name = f"rpc {event['method']}"
+        timings.setdefault(name, []).append(number(event["ms"]))
+    rows = sorted(timings.items(), key=lambda item: -max(item[1]))
+    lines = [f"  {'name':<44} {'count':>6} {'median':>8} {'worst':>8}"]
+    for name, values in rows[:count]:
+        lines.append(f"  {name:<44} {len(values):>6} {statistics.median(values):>8.0f} {max(values):>8.0f}")
+    return lines
+
+
+def resources(events):
+    lines = []
+    for event in events:
+        if event["e"] != "perf.sample":
+            continue
+        lines.append(
+            f"  {clock(event)}  {event.get('reason', '?'):<6} cpu {event.get('cpu_pct', '-'):>6}%  "
+            f"mem {event.get('mem_mb', '-'):>7} MB  threads {event.get('threads', '-'):>3}  "
+            f"{event.get('thermal', '')}{'  low power' if event.get('low_power') is True else ''}  "
+            f"rows {event.get('rows', '-')}  kept {event.get('kept', '-')}")
+    return lines
+
+
+def before_marks(events, seconds=10):
+    lines = []
+    for index, mark in enumerate(events):
+        if mark["e"] != "perf.mark" or not mark["_at"]:
+            continue
+        lines.append(f"  Mark at {clock(mark)}: {fields(mark)}")
+        for event in events[:index]:
+            if event.get("s") != mark.get("s") or not event["_at"]:
+                continue
+            before = (mark["_at"] - event["_at"]).total_seconds()
+            if 0 <= before <= seconds:
+                lines.append(f"    -{before:.2f}s  {event['e']}  {fields(event)}")
+    return lines
+
+
+def summary(path):
+    events, metrickit, broken, empty = load(path)
+    out = [f"{len(events)} lines" + (f", {broken} broken lines skipped" if broken else "")]
+    parts = [
+        ("Sessions", sessions(events, empty)),
+        ("By uptime", by_uptime(events)),
+        ("Worst stalls", worst_stalls(events)),
+        ("Late-frame bursts", late_frame_bursts(events)),
+        ("Slowest timed steps", slowest_spans(events)),
+        ("CPU and memory", resources(events)),
+        ("The 10 seconds before each mark", before_marks(events)),
+        ("Apple's reports (MetricKit)", [f"  {name}" for name in metrickit]),
+    ]
+    for title, lines in parts:
+        out.append("")
+        out.append(title)
+        out.extend(lines or ["  None"])
+    return "\n".join(out)
+
+
+def main(argv):
+    if len(argv) != 2:
+        print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
+        return 64
+    print(summary(argv[1]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

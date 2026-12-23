@@ -37,6 +37,7 @@ enum MarkdownBlock: Equatable {
     }
 
     @MainActor private static var parsed = RecentCache<String, [MarkdownBlock]>(limit: 500)
+    @MainActor static var cacheSizes: (newer: Int, older: Int) { parsed.sizes }
     /// How many times `blocks(of:)` parsed rather than remembered, for tests to count.
     @MainActor private(set) static var parses = 0
 

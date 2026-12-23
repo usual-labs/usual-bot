@@ -226,6 +226,9 @@ final class ReadSync {
         work.append(Task { await operation() })
     }
 
+    /// Requests kept for `settled`, finished ones included until it runs: for diagnostics.
+    var workCount: Int { work.count }
+
     /// Waits for every request so far, and those they lead to, for tests.
     func settled() async {
         while !work.isEmpty {

@@ -161,6 +161,8 @@ struct ChatHistory: Equatable {
         @Environment(\.openSettings) private var openSettings
         @AppStorage(Zoom.key) private var zoom = Zoom.initialLevel(
             chatTextSize: UserDefaults.standard.integer(forKey: AppPreferences.textSizeKey))
+        /// Settings › Diagnostics records: Help › Mark a Slow Moment works.
+        @AppStorage(Diagnostics.recordKey) private var recordsDiagnostics = false
 
         /// For Help › Report a Problem; without it the window opens with whatever it last read.
         private let model: AppModel?
@@ -400,6 +402,11 @@ struct ChatHistory: Equatable {
                         .keyboardShortcut("/")
                         .disabled(window?.showShortcuts == nil)
                     Divider()
+                    // ⇧⌘M: no item in the app or macOS's own menus has it, and a text field
+                    // doesn't take it, so it works wherever the keyboard is.
+                    Button("Mark a Slow Moment") { model?.markSlowMoment() }
+                        .keyboardShortcut("m", modifiers: [.command, .shift])
+                        .disabled(!recordsDiagnostics)
                     // Shows everything a report would include; nothing is sent from the app.
                     Button("Report a Problem…") {
                         if let model { ProblemReportWindow.ask(model) }

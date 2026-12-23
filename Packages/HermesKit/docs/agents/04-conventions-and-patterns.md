@@ -19,6 +19,20 @@ until it's added there, and `chat`, `device` and `id` never go in. An error the 
 stable `ErrorCode`; a new code needs a row in `docs/guides/error-codes.md` (`ErrorCodeTests` checks
 the fixed ones).
 
+While Record diagnostics is on, `Diagnostics` also appends each `Trace` line to a JSON-lines file
+(`DiagnosticsLine` turns it into fields). `Trace.verbose` lines go to that file only, never the
+system log or the ring a problem report reads. `DiagnosticsLine.isPlain` is the one filter for
+words: no spaces, slashes, quotes, `@` or `:`, at most 40 characters, no run of 20 letters and
+digits mixing both (a key or hash), and dots only in a decimal, an event name or a gateway method
+(two dots only there, first word from `ReportRedaction.keptMethods`), so no sentence, path, token,
+dotted host or IPv4/IPv6 address gets in; a single plain word still does, a host name without dots
+included, so Trace's rule for callers is what keeps names out of the file. The turn `id` is the
+submission ID the gateway also logs, left as is on purpose so a recording lines up with its log. `Trace.tag` stays
+unsalted (the plugin's `push.tag` pins it), so the recorder hashes `chat`, `from` and `device` tags
+again with a per-install key kept beside the folder (`DiagnosticsKey`), never in an export. Spans
+ended with `logging: false` are written to the file anyway, so every gateway call is timed there.
+Off means no file, no buffer and no timers; `scripts/diagnostics-summary` reads an export.
+
 ## Maintenance rule
 
 Changes belong in their existing owning module. Add a top-level abstraction only when the current structure cannot clearly own the behavior; update this KB in the same turn.

@@ -51,6 +51,10 @@ extension EnvironmentValues {
 
     private static var found = RecentCache<Key, [DetectedItem]>(limit: 500)
     private static var markedBlocks = RecentCache<MarkKey, [MarkdownBlock]>(limit: 300)
+    /// What both caches hold, for diagnostics.
+    static var cacheSizes: (found: Int, marked: Int) {
+        (found.sizes.newer + found.sizes.older, markedBlocks.sizes.newer + markedBlocks.sizes.older)
+    }
 
     private struct MarkKey: Hashable {
         let source: String

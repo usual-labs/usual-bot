@@ -842,6 +842,7 @@ public final class ChatThread {
     public func send(_ text: String) {
         readBeforeLoad = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        Trace.verbose("ui.send", "chat=\(Trace.tag(contactID)) chars=\(text.count) files=0")
         if canSend, let notice = Self.leftOutNotice(for: text) {
             state.addNotice(notice)
             return
@@ -922,6 +923,7 @@ public final class ChatThread {
         }
         let queueing = state.isRunning
         guard queueing ? takesAttachments : canSendAttachments else { return false }
+        Trace.verbose("ui.send", "chat=\(Trace.tag(contactID)) chars=\(text.count) files=\(attachments.count)")
         #if DEBUG
             // No gateway to upload to: the files show by name, and queued ones wait as on one.
             if isDemo {

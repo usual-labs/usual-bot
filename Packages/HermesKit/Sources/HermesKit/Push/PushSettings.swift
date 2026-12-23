@@ -323,12 +323,14 @@ public final class PushSettings {
             }
             traced?.end("ok")
             reported(nil)
+            Diagnostics.count("presence_sent")
             lastNames = names
             reportedChat = .some(chat)
             reportedActive = active
         } catch {
             traced?.end("error=\(Trace.reason(error))")
             reported(error)
+            Diagnostics.count("presence_failed")
             Self.log.error("Couldn't report the open chat: \(AppModel.describe(error), privacy: .public)")
         }
     }

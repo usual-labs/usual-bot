@@ -11,6 +11,9 @@ struct RecentCache<Key: Hashable, Value> {
         self.limit = limit
     }
 
+    /// How many each generation holds, for diagnostics.
+    var sizes: (newer: Int, older: Int) { (newer.count, older.count) }
+
     mutating func value(_ key: Key) -> Value? {
         if let value = newer[key] { return value }
         guard let value = older.removeValue(forKey: key) else { return nil }
