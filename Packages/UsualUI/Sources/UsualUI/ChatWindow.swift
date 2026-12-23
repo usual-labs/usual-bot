@@ -109,6 +109,7 @@ extension ChatLinking {
                     jump = MessageJump(contactID: chat, itemID: itemID)
                 }
                 .environment(\.messageBoxTakesTyping, !showsPicture && !showsTable)
+                .environment(\.viewerCoversWindow, showsPicture || showsTable)
                 .modelEnvironment(model)
                 .environment(\.chatLinking, linking)
                 .environment(\.readMarking, ReadMarking(model))

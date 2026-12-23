@@ -668,6 +668,32 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **An `alignmentGuide` on an overlay's content was ignored** when placing the swipe's times past a
   row's edge: they sat inside the row, over your bubbles. `RevealedTime` uses a zero-width frame
   the text overflows instead.
+- **SwiftUI doesn't ask a message's AppKit text view where its first line sits.** Aligned to
+  `.firstTextBaseline`, the Mac's swiped-in times (`StripTime`) sat level with the text view's
+  top, over 14 pt high, even with `firstBaselineOffsetFromTop` overridden. `MessageText` gives
+  the guide itself, from the baseline `MessageTextView.sizeThatFits` measures (`FirstBaseline`);
+  `TimeRevealTests` measures it within a point.
+- **AppKit tracks a trackpad gesture from its first event and takes the rest from the queue**
+  (`NSScrollingBehaviorConcurrentVBL`, seen with phased events made in a test, December 2026).
+  `super.scrollWheel` given a gesture's `mayBegin` or `began` runs a loop on the main thread that
+  takes the gesture's later events, its coasting included, straight from the event queue: a
+  subclass's `scrollWheel` hears none of them. So `TimeSwipe` holds `mayBegin` with the rest until
+  a swipe is decided, and hands a scroll on by putting the later events back at the front of the
+  queue (they come back as copies, matched by time and content) before giving AppKit the first.
+  Whether AppKit is still scrolling when fingers land (they stop a coast) is AppKit's live scroll
+  (`willStartLiveScroll` to `didEndLiveScroll`), not a flag kept from momentum events, which it
+  may take itself.
+- **Posting an event outside a nested run of the main run loop ends a Swift Testing run.**
+  `NSApp.postEvent` stops the run loop's current run; in a test that's the runner's own, which
+  then exits with status 0 after the test, unreported, and runs nothing after it. The trackpad
+  event tests post and dequeue inside a run of their own (`Chat.nested`). They're still off unless
+  `USUALBOT_EVENT_TESTS=1`, and `scripts/check.sh events` (a CI step) runs each in its own process
+  and checks that it ran.
+- **What made events can't show.** AppKit ignores made coasting (nothing coasts, and a coast
+  that starts without a gesture hangs its loop), so "fingers land on a coast" is given as AppKit's
+  live-scroll notifications. Made events have no window, so `NSWindow.sendEvent` drops them: the
+  tests hit-test themselves. A code block's or table card's scroll view keeps a vertical made
+  gesture, with or without the swipe. Not yet felt on a real trackpad or Magic Mouse.
 - **Unverified on iPhone:** the 44 pt hit areas from `touchTarget` (negative padding, so they spill past the control; a scroll view's edge may still clip them), the VoiceOver React action's reaction sheet, and whether VoiceOver reads a message group's author label on the way in.
 
 ## Message box

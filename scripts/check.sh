@@ -1,10 +1,12 @@
 #!/bin/sh
 # The same checks as CI, which runs each part as its own step.
 #
-# Usage: scripts/check.sh [--fast | apple | web | image | macos | ios]
+# Usage: scripts/check.sh [--fast | apple | events | web | image | macos | ios]
 #   (nothing)  everything: the Apple apps' checks, the web client's, its image and both app builds
-#   --fast     everything but the two app builds and the image
+#   --fast     everything but the two app builds and the image, and the trackpad event tests
+#              when the swipe's sources are as on origin/main
 #   apple      lint, the checks and both Swift test suites (CI's macOS job)
+#   events     the trackpad event tests, one process each (a step of CI's macOS job)
 #   web        the release scripts' tests, and the web client's types, lint, tests, build and
 #              browser tests (CI's web job)
 #   image      the web client's Docker image
@@ -32,6 +34,52 @@ checks() {
     swift test --package-path Packages/UsualUI
 }
 
+# The trackpad event tests (`TimeSwipeEventTests`) hand made scroll events to AppKit, whose state
+# after a gesture it tracked stays for the process: one process a test. Each must run exactly one
+# test and pass; a hang ends its process, failing.
+events() {
+    xcode
+    tests=Packages/UsualUI/Tests/UsualUITests/TimeSwipeEventTests.swift
+    swift build --package-path Packages/UsualUI --build-tests
+    # The suite's tests: each `func` after an `@Test`, up to the suite's end.
+    names=$(awk '/^    struct EventTestRun/ { exit } /@Test/ { test = 1 }
+        test && match($0, /func [A-Za-z0-9_]+\(/) { print substr($0, RSTART + 5, RLENGTH - 6); test = 0 }' "$tests")
+    [ -n "$names" ] || { echo "No trackpad event tests in $tests." >&2; return 1; }
+    failed=
+    for name in $names; do
+        status=0
+        log=$(USUALBOT_EVENT_TESTS=1 swift test --package-path Packages/UsualUI --skip-build \
+            --filter "TimeSwipeEventTests/$name\\(" 2>&1) || status=$?
+        if [ "$status" -ne 0 ] || ! printf '%s\n' "$log" | grep -q 'Test run with 1 test in 1 suite passed'; then
+            printf '%s\n' "$log" | grep -v '^\[' | tail -30 >&2
+            failed="$failed $name"
+        fi
+    done
+    [ -z "$failed" ] || { echo "Trackpad event tests that failed or didn't run:$failed" >&2; return 1; }
+    echo "$(printf '%s\n' "$names" | wc -l | tr -d ' ') trackpad event tests passed."
+}
+
+# What the trackpad event tests cover: `--fast` runs them (a minute or two) only when one of
+# these differs from where this branch left `origin/main`, or that can't be told.
+swipe_paths="
+    Packages/UsualUI/Sources/UsualUI/Thread/TimeSwipe.swift
+    Packages/UsualUI/Sources/UsualUI/Thread/MessageSwipes.swift
+    Packages/UsualUI/Sources/UsualUI/Thread/TranscriptScrollView.swift
+    Packages/UsualUI/Sources/UsualUI/Thread/TranscriptScroller.swift
+    Packages/UsualUI/Sources/UsualUI/Thread/TranscriptWheel.swift
+    Packages/UsualUI/Tests/UsualUITests/TimeSwipeEventTests.swift
+    scripts/check.sh"
+
+events_if_changed() {
+    base=$(git merge-base origin/main HEAD 2>/dev/null) || { events; return; }
+    # shellcheck disable=SC2086 # one path per word
+    if git diff --quiet "$base" -- $swipe_paths; then
+        echo "Trackpad event tests skipped: the swipe's sources and tests are as on origin/main (scripts/check.sh events runs them)."
+    else
+        events
+    fi
+}
+
 # The release scripts' tests need Node, which CI's web job has.
 web() {
     node --test scripts/*.test.mjs
@@ -53,12 +101,13 @@ build() {
 }
 
 case "${1:-}" in
-    '') checks; web; image; build macOS; build 'iOS Simulator' ;;
-    --fast) checks; web ;;
+    '') checks; events; web; image; build macOS; build 'iOS Simulator' ;;
+    --fast) checks; events_if_changed; web ;;
     apple) checks ;;
+    events) events ;;
     web) web ;;
     image) image ;;
     macos) build macOS ;;
     ios) build 'iOS Simulator' ;;
-    *) echo "Pick --fast, apple, web, image, macos or ios, not $1." >&2; exit 64 ;;
+    *) echo "Pick --fast, apple, events, web, image, macos or ios, not $1." >&2; exit 64 ;;
 esac

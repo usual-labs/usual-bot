@@ -20,8 +20,9 @@
   one Linux job for the web client and its image (`web`, `image`) on pushes and PRs (skipped for
   documentation-only changes; the macOS job also for web-only ones), gated by the required `build`
   job; `.github/workflows/web-image.yml` publishes the web image on each upload's `vX.Y.Z` tag
-- `scripts/check.sh` — the same checks locally (`--fast` skips the app builds and the image;
-  `apple`, `web`, `image`, `macos`, `ios` run one part);
+- `scripts/check.sh` — the same checks locally (`--fast` skips the app builds and the image, and
+  the trackpad event tests when the swipe is unchanged; `apple`, `events`, `web`, `image`, `macos`,
+  `ios` run one part);
   `scripts/xcode.sh` — picks the Xcode in `.xcode-version` for it and `testflight.sh`;
   `scripts/check-test-waits.sh` — rejects unexplained fixed sleeps in tests;
   `scripts/check-shortcuts.sh` (with `scripts/fixtures/HotKeyCheck.swift`) — checks the Mac hot

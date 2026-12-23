@@ -66,6 +66,9 @@ struct UsualBotApp: App {
                 || ProcessInfo.processInfo.arguments.contains("--demo")
                 || ProcessInfo.processInfo.arguments.contains("--demo-long-chat")
                 || ProcessInfo.processInfo.arguments.contains("--demo-first-run")
+                // -demo-times opens every Mac chat with its times shown, as a two-finger swipe to
+                // the left shows them (`TimeSwipe`), for screenshots.
+                || ProcessInfo.processInfo.arguments.contains("-demo-times")
             let model =
                 demo
                 ? AppModel.demo(

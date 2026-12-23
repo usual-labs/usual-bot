@@ -697,6 +697,7 @@ struct ContactsSplitView<Footer: View>: View {
             .diagnosticsSheet("table", isOn: showsTable)
             .tracksCommandHeld($commandHeld)
             .environment(\.messageBoxTakesTyping, !showsPalette && !showsPicture && !showsTable)
+            .environment(\.viewerCoversWindow, showsPicture || showsTable)
             .coversTooltips(showsPalette)
             .overlay {
                 if showsPalette {

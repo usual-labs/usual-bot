@@ -26,21 +26,20 @@ enum DateLabels {
         return labels
     }
 
-    /// "Today 12:27 PM", "Yesterday 9:05 AM", "Monday 4:10 PM", "Oct 12, 4:10 PM", or with the
-    /// year once it's another year's.
-    static func text(for date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
-        let time = date.formatted(.dateTime.hour().minute())
+    /// "Today 12:27 PM", "Yesterday 9:05 AM", and anything older than yesterday by its date:
+    /// "Fri, Dec 18, 6:51 PM", with the year once it isn't this year's. The day and the time are
+    /// each the system's format, so the locale and the 24-hour setting apply; joined here, as the
+    /// system's own joined form says "Dec 18 at 6:51 PM".
+    static func text(
+        for date: Date, now: Date = .now, calendar: Calendar = .current, locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let time = date.formatted(style.hour().minute())
         if calendar.isDate(date, inSameDayAs: now) { return String(localized: "Today \(time)") }
         if calendar.isDateInYesterday(date, relativeTo: now) { return String(localized: "Yesterday \(time)") }
-        let days = calendar.dateComponents(
-            [.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now))
-        if let days = days.day, days > 0, days < 7 {
-            return date.formatted(.dateTime.weekday(.wide).hour().minute())
-        }
-        if calendar.isDate(date, equalTo: now, toGranularity: .year) {
-            return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
-        }
-        return date.formatted(.dateTime.year().month(.abbreviated).day().hour().minute())
+        var day = style.weekday(.abbreviated).month(.abbreviated).day()
+        if !calendar.isDate(date, equalTo: now, toGranularity: .year) { day = day.year() }
+        return String(localized: "\(date.formatted(day)), \(time)", comment: "A date line: the day, then the time")
     }
 
     /// The time alone, for a message you point at.
