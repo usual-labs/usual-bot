@@ -102,6 +102,27 @@ struct CanonicalGatewayTests {
         #expect(thread.usage?.input == 10)
     }
 
+    /// A call's turn is marked for Hermes's spoken-reply note on the Webapp too.
+    @Test func aSpokenSendReachesTheWebappAsAVoiceTurn() async throws {
+        let recording = try RecordedGatewayTests.Recording("canonical-chat-turn")
+        let (channel, gateway) = try await connect(recording)
+        let thread = ChatThread(contactID: "scout", channel: { channel })
+        let routing = route(channel, to: thread)
+        defer { routing.forEach { $0.cancel() } }
+        thread.open(knownID: nil, dialect: .canonical)
+        _ = try await gateway.answer(0, method: "session.list", result: recording.result(of: "session.list"))
+        _ = try await gateway.answer(1, method: "session.create", result: recording.result(of: "session.create"))
+        _ = try await gateway.answer(2, method: "session.resume", result: recording.result(of: "session.resume"))
+        try await waitUntilOnMain { thread.isAttached }
+
+        thread.send("What's on this week?", spoken: true)
+        let submitted = try await gateway.answer(
+            3, method: "prompt.submit", result: recording.result(of: "prompt.submit"))
+        #expect(submitted["voice_turn"] == true)
+        #expect(submitted["text"] == "What's on this week?")
+        #expect(submitted["surface"] == nil)
+    }
+
     @Test func anApprovalAskedAsAnEventIsAnsweredOnTheGateway() async throws {
         let recording = try RecordedGatewayTests.Recording("canonical-approval")
         let (channel, gateway) = try await connect(recording)

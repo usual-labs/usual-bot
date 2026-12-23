@@ -157,4 +157,41 @@ struct VoiceLiveTests {
             ])
         #expect(thread.state.items.map(\.content) == [.user("check the backups")])
     }
+
+    /// A call's words ask Hermes for a short, speakable reply; the chat keeps them as said.
+    @Test func aSpokenSendIsAVoiceTurn() async throws {
+        let (thread, gateway) = try await openLegacy()
+        thread.send("What's on this week?", spoken: true)
+        let params = try await gateway.answer(1, method: "prompt.submit", result: ["status": "streaming"])
+        #expect(params == ["session_id": "live-1", "text": "What's on this week?", "voice_turn": true])
+        #expect(thread.state.items.map(\.content) == [.user("What's on this week?")])
+    }
+
+    @Test func aPlainSendIsNoVoiceTurn() async throws {
+        let (thread, gateway) = try await openLegacy()
+        thread.send("What's on this week?")
+        let params = try await gateway.answer(1, method: "prompt.submit", result: ["status": "streaming"])
+        #expect(params == ["session_id": "live-1", "text": "What's on this week?"])
+        #expect(thread.state.items.map(\.content) == [.user("What's on this week?")])
+    }
+
+    /// Words that land mid-reply steer it, as typed: Hermes takes no `voice_turn` there.
+    @Test func aSpokenSendWhileAReplyRunsSteersAsTyped() async throws {
+        let (thread, gateway) = try await openLegacy(running: true)
+        thread.send("Also the weekend", spoken: true)
+        let params = try await gateway.answer(1, method: "session.steer", result: ["status": "queued"])
+        #expect(params == ["session_id": "live-1", "text": "Also the weekend"])
+    }
+
+    private func openLegacy(running: Bool = false) async throws -> (ChatThread, ScriptedGateway) {
+        let gateway = ScriptedGateway()
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
+        await channel.start()
+        let thread = ChatThread(contactID: "ops", channel: { channel })
+        thread.open(knownID: "stored-1", dialect: .legacy)
+        let resumed: JSONValue = ["session_id": "live-1", "running": .bool(running), "messages": .array([])]
+        _ = try await gateway.answer(0, method: "session.resume", result: resumed)
+        try await waitUntilOnMain { thread.isAttached }
+        return (thread, gateway)
+    }
 }

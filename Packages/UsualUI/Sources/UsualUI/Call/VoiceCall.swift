@@ -273,7 +273,7 @@ final class VoiceCall: CallHearing {
                 try? await Task.sleep(for: .milliseconds(100))
             }
             guard phase == .thinking, replyStart == nil else { return }
-            thread.send(words)
+            thread.send(words, spoken: true)
             sentAt = .now
             replyStart = thread.state.items.count
             reply = SpokenReply()

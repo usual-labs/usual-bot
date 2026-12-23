@@ -284,7 +284,7 @@ final class GatewayCall: CallEngine, CallHearing {
             return
         }
         transcript.append(VoiceCall.Line(fromYou: true, text: words))
-        thread.send(words)
+        thread.send(words, spoken: true)
         sentAt = now
         replyStart = thread.state.items.count
         detector.startAfter = TurnDetector.bargeInAfter
