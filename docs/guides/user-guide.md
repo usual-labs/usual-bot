@@ -932,7 +932,9 @@ Bot's name above the chat):
   gateway can't transcribe, the box says why; **Use On-device** turns the same recording into
   words on your device instead.
 - **Voice calls.** Tap the waveform button to call the Bot. It hears you, answers aloud as it
-  writes, and stops when you talk over it. The conversation is saved in the chat as usual. The call
+  writes, and stops when you talk over it. The conversation is saved in the chat as usual. In an
+  On-device or Gateway call the Bot answers briefly, for speaking (Hermes 1.0.3 or later), and the
+  chat keeps your words as you said them. The call
   bar above the message box has the transcript, mute, end and settings, where you pick the voice,
   speed and engine:
   - **On-device** speech uses Apple's speech recognition and voices. Free. Your words are

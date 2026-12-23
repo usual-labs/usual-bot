@@ -839,7 +839,10 @@ public final class ChatThread {
     public var canSend: Bool { phase == .ready && sessionID != nil }
 
     /// Sends a message. While the agent works, the message steers the running turn instead.
-    public func send(_ text: String) {
+    /// `spoken` marks a call's turn `voice_turn`, as Hermes's own app does: from Hermes 1.0.3 the
+    /// model's copy gets a note asking for a short, speakable reply, and the chat keeps the words.
+    /// Only a plain new turn carries it; commands, steers and held messages go as typed.
+    public func send(_ text: String, spoken: Bool = false) {
         readBeforeLoad = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         Trace.verbose("ui.send", "chat=\(Trace.tag(contactID)) chars=\(text.count) files=0")
@@ -906,7 +909,8 @@ public final class ChatThread {
             return
         }
         state.sendLocally(text)
-        Task { await submit(text, sessionID: sessionID, channel: channel) }
+        let extra: [String: JSONValue] = spoken ? ["voice_turn": true] : [:]
+        Task { await submit(text, sessionID: sessionID, channel: channel, extra: extra) }
     }
 
     /// Uploads `attachments` to the chat, then sends them with `text`. Returns whether the message

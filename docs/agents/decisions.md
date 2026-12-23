@@ -687,6 +687,16 @@ read at Hermes `2bd378ed1b`.
   to GPT-Live. Hermes's `chained` mode stays On-device, for the reason dictation is opt-in: Gateway
   sends your voice off the device and both providers may bill. Voice, speed and language are the
   gateway's: neither speech route takes them.
+- **On-device and Gateway calls mark each new turn `voice_turn: true`,** as Hermes's own app does
+  for its chained voice chat (GPT-Live hand-offs stay `surface: voice-live`, which Hermes says
+  isn't a voice turn). From Hermes 1.0.3 the model's copy of the message gets Hermes's note
+  asking for one to three short, plain sentences, plus the profile's `voice.instructions`;
+  `voice.concise_responses: false` turns it off. The turn also runs on `auxiliary.voice_chat`,
+  which by default keeps the Bot's model with reasoning off. Nothing is stored: the note rides the
+  message's `api_content`, so the chat keeps your words (source finding, not run). Before 1.0.3
+  only the route changes. Words that land mid-reply steer it as typed: Hermes's spoken steer
+  (`voice_aside`) isn't sent. The note asks the model to say details are in the chat, which a
+  spoken reply may not hold; Hermes's app does the same.
 - **The device decides when your turn ends,** after 1.1 s of quiet on the microphone
   (`TurnDetector`). A gateway that can't stream sends no words until the end, so its words only
   keep a turn open. Each turn streams to `transcribe-stream` and, without final words, uploads as
