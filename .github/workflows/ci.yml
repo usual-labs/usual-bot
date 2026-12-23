@@ -78,6 +78,9 @@ jobs:
       - name: Lint, checks and both test suites
         run: scripts/check.sh apple
 
+      - name: Trackpad event tests, one process each
+        run: scripts/check.sh events
+
       - name: Build macOS
         run: scripts/check.sh macos
 

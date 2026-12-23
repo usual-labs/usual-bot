@@ -3,7 +3,7 @@
     import SwiftUI
 
     /// Under the window's toolbar, its own area (not a message's) is the title bar's empty space.
-    final class TranscriptScrollView: NSScrollView, TitleBarBackground {
+    final class TranscriptScrollView: TimeSwipeScrollView, TitleBarBackground {
         var changed: (ConversationViewport) -> Void = { _ in }
         var scrollingByHand: (Bool) -> Void = { _ in }
         var marked: () -> Void = {}

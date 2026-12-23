@@ -107,7 +107,9 @@ Run the same checks as CI, including both app builds:
 scripts/check.sh
 ```
 
-`scripts/check.sh --fast` skips the builds while you work. On your Mac it and
+`scripts/check.sh --fast` skips the builds while you work, and the trackpad event tests unless the
+swipe's sources differ from `origin/main` (the list is in the script). `scripts/check.sh events`
+runs only those tests, one process each, as a step of CI does. On your Mac it and
 `scripts/testflight.sh` run at Utility priority, so a Hermes gateway on the same Mac keeps up with
 the app while they build. `USUALBOT_FULL_SPEED=1 scripts/check.sh` runs at the usual priority.
 
@@ -143,6 +145,7 @@ Debug builds read these environment variables:
 | `--demo-update`, with the demo | Below the chat list, offers a made-up Usual Bot 0.7.0. Update opens a made-up TestFlight page; Later hides it, and Settings › About still offers it. Asks nothing. |
 | `--demo-updated`, with the demo | Shows the one-time tip after an update ("Updated to 0.6.0."). Show Me opens TestFlight; the close button hides it. With `--demo-update` too, the newer build's banner wins until Later. Asks nothing. |
 | `--demo-long-chat` | Runs the demo with long, uneven chats (tool lines, lists, tables and code included) and a room to check scrolling, app switching and reflow. Never connects. |
+| `-demo-times YES` | Runs the demo with every Mac chat showing each message's time, as a two-finger swipe to the left does, for screenshots. Give it a value, or put it last: like any `-name`, it takes the argument after it as its value. |
 | `--demo-quotes`, with the demo | Leaves two quotes waiting in the open chat's message box (`-selectedContact`, or Forge), one with a reply to it. |
 | `--demo-first-run` | Runs the demo signed out, on the Welcome screen. On the Mac a made-up "Hermes is on this Mac" card shows, and Get Hermes keeps looking. Any sign-in enters the demo. Never connects. |
 | `--demo-youre-in`, with the demo | Opens on "You're in", as after a gateway's first sign-in. It asks for Simple or Advanced only while neither is stored. |

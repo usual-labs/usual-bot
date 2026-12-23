@@ -18,6 +18,8 @@
         @State private var buttonSize = CGSize(width: 90, height: ReplyButton.height)
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         private var foundWords = FoundWords()
+        /// Where the first line sits, as last measured.
+        @State private var baseline = FirstBaseline()
 
         var body: some View {
             let anchor = quoteSelection == nil || replying != nil ? nil : selection?.anchor
@@ -25,8 +27,11 @@
             MessageTextView(
                 content: content, highlight: foundWords.highlight,
                 reply: quoteSelection == nil ? nil : { replying = $0 },
-                holding: replying != nil, button: button
+                holding: replying != nil, button: button, baseline: baseline
             ) { selection = $0 }
+            // SwiftUI doesn't ask AppKit's view where its words sit: what lines up with the first
+            // line (`StripTime`) would line up with the top.
+            .alignmentGuide(.firstTextBaseline) { baseline.offset ?? $0[.top] }
             .overlay {
                 if let selection, let button {
                     ReplyButton { replying = selection }
@@ -131,6 +136,7 @@
         let holding: Bool
         /// Where Reply is drawn over the text.
         let button: CGRect?
+        let baseline: FirstBaseline
         let selected: (SelectedWords?) -> Void
 
         func makeNSView(context: Context) -> SelectableTextView {
@@ -148,8 +154,17 @@
 
         func sizeThatFits(_ proposal: ProposedViewSize, nsView view: SelectableTextView, context: Context) -> CGSize? {
             view.show(content)
-            return view.fittingSize(width: proposal.width)
+            let size = view.fittingSize(width: proposal.width)
+            baseline.offset = view.firstBaselineOffsetFromTop
+            return size
         }
+    }
+
+    /// The first line's baseline from the top, measured as SwiftUI sizes the text, for the
+    /// alignment guide asked for next. Not watched: it changes only with a new size, which lays
+    /// the row out anyway.
+    final class FirstBaseline {
+        var offset: CGFloat?
     }
 
     /// Selectable, never editable. Measures itself with a second layout manager on the same text,
@@ -314,6 +329,13 @@
             let size = CGSize(width: min(ceil(used.width), width), height: ceil(used.height))
             sizes[width] = size
             return size
+        }
+
+        /// Where the first line sits, for what lines up with it (`StripTime`), as last measured.
+        override var firstBaselineOffsetFromTop: CGFloat {
+            guard measuring.numberOfGlyphs > 0 else { return super.firstBaselineOffsetFromTop }
+            let line = measuring.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil)
+            return line.minY + measuring.location(forGlyphAt: 0).y
         }
 
         // MARK: Selection

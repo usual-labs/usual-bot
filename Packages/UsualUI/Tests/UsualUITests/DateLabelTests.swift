@@ -39,13 +39,47 @@ struct DateLabelTests {
         #expect(labels.isEmpty)
     }
 
-    @Test func olderDatesNameTheDayOrTheDate() {
-        let threeDaysAgo = now.addingTimeInterval(-3 * 86_400)
-        #expect(
-            DateLabels.text(for: threeDaysAgo, now: now, calendar: calendar)
-                == threeDaysAgo.formatted(.dateTime.weekday(.wide).hour().minute()))
-        let lastYear = calendar.date(byAdding: .year, value: -1, to: now) ?? now
-        #expect(
-            DateLabels.text(for: lastYear, now: now, calendar: calendar).contains(lastYear.formatted(.dateTime.year())))
+    // The owner's rule: anything older than yesterday shows its date, with the weekday, and the
+    // year once it isn't this year's. A fixed Friday evening in a fixed zone, so the words are
+    // the same on any Mac.
+    private static let zone = TimeZone(identifier: "America/Los_Angeles")!
+    private static func fixed(_ locale: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        calendar.locale = Locale(identifier: locale)
+        return calendar
+    }
+    private static func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        fixed("en_US").date(
+            from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+    }
+    /// Monday, Dec 21 2026, 10 AM.
+    private static let monday = date(2026, 12, 21, 10, 0)
+
+    private func words(_ date: Date, _ locale: String) -> String {
+        let calendar = Self.fixed(locale)
+        return DateLabels.text(for: date, now: Self.monday, calendar: calendar, locale: calendar.locale!)
+            .replacingOccurrences(of: "\u{202F}", with: " ")
+    }
+
+    @Test func todayAndYesterdayKeepTheirWords() {
+        #expect(words(Self.date(2026, 12, 21, 9, 5), "en_US") == "Today 9:05 AM")
+        #expect(words(Self.date(2026, 12, 20, 16, 10), "en_US") == "Yesterday 4:10 PM")
+        #expect(words(Self.date(2026, 12, 20, 16, 10), "en_GB") == "Yesterday 16:10")
+    }
+
+    @Test func thisWeekShowsTheDateNotABareWeekday() {
+        #expect(words(Self.date(2026, 12, 18, 18, 51), "en_US") == "Fri, Dec 18, 6:51 PM")
+        #expect(words(Self.date(2026, 12, 18, 18, 51), "en_GB") == "Fri 18 Dec, 18:51")
+    }
+
+    @Test func thisYearShowsTheDate() {
+        #expect(words(Self.date(2026, 10, 12, 16, 10), "en_US") == "Mon, Oct 12, 4:10 PM")
+        #expect(words(Self.date(2026, 10, 12, 16, 10), "en_GB") == "Mon 12 Oct, 16:10")
+    }
+
+    @Test func lastYearAddsTheYear() {
+        #expect(words(Self.date(2025, 12, 18, 18, 51), "en_US") == "Thu, Dec 18, 2025, 6:51 PM")
+        #expect(words(Self.date(2025, 12, 18, 18, 51), "en_GB") == "Thu, 18 Dec 2025, 18:51")
     }
 }
