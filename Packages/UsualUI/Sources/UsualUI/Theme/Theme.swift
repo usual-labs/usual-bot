@@ -71,6 +71,9 @@ public enum Theme {
     /// A button drawn on those pop-ups (Needs You's Update): white with `cardOnGlassEdge` in light,
     /// as a bordered button is, and a lighter grey in dark.
     static let buttonOnGlass = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkOpacity: 0.18)
+    /// Under ✕ and Stop in the iPhone's dictation bar: a clear step from the box, so their `ink`
+    /// glyphs read as buttons (5.3:1 dark, 11.6:1 light). No one system fill does both.
+    static let dictationButton = Color(light: 0xCACAD0, dark: 0x636366)
     /// Under the Mac picture viewer's round glass buttons: dark enough that their white glyphs
     /// read at 4.5:1 over a white picture (55 % measured 4.6:1, too close), and over the dark
     /// backdrop they look as they did without it.

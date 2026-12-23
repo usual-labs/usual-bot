@@ -16,6 +16,9 @@ struct MicButton: View {
     var talking = false
     /// Send was pressed while dictating, or push-to-talk let go: the message goes once the words are in.
     var sending = false
+    /// The iPhone's dictation bar: Stop on a lighter circle, which edits once the words are in
+    /// (`stopToEdit`), and dims once Send is pressed, its spinner then on Send.
+    var bar = false
     let start: () -> Void
     @Environment(\.composerButtonSize) private var size
     #if os(iOS)
@@ -50,7 +53,7 @@ struct MicButton: View {
     var body: some View {
         // The ✕ beside the waveform cancels, so there's no Stop to tap twice and throw the
         // recording away.
-        if dictation.state == .transcribing {
+        if dictation.state == .transcribing, !(bar && sending) {
             ProgressView()
                 .controlSize(.small)
                 .frame(width: size, height: size)
@@ -71,7 +74,7 @@ struct MicButton: View {
             if talking, let talk {
                 talk.send()
             } else if dictation.isListening {
-                dictation.stop()
+                if bar { dictation.stopToEdit() } else { dictation.stop() }
             } else {
                 start()
             }
@@ -80,7 +83,8 @@ struct MicButton: View {
             ComposerGlyph(
                 systemImage: glyph, scale: dictation.isActive ? Self.stopScale : 13, inked: dictation.isActive)
         }
-        .composerGlass()
+        .composerGlass(raised: bar && dictation.isActive)
+        .disabled(bar && !DictationBar.stopEnabled(sending: sending))
         .overlay {
             if let secondsLeft = dictation.secondsLeft {
                 Circle()
@@ -113,7 +117,10 @@ struct MicButton: View {
             throughGateway && !talking && !dictation.isListening ? String(localized: "Dictate") : label,
             shortcut: shortcut, hint: false
         )
-        .accessibilityHint(Text(verbatim: TipShortcut.said(label, shortcut)))
+        .accessibilityHint(
+            bar && dictation.isListening && !talking
+                ? Text("Keeps your words to edit") : Text(verbatim: TipShortcut.said(label, shortcut))
+        )
         .accessibilityLabel(Text(label))
         .accessibilityActions {
             if let talk, !dictation.isActive {
@@ -207,14 +214,24 @@ struct DictationCancelButton: View {
     let dictation: Dictation
     /// Drops the recording and anything waiting to send with it.
     let cancel: () -> Void
+    /// The iPhone's dictation bar: on a lighter circle, and VoiceOver hears that it discards.
+    var bar = false
 
     var body: some View {
         Button(action: cancel) {
             ComposerGlyph(systemImage: "xmark", scale: 12, inked: true)
         }
-        .composerGlass()
+        .composerGlass(raised: bar)
         .tip(label)
         .accessibilityLabel(Text(label))
+        .modifier(DiscardHint(on: bar))
+    }
+
+    private struct DiscardHint: ViewModifier {
+        let on: Bool
+        func body(content: Content) -> some View {
+            if on { content.accessibilityHint(Text("Discards what you said")) } else { content }
+        }
     }
 
     private var label: String {
@@ -229,6 +246,8 @@ struct DictationCancelButton: View {
 struct DictationWaveform: View {
     let levels: [Double]
     var transcribing = false
+    /// The bars' greatest height; the button's when `nil`.
+    var height: CGFloat?
     @Environment(\.composerButtonSize) private var size
 
     static let bar: CGFloat = 3
@@ -246,7 +265,7 @@ struct DictationWaveform: View {
                 x += step
             }
         }
-        .frame(height: size)
+        .frame(height: height ?? size)
         .opacity(transcribing ? 0.3 : 0.8)
         .animation(.easeOut(duration: 0.2), value: transcribing)
         .accessibilityElement()

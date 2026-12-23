@@ -896,14 +896,17 @@ Bot's name above the chat):
 ## Dictation and voice calls
 
 - **Dictation.** Tap the mic beside Send and speak; your words go after anything already in the
-  box. They appear as you talk, recognised on the device when it can, above a row with a waveform
-  of your voice. Tap Stop to edit them, Send to stop and send them in one tap, or ✕ to drop the
-  recording and take its words back out. Send works even before any words show: it waits for your
-  last words, with a spinner in the mic's place, then sends them once, and ✕ still cancels until
-  they're in. Return does the same as Send. If nothing was heard, nothing is sent; if the words
-  can't be had, they stay in the box with the reason. Typing while you dictate stops it, so your typing stays; tap the
-  mic again to add more after it. On the Mac, ⌘D starts it too: press it again to stop, or hold
-  ⌘D while you talk and let go to stop.
+  box. On iPhone the keyboard goes down, and your words appear in grey as you talk, recognised on
+  the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The box grows a
+  line at a time up to three, then shows the newest lines. **Preparing…** shows until the
+  microphone starts. Tap Stop to edit your words: the keyboard comes up with the cursor after them.
+  Tap Send to stop and send in one tap: **Sending…** shows until your last words are in, and the
+  keyboard stays down. ✕ discards what you said. Taps on the words do nothing while you dictate. On
+  the Mac the words show above a row with the waveform: Stop, Send and ✕ do the same, with a
+  spinner in the mic's place while Send waits. Return does the same as Send. If nothing was heard,
+  nothing is sent; if the words can't be had, they stay in the box with the reason. Typing while
+  you dictate stops it, so your typing stays; tap the mic again to add more after it. On the Mac,
+  ⌘D starts it too: press it again to stop, or hold ⌘D while you talk and let go to stop.
 - **Hold to talk (iPhone).** Hold the mic instead of tapping it: it listens while you hold, and
   sends what it heard when you let go, in chats and rooms alike. Slide your finger away before
   letting go to cancel. The keyboard stays down meanwhile. With VoiceOver, the mic's **Talk, then
@@ -924,13 +927,14 @@ Bot's name above the chat):
 - **Dictation through your gateway.** In **Settings › Voice › Dictation**, choose **Gateway** to
   have the Bot's own speech-to-text on Hermes hear you instead. Your voice goes to your gateway,
   which may send it on to a paid service, depending on how its speech-to-text is set up. Words
-  appear as you talk if the gateway streams them; otherwise they come all at once after you stop,
-  while **Transcribing…** shows where they'll go and a spinner takes the mic's place. Tap ✕ then to
-  cancel, or Send to send them as soon as they arrive. Dictation stops by itself after 10 minutes,
-  without sending; its
-  ring counts down the last 15 seconds. In a room, the gateway's own profile hears you. If the
-  gateway can't transcribe, the box says why; **Use On-device** turns the same recording into
-  words on your device instead.
+  appear as you talk if the gateway streams them; otherwise the box says **Listening. Your words
+  appear when you stop.**, and they come all at once after you stop, while **Transcribing…** shows
+  where they'll go and a spinner takes the mic's place. Tap ✕ then to cancel, or Send to send them
+  as soon as they arrive. Dictation stops by itself after 10 minutes, without sending; its ring
+  counts down the last 15 seconds. In a room, the gateway's own profile hears you. If the gateway
+  can't transcribe, the box says why. On iPhone, **Try Again** sends the same recording to your
+  gateway once more, and the words land in the box unsent; on the Mac, **Use On-device** turns it
+  into words on your device instead.
 - **Voice calls.** Tap the waveform button to call the Bot. It hears you, answers aloud as it
   writes, and stops when you talk over it. The conversation is saved in the chat as usual. The call
   bar above the message box has the transcript, mute, end and settings, where you pick the voice,

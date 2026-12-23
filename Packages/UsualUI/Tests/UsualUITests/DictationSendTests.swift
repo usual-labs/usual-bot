@@ -277,6 +277,19 @@
             began = true
         }
 
+        private var cantStream: (@MainActor () -> Void)?
+
+        func begin(
+            onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
+            cantStream: @escaping @MainActor () -> Void
+        ) {
+            begin(onWords: onWords, onLevel: onLevel)
+            self.cantStream = cantStream
+        }
+
+        /// The gateway says it can't stream, before any live words.
+        func cannotStream() { cantStream?() }
+
         func end() { ended = true }
 
         func transcript() async throws -> String {

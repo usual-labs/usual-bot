@@ -35,8 +35,13 @@ final class Dictation {
         didSet {
             Self.running[ObjectIdentifier(self)] = isActive ? Running(dictation: self) : nil
             // However a recording ends (its words, a failure, a refusal, the limit, Use On-device),
-            // what waits for its last words (`stop(then:)`) runs then: nothing stays held.
-            if !isActive { settle() }
+            // what waits for its last words (`stop(then:)`) runs then: nothing stays held. So does
+            // Stop's wait to type (`stopToEdit`), which only words that landed answer.
+            if !isActive {
+                if editsWhenIn, state == .idle { readyToEdit += 1 }
+                editsWhenIn = false
+                settle()
+            }
         }
     }
     /// Every dictation listening or transcribing now, so push-to-talk doesn't take the
@@ -54,8 +59,17 @@ final class Dictation {
     private(set) var levels: [Double] = []
     /// The recording is going to the gateway: sending waits for its words.
     var throughGateway = false
-    /// The gateway couldn't transcribe the recording, which is kept for On-device to try.
-    var canUseOnDevice = false
+    /// The gateway couldn't transcribe the recording, which is kept to try again: with the gateway
+    /// on iPhone (`transcribeAgain`), with On-device on the Mac (`useOnDevice`).
+    var keptRecording = false
+    /// Whether live words come: `nil` until known. On-device's always do; a gateway that can't
+    /// stream says so before any (`GatewayEars.begin`), and its words come after Stop.
+    var wordsLive: Bool?
+    /// Counts takes whose words landed after Stop was pressed to edit them (`stopToEdit`): the
+    /// iPhone box raises the keys then.
+    private(set) var readyToEdit = 0
+    /// Stop was pressed to edit the words. Anything else that ends the take clears it.
+    @ObservationIgnored private var editsWhenIn = false
     /// Seconds before gateway dictation stops by itself, in its last 15.
     var secondsLeft: Double?
     /// Send was pressed while dictating, or push-to-talk let go (`sendOnceHeard`): `true` to queue.
@@ -113,6 +127,8 @@ final class Dictation {
         discardKeptRecording()
         settled = nil
         sending = nil
+        editsWhenIn = false
+        wordsLive = ears == nil ? true : nil
         recording += 1
         let recording = recording
         prefix = text
@@ -178,6 +194,15 @@ final class Dictation {
         if isActive { state = .idle }
     }
 
+    /// Stop, on iPhone: stops listening, and once the words are in (On-device's at once, the
+    /// gateway's when its transcript lands), `readyToEdit` ticks. A failure, ✕, Send or leaving
+    /// meanwhile leaves it.
+    func stopToEdit() {
+        guard isListening else { return }
+        editsWhenIn = true
+        stop()
+    }
+
     /// Push-to-talk, and Send while dictating: stops listening, then calls `done` once the last
     /// words are in the box: when On-device's recognizer has sent its final ones (or after
     /// `settleLimit`, if it doesn't), or when the gateway's transcript has arrived or failed.
@@ -215,6 +240,7 @@ final class Dictation {
     func sendOnceHeard(queueing: Bool = false, submit: @escaping @MainActor (Bool) -> Void) {
         guard sending == nil else { return }
         sending = queueing
+        editsWhenIn = false
         stop { [weak self] in
             guard let self, let queueing = sending else { return }
             sending = nil
@@ -240,6 +266,7 @@ final class Dictation {
     func cancel() {
         settled = nil
         sending = nil
+        editsWhenIn = false
         recording += 1
         if gateway != nil { dropGateway() } else { stop() }
         if let box, written != prefix, box.current() == written { box.update(prefix) }
@@ -257,8 +284,9 @@ final class Dictation {
     func leave() {
         settled = nil
         sending = nil
+        editsWhenIn = false
         guard throughGateway else { return stop() }
-        if canUseOnDevice {
+        if keptRecording {
             discardKeptRecording()
         } else {
             if isListening { finishGateway() }
@@ -490,9 +518,15 @@ private final class SpeechSession: SpeechRecording, @unchecked Sendable {
 struct DictationProblem: View {
     let message: String
     let showsSettings: Bool
-    /// The gateway failed with a recording On-device can transcribe.
-    var useOnDevice: (() -> Void)?
+    /// The gateway failed and kept the recording: Try Again, or Use On-device on the Mac.
+    var retry: Retry?
     let dismiss: () -> Void
+
+    struct Retry {
+        let title: String
+        let hint: String
+        let action: () -> Void
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -506,11 +540,11 @@ struct DictationProblem: View {
                     .buttonStyle(.clickable(.bordered))
                     .controlSize(.small)
             }
-            if let useOnDevice {
-                Button("Use On-device", action: useOnDevice)
+            if let retry {
+                Button(retry.title, action: retry.action)
                     .buttonStyle(.clickable(.bordered))
                     .controlSize(.small)
-                    .accessibilityHint(Text("Transcribes it on this device"))
+                    .accessibilityHint(Text(retry.hint))
             }
             Button("Dismiss", systemImage: "xmark", action: dismiss)
                 .labelStyle(.iconOnly)

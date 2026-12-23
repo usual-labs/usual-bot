@@ -11,18 +11,26 @@ struct ComposerGlyph: View {
     /// The box's text colour rather than its secondary one: ✕ and Stop while you dictate, the
     /// buttons to press then, which in grey read as off.
     var inked = false
+    /// A spinner in the symbol's place and colour: Send pressed in the iPhone's dictation bar.
+    var spinning = false
     @Environment(\.composerButtonSize) private var size
     @Environment(\.chatContact) private var contact
 
     var body: some View {
         let side = size - ComposerGlass.inset * 2
-        Image(systemName: systemImage)
-            .font(.system(size: size * scale / 28, weight: weight))
-            .foregroundStyle(
-                prominent
-                    ? (contact == nil ? Theme.primaryInk : Theme.userBubbleInk) : inked ? Theme.ink : Theme.secondaryInk
-            )
-            .frame(width: side, height: side)
+        let ink =
+            prominent
+            ? (contact == nil ? Theme.primaryInk : Theme.userBubbleInk) : inked ? Theme.ink : Theme.secondaryInk
+        Group {
+            if spinning {
+                ProgressView().controlSize(.small).tint(ink)
+            } else {
+                Image(systemName: systemImage)
+                    .font(.system(size: size * scale / 28, weight: weight))
+                    .foregroundStyle(ink)
+            }
+        }
+        .frame(width: side, height: side)
     }
 }
 
@@ -39,6 +47,8 @@ struct ComposerGlass: ViewModifier {
         static let inset: CGFloat = 4
     #endif
     let prominent: Bool
+    /// ✕ and Stop in the iPhone's dictation bar, on a lighter circle.
+    var raised = false
     @Environment(\.chatContact) private var contact
 
     func body(content: Content) -> some View {
@@ -46,7 +56,7 @@ struct ComposerGlass: ViewModifier {
             content.buttonStyle(.clickable(.glassProminent)).tint(contact?.accent ?? Theme.primary).buttonBorderShape(
                 .circle)
         } else {
-            content.buttonStyle(.bare(inset: Self.inset, filled: true))
+            content.buttonStyle(.bare(inset: Self.inset, filled: true, fill: raised ? Theme.dictationButton : nil))
         }
     }
 }
@@ -54,7 +64,7 @@ struct ComposerGlass: ViewModifier {
 extension View {
     /// A round button in the message box: glass in the Bot's colour if `prominent` (Send, a call,
     /// and Stop on iPhone), an icon on a grey circle otherwise.
-    func composerGlass(prominent: Bool = false) -> some View {
-        modifier(ComposerGlass(prominent: prominent))
+    func composerGlass(prominent: Bool = false, raised: Bool = false) -> some View {
+        modifier(ComposerGlass(prominent: prominent, raised: raised))
     }
 }

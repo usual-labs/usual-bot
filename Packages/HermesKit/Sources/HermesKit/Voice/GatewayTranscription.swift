@@ -55,12 +55,16 @@ public final class GatewayTranscriber {
     /// Live words while you speak. Push 16 kHz mono 16-bit PCM as it's recorded; `finish` gives the
     /// transcript, or `nil` when the gateway can't stream (the usual case: Hermes streams only with
     /// `stt.streaming` on and an OpenAI, xAI or ElevenLabs provider), and the recording is uploaded
-    /// instead. Audio pushed before the socket opens waits for it.
-    public func stream(profile: String?, onPartial: @escaping @MainActor (String) -> Void) -> TranscriptionStream {
+    /// instead. Audio pushed before the socket opens waits for it. `cantStream` hears, before any
+    /// live words, that none will come: the socket didn't open, or the gateway answered an error.
+    public func stream(
+        profile: String?, onPartial: @escaping @MainActor (String) -> Void,
+        cantStream: @escaping @MainActor () -> Void = {}
+    ) -> TranscriptionStream {
         let auth = auth()
         let isDemo = isDemo()
         let makeSocket = makeSocket
-        return TranscriptionStream(onPartial: onPartial) {
+        return TranscriptionStream(onPartial: onPartial, cantStream: cantStream) {
             guard !isDemo, let auth else { throw GatewayError.disconnected }
             let ticket = try await auth.webSocketTicket()
             return try await makeSocket(auth.gateway.transcribeStreamURL(profile: profile, ticket: ticket))
@@ -139,12 +143,12 @@ public final class TranscriptionStream: Sendable {
     private let task: Task<String?, Never>
 
     init(
-        onPartial: @escaping @MainActor (String) -> Void,
+        onPartial: @escaping @MainActor (String) -> Void, cantStream: @escaping @MainActor () -> Void = {},
         open: @escaping @Sendable () async throws -> any TranscriptionSocket
     ) {
         let (audio, input) = AsyncStream<Data>.makeStream()
         self.input = input
-        task = Task { await Self.run(audio: audio, open: open, onPartial: onPartial) }
+        task = Task { await Self.run(audio: audio, open: open, onPartial: onPartial, cantStream: cantStream) }
     }
 
     /// Adds recorded audio: 16 kHz mono 16-bit little-endian PCM, in any chunk size.
@@ -182,9 +186,12 @@ public final class TranscriptionStream: Sendable {
 
     private static func run(
         audio: AsyncStream<Data>, open: @Sendable () async throws -> any TranscriptionSocket,
-        onPartial: @escaping @MainActor (String) -> Void
+        onPartial: @escaping @MainActor (String) -> Void, cantStream: @escaping @MainActor () -> Void
     ) async -> String? {
-        guard let socket = try? await open() else { return nil }
+        guard let socket = try? await open() else {
+            await cantStream()
+            return nil
+        }
         defer { socket.close() }
         return await withTaskCancellationHandler {
             await withTaskGroup(of: String??.self) { group in
@@ -200,11 +207,16 @@ public final class TranscriptionStream: Sendable {
                     return .none  // The answer comes from the reader.
                 }
                 group.addTask {
+                    var heard = false
                     while let message = try? await socket.receive() {
                         switch StreamMessage(message) {
-                        case .partial(let text): await onPartial(text)
+                        case .partial(let text):
+                            heard = true
+                            await onPartial(text)
                         case .final(let transcript): return .some(transcript)
-                        case .error: return .some(nil)
+                        case .error:
+                            if !heard { await cantStream() }
+                            return .some(nil)
                         case .unknown: continue
                         }
                     }

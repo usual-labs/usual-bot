@@ -50,7 +50,7 @@
     /// modes that stream; and the words about half a second after Stop (`slow`: 4 s).
     @MainActor
     final class DemoEars: GatewayEars {
-        private let mode: DictationDemo.Mode
+        fileprivate let mode: DictationDemo.Mode
         private var streams: Bool { mode == .live || mode == .slow }
         private var running: Task<Void, Never>?
         private var said = ""
@@ -115,5 +115,16 @@
 
         func release() {}
         func close() { end() }
+    }
+
+    extension DemoEars {
+        /// `empty`, as a gateway that can't stream: it says so before any words.
+        func begin(
+            onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
+            cantStream: @escaping @MainActor () -> Void
+        ) throws {
+            begin(onWords: onWords, onLevel: onLevel)
+            if case .empty = mode { Task { cantStream() } }
+        }
     }
 #endif

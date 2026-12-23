@@ -674,12 +674,18 @@ read at Hermes `2bd378ed1b`.
   final words, as Hermes's own app does. The recording is always made on the device, as 16 kHz
   AAC (`.m4a`, about 8 times smaller than WAV; faster-whisper and the cloud providers take it,
   and a `local_command` provider needs ffmpeg on the gateway).
-- **A gateway failure never falls back on its own.** The box says why, with **Use On-device**,
-  which runs Apple's recognizer on the kept recording. "STT is disabled" and "No STT provider"
-  are reworded; FastAPI's bare `Not Found` means a Hermes without the route.
-- **Sending waits for gateway words,** so a message can't go out without what you said; Return
-  while it listens stops the recording. A recording stops by itself after 10 minutes. Leaving the
-  conversation lets its words finish into that conversation's draft; a failure then is dropped.
+- **A gateway failure never falls back to the device.** The box says why and keeps the recording.
+  On iPhone **Try Again** sends it to the gateway once more (`transcribeAgain`; the second
+  `transcript()` finds the stream already over and uploads the file, which only `close` deletes):
+  Gateway dictation there has no fallback to the device, decided December 2026. The Mac still
+  offers **Use On-device**, Apple's recognizer on the kept recording, until its own dictation
+  change. Calls keep theirs. "STT is disabled" and "No STT provider" are reworded; FastAPI's
+  bare `Not Found` means a Hermes without the route.
+- **A gateway that can't stream says so before any words** (`TranscriptionStream`'s
+  `cantStream`: its `error` frame, or a socket that won't open), so the iPhone box can say the
+  words come after Stop rather than sit empty. A recording stops by itself after 10 minutes.
+  Leaving the conversation lets its words finish into that conversation's draft; a failure then
+  is dropped.
 - The stream opens with the ordinary `/api/auth/ws-ticket` ticket, not the Webapp's named
   `/api/webapp/socket-ticket` one: Hermes accepts an unnamed ticket for every socket but the host
   terminal (source finding). If it's refused, the recording is uploaded.
@@ -708,6 +714,15 @@ read at Hermes `2bd378ed1b`.
   late words, because their wait is unmeasured and can reach 2 s. This replaced two taps, Stop
   then Send, which read as a disabled Stop beside a Send that looked on. Rooms are allowed, on both iPhone and
   Mac: a room takes speech as it takes typing, heard by the gateway's own profile.
+- **The iPhone's dictation bar follows Grok's** (December 2026; `DictationBar`, on through
+  `MessageBox.dictationBar`, the Mac next): a tap on the mic puts the keys away, so the words and
+  the row have the screen, and Stop brings them back once the words are in, to edit. Send and ✕
+  leave them down. ✕ stands alone at the left, where `+` was, and Stop sits where the mic was:
+  no button moves, and the control that loses your words isn't next to Stop. Live words are grey
+  and upright, not italic: grey already says they aren't yours yet, SF Arabic has no italic, and
+  italic measures differently, so lines would re-wrap as they turn editable. No swipes to send or
+  cancel. Push-to-talk leaves the keys as they are, as their move would take the mic from under
+  the finger.
 - **The Mac's push-to-talk key is a modifier held alone,** watched with a listen-only
   `CGEventTap` (`HoldKey`), because Carbon hot keys need a non-modifier key. That needs Input
   Monitoring, not Accessibility (which a sandboxed app can't use for this), asked for only when a
