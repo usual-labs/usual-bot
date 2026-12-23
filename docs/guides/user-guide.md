@@ -897,8 +897,11 @@ Bot's name above the chat):
 
 - **Dictation.** Tap the mic beside Send and speak; your words go after anything already in the
   box. They appear as you talk, recognised on the device when it can, above a row with a waveform
-  of your voice. Tap Stop to edit them, Send to send the box as it is, or ✕ to drop the recording
-  and take its words back out. Typing while you dictate stops it, so your typing stays; tap the
+  of your voice. Tap Stop to edit them, Send to stop and send them in one tap, or ✕ to drop the
+  recording and take its words back out. Send works even before any words show: it waits for your
+  last words, with a spinner in the mic's place, then sends them once, and ✕ still cancels until
+  they're in. Return does the same as Send. If nothing was heard, nothing is sent; if the words
+  can't be had, they stay in the box with the reason. Typing while you dictate stops it, so your typing stays; tap the
   mic again to add more after it. On the Mac, ⌘D starts it too: press it again to stop, or hold
   ⌘D while you talk and let go to stop.
 - **Hold to talk (iPhone).** Hold the mic instead of tapping it: it listens while you hold, and
@@ -923,7 +926,8 @@ Bot's name above the chat):
   which may send it on to a paid service, depending on how its speech-to-text is set up. Words
   appear as you talk if the gateway streams them; otherwise they come all at once after you stop,
   while **Transcribing…** shows where they'll go and a spinner takes the mic's place. Tap ✕ then to
-  cancel. Sending waits until the words arrive. Dictation stops by itself after 10 minutes; its
+  cancel, or Send to send them as soon as they arrive. Dictation stops by itself after 10 minutes,
+  without sending; its
   ring counts down the last 15 seconds. In a room, the gateway's own profile hears you. If the
   gateway can't transcribe, the box says why; **Use On-device** turns the same recording into
   words on your device instead.

@@ -8,6 +8,9 @@ struct ComposerGlyph: View {
     var weight: Font.Weight = .semibold
     /// Send or a call: on the Bot's colour (ink in a room) rather than a bare icon.
     var prominent = false
+    /// The box's text colour rather than its secondary one: ✕ and Stop while you dictate, the
+    /// buttons to press then, which in grey read as off.
+    var inked = false
     @Environment(\.composerButtonSize) private var size
     @Environment(\.chatContact) private var contact
 
@@ -15,7 +18,10 @@ struct ComposerGlyph: View {
         let side = size - ComposerGlass.inset * 2
         Image(systemName: systemImage)
             .font(.system(size: size * scale / 28, weight: weight))
-            .foregroundStyle(prominent ? (contact == nil ? Theme.primaryInk : Theme.userBubbleInk) : Theme.secondaryInk)
+            .foregroundStyle(
+                prominent
+                    ? (contact == nil ? Theme.primaryInk : Theme.userBubbleInk) : inked ? Theme.ink : Theme.secondaryInk
+            )
             .frame(width: side, height: side)
     }
 }

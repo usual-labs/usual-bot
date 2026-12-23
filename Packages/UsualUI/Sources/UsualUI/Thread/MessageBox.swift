@@ -86,6 +86,11 @@ struct MessageBox: View {
     /// Push-to-talk is listening (`MicButton.Talk`): when it stops, what it heard sends.
     @State private var talking = false
     @Environment(\.transcriber) private var transcriber
+    #if DEBUG
+        @Environment(\.dictationFake) private var dictationFakeHere
+        /// Tests', or the demo's (`USUALBOT_SHOW_DICTATION`).
+        private var dictationFake: DictationFake? { dictationFakeHere ?? DictationDemo.fake }
+    #endif
     @AppStorage(DictationSettings.engineKey) private var dictationEngine = ""
     #if os(iOS)
         @Environment(\.keyboardUp) private var keyboardUp
@@ -223,6 +228,14 @@ struct MessageBox: View {
             .onChange(of: text) { _, text in dictation.boxChanged(to: text) }
             .onChange(of: text) { old, new in pasteChanged(from: old, to: new) }
             .onAppear { longPaste.begin(pasteOwner) }
+            #if DEBUG
+                // Tests, and USUALBOT_SHOW_DICTATION=1: the box opens listening (`DictationFake`).
+                .onAppear {
+                    guard dictationFake?.opensListening == true else { return }
+                    DictationDemo.opened = true
+                    startDictation()
+                }
+            #endif
             .undoesLongPaste(enabled: longPaste.undo != nil && focused) { undoPaste() }
             // Push-to-talk that couldn't listen sends nothing; the problem shows under the box.
             .onChange(of: dictation.state) { _, state in
@@ -338,7 +351,7 @@ struct MessageBox: View {
                 ) {
                     if dictation.isActive {
                         // ✕, then your voice, then Stop and Send.
-                        DictationCancelButton(dictation: dictation)
+                        DictationCancelButton(dictation: dictation, cancel: cancelDictation)
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
                         DictationWaveform(levels: dictation.levels, transcribing: transcribing)
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
@@ -633,7 +646,7 @@ struct MessageBox: View {
                 if !inCall {
                     MicButton(
                         dictation: dictation, throughGateway: dictatesThroughGateway, talk: talk, talking: talking,
-                        start: startDictation)
+                        sending: dictation.sending != nil, start: startDictation)
                 }
                 sendButton
             }
@@ -661,7 +674,7 @@ struct MessageBox: View {
                 CallStartButton(action: startCall)
             }
         } else {
-            // While you dictate Send stays, waiting for words.
+            // While you dictate Send stays: it stops and sends what you said (`sendOnceHeard`).
             // With files during a reply there's no steering: Queue is the one way they go.
             let queuesOnly = queue != nil && isRunning && hasAttachments && !pastesGoAsText
             HStack(spacing: 6) {
@@ -669,16 +682,21 @@ struct MessageBox: View {
                     RoundButton(
                         systemImage: "text.line.last.and.arrowtriangle.forward",
                         label: String(localized: "Queue"),
-                        help: String(localized: "Sends when this reply ends"), shortcut: queueShortcut,
-                        prominent: queuesOnly
+                        help: dictation.isActive
+                            ? String(localized: "Stops dictation, then queues your message for when this reply ends")
+                            : String(localized: "Sends when this reply ends"),
+                        shortcut: queueShortcut, prominent: queuesOnly, dimsWhenOff: true,
+                        pressed: dictation.sending == true
                     ) { submit(queueing: true) }
-                    .disabled(!canSubmit)
+                    .disabled(!canSubmit && dictation.sending != true)
                 }
                 if !queuesOnly {
-                    RoundButton(systemImage: "arrow.up", label: String(localized: "Send"), shortcut: sendShortcut) {
-                        submit()
-                    }
-                    .disabled(!canSubmit)
+                    RoundButton(
+                        systemImage: "arrow.up", label: String(localized: "Send"),
+                        help: dictation.isActive ? String(localized: "Stops dictation and sends what you said") : nil,
+                        shortcut: sendShortcut, dimsWhenOff: true, pressed: dictation.sending == false
+                    ) { submit() }
+                    .disabled(!canSubmit && dictation.sending != false)
                 }
             }
         }
@@ -727,8 +745,7 @@ struct MessageBox: View {
         let here = conversation
         dictatingIn = here
         dictation.start(
-            after: text, transcriber: dictatesThroughGateway ? transcriber : nil,
-            profile: transcriptionProfile, current: { text },
+            after: text, ears: gatewayEars, current: { text },
             update: { words in
                 longPaste.expect(words)
                 text = words
@@ -751,19 +768,25 @@ struct MessageBox: View {
             },
             send: {
                 guard talking else { return }
-                dictation.stop {
-                    guard talking else { return }
-                    talking = false
-                    switch dictation.state {
-                    case .failed, .denied: return
-                    default: submit()
-                    }
-                }
-            },
-            cancel: {
+                // Let go: from here it's Send's wait (`dictation.sending`), which ends however the
+                // recording does, failure included.
                 talking = false
-                dictation.cancel()
-            })
+                sendOnceHeard()
+            },
+            cancel: cancelDictation)
+    }
+
+    /// Send while dictating, and push-to-talk let go: stops the recording, waits for its last words
+    /// and sends the box with them, once. Nothing heard and nothing else to say sends nothing; a
+    /// failure, or a message that can't go now, stays in the box, unsent.
+    private func sendOnceHeard(queueing: Bool = false) {
+        dictation.sendOnceHeard(queueing: queueing) { submit(queueing: $0) }
+    }
+
+    /// ✕: the recording goes, with its words, and nothing waiting on it sends.
+    private func cancelDictation() {
+        talking = false
+        dictation.cancel()
     }
 
     /// "Use On-device", for a recording the gateway couldn't transcribe.
@@ -773,7 +796,21 @@ struct MessageBox: View {
         return { dictation.useOnDevice() }
     }
 
-    private var dictatesThroughGateway: Bool { dictationEngine == DictationSettings.gateway && transcriber != nil }
+    private var dictatesThroughGateway: Bool {
+        #if DEBUG
+            if dictationFake != nil { return true }
+        #endif
+        return dictationEngine == DictationSettings.gateway && transcriber != nil
+    }
+
+    /// What gateway dictation hears with, when it's chosen.
+    private var gatewayEars: (any GatewayEars)? {
+        #if DEBUG
+            if let dictationFake { return dictationFake.ears() }
+        #endif
+        guard dictatesThroughGateway, let transcriber else { return nil }
+        return GatewayMicrophone(transcriber: transcriber, profile: transcriptionProfile)
+    }
 
     private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -798,11 +835,11 @@ struct MessageBox: View {
     }
 
     private var canSubmit: Bool {
-        // Gateway words are still to come; sending now would leave them for the next message.
-        if dictation.holdsSending || voiceNotes.isSending || videos.isPreparing { return false }
+        if dictation.sending != nil || voiceNotes.isSending || videos.isPreparing { return false }
         if pastesGoAsText { return canSend }
         if let attaching, !attaching.attachments.isEmpty { return attaching.canSend }
-        return canSend && !hasNothingToSay
+        // While you dictate an empty box can send: the words are coming.
+        return canSend && (!hasNothingToSay || dictation.isActive)
     }
 
     /// `queueing`: the message waits for the running reply to end, where there's a queue.
@@ -819,12 +856,12 @@ struct MessageBox: View {
             voiceNotes.finish()
             return
         }
-        // Return while the gateway listens stops the recording; the words then arrive to send.
-        if dictation.holdsSending {
-            if dictation.isListening { dictation.stop() }
-            return
-        }
         guard canSubmit else { return }
+        // Send while dictating sends what you said, once its last words are in. On-device words
+        // already in the box go at once, as before: its last words can take up to `settleLimit`.
+        if dictation.isActive, dictation.throughGateway || !dictation.heardWords || !dictation.isListening {
+            return sendOnceHeard(queueing: queueing)
+        }
         // Sending ends dictation, and the recognizer's final words, which come after, stay out:
         // they'd put the message back in the box.
         dictation.stop(keepingLateWords: false)
@@ -968,13 +1005,24 @@ private struct RoundButton: View {
     var help: String?
     var shortcut: TipShortcut?
     var prominent = true
+    /// Send and Queue: off, dimmed like the plain buttons' off state (`BareButtonStyle`). Off, the
+    /// system draws prominent glass grey, and in dark a white arrow on grey still reads as on.
+    var dimsWhenOff = false
+    /// Pressed while dictating: held down until the words are in and it sends, and not again.
+    var pressed = false
     let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             ComposerGlyph(systemImage: systemImage, scale: 12, weight: .bold, prominent: prominent)
         }
         .composerGlass(prominent: prominent)
+        .opacity(prominent && dimsWhenOff && !isEnabled ? 0.4 : 1)
+        .scaleEffect(pressed ? 0.86 : 1)
+        .animation(.snappy(duration: 0.15), value: pressed)
+        .allowsHitTesting(!pressed)
+        .accessibilityValue(pressed ? Text("Sending once transcribed") : Text(verbatim: ""))
         .accessibilityLabel(Text(label))
         .tip(label, shortcut: shortcut, hint: false)
         .accessibilityHint(Text(verbatim: TipShortcut.said(help ?? label, shortcut)))
