@@ -22,6 +22,9 @@ Every word in the app should help someone act. When in doubt, cut.
    undone", "others on your network could read this"). Shorten it instead.
 9. **Symbols as the Mac shows them** (⌘Z) in visible text. VoiceOver text spells them out.
 10. **British spelling:** summarise, cancelled, colour, behaviour.
+11. **An ellipsis means something is still going on, or text was cut short.** Nothing you press
+    and no field hint ends in one: "Add iPhone" and "Search", not "Add iPhone…" and "Search…";
+    "Connecting…" keeps it. `scripts/check-ellipsis.sh` checks.
 
 Tooltips, VoiceOver labels and hints use the same words as what's shown. When two lines on one card
 say the same thing, keep one.

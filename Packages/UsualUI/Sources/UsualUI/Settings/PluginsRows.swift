@@ -28,7 +28,7 @@ struct BrowserRow: View {
             }
         } action: {
             if summary == .off || Self.isOn(summary) {
-                Button("Set Up…") { picks = true }
+                Button("Set Up") { picks = true }
                     .controlSize(.small)
                     .fixedSize()
                     .clickable()
@@ -100,7 +100,7 @@ struct BrowserPicker: View {
         SheetForm(
             title: Text("Who can browse signed in as you?"), cancel: close,
             action: SheetAction(
-                title: "Ask Hermes…", isEnabled: !turnsOn.isEmpty || !turnsOff.isEmpty
+                title: "Ask Hermes", isEnabled: !turnsOn.isEmpty || !turnsOff.isEmpty
             ) {
                 ask(PluginRequests.browser(on: turnsOn, off: turnsOff))
             }
@@ -159,7 +159,7 @@ struct ComputerRow: View {
             }
         } action: {
             if summary == .notInstalled {
-                Button("Set Up…") { ask(PluginRequests.computer) }
+                Button("Set Up") { ask(PluginRequests.computer) }
                     .disabled(!model.link.isOnline)
                     .controlSize(.small)
                     .fixedSize()

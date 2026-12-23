@@ -114,8 +114,8 @@ struct BotMenuItems: View {
 
     var body: some View {
         Group {
-            Button("Rename…", systemImage: "pencil") { edit = .rename(contact) }
-            Button("Change Picture…", systemImage: "photo") { edit = .picture(contact) }
+            Button("Rename", systemImage: "pencil") { edit = .rename(contact) }
+            Button("Change Picture", systemImage: "photo") { edit = .picture(contact) }
             if contact.picture != nil {
                 Button("Remove Picture", systemImage: "person.crop.circle") { edit = .removePicture(contact) }
             }
@@ -126,7 +126,7 @@ struct BotMenuItems: View {
         .disabled(editing.unavailable != nil)
         if includesRemoval, editing.canDelete(contact) {
             Divider()
-            Button("Delete Bot…", systemImage: "trash", role: .destructive) { edit = .delete(contact) }
+            Button("Delete Bot", systemImage: "trash", role: .destructive) { edit = .delete(contact) }
                 .disabled(editing.unavailable != nil)
         }
         if let reason = editing.unavailable {

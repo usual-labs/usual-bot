@@ -126,9 +126,9 @@
         @objc private func windowResignedKey() { finishRecording() }
 
         func updateTitle() {
-            title =
-                recording
-                ? String(localized: "Press shortcut…") : shortcutLabel ?? String(localized: "Record Shortcut…")
+            // ellipsis: still going on, waiting for the keys.
+            let waiting = String(localized: "Press shortcut…")
+            title = recording ? waiting : shortcutLabel ?? String(localized: "Record Shortcut")
             let paragraph = NSMutableParagraphStyle()
             paragraph.alignment = .center
             paragraph.baseWritingDirection = .leftToRight

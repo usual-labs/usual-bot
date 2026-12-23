@@ -61,9 +61,9 @@ struct SaveShareMenu: View {
 
     var body: some View {
         Menu {
-            ShareLink(item: url) { Label("Share…", systemImage: "square.and.arrow.up") }
+            ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
             #if os(macOS)
-                Button("Save…", systemImage: "square.and.arrow.down") { saving = try? Data(contentsOf: url) }
+                Button("Save", systemImage: "square.and.arrow.down") { saving = try? Data(contentsOf: url) }
             #endif
         } label: {
             Image(systemName: "ellipsis")

@@ -365,7 +365,7 @@ struct ThreadPane: View {
                 ChatAlertsMenu(contact: contact)
                 ChatLinkItems(chat: contact.id, divided: false)
                 if thread?.offersExport == true {
-                    Button("Export Chat…", systemImage: "square.and.arrow.up") { showsExport = true }
+                    Button("Export Chat", systemImage: "square.and.arrow.up") { showsExport = true }
                 }
                 if offersAllowed {
                     Button("What You've Allowed", systemImage: "checkmark.shield") { showsAllowed = true }
@@ -373,7 +373,7 @@ struct ThreadPane: View {
                 if thread?.phase == .ready {
                     Section {
                         Button("Find in Chat", systemImage: "magnifyingglass", action: finder.open)
-                        Button("Go To…", systemImage: "list.bullet.indent") { finder.showsOutline = true }
+                        Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
                     }
                 }
             }

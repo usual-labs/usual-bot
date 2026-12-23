@@ -41,7 +41,7 @@ struct FreeModelRow: View {
             } else {
                 HStack(spacing: 6) {
                     if isSaving { ProgressView().controlSize(.small) }
-                    Button("Use Free Model…") { confirming = true }
+                    Button("Use Free Model") { confirming = true }
                         .disabled(!isOnline || isSaving)
                 }
             }

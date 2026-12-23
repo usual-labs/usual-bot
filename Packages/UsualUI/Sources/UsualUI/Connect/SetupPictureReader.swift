@@ -15,7 +15,7 @@
         var body: some View {
             VStack(spacing: 6) {
                 HStack(spacing: 12) {
-                    Button("Read Code from Picture…") { choosing = true }
+                    Button("Read Code from Picture") { choosing = true }
                     Button("Paste Picture", action: paste)
                 }
                 .buttonStyle(.clickable(.borderless))

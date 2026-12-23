@@ -75,7 +75,7 @@ struct AppDetailSheet: View {
     }
 
     private var removeButton: some View {
-        Button("Remove…", role: .destructive) { isRemoving = true }
+        Button("Remove", role: .destructive) { isRemoving = true }
     }
 
     private var header: some View {

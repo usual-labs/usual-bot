@@ -475,8 +475,8 @@ struct ContactList: View {
         }
         if case .room = contact.kind, roomEditing != nil {
             Divider()
-            Button("Rename Room…") { roomEdit = .rename(contact) }
-            Button("Delete Room…", role: .destructive) { roomEdit = .delete(contact) }
+            Button("Rename Room") { roomEdit = .rename(contact) }
+            Button("Delete Room", role: .destructive) { roomEdit = .delete(contact) }
         }
     }
 

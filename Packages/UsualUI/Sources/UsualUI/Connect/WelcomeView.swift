@@ -26,6 +26,7 @@ struct WelcomeView: View {
             Section {
                 FirstRunButton(title: Text(hermesTitle), line: Text("Connect to it")) { choose(.hermes) }
                 FirstRunButton(
+                    // ellipsis: a list cut short, not the button's name.
                     title: Text("I'm moving from another bot"), line: Text("OpenClaw, Grok Bot, OpenBot…")
                 ) { choose(.moving) }
                 FirstRunButton(title: Text("I'm new to this"), line: Text("Start from scratch")) { choose(.new) }

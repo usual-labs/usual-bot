@@ -318,7 +318,7 @@ struct AskHermesSection: View {
 
     var body: some View {
         Section {
-            Button("Ask Hermes…") { model.askHermes() }
+            Button("Ask Hermes") { model.askHermes() }
                 .foregroundStyle(Theme.ink)
         } footer: {
             Text("Your main Bot sets up what Usual Bot has no screen for.")

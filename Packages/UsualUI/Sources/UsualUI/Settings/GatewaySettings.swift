@@ -189,7 +189,7 @@ struct GatewaySettings: View {
                         }
                     }
                 }
-                Button("Add Gateway…") { model.addGateway() }
+                Button("Add Gateway") { model.addGateway() }
                     .disabled(!model.canAddGateway)
             } header: {
                 Text("Gateways")
@@ -216,7 +216,7 @@ struct GatewaySettings: View {
             }
             #if os(macOS)
                 // The address (and name) as a code, so the iPhone needn't type it.
-                Button("Add iPhone…") { showsSetupCode = true }
+                Button("Add iPhone") { showsSetupCode = true }
                     .sheet(isPresented: $showsSetupCode) {
                         AddPhoneSheet(model: model, done: { showsSetupCode = false })
                     }
@@ -244,7 +244,7 @@ struct GatewaySettings: View {
         }
         if let connectionControls { connectionControls }
         Section {
-            Button("Sign Out…", role: .destructive) { confirmsSignOut = true }
+            Button("Sign Out", role: .destructive) { confirmsSignOut = true }
                 .signOutConfirmation(
                     isPresented: $confirmsSignOut, name: model.activeGateway?.displayName ?? gateway.displayName,
                     signOut: model.signOut)

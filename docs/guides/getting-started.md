@@ -194,7 +194,7 @@ If it answers without sign-in, the card says to turn on Web Access. Nothing is s
      says to turn on Web Access in Hermes, and one without the browser sign-in for apps says to
      update Hermes.
    - **Scan it** (iPhone). Tap **Scan Code** and point it at the code the Mac shows in **Usual Bot ›
-     Add iPhone…** (see below).
+     Add iPhone** (see below).
    - **Type it.** The port is part of the address, for example `100.101.102.103:9120` or
      `https://hermes.example.com`. Without a scheme, private and tailnet addresses use `http` and
      everything else `https`. Then **Sign In with Browser**.
@@ -207,12 +207,12 @@ If it answers without sign-in, the card says to turn on Web Access. Nothing is s
 The app keeps your sign-in in the Keychain and refreshes it as it goes, so you won't sign in again
 unless the gateway ends your session.
 
-**Add your iPhone from the Mac.** Once the Mac is signed in, choose **Usual Bot › Add iPhone…**
-(or **Settings › Gateway › Add iPhone…**). It shows the gateway's setup code and two checks:
+**Add your iPhone from the Mac.** Once the Mac is signed in, choose **Usual Bot › Add iPhone**
+(or **Settings › Gateway › Add iPhone**). It shows the gateway's setup code and two checks:
 whether an iPhone can reach the address at all (not when it's `127.0.0.1` or `localhost`: turn on
 Web Access in Hermes and sign in on the Mac with an address other devices can reach), and whether
 Hermes has sign-in on. On the iPhone, tap **Scan Code** on Welcome or Find your Hermes (or in Add Gateway), or
-point the Camera app at the code. On the Mac, **Read Code from Picture…** or **Paste Picture** on
+point the Camera app at the code. On the Mac, **Read Code from Picture** or **Paste Picture** on
 Find your Hermes reads a code from a screenshot or photo, and you can drop the picture there or on Welcome too.
 The code holds only the gateway's address and its name, never your sign-in, so the app asks "Add
 hermes.example.com?" and you sign in as above. A code with plain `http` to a public address is
@@ -220,7 +220,7 @@ refused, as when you type it; one with `http` on your home network says others t
 what you send.
 
 **A second gateway.** Usual Bot signs in to two gateways at most and uses one at a time. Add the
-other from the connection status at the bottom of the sidebar (**Add Gateway…**), or on iPhone from
+other from the connection status at the bottom of the sidebar (**Add Gateway**), or on iPhone from
 **Settings › Add Gateway**; Cancel goes back to the one you were using. Switch from the same places.
 The gateway you leave disconnects, but keeps its sign-in, its chats on this device and, with the
 push plugin, its notifications. Signing out signs out of the gateway in use only.
