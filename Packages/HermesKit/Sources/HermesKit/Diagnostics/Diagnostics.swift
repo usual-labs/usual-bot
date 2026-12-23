@@ -68,6 +68,9 @@ public enum Diagnostics {
             return
         }
         defaults.set(true, forKey: startingKey)
+        // Handed to the preferences daemon before recording starts: a write still waiting in this
+        // process when it's killed is lost, and with it the guard.
+        defaults.synchronize()
         start()
     }
 

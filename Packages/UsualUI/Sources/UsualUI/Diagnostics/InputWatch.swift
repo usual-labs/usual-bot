@@ -35,18 +35,38 @@ struct InputBurst: Equatable {
     var ms: Int { Int(((last - started) * 1000).rounded()) }
 }
 
-/// What the person does, as event names and numbers, while diagnostics record: scrolling and
-/// typing in bursts, and on the Mac menus opening and windows resizing or moving to another
+/// How far one touch has gone: one that ends within `slop` of where it began is a tap, and only
+/// what it moves past that counts as scrolling.
+struct TouchTravel: Equatable {
+    static let slop = 10.0
+    private(set) var distance = 0.0
+
+    /// The touch moved `step`: the distance to count as scrolling, if any yet.
+    mutating func moved(by step: Double) -> Double? {
+        let before = distance
+        distance += abs(step)
+        guard distance >= Self.slop else { return nil }
+        // Crossing the slop, the way there counts too.
+        return before < Self.slop ? distance : abs(step)
+    }
+
+    var isTap: Bool { distance < Self.slop }
+}
+
+/// What the person does, as event names and numbers, while diagnostics record: scrolling, typing
+/// and (on iPhone) taps in bursts, and on the Mac menus opening and windows resizing or moving to another
 /// screen. Each kind pokes `FrameWatch`, so the frames are timed while it moves.
 ///
 /// The Mac sees every scroll and key through a local event monitor (keys with ⌘ are shortcuts,
-/// not typing). iPhone counts text changes in any field for typing, and touches that move through
-/// a gesture recogniser that never recognises, so it takes nothing from the app's own gestures.
+/// not typing). iPhone counts text changes in any field for typing, and touches through a gesture
+/// recogniser that never recognises, so it takes nothing from the app's own gestures: one that
+/// moves is scrolling, one that ends where it began a tap. The Mac doesn't count clicks.
 @MainActor final class InputWatch {
     static let shared = InputWatch()
 
     private var scroll: InputBurst?
     private var typing: InputBurst?
+    private var taps: InputBurst?
     private var observers: [any NSObjectProtocol] = []
     #if os(macOS)
         private var monitor: Any?
@@ -57,6 +77,7 @@ struct InputBurst: Equatable {
 
     static let scrollGap = 0.5
     static let typingGap = 1.0
+    static let tapGap = 1.0
 
     func start() {
         guard observers.isEmpty else { return }
@@ -132,7 +153,9 @@ struct InputBurst: Equatable {
                 .flatMap(\.windows)
                 .filter { $0.windowLevel == .normal }
             for window in windows where !touches.contains(where: { $0.view === window }) {
-                let watch = TouchWatch { [weak self] distance in self?.scrolled(by: distance) }
+                let watch = TouchWatch(
+                    moved: { [weak self] distance in self?.scrolled(by: distance) },
+                    tapped: { [weak self] in self?.tapped() })
                 window.addGestureRecognizer(watch)
                 touches.append(watch)
             }
@@ -175,12 +198,20 @@ struct InputBurst: Equatable {
         FrameWatch.shared.poke()
     }
 
+    /// A touch ended where it began.
+    func tapped() {
+        if let ended = InputBurst.add(&taps, at: CACurrentMediaTime(), gap: Self.tapGap) { report(taps: ended) }
+        FrameWatch.shared.poke()
+    }
+
     /// Motion stopped, a second after the last input: the bursts are over.
-    private func endBursts() {
+    func endBursts() {
         if let burst = scroll { report(scroll: burst) }
         if let burst = typing { report(typing: burst) }
+        if let burst = taps { report(taps: burst) }
         scroll = nil
         typing = nil
+        taps = nil
     }
 
     private func report(scroll burst: InputBurst) {
@@ -190,16 +221,24 @@ struct InputBurst: Equatable {
     private func report(typing burst: InputBurst) {
         Trace.verbose("ui.typing", "keys=\(burst.count) ms=\(burst.ms)")
     }
+
+    private func report(taps burst: InputBurst) {
+        Trace.verbose("ui.tap", "taps=\(burst.count) ms=\(burst.ms)")
+    }
 }
 
 #if os(iOS)
-    /// Hears every touch that moves in its window, and how far, without taking part: it never
-    /// recognises, doesn't delay or cancel touches, and lets every other recogniser run with it.
+    /// Hears every touch in its window, how far it moves and whether it was a tap, without taking
+    /// part: it never recognises, doesn't delay or cancel touches, and lets every other recogniser
+    /// run with it.
     @MainActor final class TouchWatch: UIGestureRecognizer, UIGestureRecognizerDelegate {
         private let moved: (Double) -> Void
+        private let tapped: () -> Void
+        private var travel = TouchTravel()
 
-        init(moved: @escaping (Double) -> Void) {
+        init(moved: @escaping (Double) -> Void, tapped: @escaping () -> Void) {
             self.moved = moved
+            self.tapped = tapped
             super.init(target: nil, action: nil)
             cancelsTouchesInView = false
             delaysTouchesBegan = false
@@ -207,15 +246,22 @@ struct InputBurst: Equatable {
             delegate = self
         }
 
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            travel = TouchTravel()
+        }
+
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
             if let touch = touches.first {
                 let now = touch.location(in: nil)
                 let before = touch.previousLocation(in: nil)
-                moved(Double(hypot(now.x - before.x, now.y - before.y)))
+                if let distance = travel.moved(by: Double(hypot(now.x - before.x, now.y - before.y))) {
+                    moved(distance)
+                }
             }
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            if travel.isTap { tapped() }
             state = .failed
         }
 

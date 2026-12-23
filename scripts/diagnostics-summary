@@ -109,14 +109,20 @@ def short(key, value):
 
 
 def sessions(events, empty=()):
-    """A line per launch, then the launches that recorded nothing past their first line, or
-    nothing at all: a launch that died at once looks like this."""
+    """A line per launch, then the launches with nothing past their first lines: launches into the
+    background (a notification, a check-in), which draw nothing, and launches that ended before
+    the recorder's first write, a few seconds in, whether closed, stopped by the system or crashed:
+    the file can't tell which."""
     by_session = {}
     for event in events:
         by_session.setdefault(event.get("s", "?"), []).append(event)
-    lines, nothing = [], []
+    lines, nothing, background = [], [], []
     for session, items in by_session.items():
-        if all(item["e"] == "session.start" for item in items):
+        names = {item["e"] for item in items}
+        if names <= {"session.start", "diag.start", "launch.background", "app.phase"} and "launch.background" in names:
+            background.append(f"{session} at {clock(items[0])}")
+            continue
+        if names <= {"session.start"}:
             nothing.append(f"{session} at {clock(items[0])}")
             continue
         header = next((item for item in items if item["e"] == "session.start"), {})
@@ -127,9 +133,14 @@ def sessions(events, empty=()):
             if key in header)
         lines.append(f"  {session}  {clock(first)}  {seconds / 60:.1f} min  {len(items)} lines  {about}")
     nothing += [f"{name} (empty file)" for name in empty]
+    if background:
+        launches = "launch" if len(background) == 1 else "launches"
+        lines.append(f"  {len(background)} {launches} into the background, with no screen: " + ", ".join(background))
     if nothing:
         launches = "launch" if len(nothing) == 1 else "launches"
-        lines.append(f"  {len(nothing)} {launches} recorded nothing past starting: " + ", ".join(nothing))
+        lines.append(
+            f"  {len(nothing)} {launches} ended before the first write (closed, suspended, stopped or crashed"
+            " within a few seconds; the file can't tell which): " + ", ".join(nothing))
     return lines
 
 

@@ -1796,7 +1796,8 @@ out.
 When the app feels slow now and then, turn on **Settings › General › Diagnostics › Record
 diagnostics**. It's off until you turn it on. While it's on, the app keeps timings and counts in a
 file on this device: how long each step took, moments the app stopped responding, frames that came
-late while something moved, CPU and memory once a minute, and which screen and sheet were open.
+late while something moved, how much you scrolled and typed and, on iPhone, tapped (counts, never
+which keys or what), CPU and memory once a minute, and which screen and sheet were open.
 Each file starts with the app's version, this device's model code (such as `Mac15,6`) and its
 system version and build, zoom or text size, and theme. It never keeps messages, Bot or chat names, file names, addresses or keys. A chat shows only as a short
 code, made with a key that stays on this device and isn't in an export, so the export alone can't

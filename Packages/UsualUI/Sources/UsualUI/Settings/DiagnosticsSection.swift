@@ -23,9 +23,6 @@ struct DiagnosticsSection: View {
     @State private var exporting = false
     @State private var asksToDelete = false
     @State private var problem: String?
-    #if os(iOS)
-        @State private var shared: SharedFile?
-    #endif
 
     var body: some View {
         Section {
@@ -34,6 +31,8 @@ struct DiagnosticsSection: View {
                 Text(
                     "Saves timings and counts on this device to help find slow moments. Never messages, names or keys.")
             }
+            // On a row, not the section: a form gives a section's modifiers to each of its rows.
+            .task(id: records) { if shownUsage == nil { await refresh() } }
             if turnedOff, !records {
                 Text("Recording was turned off because the app didn't finish starting with it on.")
                     .foregroundStyle(.secondary)
@@ -53,16 +52,16 @@ struct DiagnosticsSection: View {
                 #endif
             }
             if usage.map({ $0.bytes > 0 }) == true {
-                HStack {
-                    Button(exporting ? "Exporting" : "Export", action: export)
-                        .disabled(exporting)
-                    Spacer()
-                    Button("Delete…", role: .destructive) { asksToDelete = true }
-                        .disabled(exporting)
-                }
-                #if os(iOS)
-                    // Two buttons in one row: borderless, or a tap anywhere presses both.
-                    .buttonStyle(.borderless)
+                #if os(macOS)
+                    HStack {
+                        exportButton
+                        Spacer()
+                        deleteButton
+                    }
+                #else
+                    // A row each, with an icon, as Settings › General's Pause Every Bot and Resume All.
+                    exportButton
+                    deleteButton
                 #endif
             }
             if let problem {
@@ -75,23 +74,35 @@ struct DiagnosticsSection: View {
                 "Kept for \(Diagnostics.keptDays) days, \(Diagnostics.keptBytes / 1_000_000) MB at most. Nothing leaves this device unless you export it."
             )
         }
-        .task(id: records) { if shownUsage == nil { await refresh() } }
-        // As Sign Out's (`signOutConfirmation`).
-        .confirmationDialog("Delete Diagnostics?", isPresented: $asksToDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                Task {
-                    await Task.detached { Diagnostics.deleteAll() }.value
-                    await refresh()
-                }
-            }
-        } message: {
-            Text("This can't be undone.")
-        }
-        #if os(iOS)
-            .sheet(item: $shared) { file in
-                ActivitySheet(url: file.url).ignoresSafeArea()
-            }
+    }
+
+    private var exportButton: some View {
+        // The Mac shows the zip in Finder; iPhone asks where it goes, in the share sheet.
+        #if os(macOS)
+            Button(exporting ? "Exporting" : "Export", action: export).disabled(exporting)
+        #else
+            Button(exporting ? "Exporting…" : "Export…", systemImage: "square.and.arrow.up", action: export)
+                .disabled(exporting)
         #endif
+    }
+
+    /// Asks on its own button, as Sign Out does (`signOutConfirmation`), so the question points at it.
+    private var deleteButton: some View {
+        Button("Delete…", systemImage: "trash", role: .destructive) { asksToDelete = true }
+            .disabled(exporting)
+            #if os(macOS)
+                .labelStyle(.titleOnly)
+            #endif
+            .confirmationDialog("Delete Diagnostics?", isPresented: $asksToDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    Task {
+                        await Task.detached { Diagnostics.deleteAll() }.value
+                        await refresh()
+                    }
+                }
+            } message: {
+                Text("This can't be undone.")
+            }
     }
 
     /// "3.4 MB from the last 2 days".
@@ -127,7 +138,7 @@ struct DiagnosticsSection: View {
                 #if os(macOS)
                     NSWorkspace.shared.activateFileViewerSelecting([url])
                 #else
-                    shared = SharedFile(url: url)
+                    ShareSheet.present(url)
                 #endif
             case .failure:
                 problem = String(localized: "Couldn't make the zip. Try again.")
@@ -138,19 +149,25 @@ struct DiagnosticsSection: View {
 }
 
 #if os(iOS)
-    private struct SharedFile: Identifiable {
-        let url: URL
-        var id: URL { url }
-    }
-
-    /// The system's share sheet for a file.
-    private struct ActivitySheet: UIViewControllerRepresentable {
-        let url: URL
-
-        func makeUIViewController(context: Context) -> UIActivityViewController {
-            UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    /// The system's share sheet for the zip, presented by UIKit over whatever shows (Settings),
+    /// not by a SwiftUI sheet in the form: a form gives a section's modifiers to each of its rows,
+    /// and the export's own refresh rebuilt them, which closed the share sheet and Settings with it.
+    /// Nothing in Settings' state can close it now; the person does.
+    @MainActor enum ShareSheet {
+        static func present(_ url: URL) {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow),
+                var top = window.rootViewController
+            else { return }
+            while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+            let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            // An iPad shows it as a popover: from the middle of the screen, with no arrow.
+            if let popover = controller.popoverPresentationController {
+                popover.sourceView = top.view
+                popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+                popover.permittedArrowDirections = []
+            }
+            top.present(controller, animated: true)
         }
-
-        func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
     }
 #endif

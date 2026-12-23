@@ -45,13 +45,28 @@ import SwiftUI
                 MainActor.assumeIsolated {
                     if let launching { NotificationCenter.default.removeObserver(launching) }
                     launching = nil
-                    if UIApplication.shared.applicationState == .background {
-                        Diagnostics.launched(defaults: launchDefaults)
-                    }
+                    // Not yet: with scenes, every launch is still in the background here, and its
+                    // scene connects and comes to the front after. The next turn knows.
+                    DispatchQueue.main.async { MainActor.assumeIsolated { launchedInBackground() } }
                 }
             }
         #endif
     }
+
+    #if os(iOS)
+        private static func launchedInBackground() {
+            let app = UIApplication.shared
+            let front = app.connectedScenes.contains {
+                $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive
+            }
+            guard app.applicationState == .background, !front, !appReady else { return }
+            Diagnostics.launched(defaults: launchDefaults)
+            // Written now: the app may be suspended within seconds, before the recorder's own
+            // write, and the reader tells this launch from one that died.
+            Trace.verbose("launch.background")
+            Diagnostics.flush()
+        }
+    #endif
 
     /// The first frame: the app and a window exist. The launch finished starting.
     static func launched(defaults: UserDefaults = .standard) {

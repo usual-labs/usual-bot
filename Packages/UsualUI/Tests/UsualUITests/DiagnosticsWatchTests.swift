@@ -72,6 +72,21 @@ struct DiagnosticsWatchTests {
         #expect(burst?.count == 1)
     }
 
+    /// iPhone's taps: a touch that ends where it began, give or take a finger's wobble, is a tap
+    /// and no scroll; one that travels scrolls by all of the way it went.
+    @Test func aTouchThatStaysPutIsATapAndOneThatTravelsScrolls() {
+        var tap = TouchTravel()
+        #expect(tap.moved(by: 3) == nil)
+        #expect(tap.moved(by: -4) == nil)
+        #expect(tap.isTap)
+
+        var drag = TouchTravel()
+        #expect(drag.moved(by: 6) == nil)
+        #expect(drag.moved(by: 6) == 12)
+        #expect(drag.moved(by: 20) == 20)
+        #expect(!drag.isTap)
+    }
+
     /// A sample says each built conversation's size, largest first, and the totals: never which.
     @MainActor @Test func builtTranscriptsAreCountsLargestFirst() {
         let fields = BuiltTranscripts.fields([

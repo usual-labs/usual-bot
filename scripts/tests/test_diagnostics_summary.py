@@ -67,8 +67,14 @@ class DiagnosticsSummaryTests(unittest.TestCase):
             archive.writestr("Diagnostics/20261222-160100-1111abcd.jsonl", json.dumps(
                 {"t": "2026-12-22T16:01:00.000Z", "up": 5, "s": "1111abcd", "e": "session.start"}))
             archive.writestr("Diagnostics/20261222-160200-2222abcd.jsonl", "")
+            archive.writestr("Diagnostics/20261222-160300-3333abcd.jsonl", "\n".join(
+                json.dumps({"t": "2026-12-22T16:03:00.000Z", "up": 5, "s": "3333abcd", "e": name})
+                for name in ("session.start", "launch.background")))
         out = reader.summary(path)
-        self.assertIn("2 launches recorded nothing past starting: 1111abcd at", out)
+        self.assertIn("2 launches ended before the first write", out)
+        self.assertIn("can't tell which): 1111abcd at", out)
+        self.assertIn("1 launch into the background, with no screen: 3333abcd at", out)
+        self.assertNotIn("3333abcd  ", out)
         self.assertIn("20261222-160200-2222abcd.jsonl (empty file)", out)
         self.assertNotIn("1111abcd  ", out)
 
