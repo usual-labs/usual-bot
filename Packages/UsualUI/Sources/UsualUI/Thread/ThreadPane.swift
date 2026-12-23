@@ -236,6 +236,18 @@ struct ThreadPane: View {
             #if os(macOS)
                 .focusedSceneValue(\.showAllowed, offersAllowed ? ShowAllowedCommand { showsAllowed = true } : nil)
             #endif
+            #if os(macOS)
+                // USUALBOT_SHOW_DROP_NOTICE=1: a dropped screen recording too big to attach, for
+                // screenshots of the notice.
+                .onAppear {
+                    guard ProcessInfo.processInfo.environment["USUALBOT_SHOW_DROP_NOTICE"] == "1" else { return }
+                    attachmentNotice = DroppedItems.Problem.notice([
+                        DroppedItems.Problem(
+                            name: "Screen Recording 2026-12-23 at 14.02.11.mov",
+                            reason: .tooLarge(Attachment.fileSizeLimit), kept: DroppedItems.folder)
+                    ])
+                }
+            #endif
             .onChange(of: contact.id) {
                 attachments = []
                 attachmentNotice = nil
