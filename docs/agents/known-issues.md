@@ -424,6 +424,18 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   it stops or no buffer comes for a second, and ends the call after three restarts that bring
   nothing back. Unverified: what stopped it. `CallAudio` logs configuration changes,
   interruptions and route changes under the `call` category, so the next device log says which.
+- **A Gateway call heard a quiet microphone and never took a turn.** A turn started only over a
+  fixed −30 dB, so a MacBook's own microphone a little way off moved the dots and nothing
+  happened, muted or not (December 2026; a headset's microphone worked minutes later). Turns are
+  now heard by how far they rise over the room (`TurnDetector`, `NoiseFloor`), and a call that
+  hears sound but no turn, or no words twice, says so on the bar (`CallWatch`). Talking over the
+  Bot still needs −30 dB, and a turn ends after 30 s. Unverified: what
+  level a MacBook's own microphone gives through voice processing. `call.audio` (input
+  kind, voice processing, format) and `call.turn.*` (the room's level, the bar, each turn's peak)
+  trace lines say on the next call. The Debug call feed can't: it enters after voice processing.
+- **Gateway dictation that hears no words says nothing.** An upload that comes back empty leaves
+  the box as it was and the mic idle (`DictationGateway`), where a voice note says "No words
+  heard". Not changed yet.
 - **Hermes's `/api/audio/speak` returns only the first part** when long text is split into several
   files, and leaves the rest on the gateway (read at v0.23.3). Gateway calls send one sentence at a
   time, so they don't hit it.

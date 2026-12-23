@@ -119,6 +119,13 @@ call is live, you hear nothing from it, not even background hiss. Choose another
 voice protocol Usual Bot doesn't know" means the gateway's Hermes is newer than this app: update
 Usual Bot.
 
+### A call doesn't hear you
+
+The dots move but nothing happens. After a few seconds the bar says what's wrong. For a Gateway call: speak up or move closer to the microphone (a headset's
+microphone hears you best), or tap **Use On-device**. For an On-device call: check the language
+in call settings is the one you speak, and that Dictation is on in **System Settings › Keyboard**
+(**Settings › General › Keyboard** on iPhone), or tap **Use Gateway**.
+
 ### A Gateway call can't hear you or doesn't speak
 
 Gateway calls use the Bot's speech-to-text and text-to-speech settings in Hermes. The call says
