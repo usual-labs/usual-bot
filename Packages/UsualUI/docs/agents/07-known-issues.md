@@ -742,6 +742,19 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **The Mac profile's pages open in place, not through a `NavigationStack`.** The panel isn't a window column, so the page is `@State` with our own glass back button (Esc and ⌘[ too), and switching Bots goes back to the overview. Next Up's rows open Routines on the Mac; on iPhone they only switch, because a list row that pushes and holds a switch takes taps meant for the switch.
 - **Reading the accessibility tree can crash the Mac app after a chat switch.** In the demo: send a message, open another chat, come back, then read every element's attributes or actions through AX. The app dies of a stack overflow inside SwiftUI (`AccessibilityNode.accessibilityLabel` calling itself through `applyProperties`), not every time. Seen on macOS 27 in November 2026, on `main` before drafts were added. Unverified: the cause, and whether VoiceOver itself runs into it.
 
+## Diagnostics
+
+- **On iPhone every launch is in the background at `didFinishLaunching`.** With scenes, the scene
+  connects and comes to the front after it, so `applicationState == .background` there doesn't
+  mean a launch into the background: the first version took every launch for one and cleared the
+  launch guard's marker before the first frame. `DiagnosticsUI` asks one turn later, with no scene
+  in front (seen on the iOS 27.2 Simulator, December 2026).
+- **A UI test runner's queries show as stalls.** With WebDriverAgent driving the Simulator, each
+  request (a tap, a find, the tree) was followed within 30 ms by two to four 110–160 ms
+  `perf.stall`s, and the main thread was busy 10–15 s a minute; idle with no runner, none in two
+  minutes and 8–26 ms busy. Swipes alone made none. Compare stalls only across runs driven the
+  same way.
+
 ## Tests
 
 - **The hosted-window suites run one after another, whatever the process does in parallel.** Every UI test is `@MainActor`, so a test's own time in the log is mostly waiting for the main thread, and the suites that host windows take most of UsualUI's run. A new hosted test adds its full main-thread time to every run: share a window or fixture and say what it costs. `AppModel.demo()` costs about 0.3 s of the main thread each time it's built.

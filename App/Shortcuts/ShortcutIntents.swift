@@ -170,3 +170,22 @@ enum ShortcutText {
         return text.count > 140 ? String(text.prefix(140)) + "…" : text
     }
 }
+
+/// Notes in Settings › Diagnostics that this moment felt slow, with what's on screen. Runs without
+/// bringing anything forward, so Back Tap or the Action button marks the screen you're on.
+struct MarkSlowMomentIntent: AppIntent {
+    static let title: LocalizedStringResource = "Mark a Slow Moment"
+    static let description = IntentDescription(
+        "Notes in Usual Bot's diagnostics that this moment felt slow. Needs Record diagnostics on."
+    )
+    static let supportedModes: IntentModes = .background
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let host = try ShortcutHost.current()
+        guard host.model.markSlowMoment() else {
+            return .result(dialog: "Turn on Record diagnostics in Usual Bot's Settings first.")
+        }
+        return .result(dialog: "Slow moment marked.")
+    }
+}

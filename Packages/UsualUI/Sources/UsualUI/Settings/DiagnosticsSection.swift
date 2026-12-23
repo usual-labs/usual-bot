@@ -1,0 +1,173 @@
+import HermesKit
+import SwiftUI
+
+#if os(macOS)
+    import AppKit
+#else
+    import UIKit
+#endif
+
+/// Settings › General › Diagnostics: the switch, what's saved, Export and Delete. Nothing is sent
+/// anywhere; Export hands the person a zip to share themselves.
+struct DiagnosticsSection: View {
+    @AppStorage(Diagnostics.recordKey) private var records = false
+    @AppStorage(Diagnostics.turnedOffKey) private var turnedOff = false
+    @State private var usage: Diagnostics.Usage?
+    /// Stills only: a usage to show without reading the disk.
+    private let shownUsage: Diagnostics.Usage?
+
+    init(usage: Diagnostics.Usage? = nil) {
+        shownUsage = usage
+        _usage = State(initialValue: usage)
+    }
+    @State private var exporting = false
+    @State private var asksToDelete = false
+    @State private var problem: String?
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { records }, set: { Diagnostics.setRecording($0) })) {
+                Text("Record diagnostics")
+                Text(
+                    "Saves timings and counts on this device to help find slow moments. Never messages, names or keys.")
+            }
+            // On a row, not the section: a form gives a section's modifiers to each of its rows.
+            .task(id: records) { if shownUsage == nil { await refresh() } }
+            if turnedOff, !records {
+                Text("Recording was turned off because the app didn't finish starting with it on.")
+                    .foregroundStyle(.secondary)
+            }
+            if let usage, usage.bytes > 0 || records {
+                LabeledContent("Saved", value: Self.describe(usage))
+            }
+            if records {
+                #if os(macOS)
+                    Text("When something feels slow, choose Help › Mark a Slow Moment (⇧⌘M).")
+                        .foregroundStyle(.secondary)
+                #else
+                    Text(
+                        "When something feels slow, run Mark a Slow Moment from Shortcuts, Back Tap or the Action button."
+                    )
+                    .foregroundStyle(.secondary)
+                #endif
+            }
+            if usage.map({ $0.bytes > 0 }) == true {
+                #if os(macOS)
+                    HStack {
+                        exportButton
+                        Spacer()
+                        deleteButton
+                    }
+                #else
+                    // A row each, with an icon, as Settings › General's Pause Every Bot and Resume All.
+                    exportButton
+                    deleteButton
+                #endif
+            }
+            if let problem {
+                Text(problem).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Diagnostics")
+        } footer: {
+            Text(
+                "Kept for \(Diagnostics.keptDays) days, \(Diagnostics.keptBytes / 1_000_000) MB at most. Nothing leaves this device unless you export it."
+            )
+        }
+    }
+
+    private var exportButton: some View {
+        // The Mac shows the zip in Finder; iPhone asks where it goes, in the share sheet.
+        #if os(macOS)
+            Button(exporting ? "Exporting" : "Export", action: export).disabled(exporting)
+        #else
+            Button(exporting ? "Exporting…" : "Export…", systemImage: "square.and.arrow.up", action: export)
+                .disabled(exporting)
+        #endif
+    }
+
+    /// Asks on its own button, as Sign Out does (`signOutConfirmation`), so the question points at it.
+    private var deleteButton: some View {
+        Button("Delete…", systemImage: "trash", role: .destructive) { asksToDelete = true }
+            .disabled(exporting)
+            #if os(macOS)
+                .labelStyle(.titleOnly)
+            #endif
+            .confirmationDialog("Delete Diagnostics?", isPresented: $asksToDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    Task {
+                        await Task.detached { Diagnostics.deleteAll() }.value
+                        await refresh()
+                    }
+                }
+            } message: {
+                Text("This can't be undone.")
+            }
+    }
+
+    /// "3.4 MB from the last 2 days".
+    static func describe(_ usage: Diagnostics.Usage, now: Date = .now) -> String {
+        let size = ByteCountFormatter.string(fromByteCount: usage.bytes, countStyle: .file)
+        guard let oldest = usage.oldest, usage.bytes > 0 else { return size }
+        let days = max(1, Int((now.timeIntervalSince(oldest) / 86_400).rounded(.up)))
+        return days == 1
+            ? String(localized: "\(size) from today") : String(localized: "\(size) from the last \(days) days")
+    }
+
+    private func refresh() async {
+        usage = await Task.detached { Diagnostics.usage() }.value
+    }
+
+    private func export() {
+        exporting = true
+        problem = nil
+        Task {
+            #if os(macOS)
+                let directory = URL.applicationSupportDirectory.appending(path: "Diagnostics Exports")
+            #else
+                let directory = URL.temporaryDirectory.appending(path: "Diagnostics Exports")
+            #endif
+            let result = await Task.detached { () -> Result<URL, any Error> in
+                // One export at a time is kept: the folder holds the newest.
+                try? FileManager.default.removeItem(at: directory)
+                return Result { try Diagnostics.export(to: directory) }
+            }.value
+            exporting = false
+            switch result {
+            case .success(let url):
+                #if os(macOS)
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                #else
+                    ShareSheet.present(url)
+                #endif
+            case .failure:
+                problem = String(localized: "Couldn't make the zip. Try again.")
+            }
+            await refresh()
+        }
+    }
+}
+
+#if os(iOS)
+    /// The system's share sheet for the zip, presented by UIKit over whatever shows (Settings),
+    /// not by a SwiftUI sheet in the form: a form gives a section's modifiers to each of its rows,
+    /// and the export's own refresh rebuilt them, which closed the share sheet and Settings with it.
+    /// Nothing in Settings' state can close it now; the person does.
+    @MainActor enum ShareSheet {
+        static func present(_ url: URL) {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow),
+                var top = window.rootViewController
+            else { return }
+            while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+            let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            // An iPad shows it as a popover: from the middle of the screen, with no arrow.
+            if let popover = controller.popoverPresentationController {
+                popover.sourceView = top.view
+                popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+                popover.permittedArrowDirections = []
+            }
+            top.present(controller, animated: true)
+        }
+    }
+#endif

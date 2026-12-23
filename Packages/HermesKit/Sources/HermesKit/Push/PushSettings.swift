@@ -300,11 +300,13 @@ public final class PushSettings {
                 _ = try await auth.json(Done.self, path: "\(path)/presence", method: "PUT", body: presence)
             }
             traced?.end("ok")
+            Diagnostics.count("presence_sent")
             lastNames = names
             reportedChat = .some(chat)
             reportedActive = active
         } catch {
             traced?.end("error=\(Trace.reason(error))")
+            Diagnostics.count("presence_failed")
             Self.log.error("Couldn't report the open chat: \(AppModel.describe(error), privacy: .public)")
         }
     }
