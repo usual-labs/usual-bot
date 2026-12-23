@@ -100,7 +100,7 @@
                 warning: try warning(100), text: "Anthropic's weekly limit is used up.", switching: opens.switching)
             let (window, host, height) = host(notice, store: defaults)
             defer { window.close() }
-            click(x: Self.width - 8 - 6, height: height, in: window, host: host)
+            click(x: Self.width - 14 - 6, height: height, in: window, host: host)
             #expect(opens.count == 1)
             click(x: Self.textX, height: height, in: window, host: host)
             #expect(opens.count == 2)

@@ -68,7 +68,9 @@ struct PlanLimitNotice: View {
                 }
             }
             .padding(.leading, 14)
-            .padding(.trailing, 8)
+            // 8 beside the ✕, whose 22 pt frame pads its glyph; Switch Model's words end where the
+            // icon starts, 14 from the edge. Without either, the text's room stays as it was.
+            .padding(.trailing, warning.limit.isUsedUp && switching != nil ? 14 : 8)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
