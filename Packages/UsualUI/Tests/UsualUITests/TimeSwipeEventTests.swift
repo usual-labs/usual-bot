@@ -115,7 +115,6 @@
             }
 
             var offset: CGFloat { view.contentView.bounds.minY }
-
             func settle(_ seconds: TimeInterval = 0.05) {
                 let end = Date().addingTimeInterval(seconds)
                 repeat {
@@ -218,16 +217,31 @@
 
         // MARK: Scrolling stays AppKit's
 
+        /// The gesture scrolls exactly as far with the swipe as without, and its coast is handed on
+        /// to AppKit untouched. The offsets are compared without a made coast: whether AppKit applies
+        /// one depends on the machine's timing (never on this Mac; on CI's runner once, to one of two
+        /// chats given the same events), not on the swipe, which a coast never reaches here (AppKit's
+        /// tracking takes it from the queue). So the coast is given to the swipe itself.
         @Test func aVerticalGestureWithSidewaysNoiseScrollsAsWithoutTheSwipe() {
             // Small first steps, which the swipe holds until it's decided, then hands on.
             let steps = Self.gesture(
                 [Step(dx: -1, dy: -1), Step(dx: 0, dy: -2), Step(dx: 1, dy: -3)]
-                    + (0..<20).map { Step(dx: $0 % 3 == 0 ? -1 : 0, dy: -12) },
-                coast: [-10, -8, -6, -4, -2, -1])
+                    + (0..<20).map { Step(dx: $0 % 3 == 0 ? -1 : 0, dy: -12) })
             let (chat, twin) = both(steps)
             print("time swipe events: vertical gesture \(chat.offset) vs \(twin.offset), from 1000")
             #expect(twin.offset != 1000)
             #expect(chat.offset == twin.offset)
+            #expect(chat.reveal?.isOpen == false)
+            // Its coast, as AppKit's tracking would have taken it.
+            let coast = Self.gesture([Step(dx: 0, dy: -1)], coast: [-10, -8, -6, -4, -2, -1]).filter {
+                $0.momentum != .none
+            }
+            for step in coast {
+                var handed = 0
+                let event = Self.event(step, at: Self.open, inverted: true)
+                #expect(!chat.view.times.take(event) { _ in handed += 1 })
+                #expect(handed == 0)
+            }
             #expect(chat.reveal?.isOpen == false)
             chat.close()
             twin.close()
