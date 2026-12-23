@@ -119,6 +119,17 @@ struct DemoTests {
         #expect(contacts.first { $0.id == "ops" }?.preview == "Find what's filling the disk on db-1.")
     }
 
+    /// Forge's roster row says what it's waiting on. Its chat ends before that, so the chat's newest
+    /// message never takes the row over. Dated at the same minute, rounding picked either, so a
+    /// strict `<` passed by luck: it has to be older by more than rounding.
+    @Test func forgesRowShowsWhatItWaitsOnEveryLaunch() throws {
+        let model = AppModel.demo()
+        let roster = try #require(model.contacts.first { $0.id == "forge" }?.lastActive)
+        let newest = try #require(model.threads["forge"]?.sidebar.line?.date)
+        #expect(roster.timeIntervalSince(newest) > 1)
+        #expect(model.sidebarContacts.first { $0.id == "forge" }?.preview == "Needs your OK to run the migration")
+    }
+
     @Test func stoppingTheDemosRunningReplyEndsIt() throws {
         let model = AppModel.demo()
         let ops = model.thread(for: try #require(model.sidebarContacts.first { $0.id == "ops" }))
