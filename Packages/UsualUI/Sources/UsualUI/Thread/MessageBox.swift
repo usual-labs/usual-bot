@@ -230,8 +230,6 @@ struct MessageBox: View {
                     }
                 )
                 .animation(Self.dictationBar ? barMotion : .smooth(duration: 0.25), value: dictation.isActive)
-                // The bar's box grows a line at a time, its bottom and buttons still.
-                .animation(barDraws ? barMotion : nil, value: text)
                 // In the keyboard's own animation, which this change arrives in.
                 .onChange(of: keyboardUp) { _, up in
                     open = up && focused
@@ -815,7 +813,9 @@ struct MessageBox: View {
             after: text, ears: gatewayEars, current: { text },
             update: { words in
                 longPaste.expect(words)
-                text = words
+                // The bar's box grows a line at a time, its bottom and buttons still. One
+                // transaction, not `.animation(value:)`, so the conversation above moves with it.
+                withAnimation(barDraws ? barMotion : nil) { text = words }
                 // The cursor follows the words, so you type on after them; the field would
                 // otherwise keep wherever it was, often the first character.
                 if dictatingIn == here { selection = TextSelection(insertionPoint: text.endIndex) }
