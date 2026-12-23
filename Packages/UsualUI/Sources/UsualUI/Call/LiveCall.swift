@@ -50,6 +50,7 @@ final class LiveCall: CallEngine {
     @ObservationIgnored private var delegation: Delegation?
     @ObservationIgnored private var watch: Task<Void, Never>?
     @ObservationIgnored private var speaking = false
+    @ObservationIgnored private var events = LiveTrace.Events()
     /// The gateway session to end at hang-up (Nous credits), until it's asked for once.
     @ObservationIgnored private var releaseID: String?
 
@@ -176,11 +177,12 @@ final class LiveCall: CallEngine {
                             "GPT-Live stopped before the call got going (\(reason)). Choose another engine in call settings, or call again."
                     ))
         case "event":
-            Trace.event("live.event", "type=\(Self.identifier(message["event"]))")
+            let type = Self.identifier(message["event"])
+            if events.record(type) { Trace.event("live.event", "type=\(type)") }
         case "state":
             Trace.event("live.state", LiveTrace.state(message))
         case "stats":
-            Trace.event("live.stats", LiveTrace.stats(message))
+            Trace.event("live.stats", LiveTrace.stats(message, events: events))
         case "silent":
             Trace.event("live.silent", "protocol=\(Self.identifier(message["protocol"]))")
             fail(

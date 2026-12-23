@@ -20,8 +20,10 @@ struct CallBar: View {
     /// way back.
     @State private var cameFromGateway = false
     /// The cards already in the chat when this call's words went: only a new one is waiting on
-    /// this call.
-    @State private var cardsBefore: Set<String> = []
+    /// this call. `nil` outside a turn's thinking and for the moment it starts, until
+    /// `onChange(of: call.phase)` takes it: that runs after the state has changed, and a stale or
+    /// empty set read the chat's old cards as new (`waiting-on-card` for a few ms at every turn).
+    @State private var cardsBefore: Set<String>?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.voiceLive) private var voiceLive
     @Environment(\.transcriber) private var transcriber
@@ -133,7 +135,7 @@ struct CallBar: View {
             AccessibilityNotification.Announcement(notice.text(gateway: call is GatewayCall)).post()
         }
         .onChange(of: call.phase) { _, phase in
-            if phase == .thinking { cardsBefore = cards }
+            cardsBefore = phase == .thinking ? cards : nil
         }
         .onChange(of: state) { _, state in Trace.event("call.state", "state=\(state)") }
     }
@@ -288,13 +290,17 @@ struct CallBar: View {
 
     /// The same, for the trace: never words.
     private var state: String {
-        switch call.phase {
+        Self.state(phase: call.phase, muted: call.muted, ear: hearing?.ear, waitsOnCard: waitsOnCard)
+    }
+
+    static func state(phase: VoiceCall.Phase, muted: Bool, ear: CallEar?, waitsOnCard: Bool) -> String {
+        switch phase {
         case .starting: return "connecting"
         case .ended: return "ended"
         case .failed: return "failed"
-        case _ where call.muted: return "muted"
+        case _ where muted: return "muted"
         case .listening:
-            switch hearing?.ear {
+            switch ear {
             case .hearing: return "hearing"
             case .missed: return "missed"
             case .waiting, nil: return "listening"
@@ -308,8 +314,14 @@ struct CallBar: View {
         Set(call.thread.approvals.map { "a\($0.id)" } + call.thread.secrets.map { "s\($0.id)" })
     }
 
-    /// A card came up after this call's words went: the turn waits on it.
-    private var waitsOnCard: Bool { !cards.subtracting(cardsBefore).isEmpty }
+    private var waitsOnCard: Bool { Self.waitsOnCard(cards: cards, before: cardsBefore) }
+
+    /// A card came up after this call's words went: the turn waits on it. Before the snapshot is
+    /// taken (`before` is `nil`) nothing is new.
+    static func waitsOnCard(cards: Set<String>, before: Set<String>?) -> Bool {
+        guard let before else { return false }
+        return !cards.subtracting(before).isEmpty
+    }
 
     private func toggle(_ panel: Panel) {
         self.panel = self.panel == panel ? nil : panel

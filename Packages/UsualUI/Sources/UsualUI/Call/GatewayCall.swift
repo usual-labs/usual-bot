@@ -154,9 +154,12 @@ final class GatewayCall: CallEngine, CallHearing {
             let event = muted ? detector.muted(at: now) : detector.heard(decibels, at: now)
             switch event {
             case .started: beginTurn()
-            case .ended: endTurn()
+            case .ended:
+                endTurn()
+                if detector.waitsForQuiet { raise(.tooNoisy) }
             case nil:
-                if muted || detector.speaking {
+                // Waiting out a loud room says so already (`tooNoisy`).
+                if muted || detector.speaking || detector.waitsForQuiet {
                     watch.pause()
                 } else {
                     loudest = max(loudest, decibels)
@@ -171,6 +174,7 @@ final class GatewayCall: CallEngine, CallHearing {
             if detector.heard(decibels, at: now, overBot: true) == .started { interrupt() }
         default: break
         }
+        if notice == .tooNoisy, !detector.waitsForQuiet { notice = nil }
     }
 
     private func raise(_ notice: CallWatch.Notice) {
@@ -234,7 +238,11 @@ final class GatewayCall: CallEngine, CallHearing {
                 "call.words",
                 "engine=gateway count=\(count) ms=\(Trace.milliseconds(since: waited))\(Self.isShort(audio) ? " short=yes" : "")"
             )
-            if let raised = watch.turnEnded(words: count) { raise(raised) } else if count > 0 { notice = nil }
+            if let raised = watch.turnEnded(words: count) {
+                raise(raised)
+            } else if count > 0, notice != .tooNoisy {
+                notice = nil
+            }
             await send(words)
             // Until it's sent, nothing you say cuts in: there's no reply to cut off yet.
             hearing = nil
