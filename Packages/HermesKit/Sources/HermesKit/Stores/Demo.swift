@@ -160,6 +160,15 @@
             defaults.set(
                 try? JSONEncoder().encode(ranking), forKey: Self.rankingKey + ShareTargets.key(for: Demo.gateway))
         }
+
+        /// `--demo-limit-used-up`: the Claude login's weekly limit is used up, so the chats on it
+        /// show the limit notice used up instead of warning at 91%. Switching demo gateways brings
+        /// the warning back.
+        public func showDemoLimitUsedUp() {
+            for thread in threads.values where thread.model?.provider == "anthropic" {
+                thread.modelProviders = Demo.models(now: .now, weekUsed: 100)
+            }
+        }
     }
 
     extension ChatThread {
@@ -606,14 +615,14 @@
         ]
 
         /// The demo's catalog. The Claude login is near its weekly limit, so chats and rooms warn.
-        static func models(now: Date) -> [ModelProvider] {
+        static func models(now: Date, weekUsed: Double = 91) -> [ModelProvider] {
             [
                 ModelProvider(
                     slug: "anthropic", name: "Anthropic",
                     models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
                     limits: [
                         PlanLimit(label: "Current session", usedPercent: 34, resetsAt: now + 2 * 3600 + 10 * 60),
-                        PlanLimit(label: "Current week", usedPercent: 91, resetsAt: now + 3 * 86_400 + 5 * 3600),
+                        PlanLimit(label: "Current week", usedPercent: weekUsed, resetsAt: now + 3 * 86_400 + 5 * 3600),
                         PlanLimit(
                             label: "Opus week", usedPercent: 62, resetsAt: now + 4 * 86_400 + 5 * 3600, scope: .model),
                     ]),

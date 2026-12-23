@@ -101,6 +101,8 @@ struct UsualBotApp: App {
             where demo && ProcessInfo.processInfo.arguments.contains("--demo-needs-\(needs.rawValue)") {
                 model.showDemoNeeds(needs)
             }
+            // --demo-limit-used-up: the demo's Claude limit is used up, for the limit notice's used-up look.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-limit-used-up") { model.showDemoLimitUsedUp() }
             // --demo-home opens on the Home gateway, whose main Bot is Hermes.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-home") { model.showDemoHome() }
             // --demo-quotes leaves two quotes waiting in the open chat's message box, for screenshots
