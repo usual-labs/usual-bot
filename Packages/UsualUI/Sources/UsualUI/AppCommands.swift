@@ -364,7 +364,12 @@ struct ChatHistory: Equatable {
                 }
                 .disabled(isLocked)
             }
-            CommandGroup(after: .appSettings) {
+            CommandGroup(replacing: .appSettings) {
+                // macOS's own item ends in "…" (docs/guides/writing.md rule 11). Like it, this one
+                // stays on behind the lock and before sign-in: the window covers itself, and opens
+                // to unlock. A Settings window already open comes forward.
+                Button("Settings") { openSettings() }
+                    .keyboardShortcut(",")
                 // Off behind Settings › Privacy's lock, like the window they act on.
                 Group {
                     // Settings › Gateway: what works on Hermes and what's worth doing.
