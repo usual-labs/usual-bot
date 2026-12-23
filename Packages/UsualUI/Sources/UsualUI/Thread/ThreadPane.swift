@@ -1,5 +1,6 @@
 import HermesKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The chat column for one contact: the conversation runs the pane's full height, under the
 /// name at the top and the message box at the bottom.
@@ -43,6 +44,8 @@ struct ThreadPane: View {
 
     /// Files waiting to go with the next message.
     @State private var attachments: [Attachment] = []
+    /// What a drop left out, under the message box.
+    @State private var attachmentNotice: AttachmentNotice?
     /// The message of yours you're rewriting.
     @State private var editing: TranscriptItem.ID?
     /// An edit or Try Again that removes enough to ask first.
@@ -50,12 +53,19 @@ struct ThreadPane: View {
     @State private var calling = false
     private static let callBarSlide = Animation.smooth(duration: 0.25)
     @State private var isDropTarget = false
+    #if os(macOS)
+        private static let dropTypes = DroppedItems.types
+    #else
+        private static let dropTypes: [UTType] = [.fileURL, .image]
+    #endif
     @State private var showsComputer = false
     @State private var showsBrowser = false
     @State private var showsExport = false
     @State private var showsAllowed = false
     /// Unobserved: the body keeps what `showing` says, which already counts the chat shown.
     @State private var recent = Unobserved(RecentChats())
+    /// The chat on screen now, for a drop's read that ends after you've moved on.
+    @State private var openChat = Unobserved<Contact.ID?>(nil)
     /// Which of the kept chats is on screen.
     @State private var sights = KeptSights()
     #if os(macOS)
@@ -148,7 +158,7 @@ struct ThreadPane: View {
                     if let thread, thread.phase == .ready {
                         Composer(
                             thread: thread, chatID: contact.id, agentName: contact.name,
-                            attachments: $attachments, quotes: quotesBinding,
+                            attachments: $attachments, attachmentNotice: $attachmentNotice, quotes: quotesBinding,
                             editing: $editing, confirm: { rewindRequest = $0 },
                             inCall: calling, startCall: { calling = true },
                             showAllowed: offersAllowed ? { showsAllowed = true } : nil,
@@ -168,9 +178,28 @@ struct ThreadPane: View {
                 .tooltipClearance()
             }
             // Drop files anywhere on the chat to attach them.
-            .onDrop(of: [.fileURL, .image], isTargeted: $isDropTarget) { providers in
+            .onDrop(of: Self.dropTypes, isTargeted: $isDropTarget) { providers in
                 guard thread?.phase == .ready else { return false }
-                Task { attachments.append(contentsOf: await AttachmentLoader.load(providers)) }
+                // Taken in now: a screenshot's floating thumbnail takes its file away once dropped.
+                let dropped = DroppedItems.capture(providers)
+                let chat = contact.id
+                let openChat = openChat
+                Task {
+                    var intake = await DroppedItems.deliver(
+                        await dropped.load(), droppedOn: chat, open: openChat.value, keepIn: dropped.folder)
+                    // Left while that was going on: these weren't for what's open now.
+                    if !intake.attachments.isEmpty, openChat.value != chat {
+                        intake = await DroppedItems.deliver(intake, droppedOn: chat, open: nil, keepIn: dropped.folder)
+                    }
+                    guard openChat.value == chat else {
+                        // This pane may be gone: the next chat or room to show takes the notice.
+                        if let notice = intake.notice { DropNotices.shared.waiting = notice }
+                        return
+                    }
+                    attachments.append(contentsOf: intake.attachments)
+                    attachmentNotice = intake.notice
+                    if let notice = intake.notice { AccessibilityNotification.Announcement(notice.text).post() }
+                }
                 return true
             }
             .overlay {
@@ -196,7 +225,18 @@ struct ThreadPane: View {
                 }
             #endif
             .task(id: contact.id) { open() }
+            // Gone (a room picked, the window closed) or covered (iPhone's pushed profile): a drop
+            // still being read keeps its files as copies and says so wherever you are next.
+            .onAppear { openChat.value = contact.id }
+            .onDisappear { openChat.value = nil }
+            .onChange(of: DropNotices.shared.waiting, initial: true) { _, waiting in
+                guard let waiting else { return }
+                DropNotices.shared.waiting = nil
+                attachmentNotice = waiting
+                AccessibilityNotification.Announcement(waiting.text).post()
+            }
             .onChange(of: contact.id, initial: true) {
+                openChat.value = contact.id
                 recent.value.use(contact.id)
                 PerfCounts.keptChats = recent.value.ids.count
                 sights.show(contact.id, of: recent.value.ids)
@@ -221,8 +261,21 @@ struct ThreadPane: View {
             #if os(macOS)
                 .focusedSceneValue(\.showAllowed, offersAllowed ? ShowAllowedCommand { showsAllowed = true } : nil)
             #endif
+            #if os(macOS)
+                // USUALBOT_SHOW_DROP_NOTICE=1: a dropped screen recording too big to attach, for
+                // screenshots of the notice.
+                .onAppear {
+                    guard ProcessInfo.processInfo.environment["USUALBOT_SHOW_DROP_NOTICE"] == "1" else { return }
+                    attachmentNotice = DroppedItems.Problem.notice([
+                        DroppedItems.Problem(
+                            name: "Screen Recording 2026-12-23 at 14.02.11.mov",
+                            reason: .tooLarge(Attachment.fileSizeLimit), kept: DroppedFiles.folder)
+                    ])
+                }
+            #endif
             .onChange(of: contact.id) {
                 attachments = []
+                attachmentNotice = nil
                 calling = false
                 showsExport = false
                 showsAllowed = false

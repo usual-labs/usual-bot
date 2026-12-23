@@ -42,6 +42,10 @@ struct UsualBotApp: App {
             "version=\(info?["CFBundleShortVersionString"] as? String ?? "?") build=\(info?["CFBundleVersion"] as? String ?? "?")"
         )
         Trace.watchNetwork()
+        #if os(macOS)
+            // Kept copies of dropped files live a week.
+            DroppedFiles.sweepSoon()
+        #endif
         #if os(iOS)
             let tailscale = BuiltInTailscale()
             _tailscale = State(initialValue: tailscale)

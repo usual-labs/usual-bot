@@ -52,7 +52,8 @@
                     canSend: true, stopLabel: "Stop",
                     attaching: chat
                         ? AttachmentSending(
-                            attachments: $draft.attachments, canSend: true, isUploading: false, send: { _, _ in true })
+                            attachments: $draft.attachments, notice: .constant(nil), canSend: true, isUploading: false,
+                            send: { _, _ in true })
                         : nil,
                     queue: chat ? { _ in } : nil, send: { _ in }, stop: {}
                 )

@@ -12,6 +12,7 @@ struct Composer: View {
     let chatID: Contact.ID
     let agentName: String
     @Binding var attachments: [Attachment]
+    @Binding var attachmentNotice: AttachmentNotice?
     @Binding var quotes: [QuotedMessage]
     /// The message of yours you're rewriting: Send replaces it, and removes what came after it.
     @Binding var editing: TranscriptItem.ID?
@@ -181,7 +182,8 @@ struct Composer: View {
             placeholder: placeholder, isRunning: thread.state.isRunning, canSend: thread.canSend || thread.canHold,
             stopLabel: stopLabel,
             attaching: AttachmentSending(
-                attachments: $attachments, canSend: thread.takesAttachments, isUploading: thread.isUploading,
+                attachments: $attachments, notice: $attachmentNotice, canSend: thread.takesAttachments,
+                isUploading: thread.isUploading,
                 send: { await thread.send($0, attachments: $1) }, takesVoiceNotes: true),
             quotes: $quotes, editing: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }),
             // The reason an earlier message can't be replaced yet, in place of what would go.

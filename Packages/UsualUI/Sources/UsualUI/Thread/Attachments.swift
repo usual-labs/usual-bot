@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 /// takes them.
 struct AttachmentSending {
     @Binding var attachments: [Attachment]
+    /// What a drop or paste left out, and why: under the box until dismissed or the next one.
+    @Binding var notice: AttachmentNotice?
     /// Between turns, or into the queue behind a reply, and not already uploading.
     let canSend: Bool
     let isUploading: Bool
