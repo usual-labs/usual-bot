@@ -65,6 +65,7 @@ struct PluginRestartTests {
                     return (200, #"{"gateway_running":false}"#)
                 }
                 if path == "/api/hermes/update/active-work" {
+                    // sleep-ok: a slow Hermes, for the confirm's limit on waiting.
                     try? await Task.sleep(for: gateway.activeWorkDelay.withLock { $0 })
                     return (200, #"{"count":2}"#)
                 }
