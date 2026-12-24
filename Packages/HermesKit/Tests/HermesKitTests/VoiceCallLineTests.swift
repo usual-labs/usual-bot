@@ -84,6 +84,31 @@ struct VoiceCallLineTests {
         #expect(calls(again) == [72, 9])
     }
 
+    /// Rows history lacks or can't name, which a call's line can come after.
+    nonisolated static let rowsHistoryLacks: [TranscriptItem.Content] = [
+        .notice(ThreadState.stopped),
+        .notice("The reply may be incomplete."),
+        .approvals([AnsweredApproval(command: "npm test", choice: .once)]),
+        .result(title: "Backup finished", detail: "12 files"),
+        .activity([ToolStep(id: "tool-3", name: "terminal", context: "ls", state: .done)]),
+    ]
+
+    @Test(arguments: rowsHistoryLacks)
+    func aReloadKeepsTheLineAfterARowHistoryLacks(_ row: TranscriptItem.Content) throws {
+        var live = answered
+        let last = try #require(live.items.last).id
+        live.insert(row, after: last)
+        live.addVoiceCall(seconds: 72)
+        var loaded = answered
+        loaded.keepLiveDetails(from: live)
+        #expect(calls(loaded) == [72])
+        // After the reply it followed, and after the Stopped line put back there.
+        let contents = loaded.items.map(\.content)
+        #expect(contents.first == .user("What's on today?"))
+        #expect(contents.last == .voiceCall(seconds: 72))
+        if row == .notice(ThreadState.stopped) { #expect(contents.suffix(2).first == row) }
+    }
+
     @Test func aReloadMidReplyStillLetsTheWaitingCallIn() {
         var live = answered
         live.apply(event("message.start"))

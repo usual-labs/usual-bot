@@ -113,7 +113,8 @@ struct CallBar: View {
         // The call has the microphone: nothing is read aloud until it ends.
         .onAppear { ReadAloud.shared.callStarted() }
         .onDisappear {
-            call.end()
+            // Ends it for good: a start still waiting on the gateway starts nothing (`CallSession`).
+            _ = session.hangUp()
             ReadAloud.shared.callEnded()
         }
         // A call doesn't go on in the background.
@@ -122,7 +123,7 @@ struct CallBar: View {
             guard let notice else { return }
             AccessibilityNotification.Announcement(notice.text(gateway: call is GatewayCall)).post()
         }
-        .onChange(of: call.phase) { _, phase in session.phaseChanged(phase, at: .now) }
+        .onChange(of: call.phase) { _, phase in session.phaseChanged(phase) }
         .onChange(of: session.state) { _, state in Trace.event("call.state", "state=\(state)") }
     }
 
@@ -220,7 +221,7 @@ struct CallBar: View {
     }
 
     private func hangUp() {
-        call.end()
+        _ = session.hangUp()
         end()
     }
 }

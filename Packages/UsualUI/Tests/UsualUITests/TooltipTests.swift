@@ -17,6 +17,25 @@ struct TooltipTests {
         #expect(frame.minY == button.maxY + TooltipPlacement.gap)
     }
 
+    /// The call tray's buttons: before the gear, level with the button, over no control; above,
+    /// as before, when there's no room there.
+    @Test func goesBeforeAMarkLevelWithItsControl() {
+        let gear = CGRect(x: 600, y: 100, width: 28, height: 28)
+        let end = CGRect(x: 672, y: 100, width: 28, height: 28)
+        let box = CGRect(x: 300, y: 92, width: 408, height: 90)
+        let frame = TooltipPlacement.frame(
+            size: size, anchor: end,
+            clearing: [.init(frame: gear, beside: true), .init(frame: box, always: true)], within: window)
+        #expect(frame.maxX == gear.minX - TooltipPlacement.besideGap)
+        #expect(frame.midY == end.midY)
+        #expect(!frame.intersects(gear) && !frame.intersects(end))
+        let narrow = TooltipPlacement.frame(
+            size: size, anchor: end,
+            clearing: [.init(frame: gear.offsetBy(dx: -560, dy: 0), beside: true), .init(frame: box, always: true)],
+            within: window)
+        #expect(narrow.minY == box.maxY + TooltipPlacement.gap)
+    }
+
     @Test func goesBelowWithNoRoomAbove() {
         let button = CGRect(x: 400, y: 770, width: 30, height: 26)
         let frame = TooltipPlacement.frame(size: size, anchor: button, within: window)

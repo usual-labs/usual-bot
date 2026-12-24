@@ -798,7 +798,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
         insert(.notice(text), after: itemID)
     }
 
-    /// Puts `content` right after `itemID`, or the last item, for `keepLiveDetails(from:)`.
+    /// Puts `content` right after `itemID`, dated as it by default; nothing if it isn't there.
     mutating func insert(_ content: TranscriptItem.Content, after itemID: Int, date: Date? = nil) {
         guard let index = items.firstIndex(where: { $0.id == itemID }) else { return }
         append(content, date: date ?? items[index].date)

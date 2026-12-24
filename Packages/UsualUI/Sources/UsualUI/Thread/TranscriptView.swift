@@ -47,7 +47,7 @@ struct TranscriptView: View, @MainActor Equatable {
         // A reloaded transcript numbers its items afresh, so a position kept by item would now
         // point at an older message: start over at the newest one.
         ConversationScroll(
-            reload: thread.transcriptLoad, arrival: { arrival },
+            reload: thread.transcriptLoad, arrival: { arrival }, quietArrival: { callLines },
             sent: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isYours)),
             received: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isFromOthers)),
             jump: jump ?? returnJump,
@@ -419,13 +419,18 @@ struct TranscriptView: View, @MainActor Equatable {
     /// Changes when something arrives at the end of the conversation.
     private var arrival: [Int] {
         [
-            thread.state.items.count, thread.state.isRunning ? 1 : 0,
+            thread.state.items.count - callLines, thread.state.isRunning ? 1 : 0,
             thread.vaultPrompts.count, thread.approvals.count, thread.questions.count, thread.secrets.count,
             thread.connection == nil ? 0 : 1,
             thread.state.live.todos.isEmpty ? 0 : 1, thread.state.live.helpers.isEmpty ? 0 : 1,
             thread.outbox.count,
             thread.lostTurns.count,
         ]
+    }
+
+    /// Calls' lines (`voiceCall`): no news, so not in `arrival`.
+    private var callLines: Int {
+        thread.state.items.count { if case .voiceCall = $0.content { true } else { false } }
     }
 
     /// The item as the chat shows it: a reply with its turn's voice files attached

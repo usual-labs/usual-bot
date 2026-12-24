@@ -487,11 +487,15 @@
                     id, state: ThreadState(history: before + voiceNote + ask + reply, running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
-            // You called Ledger about the invoices after its reply: the app's own line for a call
-            // (`voiceCall`), which a load of the full history keeps after the reply.
-            if let ledger = threads["ledger"], let reply = ledger.state.items.last {
-                ledger.state.insert(.voiceCall(seconds: 72), after: reply.id, date: reply.date?.addingTimeInterval(300))
-            }
+            #if os(macOS)
+                // You called Ledger about the invoices after its reply: the app's own line for a
+                // call (`voiceCall`), which a load of the full history keeps after the reply. The
+                // Mac's only: iPhone leaves no line yet.
+                if let ledger = threads["ledger"], let reply = ledger.state.items.last {
+                    ledger.state.insert(
+                        .voiceCall(seconds: 72), after: reply.id, date: reply.date?.addingTimeInterval(300))
+                }
+            #endif
             // Scribe's last reply is unread and taller than an iPhone's screen, so the chat opens at its
             // top; Atlas's short one fits, so that chat opens at its end.
             threads["scribe"]?.unreadCount = 1

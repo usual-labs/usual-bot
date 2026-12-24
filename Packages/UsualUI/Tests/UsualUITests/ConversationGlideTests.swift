@@ -135,6 +135,17 @@ struct ConversationGlideTests {
         #expect(state.update(.init(contentHeight: 3_400, height: 700, offset: 2_700)) == nil)
     }
 
+    /// A call's line lands while you read further up: it's no news, so no "New messages".
+    @Test func aCallsLineIsNoNews() {
+        var state = phone()
+        state.arrived(atReload: 1)
+        state.leaveEnd(atReload: 1)
+        state.arrived(atReload: 1, quietly: true)
+        #expect(!state.hasNewBelow)
+        state.arrived(atReload: 1)
+        #expect(state.hasNewBelow)
+    }
+
     /// Your own message shows at once, as the answer to Send.
     @Test func yourOwnMessageShowsAtOnce() {
         var state = phone()

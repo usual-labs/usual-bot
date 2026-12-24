@@ -27,7 +27,14 @@ enum TooltipPlacement {
         /// Cleared however far its top is, as the message box is for its own buttons; otherwise
         /// only within `reach`.
         var always = false
+        /// Not cleared but stood beside: the tooltip goes before (left of) it, level with the
+        /// control, as the call tray's do over its time and voice, where it covers no control.
+        var beside = false
     }
+
+    /// From a box stood beside to the label: the label's shadow room (`TooltipPanel.inset`), so
+    /// the tooltip's window ends at the box and the pointer on it keeps its shape.
+    static let besideGap: CGFloat = 12
 
     /// Centred above `anchor`, or above the boxes in `clearing` (the innermost first), such as the
     /// message box and the bars over it, so the tooltip covers none of them. Each box lifts it
@@ -40,8 +47,13 @@ enum TooltipPlacement {
         size: CGSize, anchor: CGRect, clearing: [Clearing] = [], zoom: CGFloat = 1, within bounds: CGRect
     ) -> CGRect {
         let inside = bounds.insetBy(dx: margin, dy: margin)
+        if let box = clearing.first, box.beside {
+            let x = box.frame.minX - besideGap - size.width
+            let y = max(min(anchor.midY - size.height / 2, inside.maxY - size.height), inside.minY)
+            if x >= inside.minX { return CGRect(x: x, y: y, width: size.width, height: size.height) }
+        }
         var top = anchor.maxY
-        for box in clearing where box.frame.maxY > top {
+        for box in clearing where !box.beside && box.frame.maxY > top {
             guard box.always || box.frame.maxY - top <= reach * zoom else { break }
             top = box.frame.maxY
         }
@@ -125,6 +137,8 @@ enum TooltipTiming {
         var monitor: (Bool) -> Void
         /// Whether the pointer is still on the control, whatever AppKit just said.
         var pointerStillOn: (Anchor) -> Bool = { _ in false }
+        /// Where the pointer is, on screen.
+        var pointer: () -> CGPoint = { .zero }
     }
 
     private let hooks: Hooks
@@ -137,10 +151,21 @@ enum TooltipTiming {
     /// Clicked, scrolled or typed on: no tooltip for it until the pointer leaves it.
     private weak var quieted: Anchor?
     private var monitoring = false
+    /// Where the pointer rested when things slid under it (`holdStill`).
+    private var held: CGPoint?
 
     init(hooks: Hooks) { self.hooks = hooks }
 
     func entered(_ view: Anchor) {
+        if let held {
+            self.held = nil
+            // Slid under a pointer that hasn't moved: quiet, as if clicked, until the pointer leaves.
+            let pointer = hooks.pointer()
+            if hypot(pointer.x - held.x, pointer.y - held.y) < 1 {
+                quieted = view
+                return
+            }
+        }
         guard view !== quieted, anchor !== view else { return }
         // Onto the next control before leaving the last: the tooltip moves over at once.
         let switching = isShowing
@@ -172,6 +197,12 @@ enum TooltipTiming {
     func changed(_ view: Anchor) {
         guard anchor === view, isShowing else { return }
         show(fading: false)
+    }
+
+    /// What's around the pointer is about to slide under it (the call tray came or went,
+    /// `PointerHold`): the control it lands on shows nothing until the pointer leaves it.
+    func holdStill(at pointer: CGPoint) {
+        held = pointer
     }
 
     /// A click, a scroll, a key or the window going to the back: the tooltip goes, and the next

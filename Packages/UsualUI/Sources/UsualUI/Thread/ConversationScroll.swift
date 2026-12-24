@@ -7,6 +7,9 @@ struct ConversationScroll<Content: View>: View {
     var reload = 0
     /// What's at the conversation's end (`GrowsOnly`), read again wherever it's needed.
     var arrival: () -> [Int] = { [] }
+    /// Rows that come at the end but aren't news, such as a call's line: followed to if you're at
+    /// the end, never "New messages" if you're not.
+    var quietArrival: () -> Int = { 0 }
     /// Your messages: one more brings the end back into view.
     var sent = MessageCount()
     /// Others' messages, counted on the way back while you read further up.
@@ -80,7 +83,7 @@ struct ConversationScroll<Content: View>: View {
 
     /// The messages, in the column they're read in.
     private var messages: some View {
-        GrowsOnlyAtEnd(release: chrome.releases, end: arrival) {
+        GrowsOnlyAtEnd(release: chrome.releases, end: { arrival() + [quietArrival()] }) {
             // Lazy row-height estimates can leave a long transcript parked in blank space.
             // Measure the loaded messages together so the scroll bounds are real at every offset.
             rows
@@ -92,7 +95,7 @@ struct ConversationScroll<Content: View>: View {
                 #endif
                 .animation(
                     reduceMotion || reload != settledReload ? nil : .spring(duration: 0.32, bounce: 0.12),
-                    value: arrival()
+                    value: arrival() + [quietArrival()]
                 )
                 #if os(iOS)
                     .padding(.vertical, 16)
@@ -290,6 +293,12 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: arrival(), initial: true) {
                 apply {
                     $0.arrived(atReload: reload)
+                    return nil
+                }
+            }
+            .onChange(of: quietArrival()) {
+                apply {
+                    $0.arrived(atReload: reload, quietly: true)
                     return nil
                 }
             }

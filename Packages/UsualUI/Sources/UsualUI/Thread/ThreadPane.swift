@@ -330,12 +330,10 @@ struct ThreadPane: View {
             guard calling, let thread else { return nil }
             #if DEBUG
                 if let shownCall {
-                    return CallTray(
-                        contact: contact, engine: shownCall,
-                        end: {
-                            calling = false
-                            self.shownCall = nil
-                        }, ended: { thread.addVoiceCall(seconds: $0) })
+                    return CallTray(contact: contact, engine: shownCall) {
+                        calling = false
+                        self.shownCall = nil
+                    }
                 }
             #endif
             return CallTray(contact: contact, thread: thread) { calling = false }

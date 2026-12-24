@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 
@@ -19,6 +20,7 @@ import Testing
         var pointerOn = true
         /// What the machine hears when it asks, on an exit, whether the pointer is still there.
         var stillOn = false
+        var pointer = CGPoint(x: 100, y: 100)
         lazy var machine = TooltipMachine<Control>(
             hooks: .init(
                 now: { [unowned self] in now },
@@ -31,7 +33,8 @@ import Testing
                 present: { [unowned self] control, fading in shown.append((control.text, fading)) },
                 dismiss: { [unowned self] in dismissed += 1 },
                 monitor: { [unowned self] in monitoring = $0 },
-                pointerStillOn: { [unowned self] _ in stillOn }))
+                pointerStillOn: { [unowned self] _ in stillOn },
+                pointer: { [unowned self] in pointer }))
 
         /// The rest is over: what's still waiting runs.
         func rest() {
@@ -51,6 +54,27 @@ import Testing
         rig.rest()
         #expect(rig.shown.map(\.text) == ["Send"])
         #expect(rig.shown.first?.fading == true)
+    }
+
+    /// The call tray went and the banner's × slid under a pointer that didn't move: no tooltip
+    /// for it until the pointer leaves it; one that moved there shows as ever.
+    @Test func aControlThatSlidUnderAStillPointerWaitsForItToLeave() {
+        let rig = Rig()
+        let hide = Control("Hide")
+        rig.machine.holdStill(at: rig.pointer)
+        rig.machine.entered(hide)
+        rig.rest()
+        #expect(rig.shown.isEmpty)
+        rig.machine.exited(hide)
+        rig.machine.entered(hide)
+        rig.rest()
+        #expect(rig.shown.map(\.text) == ["Hide"])
+        let moved = Rig()
+        moved.machine.holdStill(at: moved.pointer)
+        moved.pointer.x += 5
+        moved.machine.entered(hide)
+        moved.rest()
+        #expect(moved.shown.map(\.text) == ["Hide"])
     }
 
     @Test func leavingBeforeTheRestShowsNothing() {

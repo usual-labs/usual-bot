@@ -26,11 +26,24 @@ final class CallSession {
     @ObservationIgnored var services = Services()
     /// Whether the call picks its engine from the settings as it starts; not for one handed in.
     @ObservationIgnored private let picksEngine: Bool
+    /// Hung up: nothing starts after this, whatever was still waiting on the gateway.
+    private(set) var isOver = false
+    /// Where the engine choice, the gateway's answer and the clock come from; tests replace them.
+    @ObservationIgnored var hooks = Hooks()
 
     struct Services {
         var voiceLive: VoiceLiveService?
         var transcriber: GatewayTranscriber?
         var speaker: GatewaySpeaker?
+    }
+
+    struct Hooks {
+        var choice: () -> String = { CallSettings.engine }
+        /// Whether GPT-Live can run; `nil` asks the gateway (`services.voiceLive`).
+        var liveStatus: (() async -> VoiceLiveStatus?)?
+        /// The engine for a choice; `nil` makes the real one.
+        var engine: ((CallSettings.Engine) -> (any CallEngine)?)?
+        var now: () -> Date = { .now }
     }
 
     /// The Hermes profile whose voice and speech the gateway uses.
@@ -53,34 +66,52 @@ final class CallSession {
     /// engine can't run: the settings should open, to choose another.
     @discardableResult func begin() async -> Bool {
         guard picksEngine else {
-            await call.start()
+            await startCall()
             return true
         }
-        let choice = CallSettings.engine
-        if choice != "apple", choice != CallSettings.gateway, let voiceLive = services.voiceLive {
-            liveStatus = try? await voiceLive.status(profile: profile)
+        let choice = hooks.choice()
+        if choice != "apple", choice != CallSettings.gateway {
+            if let ask = hooks.liveStatus {
+                liveStatus = await ask()
+            } else if let voiceLive = services.voiceLive {
+                liveStatus = try? await voiceLive.status(profile: profile)
+            }
         }
-        switch CallSettings.resolve(choice: choice, status: liveStatus) {
-        case .onDevice: break
-        case .gptLive:
-            if let voiceLive = services.voiceLive {
-                call = LiveCall(thread: call.thread, profile: profile, service: voiceLive)
-            }
-        case .gateway:
-            if let transcriber = services.transcriber, let speaker = services.speaker {
-                call = GatewayCall(thread: call.thread, profile: profile, transcriber: transcriber, speaker: speaker)
-            }
-        case .unavailable(let problem):
+        // Hung up while the gateway answered: no engine starts with no call to show it.
+        guard !isOver else { return true }
+        let engine = CallSettings.resolve(choice: choice, status: liveStatus)
+        if case .unavailable(let problem) = engine {
             engineProblem = problem
             return false
         }
-        await call.start()
+        if let made = hooks.engine.map({ $0(engine) }) ?? makeEngine(engine) { call = made }
+        await startCall()
         return true
+    }
+
+    private func makeEngine(_ engine: CallSettings.Engine) -> (any CallEngine)? {
+        switch engine {
+        case .onDevice, .unavailable: return nil
+        case .gptLive:
+            return services.voiceLive.map { LiveCall(thread: call.thread, profile: profile, service: $0) }
+        case .gateway:
+            guard let transcriber = services.transcriber, let speaker = services.speaker else { return nil }
+            return GatewayCall(thread: call.thread, profile: profile, transcriber: transcriber, speaker: speaker)
+        }
+    }
+
+    /// Starts the engine unless the call is over, and ends it again if the call ended meanwhile.
+    private func startCall() async {
+        guard !isOver else { return }
+        let engine = call
+        await engine.start()
+        if isOver { engine.end() }
     }
 
     /// The engine setting changed: end this call and start one with the new engine. The clock
     /// goes on: it's still one call to you.
     @discardableResult func restart() async -> Bool {
+        guard !isOver else { return true }
         call.end()
         engineProblem = nil
         cameFromGateway = false
@@ -91,35 +122,46 @@ final class CallSession {
     /// The gateway failed or can't hear you: go on with this device's speech, leaving the setting
     /// as it is.
     func useOnDevice() async {
+        guard !isOver else { return }
         cameFromGateway = call is GatewayCall
         call.end()
         engineProblem = nil
         call = VoiceCall(thread: call.thread)
-        await call.start()
+        await startCall()
     }
 
     /// The recognizer hears no words: go on with the Bot's own speech-to-text, leaving the setting
     /// as it is. Only when you press it: your voice then leaves the device.
     func useGateway() async {
-        guard let transcriber = services.transcriber, let speaker = services.speaker else { return }
+        guard !isOver, let transcriber = services.transcriber, let speaker = services.speaker else { return }
         cameFromGateway = false
         call.end()
         engineProblem = nil
         call = GatewayCall(thread: call.thread, profile: profile, transcriber: transcriber, speaker: speaker)
-        await call.start()
+        await startCall()
     }
 
     /// What the view saw the engine's phase become.
-    func phaseChanged(_ phase: VoiceCall.Phase, at now: Date) {
+    func phaseChanged(_ phase: VoiceCall.Phase) {
         cardsBefore = phase == .thinking ? cards : nil
-        clock.take(phase, at: now)
+        clock.take(phase, at: hooks.now())
     }
 
-    /// Ends the call; how long it was up, or `nil` if it never came up.
-    func hangUp(at now: Date) -> Int? {
+    /// Ends the call, once; how long it was up, or `nil` if it never came up or was already over.
+    func hangUp() -> Int? {
+        guard !isOver else { return nil }
+        isOver = true
         call.end()
+        let now = hooks.now()
         clock.take(.ended, at: now)
         return clock.seconds(at: now)
+    }
+
+    /// Hangs up and, if the call came up, leaves its line in the call's own chat, whichever chat
+    /// is on screen now (a chat switch ends the call after the pane has moved on).
+    func finish() {
+        guard let seconds = hangUp() else { return }
+        call.thread.addVoiceCall(seconds: seconds)
     }
 
     var hearing: (any CallHearing)? { call as? any CallHearing }
@@ -179,7 +221,12 @@ struct CallClock: Equatable {
         case .failed, .ended:
             if connectedAt != nil, stoppedAt == nil { stoppedAt = now }
         case .listening, .thinking, .speaking:
-            if connectedAt == nil { connectedAt = now }
+            if connectedAt == nil {
+                connectedAt = now
+            } else if let stoppedAt {
+                // Back up after a failure (Use On-device): the time it was down doesn't count.
+                connectedAt = connectedAt.map { $0 + now.timeIntervalSince(stoppedAt) }
+            }
             stoppedAt = nil
         }
     }

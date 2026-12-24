@@ -106,8 +106,14 @@ struct MessageBox: View {
     /// empties. Staying open stops the wider field from unwrapping it and the box closing again.
     @State private var wrapped: Contact.ID?
     private var hasWrapped: Bool { wrapped == conversation }
-    /// Mac: the call tray's last height, for the glass to shrink from as it goes (`Reveal`).
+    /// Mac: the call tray's height, which the pointer's hold reaches over as it comes and goes.
     @State private var trayHeight: CGFloat = 0
+    /// Mac: the call's settings, drawn over the box (`TrayPopUp`).
+    @State private var trayPopUp = TrayPopUp()
+    #if os(macOS)
+        @State private var pointerHold = PointerHold()
+        @State private var boxView = ViewProbe.Box()
+    #endif
     /// Mac: the conversation whose field measures taller than one line (`wrapIfTall`).
     @State private var tallIn: Contact.ID?
 
@@ -332,19 +338,20 @@ struct MessageBox: View {
             }
             VStack(spacing: 0) {
                 // Grown out of the box frame by frame (`Reveal`), so the room the chat leaves for
-                // the box follows it. Under Reduce Motion it comes whole, and only fades.
-                Reveal(progress: tray == nil && !reduceMotion ? 0 : 1, held: reduceMotion ? 0 : trayHeight) {
+                // the box follows it, and clipped to it. Under Reduce Motion it comes whole, and
+                // only fades.
+                RevealSlot(shows: tray != nil) {
                     if let tray {
                         VStack(spacing: 0) {
                             tray
                             Hairline()
                         }
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { trayHeight = $0 }
-                        .transition(.opacity)
                     }
                 }
                 row
             }
+            .environment(\.trayPopUp, trayPopUp)
             .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
             // The tray grows out of the box as the chat moves up for it; under Reduce Motion it
             // only fades, with its room in one step.
@@ -354,8 +361,39 @@ struct MessageBox: View {
             #endif
             // The box's own tooltips go over its top, however tall it is, not over its text.
             .tooltipClearance(always: true)
+            // The call's settings: right edge on the tray's, 8 pt above it, over the chat.
+            .popUp(trayPopUp.content)
+            .animation(.easeOut(duration: 0.12), value: trayPopUp.content != nil)
+            #if os(macOS)
+                .background(ViewProbe(box: boxView))
+                .onChange(of: tray != nil) { _, coming in holdPointer(trayComing: coming) }
+                .onKeyEvents([.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp], enabled: pointerHold.isOn)
+                {
+                    event in
+                    switch event.type {
+                    case .leftMouseDown, .rightMouseDown: pointerHold.press(at: NSEvent.mouseLocation)
+                    default: pointerHold.release()
+                    }
+                }
+            #endif
         }
     }
+
+    #if os(macOS)
+        /// The tray is coming or going, and with it everything over the box slides: a pointer left
+        /// over that, such as on End, presses nothing and shows no tooltip until it moves
+        /// (`PointerHold`). The box's own row stays where it is, so it isn't held.
+        private func holdPointer(trayComing: Bool) {
+            guard let view = boxView.view, let window = view.window else { return }
+            let box = window.convertToScreen(view.convert(view.bounds, to: nil))
+            let rowTop = box.maxY - (trayComing ? 0 : trayHeight)
+            let region = CGRect(
+                x: box.minX - 24, y: rowTop, width: box.width + 48, height: max(window.frame.maxY - rowTop, 0))
+            let pointer = NSEvent.mouseLocation
+            pointerHold.begin(pointer: pointer, region: region)
+            if pointerHold.isOn { TooltipCenter.shared.holdStill(at: pointer) }
+        }
+    #endif
 
     /// The box's own row: quotes and chips, the field and its buttons, and dictation's problems.
     private var row: some View {

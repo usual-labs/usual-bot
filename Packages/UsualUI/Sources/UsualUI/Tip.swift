@@ -121,7 +121,9 @@ extension View {
         /// The boxes the tooltip clears, the innermost first, on screen.
         var clearing: [TooltipPlacement.Clearing] {
             sequence(first: clearance, next: { $0?.enclosing }).compactMap { box in
-                box?.screenFrame.map { TooltipPlacement.Clearing(frame: $0, always: box?.always == true) }
+                box?.screenFrame.map {
+                    TooltipPlacement.Clearing(frame: $0, always: box?.always == true, beside: box?.beside == true)
+                }
             }
         }
     }
@@ -132,6 +134,8 @@ extension View {
         weak var view: NSView?
         /// Cleared however far its top is from the control (`TooltipPlacement.Clearing`).
         var always = false
+        /// Stood beside rather than cleared (`TooltipPlacement.Clearing.beside`).
+        var beside = false
         /// The box around this one whose top a tooltip may clear too.
         weak var enclosing: TooltipClearance?
 
@@ -159,6 +163,22 @@ extension View {
         /// message box does for its own buttons, or only when that's within
         /// `TooltipPlacement.reach` of where the tooltip would be, as for the bars over the box.
         func tooltipClearance(always: Bool = false) -> some View { modifier(ClearsTooltips(always: always)) }
+
+        /// This view is `mark`: tooltips of the controls given it (`tooltipsBeside`) go before it,
+        /// level with their control, where there's room, and otherwise as they would.
+        func tooltipMark(_ mark: TooltipClearance) -> some View { modifier(MarksTooltips(mark: mark)) }
+
+        func tooltipsBeside(_ mark: TooltipClearance) -> some View { environment(\.tooltipClearance, mark) }
+    }
+
+    private struct MarksTooltips: ViewModifier {
+        let mark: TooltipClearance
+        @Environment(\.tooltipClearance) private var enclosing
+
+        func body(content: Content) -> some View {
+            // Outside `tooltipsBeside` on the mark's own control, so `enclosing` is the box's.
+            content.background(ClearanceView(clearance: mark, always: false, beside: true, enclosing: enclosing))
+        }
     }
 
     private struct ClearsTooltips: ViewModifier {
@@ -169,13 +189,14 @@ extension View {
         func body(content: Content) -> some View {
             content
                 .environment(\.tooltipClearance, clearance)
-                .background(ClearanceView(clearance: clearance, always: always, enclosing: enclosing))
+                .background(ClearanceView(clearance: clearance, always: always, beside: false, enclosing: enclosing))
         }
     }
 
     private struct ClearanceView: NSViewRepresentable {
         let clearance: TooltipClearance
         let always: Bool
+        let beside: Bool
         let enclosing: TooltipClearance?
 
         func makeNSView(context: Context) -> NSView {
@@ -187,6 +208,7 @@ extension View {
         func updateNSView(_ view: NSView, context: Context) {
             clearance.view = view
             clearance.always = always
+            clearance.beside = beside
             clearance.enclosing = enclosing
         }
 
