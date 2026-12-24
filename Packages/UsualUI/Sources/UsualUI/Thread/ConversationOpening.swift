@@ -33,7 +33,7 @@ struct ConversationOpening {
     }
 
     /// iPhone: the room left between the bar and the NEW line's top, whatever sits at the top of
-    /// the conversation (the navigation bar, the call bar): the line's own padding sets its rule
+    /// the conversation (the navigation bar): the line's own padding sets its rule
     /// a little lower.
     static let phoneGap: CGFloat = 4
 

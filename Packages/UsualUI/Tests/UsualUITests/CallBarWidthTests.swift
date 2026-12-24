@@ -7,9 +7,10 @@
     @testable import HermesKit
     @testable import UsualUI
 
-    /// A call changes nothing in the conversation's layout: the call bar takes the width it's
-    /// offered and never more, and the pane's bars can't widen the chat under them. Laid out at
-    /// iPhone widths with the Mac's metrics, which are the wider ones (44 pt buttons, 12 pt gaps).
+    /// A call changes nothing in the conversation's layout: the call's tray is inside the message
+    /// box and takes the width it's offered and never more, and the pane's bars can't widen the
+    /// chat under them. Laid out at iPhone widths, with iPhone's tray metrics (`TrayMetrics.phone`)
+    /// where a Mac test can have them.
     @MainActor struct CallBarWidthTests {
         /// A call that never reaches a microphone.
         @MainActor @Observable final class FakeCall: CallEngine {
@@ -30,10 +31,12 @@
         }
 
         final class Frames {
-            var bar = CGRect.zero
-            var conversation = CGRect.zero
-            var last = CGRect.zero
-            var box = CGRect.zero
+            var bar = CGRect.zero { didSet { changes += 1 } }
+            var conversation = CGRect.zero { didSet { changes += 1 } }
+            var last = CGRect.zero { didSet { changes += 1 } }
+            var box = CGRect.zero { didSet { changes += 1 } }
+            /// How many times a frame came in: `layOut` waits until it stops.
+            var changes = 0
         }
 
         private struct Probe: ViewModifier {
@@ -49,39 +52,18 @@
             }
         }
 
-        enum State: CaseIterable {
-            case plain, settings, transcript, problem
-        }
-
-        nonisolated static let widths: [CGFloat] = [320, 375, 393, 402, 430, 440]
+        nonisolated static let widths: [CGFloat] = [375, 393, 402, 440]
         private static let forge = Contact(id: "forge", name: "Forge")
         private static let words = String(
             repeating: "A reply long enough to wrap over several lines at a phone's width. ", count: 6)
 
-        private func bar(_ state: State, frames: Frames) -> some View {
-            let call = FakeCall(
-                thread: ChatThread(contactID: "forge") { nil },
-                phase: state == .problem
-                    ? .failed("The microphone stopped. End any other call using it, then call again.")
-                    : .listening)
-            if state == .transcript {
-                call.transcript = [
-                    VoiceCall.Line(fromYou: true, text: "What's on today?"),
-                    VoiceCall.Line(fromYou: false, text: Self.words),
-                ]
-            }
-            let panel: CallBar.Panel? =
-                switch state {
-                case .settings: .settings
-                case .transcript: .transcript
-                default: nil
-                }
-            return CallBar(contact: Self.forge, engine: call, panel: panel)
-                .modifier(Probe(frames: frames, into: \.bar))
+        private func tray(phase: VoiceCall.Phase = .listening) -> CallTray {
+            CallTray(
+                contact: Self.forge, engine: FakeCall(thread: ChatThread(contactID: "forge") { nil }, phase: phase))
         }
 
-        /// A chat's conversation with its message box, and the call bar over it as `ThreadPane`
-        /// hosts it.
+        /// A chat's conversation with its message box as iPhone hosts it (`ThreadPane`'s
+        /// `iPhoneBottomBar`): a bar at the pane's bottom, the call's tray inside the box.
         private func pane(calling: Bool, frames: Frames) -> some View {
             ScrollView {
                 VStack(spacing: 8) {
@@ -92,17 +74,22 @@
                 .frame(maxWidth: .infinity)
                 .modifier(Probe(frames: frames, into: \.conversation))
             }
-            .paneBar(edge: .top) {
-                if calling { bar(.plain, frames: frames) }
-            }
             .paneBar(edge: .bottom) {
-                Color.clear.frame(height: 44)
-                    .modifier(Probe(frames: frames, into: \.box))
-                    .inConversationColumn(margin: ThreadPane.composerMargin)
+                MessageBox(
+                    conversation: "forge", text: .constant(""), placeholder: "Ask Forge", isRunning: false,
+                    canSend: true, stopLabel: "Stop", inCall: calling, tray: calling ? tray() : nil, send: { _ in },
+                    stop: {}
+                )
+                .modifier(Probe(frames: frames, into: \.box))
+                .inConversationColumn(margin: ThreadPane.composerMargin)
             }
+            .environment(\.trayMetrics, .phone)
         }
 
-        private func layOut(_ view: some View, width: CGFloat, zoom: DynamicTypeSize = .large) {
+        private func layOut(
+            _ view: some View, width: CGFloat, zoom: DynamicTypeSize = .large, watching frames: Frames? = nil,
+            read: (NSView) -> Void = { _ in }
+        ) {
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: width, height: 900), styleMask: [.borderless],
                 backing: .buffered, defer: false)
@@ -113,29 +100,166 @@
                     .frame(width: width, height: 900)
                     .coordinateSpace(.named("pane"))
                     .environment(\.windowZoom, zoom)
+                    // SwiftUI makes accessibility elements only with this on (`CallTrayTests.elements`).
+                    .environment(\.accessibilityEnabled, true)
                     .dynamicTypeSize(zoom))
-            for _ in 0..<6 {
+            // Until the frames are still for a few turns (`CallTrayTests.layOut`).
+            var turns = 0
+            var still = 0
+            var seen = frames?.changes ?? 0
+            while turns < 6 || (frames != nil && still < 4 && turns < 400) {
                 window.contentView?.layoutSubtreeIfNeeded()
                 RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+                turns += 1
+                let now = frames?.changes ?? 0
+                still = now == seen ? still + 1 : 0
+                seen = now
             }
+            #expect(frames == nil || still >= 4, "The frames never settled in \(turns) turns.")
+            if let content = window.contentView { read(content) }
             window.contentView = nil
         }
 
+        /// The tray is inside the box, which keeps its place and width, so the conversation keeps
+        /// its width and wrapping. The old bar over the chat asked 408 pt on a 402 pt phone.
         @Test(arguments: [402, 375] as [CGFloat])
         func aCallLeavesTheConversationAsItWas(width: CGFloat) {
             let before = Frames()
-            layOut(pane(calling: false, frames: before), width: width)
+            layOut(pane(calling: false, frames: before), width: width, watching: before)
             let during = Frames()
-            layOut(pane(calling: true, frames: during), width: width)
-            #expect(during.bar.width > 0)
+            layOut(pane(calling: true, frames: during), width: width, watching: during)
             #expect(during.conversation.minX == before.conversation.minX)
             #expect(during.conversation.width == before.conversation.width)
             #expect(during.conversation.width == width)
-            // Same width and the same wrapping: only the bar's inset moves it down.
+            // Same width and the same wrapping.
             #expect(during.last.minX == before.last.minX)
             #expect(during.last.size == before.last.size)
             #expect(during.box.minX == before.box.minX)
             #expect(during.box.width == before.box.width)
+            #expect(during.box.width == width - 2 * ThreadPane.composerMargin)
+            // The box grew upwards by the tray: its row stays at the bottom.
+            #expect(during.box.height > before.box.height + 40, "\(during.box.height) \(before.box.height)")
+            #expect(abs(during.box.maxY - before.box.maxY) < 0.5)
+        }
+
+        /// The iPhone tray's numbers (`TrayMetrics.phone`): picture and buttons 34 pt, 6 pt inside
+        /// the box's edge, 12 pt either side of the bars, 8 between the time and the buttons. The
+        /// time as wide as "Connecting…" (104 pt here), 60 down to its digits. The box is the
+        /// screen less 24 pt.
+        @Test func onAPhoneTheTrayGivesWayInOrder() {
+            let roomy = CallBarRow.Spacing(leading: 6, trailing: 6, gap: 12, buttonGap: 8)
+            let tight = CallBarRow.Spacing(leading: 6, trailing: 6, gap: 4)
+            func plan(box: CGFloat) -> CallBarRow.Plan {
+                CallBarRow.plan(
+                    width: box, avatar: 34, dots: 10_000, pill: 104, compactPill: 60, buttons: [34, 34, 34],
+                    roomy: roomy, tight: tight)
+            }
+            // Everything but the bars: 6 + 34 + 12 + 12 + 104 + 8 + 3 × 34 + 2 × 8 + 6 = 300 pt.
+            #expect(plan(box: 440 - 24) == .init(spacing: roomy, showsAvatar: true, dots: 116))
+            #expect(plan(box: 402 - 24) == .init(spacing: roomy, showsAvatar: true, dots: 78))
+            #expect(plan(box: 393 - 24) == .init(spacing: roomy, showsAvatar: true, dots: 69))
+            #expect(plan(box: 375 - 24) == .init(spacing: roomy, showsAvatar: true, dots: 51))
+            // 1. The bars, down to three: 20 pt.
+            #expect(plan(box: 320) == .init(spacing: roomy, showsAvatar: true, dots: 20))
+            // 2. The gaps, down to 4 pt.
+            let squeezed = plan(box: 300)
+            #expect(squeezed.showsAvatar && squeezed.dots == 20 && squeezed.spacing.gap < 12 && !squeezed.compactPill)
+            // 3. The picture: its room goes to the bars. Tight without it, the rest is 234 pt.
+            #expect(plan(box: 260) == .init(spacing: tight, showsAvatar: false, dots: 26))
+            #expect(plan(box: 254) == .init(spacing: tight, showsAvatar: false, dots: 20))
+            // 4. The time, down to its digits (the rest 190 pt); the three buttons stay whole.
+            #expect(plan(box: 253) == .init(spacing: tight, showsAvatar: false, dots: 63, compactPill: true))
+            #expect(plan(box: 170) == .init(spacing: tight, showsAvatar: false, dots: 0, compactPill: true))
+        }
+
+        /// The tray with iPhone's metrics and the box's button size at the steps of Dynamic Type it
+        /// takes (34, 40 and the 50 pt cap), in each phone's box: every control is inside the width
+        /// it's offered, End whole and last.
+        @Test(arguments: widths)
+        func theTrayNeverAsksForMoreThanItIsOffered(width: CGFloat) {
+            let box = width - 2 * ThreadPane.composerMargin
+            let sizes: [(zoom: DynamicTypeSize, button: CGFloat)] = [
+                (.large, 34), (.xxxLarge, 40), (.accessibility5, 50),
+            ]
+            for size in sizes {
+                for phase in [VoiceCall.Phase.starting, .listening] {
+                    var labels: [(label: String, frame: CGRect)] = []
+                    layOut(
+                        tray(phase: phase)
+                            .environment(\.trayMetrics, .phone)
+                            .environment(\.composerButtonSize, size.button)
+                            .frame(width: box),
+                        width: box, zoom: size.zoom
+                    ) { labels = CallTrayTests.elements(in: $0) }
+                    let end = labels.last { $0.label == "End call" }
+                    #expect(end.map { abs($0.frame.width - size.button) < 0.5 } == true, "\(width) at \(size.zoom)")
+                    #expect(end.map { $0.frame.maxX <= box + 0.5 } == true, "\(width) at \(size.zoom)")
+                    for element in labels {
+                        #expect(
+                            element.frame.minX >= -0.5 && element.frame.maxX <= box + 0.5,
+                            "\(element.label) at \(width), \(size.zoom)")
+                    }
+                }
+            }
+        }
+
+        /// iPhone: the tray's room comes and goes in one step, and only its look fades (`TrayAbove`):
+        /// the box's height reaches the conversation once per call start and end, not once a frame.
+        @Test(arguments: [false, true]) func onAPhoneTheTraysRoomComesInOneStep(grows: Bool) {
+            let calling = Calling()
+            let frames = Frames()
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 402, height: 400), styleMask: [.borderless],
+                backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(
+                rootView: StepBox(calling: calling, frames: frames, grows: grows).coordinateSpace(.named("pane")))
+            /// The heights the box reported over `turns`, each once in a row.
+            func heights(over turns: Int) -> [CGFloat] {
+                var seen: [CGFloat] = []
+                for _ in 0..<turns {
+                    window.contentView?.layoutSubtreeIfNeeded()
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+                    if seen.last != frames.box.height { seen.append(frames.box.height) }
+                }
+                return seen
+            }
+            #expect(heights(over: 10) == [46])
+            withAnimation(.smooth(duration: 0.25)) { calling.on = true }
+            let coming = heights(over: 40)
+            withAnimation(.smooth(duration: 0.25)) { calling.on = false }
+            let going = heights(over: 40)
+            if grows {
+                // The Mac's tray grows a frame at a time, and its room with it (`Reveal`).
+                #expect(coming.count > 2, "\(coming)")
+                #expect(going.count > 2, "\(going)")
+            } else {
+                // Twice 46 and the hairline, at once, and back.
+                #expect(coming.count == 1 && coming.last.map { $0 > 92 && $0 <= 93 } == true, "\(coming)")
+                #expect(going == [46], "\(going)")
+            }
+            window.contentView = nil
+        }
+
+        @MainActor @Observable final class Calling {
+            var on = false
+        }
+
+        /// A box's row with `TrayAbove` over it, 46 pt each, at the bottom of the window.
+        private struct StepBox: View {
+            let calling: Calling
+            let frames: Frames
+            let grows: Bool
+
+            var body: some View {
+                Color.blue.frame(height: 46)
+                    .modifier(
+                        TrayAbove(
+                            tray: calling.on ? Color.red.frame(height: 46) : nil, grows: grows, height: .constant(0))
+                    )
+                    .modifier(Probe(frames: frames, into: \.box))
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
         }
 
         /// The guard, whatever the bar: one that asks 6 pt more than the pane has is clipped to the
@@ -168,67 +292,16 @@
             }
         }
 
-        /// iPhone's metrics, which a Mac test can't draw: avatar and buttons 40 pt, 8 pt gaps.
-        @Test func onAPhoneTheDotsGiveWayAndNothingElseDoes() {
-            let roomy = CallBarRow.Spacing(leading: 18, trailing: 10, gap: 8)
-            func plan(_ screen: CGFloat) -> CallBarRow.Plan {
-                CallBarRow.plan(width: screen - 32, avatar: 40, dots: 108, buttons: [40, 40, 40, 40], roomy: roomy)
-            }
-            // Everything but the dots: 18 + 40 + 5 × 8 + 4 × 40 + 10 = 268 pt.
-            #expect(plan(440) == .init(spacing: roomy, showsAvatar: true, dots: 108))
-            #expect(plan(402) == .init(spacing: roomy, showsAvatar: true, dots: 102))
-            #expect(plan(375) == .init(spacing: roomy, showsAvatar: true, dots: 75))
-            #expect(plan(320) == .init(spacing: roomy, showsAvatar: true, dots: 20))
-            // Narrower than any iPhone: the spacing, then the avatar.
-            let squeezed = plan(310)
-            #expect(squeezed.showsAvatar && squeezed.dots == 20 && squeezed.spacing.gap < 8)
-            #expect(plan(250) == .init(spacing: CallBarRow.tight, showsAvatar: false, dots: 28))
-            #expect(plan(200).dots == 0)
-            // Asked for its ideal, the row is the compact one: 288 pt, the bar 320 with its margins.
-            #expect(
-                CallBarRow.plan(width: nil, avatar: 40, dots: 108, buttons: [40, 40, 40, 40], roomy: roomy)
-                    == .init(spacing: roomy, showsAvatar: true, dots: 20))
-        }
-
-        /// Every zoom and state at once, in one window: each bar in a pane of its own, `width` by
-        /// 900 as `layOut` offers, measured from that pane's edge. A window each was 24 windows a
-        /// width, and the suite's longest test.
-        @Test(arguments: widths)
-        func theBarNeverAsksForMoreThanItIsOffered(width: CGFloat) {
-            let cases = Zoom.levels.flatMap { zoom in State.allCases.map { (zoom: zoom, state: $0) } }
-            let frames = cases.map { _ in Frames() }
-            let bars = cases.indices.map { index in
-                AnyView(
-                    bar(cases[index].state, frames: frames[index])
-                        .frame(maxWidth: .infinity)
-                        .frame(width: width, height: 900)
-                        .coordinateSpace(.named("pane"))
-                        .environment(\.windowZoom, cases[index].zoom)
-                        .dynamicTypeSize(cases[index].zoom))
-            }
-            layOut(VStack(spacing: 0) { ForEach(bars.indices, id: \.self) { bars[$0] } }, width: width)
-            for (index, (zoom, state)) in cases.enumerated() {
-                #expect(frames[index].bar.width > 0, "\(state) at \(zoom)")
-                #expect(frames[index].bar.minX >= 0, "\(state) at \(zoom)")
-                #expect(frames[index].bar.maxX <= width, "\(state) at \(zoom)")
-            }
-        }
-
         /// Plain children of known sizes in a `CallBarRow`, given in a scrambled order: the row goes
-        /// by their roles. Dots of 4 pt with 4 pt gaps, as `VoiceDots` draws them.
+        /// by their roles.
         private struct Row: View {
             let frames: [String: CGRect].Box
 
             var body: some View {
                 CallBarRow(roomy: .init(leading: 18, trailing: 10, gap: 8)) {
                     probe("end", Color.red.frame(width: 40, height: 40)).callBarRole(.button)
-                    NewestDots(spacing: 4) {
-                        ForEach(0..<14) { index in
-                            probe("dot \(index)", Capsule().frame(width: 4, height: 10))
-                        }
-                    }
-                    .clipped()
-                    .callBarRole(.dots)
+                    probe("dots", Color.blue.frame(idealWidth: 108, maxWidth: .infinity, maxHeight: 10))
+                        .callBarRole(.dots)
                     probe("avatar", Circle().frame(width: 40, height: 40)).callBarRole(.avatar)
                     ForEach(0..<3) { _ in Color.gray.frame(width: 40, height: 40).callBarRole(.button) }
                 }
@@ -249,20 +322,17 @@
             return frames.value
         }
 
-        /// Children go by role, not by where they're written; right to left, the row is mirrored,
-        /// dots included: the newest sit next to the buttons, and the oldest go first, at the
-        /// avatar's end.
+        /// Children go by role, not by where they're written; right to left, the row is mirrored.
         @Test func theRowGoesByRolesAndMirrorsRightToLeft() throws {
             let width: CGFloat = 288
             let ltr = row(width: width, direction: .leftToRight)
             #expect(ltr["avatar"]?.minX == 18)
             // The buttons keep their written order among themselves: "end" was written first.
             #expect(ltr["end"]?.maxX == width - 10 - 3 * (40 + 8))
-            // 3 dots fit: the newest three, beside the avatar.
-            let newest = try #require(ltr["dot 13"])
-            #expect(abs(newest.minX - (18 + 40 + 8 + 16)) < 0.5)
-            #expect(abs(try #require(ltr["dot 11"]).minX - (18 + 40 + 8)) < 0.5)
-            #expect(try #require(ltr["dot 10"]).maxX <= 18 + 40 + 8)
+            // The fewest dots' room, beside the avatar.
+            let dots = try #require(ltr["dots"])
+            #expect(abs(dots.minX - (18 + 40 + 8)) < 0.5)
+            #expect(abs(dots.width - CallBarRow.fewestDots) < 0.5)
 
             let rtl = row(width: width, direction: .rightToLeft)
             for (name, frame) in ltr {

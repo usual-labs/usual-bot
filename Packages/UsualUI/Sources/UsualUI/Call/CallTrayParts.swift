@@ -70,6 +70,8 @@ struct RevealSlot<Content: View>: View {
 }
 
 /// The call's time in a capsule as wide as "Connecting…", so nothing moves when the call comes up.
+/// Offered less (a phone at the largest text), as wide as the time's digits: connecting, the
+/// capsule keeps that room unseen and the sweep alone says it (`CallBarRow`).
 struct TrayTimer: View {
     enum Showing: Equatable {
         case connecting, time, failed
@@ -78,25 +80,41 @@ struct TrayTimer: View {
     let clock: CallClock
     let showing: Showing
     @Environment(\.composerButtonSize) private var height
+    @Environment(\.trayMetrics) private var metrics
 
     var body: some View {
         TimelineView(.periodic(from: clock.connectedAt ?? .now, by: 1)) { context in
             let seconds = clock.seconds(at: context.date)
-            ZStack {
-                Text("Connecting…").hidden()
-                Text(Self.text(seconds: seconds, showing: showing))
-                    .foregroundStyle(seconds == nil || showing == .failed ? Theme.secondaryInk : Theme.ink)
+            let text = Self.text(seconds: seconds, showing: showing)
+            // The first that fits the width offered: whole, else the digits alone.
+            ViewThatFits(in: .horizontal) {
+                capsule(text, seconds: seconds, room: String(localized: "Connecting…"))
+                capsule(text, seconds: seconds, room: CallClock.text(seconds ?? 0))
+                    .opacity(text == CallClock.text(seconds ?? 0) || showing == .failed ? 1 : 0)
             }
-            .scaledFont(size: 13, weight: .medium)
-            .monospacedDigit()
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 12)
-            .frame(height: height)
-            .background(Capsule().fill(TrayButton.fill))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Self.spoken(seconds: seconds, showing: showing))
         }
+    }
+
+    /// `text` in a capsule as wide as `room`, or as `text` where that's wider.
+    private func capsule(_ text: String, seconds: Int?, room: String) -> some View {
+        ZStack {
+            Text(verbatim: room).hidden()
+            Text(verbatim: text)
+                .foregroundStyle(seconds == nil || showing == .failed ? Theme.secondaryInk : Theme.ink)
+        }
+        .scaledFont(size: metrics.timerFont, weight: .medium)
+        .monospacedDigit()
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, 12)
+        .frame(height: height)
+        .background(Capsule().fill(TrayButton.fill))
+        #if os(iOS)
+            // Past this the time is taller than the box's largest buttons.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        #endif
     }
 
     /// A failed call has no time to show, connected or not: dashes, as wide as the time.

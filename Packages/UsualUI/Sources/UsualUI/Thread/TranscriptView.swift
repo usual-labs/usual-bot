@@ -818,17 +818,24 @@ struct NoticeLine: View {
 /// Only this app keeps it (`TranscriptItem.Content.voiceCall`).
 struct VoiceCallLine: View {
     let seconds: Int
-    /// The call just ended here: the line grows in on the tray's own curve, its gap above with it
-    /// (`growsIn`), so the chat above stays where it is while the tray's room becomes the line's.
+    /// The call just ended here: on the Mac the line grows in on the tray's own curve, its gap
+    /// above with it (`growsIn`), so the chat above stays where it is while the tray's room becomes
+    /// the line's. On iPhone the tray's room goes in one step (`TrayAbove`), and the line comes
+    /// whole in the same one, for the conversation's resize glide to carry.
     var arrives = false
     @State private var shown: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(macOS)
+        private var grows: Bool { arrives && !reduceMotion }
+    #else
+        private let grows = false
+    #endif
 
     var body: some View {
-        Reveal(progress: shown ?? (arrives && !reduceMotion ? 0 : 1)) { line }
+        Reveal(progress: shown ?? (grows ? 0 : 1)) { line }
             .clipped()
             .onAppear {
-                guard shown == nil, arrives, !reduceMotion else { return }
+                guard shown == nil, grows else { return }
                 shown = 0
                 withAnimation(.smooth(duration: 0.25)) { shown = 1 }
             }

@@ -21,7 +21,7 @@ struct Composer: View {
     /// A call holds the microphone: no dictation or second call meanwhile.
     var inCall = false
     var startCall: (() -> Void)?
-    /// Mac: the call, drawn in the box above its row (`MessageBox.tray`).
+    /// The call, drawn in the box above its row (`MessageBox.tray`).
     var callTray: CallTray? = nil
     /// Opens What You've Allowed, from the line that says what's allowed in this chat.
     var showAllowed: (() -> Void)? = nil
