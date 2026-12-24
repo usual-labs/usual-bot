@@ -40,10 +40,14 @@
         let ears: @MainActor () -> any GatewayEars
         /// The box starts listening as it appears.
         var opensListening = true
+        /// The Mac's tests: the iPhone's bar (`MessageBox.dictationBar`) in place of the Mac's box.
+        var bar: Bool?
     }
 
     extension EnvironmentValues {
         @Entry var dictationFake: DictationFake?
+        /// Tests: where the box's controls are, by name, `nil` once gone (`TestFrame`).
+        @Entry var testFrames: (@MainActor (String, CGRect?) -> Void)?
     }
 
     /// Made-up levels while it listens; live words as a streaming gateway gives them, in the
@@ -122,4 +126,19 @@
         func close() { end() }
     }
 
+    /// Reports a control's frame in the window to a test that asks (`testFrames`).
+    struct TestFrame: ViewModifier {
+        let name: String
+        @Environment(\.testFrames) private var report
+
+        func body(content: Content) -> some View {
+            content
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: {
+                    report?(name, $0)
+                }
+                .onDisappear { report?(name, nil) }
+        }
+    }
 #endif

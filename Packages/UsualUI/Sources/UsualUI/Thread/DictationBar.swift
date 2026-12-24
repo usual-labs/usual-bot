@@ -1,3 +1,4 @@
+import HermesKit
 import SwiftUI
 
 /// The iPhone's dictation bar, after Grok's: the keys go down, the words show grey above a row of
@@ -9,17 +10,19 @@ enum DictationBar {
         /// Before the microphone's first sound: "Preparing…".
         case preparing
         case bars
-        /// After Stop, the gateway turning the recording into words: the bars, faint.
+        /// After Stop, the gateway turning the recording into words: "Transcribing…" in the bars'
+        /// place, as there's nothing to hear.
         case transcribing
         /// Send was pressed: "Sending…", until the words are in and it goes.
         case sending
     }
 
-    static func fill(_ state: Dictation.State, sending: Bool) -> Fill {
+    /// `wordsIn`: the words have landed and the take waits for the keys (`Dictation.awaitsKeys`).
+    static func fill(_ state: Dictation.State, sending: Bool, wordsIn: Bool = false) -> Fill {
         if sending { return .sending }
         switch state {
         case .starting: return .preparing
-        case .transcribing: return .transcribing
+        case .transcribing: return wordsIn ? .bars : .transcribing
         default: return .bars
         }
     }
@@ -30,8 +33,8 @@ enum DictationBar {
         case none
         /// A gateway that can't stream: "Listening. Your words appear when you stop."
         case hint
-        /// Turning the recording into words, none in the box yet (after Stop, or Try Again):
-        /// "Transcribing…" where they'll land.
+        /// Turning the recording into words, none in the box yet (after Stop, or Try Again): the
+        /// field's empty line, with "Transcribing…" in the row.
         case transcribing
         case words
     }
@@ -69,37 +72,91 @@ enum DictationBar {
     }
 
     /// Push-to-talk (`tapped` false) leaves the keys, as the keys moving would move the mic from
-    /// under the finger.
-    static func start(tapped: Bool, keyboardUp: Bool, focused: Bool) -> Start {
-        if tapped, keyboardUp { return .withKeysDown }
-        if focused, !keyboardUp { return .nowUnfocused }
+    /// under the finger. `hardwareKeys`: the field's focus types on a hardware keyboard; without
+    /// it, focus with no keys up yet has keys on their way, which go down again.
+    static func start(tapped: Bool, keyboardUp: Bool, focused: Bool, hardwareKeys: Bool) -> Start {
+        if tapped, keyboardUp || focused && !hardwareKeys { return .withKeysDown }
+        if focused, !keyboardUp, hardwareKeys { return .nowUnfocused }
         return .now
+    }
+
+    /// What a take started in a conversation still has to do there: start as the keys go down, or
+    /// give a hardware keyboard its focus back as it ends. Only in that conversation: the next
+    /// chat's box starts no take and takes no focus for the last one's.
+    struct Pending: Equatable {
+        var keysDownIn: Contact.ID?
+        var refocusesIn: Contact.ID?
+
+        /// The keys are down: whether the take waiting for them starts, here. Once.
+        mutating func startsOnKeysDown(in conversation: Contact.ID) -> Bool {
+            defer { keysDownIn = nil }
+            return keysDownIn == conversation
+        }
+
+        /// The take has ended: whether the field takes its focus back, here. Once.
+        mutating func refocuses(in conversation: Contact.ID) -> Bool {
+            defer { refocusesIn = nil }
+            return refocusesIn == conversation
+        }
+    }
+
+    /// What decides the row: as it changes, its controls change at once (`Slot`). Also what
+    /// changes Send once a take has ended, in the transactions after its own: the box emptying
+    /// and a reply starting.
+    struct Row: Equatable {
+        var active: Bool
+        var sending: Bool?
+        var transcribing: Bool
+        var says: Bool
+        var running: Bool
+        var failed: Bool
+    }
+
+    /// A control in the row: with the bar, it changes at once whenever the row does, in whatever
+    /// animation the box, the keys and the words are in: never two rows' controls at once, and
+    /// none part-faded. It comes and goes at once too. Without the bar, as it was.
+    struct Slot: ViewModifier {
+        let row: Row
+        let on: Bool
+
+        func body(content: Content) -> some View {
+            if on {
+                content
+                    .transition(.identity)
+                    // Nor does their glass morph, between them or into the box's.
+                    .glassEffectTransition(.identity)
+                    .transaction(value: row) { $0.animation = nil }
+            } else {
+                content
+            }
+        }
     }
 }
 
-/// The row's middle: "Preparing…", your voice, or "Sending…". The Mac keeps the bars alone.
+/// The row's middle: "Preparing…", your voice, "Transcribing…" or "Sending…". The Mac keeps the
+/// bars alone.
 struct DictationFill: View {
     let dictation: Dictation
     let bar: Bool
     @Environment(\.composerButtonSize) private var size
 
     var body: some View {
-        // Swaps in place: in the take's own motion, a fade would draw both over the box growing.
-        let fill = DictationBar.fill(dictation.state, sending: dictation.sending != nil)
+        let fill = DictationBar.fill(
+            dictation.state, sending: dictation.sending != nil, wordsIn: dictation.awaitsKeys)
         if bar {
             ZStack {
                 switch fill {
                 case .preparing:
                     // ellipsis: under way, nothing to press
                     label(String(localized: "Preparing…"))
+                case .transcribing:
+                    // ellipsis: under way, nothing to press
+                    label(String(localized: "Transcribing…"))
                 case .sending:
                     // ellipsis: under way, nothing to press
                     label(String(localized: "Sending…"))
-                case .bars, .transcribing:
-                    DictationWaveform(
-                        levels: dictation.levels, transcribing: fill == .transcribing,
-                        height: DictationBar.barsHeight(button: size)
-                    )
+                case .bars:
+                    DictationWaveform(levels: dictation.levels, height: DictationBar.barsHeight(button: size))
                 }
             }
             .frame(maxWidth: .infinity)
@@ -118,62 +175,49 @@ struct DictationFill: View {
     }
 }
 
-/// The words while you dictate, drawn over the field kept under them: grey and upright, the newest
-/// three lines, with the lines before fading out at the top. Lines out of sight aren't reachable:
-/// the box takes no taps while you dictate. After Stop they're the field's own again, in ink.
-struct DictationBarWords: View {
-    let text: String
-    let transcribing: Bool
-    let fontSize: CGFloat
-    @State private var height: CGFloat = 0
-    @State private var wordsHeight: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+extension DictationBar {
+    /// The field while you dictate: its own words, the newest three lines, those before fading out
+    /// at the top. VoiceOver reads them as words, not as a field to edit: the box takes no taps.
+    struct FieldWords: ViewModifier {
+        let text: String
+        let fontSize: CGFloat
+        let on: Bool
+        @State private var height: CGFloat = 0
+        @State private var wordsHeight: CGFloat = 0
 
-    var body: some View {
-        // Taller than the field: the newest lines show, and those before fade out at the top.
-        let overflows = wordsHeight > height + 1
-        Color.clear
-            .overlay(alignment: .bottomLeading) {
-                // While transcribing, the words and the tail in one text: as two, each breaks its
-                // lines its own way (SwiftUI keeps a last word off a line alone), and the tail lands
-                // on the words.
-                Group {
-                    if transcribing {
-                        TranscribingTail(text: text, fontSize: fontSize, words: Theme.secondaryInk)
-                    } else {
-                        Text(text)
-                            .scaledFont(size: fontSize)
-                            .foregroundStyle(Theme.secondaryInk)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentTransition(.opacity)
-                            .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: text)
-                    }
-                }
-                // Every line, not the field's three, which reach it through the environment.
-                .lineLimit(nil)
-                .fixedSize(horizontal: false, vertical: true)
+        func body(content: Content) -> some View {
+            let overflows = on && wordsHeight > height + 1
+            content
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: {
-                    wordsHeight = $0
+                    height = $0
                 }
-            }
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.height
-            } action: {
-                height = $0
-            }
-            .mask {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                        .frame(height: overflows ? 18 : 0)
-                    Color.black
+                // Every line, measured out of sight, to know when some are above the field's three.
+                .background(alignment: .top) {
+                    Text(text.isEmpty ? " " : text)
+                        .scaledFont(size: fontSize)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .hidden()
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.size.height
+                        } action: {
+                            wordsHeight = $0
+                        }
                 }
-            }
-            .clipped()
-            .allowsHitTesting(false)
-            .accessibilityElement()
-            .accessibilityLabel(Text(text))
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                            .frame(height: overflows ? 18 : 0)
+                        Color.black
+                    }
+                }
+                .accessibilityHidden(on)
+                .overlay {
+                    if on, !text.isEmpty { Color.clear.accessibilityElement().accessibilityLabel(Text(text)) }
+                }
+        }
     }
 }
 

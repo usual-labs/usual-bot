@@ -626,6 +626,7 @@ struct DictationProblem: View {
                 .buttonStyle(.clickable(.bordered))
                 .controlSize(.small)
                 .accessibilityHint(Text(retry.hint))
+                .testFrame(retry.title)
         }
     }
 
@@ -644,15 +645,13 @@ struct DictationProblem: View {
 struct TranscribingTail: View {
     let text: String
     let fontSize: CGFloat
-    /// The words drawn too, in the one text: the bar's, which has no field under it to show them.
-    var words: Color = .clear
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let band = Self.band(at: context.date.timeIntervalSinceReferenceDate)
             let fill = reduceMotion ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(Self.fill(at: band))
-            (Text(text).foregroundStyle(words) + Text(tail).foregroundStyle(fill))
+            (Text(text).foregroundStyle(.clear) + Text(tail).foregroundStyle(fill))
                 .scaledFont(size: fontSize)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

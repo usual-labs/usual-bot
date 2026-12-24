@@ -18,6 +18,8 @@ import Testing
         #expect(DictationBar.fill(.transcribing, sending: false) == .transcribing)
         #expect(DictationBar.fill(.listening, sending: true) == .sending)
         #expect(DictationBar.fill(.transcribing, sending: true) == .sending)
+        // Stop's words are in: "Transcribing…" goes then, not when the keys are up.
+        #expect(DictationBar.fill(.transcribing, sending: false, wordsIn: true) == .bars)
     }
 
     @Test func theWordsRowShowsWordsOrTheHint() {
@@ -47,20 +49,45 @@ import Testing
         #expect(!stop(true, false))
     }
 
+    private func start(_ tapped: Bool, keysUp: Bool, focused: Bool, hardware: Bool = false) -> DictationBar.Start {
+        DictationBar.start(tapped: tapped, keyboardUp: keysUp, focused: focused, hardwareKeys: hardware)
+    }
+
     @Test func aTapWithTheKeysUpStartsAsTheyGoDown() {
-        #expect(DictationBar.start(tapped: true, keyboardUp: true, focused: true) == .withKeysDown)
+        #expect(start(true, keysUp: true, focused: true) == .withKeysDown)
         // Push-to-talk leaves the keys where they are.
-        #expect(DictationBar.start(tapped: false, keyboardUp: true, focused: true) == .now)
+        #expect(start(false, keysUp: true, focused: true) == .now)
         // No keys and no focus: nothing to move.
-        #expect(DictationBar.start(tapped: true, keyboardUp: false, focused: false) == .now)
-        #expect(DictationBar.start(tapped: false, keyboardUp: false, focused: false) == .now)
+        #expect(start(true, keysUp: false, focused: false) == .now)
+        #expect(start(false, keysUp: false, focused: false) == .now)
     }
 
     /// A hardware keyboard raises no keys but types into the field: the take takes its focus, so
-    /// nothing typed goes into the hidden field, tapped or held.
+    /// nothing typed goes into the field, tapped or held, and gives it back as it ends.
     @Test func aHardwareKeyboardsFocusIsTakenForTheTake() {
-        #expect(DictationBar.start(tapped: true, keyboardUp: false, focused: true) == .nowUnfocused)
-        #expect(DictationBar.start(tapped: false, keyboardUp: false, focused: true) == .nowUnfocused)
+        #expect(start(true, keysUp: false, focused: true, hardware: true) == .nowUnfocused)
+        #expect(start(false, keysUp: false, focused: true, hardware: true) == .nowUnfocused)
+    }
+
+    /// Focus with the keys still on their way up isn't a hardware keyboard's: they go down for the
+    /// take, and nothing brings them up again after ✕ or Send.
+    @Test func keysStillRisingGoDownForTheTake() {
+        #expect(start(true, keysUp: false, focused: true) == .withKeysDown)
+        #expect(start(false, keysUp: false, focused: true) == .now)
+    }
+
+    /// A take waiting on the keys, or to give focus back, does so only in the chat it started in,
+    /// and once: the next chat's box neither starts it nor takes the focus for it.
+    @Test func whatATakeStillHasToDoStaysWithItsChat() {
+        var pending = DictationBar.Pending(keysDownIn: "forge", refocusesIn: "forge")
+        let elsewhere = [pending.startsOnKeysDown(in: "atlas"), pending.refocuses(in: "atlas")]
+        let after = [pending.startsOnKeysDown(in: "forge"), pending.refocuses(in: "forge")]
+        #expect(elsewhere == [false, false])
+        #expect(after == [false, false])
+        pending = DictationBar.Pending(keysDownIn: "forge", refocusesIn: "forge")
+        let here = [pending.startsOnKeysDown(in: "forge"), pending.refocuses(in: "forge")]
+        #expect(here == [true, true])
+        #expect(pending == DictationBar.Pending())
     }
 
     @Test func theBarsAreShorterThanTheButtons() {

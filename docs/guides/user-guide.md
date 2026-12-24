@@ -898,7 +898,7 @@ Bot's name above the chat):
 - **Dictation.** Tap the mic beside Send and speak; your words go after anything already in the
   box. On iPhone the keyboard goes down, and your words appear in grey as you talk, recognised on
   the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The box grows a
-  line at a time up to three, then shows the newest lines. **Preparing…** shows until the
+  line at a time up to three. **Preparing…** shows until the
   microphone starts. Tap Stop to edit your words: the keyboard comes up with the cursor after them.
   Tap Send to stop and send in one tap: **Sending…** shows until your last words are in, and the
   keyboard stays down. ✕ discards what you said. Taps on the words do nothing while you dictate. On
@@ -929,7 +929,8 @@ Bot's name above the chat):
   which may send it on to a paid service, depending on how its speech-to-text is set up. Words
   appear as you talk if the gateway streams them; otherwise the box says **Listening. Your words
   appear when you stop.**, and they come all at once after you stop, while **Transcribing…** shows
-  where they'll go and a spinner takes the mic's place. Tap ✕ then to cancel, or Send to send them
+  (on iPhone in the row, in place of the bars; on the Mac where the words will go) and a spinner
+  takes Stop's place on iPhone, the mic's on the Mac. Tap ✕ then to cancel, or Send to send them
   as soon as they arrive. Dictation stops by itself after 10 minutes, without sending; its ring
   counts down the last 15 seconds. In a room, the gateway's own profile hears you. If the gateway
   can't transcribe, the box says why, and **Use On-device** turns the recording into words on your
