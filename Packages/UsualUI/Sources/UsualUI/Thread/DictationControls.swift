@@ -58,16 +58,21 @@ struct MicButton: View {
         // recording away.
         // The bar's: Send's spinner once Send is pressed, and none once the words are in.
         if dictation.state == .transcribing, !(bar && (sending || dictation.awaitsKeys)) {
-            ProgressView()
-                .controlSize(.small)
-                .frame(width: size, height: size)
-                .accessibilityLabel(Text(sending || talking ? "Transcribing, then sending" : "Transcribing"))
+            // The bar's in Stop's circle, which can't be pressed again.
+            if bar {
+                button(spinning: true).disabled(true).accessibilityLabel(Text("Transcribing"))
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: size, height: size)
+                    .accessibilityLabel(Text(sending || talking ? "Transcribing, then sending" : "Transcribing"))
+            }
         } else {
-            button
+            button()
         }
     }
 
-    private var button: some View {
+    private func button(spinning: Bool = false) -> some View {
         Button {
             #if os(iOS)
                 if held {
@@ -85,9 +90,13 @@ struct MicButton: View {
         } label: {
             // While dictating, Stop in full ink like the ✕, so it reads as a button and not as off.
             ComposerGlyph(
-                systemImage: glyph, scale: dictation.isActive ? Self.stopScale : 13, inked: dictation.isActive)
+                systemImage: glyph, scale: dictation.isActive ? Self.stopScale : 13, inked: dictation.isActive,
+                spinning: spinning)
         }
-        .composerGlass(raised: bar && dictation.isActive)
+        .composerGlass()
+        // The bar's: a press's dim goes at once. Fading out, it carried over to Stop as the take
+        // started.
+        .transaction { if bar { $0.animation = nil } }
         .disabled(stopsOff)
         .overlay {
             if let secondsLeft = dictation.secondsLeft {
@@ -218,14 +227,14 @@ struct DictationCancelButton: View {
     let dictation: Dictation
     /// Drops the recording and anything waiting to send with it.
     let cancel: () -> Void
-    /// The iPhone's dictation bar: on a lighter circle, and VoiceOver hears that it discards.
+    /// The iPhone's dictation bar: VoiceOver hears that it discards.
     var bar = false
 
     var body: some View {
         Button(action: cancel) {
             ComposerGlyph(systemImage: "xmark", scale: 12, inked: true)
         }
-        .composerGlass(raised: bar)
+        .composerGlass()
         .tip(label)
         .accessibilityLabel(Text(label))
         .modifier(DiscardHint(on: bar))
@@ -252,6 +261,8 @@ struct DictationWaveform: View {
     var transcribing = false
     /// The bars' greatest height; the button's when `nil`.
     var height: CGFloat?
+    /// What's left of the width over: either side, not all on the left (the bar's).
+    var centred = false
     @Environment(\.composerButtonSize) private var size
 
     static let bar: CGFloat = 3
@@ -261,7 +272,7 @@ struct DictationWaveform: View {
         Canvas { context, canvas in
             let step = Self.bar + Self.gap
             let bars = Self.bars(levels, count: Int((canvas.width + Self.gap) / step))
-            var x = canvas.width - CGFloat(bars.count) * step + Self.gap
+            var x = (canvas.width - CGFloat(bars.count) * step + Self.gap) / (centred ? 2 : 1)
             for level in bars {
                 let height = max(Self.bar, canvas.height * Self.height(for: level))
                 let rect = CGRect(x: x, y: (canvas.height - height) / 2, width: Self.bar, height: height)

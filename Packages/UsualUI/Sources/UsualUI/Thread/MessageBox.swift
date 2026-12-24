@@ -255,11 +255,21 @@ struct MessageBox: View {
                 )
                 // In the keyboard's own animation, which this change arrives in.
                 .onChange(of: keyboardUp) { _, up in
-                    open = up && focused
                     if up { typesOnHardware = false }
-                    guard dictationBar else { return }
-                    if !up, pendingTake.startsOnKeysDown(in: conversation) { listen(in: conversation) }
-                    if up { dictation.keysUp() }
+                    let starts = dictationBar && !up && pendingTake.startsOnKeysDown(in: conversation)
+                    guard starts || dictationBar && up && dictation.awaitsKeys else {
+                        open = up && focused
+                        return
+                    }
+                    // A take starting or ending: a turn later, out of UIKit's block, where Core
+                    // Animation would fade the row's glyphs and fills into each other.
+                    let here = conversation
+                    Task { @MainActor in
+                        withAnimation(barMotion) {
+                            open = keyboardUp && focused
+                            if starts { listen(in: here) } else { dictation.keysUp() }
+                        }
+                    }
                 }
                 // Keys that never moved (none were up yet) don't hold the take.
                 .task(id: pendingTake.keysDownIn) {
@@ -456,6 +466,7 @@ struct MessageBox: View {
                         .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
                         if dictation.isActive {
                             DictationFill(dictation: dictation, bar: true)
+                                .padding(.trailing, DictationBar.stopShift)
                                 .testFrame("fill")
                                 .modifier(DictationBar.Slot(row: rowKey, on: true))
                                 .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
@@ -482,10 +493,12 @@ struct MessageBox: View {
                     }
                     ZStack(alignment: .leading) {
                         field
-                        if barDraws, barWords == .hint {
+                        if barDraws, barWords == .hint || barWords == .preparing {
                             // Only ever in a take: it goes as the words come, never beside them.
-                            DictationHint(leading: fieldLeading, vertical: Self.fieldPadding)
-                                .transition(.identity)
+                            DictationHint(
+                                preparing: barWords == .preparing, leading: fieldLeading, vertical: Self.fieldPadding
+                            )
+                            .transition(.identity)
                         }
                     }
                     // Words first for VoiceOver, then ✕, your voice, Stop and Send.
@@ -667,7 +680,8 @@ struct MessageBox: View {
         .textFieldStyle(.plain)
         .textInputTint(hidesCursor: transcribing || barDraws)
         .scaledFont(size: Self.fontSize)
-        .lineLimit(barDraws ? 1...DictationBar.lines : 1...8)
+        // The bar's field has every line, shown from its end (`FieldWords`).
+        .lineLimit(barDraws ? 1...1000 : 1...8)
         // The bar's words are the field's own, grey while you dictate: grey and ink at once, as
         // the take starts and ends, never between.
         .animation(nil) {
@@ -773,7 +787,7 @@ struct MessageBox: View {
     /// The mic, then Stop, the call button or Send. The mic stays with text in the box, as in
     /// Grok's app: dictating adds to what's there. A call holds the microphone meanwhile.
     private var buttons: some View {
-        HStack(spacing: barDraws ? DictationBar.fillSpacing : 6) {
+        HStack(spacing: 6) {
             if voiceNotes.isRecording {
                 VoiceNoteStopButton(recorder: voiceNotes)
             } else {
@@ -782,6 +796,9 @@ struct MessageBox: View {
                         dictation: dictation, throughGateway: dictatesThroughGateway, talk: talk, talking: talking,
                         sending: dictation.sending != nil, bar: dictationBar, start: startDictation
                     )
+                    // The bar's Stop is drawn left of the mic's place, not given more room: the
+                    // group stays as wide, so nothing in it moves sideways as a take ends.
+                    .offset(x: barDraws ? -DictationBar.stopShift : 0)
                     .testFrame("mic")
                 }
                 sendButton
@@ -841,7 +858,6 @@ struct MessageBox: View {
         }
     }
 
-    /// Turning the recording into words. Not once they're in and the take only waits for the keys.
     private func attachButton(_ attaching: AttachmentSending) -> some View {
         AttachButton(
             add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
@@ -849,6 +865,7 @@ struct MessageBox: View {
             fileLimit: attaching.fileLimit)
     }
 
+    /// Turning the recording into words. Not once they're in and the take only waits for the keys.
     private var transcribing: Bool { dictation.state == .transcribing && !dictation.awaitsKeys }
 
     /// The one line under the box's attachments: a video or a dropped or pasted file that couldn't
@@ -918,7 +935,13 @@ struct MessageBox: View {
                 longPaste.expect(words)
                 // The bar's box grows a line at a time, its bottom and buttons still. One
                 // transaction, not `.animation(value:)`, so the conversation above moves with it.
-                withAnimation(barDraws ? barMotion : nil) { text = words }
+                // The bar's: its own motion, but not for the words Send or ✕ end the take with,
+                // which change in its end's transaction, at once.
+                if dictationBar, dictation.sending == nil, !dictation.endsAtOnce {
+                    withAnimation(barMotion) { text = words }
+                } else {
+                    text = words
+                }
                 // The cursor follows the words, so you type on after them; the field would
                 // otherwise keep wherever it was, often the first character.
                 if dictatingIn == here { selection = TextSelection(insertionPoint: text.endIndex) }
@@ -963,18 +986,22 @@ struct MessageBox: View {
     private var retryRecording: [DictationProblem.Retry] {
         guard dictation.keptRecording else { return [] }
         let dictation = dictation
-        let motion = barMotion
         let bar = dictationBar
         let onDevice = DictationProblem.Retry(
             title: String(localized: "Use On-device"), hint: String(localized: "Transcribes it on this device")
         ) {
-            // The bar comes back in one animation with what's around the box; the Mac as before.
-            if bar { withAnimation(motion) { dictation.useOnDevice() } } else { dictation.useOnDevice() }
+            // The bar comes back at once, with the failure under the box gone: animated, the row
+            // stood where the idle one had and slid down. The Mac as before.
+            if bar {
+                withTransaction(\.disablesAnimations, true) { dictation.useOnDevice() }
+            } else {
+                dictation.useOnDevice()
+            }
         }
         guard bar, dictation.retriable else { return [onDevice] }
         let again = DictationProblem.Retry(
             title: String(localized: "Try Again"), hint: String(localized: "Sends the recording to your gateway again")
-        ) { withAnimation(motion) { dictation.transcribeAgain() } }
+        ) { withTransaction(\.disablesAnimations, true) { dictation.transcribeAgain() } }
         return [again, onDevice]
     }
 
@@ -1204,6 +1231,11 @@ private struct RoundButton: View {
                 systemImage: systemImage, scale: 12, weight: .bold, prominent: prominent, spinning: pressed && spins)
         }
         .composerGlass(prominent: prominent)
+        // The bar's Send and its spinner are two buttons, one for the other: the glass style's
+        // label would fade the arrow into the spinner.
+        .id(pressed && spins)
+        .transition(.identity)
+        .glassEffectTransition(.identity)
         .opacity(prominent && dimsWhenOff && !isEnabled ? 0.4 : 1)
         .scaleEffect(pressed && !spins ? 0.86 : 1)
         // The bar's Send turns into its spinner at once.

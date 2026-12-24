@@ -31,14 +31,20 @@ final class Dictation {
     }
 
     // Set here and in DictationGateway.swift; views only read them. A take that ends does so in
-    // `endMotion`, so the box and what sits around it change in one animation.
+    // `endMotion`, so the box and what sits around it change in one animation. Send's end (with
+    // the message it sends) and ✕'s change at once (`endsAtOnce`): the screen holds for a few
+    // frames as they do their work, which broke the animation into steps.
     var state: State {
         get { phase }
         set {
-            if let endMotion, Self.isActive(phase), !Self.isActive(newValue) {
-                withAnimation(endMotion) { phase = newValue }
-            } else {
+            guard let endMotion, Self.isActive(phase), !Self.isActive(newValue) else {
                 phase = newValue
+                return
+            }
+            if sending != nil || endsAtOnce {
+                withTransaction(\.disablesAnimations, true) { phase = newValue }
+            } else {
+                withAnimation(endMotion) { phase = newValue }
             }
         }
     }
@@ -57,6 +63,8 @@ final class Dictation {
     }
     /// The iPhone's: how a take's end animates (`state`). `nil` leaves it to the view.
     @ObservationIgnored var endMotion: Animation?
+    /// ✕ is ending the take, at once: the box takes the words back with no animation.
+    @ObservationIgnored private(set) var endsAtOnce = false
     /// Every dictation listening or transcribing now, so push-to-talk doesn't take the
     /// microphone from the message box's. Held weakly: a box that goes mid-dictation mustn't
     /// block push-to-talk for good.
@@ -289,7 +297,8 @@ final class Dictation {
             sending = nil
             switch state {
             case .failed, .denied: return
-            default: ending { submit(queueing) }
+            // In the end's own transaction (`state`).
+            default: submit(queueing)
             }
         }
     }
@@ -307,6 +316,8 @@ final class Dictation {
     /// Drops the recording, whether it's being heard or transcribed, and takes its words back out
     /// of the box if it's as dictation left it.
     func cancel() {
+        endsAtOnce = endMotion != nil
+        defer { endsAtOnce = false }
         ending {
             endWaitForKeys()
             settled = nil
@@ -318,10 +329,10 @@ final class Dictation {
         }
     }
 
-    /// A take's end with what it does to the box (its words gone, or sent) in `endMotion`, the
-    /// one animation, not the box jumping before the bar goes.
+    /// ✕'s end with what it does to the box (its words gone) in one transaction: at once, implicit
+    /// animations too, wherever there's an `endMotion`.
     private func ending(_ body: () -> Void) {
-        if let endMotion { withAnimation(endMotion, body) } else { body() }
+        if endsAtOnce { withTransaction(\.disablesAnimations, true, body) } else { body() }
     }
 
     /// The box changed while dictation listened, and not by its words: you typed, or a message came

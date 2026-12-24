@@ -13,7 +13,8 @@ import Testing
     private typealias Role = ComposerLayout.Role
 
     @Test func theFillSaysWhatsHappening() {
-        #expect(DictationBar.fill(.starting, sending: false) == .preparing)
+        // "Preparing…" goes where the hint does (`words`); the row has the quiet bars.
+        #expect(DictationBar.fill(.starting, sending: false) == .bars)
         #expect(DictationBar.fill(.listening, sending: false) == .bars)
         #expect(DictationBar.fill(.transcribing, sending: false) == .transcribing)
         #expect(DictationBar.fill(.listening, sending: true) == .sending)
@@ -23,7 +24,8 @@ import Testing
     }
 
     @Test func theWordsRowShowsWordsOrTheHint() {
-        #expect(DictationBar.words("", state: .starting, live: false) == .none)
+        #expect(DictationBar.words("", state: .starting, live: false) == .preparing)
+        #expect(DictationBar.words("", state: .starting, live: nil) == .preparing)
         #expect(DictationBar.words("", state: .listening, live: nil) == .none)
         #expect(DictationBar.words("", state: .listening, live: true) == .none)
         #expect(DictationBar.words("", state: .listening, live: false) == .hint)
@@ -34,6 +36,19 @@ import Testing
         #expect(DictationBar.words("Note:", state: .transcribing, live: nil) == .words)
         #expect(DictationBar.words("Note:", state: .starting, live: nil) == .words)
         #expect(DictationBar.words("Check", state: .listening, live: false) == .words)
+    }
+
+    @Test func outsideATakeTheRowsKeyIsTheTakesAlone() {
+        let row = { (active: Bool, says: Bool, running: Bool) in
+            DictationBar.Row(
+                active: active, sending: nil, transcribing: false, says: says, running: running, failed: false)
+        }
+        // Typing the first letter and a reply starting animate as they always have.
+        #expect(row(false, false, false) == row(false, true, false))
+        #expect(row(false, false, false) == row(false, false, true))
+        // In a take, the words coming and a reply starting change its row at once.
+        #expect(row(true, false, false) != row(true, true, false))
+        #expect(row(true, false, false) != row(true, false, true))
     }
 
     @Test func stopIsOffOnceSendIsPressed() {
@@ -118,11 +133,12 @@ import Testing
     private static let width: CGFloat = 366
 
     /// `+` or ✕, the text 21.5 pt a line, and the trailing group: the mic 6 pt from the call
-    /// button, or Stop 12 pt from Send (from Queue, 6 pt from Send, where there's one).
+    /// button or Send, and Queue 6 pt from Send, where there's one. The bar's Stop is drawn
+    /// `stopShift` left of the mic's place, and its bars end as far before their frame's end.
     private func frames(
         bar: Bool, expanded: Bool? = nil, button: CGFloat = 34, queue: Bool = false, width: CGFloat = Self.width
     ) -> (frames: [Role: CGRect], height: CGFloat) {
-        let gaps: CGFloat = (bar ? DictationBar.fillSpacing : 6) + (queue ? 6 : 0)
+        let gaps: CGFloat = 6 + (queue ? 6 : 0)
         let trailing = CGSize(width: button * (queue ? 3 : 2) + gaps, height: button)
         let parts: [(Role, CGSize)] =
             [(.leading, CGSize(width: button, height: button))] + (bar ? [(.fill, CGSize(width: 10, height: 26))] : [])
@@ -156,11 +172,14 @@ import Testing
         #expect(bar[.trailing]?.maxX == idle[.trailing]?.maxX)
         #expect(bar[.leading]?.maxY == height)
         #expect(bar[.trailing]?.maxY == height)
-        // In the box: ✕ at 6, Stop at 292 (the mic at 298), Send at 338.
+        // In the box: ✕ at 6, Stop at 292 (the mic at 298), Send at 338. The group is as wide.
         #expect(idle[.trailing]?.minX == CGFloat(298 - 6))
-        #expect(frames(bar: true).frames[.trailing]?.minX == CGFloat(292 - 6))
+        #expect(bar[.trailing]?.width == idle[.trailing]?.width)
+        #expect(frames(bar: true).frames[.trailing].map { $0.minX - DictationBar.stopShift } == CGFloat(292 - 6))
         // With Queue: Stop at 252, Queue at 298, Send at 338.
-        #expect(frames(bar: true, queue: true).frames[.trailing]?.minX == CGFloat(252 - 6))
+        #expect(
+            frames(bar: true, queue: true).frames[.trailing].map { $0.minX - DictationBar.stopShift }
+                == CGFloat(252 - 6))
     }
 
     @Test func theBarsKeep12PointsEitherSide() {
@@ -172,18 +191,21 @@ import Testing
             // Centred on the row.
             #expect(fill.midY == bar[.trailing]?.midY)
         }
-        // In the box: from 52 to 280, or to 240 with Queue.
+        // In the box: from 52 to 280, or to 240 with Queue, where they're drawn.
+        let drawnEnd = { (queue: Bool) in
+            frames(bar: true, queue: queue).frames[.fill].map { $0.maxX - DictationBar.stopShift }
+        }
         #expect(frames(bar: true).frames[.fill]?.minX == CGFloat(52 - 6))
-        #expect(frames(bar: true).frames[.fill]?.maxX == CGFloat(280 - 6))
-        #expect(frames(bar: true, queue: true).frames[.fill]?.maxX == CGFloat(240 - 6))
+        #expect(drawnEnd(false) == CGFloat(280 - 6))
+        #expect(drawnEnd(true) == CGFloat(240 - 6))
     }
 
     /// At the largest text (50 pt buttons), with Queue, down to the narrowest phone's box (an
     /// iPhone SE's 339 pt inside) and past it to where the bars are gone: the bars give up their
     /// room, the buttons keep theirs and never overlap, and the row is never wider than it's given.
     @Test func theBarsShrinkFirst() {
-        // ✕ 50, 12, bars, 12, Stop 50, 12, Queue 50, 6, Send 50.
-        let noBars: CGFloat = 50 + 12 + 12 + 50 + 12 + 50 + 6 + 50
+        // ✕ 50, 12, bars, 12, then Stop 50, 6, Queue 50, 6, Send 50, with Stop drawn 6 pt left.
+        let noBars: CGFloat = 50 + 12 + 12 + 50 + 6 + 50 + 6 + 50
         for width in [Self.width, 339, 300, noBars] {
             let bar = frames(bar: true, button: 50, queue: true, width: width).frames
             let leading = bar[.leading] ?? .null
@@ -192,7 +214,7 @@ import Testing
             #expect(leading.minX == 0)
             #expect(leading.width == 50)
             #expect(trailing.maxX == width)
-            #expect(trailing.width == CGFloat(50 * 3 + 12 + 6))
+            #expect(trailing.width == CGFloat(50 * 3 + 6 + 6))
             #expect(fill.minX - leading.maxX == 12)
             #expect(trailing.minX - fill.maxX == 12)
             #expect(fill.width == width - noBars)

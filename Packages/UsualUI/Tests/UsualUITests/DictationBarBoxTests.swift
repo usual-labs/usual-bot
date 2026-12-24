@@ -69,8 +69,12 @@
             }
         }
 
-        /// What's in the box now, once it has settled.
+        /// What's in the box now, once it has settled and its motion has ended: a slot reports
+        /// where it is on the way (`DictationBar.Slot`).
         private func shown() async -> [String: CGRect] {
+            await settle()
+            // sleep-ok: the box's 0.25 s motion runs on the clock, and no event marks its end.
+            try? await Task.sleep(for: .milliseconds(400))
             await settle()
             return frames.each
         }
@@ -84,7 +88,9 @@
             }
             #expect(
                 zip(row, row.dropFirst()).allSatisfy { $0.maxX <= $1.minX }, "\(row)", sourceLocation: sourceLocation)
-            #expect(Set(row.map { $0.midY.rounded() }).count == 1, "\(row)", sourceLocation: sourceLocation)
+            // On one centre line, to the half point a 1x screen rounds a slot to.
+            let middles = row.map(\.midY)
+            #expect(middles.max()! - middles.min()! < 1, "\(row)", sourceLocation: sourceLocation)
             #expect(shown["call"] == nil, sourceLocation: sourceLocation)
             let field = try #require(shown["field"], sourceLocation: sourceLocation)
             #expect(field.maxY <= row[0].minY, "\(field) \(row)", sourceLocation: sourceLocation)
@@ -95,6 +101,22 @@
             try await expectTheRow()
             ears.live("check the backups")
             await settle { draft.text == "check the backups" }
+            try await expectTheRow()
+        }
+
+        /// Past three lines the box shows the newest, every line laid out and the field's bottom in
+        /// view, not its first three.
+        @Test func pastThreeLinesTheNewestShow() async throws {
+            try await listening()
+            let three = try #require(await shown()["field"]).height
+            ears.live(
+                Array(repeating: "check the backups before the release goes out", count: 8).joined(separator: " "))
+            await settle { !draft.text.isEmpty }
+            let shown = await shown()
+            let field = try #require(shown["field"]), words = try #require(shown["words"])
+            #expect(words.height > field.height + 20, "\(words) \(field)")
+            #expect(abs(words.maxY - field.maxY) < 0.5, "\(words) \(field)")
+            #expect(field.height > three * 2, "\(field) against one line's \(three)")
             try await expectTheRow()
         }
 

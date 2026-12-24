@@ -47,8 +47,6 @@ struct ComposerGlass: ViewModifier {
         static let inset: CGFloat = 4
     #endif
     let prominent: Bool
-    /// ✕ and Stop in the iPhone's dictation bar, on a lighter circle.
-    var raised = false
     @Environment(\.chatContact) private var contact
 
     func body(content: Content) -> some View {
@@ -56,7 +54,7 @@ struct ComposerGlass: ViewModifier {
             content.buttonStyle(.clickable(.glassProminent)).tint(contact?.accent ?? Theme.primary).buttonBorderShape(
                 .circle)
         } else {
-            content.buttonStyle(.bare(inset: Self.inset, filled: true, fill: raised ? Theme.dictationButton : nil))
+            content.buttonStyle(.bare(inset: Self.inset, filled: true))
         }
     }
 }
@@ -64,7 +62,7 @@ struct ComposerGlass: ViewModifier {
 extension View {
     /// A round button in the message box: glass in the Bot's colour if `prominent` (Send, a call,
     /// and Stop on iPhone), an icon on a grey circle otherwise.
-    func composerGlass(prominent: Bool = false, raised: Bool = false) -> some View {
-        modifier(ComposerGlass(prominent: prominent, raised: raised))
+    func composerGlass(prominent: Bool = false) -> some View {
+        modifier(ComposerGlass(prominent: prominent))
     }
 }
