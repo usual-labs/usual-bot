@@ -28,9 +28,18 @@
                 + "| The first service | Europe west | Platform team | Running fine | Last spring | $1,200 a month |"
                 + " A long note about what it does and why it's there |")
         private static let narrow = table("| A | B |\n| --- | --- |\n| 1 | 2 |")
+        /// Three columns at 90 pt fit 300 pt, but not their longest words.
+        private static let longWords = table(
+            "| Word | Kind | Area |\n| --- | --- | --- |\n"
+                + "| Internationalisation | Characterisation | Telecommunications |")
 
         /// The card's width offered `width`, and whether it scrolls sideways.
         private func layOut(_ table: MarkdownTable, in width: CGFloat) -> (width: CGFloat, scrolls: Bool) {
+            let (width, scrolls, _) = host(table, in: width)
+            return (width, scrolls)
+        }
+
+        private func host(_ table: MarkdownTable, in width: CGFloat) -> (CGFloat, Bool, NSView) {
             let measured = Measured()
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: width, height: 600), styleMask: [.titled],
@@ -39,13 +48,30 @@
             let host = NSHostingView(
                 rootView: TableCard(table: table)
                     .onGeometryChange(for: CGFloat.self, of: \.size.width) { measured.width = $0 }
-                    .frame(width: width, alignment: .leading))
+                    .frame(width: width, alignment: .leading)
+                    // SwiftUI makes accessibility elements only with this on.
+                    .environment(\.accessibilityEnabled, true))
             window.contentView = host
             for _ in 0..<6 {
                 host.layoutSubtreeIfNeeded()
                 RunLoop.main.run(until: Date().addingTimeInterval(0.01))
             }
-            return (measured.width, Self.hasScrollView(host))
+            return (measured.width, Self.hasScrollView(host), host)
+        }
+
+        /// Every element VoiceOver finds under `view`, as its label and value.
+        private static func elements(in view: NSView) -> [(label: String, value: String)] {
+            var found: [(String, String)] = []
+            func walk(_ element: Any) {
+                // SwiftUI's elements answer AppKit's accessibility calls without its protocol.
+                let object = element as AnyObject
+                let label = object.accessibilityLabel?() ?? ""
+                let value = (element as? NSObject)?.value(forKey: "accessibilityValue") as? String ?? ""
+                if object.isAccessibilityElement?() == true { found.append((label, value)) }
+                for child in object.accessibilityChildren?() ?? [] { walk(child) }
+            }
+            walk(view)
+            return found
         }
 
         private static func hasScrollView(_ view: NSView) -> Bool {
@@ -72,6 +98,23 @@
 
         @Test func offeredLessThanABubbleTheCardKeepsToIt() {
             #expect(layOut(Self.wraps, in: 400).width == 400)
+        }
+
+        /// Rather than break a word mid-letter, the card scrolls.
+        @Test func aTableWhoseWordsDontFitScrolls() {
+            #expect(layOut(Self.longWords, in: 300).scrolls)
+            #expect(!layOut(Self.longWords, in: 560).scrolls)
+        }
+
+        /// An empty header is "Column 1" to VoiceOver, and every header says how it's sorted.
+        @Test func everyHeaderHasANameAndItsSortState() {
+            let (_, _, view) = host(
+                Self.table("| | Runs on | Cost |\n| --- | --- | ---: |\n| pgvector | Postgres | nothing |"), in: 560)
+            let elements = Self.elements(in: view)
+            for name in ["Column 1", "Runs on", "Cost"] {
+                let header = elements.first { $0.label == name }
+                #expect(header?.value == "Not sorted", "\(name): \(elements)")
+            }
         }
     }
 #endif

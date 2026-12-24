@@ -104,23 +104,31 @@ struct PinnedUnreadTests {
             return contact
         }
 
-        /// The name's width in a Mac tile of 76 pt (68 inside its padding), and the whole name's at
-        /// each weight.
-        private func nameWidths(_ name: String) -> (shown: CGFloat, regular: CGFloat, semibold: CGFloat) {
+        /// `view`'s width offered `width`, laid out in a hosted window like the frames it is compared
+        /// with: a laid-out frame is rounded up to the screen's pixels (half points at 2×), and
+        /// `fittingSize` to whole points, so the two can differ by half a point at 2×.
+        private func laidOutWidth(_ view: some View, in width: CGFloat) -> CGFloat {
             let frames = Frames()
             host(
-                TileName(name: name, size: 12, isBold: true)
+                view
                     .onGeometryChange(for: CGRect.self) {
                         $0.frame(in: .global)
                     } action: {
                         frames.name = $0
                     }
-                    .frame(width: 68),
-                width: 68, zoom: .large)
+                    .frame(width: width),
+                width: width, zoom: .large)
+            return frames.name.width
+        }
+
+        /// The name's width in a Mac tile of 76 pt (68 inside its padding), and the whole name's at
+        /// each weight.
+        private func nameWidths(_ name: String) -> (shown: CGFloat, regular: CGFloat, semibold: CGFloat) {
+            let shown = laidOutWidth(TileName(name: name, size: 12, isBold: true), in: 68)
             func whole(_ weight: Font.Weight?) -> CGFloat {
-                NSHostingView(rootView: Text(verbatim: name).scaledFont(size: 12, weight: weight)).fittingSize.width
+                laidOutWidth(Text(verbatim: name).scaledFont(size: 12, weight: weight).fixedSize(), in: 68)
             }
-            return (frames.name.width, whole(nil), whole(.semibold))
+            return (shown, whole(nil), whole(.semibold))
         }
 
         /// "Bookkeeper" fits 68 pt at regular (67.3) but not at semibold (70.2): unread, it stays
@@ -128,13 +136,13 @@ struct PinnedUnreadTests {
         @Test func aNameThatOnlyFitsAtRegularStaysRegularAndWhole() {
             let widths = nameWidths("Bookkeeper")
             #expect(widths.regular <= 68 && widths.semibold > 68)
-            #expect(abs(widths.shown - widths.regular) < 0.5, "\(widths)")
+            #expect(widths.shown == widths.regular, "\(widths)")
         }
 
         @Test func aNameThatFitsAtSemiboldIsSemibold() {
             let widths = nameWidths("Translator")
             #expect(widths.semibold - widths.regular > 2, "\(widths)")
-            #expect(abs(widths.shown - widths.semibold) < 0.5, "\(widths)")
+            #expect(widths.shown == widths.semibold, "\(widths)")
         }
 
         /// The tile's line, with a long name: 96 pt inside a 104 pt tile's padding.
@@ -159,14 +167,13 @@ struct PinnedUnreadTests {
                 }
                 .frame(width: width),
                 width: width, zoom: .large)
-            let ideal = ContactIndicator(needsYou: false, unreadCount: count)
-            let markWidth = NSHostingView(rootView: ideal).fittingSize.width
+            let markWidth = laidOutWidth(ContactIndicator(needsYou: false, unreadCount: count).fixedSize(), in: width)
             #expect(frames.mark.width == markWidth)
             #expect(frames.mark.minX >= 0 && frames.mark.maxX <= width)
             #expect(frames.name.minX >= 0)
             #expect(frames.mark.minX - frames.name.maxX == NameBesideMark.gap)
-            let nameIdeal = NSHostingView(rootView: Text(verbatim: "Wall of Decks 4").font(.system(size: 16)))
-            #expect(frames.name.width < nameIdeal.fittingSize.width)
+            let wholeName = Text(verbatim: "Wall of Decks 4").font(.system(size: 16)).fixedSize()
+            #expect(frames.name.width < laidOutWidth(wholeName, in: width))
             // The count is centred on the name's line.
             #expect(abs(frames.mark.midY - frames.name.midY) < 0.5)
         }
