@@ -2,42 +2,16 @@ import Foundation
 import HermesKit
 import Observation
 import Testing
+import WebKit
 
 @testable import HermesKit
 @testable import UsualUI
 
-/// Hanging up while `CallSession` is still waiting on the gateway or an engine must leave no
-/// engine running and the session at rest.
-@MainActor struct CallSessionHangUpTests {
-    /// A call that never reaches a microphone; `start()` can wait like a slow gateway or engine.
-    @MainActor @Observable final class SlowCall: CallEngine {
-        let thread: ChatThread
-        var phase: VoiceCall.Phase
-        var transcript: [VoiceCall.Line] = []
-        var heard = ""
-        var levels = [Double](repeating: 0, count: 14)
-        var muted = false
-        private(set) var starts = 0
-        let startGate: Gate?
-
-        init(phase: VoiceCall.Phase = .starting, chat: String = "forge", startGate: Gate? = nil) {
-            thread = ChatThread(contactID: chat) { nil }
-            self.phase = phase
-            self.startGate = startGate
-        }
-
-        /// Models an engine that can reach `.listening` after a hung-up connect unless the
-        /// session tears it down when the wait returns.
-        func start() async {
-            if let startGate { await startGate.wait() }
-            starts += 1
-            phase = .listening
-        }
-
-        func end() { phase = .ended }
-    }
-
-    /// The gateway or an engine held until `open()`.
+/// Hang up while a call is still connecting: nothing starts afterwards, the microphone stays
+/// shut, and a later call still comes up once. Fakes only; no real gateway or microphone.
+@MainActor @Suite(.timeLimit(.minutes(6)))
+struct CallSessionHangUpTests {
+    /// The gateway answering slowly, as Hermes's status route can.
     @MainActor final class Gate {
         private var waiting: CheckedContinuation<Void, Never>?
         var isWaiting: Bool { waiting != nil }
@@ -48,113 +22,245 @@ import Testing
         }
     }
 
-    private func slowGPTLiveSession(statusGate: Gate, made: SlowCall) -> CallSession {
-        let session = CallSession(thread: ChatThread(contactID: "forge") { nil }, profile: "forge")
-        session.hooks.choice = { "gpt-live" }
-        session.hooks.liveStatus = {
-            await statusGate.wait()
-            return VoiceLiveStatus(mode: "gpt-live", available: true)
+    /// A call that never reaches a microphone. `start` can wait, as a real engine does.
+    @MainActor @Observable final class FakeCall: CallEngine {
+        let thread: ChatThread
+        var phase: VoiceCall.Phase
+        var transcript: [VoiceCall.Line] = []
+        var heard = ""
+        var levels = [Double](repeating: 0, count: 14)
+        var muted = false
+        private(set) var starts = 0
+        /// The microphone, which start opens and end shuts.
+        private(set) var microphoneOpen = false
+        var startGate: Gate?
+        var enteredStart = false
+
+        init(phase: VoiceCall.Phase = .starting, chat: String = "forge") {
+            thread = ChatThread(contactID: chat) { nil }
+            self.phase = phase
         }
-        session.hooks.engine = { (_: CallSettings.Engine) in made }
+
+        func start() async {
+            enteredStart = true
+            if let startGate { await startGate.wait() }
+            starts += 1
+            microphoneOpen = true
+            if phase == .starting { phase = .listening }
+        }
+
+        func end() {
+            microphoneOpen = false
+            phase = .ended
+        }
+    }
+
+    private func session(choice: String, live: Gate? = nil, made: FakeCall) -> CallSession {
+        let session = CallSession(thread: ChatThread(contactID: "forge") { nil }, profile: "forge")
+        session.hooks.choice = { choice }
+        if let live {
+            session.hooks.liveStatus = {
+                await live.wait()
+                return VoiceLiveStatus(mode: "gpt-live", available: true)
+            }
+        }
+        session.hooks.engine = { _ in made }
         return session
     }
 
-    @Test func endingWhileTheGatewayAnswersStartsNothing() async {
-        let statusGate = Gate()
-        let made = SlowCall()
-        let session = slowGPTLiveSession(statusGate: statusGate, made: made)
-        let begun = Task { await session.begin() }
-        while !statusGate.isWaiting { await Task.yield() }
-        #expect(session.hangUp() == nil)
-        statusGate.open()
-        _ = await begun.value
-        #expect(made.starts == 0)
+    private func atRest(_ session: CallSession, _ engine: FakeCall) {
+        #expect(engine.starts == 0)
+        #expect(!engine.microphoneOpen)
+        #expect(engine.phase == .ended || session.call.phase == .ended)
         #expect(session.isOver)
         #expect(session.call.phase == .ended)
     }
 
-    @Test func endingWhileTheEngineStartsStartsNothing() async {
-        let gate = Gate()
-        let made = SlowCall(startGate: gate)
-        let session = CallSession(thread: ChatThread(contactID: "forge") { nil }, profile: "forge")
-        session.hooks.choice = { "apple" }
-        session.hooks.engine = { (_: CallSettings.Engine) in made }
+    // MARK: - begin()
+
+    @Test func endingWhileBeginAsksTheGatewayStartsNothing() async throws {
+        let live = Gate()
+        let made = FakeCall()
+        let session = session(choice: "gpt-live", live: live, made: made)
         let begun = Task { await session.begin() }
-        while !gate.isWaiting { await Task.yield() }
-        _ = session.hangUp()
-        gate.open()
+        try await poll("the gateway wait") { live.isWaiting }
+        #expect(session.hangUp() == nil)
+        live.open()
         _ = await begun.value
-        #expect(made.phase == .ended)
-        #expect(session.isOver)
+        atRest(session, made)
+        #expect(!(session.call === made))
     }
 
-    @Test func endingWhileAPrebuiltEngineStartsStartsNothing() async {
-        let gate = Gate()
-        let made = SlowCall(startGate: gate)
+    @Test func endingWhileBeginStartsTheEngineStartsNothing() async throws {
+        let start = Gate()
+        let made = FakeCall()
+        made.startGate = start
+        let session = session(choice: "apple", made: made)
+        let begun = Task { await session.begin() }
+        try await poll("the engine start") { made.enteredStart }
+        #expect(session.hangUp() == nil)
+        start.open()
+        _ = await begun.value
+        #expect(!made.microphoneOpen)
+        #expect(session.isOver)
+        #expect(session.call.phase == .ended)
+        #expect(made.phase == .ended)
+    }
+
+    @Test func cancellingWhileBeginStartsTheEngineStartsNothing() async throws {
+        let start = Gate()
+        let made = FakeCall()
+        made.startGate = start
+        let session = session(choice: "apple", made: made)
+        let begun = Task { await session.begin() }
+        try await poll("the engine start") { made.enteredStart }
+        begun.cancel()
+        start.open()
+        _ = await begun.result
+        #expect(!made.microphoneOpen)
+        #expect(made.phase == .ended)
+    }
+
+    @Test func endingWhileAHandedInEngineStartsStartsNothing() async throws {
+        let start = Gate()
+        let made = FakeCall()
+        made.startGate = start
         let session = CallSession(engine: made)
         let begun = Task { await session.begin() }
-        while !gate.isWaiting { await Task.yield() }
-        _ = session.hangUp()
-        gate.open()
+        try await poll("the engine start") { made.enteredStart }
+        #expect(session.hangUp() == nil)
+        start.open()
         _ = await begun.value
+        #expect(!made.microphoneOpen)
+        #expect(session.isOver)
         #expect(made.phase == .ended)
     }
 
-    @Test func endingWhileUseOnDeviceStartsStartsNothing() async {
-        let gate = Gate()
-        let gateway = SlowCall(phase: .listening)
-        let onDevice = SlowCall(startGate: gate)
+    @Test func endingWhileBeginAsksGatewayEngineStartsNothing() async throws {
+        let start = Gate()
+        let made = FakeCall()
+        made.startGate = start
+        let session = session(choice: CallSettings.gateway, made: made)
+        let begun = Task { await session.begin() }
+        try await poll("the engine start") { made.enteredStart }
+        #expect(session.hangUp() == nil)
+        start.open()
+        _ = await begun.value
+        #expect(!made.microphoneOpen)
+        #expect(session.isOver)
+        #expect(made.phase == .ended)
+    }
+
+    @Test func endingWhileAutomaticChoiceAsksTheGatewayStartsNothing() async throws {
+        let live = Gate()
+        let made = FakeCall()
+        let session = session(choice: "", live: live, made: made)
+        let begun = Task { await session.begin() }
+        try await poll("the gateway wait") { live.isWaiting }
+        #expect(session.hangUp() == nil)
+        live.open()
+        _ = await begun.value
+        atRest(session, made)
+    }
+
+    // MARK: - restart()
+
+    @Test func endingWhileRestartAsksTheGatewayStartsNothing() async throws {
+        let live = Gate()
+        let made = FakeCall()
+        let session = session(choice: "gpt-live", live: live, made: made)
+        let restarted = Task { await session.restart() }
+        try await poll("the gateway wait") { live.isWaiting }
+        _ = session.hangUp()
+        live.open()
+        _ = await restarted.value
+        #expect(made.starts == 0)
+        #expect(!made.microphoneOpen)
+        #expect(session.isOver)
+        #expect(session.call.phase == .ended)
+    }
+
+    @Test func endingWhileRestartStartsTheEngineStartsNothing() async throws {
+        let start = Gate()
+        let made = FakeCall()
+        made.startGate = start
+        let session = session(choice: "apple", made: made)
+        let restarted = Task { await session.restart() }
+        try await poll("the engine start") { made.enteredStart }
+        _ = session.hangUp()
+        start.open()
+        _ = await restarted.value
+        #expect(!made.microphoneOpen)
+        #expect(session.isOver)
+        #expect(session.call.phase == .ended)
+        #expect(made.phase == .ended)
+    }
+
+    // MARK: - Use On-device
+
+    @Test func endingWhileUseOnDeviceStartsTheEngineStartsNothing() async throws {
+        let start = Gate()
+        let gateway = FakeCall(phase: .listening)
+        let onDevice = FakeCall()
+        onDevice.startGate = start
         let session = CallSession(engine: gateway)
         session.hooks.onDevice = { _ in onDevice }
         let switching = Task { await session.useOnDevice() }
-        while !gate.isWaiting { await Task.yield() }
+        try await poll("the on-device start") { onDevice.enteredStart }
         _ = session.hangUp()
-        gate.open()
+        start.open()
         _ = await switching.value
+        #expect(!onDevice.microphoneOpen)
         #expect(onDevice.phase == .ended)
     }
 
-    @Test func endingWhileRestartWaitsStartsNothing() async {
-        let statusGate = Gate()
-        let made = SlowCall()
-        let session = slowGPTLiveSession(statusGate: statusGate, made: made)
-        let restarted = Task { await session.restart() }
-        while !statusGate.isWaiting { await Task.yield() }
-        _ = session.hangUp()
-        statusGate.open()
-        _ = await restarted.value
-        #expect(made.starts == 0)
-        #expect(made.phase == .starting)
-        #expect(session.call.phase == .ended)
-    }
+    // MARK: - LiveCall.start() (the permission wait)
 
-    @Test func cancellingWhileTheEngineStartsStartsNothing() async {
-        let gate = Gate()
-        let made = SlowCall(startGate: gate)
-        let session = CallSession(thread: ChatThread(contactID: "forge") { nil }, profile: "forge")
-        session.hooks.choice = { "apple" }
-        session.hooks.engine = { (_: CallSettings.Engine) in made }
+    @Test func endingWhileLiveCallAsksForTheMicrophoneLoadsNothing() async throws {
+        let start = Gate()
+        let call = LiveCall(
+            thread: ChatThread(contactID: "forge") { nil }, profile: "forge",
+            service: VoiceLiveService(auth: { nil }))
+        var asked = false
+        call.permissionForTesting = {
+            asked = true
+            await start.wait()
+            return true
+        }
+        let session = CallSession(engine: call)
         let begun = Task { await session.begin() }
-        while !gate.isWaiting { await Task.yield() }
-        begun.cancel()
-        gate.open()
-        _ = await begun.result
-        #expect(made.phase == .ended)
+        try await poll("the microphone prompt") { asked }
+        #expect(session.hangUp() == nil)
+        start.open()
+        _ = await begun.value
+        #expect(session.isOver)
+        #expect(call.phase == .ended)
+        #expect(!call.webView.isLoading)
+        #expect(call.webView.url == nil)
     }
 
-    /// A new tray makes a new session; the old one stayed ended after a hang-up mid-connect.
-    @Test func aFreshSessionStartsOnceAfterAnotherHungUp() async {
-        let ended = CallSession(thread: ChatThread(contactID: "forge") { nil }, profile: "forge")
-        ended.hooks.choice = { "apple" }
-        _ = ended.hangUp()
+    // MARK: - a second call
 
-        let next = SlowCall()
-        let session = CallSession(thread: ChatThread(contactID: "forge") { nil }, profile: "forge")
-        session.hooks.choice = { "apple" }
-        session.hooks.engine = { (_: CallSettings.Engine) in next }
-        await session.begin()
-        #expect(next.starts == 1)
-        #expect(next.phase == .listening)
-        _ = session.hangUp()
+    @Test func aSecondCallAfterHangingUpMidWaitStartsOnce() async throws {
+        let live = Gate()
+        let first = FakeCall()
+        let session = session(choice: "gpt-live", live: live, made: first)
+        let begun = Task { await session.begin() }
+        try await poll("the gateway wait") { live.isWaiting }
+        #expect(session.hangUp() == nil)
+        live.open()
+        _ = await begun.value
+        #expect(first.starts == 0)
+
+        let secondEngine = FakeCall()
+        let second = CallSession(thread: ChatThread(contactID: "forge") { nil }, profile: "forge")
+        second.hooks.choice = { "apple" }
+        second.hooks.engine = { _ in secondEngine }
+        #expect(await second.begin())
+        #expect(secondEngine.starts == 1)
+        #expect(secondEngine.microphoneOpen)
+        #expect(secondEngine.phase == .listening)
+        _ = second.hangUp()
+        #expect(!secondEngine.microphoneOpen)
     }
 }

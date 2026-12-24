@@ -53,6 +53,10 @@ final class LiveCall: CallEngine {
     @ObservationIgnored private var events = LiveTrace.Events()
     /// The gateway session to end at hang-up (Nous credits), until it's asked for once.
     @ObservationIgnored private var releaseID: String?
+    #if DEBUG
+        /// Tests wait here instead of the system microphone prompt, and never reach real hardware.
+        @ObservationIgnored var permissionForTesting: (() async -> Bool)?
+    #endif
 
     init(thread: ChatThread, profile: String, service: VoiceLiveService) {
         self.thread = thread
@@ -72,8 +76,21 @@ final class LiveCall: CallEngine {
 
     func start() async {
         guard phase == .starting else { return }
-        RealHardware.reach("microphone (LiveCall.start)")
-        guard await AVAudioApplication.requestRecordPermission() else {
+        let allowed: Bool
+        #if DEBUG
+            if let permissionForTesting {
+                allowed = await permissionForTesting()
+            } else {
+                RealHardware.reach("microphone (LiveCall.start)")
+                allowed = await AVAudioApplication.requestRecordPermission()
+            }
+        #else
+            RealHardware.reach("microphone (LiveCall.start)")
+            allowed = await AVAudioApplication.requestRecordPermission()
+        #endif
+        // Hung up while the prompt was up: don't open the page, the session or the microphone.
+        guard phase == .starting else { return }
+        guard allowed else {
             phase = .failed(String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy."))
             return
         }
@@ -103,10 +120,12 @@ final class LiveCall: CallEngine {
     }
 
     func end() {
+        // Always tell the page to close: a start that finished after the first hang-up can still
+        // load it, and a second `end` used to return without doing that.
+        run("close()")
         guard phase != .ended else { return }
         if case .failed = phase {} else { phase = .ended }
         watch?.cancel()
-        run("close()")
         release()
         // The page reports `closed` when the session is gone; drop the bridge after a grace period
         // either way, so the web view and this call can go.
@@ -123,6 +142,16 @@ final class LiveCall: CallEngine {
     // MARK: From the page
 
     fileprivate func pageLoaded() {
+        // The page can finish loading after hang-up: `start()` returns once the HTML is handed
+        // over, and End may already have run.
+        guard phase != .ended else {
+            run("close()")
+            return
+        }
+        if case .failed = phase {
+            run("close()")
+            return
+        }
         run("start()")
     }
 
@@ -245,6 +274,8 @@ final class LiveCall: CallEngine {
                 "answer(\(Self.literal(answer.sdp)), \(Self.literal(answer.wireProtocol ?? "")), \(Self.literal(answer.greeting)))"
             )
         } catch {
+            guard phase != .ended else { return }
+            if case .failed = phase { return }
             phase = .failed(String(localized: "GPT-Live couldn't start: \(AppModel.describe(error))"))
             run("close()")
         }
