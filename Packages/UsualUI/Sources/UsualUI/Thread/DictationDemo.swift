@@ -80,7 +80,12 @@
             }
         }
 
-        func begin(onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void) {
+        /// `empty` is a gateway that can't stream: it says so before any words.
+        func begin(
+            onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
+            cantStream: @escaping @MainActor () -> Void
+        ) {
+            if case .empty = mode { Task { cantStream() } }
             let streams = streams
             running = Task { [weak self] in
                 var tick = 0
@@ -117,14 +122,4 @@
         func close() { end() }
     }
 
-    extension DemoEars {
-        /// `empty`, as a gateway that can't stream: it says so before any words.
-        func begin(
-            onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
-            cantStream: @escaping @MainActor () -> Void
-        ) throws {
-            begin(onWords: onWords, onLevel: onLevel)
-            if case .empty = mode { Task { cantStream() } }
-        }
-    }
 #endif

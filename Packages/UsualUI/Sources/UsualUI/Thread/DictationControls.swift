@@ -35,6 +35,9 @@ struct MicButton: View {
         @State private var asking = false
     #endif
 
+    /// The bar's Stop is off, dimmed, once Send is pressed (`DictationBar.stopEnabled`).
+    var stopsOff: Bool { bar && !DictationBar.stopEnabled(sending: sending) }
+
     /// What push-to-talk does: start listening, send what it heard, or drop it.
     struct Talk {
         let begin: () -> Void
@@ -53,13 +56,16 @@ struct MicButton: View {
     var body: some View {
         // The ✕ beside the waveform cancels, so there's no Stop to tap twice and throw the
         // recording away.
+        // The bar's swap in place, with no fade: never the spinner and Stop at once.
         if dictation.state == .transcribing, !(bar && sending) {
             ProgressView()
                 .controlSize(.small)
                 .frame(width: size, height: size)
                 .accessibilityLabel(Text(sending || talking ? "Transcribing, then sending" : "Transcribing"))
+                .transition(bar ? .identity : .opacity)
         } else {
             button
+                .transition(bar ? .identity : .opacity)
         }
     }
 
@@ -81,10 +87,13 @@ struct MicButton: View {
         } label: {
             // While dictating, Stop in full ink like the ✕, so it reads as a button and not as off.
             ComposerGlyph(
-                systemImage: glyph, scale: dictation.isActive ? Self.stopScale : 13, inked: dictation.isActive)
+                systemImage: glyph, scale: dictation.isActive ? Self.stopScale : 13, inked: dictation.isActive
+            )
+            // The bar's mic becomes Stop at once, in its circle, not cross-faded.
+            .modifier(SwapsInPlace(on: bar))
         }
         .composerGlass(raised: bar && dictation.isActive)
-        .disabled(bar && !DictationBar.stopEnabled(sending: sending))
+        .disabled(stopsOff)
         .overlay {
             if let secondsLeft = dictation.secondsLeft {
                 Circle()
@@ -289,5 +298,14 @@ struct DictationWaveform: View {
         guard count > 0 else { return [] }
         let heard = levels.suffix(count)
         return Array(repeating: 0, count: count - heard.count) + heard
+    }
+}
+
+/// A glyph that changes at once, with no cross-fade: the iPhone's dictation bar.
+private struct SwapsInPlace: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.contentTransition(.identity) } else { content }
     }
 }

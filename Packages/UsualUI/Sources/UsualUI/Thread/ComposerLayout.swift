@@ -15,8 +15,6 @@ struct ComposerLayout: Layout {
     var expandsAbove: CGFloat?
     /// Room added before the text when wrapping expands it: the field's own padding is the one row's.
     var wrappedIndent: CGFloat = 0
-    /// Expanded, the text's row takes no room: the iPhone's dictation bar before any words.
-    var collapsesText = false
     var spacing: CGFloat = 8
     var rowSpacing: CGFloat = 4
     /// Between `fill` and the views either side of it, where it isn't `spacing`.
@@ -72,9 +70,7 @@ struct ComposerLayout: Layout {
             let fillWidth = max(0, width - fillX - trailing.width - fillSpacing)
             let fill = fitting(.fill, fillWidth)
             let row = max(leading.height, trailing.height, fill.height)
-            let collapsed = collapsesText && expanded
-            if collapsed { text.height = 0 }
-            let height = text.height + (collapsed ? 0 : rowSpacing) + row
+            let height = text.height + rowSpacing + row
             let frames = roles.map { role -> CGRect in
                 switch role {
                 case .text: CGRect(x: indent, y: 0, width: width - indent, height: text.height)

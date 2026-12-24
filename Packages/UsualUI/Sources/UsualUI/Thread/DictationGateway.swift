@@ -50,7 +50,7 @@ extension Dictation {
     /// Stops the microphone and turns the recording into words.
     func finishGateway() {
         guard let job = gateway else {
-            state = .idle
+            land()
             settle()
             return
         }
@@ -63,8 +63,9 @@ extension Dictation {
     /// Sends a gateway failure's kept recording to the gateway again (iPhone's Try Again). The
     /// words land in the box; nothing is sent unless Send waits on them.
     func transcribeAgain() {
-        guard keptRecording, let job = gateway else { return }
+        guard keptRecording, retriable, let job = gateway else { return }
         keptRecording = false
+        retriable = false
         transcribe(job)
     }
 
@@ -78,7 +79,7 @@ extension Dictation {
                 if !Task.isCancelled { job.deliver(words) }
                 guard let self, self.gateway === job else { return }
                 self.gateway = nil
-                self.state = .idle
+                self.land()
                 self.settle()
             } catch {
                 guard let self, !Task.isCancelled, !job.detached, self.gateway === job else {
@@ -87,6 +88,7 @@ extension Dictation {
                 }
                 job.release()
                 self.keptRecording = true
+                self.retriable = Self.canTryAgain(after: error)
                 self.state = .failed(GatewayTranscriber.problem(for: error))
                 self.settle()
             }
@@ -110,6 +112,7 @@ extension Dictation {
     func useOnDevice() {
         guard keptRecording, let job = gateway else { return }
         keptRecording = false
+        retriable = false
         state = .transcribing
         let permission = permission
         let recognize = recognizeFile
@@ -146,6 +149,13 @@ extension Dictation {
             gateway = nil
         }
         keptRecording = false
+        retriable = false
+    }
+
+    /// Whether the gateway may yet transcribe a recording it just couldn't: not one too long for
+    /// it, nor one that couldn't be read from the device.
+    static func canTryAgain(after error: any Error) -> Bool {
+        !(error is GatewayRecording.Problem) && !(error is CocoaError)
     }
 
     /// The last seconds before `limit`, then the stop.
@@ -210,10 +220,8 @@ extension Dictation {
 protocol GatewayEars: AnyObject {
     /// What stops it listening (the microphone is off for the app), asked before `begin`.
     func permissionProblem() async -> String?
-    /// Starts hearing: live words, where the gateway streams them, go to `onWords`.
-    func begin(onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void)
-        throws
-    /// The same, and `cantStream` hears, before any live words, that none will come.
+    /// Starts hearing: live words, where the gateway streams them, go to `onWords`, and
+    /// `cantStream` hears, before any live words, that none will come.
     func begin(
         onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
         cantStream: @escaping @MainActor () -> Void) throws
@@ -227,15 +235,6 @@ protocol GatewayEars: AnyObject {
     func release()
     /// Done with the recording: the stream, the lease and the file go.
     func close()
-}
-
-extension GatewayEars {
-    func begin(
-        onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
-        cantStream: @escaping @MainActor () -> Void
-    ) throws {
-        try begin(onWords: onWords, onLevel: onLevel)
-    }
 }
 
 /// The microphone, recorded on the device and heard by `profile`'s speech-to-text on the gateway.
@@ -256,12 +255,6 @@ final class GatewayMicrophone: GatewayEars {
     }
 
     func permissionProblem() async -> String? { await Dictation.permissionProblem(speech: false) }
-
-    func begin(onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void)
-        throws
-    {
-        try begin(onWords: onWords, onLevel: onLevel, cantStream: {})
-    }
 
     /// Opens the stream and starts the microphone.
     func begin(

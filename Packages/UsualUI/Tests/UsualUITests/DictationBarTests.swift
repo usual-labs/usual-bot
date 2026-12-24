@@ -1,7 +1,12 @@
 import CoreGraphics
+import SwiftUI
 import Testing
 
 @testable import UsualUI
+
+#if os(macOS)
+    import AppKit
+#endif
 
 /// The iPhone's dictation bar: its rules, and its row against the idle box's.
 @MainActor struct DictationBarTests {
@@ -20,8 +25,11 @@ import Testing
         #expect(DictationBar.words("", state: .listening, live: nil) == .none)
         #expect(DictationBar.words("", state: .listening, live: true) == .none)
         #expect(DictationBar.words("", state: .listening, live: false) == .hint)
-        // After Stop the hint's line stays, for "Transcribing…", so the box doesn't jump.
-        #expect(DictationBar.words("", state: .transcribing, live: false) == .hint)
+        // After Stop, and while Try Again runs, "Transcribing…" holds the words' place, whether or
+        // not the gateway streamed.
+        #expect(DictationBar.words("", state: .transcribing, live: false) == .transcribing)
+        #expect(DictationBar.words("", state: .transcribing, live: nil) == .transcribing)
+        #expect(DictationBar.words("Note:", state: .transcribing, live: nil) == .words)
         #expect(DictationBar.words("Note:", state: .starting, live: nil) == .words)
         #expect(DictationBar.words("Check", state: .listening, live: false) == .words)
     }
@@ -29,15 +37,30 @@ import Testing
     @Test func stopIsOffOnceSendIsPressed() {
         #expect(DictationBar.stopEnabled(sending: false))
         #expect(!DictationBar.stopEnabled(sending: true))
+        // The button's own `.disabled` reads it, in the bar only.
+        let dictation = Dictation()
+        let stop = { (sending: Bool, bar: Bool) in
+            MicButton(dictation: dictation, sending: sending, bar: bar, start: {}).stopsOff
+        }
+        #expect(stop(true, true))
+        #expect(!stop(false, true))
+        #expect(!stop(true, false))
     }
 
-    @Test func aTapPutsTheKeysAwayOnlyWhenTheyreUp() {
-        #expect(DictationBar.focusOnStart(tapped: true, keyboardUp: true) == false)
-        // A hardware keyboard: no keys up, and the cursor stays for Return to send.
-        #expect(DictationBar.focusOnStart(tapped: true, keyboardUp: false) == nil)
+    @Test func aTapWithTheKeysUpStartsAsTheyGoDown() {
+        #expect(DictationBar.start(tapped: true, keyboardUp: true, focused: true) == .withKeysDown)
         // Push-to-talk leaves the keys where they are.
-        #expect(DictationBar.focusOnStart(tapped: false, keyboardUp: true) == nil)
-        #expect(DictationBar.focusOnStart(tapped: false, keyboardUp: false) == nil)
+        #expect(DictationBar.start(tapped: false, keyboardUp: true, focused: true) == .now)
+        // No keys and no focus: nothing to move.
+        #expect(DictationBar.start(tapped: true, keyboardUp: false, focused: false) == .now)
+        #expect(DictationBar.start(tapped: false, keyboardUp: false, focused: false) == .now)
+    }
+
+    /// A hardware keyboard raises no keys but types into the field: the take takes its focus, so
+    /// nothing typed goes into the hidden field, tapped or held.
+    @Test func aHardwareKeyboardsFocusIsTakenForTheTake() {
+        #expect(DictationBar.start(tapped: true, keyboardUp: false, focused: true) == .nowUnfocused)
+        #expect(DictationBar.start(tapped: false, keyboardUp: false, focused: true) == .nowUnfocused)
     }
 
     @Test func theBarsAreShorterThanTheButtons() {
@@ -45,22 +68,40 @@ import Testing
         #expect(DictationBar.lines == 3)
     }
 
+    #if os(macOS)
+        /// The bar's waveform, as drawn: 26 pt in a 34 pt row; the Mac's keeps the button's height.
+        @Test func theBarsDrawnAreTheRulesHeight() {
+            let dictation = Dictation()
+            dictation.state = .listening
+            let height = { (bar: Bool) in
+                NSHostingView(
+                    rootView: DictationFill(dictation: dictation, bar: bar)
+                        .environment(\.composerButtonSize, 34)
+                        .frame(width: 200)
+                ).fittingSize.height
+            }
+            #expect(height(true) == 26)
+            #expect(height(false) == 34)
+        }
+    #endif
+
     // MARK: The row
 
     /// The iPhone box's inside at the default size: 378 pt less 6 pt of inset each side.
     private static let width: CGFloat = 366
 
-    /// `+` or ✕, the text 21.5 pt a line, and the trailing group (mic and call, or Stop and Send,
-    /// with Queue between them where there's one).
+    /// `+` or ✕, the text 21.5 pt a line, and the trailing group: the mic 6 pt from the call
+    /// button, or Stop 12 pt from Send (from Queue, 6 pt from Send, where there's one).
     private func frames(
-        bar: Bool, collapsed: Bool = true, button: CGFloat = 34, queue: Bool = false, width: CGFloat = Self.width
+        bar: Bool, expanded: Bool? = nil, button: CGFloat = 34, queue: Bool = false, width: CGFloat = Self.width
     ) -> (frames: [Role: CGRect], height: CGFloat) {
-        let trailing = CGSize(width: button * (queue ? 3 : 2) + 6 * (queue ? 2 : 1), height: button)
+        let gaps: CGFloat = (bar ? DictationBar.fillSpacing : 6) + (queue ? 6 : 0)
+        let trailing = CGSize(width: button * (queue ? 3 : 2) + gaps, height: button)
         let parts: [(Role, CGSize)] =
             [(.leading, CGSize(width: button, height: button))] + (bar ? [(.fill, CGSize(width: 10, height: 26))] : [])
             + [(.text, CGSize(width: 200, height: 33.5)), (.trailing, trailing)]
         let layout = ComposerLayout(
-            expanded: bar, collapsesText: collapsed, fillSpacing: bar ? DictationBar.fillSpacing : nil
+            expanded: expanded ?? bar, fillSpacing: bar ? DictationBar.fillSpacing : nil
         ).frames(width: width, roles: parts.map(\.0), ideal: parts.map(\.1)) { role, proposed in
             switch role {
             case .text: CGSize(width: proposed, height: 33.5)
@@ -71,25 +112,28 @@ import Testing
         return (Dictionary(uniqueKeysWithValues: zip(parts.map(\.0), layout.frames)), layout.size.height)
     }
 
-    @Test func noWordsYetIsTheRowAlone() {
-        #expect(frames(bar: true).height == 34)
-        // A line of words over the row: 4 pt between them.
-        #expect(frames(bar: true, collapsed: false).height == 33.5 + 4 + 34)
+    /// From the tap, the bar keeps the text's one line over the row, as the box had it: the keys
+    /// going down and the first words coming change nothing of its height.
+    @Test func aTakeKeepsTheBoxsHeight() {
+        let typing = frames(bar: false, expanded: true).height
+        #expect(frames(bar: true).height == typing)
+        #expect(typing == 33.5 + 4 + 34)
     }
 
-    /// ✕ where `+` was, Stop where the mic was, Send where the call button was, on the same
-    /// bottom line: no button moves, so push-to-talk's finger stays on the mic.
-    @Test func noButtonMoves() {
+    /// ✕ where `+` was and Send where the call button was, on the same bottom line; Stop 12 pt
+    /// from Send, as in the mockup, 6 pt left of the mic's place.
+    @Test func theRowsButtonsAreTheMockups() {
         let idle = frames(bar: false).frames
-        for collapsed in [true, false] {
-            let (bar, height) = frames(bar: true, collapsed: collapsed)
-            #expect(bar[.leading]?.minX == idle[.leading]?.minX)
-            #expect(bar[.trailing]?.minX == idle[.trailing]?.minX)
-            #expect(bar[.leading]?.maxY == height)
-            #expect(bar[.trailing]?.maxY == height)
-        }
-        // In the box: ✕ at 6, the mic's place (Stop) at 298, Send at 338.
+        let (bar, height) = frames(bar: true)
+        #expect(bar[.leading]?.minX == idle[.leading]?.minX)
+        #expect(bar[.trailing]?.maxX == idle[.trailing]?.maxX)
+        #expect(bar[.leading]?.maxY == height)
+        #expect(bar[.trailing]?.maxY == height)
+        // In the box: ✕ at 6, Stop at 292 (the mic at 298), Send at 338.
         #expect(idle[.trailing]?.minX == CGFloat(298 - 6))
+        #expect(frames(bar: true).frames[.trailing]?.minX == CGFloat(292 - 6))
+        // With Queue: Stop at 252, Queue at 298, Send at 338.
+        #expect(frames(bar: true, queue: true).frames[.trailing]?.minX == CGFloat(252 - 6))
     }
 
     @Test func theBarsKeep12PointsEitherSide() {
@@ -101,22 +145,31 @@ import Testing
             // Centred on the row.
             #expect(fill.midY == bar[.trailing]?.midY)
         }
-        // In the box: from 52 to 286, or to 246 with Queue.
+        // In the box: from 52 to 280, or to 240 with Queue.
         #expect(frames(bar: true).frames[.fill]?.minX == CGFloat(52 - 6))
-        #expect(frames(bar: true).frames[.fill]?.maxX == CGFloat(286 - 6))
-        #expect(frames(bar: true, queue: true).frames[.fill]?.maxX == CGFloat(246 - 6))
+        #expect(frames(bar: true).frames[.fill]?.maxX == CGFloat(280 - 6))
+        #expect(frames(bar: true, queue: true).frames[.fill]?.maxX == CGFloat(240 - 6))
     }
 
-    /// At the largest text, with Queue, the bars give up their room before anything moves, and
-    /// the row never asks for more than it's given.
+    /// At the largest text (50 pt buttons), with Queue, down to the narrowest phone's box (an
+    /// iPhone SE's 339 pt inside) and past it to where the bars are gone: the bars give up their
+    /// room, the buttons keep theirs and never overlap, and the row is never wider than it's given.
     @Test func theBarsShrinkFirst() {
-        for width in [Self.width, 300, 220, 120] {
+        // ✕ 50, 12, bars, 12, Stop 50, 12, Queue 50, 6, Send 50.
+        let noBars: CGFloat = 50 + 12 + 12 + 50 + 12 + 50 + 6 + 50
+        for width in [Self.width, 339, 300, noBars] {
             let bar = frames(bar: true, button: 50, queue: true, width: width).frames
-            #expect(bar[.leading]?.minX == 0)
-            #expect(bar[.trailing]?.maxX == width)
-            #expect((bar[.fill]?.width ?? -1) >= 0)
+            let leading = bar[.leading] ?? .null
+            let trailing = bar[.trailing] ?? .null
+            let fill = bar[.fill] ?? .null
+            #expect(leading.minX == 0)
+            #expect(leading.width == 50)
+            #expect(trailing.maxX == width)
+            #expect(trailing.width == CGFloat(50 * 3 + 12 + 6))
+            #expect(fill.minX - leading.maxX == 12)
+            #expect(trailing.minX - fill.maxX == 12)
+            #expect(fill.width == width - noBars)
             #expect(bar.values.allSatisfy { $0.maxX <= width + 0.001 })
         }
-        #expect(frames(bar: true, button: 50, queue: true, width: 220).frames[.fill]?.width == 0)
     }
 }

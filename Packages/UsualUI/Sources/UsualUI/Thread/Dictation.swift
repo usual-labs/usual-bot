@@ -30,20 +30,33 @@ final class Dictation {
         case failed(String)
     }
 
-    // Set here and in DictationGateway.swift; views only read them.
-    var state = State.idle {
+    // Set here and in DictationGateway.swift; views only read them. A take that ends does so in
+    // `endMotion`, so the box and what sits around it change in one animation.
+    var state: State {
+        get { phase }
+        set {
+            if let endMotion, Self.isActive(phase), !Self.isActive(newValue) {
+                withAnimation(endMotion) { phase = newValue }
+            } else {
+                phase = newValue
+            }
+        }
+    }
+    private var phase = State.idle {
         didSet {
             Self.running[ObjectIdentifier(self)] = isActive ? Running(dictation: self) : nil
             // However a recording ends (its words, a failure, a refusal, the limit, Use On-device),
-            // what waits for its last words (`stop(then:)`) runs then: nothing stays held. So does
-            // Stop's wait to type (`stopToEdit`), which only words that landed answer.
+            // what waits for its last words (`stop(then:)`) runs then: nothing stays held. So do
+            // Stop's wait to type (`stopToEdit`) and its wait for the keys (`awaitsKeys`).
             if !isActive {
-                if editsWhenIn, state == .idle { readyToEdit += 1 }
                 editsWhenIn = false
+                awaitsKeys = false
                 settle()
             }
         }
     }
+    /// The iPhone's: how a take's end animates (`state`). `nil` leaves it to the view.
+    @ObservationIgnored var endMotion: Animation?
     /// Every dictation listening or transcribing now, so push-to-talk doesn't take the
     /// microphone from the message box's. Held weakly: a box that goes mid-dictation mustn't
     /// block push-to-talk for good.
@@ -62,12 +75,16 @@ final class Dictation {
     /// The gateway couldn't transcribe the recording, which is kept to try again: with the gateway
     /// on iPhone (`transcribeAgain`), with On-device on the Mac (`useOnDevice`).
     var keptRecording = false
+    /// The kept recording may yet be transcribed by the gateway: a second try can work. Not when
+    /// it's too long for the gateway or couldn't be read.
+    var retriable = false
     /// Whether live words come: `nil` until known. On-device's always do; a gateway that can't
     /// stream says so before any (`GatewayEars.begin`), and its words come after Stop.
     var wordsLive: Bool?
-    /// Counts takes whose words landed after Stop was pressed to edit them (`stopToEdit`): the
-    /// iPhone box raises the keys then.
-    private(set) var readyToEdit = 0
+    /// The words landed after Stop was pressed to edit them (`stopToEdit`): the iPhone box raises
+    /// the keys, and the take keeps its look until they're up (`keysUp`), so the box changes once,
+    /// in their animation. Any other end clears it.
+    private(set) var awaitsKeys = false
     /// Stop was pressed to edit the words. Anything else that ends the take clears it.
     @ObservationIgnored private var editsWhenIn = false
     /// Seconds before gateway dictation stops by itself, in its last 15.
@@ -113,7 +130,10 @@ final class Dictation {
 
     var isListening: Bool { state == .listening || state == .starting }
     /// Listening or transcribing: the button belongs to dictation.
-    var isActive: Bool { isListening || state == .transcribing }
+    var isActive: Bool { Self.isActive(state) }
+    static func isActive(_ state: State) -> Bool {
+        state == .listening || state == .starting || state == .transcribing
+    }
 
     /// Starts listening. `update` gets the box's whole new text each time the words change, and
     /// `current` reads it. With `ears` the gateway hears you (`GatewayMicrophone`). On-device
@@ -191,7 +211,29 @@ final class Dictation {
         if !keepingLateWords { recording += 1 }
         session?.stop()
         session = nil
-        if isActive { state = .idle }
+        if isActive { land() }
+    }
+
+    /// The take's words are in. After Stop to edit, it waits for the keys (`awaitsKeys`); otherwise
+    /// it ends.
+    func land() {
+        if editsWhenIn {
+            editsWhenIn = false
+            awaitsKeys = true
+        } else {
+            state = .idle
+        }
+    }
+
+    /// The keys are up after Stop to edit: the take ends, in their animation (not `endMotion`).
+    func keysUp() {
+        guard awaitsKeys else { return }
+        phase = .idle
+    }
+
+    /// Ends a take waiting for the keys, for what acts on it now.
+    private func endWaitForKeys() {
+        if awaitsKeys { state = .idle }
     }
 
     /// Stop, on iPhone: stops listening, and once the words are in (On-device's at once, the
@@ -239,6 +281,7 @@ final class Dictation {
     /// leaving drop it.
     func sendOnceHeard(queueing: Bool = false, submit: @escaping @MainActor (Bool) -> Void) {
         guard sending == nil else { return }
+        endWaitForKeys()
         sending = queueing
         editsWhenIn = false
         stop { [weak self] in
@@ -246,7 +289,7 @@ final class Dictation {
             sending = nil
             switch state {
             case .failed, .denied: return
-            default: submit(queueing)
+            default: ending { submit(queueing) }
             }
         }
     }
@@ -264,12 +307,21 @@ final class Dictation {
     /// Drops the recording, whether it's being heard or transcribed, and takes its words back out
     /// of the box if it's as dictation left it.
     func cancel() {
-        settled = nil
-        sending = nil
-        editsWhenIn = false
-        recording += 1
-        if gateway != nil { dropGateway() } else { stop() }
-        if let box, written != prefix, box.current() == written { box.update(prefix) }
+        ending {
+            endWaitForKeys()
+            settled = nil
+            sending = nil
+            editsWhenIn = false
+            recording += 1
+            if gateway != nil { dropGateway() } else { stop() }
+            if let box, written != prefix, box.current() == written { box.update(prefix) }
+        }
+    }
+
+    /// A take's end with what it does to the box (its words gone, or sent) in `endMotion`, the
+    /// one animation, not the box jumping before the bar goes.
+    private func ending(_ body: () -> Void) {
+        if let endMotion { withAnimation(endMotion, body) } else { body() }
     }
 
     /// The box changed while dictation listened, and not by its words: you typed, or a message came
@@ -282,6 +334,7 @@ final class Dictation {
     /// The box moves to another conversation or goes. Words still to come from the gateway land
     /// in the draft they were for (`update` writes to it); a problem with them is then lost.
     func leave() {
+        endWaitForKeys()
         settled = nil
         sending = nil
         editsWhenIn = false
@@ -318,6 +371,8 @@ final class Dictation {
 
     private func finish(_ error: (any Error)?) {
         session = nil
+        // Stopped to edit: the recognizer's end is expected, and the keys end the take.
+        if awaitsKeys { return }
         // Cancelling, or hearing nothing, isn't worth a message.
         if let error, state == .listening, !Self.isQuietEnd(error) {
             state = .failed(
@@ -518,8 +573,9 @@ private final class SpeechSession: SpeechRecording, @unchecked Sendable {
 struct DictationProblem: View {
     let message: String
     let showsSettings: Bool
-    /// The gateway failed and kept the recording: Try Again, or Use On-device on the Mac.
-    var retry: Retry?
+    /// The gateway failed and kept the recording: Use On-device, and on iPhone Try Again first
+    /// where a second try can work.
+    var retries: [Retry] = []
     let dismiss: () -> Void
 
     struct Retry {
@@ -529,30 +585,56 @@ struct DictationProblem: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text(message)
-                .scaledFont(size: 12.5)
-                .foregroundStyle(Theme.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            if showsSettings {
-                Button("Open Settings", action: Dictation.openSettings)
-                    .buttonStyle(.clickable(.bordered))
-                    .controlSize(.small)
+        Group {
+            // Two ways out don't fit beside the message on a phone: they get a row of their own.
+            if retries.count > 1 {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        messageText
+                        Spacer(minLength: 0)
+                        dismissButton
+                    }
+                    HStack(spacing: 10) { retryButtons }
+                }
+            } else {
+                HStack(spacing: 10) {
+                    messageText
+                    Spacer(minLength: 0)
+                    if showsSettings {
+                        Button("Open Settings", action: Dictation.openSettings)
+                            .buttonStyle(.clickable(.bordered))
+                            .controlSize(.small)
+                    }
+                    retryButtons
+                    dismissButton
+                }
             }
-            if let retry {
-                Button(retry.title, action: retry.action)
-                    .buttonStyle(.clickable(.bordered))
-                    .controlSize(.small)
-                    .accessibilityHint(Text(retry.hint))
-            }
-            Button("Dismiss", systemImage: "xmark", action: dismiss)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.clickable(.borderless))
-                .foregroundStyle(Theme.secondaryInk)
-                .macTip("Dismiss", hint: false)
         }
         .padding(.horizontal, 8)
+    }
+
+    private var messageText: some View {
+        Text(message)
+            .scaledFont(size: 12.5)
+            .foregroundStyle(Theme.secondaryInk)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var retryButtons: some View {
+        ForEach(retries, id: \.title) { retry in
+            Button(retry.title, action: retry.action)
+                .buttonStyle(.clickable(.bordered))
+                .controlSize(.small)
+                .accessibilityHint(Text(retry.hint))
+        }
+    }
+
+    private var dismissButton: some View {
+        Button("Dismiss", systemImage: "xmark", action: dismiss)
+            .labelStyle(.iconOnly)
+            .buttonStyle(.clickable(.borderless))
+            .foregroundStyle(Theme.secondaryInk)
+            .macTip("Dismiss", hint: false)
     }
 }
 
@@ -562,13 +644,15 @@ struct DictationProblem: View {
 struct TranscribingTail: View {
     let text: String
     let fontSize: CGFloat
+    /// The words drawn too, in the one text: the bar's, which has no field under it to show them.
+    var words: Color = .clear
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let band = Self.band(at: context.date.timeIntervalSinceReferenceDate)
             let fill = reduceMotion ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(Self.fill(at: band))
-            (Text(text).foregroundStyle(.clear) + Text(tail).foregroundStyle(fill))
+            (Text(text).foregroundStyle(words) + Text(tail).foregroundStyle(fill))
                 .scaledFont(size: fontSize)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

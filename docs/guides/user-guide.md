@@ -932,9 +932,9 @@ Bot's name above the chat):
   where they'll go and a spinner takes the mic's place. Tap ✕ then to cancel, or Send to send them
   as soon as they arrive. Dictation stops by itself after 10 minutes, without sending; its ring
   counts down the last 15 seconds. In a room, the gateway's own profile hears you. If the gateway
-  can't transcribe, the box says why. On iPhone, **Try Again** sends the same recording to your
-  gateway once more, and the words land in the box unsent; on the Mac, **Use On-device** turns it
-  into words on your device instead.
+  can't transcribe, the box says why, and **Use On-device** turns the recording into words on your
+  device instead. On iPhone, **Try Again** sends it to your gateway once more when that could
+  work, and the words land in the box unsent.
 - **Voice calls.** Tap the waveform button to call the Bot. It hears you, answers aloud as it
   writes, and stops when you talk over it. The conversation is saved in the chat as usual. The call
   bar above the message box has the transcript, mute, end and settings, where you pick the voice,

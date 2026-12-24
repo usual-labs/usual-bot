@@ -272,19 +272,15 @@
 
         func permissionProblem() async -> String? { problem }
 
-        func begin(onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void) {
-            self.onWords = onWords
-            began = true
-        }
-
         private var cantStream: (@MainActor () -> Void)?
 
         func begin(
             onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
             cantStream: @escaping @MainActor () -> Void
         ) {
-            begin(onWords: onWords, onLevel: onLevel)
+            self.onWords = onWords
             self.cantStream = cantStream
+            began = true
         }
 
         /// The gateway says it can't stream, before any live words.
@@ -306,7 +302,9 @@
         /// The transcript: the final words, empty when nothing was heard.
         func hears(_ words: String) { finish(.success(words)) }
 
-        func fails() { finish(.failure(GatewayError.http(status: 500, message: "stt broke"))) }
+        func fails(with error: any Error = GatewayError.http(status: 500, message: "stt broke")) {
+            finish(.failure(error))
+        }
 
         private func finish(_ result: Result<String, any Error>) {
             if let answer {

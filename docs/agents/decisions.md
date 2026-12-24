@@ -674,12 +674,12 @@ read at Hermes `2bd378ed1b`.
   final words, as Hermes's own app does. The recording is always made on the device, as 16 kHz
   AAC (`.m4a`, about 8 times smaller than WAV; faster-whisper and the cloud providers take it,
   and a `local_command` provider needs ffmpeg on the gateway).
-- **A gateway failure never falls back to the device.** The box says why and keeps the recording.
-  On iPhone **Try Again** sends it to the gateway once more (`transcribeAgain`; the second
-  `transcript()` finds the stream already over and uploads the file, which only `close` deletes):
-  Gateway dictation there has no fallback to the device, decided December 2026. The Mac still
-  offers **Use On-device**, Apple's recognizer on the kept recording, until its own dictation
-  change. Calls keep theirs. "STT is disabled" and "No STT provider" are reworded; FastAPI's
+- **A gateway failure never falls back to the device on its own.** The box says why and keeps the
+  recording, with **Use On-device**, Apple's recognizer on it, wherever it was offered before. On
+  iPhone **Try Again** comes first, where a second try can work (`canTryAgain`: not a recording
+  too long or unreadable, which would fail the same way): it sends the recording to the gateway
+  once more (`transcribeAgain`; the second `transcript()` finds the stream already over and
+  uploads the file, which only `close` deletes). Calls keep theirs. "STT is disabled" and "No STT provider" are reworded; FastAPI's
   bare `Not Found` means a Hermes without the route.
 - **A gateway that can't stream says so before any words** (`TranscriptionStream`'s
   `cantStream`: its `error` frame, or a socket that won't open), so the iPhone box can say the
@@ -718,7 +718,10 @@ read at Hermes `2bd378ed1b`.
   `MessageBox.dictationBar`, the Mac next): a tap on the mic puts the keys away, so the words and
   the row have the screen, and Stop brings them back once the words are in, to edit. Send and ✕
   leave them down. ✕ stands alone at the left, where `+` was, and Stop sits where the mic was:
-  no button moves, and the control that loses your words isn't next to Stop. Live words are grey
+  no button moves, and the control that loses your words isn't next to Stop. The box keeps the
+  field's one line from the tap, empty until words come, so neither the keys going down nor the
+  first words change its height: as a bare row it grew mid-way through the keys' move, and its
+  top jumped up against them. Live words are grey
   and upright, not italic: grey already says they aren't yours yet, SF Arabic has no italic, and
   italic measures differently, so lines would re-wrap as they turn editable. No swipes to send or
   cancel. Push-to-talk leaves the keys as they are, as their move would take the mic from under
