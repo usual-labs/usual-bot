@@ -112,9 +112,8 @@ public enum VideoPreparing {
 /// That mustn't rest on AVFoundation calling back: a writer that fails, or stops asking for
 /// samples, while no track is being fed calls nothing. So a check runs every second (`check`): a
 /// writer or reader that stopped ends the export, and so does 30 s of running time with no
-/// sample appended while every unfinished input is ready for more. Waiting because an input
-/// isn't ready is back-pressure, not a stall. Running time is the sum of the gaps between
-/// checks, each counted as two seconds at most, so time the app spent suspended can't end it.
+/// sample appended. Running time is the sum of the gaps between checks, each counted as two
+/// seconds at most, so time the app spent suspended (no checks run) can't end it.
 /// A real encoder failure is tried once more; a cancel, a stall and leaving the screen are not.
 final class VideoExport: @unchecked Sendable {
     /// An append the writer refused without saying why.
@@ -421,12 +420,6 @@ final class VideoExport: @unchecked Sendable {
             return finishAll()
         }
         let now = hooks.clock()
-        // An input that isn't ready will ask again when it is: that wait is not a stall.
-        if tracks.indices.contains(where: { !finished[$0] && !tracks[$0].input.isReadyForMoreMediaData }) {
-            lastCheck = now
-            idle = 0
-            return
-        }
         // A longer gap is the app suspended, with nothing running: it counts as one late check.
         idle += min(max(0, now - lastCheck), 2 * Self.tick)
         lastCheck = now

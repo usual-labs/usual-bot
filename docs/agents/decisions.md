@@ -80,12 +80,10 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   - **An export always ends, without relying on AVFoundation calling back.** A writer that fails,
     or stops asking for samples, while no track is being fed calls nothing (going to the
     background mid-encode can do this). So a check runs each second: a stopped writer or reader
-    ends the export, and so do 30 s of running time with nothing appended while every unfinished
-    input is ready for more. Waiting because an input isn't ready is back-pressure, not a stall.
-    Running time is summed from the gaps between checks, each capped at 2 s, so time suspended
-    can't end it. A real encoder failure is tried once more. Those other endings are tried again,
-    once the app is back if it was away. A clip the reader can't open or decode isn't: the box
-    says it can't be sent.
+    ends the export, and so do 30 s of running time with nothing appended. Running time is summed
+    from the gaps between checks, each capped at 2 s, so time suspended can't end it. A real
+    encoder failure is tried once more. Those endings are tried again, once the app is back if
+    it was away. A clip the reader can't open or decode isn't: the box says it can't be sent.
   - **One export at a time**, the first to arrive from Photos first; the others show "Waiting".
     A room's message holds 25 MB in all, so a video's budget is what's left when its turn comes,
     and it's checked against what's attached again when it's done.

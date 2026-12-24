@@ -199,25 +199,6 @@ struct VideoPlanTests {
             now.seconds.withLock { $0 += seconds }
             await export.checkNow()
         }
-
-        /// Waits until every input is ready again, without asking the export to pump: the stall
-        /// is that nothing asks, not that the writer is busy.
-        func waitUntilReady() async {
-            guard let writer = export.writerForTesting else { return }
-            for input in writer.inputs where !input.isReadyForMoreMediaData {
-                await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-                    let resumed = Mutex(false)
-                    input.requestMediaDataWhenReady(on: DispatchQueue(label: "stall-ready")) {
-                        let first = resumed.withLock { seen -> Bool in
-                            if seen { return false }
-                            seen = true
-                            return true
-                        }
-                        if first { done.resume() }
-                    }
-                }
-            }
-        }
     }
 
     @Test func anExportNothingAsksForEndsAfter30SecondsOfRunningTime() async throws {
@@ -226,8 +207,6 @@ struct VideoPlanTests {
         let clip = try await TestClip.make(seconds: 6, in: folder)
         let stalling = await Stalling(clip, in: folder)
         // Takes in the samples that went in before the stall.
-        await stalling.pass(0)
-        await stalling.waitUntilReady()
         await stalling.pass(0)
         #expect(stalling.export.idleForTesting == 0)
 
@@ -469,79 +448,6 @@ struct VideoPlanTests {
             hooks: hooks)
         try await export.run()
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "out.mp4").path))
-    }
-
-    /// The writer not being ready for more data is back-pressure, not a stall.
-    @Test func backPressureIsNotAStall() async throws {
-        let folder = try Self.folder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let clip = try await TestClip.make(seconds: 6, fps: 60, in: folder)
-        let driven = Driven()
-        let now = Stalling.Clock()
-        let paused = Mutex(false)
-        let sawBackPressure = AsyncStream<Void>.makeStream()
-        var hooks = VideoExport.Hooks()
-        hooks.ticks = false
-        hooks.clock = { now.seconds.withLock { $0 } }
-        hooks.append = { input, buffer in
-            let ok = input.append(buffer)
-            if !input.isReadyForMoreMediaData { sawBackPressure.continuation.yield() }
-            return ok
-        }
-        hooks.schedule = { input, queue, pump in
-            driven.schedule(input, queue, pump)
-            input.requestMediaDataWhenReady(on: queue) {
-                if paused.withLock({ $0 }) { return }
-                pump()
-            }
-        }
-        let export = VideoExport(
-            asset: AVURLAsset(url: clip), output: folder.appending(path: "out.mp4"), step: .hd, progress: { _ in },
-            hooks: hooks)
-        let ended = Mutex<Result<Void, any Error>?>(nil)
-        let task = Task {
-            defer { sawBackPressure.continuation.finish() }
-            do {
-                try await export.run()
-                ended.withLock { $0 = .success(()) }
-            } catch {
-                ended.withLock { $0 = .failure(error) }
-                throw error
-            }
-        }
-        await driven.waitUntilScheduled(2)
-        var saw = false
-        for await _ in sawBackPressure.stream {
-            saw = true
-            break
-        }
-        #expect(saw)
-        #expect(ended.withLock { $0 } == nil)
-        paused.withLock { $0 = true }
-        // Running time with no sample appended, while an input still isn't ready.
-        // The first check may still see the samples that went in before the pause.
-        await stallPass(export, now)
-        let notReady = Mutex(true)
-        for _ in 0..<30 {
-            await stallPass(export, now)
-            let waiting = export.writerForTesting?.inputs.contains { !$0.isReadyForMoreMediaData } ?? false
-            if !waiting { notReady.withLock { $0 = false } }
-        }
-        #expect(notReady.withLock { $0 })
-        #expect(ended.withLock { $0 } == nil)
-        #expect(export.idleForTesting < VideoExport.stallLimit)
-        paused.withLock { $0 = false }
-        await driven.onQueue {
-            for pump in driven.pumps.withLock({ $0 }) where pump.input.isReadyForMoreMediaData {
-                pump.pump()
-            }
-        }
-        try await task.value
-    }
-
-    private func stallPass(_ export: VideoExport, _ now: Stalling.Clock) async {
-        now.seconds.withLock { $0 += 1 }
-        await export.checkNow()
     }
 }
 
