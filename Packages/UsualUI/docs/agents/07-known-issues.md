@@ -652,11 +652,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   plain bar button that draws the icon and highlights on a tap, but SwiftUI never calls the
   closure. The chat list's Routines button had `inboxBadge` (an overlay and an accessibility
   value) from 0.7.0 on, so it opened nothing; moving its `.sheet` or driving it through the
-  environment didn't help. Badge a bar button with `.badge(_:)` and leave an overlay off it.
-  An accessibility label or value on the Routines button still opened it, but the bar kept the
-  badge's value as "1 item" (iOS 27 Simulator, December 2026). `ToolbarBadgeSpeech` writes the
-  spoken count onto that bar button instead. A log line in the action is how to tell a dead
-  button: UIKit logs "send control actions" either way.
+  environment didn't help. Badge a bar button with `.badge(_:)` and leave other modifiers off it.
+  The one exception seen working is `.accessibilityLabel` (iOS 27.2 Simulator, December 2026):
+  Routines still opened. The bar still gives the badge its own value ("1 item"), so the label
+  says what the count means. Don't reach into UIKit for that value. A log line in the action is how to tell: UIKit logs "send control actions" either way.
 - **On iPhone, don't use `.inspector`.** A compact inspector's content lives in the presenting chat's navigation stack: its toolbar items show in the chat's bar even while closed, `.toolbarVisibility(.hidden)` hides the chat's bar, and a `NavigationStack` inside it never pushes. Emptying its content to stop that leaves a blank sheet that can't be closed. Even a panel with no toolbar breaks the chat: with the room panel as an inspector, the room's `.principal` name pill never showed, so there was no way into the panel. On iOS the profile and the room panel are pushed instead, with `navigationDestination(isPresented:)`, which needs the split view's detail wrapped in its own `NavigationStack`: the detail column alone ignores it. The Mac doesn't use inspectors either (see the side panels above).
 - **An iPhone `List` cell opens one context menu, the first in the cell.** With a menu on each
   pinned tile, touch and hold on any tile lifted the whole row with the first tile's menu.

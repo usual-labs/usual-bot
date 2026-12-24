@@ -740,6 +740,9 @@ struct ContactsSplitView<Footer: View>: View {
                                 // drew the clock but never ran the action, so Routines never opened.
                                 Button("Routines", systemImage: "clock") { showsRoutines = true }
                                     .badge(inbox?.unreadCount ?? 0)
+                                    // The bar reads the badge alone as "1 item": the name says
+                                    // what the number means.
+                                    .accessibilityLabel(Text(routinesSpoken(inbox?.unreadCount ?? 0)))
                             }
                         }
                         ToolbarItem(placement: .topBarTrailing) { newButton }
@@ -761,13 +764,6 @@ struct ContactsSplitView<Footer: View>: View {
                     }
                     .delayedLinkNote(linkStatus.note(), into: $listLinkNote)
                     .animation(.smooth(duration: 0.2), value: listLinkNote)
-                    .background {
-                        // The toolbar drops a background on the button itself, so the speech
-                        // sits on the list and writes the badge's value on the bar button.
-                        if routineGroups != nil {
-                            ToolbarBadgeSpeech(value: routinesBadgeSpoken(inbox?.unreadCount ?? 0))
-                        }
-                    }
             } detail: {
                 // A stack of its own, so a chat can push its agent's profile.
                 NavigationStack { detailPane }
@@ -1246,13 +1242,12 @@ struct ContactsSplitView<Footer: View>: View {
     }
 #endif
 
-/// What VoiceOver says for the chat list's Routines badge. The bar reads the badge alone as
-/// "1 item"; this says how many routines need you. An empty count leaves the value empty.
-func routinesBadgeSpoken(_ count: Int) -> String {
+/// The chat list's Routines button as VoiceOver names it: "Routines, 1 needs you".
+func routinesSpoken(_ count: Int) -> String {
     switch count {
-    case 1: String(localized: "1 routine needs you")
-    case 2...: String(localized: "\(count) routines need you")
-    default: ""
+    case 1: String(localized: "Routines, 1 needs you")
+    case 2...: String(localized: "Routines, \(count) need you")
+    default: String(localized: "Routines")
     }
 }
 

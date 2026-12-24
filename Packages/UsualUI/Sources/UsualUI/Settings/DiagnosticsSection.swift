@@ -94,15 +94,16 @@ struct DiagnosticsSection: View {
                     .disabled(exporting)
                     .labelStyle(.titleOnly)
             #else
-                // Settings tints controls with the ink, which paints the icon ink while the
-                // destructive role keeps the title red. The icon takes that same red.
+                // Settings paints a row's icon with the ink, while the destructive role keeps the
+                // title red. The icon takes the red too, and goes back to the ink with the title
+                // while an export runs. A tint on the button doesn't reach the icon.
                 Button(role: .destructive) {
                     asksToDelete = true
                 } label: {
                     Label {
                         Text("Delete")
                     } icon: {
-                        Image(systemName: "trash").foregroundStyle(.red)
+                        DestructiveIcon(systemName: "trash")
                     }
                 }
                 .disabled(exporting)
@@ -190,6 +191,22 @@ struct DiagnosticsSection: View {
                 popover.permittedArrowDirections = []
             }
             top.present(controller, animated: true)
+        }
+    }
+#endif
+
+#if os(iOS)
+    /// A destructive row's icon: red while the button is enabled, as its title is.
+    private struct DestructiveIcon: View {
+        let systemName: String
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            if isEnabled {
+                Image(systemName: systemName).foregroundStyle(.red)
+            } else {
+                Image(systemName: systemName)
+            }
         }
     }
 #endif

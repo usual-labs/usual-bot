@@ -19,7 +19,8 @@ struct TableViewer: View {
     @State var scrolledTo = Scrolled()
     #if os(iOS)
         /// Where the rows were when the current swipe began. A scroll that later reaches the top
-        /// must not close: only a swipe that started there does.
+        /// must not close: only a swipe that started there does. A box no view reads, as
+        /// `scrolledTo` is: as state, writing it at a scroll's start ran the body and dropped frames.
         @State private var swipe = TableSwipeClose()
     #endif
     #if os(macOS)
@@ -91,16 +92,7 @@ struct TableViewer: View {
     /// runs none of this again, and only the rows on screen are laid out.
     func rows(bottom: CGFloat) -> some View {
         let gap = TableLayout.gap * ratio
-        // iPhone measures the scroller after its margins are taken off, and draws the cells
-        // with no inset of their own: the same 16 pt then stays on both sides while a wide
-        // table scrolls. The Mac keeps the inset inside the sheet's own scroll.
-        #if os(iOS)
-            let room = max(0, width)
-            let cellInset: CGFloat = 0
-        #else
-            let room = max(0, width - 2 * Self.tableInset)
-            let cellInset = Self.tableInset
-        #endif
+        let room = max(0, width - 2 * Self.tableInset)
         let columns = measures.columns(
             of: table, size: textSize, gap: gap, arrow: TableLayout.arrowRoom * ratio)
         let widths = TableMeasures.widths(columns, in: room)
@@ -140,21 +132,12 @@ struct TableViewer: View {
         .tint(Theme.link)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Table"))
-        #if os(iOS)
-            .padding(.horizontal, Self.tableInset)
-        #endif
     }
 
     private func part(_ part: TablePart, widths: [CGFloat], gap: CGFloat) -> some View {
-        // iPhone's margin is outside the scroller (`rows`), so the cells themselves have none.
-        #if os(iOS)
-            let cellInset: CGFloat = 0
-        #else
-            let cellInset = Self.tableInset
-        #endif
-        return MarkdownTableView(
+        MarkdownTableView(
             table: shown, sort: sort, styled: { MarkdownStyle.styled($0, size: textSize, weight: $1) },
-            fit: .fixed(widths), inset: cellInset, gap: gap, cellPadding: 6 * ratio,
+            fit: .fixed(widths), inset: Self.tableInset, gap: gap, cellPadding: 6 * ratio,
             onSort: { sort = TableSort.next(after: sort, column: $0) }, part: part,
             headerInk: Theme.secondaryInk, selectable: false)
     }
@@ -246,7 +229,6 @@ struct TableViewer: View {
                                 if value.magnification < 0.87 { zoom.zoomOut() }
                             }
                         )
-
                         // Down, once the rows are at the top, closes: a scroll that starts
                         // lower keeps moving the rows, even if it ends at the top. Sideways
                         // stays the table's.
@@ -305,15 +287,15 @@ struct TableViewer: View {
 }
 
 /// Where a swipe down on the expanded table began. A scroll that reaches the top stays open:
-/// only a swipe that started at the top closes it.
-struct TableSwipeClose {
+/// only a swipe that started at the top closes it. A class, so writing it updates no view.
+final class TableSwipeClose {
     private(set) var start: CGFloat?
 
-    mutating func moved(offset: CGFloat) {
+    func moved(offset: CGFloat) {
         if start == nil { start = offset }
     }
 
-    mutating func ended(translation: CGSize) -> Bool {
+    func ended(translation: CGSize) -> Bool {
         defer { start = nil }
         guard let start else { return false }
         return TableViewer.swipeCloses(offset: start, translation: translation)
