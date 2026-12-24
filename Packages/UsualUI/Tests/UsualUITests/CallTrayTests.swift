@@ -10,7 +10,7 @@
     /// The Mac's call is a tray in the message box's glass (`CallTray`): a 44 pt band over the
     /// box's row, which stays as it was, the chat moving up by exactly the band. And the call's
     /// time, which belongs to the call, not to whichever engine runs it.
-    @MainActor struct CallTrayTests {
+    @MainActor @Suite(.timeLimit(.minutes(6))) struct CallTrayTests {
         /// A call that never reaches a microphone.
         @MainActor @Observable final class FakeCall: CallEngine, CallHearing {
             let thread: ChatThread
@@ -68,8 +68,9 @@
 
         private func layOut(
             _ view: some View, width: CGFloat, zoom: DynamicTypeSize = .large, watching frames: Frames? = nil,
+            until ready: (() -> Bool)? = nil,
             read: (NSView) -> Void = { _ in }
-        ) {
+        ) async throws {
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: width, height: 900), styleMask: [.borderless],
                 backing: .buffered, defer: false)
@@ -83,22 +84,20 @@
                     // SwiftUI makes accessibility elements only with this on (`elements(in:)`).
                     .environment(\.accessibilityEnabled, true)
                     .dynamicTypeSize(zoom))
-            // Geometry changes reach the views on the run loop's next turns, not at once, and only
-            // when it has time to spare: in a full run other tests' work fills those turns, so a
-            // fixed count of them could end before the box took its height. Until the frames are
-            // still for a few turns, then.
-            var turns = 0
-            var still = 0
-            var seen = frames?.changes ?? 0
-            while turns < 8 || (frames != nil && still < 4 && turns < 400) {
-                window.contentView?.layoutSubtreeIfNeeded()
-                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
-                turns += 1
-                let now = frames?.changes ?? 0
-                still = now == seen ? still + 1 : 0
-                seen = now
+            try await poll("the tray laid out", step: { window.contentView?.layoutSubtreeIfNeeded() }) {
+                if let ready { return ready() }
+                if let frames {
+                    guard frames.box.height > 0 else { return false }
+                    // The pane also reports the conversation and its last bubble.
+                    if frames.conversation != .zero || frames.last != .zero {
+                        return frames.conversation.height > 0 && frames.last.height > 0
+                    }
+                    return true
+                }
+                guard let content = window.contentView else { return false }
+                let labels = Self.elements(in: content).map(\.label)
+                return labels.contains("End call") || labels.contains("Call failed")
             }
-            #expect(frames == nil || still >= 4, "The frames never settled in \(turns) turns.")
             if let content = window.contentView { read(content) }
             window.contentView = nil
         }
@@ -150,11 +149,12 @@
             }
         }
 
-        @Test(arguments: zooms) func theTrayIsABandOverTheBoxsRowAndTheRowIsAsItWas(zoom: DynamicTypeSize) {
+        @Test(arguments: zooms) func theTrayIsABandOverTheBoxsRowAndTheRowIsAsItWas(zoom: DynamicTypeSize) async throws
+        {
             let plain = Frames()
             let calling = Frames()
-            layOut(box(tray: nil, frames: plain), width: 768, zoom: zoom, watching: plain)
-            layOut(box(tray: tray(), frames: calling), width: 768, zoom: zoom, watching: calling)
+            try await layOut(box(tray: nil, frames: plain), width: 768, zoom: zoom, watching: plain)
+            try await layOut(box(tray: tray(), frames: calling), width: 768, zoom: zoom, watching: calling)
             #expect(calling.box.width == plain.box.width)
             // 44 pt at actual size, and the box's one-line height at every zoom.
             if zoom == .large { #expect(plain.box.height == 44) }
@@ -165,20 +165,22 @@
             #expect(hairline > 0 && hairline <= 1, "\(calling.box.height) \(plain.box.height)")
         }
 
-        @Test func aNoticeGrowsTheTrayByItsLine() {
+        @Test func aNoticeGrowsTheTrayByItsLine() async throws {
             let listening = Frames()
             let notice = Frames()
-            layOut(box(tray: tray(), frames: listening), width: 768, watching: listening)
-            layOut(box(tray: tray(FakeCall(notice: .notHeard)), frames: notice), width: 768, watching: notice)
+            try await layOut(box(tray: tray(), frames: listening), width: 768, watching: listening)
+            try await layOut(
+                box(tray: tray(FakeCall(notice: .notHeard)), frames: notice), width: 768, watching: notice,
+                until: { notice.box.height > listening.box.height + 30 })
             #expect(notice.box.height > listening.box.height + 30)
             #expect(notice.box.width == listening.box.width)
         }
 
-        @Test func theChatMovesUpByTheTrayAndKeepsItsGapAndWidth() {
+        @Test func theChatMovesUpByTheTrayAndKeepsItsGapAndWidth() async throws {
             let plain = Frames()
             let calling = Frames()
-            layOut(Pane(calling: false, frames: plain) { tray() }, width: 900, watching: plain)
-            layOut(Pane(calling: true, frames: calling) { tray() }, width: 900, watching: calling)
+            try await layOut(Pane(calling: false, frames: plain) { tray() }, width: 900, watching: plain)
+            try await layOut(Pane(calling: true, frames: calling) { tray() }, width: 900, watching: calling)
             #expect(calling.conversation.width == plain.conversation.width)
             #expect(calling.last.size == plain.last.size)
             let gap = plain.box.minY - plain.last.maxY
@@ -205,10 +207,10 @@
             return found
         }
 
-        @Test(arguments: widths) func theTrayNeverAsksForMoreThanItIsOffered(width: CGFloat) {
+        @Test(arguments: widths) func theTrayNeverAsksForMoreThanItIsOffered(width: CGFloat) async throws {
             for zoom in [DynamicTypeSize.large, .xxxLarge] {
                 var labels: [(label: String, frame: CGRect)] = []
-                layOut(tray(), width: width, zoom: zoom) { labels = Self.elements(in: $0) }
+                try await layOut(tray(), width: width, zoom: zoom, read: { labels = Self.elements(in: $0) })
                 // Every control is inside the width it was given, End last of all.
                 let end = labels.first { $0.label == "End call" }
                 #expect(end != nil, "\(width) at \(zoom)")
@@ -220,9 +222,11 @@
             }
         }
 
-        @Test func voiceOverReadsTheTrayInOrder() {
+        @Test func voiceOverReadsTheTrayInOrder() async throws {
             var labels: [String] = []
-            layOut(tray(FakeCall(notice: .notHeard)), width: 768) { labels = Self.elements(in: $0).map(\.label) }
+            try await layOut(
+                tray(FakeCall(notice: .notHeard)), width: 768,
+                read: { labels = Self.elements(in: $0).map(\.label) })
             let tray = labels.filter {
                 ["Listening", "Call time, 0 seconds", "Call settings", "Mute", "End call"].contains($0)
                     || $0.hasPrefix("No words heard")
@@ -257,11 +261,11 @@
             #expect(TrayTimer.spoken(seconds: 72, showing: .time) == "Call time, 1 minute, 12 seconds")
         }
 
-        @Test func aFailedCallHasNothingToMute() {
+        @Test func aFailedCallHasNothingToMute() async throws {
             var labels: [String] = []
-            layOut(tray(FakeCall(phase: .failed("The microphone stopped."))), width: 768) {
-                labels = Self.elements(in: $0).map(\.label)
-            }
+            try await layOut(
+                tray(FakeCall(phase: .failed("The microphone stopped."))), width: 768,
+                read: { labels = Self.elements(in: $0).map(\.label) })
             #expect(labels.contains("Call failed"))
             #expect(labels.contains("Mute"))
             #expect(!labels.contains("Unmute"))

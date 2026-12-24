@@ -45,9 +45,19 @@ struct TableZoom: Equatable {
 /// How wide a table's words are, measured as the expanded view draws them.
 @MainActor enum TableWords {
     #if DEBUG
-        /// Tests: how many times tables of each length (rows) were measured, so a test counts its
-        /// own table's alone.
-        static var measured: [Int: Int] = [:]
+        /// Tests: how many times each watched table was measured, keyed by that table's own lines,
+        /// so another table of the same length doesn't move the count.
+        static var measured: [String: Int] = [:]
+
+        /// The key `measured` uses: the table's lines, which another test's table doesn't share.
+        static func measureKey(_ table: MarkdownTable) -> String {
+            table.lines.joined(separator: "\n")
+        }
+
+        /// Starts a count for `table` alone. Other tables aren't kept.
+        static func watch(_ table: MarkdownTable) {
+            measured[measureKey(table)] = 0
+        }
     #endif
 
     /// Each column's longest word at `size`, the header's in semibold, with `gap` after every
@@ -68,7 +78,8 @@ struct TableZoom: Equatable {
         _ width: (AttributedString, CGFloat, Bool) -> CGFloat
     ) -> [CGFloat] {
         #if DEBUG
-            measured[table.rows.count, default: 0] += 1
+            let key = measureKey(table)
+            if measured[key] != nil { measured[key]! += 1 }
         #endif
         let count = table.alignments.count
         return (0..<count).map { column in
