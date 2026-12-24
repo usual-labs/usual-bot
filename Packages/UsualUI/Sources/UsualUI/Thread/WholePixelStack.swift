@@ -28,18 +28,22 @@ struct WholePixelStack: Layout {
     /// The opening's own load: the row its first layout puts at the top (`RowAnchor.Hold`).
     var hold: RowAnchor.Hold? = nil
 
-    /// Where rows this tall go, and how tall they are together.
-    nonisolated static func place(_ heights: [CGFloat], spacing: CGFloat, scale: CGFloat) -> (
-        tops: [CGFloat], height: CGFloat
-    ) {
+    /// Where rows this tall go, and how tall they are together. A row that `grows` has no more
+    /// room above it than its own height: one growing in from nothing (a call's line) moves the
+    /// rows above it by its height alone, not the whole gap in the first frame.
+    nonisolated static func place(
+        _ heights: [CGFloat], spacing: CGFloat, scale: CGFloat, grows: [Bool] = []
+    ) -> (tops: [CGFloat], height: CGFloat) {
         let scale = max(scale, 1)
         var tops: [CGFloat] = []
         var y: CGFloat = 0
-        for height in heights {
+        for (index, height) in heights.enumerated() {
+            let height = (height * scale).rounded(.up) / scale
+            if index > 0 { y += index < grows.count && grows[index] ? min(spacing, height) : spacing }
             tops.append(y)
-            y += (height * scale).rounded(.up) / scale + spacing
+            y += height
         }
-        return (tops, heights.isEmpty ? 0 : y - spacing)
+        return (tops, y)
     }
 
     /// The width each row is offered: the stack's, or the one a row held at an earlier zoom was
@@ -54,7 +58,8 @@ struct WholePixelStack: Layout {
         let identities = rows.map { $0[RowIdentity.self] }
         let widths = widths(of: identities, offered: proposal.width)
         let sizes = rows.indices.map { rows[$0].sizeThatFits(ProposedViewSize(width: widths[$0], height: nil)) }
-        let placed = Self.place(sizes.map(\.height), spacing: spacing, scale: scale)
+        let placed = Self.place(
+            sizes.map(\.height), spacing: spacing, scale: scale, grows: rows.map { $0[GrowsIn.self] })
         let top =
             anchor?.top(of: identities, at: placed.tops, height: placed.height, padding: padding, hold: hold)
             ?? padding
@@ -72,7 +77,8 @@ struct WholePixelStack: Layout {
         let identities = rows.map { $0[RowIdentity.self] }
         let widths = widths(of: identities, offered: offered.width)
         let sizes = rows.indices.map { rows[$0].sizeThatFits(ProposedViewSize(width: widths[$0], height: nil)) }
-        let placed = Self.place(sizes.map(\.height), spacing: spacing, scale: scale)
+        let placed = Self.place(
+            sizes.map(\.height), spacing: spacing, scale: scale, grows: rows.map { $0[GrowsIn.self] })
         let top =
             anchor?.place(
                 identities, at: placed.tops, height: placed.height, padding: padding, hold: hold,
@@ -482,6 +488,11 @@ private struct RowIdentity: LayoutValueKey {
     static let defaultValue: Int? = nil
 }
 
+/// Marks a row that grows in from nothing (`WholePixelStack.place`).
+private struct GrowsIn: LayoutValueKey {
+    static let defaultValue = false
+}
+
 /// Marks the view a stack lays over the space its rows take up.
 private struct UsedSpace: LayoutValueKey {
     static let defaultValue = false
@@ -494,6 +505,9 @@ extension View {
     func row(of item: Int) -> some View {
         modifier(StagedZoom(row: item)).layoutValue(key: RowIdentity.self, value: item)
     }
+
+    /// The row grows in from nothing, and its gap with it (`WholePixelStack.place`).
+    func growsIn(_ grows: Bool) -> some View { layoutValue(key: GrowsIn.self, value: grows) }
 
     /// Laid by a `WholePixelStack` over the space its rows take up, padding included.
     func usedSpace() -> some View { layoutValue(key: UsedSpace.self, value: true) }

@@ -22,4 +22,17 @@ struct WholePixelStackTests {
         #expect(WholePixelStack.place([], spacing: 12, scale: 2).height == 0)
         #expect(WholePixelStack.place([30], spacing: 12, scale: 2).height == 30)
     }
+
+    @Test func aRowGrowingInMovesTheRowsAboveByItsHeightAlone() {
+        // A call's line grew from nothing under the chat, and its 12-point gap came in whole in
+        // the first frame: the rows above jumped 13 points before the message box gave up any room.
+        let grows = [false, false, true]
+        for height: CGFloat in [0, 0.5, 6, 12, 20] {
+            let placed = WholePixelStack.place([40, 30, height], spacing: 12, scale: 2, grows: grows)
+            let rest = WholePixelStack.place([40, 30], spacing: 12, scale: 2).height
+            #expect(placed.height - rest == (height < 12 ? 2 * height : height + 12))
+        }
+        // Other rows keep their whole gap, however short.
+        #expect(WholePixelStack.place([40, 0], spacing: 12, scale: 2).height == 52)
+    }
 }

@@ -33,29 +33,42 @@ struct VoiceCallLineTests {
         #expect(calls(state) == [72])
     }
 
-    @Test func aCallDuringAReplyWaitsForItsEndAndLeavesItsWordsWhole() {
+    @Test func aCallDuringAReplyGoesInBeforeItAndLeavesItsWordsWhole() {
         var state = answered
         state.apply(event("message.start"))
         state.apply(event("message.delta", ["text": "Your first meeting"]))
         state.addVoiceCall(seconds: 72)
-        // The reply's words aren't sealed into a bubble of their own: the draft goes on.
+        // In at once, and the reply's words aren't sealed into a bubble of their own.
+        #expect(calls(state) == [72])
         #expect(state.draft == "Your first meeting")
-        #expect(calls(state).isEmpty)
         state.apply(event("message.delta", ["text": " is at ten."]))
         state.apply(event("message.complete", ["status": "complete"]))
         #expect(
             state.items.map(\.content).suffix(2) == [
-                .assistant("Your first meeting is at ten."), .voiceCall(seconds: 72),
+                .voiceCall(seconds: 72), .assistant("Your first meeting is at ten."),
             ])
     }
 
-    @Test func aTurnEndedHereLetsAWaitingCallIn() {
+    @Test func aCallDuringYourTurnGoesInAfterYourWords() {
         var state = answered
         state.sendLocally("And tomorrow?")
         state.addVoiceCall(seconds: 5)
-        #expect(calls(state).isEmpty)
+        #expect(state.items.map(\.content).suffix(2) == [.user("And tomorrow?"), .voiceCall(seconds: 5)])
         state.endTurnLocally()
         #expect(calls(state) == [5])
+    }
+
+    /// Rewound past it, the line goes with what it followed, and no later turn brings it back.
+    @Test func aRewindTakesTheLineAndNothingBringsItBack() throws {
+        var state = answered
+        state.sendLocally("And tomorrow?")
+        state.addVoiceCall(seconds: 5)
+        let asked = try #require(state.items.first { $0.content == .user("And tomorrow?") }).id
+        state.rewind(from: asked)
+        #expect(calls(state).isEmpty)
+        state.sendLocally("And on Friday?")
+        state.endTurnLocally()
+        #expect(calls(state).isEmpty)
     }
 
     @Test func aReloadKeepsTheLineAfterWhatItFollowed() {
@@ -109,7 +122,7 @@ struct VoiceCallLineTests {
         if row == .notice(ThreadState.stopped) { #expect(contents.suffix(2).first == row) }
     }
 
-    @Test func aReloadMidReplyStillLetsTheWaitingCallIn() {
+    @Test func aReloadMidReplyKeepsTheLine() {
         var live = answered
         live.apply(event("message.start"))
         live.addVoiceCall(seconds: 30)

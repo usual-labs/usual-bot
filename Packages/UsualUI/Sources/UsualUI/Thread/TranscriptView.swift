@@ -86,6 +86,7 @@ struct TranscriptView: View, @MainActor Equatable {
                     }
                 }
                 .modifier(RowHighlight(ids: row.items.map { items[$0].map(\.id) } ?? []))
+                .growsIn(row.isVoiceCall(in: items))
                 .row(of: row.id)
             }
             // What you wrote while the chat couldn't reach the gateway: last, as it goes last.
@@ -215,6 +216,14 @@ struct TranscriptView: View, @MainActor Equatable {
             case .live: -1
             case .cards: -2
             }
+        }
+
+        /// A call's line, which grows in as the call's tray goes (`VoiceCallLine`).
+        func isVoiceCall(in items: [TranscriptItem]) -> Bool {
+            guard case .item(let index, _) = self, items.indices.contains(index),
+                case .voiceCall = items[index].content
+            else { return false }
+            return true
         }
 
         /// The items it shows.
@@ -638,7 +647,8 @@ struct ItemView: View, Equatable {
         case .approvals(let answers):
             AnsweredApprovalsLine(answers: answers)
         case .voiceCall(let seconds):
-            VoiceCallLine(seconds: seconds)
+            // Just ended: it grows in as the tray goes, which gives up as much room.
+            VoiceCallLine(seconds: seconds, arrives: (item.date?.timeIntervalSinceNow ?? -2) > -1)
         case .result(let title, let detail):
             ResultLine(title: title, detail: detail)
         case .routine(let name, let output):
@@ -808,8 +818,23 @@ struct NoticeLine: View {
 /// Only this app keeps it (`TranscriptItem.Content.voiceCall`).
 struct VoiceCallLine: View {
     let seconds: Int
+    /// The call just ended here: the line grows in on the tray's own curve, its gap above with it
+    /// (`growsIn`), so the chat above stays where it is while the tray's room becomes the line's.
+    var arrives = false
+    @State private var shown: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        Reveal(progress: shown ?? (arrives && !reduceMotion ? 0 : 1)) { line }
+            .clipped()
+            .onAppear {
+                guard shown == nil, arrives, !reduceMotion else { return }
+                shown = 0
+                withAnimation(.smooth(duration: 0.25)) { shown = 1 }
+            }
+    }
+
+    private var line: some View {
         Label {
             Text("Voice call · \(CallClock.text(seconds))")
         } icon: {

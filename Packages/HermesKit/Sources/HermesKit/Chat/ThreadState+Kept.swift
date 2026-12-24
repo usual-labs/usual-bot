@@ -23,7 +23,6 @@ extension ThreadState {
             insertNotice(Self.stopped, after: itemID)
         }
         keepVoiceCalls(from: earlier)
-        keepCallAfterTurn(from: earlier)
         keepReplyTimes(from: earlier)
     }
 

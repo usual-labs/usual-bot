@@ -266,9 +266,6 @@ public struct ThreadState: Equatable, Sendable, Codable {
     var replayingEvents = false
     /// `replyTimes`, optional so caches written before it existed still load.
     var storedReplyTimes: [Int: ReplyTime]?
-    /// A call that ended while a turn ran: its line goes in once the turn ends, so it can't cut
-    /// the reply's words in two. Not cached.
-    private(set) var callAfterTurn: Int?
 
     private enum CodingKeys: String, CodingKey {
         case items, streamed = "draft", isRunning, nextID, turnStart, storedReplyTimes = "replyTimes"
@@ -481,25 +478,20 @@ public struct ThreadState: Equatable, Sendable, Codable {
         isRunning = false
         live.endTurn()
         replyClock = nil
-        addCallAfterTurn()
     }
 
-    /// The line for a call that came up and lasted `seconds`: now, or once the running turn ends.
-    /// Never seals the reply's draft, as a notice does.
+    /// The line for a call that came up and lasted `seconds`, in at once. While a turn runs it
+    /// goes before the turn's rows, after your words: it can't cut the reply in two, and its draft
+    /// isn't sealed, as a notice's is.
     mutating func addVoiceCall(seconds: Int) {
-        if isRunning {
-            callAfterTurn = seconds
-        } else {
-            append(.voiceCall(seconds: seconds))
-            turnStart = items.count
-        }
-    }
-
-    private mutating func addCallAfterTurn() {
-        guard let seconds = callAfterTurn, !isRunning else { return }
-        callAfterTurn = nil
         append(.voiceCall(seconds: seconds))
-        turnStart = items.count
+        guard isRunning else {
+            turnStart = items.count
+            return
+        }
+        let at = min(turnStart, items.count - 1)
+        items.insert(items.removeLast(), at: at)
+        turnStart = at + 1
     }
 
     /// Applies one gateway event for this chat's session, arrived `now`. Unknown events are ignored.
@@ -650,7 +642,6 @@ public struct ThreadState: Equatable, Sendable, Codable {
         // turn's own, and says so for each (`ChatThread.helpersAfterStop()`).
         live.endTurn(keepsRunningHelpers: status == "complete" || status == "interrupted")
         turnStart = items.count
-        addCallAfterTurn()
     }
 
     private var turnHasReply: Bool {
@@ -804,13 +795,6 @@ public struct ThreadState: Equatable, Sendable, Codable {
         append(content, date: date ?? items[index].date)
         items.insert(items.removeLast(), at: index + 1)
         if index < turnStart { turnStart += 1 }
-    }
-
-    /// Carries a call that was waiting on the turn across a reload.
-    mutating func keepCallAfterTurn(from earlier: ThreadState) {
-        guard let seconds = earlier.callAfterTurn else { return }
-        callAfterTurn = seconds
-        addCallAfterTurn()
     }
 
     /// Once, whether the withdrawn card (legacy dialect) or the question's result said it first.
