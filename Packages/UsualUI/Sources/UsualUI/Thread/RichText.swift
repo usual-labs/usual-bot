@@ -136,6 +136,13 @@
                 case .trailing: .right
                 }
             let result = runs(text, size: size, weight: isHeader ? .semibold : .regular, color: ink, inCell: true)
+            // A cell that starts with a link's icon: its wrapped lines start under the label.
+            if alignment == .leading, result.length > 0,
+                let icon = (result.attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment)?
+                    .attachmentCell as? InlineLinkIcon
+            {
+                paragraph.headIndent = icon.cellSize().width
+            }
             result.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: result.length))
             return result
         }

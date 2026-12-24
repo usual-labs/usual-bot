@@ -301,18 +301,28 @@
             linkTextAttributes = [.cursor: NSCursor.pointingHand]
             // A link's card says where it goes; the system's tooltip would say it twice.
             displaysLinkToolTips = false
-            // The card stays while the link it's for is still there, as it was: a rebuild for a
-            // new word or a state keeps it, one that moves or drops the link hides it.
-            let hovered = inlineMarks.hovered.flatMap { range in writtenLinks.first { $0.range == range } }
+            // The card stays while the link it's for is still there, as it was, wherever the
+            // pointer is on the link or the card: a rebuild for a new word or a state keeps it,
+            // and one about to show still shows. A rebuild that moves or drops the link hides it.
+            let before = writtenLinks
+            let old = inlineMarks
+            let isMine = LinkCardPanel.shared.owner === self
             inlineMarks.card?.cancel()
             inlineMarks = InlineLinkMarks(tracking: inlineMarks.tracking)
             textStorage.setAttributedString(RichText.string(for: content))
-            if let hovered,
-                writtenLinks.contains(where: { $0.range == hovered.range && $0.link.url == hovered.link.url })
-            {
-                inlineMarks.hovered = hovered.range
-            } else {
-                LinkCardPanel.shared.hide(for: self)
+            let after = writtenLinks
+            func kept(_ range: NSRange?) -> NSRange? {
+                guard let range, let was = before.first(where: { $0.range == range }),
+                    after.contains(where: { $0.range == range && $0.link.url == was.link.url })
+                else { return nil }
+                return range
+            }
+            inlineMarks.hovered = kept(old.hovered)
+            if isMine {
+                inlineMarks.carded = kept(old.carded)
+                if inlineMarks.carded == nil { LinkCardPanel.shared.hide(for: self) }
+            } else if let hovered = inlineMarks.hovered, old.waiting == hovered {
+                armCard(for: hovered)
             }
             updateLinkTracking()
             PerfCounts.textBuilt(hidden: isOutOfSight)
@@ -496,6 +506,7 @@
             guard inSelection,
                 let menu = super.menu(for: event)
             else { return nil }
+            if selectionTouchesLink { Self.showWritten(selectedWords, in: menu) }
             Self.dropEditing(from: menu)
             if reply != nil {
                 let item = NSMenuItem(
@@ -581,6 +592,22 @@
             return menu
         }
 
+        /// With a link in the selection: Look Up's and Translate's titles quote the words as
+        /// written, not the icon and label AppKit took them from, and the icon is no attachment
+        /// to Quick Look.
+        static func showWritten(_ words: String, in menu: NSMenu) {
+            let shown = words.count > 30 ? String(words.prefix(29)) + "…" : words
+            for item in menu.items.reversed() {
+                if item.action == #selector(quickLookPreviewItems(_:)) || item.title.hasPrefix("Quick Look") {
+                    menu.removeItem(item)
+                } else if let open = item.title.firstIndex(of: "\u{201C}"),
+                    let close = item.title.lastIndex(of: "\u{201D}"), open < close
+                {
+                    item.title = String(item.title[...open]) + shown + String(item.title[close...])
+                }
+            }
+        }
+
         /// Leaves Look Up, Translate, Search, Copy, Share and Speech: the words can't be edited, so
         /// Cut, Paste, Font, Spelling and Substitutions don't apply.
         private static func dropEditing(from menu: NSMenu) {
@@ -604,12 +631,13 @@
             }
         }
 
-        /// Copies the words as they read, with list markers but no layout tabs.
+        /// Copies the words as they read, with list markers but no layout tabs, and with a link,
+        /// rich text as written: each link's own words or address, linked, never its icon or label.
         override func writeSelection(to pboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
-            // Rich text would carry a link's icon and short label: with a link, only the words.
             if types.contains(.string), selectionTouchesLink {
-                pboard.declareTypes([.string], owner: nil)
-                return pboard.setString(selectedWords, forType: .string)
+                let offered = types.filter { [.string, .rtf].contains($0) }
+                pboard.declareTypes(offered, owner: nil)
+                return offered.allSatisfy { writeSelection(to: pboard, type: $0) }
             }
             let written = super.writeSelection(to: pboard, types: types)
             if written, types.contains(.string) { pboard.setString(selectedWords, forType: .string) }
@@ -619,16 +647,61 @@
         /// ⌘C, drag and Services declare these types and then write each one by itself
         /// (`writeSelection(to:type:)`), not through the call above.
         override var writablePasteboardTypes: [NSPasteboard.PasteboardType] {
-            selectionTouchesLink ? [.string] : super.writablePasteboardTypes
+            selectionTouchesLink ? [.rtf, .string] : super.writablePasteboardTypes
         }
 
         override func writeSelection(to pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
             if type == .string { return pboard.setString(selectedWords, forType: .string) }
-            return selectionTouchesLink ? false : super.writeSelection(to: pboard, type: type)
+            guard selectionTouchesLink else { return super.writeSelection(to: pboard, type: type) }
+            guard type == .rtf else { return false }
+            let rich = NSMutableAttributedString()
+            for (index, range) in selectedRanges.map(\.rangeValue).enumerated() {
+                if index > 0 { rich.append(NSAttributedString(string: "\n")) }
+                rich.append(writtenRichText(in: range))
+            }
+            guard let data = rich.rtf(from: NSRange(location: 0, length: rich.length), documentAttributes: [:])
+            else { return false }
+            return pboard.setData(data, forType: .rtf)
         }
 
-        /// What Look Up, Translate, Share and Speech read: the words as written, never a link's
-        /// icon and short label.
+        /// The text of `range` as rich text, as written: a link it touches whole, in its own words
+        /// or its address, with the link on it; the icon and the marks around a label gone.
+        func writtenRichText(in range: NSRange) -> NSAttributedString {
+            guard let textStorage, range.length > 0 else { return NSAttributedString() }
+            var whole = range
+            for (link, _) in writtenLinks where NSIntersectionRange(link, range).length > 0 {
+                whole = NSUnionRange(whole, link)
+            }
+            let rich = NSMutableAttributedString(attributedString: textStorage.attributedSubstring(from: whole))
+            for (link, box) in writtenLinks.reversed() where NSIntersectionRange(link, whole).length == link.length {
+                let local = NSRange(location: link.location - whole.location, length: link.length)
+                // The words' own look, from the label's first letter (past the icon and marks).
+                let first = min(
+                    local.location + (box.icon == nil ? 0 : local.length > 3 ? 3 : 0), NSMaxRange(local) - 1)
+                var attributes = rich.attributes(at: first, effectiveRange: nil)
+                attributes.removeValue(forKey: .attachment)
+                attributes.removeValue(forKey: RichText.writtenLink)
+                attributes[.link] = box.url
+                let words =
+                    box.link?.label == box.written || box.icon == nil
+                    ? rich.attributedSubstring(from: local)
+                    : NSAttributedString(string: box.written, attributes: attributes)
+                let cleaned = NSMutableAttributedString(attributedString: words)
+                cleaned.addAttribute(.link, value: box.url, range: NSRange(location: 0, length: cleaned.length))
+                cleaned.removeAttribute(.attachment, range: NSRange(location: 0, length: cleaned.length))
+                rich.replaceCharacters(in: local, with: cleaned)
+            }
+            for (index, unit) in Array(rich.string.utf16).enumerated().reversed()
+            where [0xFFFC, 0x2060, 0x2066, 0x2069, 0x200B].contains(unit) {
+                rich.deleteCharacters(in: NSRange(location: index, length: 1))
+            }
+            rich.removeAttribute(RichText.writtenLink, range: NSRange(location: 0, length: rich.length))
+            return rich
+        }
+
+        /// What Look Up, Translate, Share and Speech may read: the words as written, never a
+        /// link's icon and short label. Which of them asks here is AppKit's business: only Look
+        /// Up's and Translate's menu titles were seen (`menu(for:)` fixes those).
         override func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?)
             -> NSAttributedString?
         {
@@ -637,11 +710,12 @@
             }
             let clamped = NSIntersectionRange(range, NSRange(location: 0, length: textStorage.length))
             actualRange?.pointee = clamped
-            let font =
-                textStorage.length > 0 ? textStorage.attribute(.font, at: clamped.location, effectiveRange: nil) : nil
-            return NSAttributedString(
-                string: WrittenText.words(of: textStorage, in: clamped),
-                attributes: (font as? NSFont).map { [.font: $0] } ?? [:])
+            return writtenRichText(in: clamped)
+        }
+
+        /// What VoiceOver and Speak Selection read of the selection: the words as written.
+        override func accessibilitySelectedText() -> String? {
+            selectionTouchesLink ? selectedWords : super.accessibilitySelectedText()
         }
 
         private var selectionTouchesLink: Bool {

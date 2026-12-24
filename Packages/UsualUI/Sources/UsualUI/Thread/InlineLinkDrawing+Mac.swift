@@ -10,6 +10,10 @@
         var hovered: NSRange?
         var pressed: NSRange?
         var focused: NSRange?
+        /// The link the card is up for.
+        var carded: NSRange?
+        /// The link a card is about to show for, after the tooltip's delay.
+        var waiting: NSRange?
         var card: Task<Void, Never>?
         var tracking: NSTrackingArea?
     }
@@ -183,6 +187,7 @@
             inlineMarks.hovered = under?.range
             needsDisplay = true
             inlineMarks.card?.cancel()
+            inlineMarks.waiting = nil
             guard let under, let link = under.link.link, link.hidesAddress(of: under.link.url),
                 NSEvent.pressedMouseButtons == 0
             else {
@@ -194,16 +199,27 @@
                 }
                 return
             }
+            armCard(for: under.range)
+        }
+
+        /// Shows the card for the link at `range` after the tooltip's delay, if the pointer is
+        /// still on it.
+        func armCard(for range: NSRange) {
+            inlineMarks.card?.cancel()
+            inlineMarks.waiting = range
             inlineMarks.card = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(TooltipTiming.delay))
-                guard !Task.isCancelled, let self, inlineMarks.hovered == under.range,
-                    NSEvent.pressedMouseButtons == 0
+                guard !Task.isCancelled, let self else { return }
+                inlineMarks.waiting = nil
+                guard inlineMarks.hovered == range, NSEvent.pressedMouseButtons == 0,
+                    let under = writtenLinks.first(where: { $0.range == range }), let link = under.link.link
                 else { return }
-                showCard(for: under.range, url: under.link.url, link: link, status: under.link.icon?.status)
+                showCard(for: range, url: under.link.url, link: link, status: under.link.icon?.status)
             }
         }
 
         private func showCard(for range: NSRange, url: URL, link: InlineLink, status: TrackedLinkStatus?) {
+            inlineMarks.carded = range
             guard let window, let first = lines(of: range).first, let layoutManager else { return }
             // The line box, not the words': the card sits 6 pt above (or below) the whole line.
             let glyph = layoutManager.glyphIndexForCharacter(at: range.location)
@@ -211,7 +227,20 @@
                 .offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
             let anchor = NSRect(x: first.rect.minX, y: line.minY, width: first.rect.width, height: line.height)
             let inWindow = convert(anchor, to: nil)
-            let room = enclosingScrollView.map { $0.convert($0.bounds, to: nil) } ?? window.contentLayoutRect
+            // The conversation's own scroll view, without the header and the bars over its ends:
+            // a card near the top goes below the link rather than over the chat's name.
+            var scroll = enclosingScrollView
+            while let inner = scroll, !(inner is TranscriptScrollView), let outer = inner.superview?.enclosingScrollView
+            {
+                scroll = outer
+            }
+            var room = scroll.map { $0.convert($0.bounds, to: nil) } ?? window.contentLayoutRect
+            if let scroll {
+                let insets = scroll.contentInsets
+                room = NSRect(
+                    x: room.minX, y: room.minY + insets.bottom, width: room.width,
+                    height: max(room.height - insets.top - insets.bottom, 0))
+            }
             let card = LinkHoverCard(url: url, link: link, status: status)
             LinkCardPanel.shared.show(
                 card, for: self, under: window, anchor: window.convertToScreen(inWindow),
@@ -223,6 +252,8 @@
         /// Hides the card and forgets the pointer, for a click, a drag or the pointer leaving.
         func endHover() {
             inlineMarks.card?.cancel()
+            inlineMarks.waiting = nil
+            inlineMarks.carded = nil
             LinkCardPanel.shared.hide(for: self)
             if inlineMarks.hovered != nil {
                 inlineMarks.hovered = nil

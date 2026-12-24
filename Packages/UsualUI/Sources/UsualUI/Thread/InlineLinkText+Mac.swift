@@ -142,12 +142,12 @@
         private let box: CGFloat
         /// Ink to label, 3 pt at 15 pt, in either direction: 4 pt of box, as the label's first
         /// letter and the ink's soft edge leave 3 pt between what's seen (2 px with 3 pt of box).
-        private let gap: CGFloat
+        let gap: CGFloat
         /// Room on the side away from the label, so the space before an icon reads as a word space.
-        private let bearing: CGFloat
+        let bearing: CGFloat
         /// The widest ink of the symbols this link may show: its box is that wide whatever state
         /// comes, so a state never moves the words.
-        private let inkWidth: CGFloat
+        let inkWidth: CGFloat
         /// The icon's middle above the baseline: half the cap height for a label that starts
         /// with '#', a digit or a capital, otherwise the middle of the x-height.
         private let middle: CGFloat
@@ -177,11 +177,17 @@
 
         /// Where a symbol's ink is across its image, measured once from its pixels: the image and
         /// its alignment rectangle are both wider than a narrow arrow's ink.
-        private static var inks: [String: (minX: CGFloat, width: CGFloat)] = [:]
+        private static var inks: [String: Ink] = [:]
 
-        private static func ink(of symbol: String, box: CGFloat, kind: InlineLink.Kind) -> (
-            minX: CGFloat, width: CGFloat
-        )? {
+        /// A symbol's ink within its image, in points: across from the left, up and down from the top.
+        struct Ink {
+            let minX: CGFloat
+            let width: CGFloat
+            let top: CGFloat
+            let height: CGFloat
+        }
+
+        static func ink(of symbol: String, box: CGFloat, kind: InlineLink.Kind) -> Ink? {
             let key = "\(symbol) \(box) \(kind == .pullRequest)"
             if let known = inks[key] { return known }
             guard let image = image(symbol, box: box, kind: kind, color: .black) else { return nil }
@@ -200,12 +206,18 @@
             image.draw(in: NSRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
             NSGraphicsContext.restoreGraphicsState()
             var columns: [Int] = []
-            for x in 0..<width
-            where (0..<height).contains(where: { (bitmap.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.25 }) {
-                columns.append(x)
+            var rows: [Int] = []
+            for y in 0..<height {
+                for x in 0..<width where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.25 {
+                    columns.append(x)
+                    rows.append(y)
+                }
             }
-            guard let first = columns.first, let last = columns.last else { return nil }
-            let found = (minX: CGFloat(first) / scale, width: CGFloat(last + 1 - first) / scale)
+            guard let left = columns.min(), let right = columns.max(), let top = rows.min(), let bottom = rows.max()
+            else { return nil }
+            let found = Ink(
+                minX: CGFloat(left) / scale, width: CGFloat(right + 1 - left) / scale, top: CGFloat(top) / scale,
+                height: CGFloat(bottom + 1 - top) / scale)
             inks[key] = found
             return found
         }
@@ -264,14 +276,12 @@
             let size = image.size
             let slot = rightToLeft ? cellFrame.maxX - bearing - inkWidth : cellFrame.minX + bearing
             let square = NSRect(x: slot, y: middle - box / 2, width: inkWidth, height: box)
-            // Centred on the symbol's own drawing: across, on its ink; up and down, on its
-            // alignment rectangle (measured from the bottom), not its image, whose room above
-            // and below differs from symbol to symbol.
-            let ink = image.alignmentRect
-            let across = Self.ink(of: symbol, box: box, kind: link.kind).map { $0.minX + $0.width / 2 } ?? ink.midX
-            let rect = NSRect(
-                x: square.midX - across, y: square.midY - (size.height - ink.midY), width: size.width,
-                height: size.height)
+            // Centred on the symbol's own ink both ways, not its image or alignment rectangle,
+            // whose room around the ink differs from symbol to symbol (arrows sat 1 pt high).
+            let ink = Self.ink(of: symbol, box: box, kind: link.kind)
+            let across = ink.map { $0.minX + $0.width / 2 } ?? size.width / 2
+            let down = ink.map { $0.top + $0.height / 2 } ?? size.height / 2
+            let rect = NSRect(x: square.midX - across, y: square.midY - down, width: size.width, height: size.height)
             image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
 

@@ -50,7 +50,9 @@
             let board = NSPasteboard(name: NSPasteboard.Name("InlineLinkTextTests"))
             #expect(view.writeSelection(to: board, types: [.string, .rtf]))
             #expect(board.string(forType: .string) == view.selectedWords)
-            #expect(board.data(forType: .rtf) == nil)
+            // Rich text too, as written (`copyingKeepsRichTextAsWritten`).
+            let rich = board.data(forType: .rtf).flatMap { NSAttributedString(rtf: $0, documentAttributes: nil) }
+            #expect(rich?.string == view.selectedWords)
         }
 
         /// ⌘C, drag and Services write each declared type by itself; Look Up, Translate, Share
@@ -61,12 +63,13 @@
             let from = string.range(of: "merged").location
             let range = NSRange(location: from, length: NSMaxRange(string.range(of: "into ma")) - from)
             view.setSelectedRange(range)
-            #expect(view.writablePasteboardTypes == [.string])
+            #expect(view.writablePasteboardTypes == [.rtf, .string])
             let board = NSPasteboard(name: NSPasteboard.Name("InlineLinkTextTests.type"))
             board.declareTypes(view.writablePasteboardTypes, owner: nil)
             #expect(view.writeSelection(to: board, type: .string))
             #expect(board.string(forType: .string) == "merged \(pull) into ma")
-            #expect(!view.writeSelection(to: board, type: .rtf))
+            #expect(view.writeSelection(to: board, type: .rtf))
+            #expect(!view.writeSelection(to: board, type: .html))
             let read = try #require(view.attributedSubstring(forProposedRange: range, actualRange: nil))
             #expect(read.string == "merged \(pull) into ma")
             // Words with no link in them copy as AppKit copies them.
@@ -101,12 +104,83 @@
             other.show(.reply(MarkdownBlock.parse("See \(page) again."), size: 15))
             other.endHover()
             #expect(panel.owner === mine && panel.isVisible)
+            // A word arriving in its own row keeps it, with the pointer on the card (not the link).
+            mine.inlineMarks.carded = try #require(mine.writtenLinks.first?.range)
+            mine.show(.reply(MarkdownBlock.parse("I merged \(pull) into main today."), size: 15))
+            #expect(panel.owner === mine && panel.isVisible)
+            // A card about to show still shows after a word arrives.
+            let link = try #require(other.writtenLinks.first?.range)
+            other.inlineMarks.hovered = link
+            other.armCard(for: link)
+            other.show(.reply(MarkdownBlock.parse("See \(page) again, today."), size: 15))
+            #expect(other.inlineMarks.waiting == link && other.inlineMarks.card != nil)
+            other.endHover()
+            // Its own link changing hides it.
             mine.show(.reply(MarkdownBlock.parse("I merged \(page) into main."), size: 15))
             #expect(panel.owner == nil && !panel.isVisible)
             try showCard()
             mine.removeFromSuperview()
             #expect(panel.owner == nil && !panel.isVisible)
             window.close()
+        }
+
+        /// Rich text as written: bold kept, each link's own words or address linked, nothing invisible.
+        @Test func copyingKeepsRichTextAsWritten() throws {
+            let view = view("**Merged** \(pull) and [the search dashboard](\(dashboard)) today.")
+            let all = NSRange(location: 0, length: (view.string as NSString).length)
+            view.setSelectedRange(all)
+            #expect(view.writablePasteboardTypes == [.rtf, .string])
+            let board = NSPasteboard(name: NSPasteboard.Name("InlineLinkTextTests.rtf"))
+            board.declareTypes(view.writablePasteboardTypes, owner: nil)
+            #expect(view.writeSelection(to: board, type: .rtf))
+            let data = try #require(board.data(forType: .rtf))
+            let pasted = try #require(NSAttributedString(rtf: data, documentAttributes: nil))
+            #expect(pasted.string == "Merged \(pull) and the search dashboard today.")
+            for mark in ["\u{FFFC}", "\u{2060}", "\u{2066}", "\u{2069}", "\u{200B}"] {
+                #expect(!pasted.string.contains(mark))
+            }
+            let bold = pasted.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+            #expect(bold?.fontDescriptor.symbolicTraits.contains(.bold) == true)
+            func link(at words: String) -> URL? {
+                let at = (pasted.string as NSString).range(of: words).location
+                let value = pasted.attribute(.link, at: at, effectiveRange: nil)
+                return value as? URL ?? (value as? String).flatMap(URL.init(string:))
+            }
+            #expect(link(at: "https://github.com") == URL(string: pull))
+            #expect(link(at: "the search dashboard") == URL(string: dashboard))
+            #expect(view.writeSelection(to: board, types: [.rtf, .string]))
+            #expect(board.string(forType: .string) == "Merged \(pull) and the search dashboard today.")
+            // VoiceOver's and Speak Selection's selected text is the same words.
+            #expect(view.accessibilitySelectedText() == "Merged \(pull) and the search dashboard today.")
+        }
+
+        /// Look Up's and Translate's titles quote the words as written; no Quick Look for an icon.
+        @Test func theSelectionsMenuQuotesTheWordsAsWritten() {
+            let menu = NSMenu()
+            menu.addItem(
+                withTitle: "Look Up \u{201C}merged  \u{2060}\u{2066}#128\u{2069} into\u{201D}", action: nil,
+                keyEquivalent: "")
+            menu.addItem(
+                withTitle: "Quick Look Attachment", action: #selector(NSResponder.quickLookPreviewItems(_:)),
+                keyEquivalent: "")
+            menu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
+            SelectableTextView.showWritten("merged \(pull) into", in: menu)
+            #expect(menu.items.map(\.title) == ["Look Up \u{201C}merged https://github.com/usu…\u{201D}", "Copy"])
+        }
+
+        /// A table cell that starts with a link wraps under its label, not its icon.
+        @Test func aCellWrapsUnderItsLabel() throws {
+            guard case .table(let table) = try #require(MarkdownBlock.parse("| Link |\n| --- |\n| \(page) |").first)
+            else {
+                Issue.record("Expected a table")
+                return
+            }
+            let text = RichText.cell(table.rows[0][0], size: 15, isHeader: false, alignment: .leading)
+            let style = try #require(text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+            let icon = try #require(
+                (text.attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment)?.attachmentCell
+                    as? InlineLinkIcon)
+            #expect(style.headIndent == icon.cellSize().width)
         }
 
         @Test func theSystemsLinkTooltipStaysOff() {
@@ -213,13 +287,24 @@
                 guard let cell = (value as? NSTextAttachment)?.attachmentCell as? InlineLinkIcon else { return }
                 middles.append(cell.cellBaselineOffset().y + cell.cellSize().height / 2)
                 widths.append(cell.cellSize().width)
+                #expect(abs(cell.cellSize().width - (cell.bearing + cell.inkWidth + cell.gap)) < 0.001)
+                #expect(cell.inkWidth > 0 && cell.inkWidth <= 13)
+                for state in [TrackedLinkStatus.State.open, .merged, .closed, .draft] {
+                    let before = cell.cellSize()
+                    cell.status = TrackedLinkStatus(state: state, name: "", title: "")
+                    #expect(cell.cellSize() == before)
+                    if let ink = InlineLinkIcon.ink(of: cell.symbol, box: 13, kind: cell.link.kind) {
+                        #expect(ink.width <= cell.inkWidth + 0.001)
+                    }
+                }
+                cell.status = nil
                 #expect(cell.cellSize().height == 13)
             }
-            // Each box as wide as its own ink, plus half a point before and 4 pt of box to the label (3 pt as seen): the
-            // pull request's narrow arrows (7 pt) leave no more room than the globe (about 12).
+            // Each box as wide as its own ink, measured, plus the bearing before and the gap to the
+            // label, the same whatever state comes: the pull request's narrow arrows leave no more
+            // room than the globe.
             #expect(widths.count == 2)
-            #expect(abs(widths[0] - (0.5 + 7 + 4)) <= 0.5, "\(widths)")
-            #expect(abs(widths[1] - (0.5 + 12 + 4)) <= 0.5, "\(widths)")
+            #expect(widths[0] < widths[1], "\(widths)")
             // "#128" on half the cap height, "docs…" on the x-height's middle.
             #expect(middles.count == 2)
             #expect(abs(middles[0] - font.capHeight / 2) < 0.01)
