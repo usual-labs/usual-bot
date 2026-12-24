@@ -240,21 +240,6 @@ final class Dictation {
         }
     }
 
-    /// The gateway's words are in, and `deliver` puts them in the box. On the bar (`endMotion`), a
-    /// take that just ends (Try Again, the limit) ends first: its words land in the idle box, so it
-    /// changes height once. Landed in the take, they grew it there and it shrank after, 49 pt too
-    /// high for three frames (iOS 27 Simulator, December 2026). Send's and Stop's take gets them
-    /// first, as what waits on them (`settled`) or the keys (`editsWhenIn`) needs them in.
-    func land(delivering deliver: () -> Void) {
-        if endMotion != nil, settled == nil, !editsWhenIn {
-            land()
-            deliver()
-        } else {
-            deliver()
-            land()
-        }
-    }
-
     /// The keys are up after Stop to edit: the take ends, in their animation (not `endMotion`).
     func keysUp() {
         guard awaitsKeys else { return }

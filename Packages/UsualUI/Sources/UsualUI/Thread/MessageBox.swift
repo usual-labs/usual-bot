@@ -178,7 +178,7 @@ struct MessageBox: View {
         return Self.dictationBar
     }
     /// The bar is drawing this take: the field shows the words grey, untouchable, with no caret.
-    private var barDraws: Bool { DictationBar.draws(bar: dictationBar, dictation) }
+    private var barDraws: Bool { dictationBar && dictation.isActive }
     /// The Mac's take, on the box's one row: ✕ in `+`'s place, the words in the field, and how
     /// long and how loud beside Stop and Send.
     private var lineDraws: Bool { !dictationBar && dictation.isActive }

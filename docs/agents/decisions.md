@@ -821,9 +821,11 @@ read at Hermes `2bd378ed1b`.
   on the box's bottom edge. The keys going down and Stop with the keys up animate, with the keys.
   Send, ✕ and the start of Try Again are instant, in one frame: their height
   couldn't animate without steps or the row moving, and instant is fine where half animated
-  isn't. The conversation above lands with them (after ✕, `boxResizesAtOnce`). A take that ends
-  with its words and no keys (Try Again, the limit) ends first, and its words animate into the
-  idle box: landed in the take's look first, the box shot 49 pt past its end. Outside
+  isn't. After ✕ and Send the conversation above lands with the box, in the same frame
+  (`boxResizesAtOnce`, `afterSend`). Try Again's words landing animate in one move, with the
+  limit banner above the box. Measuring it, a detector of the box's top read the banner's for
+  two or three frames, as the gap between them narrows mid-move, and showed it as a 49 pt
+  overshoot that the frames don't have (iOS 27.2 Simulator, December 2026). Outside
   a take the row's controls come and go as on `main` (`TakeSwap`). ✕ and Stop are on the idle buttons' circle, so `+` turning into ✕ changes only
   the glyph. Live words are grey
   and upright, not italic: grey already says they aren't yours yet, SF Arabic has no italic, and
