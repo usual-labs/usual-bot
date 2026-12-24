@@ -52,7 +52,7 @@ final class VoiceCall: CallHearing {
     @ObservationIgnored private let microphone = CallMicrophone<CallAudio>(
         make: { try CallAudio.start(mute: $0) }, shut: { $0.shutdown() })
     private var audio: CallAudio? { microphone.audio }
-    // Made when the call starts, not with it: `CallBar` makes a call each time its chat's view
+    // Made when the call starts, not with it: `CallTray` makes a call each time its chat's view
     // updates and keeps only the first, and these two cost the main thread at every one.
     @ObservationIgnored private lazy var recognizer = SFSpeechRecognizer(locale: CallSettings.language)
     private var recognition: SFSpeechRecognitionTask?

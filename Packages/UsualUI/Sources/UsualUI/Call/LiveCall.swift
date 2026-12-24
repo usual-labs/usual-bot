@@ -5,7 +5,7 @@ import SwiftUI
 import WebKit
 import os
 
-/// What the call bar shows and controls, whichever engine runs the call.
+/// What the call tray shows and controls, whichever engine runs the call.
 @MainActor
 protocol CallEngine: AnyObject, Observable {
     var thread: ChatThread { get }
@@ -40,7 +40,7 @@ final class LiveCall: CallEngine {
     }
 
     let thread: ChatThread
-    /// Kept in the view hierarchy by the call bar: WebKit plays and records only from a web view
+    /// Kept in the view hierarchy by the call tray: WebKit plays and records only from a web view
     /// that's on screen.
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored private let bridge = LiveBridge()

@@ -27,6 +27,54 @@ struct ConversationGlideTests {
         #expect(state.takeMotion() == .jump)
     }
 
+    /// The call's tray takes its room in one step. The height comes a report before the scroll
+    /// view has the inset, so the glide asked for then can't move (and the scroll view stays
+    /// `.animating`); the inset landing, while the tray's room is awaited, goes to the end at once.
+    /// Numbers from the Simulator's trace.
+    @Test func theTraysRoomIsMadeWhenTheInsetLands() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 2_069, height: 544, offset: 1_525))
+        _ = state.roomComesInOneStep()
+        #expect(state.update(.init(contentHeight: 2_069, height: 498, offset: 1_525)) == 1_571)
+        #expect(state.takeMotion() == .resize)
+        _ = state.scrollingByHand(false, animating: true)
+        #expect(state.oneStepRoomLanded() == 1_571)
+        #expect(state.takeMotion() == .jump)
+        // Once: the next inset change is the keyboard's, or the box's own.
+        #expect(!state.waitsForOneStepRoom)
+        #expect(state.oneStepRoomLanded() == nil)
+    }
+
+    /// With no tray coming, an inset that changes (the keys, a box growing) asks for nothing here:
+    /// the conversation moves as it always did. On `0703353e` the inset was part of every report,
+    /// and the same glide held short of its end jumped there: keys up, a growing draft and a short
+    /// chat stopped moving as on `main`.
+    @Test func withNoTrayComingTheInsetAsksForNothing() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 2_069, height: 544, offset: 1_525))
+        #expect(state.update(.init(contentHeight: 2_069, height: 498, offset: 1_525)) == 1_571)
+        _ = state.takeMotion()
+        _ = state.scrollingByHand(false, animating: true)
+        #expect(!state.waitsForOneStepRoom)
+        #expect(state.oneStepRoomLanded() == nil)
+    }
+
+    /// A mark whose inset never came goes when it's overdue; a later mark isn't dropped by an
+    /// earlier one's timeout. At the end already, nothing is asked.
+    @Test func theTraysMarkHasAWayOut() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 2_069, height: 498, offset: 1_571))
+        let first = state.roomComesInOneStep()
+        let second = state.roomComesInOneStep()
+        state.oneStepRoomOverdue(first)
+        #expect(state.waitsForOneStepRoom)
+        state.oneStepRoomOverdue(second)
+        #expect(!state.waitsForOneStepRoom)
+        _ = state.roomComesInOneStep()
+        #expect(state.oneStepRoomLanded() == nil)
+        #expect(!state.waitsForOneStepRoom)
+    }
+
     /// Read a little way up, the line at the bottom of the screen stays there as the keyboard
     /// comes up, in one frame as before: only following the end glides.
     @Test func theBottomLineJumpsWithTheKeyboard() {

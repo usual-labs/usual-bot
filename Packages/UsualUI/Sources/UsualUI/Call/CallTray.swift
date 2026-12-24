@@ -1,10 +1,11 @@
 import HermesKit
 import SwiftUI
 
-/// The Mac's call: a tray in the message box's own glass, above its row, so the chat moves up by
-/// its height and nothing covers it (`MessageBox.tray`). The Bot's picture over `+`, its voice,
-/// the call's time, then settings, mute and End over Send. A hearing notice or a failure is a line
-/// above the row. No transcript: the call's words are in the chat. The iPhone keeps `CallBar`.
+/// The call: a tray in the message box's own glass, above its row, so the chat moves up by its
+/// height and nothing covers it (`MessageBox.tray`). The Bot's picture over `+`, its voice, the
+/// call's time, then settings, mute and End over Send. A hearing notice or a failure is a line
+/// above the row. No transcript: the call's words are in the chat. The settings are a pop-up over
+/// the box on the Mac and a sheet on iPhone, where a pop-up over the box would cover the chat.
 struct CallTray: View {
     /// The call's own Bot, kept as it started: a chat switch builds the tray again for the next
     /// chat before it goes, and the tray going shows the call's Bot until it's gone.
@@ -25,6 +26,7 @@ struct CallTray: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.trayPopUp) private var popUp
+    @Environment(\.trayMetrics) private var metrics
     #if os(macOS)
         @State private var gearView = ViewProbe.Box()
         @State private var settingsView = ViewProbe.Box()
@@ -52,14 +54,18 @@ struct CallTray: View {
 
     private var call: any CallEngine { session.call }
 
-    /// Around the row's 28 pt controls, as around the box's: a 44 pt band.
-    private var inset: CGFloat { Self.inset(for: dynamicTypeSize) }
-    private static func inset(for size: DynamicTypeSize) -> CGFloat { Theme.zoomed(8, for: size) }
+    /// Whether the pane's call goes on as its chat's readiness changes. A chat that fails mid-call
+    /// (its sign-in gone, its Bot deleted) takes the box and the tray with it, which ends the call;
+    /// left on, the chat coming back built a new tray, and a new call took the microphone unasked.
+    static func goesOn(_ calling: Bool, chatReady: Bool) -> Bool { calling && chatReady }
 
-    /// The band's height at this size, without its hairline or a notice: for what has to know it
+    /// Around the row's controls, as around the box's: the box's one-line height.
+    private var inset: CGFloat { Theme.zoomed(metrics.inset, for: dynamicTypeSize) }
+
+    /// The Mac's band at this size, without its hairline or a notice: for what has to know it
     /// before the tray is laid out (the pointer's hold, `MessageBox`).
     static func bandHeight(for size: DynamicTypeSize) -> CGFloat {
-        Theme.zoomed(MessageBoxMetrics.buttonSize, for: size) + 2 * inset(for: size)
+        Theme.zoomed(MessageBoxMetrics.buttonSize, for: size) + 2 * Theme.zoomed(TrayMetrics.mac.inset, for: size)
     }
 
     var body: some View {
@@ -106,9 +112,20 @@ struct CallTray: View {
             if heard.count > 200 { heard.removeFirst(heard.count - 200) }
         }
         .onChange(of: settingsOpen, initial: true) { was, open in
-            popUp?.content = open ? AnyView(settings) : nil
-            if open { voiceOver = .settings } else if was { voiceOver = .gear }
+            #if os(macOS)
+                popUp?.content = open ? AnyView(settings) : nil
+                if open { voiceOver = .settings } else if was { voiceOver = .gear }
+            #else
+                // The sheet takes VoiceOver in; the gear gets it back.
+                if was, !open { voiceOver = .gear }
+            #endif
         }
+        #if os(iOS)
+            // Over the chat, at half height: the call goes on under it, and the gear says it's open.
+            .sheet(isPresented: $settingsOpen) {
+                PhoneTraySettings(session: session) { settingsOpen = false }
+            }
+        #endif
         #if os(macOS)
             // As a pop-up does: Esc or a click anywhere else closes it, and the click goes on.
             .onKeyEvents([.keyDown, .leftMouseDown, .rightMouseDown], enabled: settingsOpen) { event in
@@ -136,12 +153,18 @@ struct CallTray: View {
     private var row: some View {
         // Never wider than it's offered (`CallBarRow`): the dots give way, then the avatar.
         CallBarRow(
-            roomy: .init(leading: inset, trailing: inset, gap: Theme.zoomed(12, for: dynamicTypeSize), buttonGap: inset)
+            roomy: .init(
+                leading: inset, trailing: inset, gap: Theme.zoomed(metrics.gap, for: dynamicTypeSize),
+                buttonGap: Theme.zoomed(metrics.buttonGap, for: dynamicTypeSize)),
+            tight: metrics.tight
         ) {
-            AgentAvatar(contact: still, size: MessageBoxMetrics.buttonSize).hidesWhenSqueezed().callBarRole(.avatar)
+            AgentAvatar(contact: still, size: metrics.avatar ?? buttonSize).hidesWhenSqueezed().callBarRole(.avatar)
             TrayVoice(look: voiceLook, heard: heard, tint: voiceTint)
                 .frame(idealWidth: 10_000, maxWidth: .infinity)
                 .zoomedFrame(height: 26)
+                // As tall as the buttons, so VoiceOver reads it first on iPhone, which orders the
+                // row by where each element's top is.
+                .frame(height: buttonSize)
                 .accessibilityElement()
                 .accessibilityLabel(Text(session.status(agentName: contact.name)))
                 .callBarRole(.dots)
@@ -187,7 +210,7 @@ struct CallTray: View {
         return call.phase == .starting ? .connecting : .time
     }
 
-    /// Today's settings, unchanged, from the gear, in the app's pop-up glass over the box.
+    /// Mac: today's settings, unchanged, from the gear, in the app's pop-up glass over the box.
     private var settings: some View {
         TraySettings(session: session)
             .frame(width: 360)
@@ -240,8 +263,8 @@ struct CallTray: View {
         }
     }
 
-    /// As the iPhone's bar: after a failure only back to where you came from; for a notice
-    /// wherever the gateway can hear.
+    /// After a failure only back to where you came from; for a notice wherever the gateway can
+    /// hear.
     private func offersGateway(for line: Line) -> Bool {
         switch line {
         case .problem: call is VoiceCall && session.cameFromGateway
@@ -281,8 +304,8 @@ struct CallTray: View {
     }
 }
 
-/// The call's settings as the iPhone's bar has them (`CallSettingsPanel`), kept up to date with
-/// the engine the call is on, in the app's pop-up glass.
+/// The call's settings (`CallSettingsPanel`), kept up to date with the engine the call is on, in
+/// the app's pop-up glass on the Mac.
 private struct TraySettings: View {
     let session: CallSession
 
@@ -299,4 +322,56 @@ private struct TraySettings: View {
             panel
         #endif
     }
+}
+
+#if os(iOS)
+    /// iPhone: the call's settings in a sheet at half height, the panel the call's old bar opened,
+    /// titled, with ✕. A pop-up over the box would cover the chat on a phone.
+    private struct PhoneTraySettings: View {
+        let session: CallSession
+        let close: () -> Void
+
+        var body: some View {
+            NavigationStack {
+                ScrollView { TraySettings(session: session).padding(.vertical, 8) }
+                    .navigationTitle("Call Settings")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) { Button(role: .close, action: close) }
+                    }
+            }
+            .presentationDetents([.medium])
+        }
+    }
+#endif
+
+/// The tray's sizes, which line up with the box's (`MessageBox`): the room around its controls,
+/// the gaps, the Bot's picture and the time's type. The Mac's grow with its zoom; on iPhone the
+/// buttons and the picture follow the box's buttons, which grow with Dynamic Type
+/// (`composerButtonSize`). The gaps keep the bars clear of the picture and the time by 12 pt.
+struct TrayMetrics: Equatable {
+    var inset: CGFloat
+    var gap: CGFloat
+    var buttonGap: CGFloat
+    /// The picture at actual size, which `AgentAvatar` zooms; `nil` for the box's button size.
+    var avatar: CGFloat?
+    var timerFont: CGFloat
+    /// Squeezed (`CallBarRow`), not zoomed: the Mac's are the row's own.
+    var tight: CallBarRow.Spacing
+
+    static let mac = TrayMetrics(
+        inset: 8, gap: 12, buttonGap: 8, avatar: MessageBoxMetrics.buttonSize, timerFont: 13, tight: CallBarRow.tight)
+    /// The box's 6 pt inset around 34 pt buttons: a 46 pt band.
+    static let phone = TrayMetrics(
+        inset: 6, gap: 12, buttonGap: 8, avatar: nil, timerFont: 15, tight: .init(leading: 6, trailing: 6, gap: 4))
+    #if os(iOS)
+        static let platform = phone
+    #else
+        static let platform = mac
+    #endif
+}
+
+extension EnvironmentValues {
+    /// The platform's, or the iPhone's in a Mac test, which can't lay out an iPhone.
+    @Entry var trayMetrics = TrayMetrics.platform
 }

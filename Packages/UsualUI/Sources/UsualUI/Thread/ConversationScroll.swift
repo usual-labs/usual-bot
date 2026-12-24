@@ -43,6 +43,9 @@ struct ConversationScroll<Content: View>: View {
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    #if os(iOS)
+        @Environment(\.callTrayShown) private var callTrayShown
+    #endif
     @State private var settledReload = 0
     /// Out of SwiftUI's sight, as the offset in it changes on every frame of a scroll; `chrome` is
     /// the part that's drawn.
@@ -200,6 +203,21 @@ struct ConversationScroll<Content: View>: View {
                     // Only then: when coasting stops, the last geometry can be from before a move.
                     if lifted, scroll.nearsTop { addEarlier() }
                     if lifted, scroll.nearsBottom { addLater() }
+                }
+                // The call's tray: only while its room is coming is the inset watched (`roomComesInOneStep`).
+                .onScrollGeometryChange(for: CGFloat.self) {
+                    $0.contentInsets.bottom
+                } action: { _, _ in
+                    guard tracker.state.waitsForOneStepRoom else { return }
+                    apply { $0.oneStepRoomLanded() }
+                }
+                .onChange(of: callTrayShown) { _, shown in
+                    guard shown else { return }
+                    let mark = tracker.state.roomComesInOneStep()
+                    Task { @MainActor [tracker] in
+                        try? await Task.sleep(for: .milliseconds(500))
+                        tracker.state.oneStepRoomOverdue(mark)
+                    }
                 },
                 reach: { scrollTo($0, with: proxy) }
             )
@@ -870,4 +888,9 @@ private struct JumpToLatestButton: View {
             .handOverText()
         #endif
     }
+}
+
+extension EnvironmentValues {
+    /// The call's tray is in the message box (`ThreadPane`), for the conversation to make its room.
+    @Entry var callTrayShown = false
 }

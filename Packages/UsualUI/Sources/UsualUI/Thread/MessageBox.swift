@@ -31,8 +31,7 @@ struct MessageBox: View {
     var startCall: (() -> Void)?
     /// While a call runs it has the microphone, so the box offers no mic or call.
     var inCall = false
-    /// Mac: the call, as a tray in the box's own glass above its row (`CallTray`). `nil` on
-    /// iPhone, whose call is a bar under the chat's name.
+    /// The call, as a tray in the box's own glass above its row (`CallTray`).
     var tray: CallTray? = nil
     /// Chats: the Bot whose speech-to-text hears gateway dictation. Rooms leave it `nil`: the
     /// gateway's own profile, whatever the routing.
@@ -565,12 +564,15 @@ struct MessageBox: View {
                 // While you dictate only the buttons act: the box has no tap of its own then.
                 .gesture(TapGesture().onEnded { focused = true }, isEnabled: !barDraws)
             #endif
-            // The tray, grown out of the box frame by frame (`Reveal`), so the room the chat leaves
-            // for the box follows it, and clipped to it. Under Reduce Motion it comes whole, and
-            // only fades. The Mac only: iPhone's box is `main`'s, its call a bar under the name.
+            // Mac: the tray, grown out of the box frame by frame (`Reveal`), so the room the chat
+            // leaves for the box follows it, and clipped to it. Under Reduce Motion it comes whole,
+            // and only fades. iPhone: its room comes and goes in one step, and only its look fades
+            // (`TrayAbove`).
             #if os(macOS)
-                .modifier(TrayAbove(tray: tray, height: $trayHeight))
+                .modifier(TrayAbove(tray: tray, grows: true, height: $trayHeight))
                 .environment(\.trayPopUp, trayPopUp)
+            #else
+                .modifier(TrayAbove(tray: tray, grows: false, height: .constant(0)))
             #endif
             .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
             #if os(macOS)
@@ -1386,23 +1388,38 @@ extension View {
     }
 }
 
-/// The call tray over the box's row, inside its glass (`MessageBox.tray`).
-private struct TrayAbove<Tray: View>: ViewModifier {
+/// The call tray over the box's row, inside its glass (`MessageBox.tray`). It `grows` out of the
+/// box on the Mac (`RevealSlot`). On iPhone its room comes in one step, as the chat's own resize
+/// glide carries the conversation: grown a frame at a time, the chat at its end jumped down and
+/// back up to 15 pt on single frames (#256, iOS 27 Simulator). It fades in where it will stay,
+/// and goes at once with its room, so it never shows outside the box.
+struct TrayAbove<Tray: View>: ViewModifier {
     let tray: Tray?
+    let grows: Bool
     @Binding var height: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
-            RevealSlot(shows: tray != nil) {
-                if let tray {
-                    VStack(spacing: 0) {
-                        tray
-                        Hairline()
-                    }
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
-                }
+            if grows {
+                RevealSlot(shows: tray != nil) { band }
+            } else if tray != nil {
+                band.transition(
+                    .asymmetric(
+                        insertion: reduceMotion ? .identity : .opacity.animation(.easeOut(duration: 0.2)),
+                        removal: .identity))
             }
             content
+        }
+    }
+
+    @ViewBuilder private var band: some View {
+        if let tray {
+            VStack(spacing: 0) {
+                tray
+                Hairline()
+            }
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
         }
     }
 }

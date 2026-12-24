@@ -71,6 +71,55 @@
             #expect(ops.starts == 0)
         }
 
+        /// The box as `ThreadPane` shows it: only while the chat is ready.
+        @MainActor @Observable final class FailingPane {
+            let chat: FakeCall
+            var calling = true
+            var ready = true
+            init(_ chat: FakeCall) { self.chat = chat }
+        }
+
+        private struct FailingBox: View {
+            let pane: FailingPane
+
+            var body: some View {
+                if pane.ready {
+                    MessageBox(
+                        conversation: pane.chat.thread.contactID, text: .constant(""), placeholder: "Ask",
+                        isRunning: false, canSend: true, stopLabel: "Stop", inCall: pane.calling,
+                        tray: pane.calling
+                            ? CallTray(contact: Contact(id: pane.chat.thread.contactID, name: "Bot"), engine: pane.chat)
+                            : nil,
+                        send: { _ in }, stop: {}
+                    )
+                }
+            }
+        }
+
+        /// The chat fails mid-call (its sign-in gone): the box goes and the call ends with it. Its
+        /// coming back starts no call by itself.
+        @Test func aChatThatFailsMidCallDoesntCallAgainWhenItsBack() {
+            let call = FakeCall(phase: .starting)
+            let pane = FailingPane(call)
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 768, height: 400), styleMask: [.borderless], backing: .buffered,
+                defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: FailingBox(pane: pane).frame(width: 768, height: 400))
+            settle(window)
+            #expect(call.starts == 1)
+            pane.ready = false
+            pane.calling = CallTray.goesOn(pane.calling, chatReady: false)
+            settle(window)
+            pane.ready = true
+            pane.calling = CallTray.goesOn(pane.calling, chatReady: true)
+            settle(window)
+            window.contentView = nil
+            #expect(!pane.calling)
+            #expect(call.starts == 1)
+            #expect(calls(call.thread) == 1)
+        }
+
         /// Ended by End while a reply runs: the line is there at once, before the reply's rows.
         @Test func aCallEndedDuringAReplyShowsItsLineAtOnce() {
             let call = FakeCall(phase: .listening)

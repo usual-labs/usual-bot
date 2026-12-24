@@ -734,17 +734,28 @@ read at Hermes `2bd378ed1b`.
   only the route changes. Words that land mid-reply steer it as typed: Hermes's spoken steer
   (`voice_aside`) isn't sent. The note asks the model to say details are in the chat, which a
   spoken reply may not hold; Hermes's app does the same.
-- **On the Mac a call is a tray on the message box** (December 2026, the owner's mockups), not
-  the bar over the chat that iPhone keeps. The box's own glass grows a 44 pt band and a hairline
-  above its row. The chat's bottom room follows the growth on every frame (`Reveal` is an
-  animatable `Layout`, so the measured composer height changes per frame, not once), so the newest
-  message keeps its gap to the tray. What grows is clipped to the box and fades in place; it
-  stays in the layout while its content comes and goes (`RevealSlot`), because a removed child has
-  no height to shrink from. The tray has no transcript: your words show once your turn is sent,
-  not while they're recognised. Its settings are the app's pop-up glass over the box, right edge
-  on the tray's, not a system popover, which centres on its arrow and ran past the window's edge.
-  A narrow window's box is narrower than the settings, so while they show the chat lies over the
-  sidebar, which is otherwise over it (`TrayPopUpShown`).
+- **A call is a tray on the message box** (December 2026, the owner's mockups), on the Mac and
+  iPhone alike; iPhone's bar over the chat is gone. The box's own glass grows a band as tall as
+  its one-line row (44 pt on the Mac, 46 on iPhone, following the box's buttons) and a hairline
+  above its row. The tray has no transcript: your words show once your turn is sent, not while
+  they're recognised. Its row never asks for more than the box's width (`CallBarRow`); squeezed,
+  the bars give way to three, then the picture, then the time to its digits, and the three
+  buttons stay whole.
+  - Mac: the chat's bottom room follows the growth on every frame (`Reveal` is an animatable
+    `Layout`, so the measured composer height changes per frame, not once), so the newest message
+    keeps its gap to the tray. What grows is clipped to the box and fades in place; it stays in
+    the layout while its content comes and goes (`RevealSlot`), because a removed child has no
+    height to shrink from. Its settings are the app's pop-up glass over the box, right edge on the
+    tray's, not a system popover, which centres on its arrow and ran past the window's edge. A
+    narrow window's box is narrower than the settings, so while they show the chat lies over the
+    sidebar, which is otherwise over it (`TrayPopUpShown`).
+  - iPhone: the tray's room comes and goes in one step, and a chat at its end moves up with it
+    in the same frame, once the scroll view has the inset (`TrayAbove`, `grows: false`; UsualUI's
+    known issues): grown a frame at a time, as the old bar's room was
+    once, the chat at its end jumped on single frames (#256). The tray fades in where it will
+    stay and goes at once with its room, so it never shows outside the box. Its settings are a
+    sheet at the medium detent ("Call Settings", ✕), the panel the old bar opened: a pop-up over
+    the box would cover the chat on a phone, and the call goes on under the sheet.
   Its buttons' tooltips go over the box's top, as the box's others do, each over its own button.
   When the tray comes or goes, the box and the bars over it slide under a pointer left still: for
   the slide and one double-click's time, one plain left press at that point is dropped with its
@@ -762,7 +773,8 @@ read at Hermes `2bd378ed1b`.
   transcript stack grows with it (`growsIn`), or the gap alone moved the chat 12 pt at once. It isn't news (no New
   messages, unread or notification), and is put back on a reload after the nearest row the
   gateway's history has, past Stopped lines, notices and the app's other rows. It isn't the
-  gateway's, so another device doesn't see it. The Mac only for now: iPhone's demo has none.
+  gateway's, so another device doesn't see it. On iPhone it comes whole, in the step the tray's
+  room goes in, so the chat glides once.
 - **The device decides when your turn ends,** after 1.1 s of quiet on the microphone
   (`TurnDetector`). A gateway that can't stream sends no words until the end, so its words only
   keep a turn open. Each turn streams to `transcribe-stream` and, without final words, uploads as

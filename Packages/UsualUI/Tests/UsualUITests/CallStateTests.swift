@@ -6,8 +6,8 @@ import Testing
 /// a card only when one came up during this turn.
 struct CallStateTests {
     private func state(_ phase: VoiceCall.Phase, cards: Set<String>, before: Set<String>?) -> String {
-        CallBar.state(
-            phase: phase, muted: false, ear: nil, waitsOnCard: CallBar.waitsOnCard(cards: cards, before: before))
+        CallStatus.state(
+            phase: phase, muted: false, ear: nil, waitsOnCard: CallStatus.waitsOnCard(cards: cards, before: before))
     }
 
     /// The moment the words go, before `onChange(of: call.phase)` has taken the snapshot: the

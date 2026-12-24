@@ -4,7 +4,7 @@ import Observation
 
 /// One call to you, whatever engine it's on: which engine runs (`begin`), switching it (the
 /// settings, Use On-device, Use Gateway), what it says to VoiceOver and the trace, a card it waits
-/// on, and its clock. The iPhone's bar (`CallBar`) and the Mac's tray (`CallTray`) both draw one.
+/// on, and its clock. The tray (`CallTray`) draws one.
 @MainActor
 @Observable
 final class CallSession {
@@ -203,14 +203,14 @@ final class CallSession {
 
     /// The same, for the trace: never words.
     var state: String {
-        CallBar.state(phase: call.phase, muted: call.muted, ear: hearing?.ear, waitsOnCard: waitsOnCard)
+        CallStatus.state(phase: call.phase, muted: call.muted, ear: hearing?.ear, waitsOnCard: waitsOnCard)
     }
 
     private var cards: Set<String> {
         Set(call.thread.approvals.map { "a\($0.id)" } + call.thread.secrets.map { "s\($0.id)" })
     }
 
-    var waitsOnCard: Bool { CallBar.waitsOnCard(cards: cards, before: cardsBefore) }
+    var waitsOnCard: Bool { CallStatus.waitsOnCard(cards: cards, before: cardsBefore) }
 }
 
 /// A call's time, from when it first came up: through an engine switch or a restart, which are
@@ -257,5 +257,32 @@ struct CallClock: Equatable {
     /// "1 minute, 12 seconds", for VoiceOver.
     static func spoken(_ seconds: Int) -> String {
         Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+    }
+}
+
+/// What a call is doing, in words for its trace and VoiceOver (`CallSession.state`).
+enum CallStatus {
+    static func state(phase: VoiceCall.Phase, muted: Bool, ear: CallEar?, waitsOnCard: Bool) -> String {
+        switch phase {
+        case .starting: return "connecting"
+        case .ended: return "ended"
+        case .failed: return "failed"
+        case _ where muted: return "muted"
+        case .listening:
+            switch ear {
+            case .hearing: return "hearing"
+            case .missed: return "missed"
+            case .waiting, nil: return "listening"
+            }
+        case .thinking: return waitsOnCard ? "waiting-on-card" : "thinking"
+        case .speaking: return "speaking"
+        }
+    }
+
+    /// A card came up after this call's words went: the turn waits on it. Before the snapshot is
+    /// taken (`before` is `nil`) nothing is new.
+    static func waitsOnCard(cards: Set<String>, before: Set<String>?) -> Bool {
+        guard let before else { return false }
+        return !cards.subtracting(before).isEmpty
     }
 }

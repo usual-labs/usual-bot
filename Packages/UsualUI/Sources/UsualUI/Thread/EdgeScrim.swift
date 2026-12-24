@@ -24,8 +24,7 @@
 
     extension View {
         /// Over the conversation, under the navigation bar: the scrim fills the top safe area (the
-        /// status bar and the bar with the name), ending where the conversation starts, so it stays
-        /// off the call bar below.
+        /// status bar and the bar with the name), ending where the conversation starts.
         func topEdgeScrim() -> some View {
             overlay {
                 GeometryReader { proxy in
