@@ -737,6 +737,8 @@ read at Hermes `2bd378ed1b`.
   no height to shrink from. The tray has no transcript: your words show once your turn is sent,
   not while they're recognised. Its settings are the app's pop-up glass over the box, right edge
   on the tray's, not a system popover, which centres on its arrow and ran past the window's edge.
+  A narrow window's box is narrower than the settings, so while they show the chat lies over the
+  sidebar, which is otherwise over it (`TrayPopUpShown`).
   Its buttons' tooltips sit before the gear, over the time and voice, where they cover no control.
   When the tray comes or goes, a pointer left over what slid presses nothing until it moves
   (`PointerHold`). The call's time belongs to the call (`CallSession`'s `CallClock`), from when it

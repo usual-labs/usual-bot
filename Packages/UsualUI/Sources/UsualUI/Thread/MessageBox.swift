@@ -363,6 +363,7 @@ struct MessageBox: View {
             .tooltipClearance(always: true)
             // The call's settings: right edge on the tray's, 8 pt above it, over the chat.
             .popUp(trayPopUp.content)
+            .preference(key: TrayPopUpShown.self, value: trayPopUp.content != nil)
             .animation(.easeOut(duration: 0.12), value: trayPopUp.content != nil)
             #if os(macOS)
                 .background(ViewProbe(box: boxView))

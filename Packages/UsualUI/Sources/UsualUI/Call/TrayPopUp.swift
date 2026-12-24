@@ -12,6 +12,13 @@ extension EnvironmentValues {
     @Entry var trayPopUp: TrayPopUp? = nil
 }
 
+/// A call's settings are open. The Mac's sidebar lies over the chat (`RootView`), and a narrow
+/// window's box is narrower than the settings, so the chat comes over the sidebar while they show.
+struct TrayPopUpShown: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 /// A press the pointer didn't aim: when the tray comes or goes, what's around the box slides, and
 /// a pointer left where it was, say on End, is over something else, such as the usage banner's ×.
 /// Until the pointer moves, a press there does nothing, mouse-up included, and that control's
