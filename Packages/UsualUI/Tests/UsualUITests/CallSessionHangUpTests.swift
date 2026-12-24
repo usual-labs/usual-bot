@@ -7,11 +7,22 @@ import Testing
 /// Ending a call while it is still connecting: nothing may start or keep a microphone after the
 /// hang-up, and a new call on the same session must still be able to begin.
 @MainActor struct CallSessionHangUpTests {
-    /// A wait the test opens when it chooses; no wall-clock sleep.
+    /// A wait the test opens when it chooses; no wall-clock sleep and no yield spin.
     @MainActor final class Gate {
         private var waiting: CheckedContinuation<Void, Never>?
-        var isWaiting: Bool { waiting != nil }
-        func wait() async { await withCheckedContinuation { waiting = $0 } }
+        private var entered: CheckedContinuation<Void, Never>?
+        func wait() async {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                waiting = continuation
+                entered?.resume()
+                entered = nil
+            }
+        }
+        /// Suspends until something is in `wait`, then returns without polling.
+        func awaitEntered() async {
+            if waiting != nil { return }
+            await withCheckedContinuation { entered = $0 }
+        }
         func open() {
             waiting?.resume()
             waiting = nil
@@ -70,10 +81,6 @@ import Testing
         return session
     }
 
-    private func awaitWaiting(_ gate: Gate) async {
-        while !gate.isWaiting { await Task.yield() }
-    }
-
     private func atRest(_ session: CallSession, engines: [FakeEngine]) {
         #expect(session.isOver)
         #expect(engines.allSatisfy { !$0.microphoneOpen })
@@ -91,7 +98,7 @@ import Testing
             return engine
         }
         let begun = Task { await session.begin() }
-        await awaitWaiting(status)
+        await status.awaitEntered()
         #expect(session.hangUp() == nil)
         status.open()
         _ = await begun.value
@@ -109,7 +116,7 @@ import Testing
         let engine = FakeEngine(startGate: start)
         let session = session(choice: "apple") { engine }
         let begun = Task { await session.begin() }
-        await awaitWaiting(start)
+        await start.awaitEntered()
         #expect(session.hangUp() == nil)
         start.open()
         _ = await begun.value
@@ -129,7 +136,7 @@ import Testing
             return engine
         }
         let restarted = Task { await session.restart() }
-        await awaitWaiting(status)
+        await status.awaitEntered()
         _ = session.hangUp()
         status.open()
         _ = await restarted.value
@@ -148,7 +155,7 @@ import Testing
             return next
         }
         let begun = Task { await session.begin() }
-        await awaitWaiting(firstStart)
+        await firstStart.awaitEntered()
         _ = session.hangUp()
         firstStart.open()
         _ = await begun.value
