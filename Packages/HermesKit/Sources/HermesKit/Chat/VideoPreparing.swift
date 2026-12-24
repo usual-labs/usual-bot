@@ -112,8 +112,10 @@ public enum VideoPreparing {
 /// That mustn't rest on AVFoundation calling back: a writer that fails, or stops asking for
 /// samples, while no track is being fed calls nothing. So a check runs every second (`check`): a
 /// writer or reader that stopped ends the export, and so does 30 s of running time with no
-/// sample appended. Running time is the sum of the gaps between checks, each counted as two
-/// seconds at most, so time the app spent suspended (no checks run) can't end it.
+/// sample appended while every unfinished input is ready for more. Waiting because an input
+/// isn't ready is back-pressure, not a stall. Running time is the sum of the gaps between
+/// checks, each counted as two seconds at most, so time the app spent suspended can't end it.
+/// A real encoder failure is tried once more; a cancel, a stall and leaving the screen are not.
 final class VideoExport: @unchecked Sendable {
     /// An append the writer refused without saying why.
     struct Failed: Error {}
@@ -195,6 +197,41 @@ final class VideoExport: @unchecked Sendable {
     ]
 
     func run() async throws {
+        do {
+            try await exportOnce()
+        } catch {
+            guard Self.shouldRetry(error), !Task.isCancelled else { throw error }
+            try? FileManager.default.removeItem(at: output)
+            reset()
+            try await exportOnce()
+        }
+        try Task.checkCancellation()
+    }
+
+    /// A real encoder failure is worth one more try; a cancel, stall, unread clip or leaving
+    /// the screen is not.
+    private static func shouldRetry(_ error: any Error) -> Bool {
+        if error is CancellationError || error is Stopped || error is Unpreparable { return false }
+        return !VideoPreparing.wasInterrupted(error)
+    }
+
+    private func reset() {
+        timer?.cancel()
+        timer = nil
+        reader = nil
+        writer = nil
+        tracks = []
+        finished = []
+        failure = nil
+        lastReported = -1
+        appended = 0
+        appendedAtCheck = 0
+        lastCheck = 0
+        idle = 0
+        nextFrame = -Double.infinity
+    }
+
+    private func exportOnce() async throws {
         let (video, audio, natural, transform, sourceRate, duration) = try await Self.unpreparable {
             guard let video = try await asset.loadTracks(withMediaType: .video).first else {
                 throw CocoaError(.fileReadCorruptFile)
@@ -297,10 +334,10 @@ final class VideoExport: @unchecked Sendable {
                 finishAll()
             }
         }
-        try Task.checkCancellation()
     }
 
     /// Once every track has finished: the file, or why there isn't one. On `queue`.
+    /// `finishWriting` traps unless the writer is still writing.
     private func end(_ done: CheckedContinuation<Void, any Error>) {
         timer?.cancel()
         timer = nil
@@ -308,6 +345,10 @@ final class VideoExport: @unchecked Sendable {
         if let error = problem(reader, writer) {
             if writer.status == .writing { writer.cancelWriting() }
             done.resume(throwing: error)
+            return
+        }
+        guard writer.status == .writing else {
+            done.resume(throwing: writer.status == .cancelled ? Stopped() : (writer.error ?? Failed()))
             return
         }
         writer.finishWriting { [self] in
@@ -325,6 +366,7 @@ final class VideoExport: @unchecked Sendable {
         if let failure { return failure }
         if reader.status == .failed { return Self.readerProblem(reader.error) }
         if writer.status == .failed { return writer.error ?? Failed() }
+        if writer.status == .cancelled { return Stopped() }
         if reader.status == .cancelled { return Failed() }
         return nil
     }
@@ -379,6 +421,12 @@ final class VideoExport: @unchecked Sendable {
             return finishAll()
         }
         let now = hooks.clock()
+        // An input that isn't ready will ask again when it is: that wait is not a stall.
+        if tracks.indices.contains(where: { !finished[$0] && !tracks[$0].input.isReadyForMoreMediaData }) {
+            lastCheck = now
+            idle = 0
+            return
+        }
         // A longer gap is the app suspended, with nothing running: it counts as one late check.
         idle += min(max(0, now - lastCheck), 2 * Self.tick)
         lastCheck = now
