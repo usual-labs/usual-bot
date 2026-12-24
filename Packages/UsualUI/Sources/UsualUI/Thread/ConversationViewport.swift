@@ -97,6 +97,12 @@ struct ConversationScrollState {
     /// keyboard's frames left the scroll view where it was, the newest line behind the box for a
     /// second, or went back up (iOS 27 Simulator, December 2026).
     private var afterSend = false
+    /// iPhone: the box's next change of height is made in one frame (✕ ends a take at once), and
+    /// so is the conversation's move with it, as after Send. Gliding, the rows went on moving for
+    /// 12 frames after the box had landed (iOS 27 Simulator, December 2026). Stop's and the keys'
+    /// changes animate, and glide with them.
+    private var resizesAtOnce = false
+    mutating func boxResizesAtOnce() { resizesAtOnce = glides }
 
     /// Where the chat opens (`ConversationOpening`).
     var opening = ConversationOpening()
@@ -133,6 +139,8 @@ struct ConversationScrollState {
         let hidden = !followsEnd && viewport.offset + viewport.height < viewport.contentHeight - GrowsOnly.limit
         if hidden, !spaceHidden { releases += 1 }
         spaceHidden = hidden
+        let resizedAtOnce = resizesAtOnce && previous.map { viewport.height != $0.height } == true
+        if resizedAtOnce { resizesAtOnce = false }
         let grew = previous.map { viewport.contentHeight > $0.contentHeight } ?? false
         let arrival = arrivalToGlide && grew && !sentToShow
         if arrival { afterSend = false }
@@ -175,7 +183,9 @@ struct ConversationScrollState {
         }
         guard let offset = correction else { return nil }
         if followsEnd, let previous, !cameAbove, !afterSend {
-            if viewport.height != previous.height { return glide(to: offset, .resize) }
+            if viewport.height != previous.height {
+                if resizedAtOnce { gliding = nil } else { return glide(to: offset, .resize) }
+            }
             if arrival { return glide(to: offset, .arrival) }
             // A glide under way goes on to the new end, as when a reply lands while the keyboard
             // moves; on its way there, the frames it reports ask for nothing.

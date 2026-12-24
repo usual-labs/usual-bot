@@ -61,14 +61,11 @@ struct MicButton: View {
         // recording away.
         // Send's spinner once Send is pressed, and none once the bar's words are in.
         if dictation.state == .transcribing, !sending, !(bar && dictation.awaitsKeys) {
-            // In Stop's circle, which can't be pressed again.
-            if bar {
-                button(spinning: true).disabled(true).accessibilityLabel(Text("Transcribing"))
-            } else {
-                // Not disabled, which would dim the circle: one fill in every state of the take.
-                button(spinning: true).allowsHitTesting(false).focusable(false).accessibilityRemoveTraits(.isButton)
-                    .accessibilityLabel(Text("Transcribing"))
-            }
+            // In Stop's circle, which can't be pressed again. Not disabled, which would dim the
+            // circle: one fill in every state of the take (the bar's was darker than ✕'s). Not a
+            // button to VoiceOver either, and pressed by it, nothing (`button`).
+            button(spinning: true).allowsHitTesting(false).focusable(false).accessibilityRemoveTraits(.isButton)
+                .accessibilityLabel(Text("Transcribing"))
         } else {
             button()
         }
@@ -76,6 +73,8 @@ struct MicButton: View {
 
     private func button(spinning: Bool = false) -> some View {
         Button {
+            // The bar's spinner: VoiceOver presses a button whatever its traits and hit testing.
+            if bar, spinning { return }
             #if os(iOS)
                 if held {
                     held = false

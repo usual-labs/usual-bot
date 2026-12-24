@@ -144,6 +144,12 @@
             try await expectTheRow()
             now = await shown()
             #expect(now[again] == nil)
+            // The words land and the take is over: so is the bar, its ✕ and its voice gone.
+            ears.hears("check the backups.")
+            await settle { draft.text == "Note: check the backups." && frames.each["cancel"] == nil }
+            #expect(draft.text == "Note: check the backups.")
+            #expect(frames.each["cancel"] == nil)
+            #expect(frames.each["fill"] == nil)
         }
     }
 #endif

@@ -45,6 +45,7 @@ struct ConversationScroll<Content: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     #if os(iOS)
         @Environment(\.callTrayShown) private var callTrayShown
+        @Environment(\.boxLanding) private var boxLanding
     #endif
     @State private var settledReload = 0
     /// Out of SwiftUI's sight, as the offset in it changes on every frame of a scroll; `chrome` is
@@ -373,6 +374,10 @@ struct ConversationScroll<Content: View>: View {
             }
         #else
             apply {
+                if boxLanding?.atOnce == true {
+                    boxLanding?.atOnce = false
+                    $0.boxResizesAtOnce()
+                }
                 let move = $0.update(viewport)
                 $0.heldLineReport()
                 return $0.phoneOpening(spot: opening) ?? move
@@ -894,3 +899,15 @@ extension EnvironmentValues {
     /// The call's tray is in the message box (`ThreadPane`), for the conversation to make its room.
     @Entry var callTrayShown = false
 }
+
+#if os(iOS)
+    /// The message box's next height lands in one frame (✕ ends a take), for the conversation to
+    /// land with it (`ConversationScrollState.boxResizesAtOnce`). One per pane (`ChatBars`).
+    @MainActor final class BoxLanding {
+        var atOnce = false
+    }
+
+    extension EnvironmentValues {
+        @Entry var boxLanding: BoxLanding?
+    }
+#endif

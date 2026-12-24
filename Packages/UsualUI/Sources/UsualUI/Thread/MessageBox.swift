@@ -101,6 +101,7 @@ struct MessageBox: View {
     @AppStorage(DictationSettings.engineKey) private var dictationEngine = ""
     #if os(iOS)
         @Environment(\.keyboardUp) private var keyboardUp
+        @Environment(\.boxLanding) private var boxLanding
         /// iPhone: the box is open for typing. It opens and closes with the keyboard, in the same
         /// motion: opening on focus alone grew the box, then the keyboard pushed it up after.
         @State private var open = false
@@ -1096,6 +1097,9 @@ struct MessageBox: View {
     /// ✕: the recording goes, with its words, and nothing waiting on it sends.
     private func cancelDictation() {
         talking = false
+        #if os(iOS)
+            boxLanding?.atOnce = true
+        #endif
         dictation.cancel()
     }
 
