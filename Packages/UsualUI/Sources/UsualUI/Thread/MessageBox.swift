@@ -101,6 +101,7 @@ struct MessageBox: View {
     @AppStorage(DictationSettings.engineKey) private var dictationEngine = ""
     #if os(iOS)
         @Environment(\.keyboardUp) private var keyboardUp
+        @Environment(\.boxLanding) private var boxLanding
         /// iPhone: the box is open for typing. It opens and closes with the keyboard, in the same
         /// motion: opening on focus alone grew the box, then the keyboard pushed it up after.
         @State private var open = false
@@ -177,7 +178,7 @@ struct MessageBox: View {
         return Self.dictationBar
     }
     /// The bar is drawing this take: the field shows the words grey, untouchable, with no caret.
-    private var barDraws: Bool { dictationBar && dictation.isActive }
+    private var barDraws: Bool { DictationBar.draws(bar: dictationBar, dictation) }
     /// The Mac's take, on the box's one row: ✕ in `+`'s place, the words in the field, and how
     /// long and how loud beside Stop and Send.
     private var lineDraws: Bool { !dictationBar && dictation.isActive }
@@ -1096,6 +1097,9 @@ struct MessageBox: View {
     /// ✕: the recording goes, with its words, and nothing waiting on it sends.
     private func cancelDictation() {
         talking = false
+        #if os(iOS)
+            boxLanding?.atOnce = true
+        #endif
         dictation.cancel()
     }
 

@@ -74,10 +74,10 @@ extension Dictation {
             do {
                 let words = try await job.transcript()
                 job.close()
-                if !Task.isCancelled { job.deliver(words) }
-                guard let self, self.gateway === job else { return }
+                let deliver = { if !Task.isCancelled { job.deliver(words) } }
+                guard let self, self.gateway === job else { return deliver() }
                 self.gateway = nil
-                self.land()
+                self.land(delivering: deliver)
                 self.settle()
             } catch {
                 guard let self, !Task.isCancelled, !job.detached, self.gateway === job else {

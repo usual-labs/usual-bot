@@ -12,6 +12,22 @@ struct ConversationGlideTests {
         return state
     }
 
+    /// ✕ ends a take in one frame, the box's height with it: the conversation lands with the box,
+    /// as after Send, and drops the glide the words growing the box had under way. Once: the keys'
+    /// next change glides. Gliding, the rows went on for 12 frames after the box (622 → 660 pt).
+    @Test func aCancelledTakeLandsWithTheBox() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 3_000, height: 355, offset: 2_645))
+        #expect(state.update(.init(contentHeight: 3_000, height: 333, offset: 2_645)) == 2_667)
+        #expect(state.takeMotion() == .resize)
+        state.boxResizesAtOnce()
+        #expect(state.update(.init(contentHeight: 3_000, height: 371, offset: 2_650)) == 2_629)
+        #expect(state.takeMotion() == .jump)
+        #expect(state.update(.init(contentHeight: 3_000, height: 371, offset: 2_629)) == nil)
+        #expect(state.update(.init(contentHeight: 3_000, height: 300, offset: 2_629)) == 2_700)
+        #expect(state.takeMotion() == .resize)
+    }
+
     /// The keyboard comes up under a chat that follows its end. The conversation goes up with it,
     /// and the frames on the way, which still report where it has got to, don't snap it there.
     @Test func theKeyboardTakesTheConversationUpWithIt() {

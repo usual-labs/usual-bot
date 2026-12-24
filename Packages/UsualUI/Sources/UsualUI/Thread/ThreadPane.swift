@@ -797,6 +797,9 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
         /// Mac: the message box and the bars over it, for the call tray's `PointerHold`.
         @State private var composerStack = ViewProbe.Box()
     #endif
+    #if os(iOS)
+        @State private var boxLanding = BoxLanding()
+    #endif
     /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
     @State private var bottomInset: CGFloat = 0
     /// iPhone: the window's own bottom safe area, the home indicator's alone (0 without one).
@@ -847,6 +850,7 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                     ToolbarItem(placement: .principal) { top }.sharedBackgroundVisibility(.hidden)
                     ToolbarItemGroup(placement: .topBarTrailing) { actions }
                 }
+                .environment(\.boxLanding, boxLanding)
         #endif
     }
 

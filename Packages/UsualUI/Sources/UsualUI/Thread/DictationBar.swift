@@ -5,6 +5,9 @@ import SwiftUI
 /// ✕, your voice, Stop and Send, and the box says when it's starting or sending. Its rules, kept
 /// free of any platform so the Mac's tests cover them. `MessageBox.dictationBar` turns it on.
 enum DictationBar {
+    /// The bar is drawn: a take is under way, by the model alone, so a take over is a bar gone.
+    @MainActor static func draws(bar: Bool, _ dictation: Dictation) -> Bool { bar && dictation.isActive }
+
     /// What the row between ✕ and Stop shows.
     enum Fill: Equatable {
         case bars

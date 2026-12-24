@@ -16,6 +16,10 @@
         /// What Send sent, in order: `true` queued.
         @MainActor final class Sent {
             var each: [Bool] = []
+            /// The box as each went, and whether the bar was drawn (`DictationBar.draws`) as the
+            /// words landed.
+            var boxes: [String] = []
+            var drawnAsWordsLanded: [Bool] = []
         }
 
         private func listening(after text: String = "") async throws {
@@ -36,6 +40,7 @@
         /// The words land with the take still drawn: it ends when the keys are up, in their
         /// animation, so the box changes once.
         @Test func stopWaitsForTheKeysOnceTheGatewaysWordsLand() async throws {
+            dictation.endMotion = .smooth(duration: 0.25)
             try await listening()
             dictation.stopToEdit()
             #expect(dictation.state == .transcribing)
@@ -190,6 +195,52 @@
             #expect(box.text == "Note: check the backups.")
             #expect(dictation.sending == nil)
             #expect(ears.closed)
+        }
+
+        /// On the bar (`endMotion`), Try Again's take is over as its words come: they land in the
+        /// idle box, so it changes height once, and the bar is gone with the take.
+        @Test func onTheBarTryAgainsWordsLandOnceTheTakeHasEnded() async throws {
+            let seen = Sent()
+            let box = box
+            let dictation = dictation
+            dictation.endMotion = .smooth(duration: 0.25)
+            box.text = "Note:"
+            dictation.start(
+                after: "Note:", ears: ears, current: { box.text },
+                update: {
+                    seen.drawnAsWordsLanded.append(DictationBar.draws(bar: true, dictation))
+                    box.text = $0
+                })
+            await turns { ears.began }
+            dictation.stop()
+            await turns { ears.transcripts == 1 }
+            ears.fails()
+            await turns { dictation.keptRecording }
+            dictation.transcribeAgain()
+            #expect(DictationBar.draws(bar: true, dictation))
+            await turns { ears.transcripts == 2 }
+            ears.hears("check the backups.")
+            await turns { box.text == "Note: check the backups." }
+            #expect(seen.drawnAsWordsLanded == [false])
+            #expect(dictation.state == .idle)
+            #expect(!DictationBar.draws(bar: true, dictation))
+            #expect(!dictation.awaitsKeys)
+        }
+
+        /// What waits on the words gets them in the take, on the bar too: Send while Try Again
+        /// runs sends them.
+        @Test func onTheBarSendDuringTryAgainSendsItsWords() async throws {
+            dictation.endMotion = .smooth(duration: 0.25)
+            try await gatewayFailed()
+            dictation.transcribeAgain()
+            let sent = Sent()
+            let box = box
+            dictation.sendOnceHeard { _ in sent.boxes.append(box.text) }
+            await turns { ears.transcripts == 2 }
+            ears.hears("check the backups.")
+            await turns { dictation.state == .idle }
+            #expect(sent.boxes == ["Note: check the backups."])
+            #expect(!DictationBar.draws(bar: true, dictation))
         }
 
         @Test func aSecondFailureOffersTryAgainAgain() async throws {

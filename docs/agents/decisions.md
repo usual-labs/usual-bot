@@ -821,7 +821,9 @@ read at Hermes `2bd378ed1b`.
   on the box's bottom edge. The keys going down and Stop with the keys up animate, with the keys.
   Send, ✕ and the start of Try Again are instant, in one frame: their height
   couldn't animate without steps or the row moving, and instant is fine where half animated
-  isn't. Try Again's words landing animate, and still step once (about 9 pt in a frame). Outside
+  isn't. The conversation above lands with them (after ✕, `boxResizesAtOnce`). A take that ends
+  with its words and no keys (Try Again, the limit) ends first, and its words animate into the
+  idle box: landed in the take's look first, the box shot 49 pt past its end. Outside
   a take the row's controls come and go as on `main` (`TakeSwap`). ✕ and Stop are on the idle buttons' circle, so `+` turning into ✕ changes only
   the glyph. Live words are grey
   and upright, not italic: grey already says they aren't yours yet, SF Arabic has no italic, and
