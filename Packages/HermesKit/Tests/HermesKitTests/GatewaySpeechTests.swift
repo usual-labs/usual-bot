@@ -140,11 +140,14 @@ struct GatewaySpeechTests {
         #expect(problem(.disconnected).hasPrefix("Can't reach your gateway"))
     }
 
+    /// The same words, and a call adds its Use On-device, which the message box doesn't have.
     @Test func callsSayWhatDictationSaysAboutSpeechToText() {
         let off = GatewayError.http(status: 400, message: "STT is disabled in config.yaml")
         #expect(
             GatewayTranscriber.problem(for: off, use: .call)
-                == GatewayTranscriber.problem(for: off, use: .dictation))
+                == "Speech-to-text is off. Turn it on in Hermes, or use On-device.")
+        #expect(
+            GatewayTranscriber.problem(for: off, use: .dictation) == "Speech-to-text is off. Turn it on in Hermes.")
         #expect(
             GatewayTranscriber.problem(for: GatewayError.http(status: 404, message: "Not Found"), use: .call)
                 == "Update Hermes to use Gateway calls, or use On-device.")

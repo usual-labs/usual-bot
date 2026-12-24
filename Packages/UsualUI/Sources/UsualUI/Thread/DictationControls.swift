@@ -66,8 +66,8 @@ struct MicButton: View {
                 button(spinning: true).disabled(true).accessibilityLabel(Text("Transcribing"))
             } else {
                 // Not disabled, which would dim the circle: one fill in every state of the take.
-                button(spinning: true).allowsHitTesting(false).accessibilityRemoveTraits(.isButton)
-                    .accessibilityLabel(Text(talking ? "Transcribing, then sending" : "Transcribing"))
+                button(spinning: true).allowsHitTesting(false).focusable(false).accessibilityRemoveTraits(.isButton)
+                    .accessibilityLabel(Text("Transcribing"))
             }
         } else {
             button()
@@ -129,7 +129,7 @@ struct MicButton: View {
         #endif
         // Its name alone; VoiceOver hears whether it goes through the gateway.
         .tip(
-            throughGateway && !talking && !dictation.isListening ? String(localized: "Dictate") : label,
+            throughGateway && !talking && !dictation.isActive ? String(localized: "Dictate") : label,
             shortcut: shortcut, hint: false
         )
         .accessibilityHint(
@@ -170,7 +170,9 @@ struct MicButton: View {
             if holding { return String(localized: "Let go to send") }
         #endif
         if talking { return String(localized: "Stop and send") }
-        if dictation.isListening { return String(localized: "Stop dictation") }
+        // Off once Send is pressed (`stopsOff`), and still Stop.
+        if dictation.isListening || stopsOff { return String(localized: "Stop dictation") }
+        if dictation.state == .transcribing { return String(localized: "Transcribing") }
         return throughGateway ? String(localized: "Dictate with your gateway") : String(localized: "Dictate")
     }
 

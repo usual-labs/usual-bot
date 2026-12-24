@@ -97,19 +97,22 @@ public final class GatewayTranscriber {
         if use == .call, let unreachable = unreachableProblem(error) { return unreachable }
         if case GatewayError.http(let status, let message) = error {
             let detail = message ?? ""
+            // A call offers Use On-device beside these; the message box doesn't (Try Again only).
             if detail.localizedCaseInsensitiveContains("stt is disabled") {
-                return String(
-                    localized: "Speech-to-text is off. Turn it on in Hermes, or use On-device.")
+                return use == .call
+                    ? String(localized: "Speech-to-text is off. Turn it on in Hermes, or use On-device.")
+                    : String(localized: "Speech-to-text is off. Turn it on in Hermes.")
             }
             if detail.localizedCaseInsensitiveContains("no stt provider") {
-                return String(
-                    localized: "Hermes has no speech-to-text. Set one up there, or use On-device.")
+                return use == .call
+                    ? String(localized: "Hermes has no speech-to-text. Set one up there, or use On-device.")
+                    : String(localized: "Hermes has no speech-to-text. Set one up there.")
             }
             // A route this Hermes doesn't have answers FastAPI's plain "Not Found".
             if status == 404, message == nil || detail == "Not Found" {
                 return use == .call
                     ? String(localized: "Update Hermes to use Gateway calls, or use On-device.")
-                    : String(localized: "Update Hermes to use Gateway dictation, or use On-device.")
+                    : String(localized: "Update Hermes to use Gateway dictation.")
             }
             if !detail.isEmpty { return String(localized: "The gateway couldn't transcribe that: \(detail)") }
         }

@@ -121,6 +121,11 @@ struct MessageBox: View {
         @State private var boxView = ViewProbe.Box()
         @Environment(\.composerStack) private var composerStack
     #endif
+    /// Mac: the draft had wrapped before this take, so the box stays open after it.
+    @State private var wrappedBeforeTake = false
+    /// Mac: the conversation a take just ended in, whose draft's lines in the one row decide the
+    /// layout (`expandsAbove`), in the same pass: not the take's words, which may have wrapped.
+    @State private var afterTake: Contact.ID?
     /// Mac: the conversation whose field measures taller than one line (`wrapIfTall`).
     @State private var tallIn: Contact.ID?
 
@@ -212,13 +217,13 @@ struct MessageBox: View {
     #endif
 
     /// iPhone chats: a draft that wraps beside the buttons keeps the text's own row with the keys
-    /// down too, so a tap in or out of the box doesn't re-wrap it or change the box's height. Not
-    /// for an empty box, whose placeholder can wrap at large text.
+    /// down too, so a tap in or out of the box doesn't re-wrap it or change the box's height. Mac:
+    /// after a take (`afterTake`). Not for an empty box, whose placeholder can wrap at large text.
     private var expandsAbove: CGFloat? {
         #if os(iOS)
             opensForTyping && !text.isEmpty ? oneLineAndAHalf : nil
         #else
-            nil
+            afterTake == conversation && !text.isEmpty ? Theme.zoomed(32, for: dynamicTypeSize) : nil
         #endif
     }
 
@@ -257,7 +262,14 @@ struct MessageBox: View {
                     attaching?.notice = intake.notice
                     if let notice = intake.notice { AccessibilityNotification.Announcement(notice.text).post() }
                 }
-                .onChange(of: text) { if text.isEmpty { wrapped = nil } else { wrapIfTall() } }
+                .onChange(of: text) {
+                    if text.isEmpty {
+                        wrapped = nil
+                        afterTake = nil
+                    } else {
+                        wrapIfTall()
+                    }
+                }
                 .dictateKey(
                     enabled: takesTyping && !inCall && !voiceNotes.isRecording, isListening: dictation.isListening,
                     start: startDictation,
@@ -348,11 +360,21 @@ struct MessageBox: View {
             // A hardware keyboard gets its focus back once the take ends.
             .onChange(of: dictation.isActive) { _, active in
                 if dictationBar, !active, pendingTake.refocuses(in: conversation) { focused = true }
+                #if os(macOS)
+                    // A take's words that wrapped don't keep the box open after it: the draft's own
+                    // lines decide, measured again in the one row.
+                    if active {
+                        wrappedBeforeTake = hasWrapped
+                    } else if !wrappedBeforeTake {
+                        wrapped = nil
+                        afterTake = conversation
+                    }
+                #endif
             }
             // Stop on the bar: the words are in, so the keys come up to edit them.
             .onChange(of: dictation.awaitsKeys) { _, waits in if dictationBar, waits { focused = true } }
             .onChange(of: dictation.sending != nil) { _, sending in
-                if dictationBar, sending {
+                if sending {
                     AccessibilityNotification.Announcement(String(localized: "Sending")).post()
                 }
             }
@@ -877,21 +899,28 @@ struct MessageBox: View {
                 VoiceNoteStopButton(recorder: voiceNotes)
             } else {
                 if lineDraws {
-                    DictationStatus(dictation: dictation)
-                        .padding(.trailing, DictationStatus.stopGap - 6)
-                        .testFrame("status")
-                }
-                if !inCall {
-                    MicButton(
-                        dictation: dictation, throughGateway: dictatesThroughGateway, talk: talk, talking: talking,
-                        sending: dictation.sending != nil, bar: dictationBar, oneLine: lineDraws, start: startDictation
-                    )
-                    // Drawn left, not given room: the group keeps its width, so nothing slides as a take ends.
-                    .offset(x: barDraws ? -DictationBar.stopShift : 0)
-                    .testFrame("mic")
+                    // Its own gap to Stop, so none is left once it gives way.
+                    HStack(spacing: 0) {
+                        DictationStatus(dictation: dictation).testFrame("status")
+                        micButton
+                    }
+                } else {
+                    micButton
                 }
                 sendButton
             }
+        }
+    }
+
+    @ViewBuilder private var micButton: some View {
+        if !inCall {
+            MicButton(
+                dictation: dictation, throughGateway: dictatesThroughGateway, talk: talk, talking: talking,
+                sending: dictation.sending != nil, bar: dictationBar, oneLine: lineDraws, start: startDictation
+            )
+            // Drawn left, not given room: the group keeps its width, so nothing slides as a take ends.
+            .offset(x: barDraws ? -DictationBar.stopShift : 0)
+            .testFrame("mic")
         }
     }
 

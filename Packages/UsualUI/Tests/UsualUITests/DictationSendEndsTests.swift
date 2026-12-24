@@ -34,8 +34,10 @@
             var sent = 0
             dictation.sendOnceHeard { _ in sent += 1 }
             await turns { ears.transcripts == 2 }
+            try #require(ears.transcripts == 2)
             ears.fails()
             await turns { dictation.sending == nil }
+            #expect(dictation.sending == nil)
             #expect(sent == 0)
             #expect(dictation.keptRecording)
             dictation.dismissProblem()

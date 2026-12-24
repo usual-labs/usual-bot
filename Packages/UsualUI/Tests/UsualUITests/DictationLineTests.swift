@@ -43,14 +43,32 @@
             .onGeometryChange(for: CGSize.self, of: \.size) { frames.each["box"] = CGRect(origin: .zero, size: $0) }
         }
 
-        private func listening(width: CGFloat = 600) async throws {
+        private func listening(width: CGFloat = 600, after draft: String = "") async throws {
+            try await open(width: width, after: draft)
+            await settle { ears.began }
+            try #require(ears.began, "the box didn't start listening")
+        }
+
+        private func open(width: CGFloat, after draft: String = "") async throws {
+            self.draft.text = draft
             host.rootView = AnyView(box(width: width).frame(height: 300, alignment: .bottom))
             host.frame = NSRect(x: 0, y: 0, width: width, height: 300)
             window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
             window.contentView = host
             window.orderFrontRegardless()
-            await settle { ears.began }
-            try #require(ears.began, "the box didn't start listening")
+        }
+
+        /// A click in the middle of what reported `name`.
+        private func click(_ name: String) throws {
+            let frame = try #require(frames.each[name], "no \(name) in \(frames.each.keys.sorted())")
+            let y = host.isFlipped ? frame.midY : host.bounds.height - frame.midY
+            let point = host.convert(CGPoint(x: frame.midX, y: y), to: nil)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let event = NSEvent.mouseEvent(
+                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+                window.sendEvent(event)
+            }
         }
 
         private func settle(until done: () -> Bool = { false }) async {
@@ -90,8 +108,9 @@
             #expect(try require(["attach"])[0] == row[0])
             #expect(frames.each["fill"] == nil)
             #expect(frames.each["call"] == nil)
-            // Timer · bars 8 pt apart, the bars 8 pt from Stop, Stop 6 pt from Send.
-            #expect(abs(row[3].minX - row[2].maxX - 8) < 0.5, "\(row)")
+            // Timer · bars 4 pt apart (8 to the eye: the bars start 2 pt in), the bars 8 pt from Stop,
+            // Stop 6 pt from Send.
+            #expect(abs(row[3].minX - row[2].maxX - 4) < 0.5, "\(row)")
             #expect(abs(row[4].minX - row[3].maxX - 8) < 0.5, "\(row)")
             #expect(abs(row[5].minX - row[4].maxX - 6) < 0.5, "\(row)")
             #expect(row[3].width == 60 && row[3].height == 18, "\(row[3])")
@@ -128,6 +147,50 @@
             #expect(row[3].maxX <= width - 8, "\(row[3])")
             #expect(frames.each["box"]?.width == width)
             #expect(boxHeight == 44)
+        }
+
+        /// "Preparing…" and "Sending…" give way too, at the narrowest: ✕, the field's 120 pt, Stop and
+        /// Send in order, with nothing over another.
+        @Test(arguments: ["starting", "sending"])
+        func aNarrowBoxKeepsTheFieldWhileStartingAndSending(state: String) async throws {
+            if state == "starting" {
+                ears.holdsPermission = true
+                try await open(width: 250)
+                await settle { frames.each["label"] != nil || frames.each["status"] != nil }
+            } else {
+                try await listening(width: 250)
+                ears.live("check")
+                await settle { draft.text == "check" }
+                try click("send")
+                await settle { ears.transcripts == 1 }
+                try #require(ears.transcripts == 1, "Send didn't stop the recording")
+            }
+            await settle()
+            let row = try require(["cancel", "field", "mic", "send"])
+            expectInOrder(row)
+            #expect(row[1].width >= 120, "\(row[1])")
+            #expect(row[3].maxX <= 250 - 8, "\(row[3])")
+            #expect(frames.each["label"] == nil, "\(frames.each)")
+            #expect(boxHeight == 44)
+            ears.answerPermission()
+            ears.hears("")
+        }
+
+        /// ✕ after words that wrapped gives back the box as it was: the draft on one row, 44 pt.
+        @Test func cancelAfterWrappedWordsGivesTheOneRowBack() async throws {
+            try await listening(after: "hello there")
+            ears.live(
+                Array(repeating: "check the backups before the release goes out", count: 3).joined(separator: " "))
+            await settle { draft.text.count > 40 }
+            await settle()
+            #expect(boxHeight > 44 + 20)
+            try click("cancel")
+            await settle { draft.text == "hello there" }
+            await settle()
+            #expect(draft.text == "hello there")
+            #expect(boxHeight == 44, "\(frames.each)")
+            let row = try require(["attach", "field", "send"])
+            expectInOrder(row)
         }
 
         /// The time from when listening began, not starting; held once it stopped.

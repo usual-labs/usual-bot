@@ -278,38 +278,44 @@ struct DictationStatus: View {
 
     /// The field's least width beside it, in a 28 pt row.
     static let fieldRoom: CGFloat = 120
-    /// Between the bars and Stop, where the buttons keep 6 pt.
+    /// Between what it shows and Stop, where the buttons keep 6 pt; none once it shows nothing.
     static let stopGap: CGFloat = 8
 
     var body: some View {
-        Group {
+        // Each state gives way to nothing, so the field keeps its room and nothing overlaps.
+        ViewThatFits(in: .horizontal) {
             if dictation.sending != nil {
                 // ellipsis: under way, nothing to press
                 label(String(localized: "Sending…"))
             } else if let since = dictation.listenedSince {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Self.stopGap) {
-                        time(since)
-                        DictationWaveform(
-                            levels: dictation.levels, transcribing: dictation.state == .transcribing,
-                            height: size * 18 / 28
-                        )
-                        .frame(width: size * 60 / 28)
-                        .testFrame("bars")
-                    }
+                // 4 pt apart: the bars start 2 pt into their frame, so 8 pt to the eye.
+                HStack(spacing: 4) {
                     time(since)
-                    Color.clear.frame(width: 0)
+                    DictationWaveform(
+                        levels: dictation.levels, transcribing: dictation.state == .transcribing,
+                        height: size * 18 / 28
+                    )
+                    .frame(width: size * 60 / 28)
+                    .testFrame("bars")
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Recording"))
-                // Read where VoiceOver is, not announced each second.
-                .accessibilityValue(Text(VoiceNoteRecorder.clock(dictation.listened(at: .now) ?? 0)))
+                .padding(.trailing, Self.stopGap)
+                time(since).padding(.trailing, Self.stopGap)
             } else {
                 // ellipsis: under way, nothing to press
                 label(String(localized: "Preparing…"))
             }
+            Color.clear.frame(width: 0)
         }
         .frame(height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            dictation.sending != nil
+                ? Text("Sending") : dictation.listenedSince == nil ? Text("Preparing") : Text("Recording")
+        )
+        // Read where VoiceOver is, not announced each second.
+        .accessibilityValue(
+            dictation.listenedSince != nil && dictation.sending == nil
+                ? Text(VoiceNoteRecorder.clock(dictation.listened(at: .now) ?? 0)) : Text(verbatim: ""))
     }
 
     /// M:SS since listening began; still once it stopped.
@@ -331,5 +337,7 @@ struct DictationStatus: View {
             .foregroundStyle(Theme.secondaryInk)
             .lineLimit(1)
             .fixedSize()
+            .testFrame("label")
+            .padding(.trailing, Self.stopGap)
     }
 }
