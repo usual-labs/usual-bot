@@ -72,6 +72,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   it waits for has started, which failed `SecretPromptTests` and `RunningRoutinesTests` on CI.
   `waitUntil` therefore takes a main-actor turn in each poll, as `waitUntilOnMain` does; a wait of
   your own needs the same.
+- **A scripted gateway answers off the main actor.** A canonical link closes its socket when a
+  call's ping goes unanswered for 19 s (`JSONRPCChannel.probe`), and a `FakeSocket` handed out by
+  `makeSocket: { _ in socket }` can't be dialled again. A responder started with `Task {}` in a
+  `@MainActor` suite runs on the main actor, so a stall like the one above dropped the link for good
+  and the chat never attached (`SecretPromptTests`, CI, 24 December 2026). Use `Task.detached`, as
+  the `serve` helpers do.
 - **A reply and the events after it reach a chat in either order.** A call's reply goes back
   through the channel actor before the caller resumes; an event goes straight to the chat's stream.
   So a scripted gateway must say the same thing in both, as Hermes does: `QueueTests` answered
