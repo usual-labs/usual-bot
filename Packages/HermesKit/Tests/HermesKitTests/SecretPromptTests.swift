@@ -189,7 +189,12 @@ struct SecretPromptTests {
             var answered = 0
             while !Task.isCancelled {
                 let sent = socket.sent
-                for frame in sent[min(answered, sent.count)...] {
+                // One frame at a time: the channel writes on its own actor, so the next request
+                // can land while this snapshot is being answered. Taking `sent.count` afterwards
+                // would skip that request, and the chat would never attach.
+                while answered < sent.count {
+                    let frame = sent[answered]
+                    answered += 1
                     guard let id = frame["id"]?.intValue, let method = frame["method"]?.stringValue else { continue }
                     let result: String
                     switch method {
@@ -201,7 +206,6 @@ struct SecretPromptTests {
                     }
                     socket.deliver(#"{"jsonrpc":"2.0","id":\#(id),"result":\#(result)}"#)
                 }
-                answered = sent.count
                 // sleep-ok: the fake socket has no signal for a new frame
                 try? await Task.sleep(for: .milliseconds(5))
             }

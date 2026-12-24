@@ -72,6 +72,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   it waits for has started, which failed `SecretPromptTests` and `RunningRoutinesTests` on CI.
   `waitUntil` therefore takes a main-actor turn in each poll, as `waitUntilOnMain` does; a wait of
   your own needs the same.
+- **A fake gateway that answers a snapshot of `socket.sent` and then moves its cursor to the live
+  count skips a request that arrived in between.** The channel writes on its own actor, so
+  `profiles.list` or `session.resume` can land after the snapshot; the chat never attaches, and
+  `SecretPromptTests.connect` waits until `waitUntilOnMain` gives up. Advance the cursor one frame
+  at a time.
 - **A reply and the events after it reach a chat in either order.** A call's reply goes back
   through the channel actor before the caller resumes; an event goes straight to the chat's stream.
   So a scripted gateway must say the same thing in both, as Hermes does: `QueueTests` answered
