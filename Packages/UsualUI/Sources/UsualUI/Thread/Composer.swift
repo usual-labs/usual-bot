@@ -42,13 +42,6 @@ struct Composer: View {
     @State private var showsAllBars = false
     /// The limit notice's Switch Model has the model list open.
     @State private var picksModelForLimit = false
-    #if os(iOS)
-        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-        /// The chat's height over the keyboard (`ChatBars`) and the box's, at the accessibility
-        /// sizes (`sideQuestionRoom`).
-        @Environment(\.chatPaneHeight) private var paneHeight
-        @State private var boxHeight: CGFloat = 0
-    #endif
 
     var body: some View {
         // The goal, the queue, background work, branches and notices float above the box.
@@ -78,12 +71,6 @@ struct Composer: View {
                 .showsOverComposer()
             }
             box
-                #if os(iOS)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                        guard dynamicTypeSize.isAccessibilitySize else { return }
-                        boxHeight = height
-                    }
-                #endif
         }
         .connectionNoticeWait($connectionNoted)
         // Back to one bar when the others go, and in the next chat.
@@ -178,7 +165,7 @@ struct Composer: View {
             BranchesBar(branches: thread.branches).id(chatID)
         case .sideQuestion(let id, _):
             if let question = thread.sideQuestions.first(where: { $0.id == id }) {
-                SideQuestionCard(question: question, room: sideQuestionRoom) { thread.dismiss(question) }
+                SideQuestionCard(question: question) { thread.dismiss(question) }
             }
         case .queue:
             QueuedMessages(thread: thread)
@@ -187,25 +174,6 @@ struct Composer: View {
         case .allowed:
             AllowedInChat(commands: thread.allowedInChat, hide: thread.hideAllowedInChat, open: showAllowed)
         }
-    }
-
-    /// iPhone at the accessibility sizes: the most a side question's card may take.
-    private var sideQuestionRoom: CGFloat? {
-        #if os(iOS)
-            guard dynamicTypeSize.isAccessibilitySize else { return nil }
-            return Self.sideQuestionRoom(pane: paneHeight, box: boxHeight)
-        #else
-            nil
-        #endif
-    }
-
-    /// The card and the box (a call's tray is inside it) keep to half of the chat's height over
-    /// the keyboard, `pane`: the conversation keeps the other half, less its bars. That height
-    /// changes as the keyboard comes and goes and the phone turns. What doesn't fit scrolls inside
-    /// the card. `nil` until both are measured: the card then keeps the row's cap.
-    nonisolated static func sideQuestionRoom(pane: CGFloat, box: CGFloat) -> CGFloat? {
-        guard pane > 0, box > 0 else { return nil }
-        return max(0, pane / 2 - box)
     }
 
     private var box: some View {
@@ -329,11 +297,3 @@ extension EnvironmentValues {
     /// Where message boxes keep what's typed and not sent; without it nothing is kept.
     @Entry var drafts: Drafts?
 }
-
-#if os(iOS)
-    extension EnvironmentValues {
-        /// iPhone: the chat's height between the navigation bar and the keyboard or the home
-        /// indicator (`ChatBars`).
-        @Entry var chatPaneHeight: CGFloat = 0
-    }
-#endif

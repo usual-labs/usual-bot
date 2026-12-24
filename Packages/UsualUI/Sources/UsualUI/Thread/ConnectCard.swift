@@ -125,55 +125,31 @@ private struct ConnectRow: View {
     let canAnswer: Bool
     let connect: () -> Void
     let retry: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                // The button under the app's name: beside it, at its own width, it left the name
-                // a letter or two a line.
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
-                        initial
-                        named
-                    }
-                    action
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                HStack(spacing: 10) {
-                    initial
-                    named
-                    Spacer(minLength: 8)
-                    action.fixedSize()
+        HStack(spacing: 10) {
+            Text(String(target.title.prefix(1)))
+                .zoomedFont(size: 13, weight: .semibold)
+                .foregroundStyle(Theme.ink)
+                .zoomedFrame(width: 28, height: 28)
+                .background(.fill.secondary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(target.title)
+                    .scaledFont(size: 14)
+                    .foregroundStyle(Theme.ink)
+                if let status {
+                    Text(status)
+                        .scaledFont(size: 12.5)
+                        .foregroundStyle(isProblem ? Theme.danger : Theme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            action.fixedSize()
         }
         .padding(.vertical, 10)
-    }
-
-    private var initial: some View {
-        Text(String(target.title.prefix(1)))
-            .zoomedFont(size: 13, weight: .semibold)
-            .foregroundStyle(Theme.ink)
-            .zoomedFrame(width: 28, height: 28)
-            .background(.fill.secondary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .accessibilityHidden(true)
-    }
-
-    private var named: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(target.title)
-                .scaledFont(size: 14)
-                .foregroundStyle(Theme.ink)
-            if let status {
-                Text(status)
-                    .scaledFont(size: 12.5)
-                    .foregroundStyle(isProblem ? Theme.danger : Theme.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var action: some View {
