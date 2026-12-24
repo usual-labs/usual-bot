@@ -752,7 +752,8 @@ read at Hermes `2bd378ed1b`.
   written through the call's own thread, since a chat switch ends it after the pane has moved
   on. It's in at once: during a reply, before the turn's rows, after your words, so it can't cut
   the reply in two (waiting for the reply's end lost it behind a long one). Just in, it grows as
-  the tray goes, which gives up as much room, so the chat above stays put. It isn't news (no New
+  the tray goes, which gives up as much room, so the chat above stays put; its gap in the
+  transcript stack grows with it (`growsIn`), or the gap alone moved the chat 12 pt at once. It isn't news (no New
   messages, unread or notification), and is put back on a reload after the nearest row the
   gateway's history has, past Stopped lines, notices and the app's other rows. It isn't the
   gateway's, so another device doesn't see it. The Mac only for now: iPhone's demo has none.
