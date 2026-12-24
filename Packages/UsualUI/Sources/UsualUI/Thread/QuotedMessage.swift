@@ -30,19 +30,69 @@ struct QuotedMessage: Hashable {
     init(author: String, text: String, mention: String? = nil) {
         self.author = author
         self.mention = mention
-        // Plain words: no attachment, `MEDIA:` or widget lines, no Markdown marks.
-        let lines = AttachmentRef.split(text).text.split(whereSeparator: \.isNewline)
+        // Plain words: no attachment, `MEDIA:`, widget or table lines, no Markdown marks.
+        let kept = AttachmentRef.split(text).text.split(whereSeparator: \.isNewline)
             .filter {
                 !$0.trimmingCharacters(in: .whitespaces).hasPrefix("MEDIA:") && !MarkdownBlock.isDeliveryMarker($0)
                     && WidgetDirective.parse($0) == nil
             }
-        let joined = lines.joined(separator: " ")
+        let (lines, headers) = Self.withoutTables(kept)
+        // A message that's only a table is quoted as its columns' names.
+        let joined =
+            lines.contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            ? lines.joined(separator: " ") : headers.joined(separator: ", ")
         let flat =
             (try? AttributedString(
                 markdown: joined, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             .map { String($0.characters) } ?? joined
         excerpt = flat.count > 200 ? String(flat.prefix(200)) + "…" : flat
         quoted = [excerpt]
+    }
+
+    /// `lines` without their tables' rows (a header, its `|---|` line and the rows under it), and
+    /// the first table's header cells that have words. Pipes in a code block stay.
+    static func withoutTables(_ lines: [Substring]) -> (lines: [Substring], headers: [String]) {
+        var kept: [Substring] = []
+        var headers: [String] = []
+        var inFence = false
+        var inTable = false
+        for line in lines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") { inFence.toggle() }
+            if inTable, !inFence, trimmed.contains("|") { continue }
+            inTable = false
+            if !inFence, isTableSeparator(trimmed), let header = kept.last, header.contains("|") {
+                kept.removeLast()
+                if headers.isEmpty { headers = cells(of: header) }
+                inTable = true
+                continue
+            }
+            kept.append(line)
+        }
+        return (kept, headers)
+    }
+
+    /// A table's line under its header: cells of dashes, each maybe with a colon at either end.
+    private static func isTableSeparator(_ line: String) -> Bool {
+        guard line.contains("-") else { return false }
+        var cells = line.split(separator: "|", omittingEmptySubsequences: false)
+        if line.hasPrefix("|") { cells.removeFirst() }
+        if line.hasSuffix("|"), !cells.isEmpty { cells.removeLast() }
+        guard line.contains("|") || cells.count > 1 else { return false }
+        return !cells.isEmpty
+            && cells.allSatisfy { cell in
+                let cell = cell.trimmingCharacters(in: .whitespaces)
+                let dashes = cell.drop { $0 == ":" }.reversed().drop { $0 == ":" }
+                return !dashes.isEmpty && dashes.allSatisfy { $0 == "-" }
+                    && cell.count - dashes.count <= 2
+            }
+    }
+
+    private static func cells(of row: Substring) -> [String] {
+        row.trimmingCharacters(in: .whitespaces)
+            .split(separator: "|", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
     }
 
     /// One kept in a draft, as `saved` wrote it.

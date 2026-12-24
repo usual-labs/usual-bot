@@ -12,6 +12,20 @@ struct ReplyTests {
                 == "> Atlas: Turbopuffer fits best. - cheapest - fast\n\nStart the trial")
     }
 
+    @Test func aQuoteLeavesATablesRowsOut() {
+        let quote = QuotedMessage(author: "Atlas", text: "Here:\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nDone.")
+        #expect(quote.excerpt == "Here: Done.")
+    }
+
+    @Test func aQuoteOfOnlyATableIsItsColumnsNames() {
+        #expect(QuotedMessage(author: "Atlas", text: "| A | B |\n|---|---|\n| 1 | 2 |").excerpt == "A, B")
+        // An empty header is left out; pipes in a code block are kept.
+        #expect(
+            QuotedMessage(author: "Atlas", text: "| | **Runs on** | Cost |\n| --- | :--- | ---: |\n| x | y | z |")
+                .excerpt == "Runs on, Cost")
+        #expect(QuotedMessage(author: "Atlas", text: "```\n| A | B |\n|---|---|\n```").excerpt.contains("| A | B |"))
+    }
+
     @Test func aRoomReplyAddressesTheQuotedAgent() {
         let quote = QuotedMessage(author: "Shiv", text: "Accepted.", mention: "shiv")
         #expect([quote].message("Ship card 5") == "> Shiv: Accepted.\n\n@shiv Ship card 5")

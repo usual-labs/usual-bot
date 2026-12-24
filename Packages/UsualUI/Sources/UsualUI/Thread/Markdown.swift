@@ -27,7 +27,6 @@ enum MarkdownBlock: Equatable {
     /// reply being written), and parsing every message each time made long chats slow.
     @MainActor static func blocks(of markdown: String) -> [MarkdownBlock] {
         if let blocks = parsed.value(markdown) { return blocks }
-        parses += 1
         #if DEBUG
             ParseCounts.shared.add(markdown)
         #endif
@@ -38,8 +37,6 @@ enum MarkdownBlock: Equatable {
 
     @MainActor private static var parsed = RecentCache<String, [MarkdownBlock]>(limit: 500)
     @MainActor static var cacheSizes: (newer: Int, older: Int) { parsed.sizes }
-    /// How many times `blocks(of:)` parsed rather than remembered, for tests to count.
-    @MainActor private(set) static var parses = 0
 
     /// Splits a reply into blocks: `MEDIA:` lines (Hermes's line-level file delivery) become media
     /// blocks, `::preview` lines widgets, and everything between them is Markdown.
@@ -249,7 +246,7 @@ enum MarkdownBlock: Equatable {
 }
 
 #if DEBUG
-    /// Tests: `MarkdownBlock.parses` for the texts a test watches, which other tests parsing at
+    /// Tests: how many times `MarkdownBlock.blocks(of:)` parsed each of the texts a test watches, which other tests parsing at
     /// the same time don't move. Other texts aren't kept.
     final class ParseCounts: @unchecked Sendable {
         static let shared = ParseCounts()
