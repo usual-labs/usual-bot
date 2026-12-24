@@ -56,25 +56,30 @@ import Testing
         #expect(rig.shown.first?.fading == true)
     }
 
-    /// The call tray went and the banner's × slid under a pointer that didn't move: no tooltip
-    /// for it until the pointer leaves it; one that moved there shows as ever.
-    @Test func aControlThatSlidUnderAStillPointerWaitsForItToLeave() {
+    /// The call tray went and the banner's × slid under a pointer that didn't move: its tooltip
+    /// waits out the hold, then shows as for a pointer that came to rest there. One that moved
+    /// there, or came after the hold, shows as ever.
+    @Test func aControlThatSlidUnderAStillPointerWaitsOutTheHold() {
         let rig = Rig()
         let hide = Control("Hide")
-        rig.machine.holdStill(at: rig.pointer)
+        rig.machine.holdStill(at: rig.pointer, until: rig.now.addingTimeInterval(0.75))
         rig.machine.entered(hide)
-        rig.rest()
         #expect(rig.shown.isEmpty)
-        rig.machine.exited(hide)
-        rig.machine.entered(hide)
+        #expect(rig.waiting.map(\.delay) == [0.75 + TooltipTiming.delay])
         rig.rest()
         #expect(rig.shown.map(\.text) == ["Hide"])
+
         let moved = Rig()
-        moved.machine.holdStill(at: moved.pointer)
+        moved.machine.holdStill(at: moved.pointer, until: moved.now.addingTimeInterval(0.75))
         moved.pointer.x += 5
         moved.machine.entered(hide)
-        moved.rest()
-        #expect(moved.shown.map(\.text) == ["Hide"])
+        #expect(moved.waiting.map(\.delay) == [TooltipTiming.delay])
+
+        let later = Rig()
+        later.machine.holdStill(at: later.pointer, until: later.now.addingTimeInterval(0.75))
+        later.now = later.now.addingTimeInterval(1)
+        later.machine.entered(hide)
+        #expect(later.waiting.map(\.delay) == [TooltipTiming.delay])
     }
 
     @Test func leavingBeforeTheRestShowsNothing() {

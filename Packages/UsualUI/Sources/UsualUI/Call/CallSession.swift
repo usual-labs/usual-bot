@@ -28,6 +28,9 @@ final class CallSession {
     @ObservationIgnored private let picksEngine: Bool
     /// Hung up: nothing starts after this, whatever was still waiting on the gateway.
     private(set) var isOver = false
+    /// Raised by every engine change and by hanging up. Whatever comes back from a wait to find
+    /// it raised ends the engine it made and gives up, so only the newest engine is ever on.
+    private var generation = 0
     /// Where the engine choice, the gateway's answer and the clock come from; tests replace them.
     @ObservationIgnored var hooks = Hooks()
 
@@ -65,8 +68,9 @@ final class CallSession {
     /// Picks the engine (`CallSettings.resolve`) and starts the call. `false` when the chosen
     /// engine can't run: the settings should open, to choose another.
     @discardableResult func begin() async -> Bool {
+        let mine = generation
         guard picksEngine else {
-            await startCall()
+            await startCall(mine)
             return true
         }
         let choice = hooks.choice()
@@ -77,15 +81,15 @@ final class CallSession {
                 liveStatus = try? await voiceLive.status(profile: profile)
             }
         }
-        // Hung up while the gateway answered: no engine starts with no call to show it.
-        guard !isOver else { return true }
+        // Hung up or switched while the gateway answered: what came later stands.
+        guard generation == mine else { return true }
         let engine = CallSettings.resolve(choice: choice, status: liveStatus)
         if case .unavailable(let problem) = engine {
             engineProblem = problem
             return false
         }
         if let made = hooks.engine.map({ $0(engine) }) ?? makeEngine(engine) { call = made }
-        await startCall()
+        await startCall(mine)
         return true
     }
 
@@ -100,22 +104,29 @@ final class CallSession {
         }
     }
 
-    /// Starts the engine unless the call is over, and ends it again if the call ended meanwhile.
-    private func startCall() async {
-        guard !isOver else { return }
+    /// Starts the engine unless something changed since `mine`, and ends it again if something
+    /// did while it started.
+    private func startCall(_ mine: Int) async {
+        guard generation == mine, !isOver else { return }
         let engine = call
         await engine.start()
-        if isOver { engine.end() }
+        if generation != mine { engine.end() }
+    }
+
+    /// Ends the engine on now for another; what was still on its way to start gives up.
+    private func replace(with engine: any CallEngine) {
+        generation += 1
+        call.end()
+        engineProblem = nil
+        call = engine
     }
 
     /// The engine setting changed: end this call and start one with the new engine. The clock
     /// goes on: it's still one call to you.
     @discardableResult func restart() async -> Bool {
         guard !isOver else { return true }
-        call.end()
-        engineProblem = nil
         cameFromGateway = false
-        call = VoiceCall(thread: call.thread)
+        replace(with: VoiceCall(thread: call.thread))
         return await begin()
     }
 
@@ -124,10 +135,8 @@ final class CallSession {
     func useOnDevice() async {
         guard !isOver else { return }
         cameFromGateway = call is GatewayCall
-        call.end()
-        engineProblem = nil
-        call = VoiceCall(thread: call.thread)
-        await startCall()
+        replace(with: VoiceCall(thread: call.thread))
+        await startCall(generation)
     }
 
     /// The recognizer hears no words: go on with the Bot's own speech-to-text, leaving the setting
@@ -135,10 +144,8 @@ final class CallSession {
     func useGateway() async {
         guard !isOver, let transcriber = services.transcriber, let speaker = services.speaker else { return }
         cameFromGateway = false
-        call.end()
-        engineProblem = nil
-        call = GatewayCall(thread: call.thread, profile: profile, transcriber: transcriber, speaker: speaker)
-        await startCall()
+        replace(with: GatewayCall(thread: call.thread, profile: profile, transcriber: transcriber, speaker: speaker))
+        await startCall(generation)
     }
 
     /// What the view saw the engine's phase become.
@@ -151,6 +158,7 @@ final class CallSession {
     func hangUp() -> Int? {
         guard !isOver else { return nil }
         isOver = true
+        generation += 1
         call.end()
         let now = hooks.now()
         clock.take(.ended, at: now)

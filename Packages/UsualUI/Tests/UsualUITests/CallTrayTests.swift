@@ -98,6 +98,7 @@
                 still = now == seen ? still + 1 : 0
                 seen = now
             }
+            #expect(frames == nil || still >= 4, "The frames never settled in \(turns) turns.")
             if let content = window.contentView { read(content) }
             window.contentView = nil
         }

@@ -57,7 +57,7 @@
         }
 
         func entered(_ view: TooltipAnchorView) { machine.entered(view) }
-        func holdStill(at pointer: CGPoint) { machine.holdStill(at: pointer) }
+        func holdStill(at pointer: CGPoint, until: Date) { machine.holdStill(at: pointer, until: until) }
         func exited(_ view: TooltipAnchorView) { machine.exited(view) }
         func changed(_ view: TooltipAnchorView) {
             showingChange = true

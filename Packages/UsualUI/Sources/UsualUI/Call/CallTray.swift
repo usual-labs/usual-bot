@@ -6,10 +6,15 @@ import SwiftUI
 /// the call's time, then settings, mute and End over Send. A hearing notice or a failure is a line
 /// above the row. No transcript: the call's words are in the chat. The iPhone keeps `CallBar`.
 struct CallTray: View {
-    let contact: Contact
+    /// The call's own Bot, kept as it started: a chat switch builds the tray again for the next
+    /// chat before it goes, and the tray going shows the call's Bot until it's gone.
+    @State private var contact: Contact
     let end: () -> Void
     @State private var session: CallSession
     @State private var settingsOpen = false
+    /// VoiceOver goes into the settings as they open and back to the gear as they close.
+    @AccessibilityFocusState private var voiceOver: Focus?
+    private enum Focus: Hashable { case gear, settings }
     /// Your loudness, newest last, as many as the row could show.
     @State private var heard: [Double] = []
     @Environment(\.scenePhase) private var scenePhase
@@ -21,8 +26,6 @@ struct CallTray: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.trayPopUp) private var popUp
     #if os(macOS)
-        /// The gear, whose left the tray's tooltips sit at (`tooltipsBeside`).
-        @State private var gearMark = TooltipClearance()
         @State private var gearView = ViewProbe.Box()
         @State private var settingsView = ViewProbe.Box()
     #endif
@@ -42,7 +45,7 @@ struct CallTray: View {
     }
 
     private init(contact: Contact, session: CallSession, end: @escaping () -> Void) {
-        self.contact = contact
+        _contact = State(initialValue: contact)
         self.end = end
         _session = State(initialValue: session)
     }
@@ -95,7 +98,10 @@ struct CallTray: View {
             heard.append(call.phase == .listening && !call.muted ? levels.last ?? 0 : 0)
             if heard.count > 200 { heard.removeFirst(heard.count - 200) }
         }
-        .onChange(of: settingsOpen, initial: true) { _, open in popUp?.content = open ? AnyView(settings) : nil }
+        .onChange(of: settingsOpen, initial: true) { was, open in
+            popUp?.content = open ? AnyView(settings) : nil
+            if open { voiceOver = .settings } else if was { voiceOver = .gear }
+        }
         #if os(macOS)
             // As a pop-up does: Esc or a click anywhere else closes it, and the click goes on.
             .onKeyEvents([.keyDown, .leftMouseDown, .rightMouseDown], enabled: settingsOpen) { event in
@@ -134,49 +140,34 @@ struct CallTray: View {
                 .callBarRole(.dots)
             TrayTimer(clock: session.clock, showing: timerShowing)
                 .callBarRole(.pill)
-            besideGear(
-                TrayButton(
-                    systemImage: "gearshape", label: String(localized: "Call settings"),
-                    look: settingsOpen ? .selected : .plain
-                ) { settingsOpen.toggle() },
-                marks: true
-            )
+            TrayButton(
+                systemImage: "gearshape", label: String(localized: "Call settings"),
+                look: settingsOpen ? .selected : .plain
+            ) { settingsOpen.toggle() }
+            .accessibilityAddTraits(settingsOpen ? .isSelected : [])
+            .accessibilityValue(settingsOpen ? Text("Open") : Text(""))
+            .accessibilityFocused($voiceOver, equals: .gear)
+            #if os(macOS)
+                .background(ViewProbe(box: gearView))
+            #endif
             .callBarRole(.button)
-            besideGear(
-                TrayButton(
-                    systemImage: call.muted && !failed ? "mic.slash" : "mic",
-                    label: call.muted && !failed ? String(localized: "Unmute") : String(localized: "Mute"),
-                    // A failed call has nothing to mute.
-                    look: failed ? .off : call.muted ? .on : .plain
-                ) { session.call.muted.toggle() }
-                .accessibilityAddTraits(call.muted && !failed ? .isSelected : [])
-            )
+            TrayButton(
+                systemImage: call.muted && !failed ? "mic.slash" : "mic",
+                label: call.muted && !failed ? String(localized: "Unmute") : String(localized: "Mute"),
+                // A failed call has nothing to mute.
+                look: failed ? .off : call.muted ? .on : .plain
+            ) { session.call.muted.toggle() }
+            .accessibilityAddTraits(call.muted && !failed ? .isSelected : [])
             .callBarRole(.button)
-            besideGear(
-                TrayButton(
-                    systemImage: "phone.down.fill", label: String(localized: "End call"), look: .end,
-                    shortcut: "⇧⌘H", action: hangUp
-                )
-                // Not Esc, which also closes menus and cancels a reply: a missed one would hang up.
-                .keyboardShortcut("h", modifiers: [.command, .shift])
+            TrayButton(
+                systemImage: "phone.down.fill", label: String(localized: "End call"), look: .end,
+                shortcut: "⇧⌘H", action: hangUp
             )
+            // Not Esc, which also closes menus and cancels a reply: a missed one would hang up.
+            .keyboardShortcut("h", modifiers: [.command, .shift])
             .callBarRole(.button)
         }
         .padding(.vertical, inset)
-    }
-
-    /// The tray's buttons show their tooltips before the gear, over the time and the voice,
-    /// which are no controls, rather than over what's above the box (the usage banner's ×).
-    @ViewBuilder private func besideGear(_ button: some View, marks: Bool = false) -> some View {
-        #if os(macOS)
-            if marks {
-                button.tooltipsBeside(gearMark).tooltipMark(gearMark).background(ViewProbe(box: gearView))
-            } else {
-                button.tooltipsBeside(gearMark)
-            }
-        #else
-            button
-        #endif
     }
 
     private var failed: Bool {
@@ -193,6 +184,9 @@ struct CallTray: View {
     private var settings: some View {
         TraySettings(session: session)
             .frame(width: 360)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text("Call settings"))
+            .accessibilityFocused($voiceOver, equals: .settings)
             #if os(macOS)
                 .background(ViewProbe(box: settingsView))
             #endif

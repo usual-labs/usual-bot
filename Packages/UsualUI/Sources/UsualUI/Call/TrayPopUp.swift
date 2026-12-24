@@ -19,33 +19,43 @@ struct TrayPopUpShown: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
-/// A press the pointer didn't aim: when the tray comes or goes, what's around the box slides, and
-/// a pointer left where it was, say on End, is over something else, such as the usage banner's ×.
-/// Until the pointer moves, a press there does nothing, mouse-up included, and that control's
-/// tooltip waits (`TooltipMachine.holdStill`) until the pointer leaves it.
+/// A press the pointer didn't aim: when the tray comes or goes, the box and the bars over it slide,
+/// and a pointer left where it was, say on End, is over something else, such as the usage banner's
+/// ×. For the slide and one double-click's time after it, one plain left press there is dropped,
+/// with its mouse-up; then the hold is over. Anything else ends it at once and goes through: a
+/// press elsewhere, a right-click or a modified click. A drag from the dropped press gets the press
+/// back. That control's tooltip waits out the hold too (`TooltipMachine.holdStill`).
 struct PointerHold: Equatable {
     /// Where the pointer was when things moved under it, on screen; `nil` while nothing is held.
     private(set) var at: CGPoint?
-    /// A press was kept from the app: its mouse-up is too.
+    private var until = Date.distantPast
+    /// A press was kept from the app: its mouse-up is too, or a drag gets it back.
     private var keptPress = false
 
     var isOn: Bool { at != nil || keptPress }
 
-    /// Things moved in `region` (on screen); held only if the pointer is in it.
-    mutating func begin(pointer: CGPoint, region: CGRect) {
+    /// Things moved in `region` (on screen); held until `until` if the pointer is in it.
+    mutating func begin(pointer: CGPoint, region: CGRect, until: Date) {
         at = region.contains(pointer) ? pointer : nil
+        self.until = until
         keptPress = false
     }
 
-    /// A mouse-down at `pointer`: `true` keeps it from the app. One anywhere else ends the hold.
-    mutating func press(at pointer: CGPoint) -> Bool {
+    /// A mouse-down at `pointer`: `true` keeps it from the app. `plain`: the left button, with no
+    /// modifier keys.
+    mutating func press(at pointer: CGPoint, plain: Bool, now: Date) -> Bool {
         guard let at else { return false }
-        guard hypot(pointer.x - at.x, pointer.y - at.y) < 1 else {
-            self.at = nil
-            return false
-        }
+        self.at = nil
+        guard plain, now < until, hypot(pointer.x - at.x, pointer.y - at.y) < 1 else { return false }
         keptPress = true
         return true
+    }
+
+    /// The pointer dragged with the button down: `true` when it was the kept press, which the app
+    /// should then get after all.
+    mutating func dragged() -> Bool {
+        defer { keptPress = false }
+        return keptPress
     }
 
     /// A mouse-up: kept if its mouse-down was.
@@ -54,6 +64,13 @@ struct PointerHold: Equatable {
         return keptPress
     }
 }
+
+#if os(macOS)
+    extension EnvironmentValues {
+        /// The message box and the bars over it, which slide together when the tray comes or goes.
+        @Entry var composerStack: ViewProbe.Box? = nil
+    }
+#endif
 
 extension View {
     /// `content` over the chat: its right edge on this view's, its bottom `gap` above this view's top.

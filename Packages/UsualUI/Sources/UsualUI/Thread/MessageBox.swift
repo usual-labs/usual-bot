@@ -112,7 +112,10 @@ struct MessageBox: View {
     @State private var trayPopUp = TrayPopUp()
     #if os(macOS)
         @State private var pointerHold = PointerHold()
+        /// The press `pointerHold` kept, for a drag from it to get back.
+        @State private var keptPress: NSEvent?
         @State private var boxView = ViewProbe.Box()
+        @Environment(\.composerStack) private var composerStack
     #endif
     /// Mac: the conversation whose field measures taller than one line (`wrapIfTall`).
     @State private var tallIn: Contact.ID?
@@ -336,21 +339,85 @@ struct MessageBox: View {
                     items: menu, highlighted: min(highlighted, menu.count - 1), highlight: { highlighted = $0 },
                     pick: pick)
             }
-            VStack(spacing: 0) {
-                // Grown out of the box frame by frame (`Reveal`), so the room the chat leaves for
-                // the box follows it, and clipped to it. Under Reduce Motion it comes whole, and
-                // only fades.
-                RevealSlot(shows: tray != nil) {
-                    if let tray {
-                        VStack(spacing: 0) {
-                            tray
-                            Hairline()
-                        }
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { trayHeight = $0 }
+            VStack(alignment: .leading, spacing: 4) {
+                if let quotes, !quotes.wrappedValue.isEmpty { QuoteChips(quotes: quotes).id(conversation) }
+                if editing?.wrappedValue == true {
+                    ReplyChip(
+                        text: editingLabel ?? String(localized: "Editing your last message"),
+                        cancelLabel: String(localized: "Stop editing")
+                    ) {
+                        // The box goes back to what you had typed before.
+                        editing?.wrappedValue = false
+                        selection = TextSelection(insertionPoint: text.endIndex)
                     }
                 }
-                row
+                if let attaching {
+                    if !attaching.attachments.isEmpty || videos.isPreparing {
+                        AttachmentChips(
+                            attachments: attaching.$attachments, voiceNotes: voiceNotes, videos: videos,
+                            putBack: { putBack($0, $1) })
+                    }
+                    attachmentNote
+                }
+                // At accessibility text sizes the text always gets the whole width.
+                ComposerLayout(
+                    expanded: expanded || dynamicTypeSize.isAccessibilitySize, expandsAbove: expandsAbove,
+                    wrappedIndent: Self.expandedLeading - fieldLeading
+                ) {
+                    if dictation.isActive {
+                        // ✕, then your voice, then Stop and Send.
+                        DictationCancelButton(dictation: dictation, cancel: cancelDictation)
+                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
+                        DictationWaveform(levels: dictation.levels, transcribing: transcribing)
+                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
+                    } else if voiceNotes.isRecording {
+                        // ✕, then how long and how loud, then Stop.
+                        VoiceNoteCancelButton(recorder: voiceNotes)
+                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
+                        VoiceNoteLevels(recorder: voiceNotes)
+                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
+                    } else if let attaching {
+                        AttachButton(
+                            add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
+                            addVideo: { name, load in
+                                videos.add(name: name, to: attaching.videoDestination, load: load)
+                            },
+                            fileLimit: attaching.fileLimit
+                        )
+                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
+                    }
+                    field
+                    buttons
+                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .trailing)
+                }
+                switch dictation.state {
+                case .denied(let message):
+                    DictationProblem(message: message, showsSettings: true, dismiss: dictation.dismissProblem)
+                case .failed(let message):
+                    DictationProblem(
+                        message: message, showsSettings: false, useOnDevice: useOnDevice,
+                        dismiss: dictation.dismissProblem)
+                default:
+                    EmptyView()
+                }
+                if let problem = voiceNotes.problem {
+                    DictationProblem(message: problem.message, showsSettings: problem.showsSettings) {
+                        voiceNotes.problem = nil
+                    }
+                }
             }
+            .padding(inset)
+            #if os(iOS)
+                // Anywhere in the box that isn't a button opens the keyboard, not just the line of
+                // text: the field's padding and the box's edge took no taps. Buttons and chips
+                // take their own taps first.
+                .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+                .onTapGesture { focused = true }
+            #endif
+            // The tray, grown out of the box frame by frame (`Reveal`), so the room the chat leaves
+            // for the box follows it, and clipped to it. Under Reduce Motion it comes whole, and
+            // only fades.
+            .modifier(TrayAbove(tray: tray, height: $trayHeight))
             .environment(\.trayPopUp, trayPopUp)
             .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
             // The tray grows out of the box as the chat moves up for it; under Reduce Motion it
@@ -359,118 +426,66 @@ struct MessageBox: View {
             // The box's own tooltips go over its top, however tall it is, not over its text.
             .tooltipClearance(always: true)
             // The call's settings: right edge on the tray's, 8 pt above it, over the chat.
-            .popUp(trayPopUp.content)
+            // 8 pt clear to the eye: the pop-up's glass rim draws a point past its frame (362 pt
+            // wide for 360), so its frame stands 9 above.
+            .popUp(trayPopUp.content, gap: 9)
             .preference(key: TrayPopUpShown.self, value: trayPopUp.content != nil)
             .animation(.easeOut(duration: 0.12), value: trayPopUp.content != nil)
             #if os(macOS)
                 .background(ViewProbe(box: boxView))
                 .onChange(of: tray != nil) { _, coming in holdPointer(trayComing: coming) }
-                .onKeyEvents([.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp], enabled: pointerHold.isOn)
-                {
-                    event in
-                    switch event.type {
-                    case .leftMouseDown, .rightMouseDown: pointerHold.press(at: NSEvent.mouseLocation)
-                    default: pointerHold.release()
-                    }
-                }
+                .onKeyEvents(
+                    [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown], enabled: pointerHold.isOn,
+                    handle: heldPointer)
             #endif
         }
     }
 
     #if os(macOS)
-        /// The tray is coming or going, and with it everything over the box slides: a pointer left
-        /// over that, such as on End, presses nothing and shows no tooltip until it moves
-        /// (`PointerHold`). The box's own row stays where it is, so it isn't held.
+        /// The tray is coming or going, and with it the box and the bars over it slide: a pointer
+        /// left over them, such as on End, has one click dropped and shows no tooltip until the
+        /// slide and a double-click's time are over (`PointerHold`). The box's own row stays where
+        /// it is, so it isn't held. The frames are the ones from before the change.
         private func holdPointer(trayComing: Bool) {
-            guard let view = boxView.view, let window = view.window else { return }
-            let box = window.convertToScreen(view.convert(view.bounds, to: nil))
+            guard let view = (composerStack?.view ?? boxView.view), let window = view.window,
+                let boxView = boxView.view
+            else { return }
+            let stack = window.convertToScreen(view.convert(view.bounds, to: nil))
+            let box = window.convertToScreen(boxView.convert(boxView.bounds, to: nil))
             let rowTop = box.maxY - (trayComing ? 0 : trayHeight)
-            let region = CGRect(
-                x: box.minX - 24, y: rowTop, width: box.width + 48, height: max(window.frame.maxY - rowTop, 0))
+            // Coming, the bars rise by the tray: its last height, or its band and hairline at
+            // actual size before it has ever shown.
+            let top = stack.maxY + (trayComing ? max(trayHeight, 45) : 0)
+            let region = CGRect(x: stack.minX, y: rowTop, width: stack.width, height: max(top - rowTop, 0))
             let pointer = NSEvent.mouseLocation
-            pointerHold.begin(pointer: pointer, region: region)
-            if pointerHold.isOn { TooltipCenter.shared.holdStill(at: pointer) }
+            let until = Date.now.addingTimeInterval((reduceMotion ? 0.15 : 0.25) + NSEvent.doubleClickInterval)
+            pointerHold.begin(pointer: pointer, region: region, until: until)
+            if pointerHold.isOn { TooltipCenter.shared.holdStill(at: pointer, until: until) }
+        }
+
+        /// A click while the pointer is held: `true` keeps it from the app.
+        private func heldPointer(_ event: NSEvent) -> Bool {
+            let point = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? NSEvent.mouseLocation
+            switch event.type {
+            case .leftMouseDown, .rightMouseDown:
+                let plain =
+                    event.type == .leftMouseDown
+                    && event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
+                guard pointerHold.press(at: point, plain: plain, now: .now) else { return false }
+                keptPress = event
+                return true
+            case .leftMouseDragged:
+                guard pointerHold.dragged(), let press = keptPress else { return false }
+                // The press first, then the drags after this one: it starts as any drag would.
+                keptPress = nil
+                NSApp.postEvent(press, atStart: true)
+                return true
+            default:
+                keptPress = nil
+                return pointerHold.release()
+            }
         }
     #endif
-
-    /// The box's own row: quotes and chips, the field and its buttons, and dictation's problems.
-    private var row: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let quotes, !quotes.wrappedValue.isEmpty { QuoteChips(quotes: quotes).id(conversation) }
-            if editing?.wrappedValue == true {
-                ReplyChip(
-                    text: editingLabel ?? String(localized: "Editing your last message"),
-                    cancelLabel: String(localized: "Stop editing")
-                ) {
-                    // The box goes back to what you had typed before.
-                    editing?.wrappedValue = false
-                    selection = TextSelection(insertionPoint: text.endIndex)
-                }
-            }
-            if let attaching {
-                if !attaching.attachments.isEmpty || videos.isPreparing {
-                    AttachmentChips(
-                        attachments: attaching.$attachments, voiceNotes: voiceNotes, videos: videos,
-                        putBack: { putBack($0, $1) })
-                }
-                attachmentNote
-            }
-            // At accessibility text sizes the text always gets the whole width.
-            ComposerLayout(
-                expanded: expanded || dynamicTypeSize.isAccessibilitySize, expandsAbove: expandsAbove,
-                wrappedIndent: Self.expandedLeading - fieldLeading
-            ) {
-                if dictation.isActive {
-                    // ✕, then your voice, then Stop and Send.
-                    DictationCancelButton(dictation: dictation, cancel: cancelDictation)
-                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
-                    DictationWaveform(levels: dictation.levels, transcribing: transcribing)
-                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
-                } else if voiceNotes.isRecording {
-                    // ✕, then how long and how loud, then Stop.
-                    VoiceNoteCancelButton(recorder: voiceNotes)
-                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
-                    VoiceNoteLevels(recorder: voiceNotes)
-                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
-                } else if let attaching {
-                    AttachButton(
-                        add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
-                        addVideo: { name, load in
-                            videos.add(name: name, to: attaching.videoDestination, load: load)
-                        },
-                        fileLimit: attaching.fileLimit
-                    )
-                    .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
-                }
-                field
-                buttons
-                    .layoutValue(key: ComposerLayout.RoleKey.self, value: .trailing)
-            }
-            switch dictation.state {
-            case .denied(let message):
-                DictationProblem(message: message, showsSettings: true, dismiss: dictation.dismissProblem)
-            case .failed(let message):
-                DictationProblem(
-                    message: message, showsSettings: false, useOnDevice: useOnDevice,
-                    dismiss: dictation.dismissProblem)
-            default:
-                EmptyView()
-            }
-            if let problem = voiceNotes.problem {
-                DictationProblem(message: problem.message, showsSettings: problem.showsSettings) {
-                    voiceNotes.problem = nil
-                }
-            }
-        }
-        .padding(inset)
-        #if os(iOS)
-            // Anywhere in the box that isn't a button opens the keyboard, not just the line of
-            // text: the field's padding and the box's edge took no taps. Buttons and chips
-            // take their own taps first.
-            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
-            .onTapGesture { focused = true }
-        #endif
-    }
 
     /// The keys that send and queue, which Settings can change (`commandReturn`). Only while
     /// Return does that: in the box, with no suggestion to pick (an approval takes Return only
@@ -1093,5 +1108,26 @@ private struct RoundButton: View {
         .accessibilityLabel(Text(label))
         .tip(label, shortcut: shortcut, hint: false)
         .accessibilityHint(Text(verbatim: TipShortcut.said(help ?? label, shortcut)))
+    }
+}
+
+/// The call tray over the box's row, inside its glass (`MessageBox.tray`).
+private struct TrayAbove<Tray: View>: ViewModifier {
+    let tray: Tray?
+    @Binding var height: CGFloat
+
+    func body(content: Content) -> some View {
+        VStack(spacing: 0) {
+            RevealSlot(shows: tray != nil) {
+                if let tray {
+                    VStack(spacing: 0) {
+                        tray
+                        Hairline()
+                    }
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+                }
+            }
+            content
+        }
     }
 }

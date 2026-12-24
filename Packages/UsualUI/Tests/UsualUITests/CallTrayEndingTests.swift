@@ -46,8 +46,11 @@
             }
         }
 
-        @Test func aCallEndedBySwitchingChatsLeavesItsLineInItsOwnChat() {
+        @Test(arguments: [false, true])
+        func aCallEndedBySwitchingChatsLeavesItsLineInItsOwnChat(replying: Bool) {
             let forge = FakeCall(phase: .starting, chat: "forge")
+            // A reply running in the call's chat, as Ops's long turn in the demo.
+            if replying { forge.thread.state.sendLocally("Find what's filling the disk") }
             let ops = FakeCall(phase: .starting, chat: "ops")
             let pane = Pane(forge)
             let window = NSWindow(
@@ -66,6 +69,19 @@
             #expect(calls(forge.thread) == 1)
             #expect(calls(ops.thread) == 0)
             #expect(ops.starts == 0)
+        }
+
+        /// Ended by End while a reply runs: the line is there at once, before the reply's rows.
+        @Test func aCallEndedDuringAReplyShowsItsLineAtOnce() {
+            let call = FakeCall(phase: .listening)
+            call.thread.state.sendLocally("Find what's filling the disk")
+            let session = CallSession(engine: call)
+            let up = Date(timeIntervalSinceReferenceDate: 0)
+            session.hooks.now = { up }
+            session.phaseChanged(.listening)
+            session.hooks.now = { up.addingTimeInterval(13) }
+            session.finish()
+            #expect(calls(call.thread) == 1)
         }
 
         /// The gateway answering slowly, as Hermes's status route can.
@@ -118,32 +134,91 @@
             // Not `useOnDevice` here: should its guard ever go, it would start a real microphone.
         }
 
+        /// The engine setting changes to GPT-Live while the gateway is slow to say whether it can
+        /// run, then to On-device, which starts at once: only the newer engine may be left on.
+        @Test func twoRestartsThatOverlapLeaveOneEngineOn() async {
+            let gate = Gate()
+            let live = FakeCall(phase: .starting)
+            let onDevice = FakeCall(phase: .starting)
+            let session = CallSession(thread: ChatThread(contactID: "forge") { nil }, profile: "forge")
+            var choice = "gpt-live"
+            session.hooks.choice = { choice }
+            session.hooks.liveStatus = {
+                await gate.wait()
+                return VoiceLiveStatus(mode: "gpt-live", available: true)
+            }
+            session.hooks.engine = { engine in
+                if case .gptLive = engine { return live }
+                return onDevice
+            }
+            let first = Task { await session.restart() }
+            while !gate.isWaiting { await Task.yield() }
+            choice = "apple"
+            _ = await session.restart()
+            gate.open()
+            _ = await first.value
+            let on = [live, onDevice].filter { $0.phase == .listening }
+            #expect(on.count == 1)
+            #expect(session.call === onDevice)
+            _ = session.hangUp()
+            #expect([live, onDevice].allSatisfy { $0.phase != .listening })
+        }
+
         // MARK: - The pointer the tray moved things under
 
         private let box = CGRect(x: 300, y: 16, width: 770, height: 89)
 
-        @Test func aPressAtThePointsThatSlidIsKeptMouseUpAndAll() {
+        private let onEnd = CGPoint(x: 1051, y: 80)
+        private let start = Date(timeIntervalSinceReferenceDate: 0)
+        private var until: Date { start.addingTimeInterval(0.75) }
+
+        /// One accidental second click while things slide: that one is dropped, mouse-up and all,
+        /// and the next works, however soon.
+        @Test func onlyOnePressAtTheStillPointIsKept() {
             var hold = PointerHold()
-            let onEnd = CGPoint(x: 1051, y: 80)
-            hold.begin(pointer: onEnd, region: box.insetBy(dx: 0, dy: -200))
+            hold.begin(pointer: onEnd, region: box, until: until)
             #expect(hold.isOn)
-            var kept = [hold.press(at: onEnd), hold.release()]
-            // Again without moving: still kept.
-            kept += [hold.press(at: onEnd), hold.release()]
-            #expect(kept == [true, true, true, true])
-            // Moved: the press goes through and the hold is over.
-            let moved = [hold.press(at: CGPoint(x: 1040, y: 80)), hold.release()]
-            #expect(moved == [false, false])
+            var kept = [hold.press(at: onEnd, plain: true, now: start), hold.release()]
+            kept += [hold.press(at: onEnd, plain: true, now: start), hold.release()]
+            #expect(kept == [true, true, false, false])
             #expect(!hold.isOn)
-            let back = hold.press(at: onEnd)
-            #expect(!back)
+        }
+
+        @Test func theHoldEndsByItselfAfterTheSlideAndAClick() {
+            var hold = PointerHold()
+            hold.begin(pointer: onEnd, region: box, until: until)
+            let late = hold.press(at: onEnd, plain: true, now: until)
+            #expect(!late)
+            #expect(!hold.isOn)
+        }
+
+        /// A right-click, a Ctrl-click or a press elsewhere goes through, and ends the hold.
+        @Test func onlyAPlainLeftPressAtTheStillPointIsKept() {
+            for (point, plain) in [(onEnd, false), (CGPoint(x: 1040, y: 80), true)] {
+                var hold = PointerHold()
+                hold.begin(pointer: onEnd, region: box, until: until)
+                let first = hold.press(at: point, plain: plain, now: start)
+                let then = hold.press(at: onEnd, plain: true, now: start)
+                #expect(!first && !then)
+            }
+        }
+
+        /// A drag from the kept press gets its mouse-down back: it starts as any drag would.
+        @Test func aDragFromTheKeptPressGetsItsPressBack() {
+            var hold = PointerHold()
+            hold.begin(pointer: onEnd, region: box, until: until)
+            let kept = hold.press(at: onEnd, plain: true, now: start)
+            let replay = hold.dragged()
+            let up = hold.release()
+            #expect(kept && replay && !up)
+            #expect(!hold.isOn)
         }
 
         @Test func aPointerAwayFromWhatSlidIsntHeld() {
             var hold = PointerHold()
-            hold.begin(pointer: CGPoint(x: 100, y: 400), region: box)
+            hold.begin(pointer: CGPoint(x: 100, y: 400), region: box, until: until)
             #expect(!hold.isOn)
-            let pressed = hold.press(at: CGPoint(x: 100, y: 400))
+            let pressed = hold.press(at: CGPoint(x: 100, y: 400), plain: true, now: start)
             #expect(!pressed)
         }
     }

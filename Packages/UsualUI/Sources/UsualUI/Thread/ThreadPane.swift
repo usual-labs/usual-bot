@@ -828,6 +828,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
         @State private var fade = HeaderFade()
         /// Mac: how wide the buttons at the header's trailing end are, with their margin.
         @State private var actionsWidth: CGFloat = 0
+        /// Mac: the message box and the bars over it, for the call tray's `PointerHold`.
+        @State private var composerStack = ViewProbe.Box()
     #endif
     /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
     @State private var bottomInset: CGFloat = 0
@@ -845,6 +847,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
             // own spacing to the box and the conversation's to it.
             macBars(conversation) {
                 bottom
+                    .environment(\.composerStack, composerStack)
+                    .background(ViewProbe(box: composerStack))
                     // Built with the bar it's for, so a switch's bars come with the next chat's ID.
                     .transformPreference(ShowsOverComposer.self) { [chat] in $0.chat = chat }
                     .onPreferenceChange(ShowsOverComposer.self) { bars in
