@@ -414,11 +414,12 @@ struct ConversationScrollState {
     /// A gesture's final phase can be lost when the app stops being active.
     mutating func resume() -> CGFloat? { scrollingByHand(false) }
 
-    /// The conversation changed at its end. A change that came with a new load is history, not news.
-    mutating func arrived(atReload load: Int) {
+    /// The conversation changed at its end. A change that came with a new load is history, not news,
+    /// and neither is a `quietly` one, such as a call's line: followed to, never "New messages".
+    mutating func arrived(atReload load: Int, quietly: Bool = false) {
         defer { arrivalLoad = load }
         guard load == arrivalLoad else { return }
-        if followsEnd { arrivalToGlide = true } else { hasNewBelow = true }
+        if followsEnd { arrivalToGlide = true } else if !quietly { hasNewBelow = true }
     }
 
     /// Counts the messages from others. Another load holds other messages, so it counts none as new.

@@ -119,6 +119,17 @@ struct DemoTests {
         #expect(contacts.first { $0.id == "ops" }?.preview == "Find what's filling the disk on db-1.")
     }
 
+    /// Forge's roster row says what it's waiting on. Its chat ends before that, so the chat's newest
+    /// message never takes the row over. Dated at the same minute, rounding picked either, so a
+    /// strict `<` passed by luck: it has to be older by more than rounding.
+    @Test func forgesRowShowsWhatItWaitsOnEveryLaunch() throws {
+        let model = AppModel.demo()
+        let roster = try #require(model.contacts.first { $0.id == "forge" }?.lastActive)
+        let newest = try #require(model.threads["forge"]?.sidebar.line?.date)
+        #expect(roster.timeIntervalSince(newest) > 1)
+        #expect(model.sidebarContacts.first { $0.id == "forge" }?.preview == "Needs your OK to run the migration")
+    }
+
     @Test func stoppingTheDemosRunningReplyEndsIt() throws {
         let model = AppModel.demo()
         let ops = model.thread(for: try #require(model.sidebarContacts.first { $0.id == "ops" }))
@@ -205,5 +216,37 @@ struct DemoTests {
             ])
         model.showWorkDemo(now: .now, longConversations: false)
         #expect(model.runningRoutines.profiles.isEmpty)
+    }
+
+    /// Forge's reply with links in it (the inline links' demo) was rewritten in place: the rows
+    /// around it are the ones that were there, so nothing picked by place moved.
+    @Test func forgesLinkReplyHoldsEveryKindInPlace() throws {
+        let model = AppModel.demo()
+        let items = model.thread(for: try #require(model.sidebarContacts.first { $0.id == "forge" })).state.items
+        let index = try #require(
+            items.firstIndex {
+                guard case .assistant(let text) = $0.content else { return false }
+                return text.contains(DemoTrackedLinks.openPullRequest)
+            })
+        guard case .assistant(let text) = items[index].content else { return }
+        for link in [
+            DemoTrackedLinks.pullRequest, DemoTrackedLinks.issue, DemoTrackedLinks.page, DemoTrackedLinks.longPage,
+            "[the search dashboard](\(DemoTrackedLinks.dashboard))",
+        ] {
+            #expect(text.contains(link), "\(link)")
+        }
+        #expect(text.contains("\n- Re-run the backfill"))
+        #expect(text.contains("| Check | Result | Link |"))
+        #expect(DemoTrackedLinks.page.count - "https://".count <= 28)
+        let merged = try #require(TrackedLink(url: URL(string: DemoTrackedLinks.pullRequest)!))
+        let open = try #require(TrackedLink(url: URL(string: DemoTrackedLinks.openPullRequest)!))
+        #expect(DemoTrackedLinks.status(of: merged)?.state == .merged)
+        #expect(DemoTrackedLinks.status(of: open)?.state == .open)
+        // The rows on either side are the ones before the rewrite.
+        guard case .activity(let steps) = items[index - 1].content, case .pluginCard = items[index + 1].content else {
+            Issue.record("The rows around Forge's reply moved")
+            return
+        }
+        #expect(steps.last?.context == "npm test -- search")
     }
 }

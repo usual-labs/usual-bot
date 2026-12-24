@@ -89,7 +89,7 @@ enum GatewayTurn {
                 let text = note ? String(message.dropFirst(noReplyMarker.count)) : message
                 return .botMessage(from: bot, text: text.trimmingCharacters(in: .whitespacesAndNewlines), isNote: note)
             }
-            return .result(title: title ?? String(localized: "Message from Hermes"), detail: body)
+            return .result(title: title ?? hermesNotice, detail: body)
         case "auto_continue":
             return .notice(resumedNotice)
         default:
@@ -142,7 +142,25 @@ enum GatewayTurn {
         if text.hasPrefix(goalPrefix) { return goalStep }
         if text.hasPrefix(steerPrefix) { return steerPreview }
         if let plugin = PluginCard.plugin(inLine: text) { return PluginCard.preview(plugin: plugin) }
+        if endsInFooter(text) { return hermesNotice }
         return nil
+    }
+
+    /// The line for any other notice Hermes delivered, as its chat titles it.
+    static var hermesNotice: String { String(localized: "Message from Hermes") }
+
+    /// Whether a roster preview ends in Hermes's footer, whole or cut at 80 (`...`). Only a short
+    /// notice's preview gets that far; a longer one shows its first words.
+    private static func endsInFooter(_ preview: String) -> Bool {
+        let cut = preview.hasSuffix("...")
+        let line = cut ? String(preview.dropLast(3)) : preview
+        let start = "[INTERNAL NOTIFICATION"
+        guard let found = line.range(of: start, options: .backwards),
+            found.lowerBound == line.startIndex || line[line.index(before: found.lowerBound)] == " "
+        else { return false }
+        let tail = line[found.lowerBound...]
+        if tail.hasPrefix(footer) { return cut || tail.hasSuffix("]") }
+        return cut && footer.hasPrefix(tail)
     }
 
     /// Your words in a row Hermes still has wrapped for the model, `""` when there are none, or

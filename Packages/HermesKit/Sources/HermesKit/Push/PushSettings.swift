@@ -51,6 +51,9 @@ public final class PushSettings {
     var installedUnder: String??
     /// That was an install, not an update.
     public internal(set) var installedFresh = false
+    /// That install couldn't link the other Bots to the main Bot's copy, so each got its own: the
+    /// link route didn't answer (an older plugin, or a Webapp serving another profile).
+    public internal(set) var installedCopies = false
     /// This device's reports of what you're looking at fail on the plugin: refused for code older
     /// than its routes (409), or failing on the gateway again and again. Notifications then think
     /// you're away. Cleared by the next one that goes through.

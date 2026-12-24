@@ -839,8 +839,13 @@ public final class ChatThread {
     public var canSend: Bool { phase == .ready && sessionID != nil }
 
     /// Sends a message. While the agent works, the message steers the running turn instead.
-    public func send(_ text: String) {
+    /// `spoken` marks a call's turn `voice_turn`, as Hermes's own app does: from Hermes 1.0.3 the
+    /// model's copy gets a note asking for a short, speakable reply, and the chat keeps the words.
+    /// Only a plain new turn carries it; commands, steers and held messages go as typed.
+    public func send(_ text: String, spoken: Bool = false) {
         readBeforeLoad = nil
+        // Another message in between: a later `/restart` counts what's running again.
+        restartArmedAt = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         Trace.verbose("ui.send", "chat=\(Trace.tag(contactID)) chars=\(text.count) files=0")
         if canSend, let notice = Self.leftOutNotice(for: text) {
@@ -906,7 +911,8 @@ public final class ChatThread {
             return
         }
         state.sendLocally(text)
-        Task { await submit(text, sessionID: sessionID, channel: channel) }
+        let extra: [String: JSONValue] = spoken ? ["voice_turn": true] : [:]
+        Task { await submit(text, sessionID: sessionID, channel: channel, extra: extra) }
     }
 
     /// Uploads `attachments` to the chat, then sends them with `text`. Returns whether the message
@@ -915,6 +921,7 @@ public final class ChatThread {
     /// running turn takes only text.
     public func send(_ text: String, attachments: [Attachment]) async -> Bool {
         readBeforeLoad = nil
+        restartArmedAt = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !attachments.isEmpty else {
             guard canSend || canHold, !text.isEmpty else { return false }
@@ -1147,6 +1154,12 @@ public final class ChatThread {
             state.addNotice(AppModel.describe(error))
             return false
         }
+    }
+
+    /// A voice call in this chat came up and lasted `seconds`: its line in the chat, which only
+    /// this app keeps (`TranscriptItem.Content.voiceCall`).
+    public func addVoiceCall(seconds: Int) {
+        state.addVoiceCall(seconds: seconds)
     }
 
     /// Asks the agent to stop the running turn. The gateway confirms with an "interrupted" reply.

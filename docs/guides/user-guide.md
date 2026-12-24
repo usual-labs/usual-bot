@@ -462,11 +462,14 @@ sending also puts the keyboard away; tap the message box to write again.
   first picture, and how many replies and likes it has, which your device reads from X (so X sees
   your address). Tap it to open the post. Turn them off in Settings › General with **Show posts
   from X**. Other links show only in the reply's words.
-- **Pull requests and issues.** A GitHub pull request or Linear issue a reply links to gets a chip
-  with its state, such as **PR #128 Merged** or **ENG-42 In Progress**. Hold the pointer over it on
-  the Mac, or touch and hold it on iPhone, to see its title. Hermes 1.0 looks it up with the Bot's
-  own GitHub or Linear access, so the app needs no sign-in. In a room it's the Bot that wrote the
-  reply. Without Hermes 1.0, or when the Bot can't see it, the link shows as other links do.
+- **Pull requests and issues.** On the Mac a GitHub pull request reads as its number with an icon
+  coloured by its state, such as **#128** in purple once merged or green while open, and a Linear
+  issue as **ENG-42**. Hold the pointer over it for its state, title and repository. Hermes 1.0
+  looks it up with the Bot's own GitHub or Linear access, so the app needs no sign-in. In a room
+  it's the Bot that wrote the reply. Without Hermes 1.0, or when the Bot can't see it, the icon
+  stays grey. A GitHub issue's icon is always grey: Hermes can't look issues up yet. On iPhone, for
+  now, a pull request or Linear issue gets a chip under the reply instead, such as **PR #128
+  Merged**; touch and hold it to see its title.
 - **Pictures.** Click or tap a picture in a chat or room, yours or a Bot's, to see it full size,
   with every other picture in that chat or room before and after it, oldest first. On the Mac it
   opens over the window, in a chat's own window too, and so does a picture waiting in the message
@@ -609,8 +612,11 @@ sending also puts the keyboard away; tap the message box to write again.
   go as one message: each quote with your reply under it, then whatever you type in the box. The ✕
   beside each drops it, and on the Mac Escape drops the newest. In a room, quoting a Bot's words
   addresses that Bot, and quoting several Bots addresses each of them.
-- **Links.** Web and email addresses in messages, yours included, are links: underlined, and blue in
-  the Bot's replies.
+- **Links.** Web and email addresses in messages, yours included, are links. On the Mac a link
+  is underlined in the words' own colour, with a small icon before it for a web address, and a long
+  address is shortened to its site and path, such as **docs.example.com/write**; copying or finding
+  it still uses the whole address. On iPhone, for now, links are underlined, and blue in the Bot's
+  replies.
 - **Dates, places, phone numbers and file paths.** These get a faint underline once a reply has
   finished. Tap one on iPhone, or click or right-click it on the Mac, for what it can do: a date
   goes to Calendar (you see the event before it's added) or is copied; an address opens in Maps
@@ -856,7 +862,8 @@ Commands that only make sense in a terminal or the desktop app are left out of t
 **`/restart`** restarts Hermes, as Settings' **Restart** does. Hermes runs it only from a messaging
 app's chat, so Usual Bot runs it itself when you type it alone in a chat's message box. If replies
 are running, it says how many and waits for `/restart` again within two minutes, as a restart
-stops them. Your chats reconnect when Hermes is back, and the chat says so. If the same Hermes is
+stops them; a message you send in between ends that wait, so the next `/restart` counts again. The
+chat shows "You asked Hermes to restart." rather than your message, since nothing goes to the Bot. Your chats reconnect when Hermes is back, and the chat says so. If the same Hermes is
 still running afterwards, it says Hermes didn't restart; if Hermes isn't back within two minutes,
 it says so. Sent any other way, such as from a Shortcut, Hermes doesn't run it. When your main Bot installs or updates a plugin for you, it asks you to send `/restart`
 at the end: a Bot can't restart the Hermes it runs on.
@@ -938,9 +945,19 @@ Bot's name above the chat):
   device instead. On iPhone, **Try Again** sends it to your gateway once more when that could
   work, and the words land in the box unsent.
 - **Voice calls.** Tap the waveform button to call the Bot. It hears you, answers aloud as it
-  writes, and stops when you talk over it. The conversation is saved in the chat as usual. The call
-  bar above the message box has the transcript, mute, end and settings, where you pick the voice,
-  speed and engine:
+  writes, and stops when you talk over it. The conversation is saved in the chat as usual. In an
+  On-device or Gateway call the Bot answers briefly, for speaking (Hermes 1.0.3 or later), and the
+  chat keeps your words as you said them.
+
+  On the Mac the call is a tray on the message box: the box grows upward and the chat moves up
+  to make room. The tray shows the Bot's picture, its voice as bars, the call's time (it keeps
+  counting if you switch engines), then settings, mute and end. ⇧⌘H ends the call, and so does
+  switching chats or closing the window. When a call that connected ends, a line such as
+  **Voice call · 1:12** stays in that call's chat. If the call fails, its time reads –:–– and the
+  tray says why; End closes it. Your words show in the chat once your turn is sent, not while you speak. On
+  iPhone the call bar sits above the chat with the transcript, mute, end and settings.
+
+  Settings is where you pick the voice, speed and engine:
   - **On-device** speech uses Apple's speech recognition and voices. Free. Your words are
     recognised on the device when it has the language's speech model, otherwise by Apple's
     servers, as with dictation.
@@ -956,7 +973,7 @@ Bot's name above the chat):
     Gateway is never picked for you.
 
   If the call hears sound but not you for a few seconds, or two turns running have no words, a
-  line on the bar says so and what to try: speak up or move closer to the microphone, or check
+  line on the bar (on the Mac, above the tray) says so and what to try: speak up or move closer to the microphone, or check
   the call's language. **Use On-device** or **Use Gateway** there carries on with the other one,
   leaving the setting as it is. VoiceOver says what the call is doing (Listening, Hearing you,
   Didn't catch that, Thinking, Speaking or Muted) and reads the line when it comes. Muting partway
@@ -986,7 +1003,7 @@ it.
   your main Bot, from Usual Bot's GitHub, and links each other Bot, hidden ones included, to it,
   so an update changes that one copy. A Bot with a different plugin of the same name keeps it. An
   older plugin can't link yet, so the first install gives each Bot its own copy, and the next
-  update turns those into links. Hermes checks plugins first and marks this one "caution",
+  update turns those into links; when that happens, the row says each Bot has its own copy. Hermes checks plugins first and marks this one "caution",
   because it reads your browser's version and its notifications mention sudo; agreeing accepts
   that. A Bot you make in Usual Bot is linked to it too. Afterwards the row says **Updated.
   Restart Hermes to finish.** (or Installed), with **Restart**, until Hermes has restarted, even

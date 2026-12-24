@@ -22,7 +22,36 @@ extension ThreadState {
             else { continue }
             insertNotice(Self.stopped, after: itemID)
         }
+        keepVoiceCalls(from: earlier)
         keepReplyTimes(from: earlier)
+    }
+
+    /// The app's own lines for calls (`voiceCall`), which history doesn't have, after the nearest
+    /// row before them that history has: past a Stopped line, a notice, answered approvals or a
+    /// local tool row, which history lacks or has no way to name (you talked over the Bot, then hung
+    /// up). Then past what came back there no later than the line and has no anchor of its own
+    /// (a Stopped line put back, an earlier call's line), so they keep their order. One with nothing
+    /// before it history has is dropped: an earlier page of history could come in ahead of it.
+    private mutating func keepVoiceCalls(from earlier: ThreadState) {
+        for index in earlier.items.indices {
+            let item = earlier.items[index]
+            guard case .voiceCall = item.content else { continue }
+            var before = index - 1
+            var anchor: Anchor?
+            while before >= 0 {
+                anchor = earlier.anchor(at: before)
+                if anchor != nil { break }
+                before -= 1
+            }
+            guard let anchor, var after = find(anchor) else { continue }
+            while let at = items.firstIndex(where: { $0.id == after }), at + 1 < items.count,
+                Self.anchor(of: items[at + 1]) == nil,
+                (items[at + 1].date ?? .distantPast) <= (item.date ?? .distantFuture)
+            {
+                after = items[at + 1].id
+            }
+            insert(item.content, after: after, date: item.date)
+        }
     }
 
     /// What a Stopped line came after: a call, or a message.
@@ -34,12 +63,20 @@ extension ThreadState {
     /// The item before `index`, past the turn's kept to-do list, that history has too.
     private func anchor(before index: Int) -> Anchor? {
         var index = index - 1
-        while index >= 0, case .progress = items[index].content { index -= 1 }
+        while index >= 0, items[index].isKeptAcross { index -= 1 }
         guard index >= 0 else { return nil }
-        if case .activity(let steps) = items[index].content {
-            return steps.last.map(\.id).flatMap { Self.isCallID($0) ? .call($0) : nil }
+        return anchor(at: index)
+    }
+
+    private func anchor(at index: Int) -> Anchor? { Self.anchor(of: items[index]) }
+
+    /// How a later load finds `item`: a call by the gateway's ID, or a message; `nil` for a row
+    /// history doesn't have.
+    private static func anchor(of item: TranscriptItem) -> Anchor? {
+        if case .activity(let steps) = item.content {
+            return steps.last.map(\.id).flatMap { isCallID($0) ? .call($0) : nil }
         }
-        return ReturnPoint(items[index]).map(Anchor.message)
+        return ReturnPoint(item).map(Anchor.message)
     }
 
     private func find(_ anchor: Anchor) -> TranscriptItem.ID? {
@@ -67,6 +104,16 @@ extension ThreadState {
     /// name another call in another load.
     private static func isCallID(_ id: String) -> Bool {
         !id.hasPrefix("tool-") && !id.hasPrefix("history-")
+    }
+}
+
+extension TranscriptItem {
+    /// A turn's kept to-do list, or a call's line: what an anchor looks past.
+    fileprivate var isKeptAcross: Bool {
+        switch content {
+        case .progress, .voiceCall: true
+        default: false
+        }
     }
 }
 

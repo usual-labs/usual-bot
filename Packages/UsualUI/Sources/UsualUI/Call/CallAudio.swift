@@ -204,6 +204,7 @@ final class CallAudio: @unchecked Sendable {
     /// Echo cancellation when it starts, otherwise without; muted while `mute` is on, from the
     /// first buffer. Slow: on `CallAudioQueue` (`CallMicrophone`), not the main thread.
     static func start(mute: MuteSwitch) throws -> CallAudio {
+        RealHardware.reach("microphone (CallAudio.start)")
         #if DEBUG
             if let feed = CallFeed.current { return try CallAudio(feed: feed, mute: mute) }
         #endif

@@ -46,47 +46,68 @@ public enum UsualPlugin {
     /// Something else by that name, which the route leaves alone and so does the app.
     static let foreignResult = "foreign"
 
+    /// What an install did. `restart`: the gateway has to restart before the plugin runs. `copies`:
+    /// the link route didn't answer, so the other Bots each got a copy of their own.
+    struct Installed: Equatable {
+        var restart = false
+        var copies = false
+    }
+
+    /// How long to wait before each new try of a toggle Hermes refused while it set the Bot up.
+    static let toggleWaits: [Duration] = [.milliseconds(500), .seconds(1), .seconds(2)]
+
     /// Installs the plugin into the main Bot (`default`), or replaces its copy there, asks the plugin
     /// to link every other Bot to that copy, and turns it on in each. A Bot the link route didn't
     /// link gets its own copy, as before the route existed. Then takes out the two plugins it
     /// replaces. `force` is the user's yes to Hermes's install scan, which calls this plugin
     /// "caution" for reading Chrome's version and naming sudo prompts. Stops at the first Bot that
-    /// fails; the ones before it keep theirs. True when the gateway has to restart before the plugin
-    /// runs: Hermes loads it into a running gateway itself, and says so when none answered.
+    /// fails; the ones before it keep theirs. Hermes loads the plugin into a running gateway itself,
+    /// and says a restart is needed when none answered.
     @discardableResult
-    static func install(profiles: [String], on channel: JSONRPCChannel, link: Linker) async throws -> Bool {
-        var restart = try await copy(into: "default", on: channel)
+    static func install(
+        profiles: [String], on channel: JSONRPCChannel, waits: [Duration] = toggleWaits, link: Linker
+    ) async throws -> Installed {
+        var installed = Installed(restart: try await copy(into: "default", on: channel))
         await removeReplaced(from: "default", on: channel)
         let others = profiles.filter { $0 != "default" }
-        guard !others.isEmpty else { return restart }
+        guard !others.isEmpty else { return installed }
         // Hermes won't install over a link, so a linked Bot is only turned on: updating the main
         // Bot's copy updated it.
-        let linked = await link() ?? [:]
+        let answer = await link()
+        installed.copies = answer == nil
+        let linked = answer ?? [:]
         for profile in others {
-            restart = try await give(profile, linked: linked[profile], on: channel) || restart
+            let restart = try await give(profile, linked: linked[profile], on: channel, waits: waits)
+            installed.restart = restart || installed.restart
             await removeReplaced(from: profile, on: channel)
         }
-        return restart
+        return installed
     }
 
     /// Gives a Bot made or brought over in the app the plugin: a link to the main Bot's copy, or a
     /// copy of its own when the link route didn't link it.
     @discardableResult
-    static func install(into profile: String, on channel: JSONRPCChannel, link: Linker) async throws -> Bool {
+    static func install(
+        into profile: String, on channel: JSONRPCChannel, waits: [Duration] = toggleWaits, link: Linker
+    ) async throws -> Bool {
         let linked = await link() ?? [:]
-        return try await give(profile, linked: linked[profile], on: channel)
+        return try await give(profile, linked: linked[profile], on: channel, waits: waits)
     }
 
     /// Turns the plugin on in a Bot the route linked, leaves a Bot with a foreign plugin by this
     /// name alone, and copies it into any other.
-    private static func give(_ profile: String, linked: String?, on channel: JSONRPCChannel) async throws -> Bool {
+    private static func give(
+        _ profile: String, linked: String?, on channel: JSONRPCChannel, waits: [Duration]
+    ) async throws -> Bool {
         if linked == foreignResult { return false }
-        if let linked, linkedResults.contains(linked) { return try await turnOn(in: profile, on: channel) }
+        if let linked, linkedResults.contains(linked) {
+            return try await turnOn(in: profile, on: channel, waits: waits)
+        }
         do {
             return try await copy(into: profile, on: channel)
         } catch GatewayError.rpc(_, let message) where message.contains("is a link to") {
             // Linked by the script, or by the route on an earlier Update; the main Bot's copy is it.
-            return try await turnOn(in: profile, on: channel)
+            return try await turnOn(in: profile, on: channel, waits: waits)
         }
     }
 
@@ -100,11 +121,42 @@ public enum UsualPlugin {
         return result["restart_required"]?.boolValue == true
     }
 
-    private static func turnOn(in profile: String, on channel: JSONRPCChannel) async throws -> Bool {
-        let result = try await channel.call(
-            "plugins.manage",
-            params: ["action": "toggle", "name": .string(name), "enable": true, "profile": .string(profile)])
-        return result["restart_required"]?.boolValue == true
+    /// A toggle Hermes refused because it was still setting the Bot up, after every try.
+    struct ToggleFailed: LocalizedError, Equatable {
+        /// The Bot's profile, or its name once `renamed`.
+        let bot: String
+        let message: String
+
+        func renamed(_ name: String) -> ToggleFailed { ToggleFailed(bot: name, message: message) }
+
+        var errorDescription: String? {
+            String(localized: "Couldn't turn the plugin on for \(bot): Hermes was still setting it up. Try again.")
+        }
+    }
+
+    /// Hermes refuses a new or imported Bot's toggle while it sets the profile up ("Plugin
+    /// configuration changed since this selection was read; retry"): that one is tried again.
+    static func isStillSettingUp(_ message: String) -> Bool {
+        let words = message.lowercased()
+        return words.contains("configuration changed") || words.contains("changed since")
+    }
+
+    private static func turnOn(in profile: String, on channel: JSONRPCChannel, waits: [Duration]) async throws
+        -> Bool
+    {
+        var waits = waits[...]
+        while true {
+            do {
+                let result = try await channel.call(
+                    "plugins.manage",
+                    params: ["action": "toggle", "name": .string(name), "enable": true, "profile": .string(profile)])
+                return result["restart_required"]?.boolValue == true
+            } catch GatewayError.rpc(_, let message) where isStillSettingUp(message) {
+                guard let wait = waits.popFirst() else { throw ToggleFailed(bot: profile, message: message) }
+                // sleep-ok: Hermes is still writing the profile's config; a moment later it's done.
+                try await Task.sleep(for: wait)
+            }
+        }
     }
 
     private static func removeReplaced(from profile: String, on channel: JSONRPCChannel) async {

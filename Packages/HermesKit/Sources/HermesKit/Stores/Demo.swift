@@ -361,7 +361,7 @@
                             + dated(DemoSending.pasteTurn, from: ago(1440 + 120), to: ago(1440 + 118))
                             // Yesterday's screenshots, for the picture viewer (`DemoPictures`).
                             + dated(DemoPictures.turn, from: ago(1440 + 40), to: ago(1440 + 30))
-                            + dated(forgeChat, from: ago(6), to: ago(2)),
+                            + dated(forgeChat, from: ago(6), to: ago(2.5)),
                         running: false)),
             ]
             // Forge left a command watching its pull request's checks, so the bar above the message
@@ -487,6 +487,15 @@
                     id, state: ThreadState(history: before + voiceNote + ask + reply, running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
+            #if os(macOS)
+                // You called Ledger about the invoices after its reply: the app's own line for a
+                // call (`voiceCall`), which a load of the full history keeps after the reply. The
+                // Mac's only: iPhone leaves no line yet.
+                if let ledger = threads["ledger"], let reply = ledger.state.items.last {
+                    ledger.state.insert(
+                        .voiceCall(seconds: 72), after: reply.id, date: reply.date?.addingTimeInterval(300))
+                }
+            #endif
             // Scribe's last reply is unread and taller than an iPhone's screen, so the chat opens at its
             // top; Atlas's short one fits, so that chat opens at its end.
             threads["scribe"]?.unreadCount = 1
@@ -932,8 +941,26 @@
                         Started: the nightly job is in `jobs/index-docs.ts`, and the fallback has a test. The \
                         search index migration needs a database migration on staging, which I've asked for.
 
-                        The fallback went in with \(DemoTrackedLinks.pullRequest), and ranking exact titles first \
-                        is \(DemoTrackedLinks.issue).
+                        I merged \(DemoTrackedLinks.pullRequest) into main, so the docs index now builds every \
+                        night. The flaky search test is still open as \(DemoTrackedLinks.issue), and the batch size \
+                        comes from \(DemoTrackedLinks.page).
+
+                        Next:
+
+                        - Re-run the backfill on staging once \(DemoTrackedLinks.openPullRequest) is reviewed.
+                        - Watch query times on [the search dashboard](\(DemoTrackedLinks.dashboard)) for a week, \
+                        then switch the default.
+                        - Close \(DemoTrackedLinks.issue) if the test passes ten runs in a row.
+
+                        The index uses `pages.body_tsv`, so nothing changes for readers until then; Ivy asked for \
+                        the numbers in [the search dashboard](\(DemoTrackedLinks.dashboard)) and \
+                        \(DemoTrackedLinks.longPage) before Friday.
+
+                        | Check | Result | Link |
+                        |---|---|---|
+                        | Index build | 4 min | \(DemoTrackedLinks.pullRequest) |
+                        | Search test | Flaky | \(DemoTrackedLinks.issue) |
+                        | Batch size | 5,000 rows | \(DemoTrackedLinks.page) |
                         """),
                 // A card a plugin posted, as Hermes stores it: the line is for the model, the words for people.
                 HistoryMessage(

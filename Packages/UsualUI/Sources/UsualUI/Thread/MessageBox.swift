@@ -31,6 +31,9 @@ struct MessageBox: View {
     var startCall: (() -> Void)?
     /// While a call runs it has the microphone, so the box offers no mic or call.
     var inCall = false
+    /// Mac: the call, as a tray in the box's own glass above its row (`CallTray`). `nil` on
+    /// iPhone, whose call is a bar under the chat's name.
+    var tray: CallTray? = nil
     /// Chats: the Bot whose speech-to-text hears gateway dictation. Rooms leave it `nil`: the
     /// gateway's own profile, whatever the routing.
     var transcriptionProfile: String?
@@ -107,6 +110,17 @@ struct MessageBox: View {
     /// empties. Staying open stops the wider field from unwrapping it and the box closing again.
     @State private var wrapped: Contact.ID?
     private var hasWrapped: Bool { wrapped == conversation }
+    #if os(macOS)
+        /// The call tray's height, which the pointer's hold reaches over as it comes and goes.
+        @State private var trayHeight: CGFloat = 0
+        /// The call's settings, drawn over the box (`TrayPopUp`).
+        @State private var trayPopUp = TrayPopUp()
+        @State private var pointerHold = PointerHold()
+        /// The press `pointerHold` kept, for a drag from it to get back.
+        @State private var keptPress: NSEvent?
+        @State private var boxView = ViewProbe.Box()
+        @Environment(\.composerStack) private var composerStack
+    #endif
     /// Mac: the conversation whose field measures taller than one line (`wrapIfTall`).
     @State private var tallIn: Contact.ID?
 
@@ -532,11 +546,88 @@ struct MessageBox: View {
                 // While you dictate only the buttons act: the box has no tap of its own then.
                 .gesture(TapGesture().onEnded { focused = true }, isEnabled: !barDraws)
             #endif
+            // The tray, grown out of the box frame by frame (`Reveal`), so the room the chat leaves
+            // for the box follows it, and clipped to it. Under Reduce Motion it comes whole, and
+            // only fades. The Mac only: iPhone's box is `main`'s, its call a bar under the name.
+            #if os(macOS)
+                .modifier(TrayAbove(tray: tray, height: $trayHeight))
+                .environment(\.trayPopUp, trayPopUp)
+            #endif
             .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
+            #if os(macOS)
+                // The tray grows out of the box as the chat moves up for it; under Reduce Motion
+                // it only fades, with its room in one step.
+                .animation(
+                    reduceMotion ? .easeInOut(duration: 0.15) : .smooth(duration: 0.25), value: tray != nil)
+            #endif
             // The box's own tooltips go over its top, however tall it is, not over its text.
             .tooltipClearance(always: true)
+            #if os(macOS)
+                // The call's settings: right edge on the tray's, 8 pt above it, over the chat.
+                // 8 pt clear to the eye: a 9 pt frame gap measured 6–7 on screen from the panel's
+                // glass to the tray's top, at 1100 and 448 pt wide, so the frame stands 10.5 above.
+                .popUp(trayPopUp.content, gap: 10.5)
+                .preference(key: TrayPopUpShown.self, value: trayPopUp.content != nil)
+                .animation(.easeOut(duration: 0.12), value: trayPopUp.content != nil)
+                .background(ViewProbe(box: boxView))
+                .onChange(of: tray != nil) { _, coming in holdPointer(trayComing: coming) }
+                .onKeyEvents(
+                    [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown], enabled: pointerHold.isOn,
+                    handle: heldPointer)
+            #endif
         }
     }
+
+    #if os(macOS)
+        /// The tray is coming or going, and with it the box and the bars over it slide: a pointer
+        /// left over them, such as on End, has one click dropped and shows no tooltip until the
+        /// slide and a double-click's time are over (`PointerHold`). The box's own row stays where
+        /// it is, so it isn't held. The frames are the ones from before the change.
+        private func holdPointer(trayComing: Bool) {
+            guard let view = (composerStack?.view ?? boxView.view), let window = view.window,
+                let boxView = boxView.view
+            else { return }
+            let stack = window.convertToScreen(view.convert(view.bounds, to: nil))
+            let box = window.convertToScreen(boxView.convert(boxView.bounds, to: nil))
+            let rowTop = box.maxY - (trayComing ? 0 : trayHeight)
+            // Coming, the bars rise by the tray: its last height, or its band and hairline at
+            // this size before it has ever shown.
+            let band = CallTray.bandHeight(for: dynamicTypeSize) + 1
+            let top = stack.maxY + (trayComing ? max(trayHeight, band) : 0)
+            let region = CGRect(x: stack.minX, y: rowTop, width: stack.width, height: max(top - rowTop, 0))
+            let pointer = NSEvent.mouseLocation
+            let until = Date.now.addingTimeInterval((reduceMotion ? 0.15 : 0.25) + NSEvent.doubleClickInterval)
+            pointerHold.begin(pointer: pointer, region: region, until: until)
+            if pointerHold.isOn { TooltipCenter.shared.holdStill(at: pointer, until: until) }
+        }
+
+        /// A click while the pointer is held: `true` keeps it from the app.
+        private func heldPointer(_ event: NSEvent) -> Bool {
+            let point = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? NSEvent.mouseLocation
+            switch event.type {
+            case .leftMouseDown, .rightMouseDown:
+                let plain =
+                    event.type == .leftMouseDown
+                    && event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
+                guard pointerHold.press(at: point, plain: plain, now: .now) else { return false }
+                keptPress = event
+                return true
+            case .leftMouseDragged:
+                switch pointerHold.dragged(to: point) {
+                case .notKept: return false
+                case .held: return true
+                case .replay:
+                    // The press first, then the drags after this one: it starts as any drag would.
+                    if let press = keptPress { NSApp.postEvent(press, atStart: true) }
+                    keptPress = nil
+                    return true
+                }
+            default:
+                keptPress = nil
+                return pointerHold.release()
+            }
+        }
+    #endif
 
     /// The keys that send and queue, which Settings can change (`commandReturn`). Only while
     /// Return does that: in the box, with no suggestion to pick (an approval takes Return only
@@ -1257,5 +1348,26 @@ extension View {
         #else
             self
         #endif
+    }
+}
+
+/// The call tray over the box's row, inside its glass (`MessageBox.tray`).
+private struct TrayAbove<Tray: View>: ViewModifier {
+    let tray: Tray?
+    @Binding var height: CGFloat
+
+    func body(content: Content) -> some View {
+        VStack(spacing: 0) {
+            RevealSlot(shows: tray != nil) {
+                if let tray {
+                    VStack(spacing: 0) {
+                        tray
+                        Hairline()
+                    }
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+                }
+            }
+            content
+        }
     }
 }

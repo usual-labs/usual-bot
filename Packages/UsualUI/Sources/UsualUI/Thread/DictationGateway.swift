@@ -176,6 +176,7 @@ extension Dictation {
 
     /// The words in a recording, by Apple's recognizer: on the device when it can be.
     static func recognize(_ file: URL) async throws -> String {
+        RealHardware.reach("speech recogniser (DictationGateway.recognize)")
         guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
             throw GatewayRecording.Problem(
                 message: String(localized: "Dictation isn't available for your language right now."))
