@@ -1,5 +1,6 @@
 #if os(macOS)
     import AppKit
+    import ImageIO
     import Testing
     import UniformTypeIdentifiers
 
@@ -41,6 +42,31 @@
         @Test func pastedImagesAreNamedForTheirType() async {
             let attachments = await PastedAttachments.load(.image(png, .png)).attachments
             #expect(attachments.map(\.name) == ["Image.png"])
+        }
+
+        /// Copy in the picture viewer, then ⌘V: a PNG stays a PNG with its own bytes, not the TIFF
+        /// an `NSImage` puts there, which goes out re-encoded as a JPEG.
+        @Test func aPictureCopiedInTheViewerPastesAsItself() throws {
+            let picture = try #require(Self.picture(.png))
+            PictureActions.copy(picture, name: "chart.png", to: pasteboard)
+            #expect(PastedAttachments.item(on: pasteboard) == .image(picture, .png))
+            // Still an image for apps that read one.
+            #expect(NSImage(pasteboard: pasteboard) != nil)
+        }
+
+        /// A 2 × 2 picture encoded as `type`.
+        private static func picture(_ type: UTType) -> Data? {
+            guard
+                let context = CGContext(
+                    data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                let image = context.makeImage()
+            else { return nil }
+            let data = NSMutableData()
+            guard let destination = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil)
+            else { return nil }
+            CGImageDestinationAddImage(destination, image, nil)
+            return CGImageDestinationFinalize(destination) ? data as Data : nil
         }
 
         @Test func onlyCommandVPastes() throws {

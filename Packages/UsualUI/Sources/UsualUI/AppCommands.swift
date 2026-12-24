@@ -174,6 +174,11 @@ struct ChatHistory: Equatable {
         /// Settings › Privacy's lock is closed: the commands are off, like the window they act on.
         private var isLocked: Bool { model?.lock.isLocked == true }
 
+        /// A picture or table is open over the window: items that act on the chat or the window
+        /// behind it are off, since what they'd change can't be seen. Copy, zoom, Settings and
+        /// Quit stay on.
+        private var isCovered: Bool { pictureZoom != nil || tableZoom != nil }
+
         /// The system's Quit did nothing while a window showed a sheet: SwiftUI puts a closed sheet
         /// back while its state says it's open, and refuses to quit while one is up. So this
         /// closes the sheets and quits, and if that's refused, exits: the app keeps nothing that
@@ -208,7 +213,7 @@ struct ChatHistory: Equatable {
                     Button("Copy Link to Chat") { chatLink?.copy() }
                         .disabled(chatLink == nil)
                 }
-                .disabled(isLocked)
+                .disabled(isLocked || isCovered)
             }
             CommandGroup(replacing: .importExport) {
                 // Off behind Settings › Privacy's lock, like the window they act on.
@@ -223,7 +228,7 @@ struct ChatHistory: Equatable {
                         .keyboardShortcut("e", modifiers: [.command, .shift])
                         .disabled(exportChat == nil)
                 }
-                .disabled(isLocked)
+                .disabled(isLocked || isCovered)
             }
             CommandGroup(after: .pasteboard) {
                 // Off behind Settings › Privacy's lock, like the window they act on.
@@ -242,7 +247,7 @@ struct ChatHistory: Equatable {
                         .keyboardShortcut("g", modifiers: [.command, .shift])
                         .disabled(chatFind == nil)
                 }
-                .disabled(isLocked)
+                .disabled(isLocked || isCovered)
             }
             CommandGroup(replacing: .sidebar) {
                 // Off behind Settings › Privacy's lock, like the window they act on.
@@ -276,7 +281,7 @@ struct ChatHistory: Equatable {
                         .disabled(stopReply?.stop == nil)
                     Divider()
                 }
-                .disabled(isLocked)
+                .disabled(isLocked || isCovered)
             }
             CommandGroup(after: .toolbar) {
                 Divider()
@@ -321,37 +326,41 @@ struct ChatHistory: Equatable {
                         .disabled(window?.library == nil)
                     Divider()
                 }
-                .disabled(isLocked)
+                .disabled(isLocked || isCovered)
             }
             CommandMenu("Go") {
                 // Off behind Settings › Privacy's lock, like the window they act on.
                 Group {
-                    Button("Search") { window?.search() }
-                        .keyboardShortcut("k")
-                        .disabled(window == nil)
+                    Group {
+                        Button("Search") { window?.search() }
+                            .keyboardShortcut("k")
+                            .disabled(window == nil)
+                        Divider()
+                        Button("Back") { window?.back?() }
+                            .keyboardShortcut("[")
+                            .disabled(window?.back == nil)
+                        Button("Forward") { window?.forward?() }
+                            .keyboardShortcut("]")
+                            .disabled(window?.forward == nil)
+                        Divider()
+                        // With a draft in the box, the keys move through it as they always do.
+                        Button("Your Previous Message") { if !TypedKeys.passToText() { chatFind?.yours(-1) } }
+                            .keyboardShortcut(.upArrow, modifiers: .option)
+                            .disabled(chatFind == nil || shellHasFocus == true)
+                        Button("Your Next Message") { if !TypedKeys.passToText() { chatFind?.yours(1) } }
+                            .keyboardShortcut(.downArrow, modifiers: .option)
+                            .disabled(chatFind == nil || shellHasFocus == true)
+                        Divider()
+                        Button("Previous Chat") { window?.previousChat?() }
+                            .keyboardShortcut(.tab, modifiers: [.control, .shift])
+                            .disabled(window?.previousChat == nil)
+                        Button("Next Chat") { window?.nextChat?() }
+                            .keyboardShortcut(.tab, modifiers: .control)
+                            .disabled(window?.nextChat == nil)
+                    }
+                    .disabled(isCovered)
                     Divider()
-                    Button("Back") { window?.back?() }
-                        .keyboardShortcut("[")
-                        .disabled(window?.back == nil)
-                    Button("Forward") { window?.forward?() }
-                        .keyboardShortcut("]")
-                        .disabled(window?.forward == nil)
-                    Divider()
-                    // With a draft in the box, the keys move through it as they always do.
-                    Button("Your Previous Message") { if !TypedKeys.passToText() { chatFind?.yours(-1) } }
-                        .keyboardShortcut(.upArrow, modifiers: .option)
-                        .disabled(chatFind == nil || shellHasFocus == true)
-                    Button("Your Next Message") { if !TypedKeys.passToText() { chatFind?.yours(1) } }
-                        .keyboardShortcut(.downArrow, modifiers: .option)
-                        .disabled(chatFind == nil || shellHasFocus == true)
-                    Divider()
-                    Button("Previous Chat") { window?.previousChat?() }
-                        .keyboardShortcut(.tab, modifiers: [.control, .shift])
-                        .disabled(window?.previousChat == nil)
-                    Button("Next Chat") { window?.nextChat?() }
-                        .keyboardShortcut(.tab, modifiers: .control)
-                        .disabled(window?.nextChat == nil)
-                    Divider()
+                    // Its own window: on over a picture too.
                     Button("Routines") { openWindow(id: RoutinesWindow.id) }
                         .keyboardShortcut("r", modifiers: [.command, .shift])
                     if let chats = window?.numberedChats, !chats.isEmpty {
@@ -360,6 +369,7 @@ struct ChatHistory: Equatable {
                             Button(chat.name, action: chat.open)
                                 .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
                         }
+                        .disabled(isCovered)
                     }
                 }
                 .disabled(isLocked)

@@ -253,4 +253,30 @@ struct TableCardTests {
             #expect(TableViewer.step(keyCode: 0, shift: false) == nil)
         #endif
     }
+
+    @Test func aDownwardSwipeClosesTheTableOnlyAtTheTop() {
+        let down = CGSize(width: 4, height: 160)
+        #expect(TableViewer.swipeCloses(offset: 0, translation: down))
+        // Still reading further down: the same swipe scrolls, and the table stays open.
+        #expect(!TableViewer.swipeCloses(offset: 40, translation: down))
+        // A short pull, or a sideways one, doesn't close.
+        #expect(!TableViewer.swipeCloses(offset: 0, translation: CGSize(width: 0, height: 80)))
+        #expect(!TableViewer.swipeCloses(offset: 0, translation: CGSize(width: 180, height: 140)))
+        // A scroll that begins lower and ends at the top stays open: the offset is the start.
+        let scroll = TableSwipeClose()
+        scroll.moved(offset: 80)
+        scroll.moved(offset: 0)
+        let scrolledClosed = scroll.ended(translation: down)
+        #expect(!scrolledClosed)
+        let top = TableSwipeClose()
+        top.moved(offset: 0)
+        let topClosed = top.ended(translation: down)
+        #expect(topClosed)
+    }
+
+    @Test func theRoutinesButtonSaysHowManyNeedYou() {
+        #expect(routinesSpoken(0) == "Routines")
+        #expect(routinesSpoken(1) == "Routines, 1 needs you")
+        #expect(routinesSpoken(2) == "Routines, 2 need you")
+    }
 }
