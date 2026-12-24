@@ -110,12 +110,12 @@ struct GatewayTranscriptionTests {
         }
         #expect(
             problem(400, "STT is disabled in config.yaml (stt.enabled: false).")
-                == "Speech-to-text is off. Turn it on in Hermes, or use On-device.")
+                == "Speech-to-text is off. Turn it on in Hermes.")
         #expect(
             problem(400, "No STT provider available. Install faster-whisper for free local transcription…")
-                == "Hermes has no speech-to-text. Set one up there, or use On-device.")
+                == "Hermes has no speech-to-text. Set one up there.")
         #expect(
-            problem(404, "Not Found") == "Update Hermes to use Gateway dictation, or use On-device.")
+            problem(404, "Not Found") == "Update Hermes to use Gateway dictation.")
         // A missing profile is a 404 too, with its own words.
         #expect(
             problem(404, "Profile 'ghost' does not exist.")

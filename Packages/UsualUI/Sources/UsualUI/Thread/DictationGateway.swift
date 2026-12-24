@@ -1,12 +1,10 @@
-import AVFoundation
 import HermesKit
-import Speech
 import SwiftUI
 
 /// Gateway dictation: the microphone is recorded on the device while the Bot's speech-to-text
 /// hears it live, if the gateway streams; when you stop, the live words are final, or the
-/// recording is uploaded. A failure keeps the recording to try again: the gateway once more on
-/// iPhone, On-device on the Mac. Nothing falls back on its own: you chose where your voice goes.
+/// recording is uploaded. A failure keeps the recording to send to the gateway once more (Try
+/// Again). Nothing falls back to the device: you chose where your voice goes.
 extension Dictation {
     /// Gateway dictation stops by itself after this long, and transcribes what it has.
     static let limit: Duration = .seconds(600)
@@ -108,41 +106,7 @@ extension Dictation {
         state = .idle
     }
 
-    /// Transcribes the recording the gateway couldn't, with Apple's recognizer.
-    func useOnDevice() {
-        guard keptRecording, let job = gateway else { return }
-        keptRecording = false
-        retriable = false
-        state = .transcribing
-        let permission = permission
-        let recognize = recognizeFile
-        job.work = Task { [weak self] in
-            if let problem = await permission() {
-                job.close()
-                guard let self, self.gateway === job else { return }
-                self.gateway = nil
-                self.state = .denied(problem)
-                return
-            }
-            let outcome: Result<String, any Error>
-            do {
-                outcome = .success(try await recognize(job.ears.file))
-            } catch {
-                outcome = .failure(error)
-            }
-            job.close()
-            if case .success(let words) = outcome, !Task.isCancelled { job.deliver(words) }
-            guard let self, self.gateway === job else { return }
-            self.gateway = nil
-            if case .failure(let error) = outcome {
-                self.state = .failed(Self.describe(error))
-            } else {
-                self.state = .idle
-            }
-        }
-    }
-
-    /// Forgets a recording kept for On-device.
+    /// Forgets a recording kept to try again.
     func discardKeptRecording() {
         if keptRecording, let job = gateway {
             job.close()
@@ -173,46 +137,6 @@ extension Dictation {
         guard !Task.isCancelled, gateway === job, state == .listening else { return }
         finishGateway()
     }
-
-    /// The words in a recording, by Apple's recognizer: on the device when it can be.
-    static func recognize(_ file: URL) async throws -> String {
-        RealHardware.reach("speech recogniser (DictationGateway.recognize)")
-        guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
-            throw GatewayRecording.Problem(
-                message: String(localized: "Dictation isn't available for your language right now."))
-        }
-        let request = SFSpeechURLRecognitionRequest(url: file)
-        request.shouldReportPartialResults = false
-        request.addsPunctuation = true
-        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-        let answer = RecognitionAnswer()
-        // Each utterance's result holds only that utterance; the callbacks come one at a time.
-        nonisolated(unsafe) var spoken = Utterances()
-        return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                answer.start(continuation)
-                answer.task = recognizer.recognitionTask(with: request) { result, error in
-                    let text = result.map {
-                        spoken.adding(
-                            $0.bestTranscription.formattedString,
-                            endsUtterance: $0.speechRecognitionMetadata != nil)
-                    }
-                    if let error {
-                        // Hearing nothing is an empty transcript, not a failure.
-                        if Dictation.isQuietEnd(error) {
-                            answer.finish(.success(""))
-                        } else {
-                            answer.finish(.failure(error))
-                        }
-                    } else if let result, result.isFinal {
-                        answer.finish(.success(text ?? ""))
-                    }
-                }
-            }
-        } onCancel: {
-            answer.cancel()
-        }
-    }
 }
 
 /// What gateway dictation hears with: the microphone and the Bot's speech-to-text
@@ -230,8 +154,6 @@ protocol GatewayEars: AnyObject {
     func end()
     /// The live words if the stream gave them, else the uploaded recording's. Empty: nothing heard.
     func transcript() async throws -> String
-    /// The recording, for On-device to try.
-    var file: URL { get }
     /// Lets the gateway's model go.
     func release()
     /// Done with the recording: the stream, the lease and the file go.
@@ -369,46 +291,5 @@ final class GatewayJob {
         // A longer last word was typed into the live words, not after them.
         if let first = typed.first, first.isLetter || first.isNumber { return nil }
         return Dictation.merge(prefix, words) + typed
-    }
-}
-
-/// One answer from a recognition task, which can call back more than once and on any thread.
-private final class RecognitionAnswer: @unchecked Sendable {
-    // @unchecked: every field is behind `lock`.
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<String, any Error>?
-    private var _task: SFSpeechRecognitionTask?
-    private var cancelled = false
-
-    var task: SFSpeechRecognitionTask? {
-        get { lock.withLock { _task } }
-        set {
-            let cancel = lock.withLock {
-                _task = newValue
-                return cancelled
-            }
-            if cancel { newValue?.cancel() }
-        }
-    }
-
-    func start(_ continuation: CheckedContinuation<String, any Error>) {
-        lock.withLock { self.continuation = continuation }
-    }
-
-    func finish(_ result: Result<String, any Error>) {
-        let continuation = lock.withLock {
-            defer { self.continuation = nil }
-            return self.continuation
-        }
-        continuation?.resume(with: result)
-    }
-
-    func cancel() {
-        let task = lock.withLock {
-            cancelled = true
-            return _task
-        }
-        task?.cancel()
-        finish(.failure(CancellationError()))
     }
 }

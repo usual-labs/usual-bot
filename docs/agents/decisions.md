@@ -705,12 +705,12 @@ read at Hermes `2bd378ed1b`.
   final words, as Hermes's own app does. The recording is always made on the device, as 16 kHz
   AAC (`.m4a`, about 8 times smaller than WAV; faster-whisper and the cloud providers take it,
   and a `local_command` provider needs ffmpeg on the gateway).
-- **A gateway failure never falls back to the device on its own.** The box says why and keeps the
-  recording, with **Use On-device**, Apple's recognizer on it, wherever it was offered before. On
-  iPhone **Try Again** comes first, where a second try can work (`canTryAgain`: not a recording
-  too long or unreadable, which would fail the same way): it sends the recording to the gateway
-  once more (`transcribeAgain`; the second `transcript()` finds the stream already over and
-  uploads the file, which only `close` deletes). Calls keep theirs. "STT is disabled" and "No STT provider" are reworded; FastAPI's
+- **A gateway failure never falls back to the device.** The box says why and keeps the
+  recording, with **Try Again** on both platforms where a second try can work (`canTryAgain`: not
+  a recording too long or unreadable, which would fail the same way): it sends the recording to
+  the gateway once more (`transcribeAgain`; the second `transcript()` finds the stream already
+  over and uploads the file, which only `close` deletes). The box's Use On-device went in
+  December 2026: you chose where your voice goes, and Try Again is the way on. Calls keep theirs. "STT is disabled" and "No STT provider" are reworded; FastAPI's
   bare `Not Found` means a Hermes without the route.
 - **A gateway that can't stream says so before any words** (`TranscriptionStream`'s
   `cantStream`: its `error` frame, or a socket that won't open), so the iPhone box can say the
@@ -784,8 +784,15 @@ read at Hermes `2bd378ed1b`.
   late words, because their wait is unmeasured and can reach 2 s. This replaced two taps, Stop
   then Send, which read as a disabled Stop beside a Send that looked on. Rooms are allowed, on both iPhone and
   Mac: a room takes speech as it takes typing, heard by the gateway's own profile.
-- **The iPhone's dictation bar follows Grok's** (December 2026; `DictationBar`, on through
-  `MessageBox.dictationBar`, the Mac next): a tap on the mic puts the keys away, so the words and
+- **Dictation in the box follows Grok's** (December 2026). On the Mac it stays on the box's one
+  row (`dictationBar` false, `DictationStatus`): ✕ in `+`'s place, the words grey in the field
+  where you type, and the time · 60 pt of bars · Stop · Send at the right; the words turn ink at
+  Stop or Send, and words past one line grow the box as typing does (`hasWrapped`), the bars
+  still beside Stop, as the Mac has no wide waveform any more. The field keeps 120 pt
+  (`ComposerLayout.minTextWidth`): short of it the bars go, then the time. The Mac keeps the
+  field's focus and caret, so typing still stops a take. ✕ and Stop are on `Theme.takeButton`
+  there (#666666 dark, 5.0:1 for ink), as the idle fill read as off (2.9:1). On iPhone (`DictationBar`,
+  `MessageBox.dictationBar`) a tap on the mic puts the keys away, so the words and
   the row have the screen, and Stop brings them back once the words are in, to edit. Send and ✕
   leave them down. ✕ stands alone at the left, where `+` was, and Stop sits where the mic was:
   no button moves, and the control that loses your words isn't next to Stop. The box keeps the
@@ -795,7 +802,7 @@ read at Hermes `2bd378ed1b`.
   copy drawn over it: two renderers broke lines differently. No control in the row fades: each
   changes at once, whatever animation the box, the keys and the words are in, and the row stays
   on the box's bottom edge. The keys going down and Stop with the keys up animate, with the keys.
-  Send, ✕, and the starts of Try Again and Use On-device are instant, in one frame: their height
+  Send, ✕ and the start of Try Again are instant, in one frame: their height
   couldn't animate without steps or the row moving, and instant is fine where half animated
   isn't. Try Again's words landing animate, and still step once (about 9 pt in a frame). Outside
   a take the row's controls come and go as on `main` (`TakeSwap`). ✕ and Stop are on the idle buttons' circle, so `+` turning into ✕ changes only
@@ -3025,7 +3032,7 @@ sections above; where the web can't, web.md › Not on the web says so.
 - Gateway dictation has run only against fakes (`GatewayTranscriptionTests`) and in the demo, which
   fakes the upload. Not run: any real gateway (upload, live stream, `stt-lease`, the error texts),
   the unnamed ticket opening `transcribe-stream`, the legacy dashboard, a 10-minute recording, and
-  **Use On-device** on a real recording.
+  **Try Again** on a real recording.
 - Gateway calls have run only against fakes (`GatewaySpeechTests`, `GatewayCallTests`) and in the
   demo, which speaks with the device's voice through the same PCM path and fakes the upload. Not
   run: any real gateway (`speak-stream`, `/speak`, `tts-lease`, the error texts), the unnamed

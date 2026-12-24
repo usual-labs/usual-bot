@@ -116,24 +116,19 @@ enum DictationBar {
         }
     }
 
-    /// A control in the row: with the bar, it changes at once whenever the row does, in whatever
-    /// animation the box, the keys and the words are in: never two rows' controls at once, and
-    /// none part-faded. It comes and goes at once too (`TakeSwap`). Without the bar, as it was.
+    /// A control in the row, the bar's or the Mac's: it changes at once whenever the row does, in
+    /// whatever animation the box, the keys and the words are in: never two rows' controls at once,
+    /// and none part-faded. It comes and goes at once too (`TakeSwap`).
     struct Slot: ViewModifier {
         let row: Row
-        let on: Bool
 
         func body(content: Content) -> some View {
-            if on {
-                content
-                    .modifier(TakeSwap(inTake: row.active))
-                    .transaction(value: row) { $0.animation = nil }
-                    // Outside the transaction: the slot still moves with the box, so the row stays
-                    // on the box's bottom edge as its height animates, not on its top.
-                    .geometryGroup()
-            } else {
-                content
-            }
+            content
+                .modifier(TakeSwap(inTake: row.active))
+                .transaction(value: row) { $0.animation = nil }
+                // Outside the transaction: the slot still moves with the box, so the row stays
+                // on the box's bottom edge as its height animates, not on its top.
+                .geometryGroup()
         }
     }
 }
@@ -149,34 +144,28 @@ struct TakeSwap: ViewModifier {
     }
 }
 
-/// The row's middle: your voice, "Transcribing…" or "Sending…". The Mac keeps the
-/// bars alone.
+/// The bar's middle: your voice, "Transcribing…" or "Sending…".
 struct DictationFill: View {
     let dictation: Dictation
-    let bar: Bool
     @Environment(\.composerButtonSize) private var size
 
     var body: some View {
         let fill = DictationBar.fill(
             dictation.state, sending: dictation.sending != nil, wordsIn: dictation.awaitsKeys)
-        if bar {
-            ZStack {
-                switch fill {
-                case .transcribing:
-                    // ellipsis: under way, nothing to press
-                    label(String(localized: "Transcribing…"))
-                case .sending:
-                    // ellipsis: under way, nothing to press
-                    label(String(localized: "Sending…"))
-                case .bars:
-                    DictationWaveform(
-                        levels: dictation.levels, height: DictationBar.barsHeight(button: size), centred: true)
-                }
+        ZStack {
+            switch fill {
+            case .transcribing:
+                // ellipsis: under way, nothing to press
+                label(String(localized: "Transcribing…"))
+            case .sending:
+                // ellipsis: under way, nothing to press
+                label(String(localized: "Sending…"))
+            case .bars:
+                DictationWaveform(
+                    levels: dictation.levels, height: DictationBar.barsHeight(button: size), centred: true)
             }
-            .frame(maxWidth: .infinity)
-        } else {
-            DictationWaveform(levels: dictation.levels, transcribing: dictation.state == .transcribing)
         }
+        .frame(maxWidth: .infinity)
     }
 
     private func label(_ text: String) -> some View {
@@ -261,6 +250,8 @@ extension DictationBar {
 /// the microphone's first sound, "Preparing…".
 struct DictationHint: View {
     var preparing = false
+    /// The Mac's one row: cut short rather than wrap, as the field beside it doesn't grow for it.
+    var oneLine = false
     let leading: CGFloat
     let vertical: CGFloat
 
@@ -270,9 +261,83 @@ struct DictationHint: View {
             .scaledFont(size: 15)
             .lineSpacing(3)
             .foregroundStyle(Theme.secondaryInk)
+            .lineLimit(oneLine ? 1 : nil)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.leading, leading)
             .padding(.vertical, vertical)
             .allowsHitTesting(false)
+    }
+}
+
+/// The Mac's take, beside Stop: "Preparing…" until the microphone starts, then how long you've
+/// spoken and how loud, and "Sending…" once Send is pressed. Short of room, the bars go first,
+/// then the time (`ComposerLayout.minTextWidth`).
+struct DictationStatus: View {
+    let dictation: Dictation
+    @Environment(\.composerButtonSize) private var size
+
+    /// The field's least width beside it, in a 28 pt row.
+    static let fieldRoom: CGFloat = 120
+    /// Between what it shows and Stop, where the buttons keep 6 pt; none once it shows nothing.
+    static let stopGap: CGFloat = 8
+
+    var body: some View {
+        // Each state gives way to nothing, so the field keeps its room and nothing overlaps.
+        ViewThatFits(in: .horizontal) {
+            if dictation.sending != nil {
+                // ellipsis: under way, nothing to press
+                label(String(localized: "Sending…"))
+            } else if let since = dictation.listenedSince {
+                // 4 pt apart: the bars start 2 pt into their frame, so 8 pt to the eye.
+                HStack(spacing: 4) {
+                    time(since)
+                    DictationWaveform(
+                        levels: dictation.levels, transcribing: dictation.state == .transcribing,
+                        height: size * 18 / 28
+                    )
+                    .frame(width: size * 60 / 28)
+                    .testFrame("bars")
+                }
+                .padding(.trailing, Self.stopGap)
+                time(since).padding(.trailing, Self.stopGap)
+            } else {
+                // ellipsis: under way, nothing to press
+                label(String(localized: "Preparing…"))
+            }
+            Color.clear.frame(width: 0)
+        }
+        .frame(height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            dictation.sending != nil
+                ? Text("Sending") : dictation.listenedSince == nil ? Text("Preparing") : Text("Recording")
+        )
+        // Read where VoiceOver is, not announced each second.
+        .accessibilityValue(
+            dictation.listenedSince != nil && dictation.sending == nil
+                ? Text(VoiceNoteRecorder.clock(dictation.listened(at: .now) ?? 0)) : Text(verbatim: ""))
+    }
+
+    /// M:SS since listening began; still once it stopped.
+    private func time(_ since: Date) -> some View {
+        TimelineView(.periodic(from: since, by: 1)) { context in
+            Text(VoiceNoteRecorder.clock(dictation.listened(at: context.date) ?? 0))
+                .scaledFont(size: 13)
+                .monospacedDigit()
+                .foregroundStyle(Theme.secondaryInk)
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .testFrame("timer")
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text)
+            .scaledFont(size: 13)
+            .foregroundStyle(Theme.secondaryInk)
+            .lineLimit(1)
+            .fixedSize()
+            .testFrame("label")
+            .padding(.trailing, Self.stopGap)
     }
 }

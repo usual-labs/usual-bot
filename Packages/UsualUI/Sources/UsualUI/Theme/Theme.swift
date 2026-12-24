@@ -80,6 +80,9 @@ public enum Theme {
     /// every surface here, the glass message box included.
     public static let ink = Color(light: 0x111111, dark: 0xF0F0F0)
     public static let secondaryInk = Color(light: 0x5C5C5C, dark: 0x9E9E9E)
+    /// ✕ and Stop on the Mac while you dictate: a clear step from the box, so `ink` on it reads as
+    /// a button to press (5.0:1 dark, the mockup's; the idle buttons' fill gave 2.9:1).
+    static let takeButton = Color(light: 0xCACAD0, dark: 0x666666)
     /// Inline code in a reply: quieter than the words around it, on a faint chip.
     static let codeInk = Color(light: 0x4D4D4D, dark: 0xA8A8A8)
     static let codeChip = ink.opacity(0.05)

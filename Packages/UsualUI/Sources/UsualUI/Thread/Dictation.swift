@@ -50,7 +50,9 @@ final class Dictation {
     private var phase = State.idle {
         didSet {
             Self.running[ObjectIdentifier(self)] = isActive ? Running(dictation: self) : nil
-            // However a recording ends (its words, a failure, a refusal, the limit, Use On-device),
+            if phase == .listening, listenedSince == nil { listenedSince = now() }
+            if phase != .listening, listenedSince != nil, listenedUntil == nil { listenedUntil = now() }
+            // However a recording ends (its words, a failure, a refusal, the limit, Try Again),
             // what waits for its last words (`stop(then:)`) runs then: nothing stays held. So do
             // Stop's wait to type (`stopToEdit`) and its wait for the keys (`awaitsKeys`).
             if !isActive {
@@ -79,8 +81,7 @@ final class Dictation {
     private(set) var levels: [Double] = []
     /// The recording is going to the gateway: sending waits for its words.
     var throughGateway = false
-    /// The gateway couldn't transcribe the recording, which is kept to try again: with the gateway
-    /// on iPhone (`transcribeAgain`), with On-device on the Mac (`useOnDevice`).
+    /// The gateway couldn't transcribe the recording, which is kept to try again (`transcribeAgain`).
     var keptRecording = false
     /// The kept recording may yet be transcribed by the gateway: a second try can work. Not when
     /// it's too long for the gateway or couldn't be read.
@@ -97,6 +98,16 @@ final class Dictation {
     var secondsLeft: Double?
     /// Send was pressed while dictating, or push-to-talk let go (`sendOnceHeard`): `true` to queue.
     private(set) var sending: Bool?
+    /// When this take began listening, not starting, and when it stopped: the Mac's timer.
+    private(set) var listenedSince: Date?
+    private(set) var listenedUntil: Date?
+    /// The time, for the timer; tests set it.
+    @ObservationIgnored var now: () -> Date = { .now }
+
+    /// Seconds listened by `date`, held once listening stopped; `nil` before it began.
+    func listened(at date: Date) -> TimeInterval? {
+        listenedSince.map { (listenedUntil ?? date).timeIntervalSince($0) }
+    }
 
     @ObservationIgnored private var session: (any SpeechRecording)?
     /// Counts recordings. Only the latest may write to the box or end: a stopped recognizer still
@@ -114,10 +125,6 @@ final class Dictation {
     @ObservationIgnored var gateway: GatewayJob?
     /// Asks for what On-device needs, then starts Apple's recognizer. Tests put fakes here.
     @ObservationIgnored var permission: @MainActor () async -> String? = { await Dictation.permissionProblem() }
-    /// Turns a kept gateway recording into words on the device (`useOnDevice`). Tests put a fake here.
-    @ObservationIgnored var recognizeFile: @MainActor (URL) async throws -> String = {
-        try await Dictation.recognize($0)
-    }
     /// How long `stop(then:)` waits for On-device's final words; tests shorten it.
     @ObservationIgnored var settleWait = Dictation.settleLimit
     @ObservationIgnored var recognizer: @MainActor (SpeechCallbacks) throws -> any SpeechRecording = {
@@ -155,6 +162,8 @@ final class Dictation {
         sending = nil
         editsWhenIn = false
         wordsLive = ears == nil ? true : nil
+        listenedSince = nil
+        listenedUntil = nil
         recording += 1
         let recording = recording
         prefix = text
@@ -584,9 +593,8 @@ private final class SpeechSession: SpeechRecording, @unchecked Sendable {
 struct DictationProblem: View {
     let message: String
     let showsSettings: Bool
-    /// The gateway failed and kept the recording: Use On-device, and on iPhone Try Again first
-    /// where a second try can work.
-    var retries: [Retry] = []
+    /// The gateway failed and kept the recording, where a second try can work: Try Again.
+    var retry: Retry?
     let dismiss: () -> Void
 
     struct Retry {
@@ -596,30 +604,22 @@ struct DictationProblem: View {
     }
 
     var body: some View {
-        Group {
-            // Two ways out don't fit beside the message on a phone: they get a row of their own.
-            if retries.count > 1 {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        messageText
-                        Spacer(minLength: 0)
-                        dismissButton
-                    }
-                    HStack(spacing: 10) { retryButtons }
-                }
-            } else {
-                HStack(spacing: 10) {
-                    messageText
-                    Spacer(minLength: 0)
-                    if showsSettings {
-                        Button("Open Settings", action: Dictation.openSettings)
-                            .buttonStyle(.clickable(.bordered))
-                            .controlSize(.small)
-                    }
-                    retryButtons
-                    dismissButton
-                }
+        HStack(spacing: 10) {
+            messageText
+            Spacer(minLength: 0)
+            if showsSettings {
+                Button("Open Settings", action: Dictation.openSettings)
+                    .buttonStyle(.clickable(.bordered))
+                    .controlSize(.small)
             }
+            if let retry {
+                Button(retry.title, action: retry.action)
+                    .buttonStyle(.clickable(.bordered))
+                    .controlSize(.small)
+                    .accessibilityHint(Text(retry.hint))
+                    .testFrame(retry.title)
+            }
+            dismissButton
         }
         .padding(.horizontal, 8)
     }
@@ -629,16 +629,6 @@ struct DictationProblem: View {
             .scaledFont(size: 12.5)
             .foregroundStyle(Theme.secondaryInk)
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var retryButtons: some View {
-        ForEach(retries, id: \.title) { retry in
-            Button(retry.title, action: retry.action)
-                .buttonStyle(.clickable(.bordered))
-                .controlSize(.small)
-                .accessibilityHint(Text(retry.hint))
-                .testFrame(retry.title)
-        }
     }
 
     private var dismissButton: some View {

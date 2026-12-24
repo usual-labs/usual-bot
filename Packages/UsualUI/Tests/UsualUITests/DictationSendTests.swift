@@ -270,7 +270,19 @@
         /// What the microphone's permission says: `nil`, it's on.
         var problem: String?
 
-        func permissionProblem() async -> String? { problem }
+        /// The microphone's answer waits for `answerPermission`: the take stays starting.
+        var holdsPermission = false
+        private var permissionAnswer: CheckedContinuation<Void, Never>?
+
+        func permissionProblem() async -> String? {
+            if holdsPermission { await withCheckedContinuation { permissionAnswer = $0 } }
+            return problem
+        }
+
+        func answerPermission() {
+            permissionAnswer?.resume()
+            permissionAnswer = nil
+        }
 
         private var cantStream: (@MainActor () -> Void)?
 

@@ -47,6 +47,8 @@ struct ComposerGlass: ViewModifier {
         static let inset: CGFloat = 4
     #endif
     let prominent: Bool
+    /// The plain circle's colour, where it isn't the idle buttons' (`Theme.takeButton`).
+    var fill: Color?
     @Environment(\.chatContact) private var contact
 
     func body(content: Content) -> some View {
@@ -54,7 +56,7 @@ struct ComposerGlass: ViewModifier {
             content.buttonStyle(.clickable(.glassProminent)).tint(contact?.accent ?? Theme.primary).buttonBorderShape(
                 .circle)
         } else {
-            content.buttonStyle(.bare(inset: Self.inset, filled: true))
+            content.buttonStyle(BareButtonStyle(inset: Self.inset, filled: true, fill: fill))
         }
     }
 }
@@ -62,7 +64,7 @@ struct ComposerGlass: ViewModifier {
 extension View {
     /// A round button in the message box: glass in the Bot's colour if `prominent` (Send, a call,
     /// and Stop on iPhone), an icon on a grey circle otherwise.
-    func composerGlass(prominent: Bool = false) -> some View {
-        modifier(ComposerGlass(prominent: prominent))
+    func composerGlass(prominent: Bool = false, fill: Color? = nil) -> some View {
+        modifier(ComposerGlass(prominent: prominent, fill: fill))
     }
 }
