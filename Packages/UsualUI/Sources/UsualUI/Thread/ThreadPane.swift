@@ -302,6 +302,7 @@ struct ThreadPane: View {
                     \.terminal,
                     terminal.map { _ in TerminalCommand(isShown: showsTerminal) { showsTerminal.toggle() } })
             #endif
+            .environment(\.callTrayShown, calling && thread?.phase == .ready)
             .paneChrome()
     }
 
