@@ -47,7 +47,7 @@ struct TranscriptView: View, @MainActor Equatable {
         // A reloaded transcript numbers its items afresh, so a position kept by item would now
         // point at an older message: start over at the newest one.
         ConversationScroll(
-            reload: thread.transcriptLoad, arrival: { arrival },
+            reload: thread.transcriptLoad, arrival: { arrival }, quietArrival: { callLines },
             sent: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isYours)),
             received: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isFromOthers)),
             jump: jump ?? returnJump,
@@ -86,6 +86,7 @@ struct TranscriptView: View, @MainActor Equatable {
                     }
                 }
                 .modifier(RowHighlight(ids: row.items.map { items[$0].map(\.id) } ?? []))
+                .growsIn(row.isVoiceCall(in: items))
                 .row(of: row.id)
             }
             // What you wrote while the chat couldn't reach the gateway: last, as it goes last.
@@ -215,6 +216,14 @@ struct TranscriptView: View, @MainActor Equatable {
             case .live: -1
             case .cards: -2
             }
+        }
+
+        /// A call's line, which grows in as the call's tray goes (`VoiceCallLine`).
+        func isVoiceCall(in items: [TranscriptItem]) -> Bool {
+            guard case .item(let index, _) = self, items.indices.contains(index),
+                case .voiceCall = items[index].content
+            else { return false }
+            return true
         }
 
         /// The items it shows.
@@ -416,13 +425,18 @@ struct TranscriptView: View, @MainActor Equatable {
     /// Changes when something arrives at the end of the conversation.
     private var arrival: [Int] {
         [
-            thread.state.items.count, thread.state.isRunning ? 1 : 0,
+            thread.state.items.count - callLines, thread.state.isRunning ? 1 : 0,
             thread.vaultPrompts.count, thread.approvals.count, thread.questions.count, thread.secrets.count,
             thread.connection == nil ? 0 : 1,
             thread.state.live.todos.isEmpty ? 0 : 1, thread.state.live.helpers.isEmpty ? 0 : 1,
             thread.outbox.count,
             thread.lostTurns.count,
         ]
+    }
+
+    /// Calls' lines (`voiceCall`): no news, so not in `arrival`.
+    private var callLines: Int {
+        thread.state.items.count { if case .voiceCall = $0.content { true } else { false } }
     }
 
     /// The item as the chat shows it: a reply with its turn's voice files attached
@@ -632,6 +646,9 @@ struct ItemView: View, Equatable {
             ViewNoticeLine(simple: simple, advanced: advanced)
         case .approvals(let answers):
             AnsweredApprovalsLine(answers: answers)
+        case .voiceCall(let seconds):
+            // Just ended: it grows in as the tray goes, which gives up as much room.
+            VoiceCallLine(seconds: seconds, arrives: (item.date?.timeIntervalSinceNow ?? -2) > -1)
         case .result(let title, let detail):
             ResultLine(title: title, detail: detail)
         case .routine(let name, let output):
@@ -794,6 +811,43 @@ struct NoticeLine: View {
             .foregroundStyle(Theme.secondaryInk)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
+    }
+}
+
+/// A call that came up in this chat, and how long it was, as a date between messages is shown.
+/// Only this app keeps it (`TranscriptItem.Content.voiceCall`).
+struct VoiceCallLine: View {
+    let seconds: Int
+    /// The call just ended here: the line grows in on the tray's own curve, its gap above with it
+    /// (`growsIn`), so the chat above stays where it is while the tray's room becomes the line's.
+    var arrives = false
+    @State private var shown: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Reveal(progress: shown ?? (arrives && !reduceMotion ? 0 : 1)) { line }
+            .clipped()
+            .onAppear {
+                guard shown == nil, arrives, !reduceMotion else { return }
+                shown = 0
+                withAnimation(.smooth(duration: 0.25)) { shown = 1 }
+            }
+    }
+
+    private var line: some View {
+        Label {
+            Text("Voice call · \(CallClock.text(seconds))")
+        } icon: {
+            Image(systemName: "phone.fill")
+        }
+        .labelStyle(.titleAndIcon)
+        .scaledFont(size: 12)
+        .foregroundStyle(Theme.secondaryInk)
+        .frame(maxWidth: .infinity)
+        // As far below what's above it as the conversation's end is above the box's bars.
+        .padding(.top, 20)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Voice call, \(CallClock.spoken(seconds))"))
     }
 }
 

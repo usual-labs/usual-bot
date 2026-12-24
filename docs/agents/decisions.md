@@ -728,6 +728,35 @@ read at Hermes `2bd378ed1b`.
   only the route changes. Words that land mid-reply steer it as typed: Hermes's spoken steer
   (`voice_aside`) isn't sent. The note asks the model to say details are in the chat, which a
   spoken reply may not hold; Hermes's app does the same.
+- **On the Mac a call is a tray on the message box** (December 2026, the owner's mockups), not
+  the bar over the chat that iPhone keeps. The box's own glass grows a 44 pt band and a hairline
+  above its row. The chat's bottom room follows the growth on every frame (`Reveal` is an
+  animatable `Layout`, so the measured composer height changes per frame, not once), so the newest
+  message keeps its gap to the tray. What grows is clipped to the box and fades in place; it
+  stays in the layout while its content comes and goes (`RevealSlot`), because a removed child has
+  no height to shrink from. The tray has no transcript: your words show once your turn is sent,
+  not while they're recognised. Its settings are the app's pop-up glass over the box, right edge
+  on the tray's, not a system popover, which centres on its arrow and ran past the window's edge.
+  A narrow window's box is narrower than the settings, so while they show the chat lies over the
+  sidebar, which is otherwise over it (`TrayPopUpShown`).
+  Its buttons' tooltips go over the box's top, as the box's others do, each over its own button.
+  When the tray comes or goes, the box and the bars over it slide under a pointer left still: for
+  the slide and one double-click's time, one plain left press at that point is dropped with its
+  mouse-up, and the control's tooltip waits (`PointerHold`); a drag from it past 3 pt gets the press
+  back (AppKit calls a click's slight movement a drag, which stays dropped), and anything else goes through and ends the hold. The call's time belongs to the call
+  (`CallSession`'s `CallClock`), from when it first comes up, without the time it spent failed,
+  so switching engines doesn't restart it. Every engine change and the hang-up raise one
+  generation: whatever comes back from a wait on the gateway to find it raised ends the engine it
+  made, so only the newest is ever on, and none after a hang-up.
+- **A call that came up leaves a local `Voice call · m:ss` row in its own chat,** however it ends,
+  written through the call's own thread, since a chat switch ends it after the pane has moved
+  on. It's in at once: during a reply, before the turn's rows, after your words, so it can't cut
+  the reply in two (waiting for the reply's end lost it behind a long one). Just in, it grows as
+  the tray goes, which gives up as much room, so the chat above stays put; its gap in the
+  transcript stack grows with it (`growsIn`), or the gap alone moved the chat 12 pt at once. It isn't news (no New
+  messages, unread or notification), and is put back on a reload after the nearest row the
+  gateway's history has, past Stopped lines, notices and the app's other rows. It isn't the
+  gateway's, so another device doesn't see it. The Mac only for now: iPhone's demo has none.
 - **The device decides when your turn ends,** after 1.1 s of quiet on the microphone
   (`TurnDetector`). A gateway that can't stream sends no words until the end, so its words only
   keep a turn open. Each turn streams to `transcribe-stream` and, without final words, uploads as

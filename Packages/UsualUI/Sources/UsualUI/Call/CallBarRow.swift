@@ -6,19 +6,32 @@ import SwiftUI
 /// 1. The dots, down to three: the oldest go first (`NewestDots`).
 /// 2. The gaps and the side padding, down to `tight`.
 /// 3. The avatar, which the chat's name above already says; the dots get its room back.
-/// The buttons keep their size and all of them stay. Narrower still, they reach past the bar's
-/// ends, and the pane's guard (`paneBar`) clips them rather than widen the chat.
+/// The buttons and the pill (the Mac tray's timer) keep their size and all of them stay. Narrower
+/// still, they reach past the bar's ends, and the pane's guard (`paneBar`) clips them rather than
+/// widen the chat.
 struct CallBarRow: Layout {
     struct Spacing: Equatable {
         var leading: CGFloat
         var trailing: CGFloat
         var gap: CGFloat
+        /// Between the pill and the buttons and between buttons, when it isn't `gap`.
+        var buttonGap: CGFloat? = nil
+
+        var betweenButtons: CGFloat { buttonGap ?? gap }
 
         func scaled(towards tight: Spacing, by fraction: CGFloat) -> Spacing {
             func step(_ from: CGFloat, _ to: CGFloat) -> CGFloat { from - (from - to) * fraction }
             return Spacing(
                 leading: step(leading, tight.leading), trailing: step(trailing, tight.trailing),
-                gap: step(gap, tight.gap))
+                gap: step(gap, tight.gap), buttonGap: buttonGap.map { step($0, min($0, tight.gap)) })
+        }
+
+        /// Everything but the dots: the sides, the gaps, the avatar if `avatar` is shown, the pill
+        /// and the buttons.
+        func fixed(avatar: CGFloat?, pill: CGFloat?, buttons: [CGFloat]) -> CGFloat {
+            let between = CGFloat(max(0, buttons.count - 1)) * betweenButtons
+            return leading + trailing + (avatar.map { $0 + gap } ?? 0) + (pill.map { $0 + betweenButtons } ?? 0)
+                + (buttons.isEmpty ? 0 : gap) + buttons.reduce(0, +) + between
         }
     }
 
@@ -35,15 +48,13 @@ struct CallBarRow: Layout {
     /// Three dots (`VoiceDots`): fewer than that no longer reads as a voice.
     static let fewestDots: CGFloat = 3 * 4 + 2 * 4
 
-    /// `avatar`, `dots` and `buttons` are their own widths; `width` is the room offered, `nil`
-    /// for the row's ideal, which is the compact row: fewest dots.
+    /// `avatar`, `dots`, `pill` and `buttons` are their own widths (`pill` `nil` without one);
+    /// `width` is the room offered, `nil` for the row's ideal, which is the compact row: fewest dots.
     static func plan(
-        width: CGFloat?, avatar: CGFloat, dots: CGFloat, buttons: [CGFloat], roomy: Spacing
+        width: CGFloat?, avatar: CGFloat, dots: CGFloat, pill: CGFloat? = nil, buttons: [CGFloat], roomy: Spacing
     ) -> Plan {
-        let buttonsWidth = buttons.reduce(0, +)
         func fixed(_ spacing: Spacing, avatar shown: Bool) -> CGFloat {
-            let gaps = CGFloat(buttons.count + (shown ? 1 : 0))
-            return spacing.leading + spacing.trailing + buttonsWidth + gaps * spacing.gap + (shown ? avatar : 0)
+            spacing.fixed(avatar: shown ? avatar : nil, pill: pill, buttons: buttons)
         }
         guard let width else { return Plan(spacing: roomy, showsAvatar: true, dots: min(dots, fewestDots)) }
         let roomyFixed = fixed(roomy, avatar: true)
@@ -62,11 +73,14 @@ struct CallBarRow: Layout {
     /// without one isn't laid out as a button by accident, it's an assertion (and draws nothing).
     enum Role {
         case avatar, dots, button
+        /// Between the dots and the buttons, whole whatever the width: the Mac tray's timer.
+        case pill
     }
 
     private struct Children {
         var avatar: LayoutSubview?
         var dots: LayoutSubview?
+        var pill: LayoutSubview?
         var buttons: [LayoutSubview] = []
         var unknown: [LayoutSubview] = []
 
@@ -76,6 +90,7 @@ struct CallBarRow: Layout {
                 case .avatar: avatar = subview
                 case .dots: dots = subview
                 case .button: buttons.append(subview)
+                case .pill: pill = subview
                 case nil: unknown.append(subview)
                 }
             }
@@ -88,7 +103,7 @@ struct CallBarRow: Layout {
     private func plan(_ width: CGFloat?, _ children: Children) -> Plan {
         Self.plan(
             width: width, avatar: children.width(children.avatar), dots: children.width(children.dots),
-            buttons: children.buttons.map(children.width), roomy: roomy)
+            pill: children.pill.map { children.width($0) }, buttons: children.buttons.map(children.width), roomy: roomy)
     }
 
     /// Offered no width, it says the compact row, fewest dots: a container asking for the ideal
@@ -98,12 +113,10 @@ struct CallBarRow: Layout {
         let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
         if let width = proposal.width { return CGSize(width: width, height: height) }
         let plan = plan(nil, children)
-        let buttons = children.buttons.map(children.width).reduce(0, +)
-        let gaps = CGFloat(children.buttons.count + 1) * plan.spacing.gap
-        let width =
-            plan.spacing.leading + plan.spacing.trailing + children.width(children.avatar) + plan.dots
-            + buttons + gaps
-        return CGSize(width: width, height: height)
+        let fixed = plan.spacing.fixed(
+            avatar: children.width(children.avatar), pill: children.pill.map { children.width($0) },
+            buttons: children.buttons.map(children.width))
+        return CGSize(width: fixed + plan.dots, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -132,7 +145,12 @@ struct CallBarRow: Layout {
             let size = button.sizeThatFits(.unspecified)
             x -= size.width
             button.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
-            x -= plan.spacing.gap
+            x -= plan.spacing.betweenButtons
+        }
+        if let pill = children.pill {
+            let size = pill.sizeThatFits(.unspecified)
+            x -= size.width
+            pill.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
         }
     }
 

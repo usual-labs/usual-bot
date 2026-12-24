@@ -38,6 +38,9 @@ public struct TranscriptItem: Identifiable, Equatable, Sendable, Codable {
         case pluginCard(PluginCard)
         /// Approvals you answered in a turn, folded into one line (`AnsweredApproval`).
         case approvals([AnsweredApproval])
+        /// A voice call in this chat that came up, and how long it was: drawn by the app and kept
+        /// only here and in the offline cache. The gateway never hears of it.
+        case voiceCall(seconds: Int)
     }
 
     public let id: Int
@@ -477,6 +480,20 @@ public struct ThreadState: Equatable, Sendable, Codable {
         replyClock = nil
     }
 
+    /// The line for a call that came up and lasted `seconds`, in at once. While a turn runs it
+    /// goes before the turn's rows, after your words: it can't cut the reply in two, and its draft
+    /// isn't sealed, as a notice's is.
+    mutating func addVoiceCall(seconds: Int) {
+        append(.voiceCall(seconds: seconds))
+        guard isRunning else {
+            turnStart = items.count
+            return
+        }
+        let at = min(turnStart, items.count - 1)
+        items.insert(items.removeLast(), at: at)
+        turnStart = at + 1
+    }
+
     /// Applies one gateway event for this chat's session, arrived `now`. Unknown events are ignored.
     mutating func apply(_ event: GatewayEvent, at now: Date = .now) {
         let payload = event.payload
@@ -769,8 +786,13 @@ public struct ThreadState: Equatable, Sendable, Codable {
 
     /// Puts a notice right after `itemID`, for `keepLiveDetails(from:)`.
     mutating func insertNotice(_ text: String, after itemID: Int) {
+        insert(.notice(text), after: itemID)
+    }
+
+    /// Puts `content` right after `itemID`, dated as it by default; nothing if it isn't there.
+    mutating func insert(_ content: TranscriptItem.Content, after itemID: Int, date: Date? = nil) {
         guard let index = items.firstIndex(where: { $0.id == itemID }) else { return }
-        append(.notice(text), date: items[index].date)
+        append(content, date: date ?? items[index].date)
         items.insert(items.removeLast(), at: index + 1)
         if index < turnStart { turnStart += 1 }
     }

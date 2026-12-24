@@ -37,7 +37,8 @@
                     monitor: { [unowned self] in setMonitoring($0) },
                     pointerStillOn: { anchor in
                         anchor.window != nil && anchor.screenFrame?.contains(NSEvent.mouseLocation) == true
-                    }))
+                    },
+                    pointer: { NSEvent.mouseLocation }))
             let center = NotificationCenter.default
             for name in [NSWindow.didResignKeyNotification, NSWindow.willCloseNotification] {
                 center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
@@ -56,6 +57,7 @@
         }
 
         func entered(_ view: TooltipAnchorView) { machine.entered(view) }
+        func holdStill(at pointer: CGPoint, until: Date) { machine.holdStill(at: pointer, until: until) }
         func exited(_ view: TooltipAnchorView) { machine.exited(view) }
         func changed(_ view: TooltipAnchorView) {
             showingChange = true

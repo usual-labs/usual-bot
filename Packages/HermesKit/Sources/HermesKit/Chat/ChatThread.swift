@@ -1156,6 +1156,12 @@ public final class ChatThread {
         }
     }
 
+    /// A voice call in this chat came up and lasted `seconds`: its line in the chat, which only
+    /// this app keeps (`TranscriptItem.Content.voiceCall`).
+    public func addVoiceCall(seconds: Int) {
+        state.addVoiceCall(seconds: seconds)
+    }
+
     /// Asks the agent to stop the running turn. The gateway confirms with an "interrupted" reply.
     /// Queued messages are held, so stopping doesn't start the next one: by the gateway where it
     /// can, otherwise taken back and held here. Helpers in the background and commands the Bot

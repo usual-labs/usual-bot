@@ -17,6 +17,26 @@ struct TooltipTests {
         #expect(frame.minY == button.maxY + TooltipPlacement.gap)
     }
 
+    /// The call tray's buttons, as a 1100 pt window has them: each tooltip above the box,
+    /// centred on its own button, or kept inside the window at its edge; never over another tray
+    /// control or the time.
+    @Test func theTraysTooltipsEachSitOverTheirOwnButton() {
+        let box = CGRect(x: 300, y: 17, width: 774, height: 89)
+        let pill = CGRect(x: 851, y: 59, width: 107, height: 28)
+        let buttons = [966, 1002, 1038].map { CGRect(x: CGFloat($0), y: 59, width: 28, height: 28) }
+        let words = [CGSize(width: 96, height: 24), CGSize(width: 52, height: 24), CGSize(width: 112, height: 24)]
+        let wide = CGRect(x: 0, y: 0, width: 1100, height: 950)
+        for (button, size) in zip(buttons, words) {
+            let frame = TooltipPlacement.frame(
+                size: size, anchor: button, clearing: [.init(frame: box, always: true)], within: wide)
+            #expect(frame.midX == button.midX || frame.maxX == wide.maxX - TooltipPlacement.margin)
+            #expect(frame.minX <= button.midX && button.midX <= frame.maxX)
+            #expect(frame.minY >= box.maxY)
+            #expect(!frame.intersects(pill) && buttons.allSatisfy { !frame.intersects($0) })
+            #expect(wide.insetBy(dx: TooltipPlacement.margin, dy: 0).contains(frame))
+        }
+    }
+
     @Test func goesBelowWithNoRoomAbove() {
         let button = CGRect(x: 400, y: 770, width: 30, height: 26)
         let frame = TooltipPlacement.frame(size: size, anchor: button, within: window)
