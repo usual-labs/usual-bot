@@ -2,9 +2,10 @@ import HermesKit
 import SwiftUI
 
 /// The message box's row of `+`, text and buttons. Expanded, it splits: the text takes the whole
-/// width and the buttons move to a row of their own below it, where a `fill` view (the iPhone's
-/// dictation bars) takes the space between the leading and trailing ones. One layout keeps each view's
-/// identity, so the field keeps its focus and `+` its open picker as it changes.
+/// width and the buttons move to a row of their own below it, where a `fill` view (a voice note's
+/// levels, the iPhone's dictation bars) takes the space between the leading and trailing ones. One
+/// layout keeps each view's identity, so the field keeps its focus and `+` its open picker as it
+/// changes.
 struct ComposerLayout: Layout {
     var expanded: Bool
     /// Text taller than this in the one row has wrapped there, and gets the expanded layout too.
