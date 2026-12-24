@@ -187,16 +187,23 @@ struct UsualPluginTests {
     @Test func installingSaysWhenBotsGotCopiesInsteadOfLinks() async throws {
         let gateway = ScriptedGateway()
         let channel = await channel(gateway)
+        // Each Bot's calls go one after another, its removals included: answered in that order.
         async let copies = UsualPlugin.install(profiles: ["default", "ops"], on: channel) { nil }
-        for index in [0, 3] { _ = try await gateway.answer(index, method: "plugins.manage", result: ["ok": true]) }
-        for index in [1, 2, 4, 5] {
-            _ = try await gateway.answer(index, method: "plugins.manage", result: ["ok": true])
+        for (index, profile) in [(0, "default"), (3, "ops")] {
+            let install = try await gateway.answer(index, method: "plugins.manage", result: ["ok": true])
+            expectInstall(install, into: profile)
+            try await expectReplacedRemoved(from: profile, at: index + 1, on: gateway)
         }
         #expect(try await copies.copies)
 
         async let links = UsualPlugin.install(profiles: ["default", "ops"], on: channel) { ["ops": "linked"] }
-        for index in 6..<10 { _ = try await gateway.answer(index, method: "plugins.manage", result: ["ok": true]) }
+        expectInstall(try await gateway.answer(6, method: "plugins.manage", result: ["ok": true]), into: "default")
+        try await expectReplacedRemoved(from: "default", at: 7, on: gateway)
+        let ops = try await gateway.answer(9, method: "plugins.manage", result: ["ok": true])
+        #expect(ops == ["action": "toggle", "name": "usual-bot", "enable": true, "profile": "ops"])
+        try await expectReplacedRemoved(from: "ops", at: 10, on: gateway)
         #expect(try await links.copies == false)
+        #expect(gateway.socket.sent.count == 12)
     }
 
     @Test func aChatTellsThePluginItsStoredSessionWhenItOpens() async throws {
