@@ -51,6 +51,10 @@ struct ThreadPane: View {
     /// An edit or Try Again that removes enough to ask first.
     @State private var rewindRequest: RewindRequest?
     @State private var calling = false
+    #if DEBUG
+        /// A call held in one state (`CallShow`), in place of the next real one.
+        @State private var shownCall: CallShow?
+    #endif
     private static let callBarSlide = Animation.smooth(duration: 0.25)
     @State private var isDropTarget = false
     #if os(macOS)
@@ -117,7 +121,7 @@ struct ThreadPane: View {
             // the scroll edge as under the bars.
             .paneBar(edge: .top) {
                 if calling, let thread {
-                    CallBar(contact: contact, thread: thread) { calling = false }
+                    callBar(thread)
                         .padding(.top, 4)
                         .padding(.bottom, 8)
                         // iPhone: only the bar slides. Its room over the conversation comes in one
@@ -277,6 +281,9 @@ struct ThreadPane: View {
                 attachments = []
                 attachmentNotice = nil
                 calling = false
+                #if DEBUG
+                    shownCall = nil
+                #endif
                 showsExport = false
                 showsAllowed = false
                 editing = nil
@@ -297,6 +304,10 @@ struct ThreadPane: View {
                 // A call that hears a sound file (`CallFeed`) starts in the first chat that's ready.
                 .onChange(of: thread?.phase == .ready, initial: true) { _, ready in
                     if ready, CallFeed.startsCall() { calling = true }
+                    if ready, let thread, let show = CallShow.engine(thread: thread) {
+                        shownCall = show
+                        calling = true
+                    }
                 }
             #endif
             #if os(macOS)
@@ -308,6 +319,21 @@ struct ThreadPane: View {
                     terminal.map { _ in TerminalCommand(isShown: showsTerminal) { showsTerminal.toggle() } })
             #endif
             .paneChrome()
+    }
+
+    @ViewBuilder private func callBar(_ thread: ChatThread) -> some View {
+        #if DEBUG
+            if let shownCall {
+                CallBar(contact: contact, engine: shownCall) {
+                    calling = false
+                    self.shownCall = nil
+                }
+            } else {
+                CallBar(contact: contact, thread: thread) { calling = false }
+            }
+        #else
+            CallBar(contact: contact, thread: thread) { calling = false }
+        #endif
     }
 
     private var callAsked: Bool {
