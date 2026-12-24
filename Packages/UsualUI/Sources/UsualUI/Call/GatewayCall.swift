@@ -102,9 +102,12 @@ final class GatewayCall: CallEngine, CallHearing {
     }
 
     func end() {
-        guard phase != .ended else { return }
-        if case .failed = phase {} else { Trace.event("call.end", "s=\(Int(now)) turns=\(turns)") }
-        phase = .ended
+        // Always stop: hang-up can land while `start` is waiting, and `start` may open the
+        // microphone after this has already marked the call ended.
+        if phase != .ended {
+            if case .failed = phase {} else { Trace.event("call.end", "s=\(Int(now)) turns=\(turns)") }
+            phase = .ended
+        }
         stop()
     }
 

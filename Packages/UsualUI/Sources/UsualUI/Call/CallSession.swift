@@ -105,12 +105,13 @@ final class CallSession {
     }
 
     /// Starts the engine unless something changed since `mine`, and ends it again if something
-    /// did while it started.
+    /// did while it started. Hang-up cancels this start: every path that starts an engine comes
+    /// through here.
     private func startCall(_ mine: Int) async {
         guard generation == mine, !isOver else { return }
         let engine = call
         await engine.start()
-        if generation != mine { engine.end() }
+        if isOver || generation != mine { engine.end() }
     }
 
     /// Ends the engine on now for another; what was still on its way to start gives up.

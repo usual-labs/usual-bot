@@ -77,6 +77,8 @@ final class LiveCall: CallEngine {
             phase = .failed(String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy."))
             return
         }
+        // Hung up while the permission wait ran: don't load the page or open the microphone.
+        guard phase == .starting else { return }
         #if os(iOS)
             // The agent's voice from the loudspeaker (or headphones), not the earpiece.
             try? AVAudioSession.sharedInstance().setCategory(
@@ -103,8 +105,11 @@ final class LiveCall: CallEngine {
     }
 
     func end() {
-        guard phase != .ended else { return }
-        if case .failed = phase {} else { phase = .ended }
+        // Always close: hang-up can land while `start` is waiting, and the page may load after
+        // this has already marked the call ended.
+        if phase != .ended {
+            if case .failed = phase {} else { phase = .ended }
+        }
         watch?.cancel()
         run("close()")
         release()
@@ -123,6 +128,7 @@ final class LiveCall: CallEngine {
     // MARK: From the page
 
     fileprivate func pageLoaded() {
+        guard phase != .ended else { return }
         run("start()")
     }
 

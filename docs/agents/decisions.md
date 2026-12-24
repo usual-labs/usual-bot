@@ -769,7 +769,9 @@ read at Hermes `2bd378ed1b`.
   (`CallSession`'s `CallClock`), from when it first comes up, without the time it spent failed,
   so switching engines doesn't restart it. Every engine change and the hang-up raise one
   generation: whatever comes back from a wait on the gateway to find it raised ends the engine it
-  made, so only the newest is ever on, and none after a hang-up.
+  made, so only the newest is ever on, and none after a hang-up. Hang-up also cancels the start
+  in flight (`CallSession.startCall`): `end()` used to return at once once the call was already
+  ended, and a start that finished afterwards could open the microphone with no call on screen.
 - **A call that came up leaves a local `Voice call · m:ss` row in its own chat,** however it ends,
   written through the call's own thread, since a chat switch ends it after the pane has moved
   on. It's in at once: during a reply, before the turn's rows, after your words, so it can't cut
