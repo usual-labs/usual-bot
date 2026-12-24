@@ -66,6 +66,31 @@ export function decide(build, betaState) {
   return { action: "stop", state: betaState, reason: reasons[betaState] || `App Store Connect lists it as ${betaState}` };
 }
 
+// Apple documents no list of the characters What to Test may hold (none found in the App Store
+// Connect API's betaBuildLocalizations reference, 2026-12-24), so only the close and cancel crosses
+// changelog lines use for buttons are swapped before sending, for a plain X that still reads.
+export const withPlainCrosses = (text) => text.replace(/[✕✖✗✘×⨯❌❎🗙]/gu, "X");
+
+// The characters a 409 names, from "Text for whatsNew contains invalid characters:'[✕]'." A
+// list of several is assumed to be separated by commas or spaces.
+export function refusedCharacters(details = "") {
+  const list = /invalid characters:\s*'\[(.*?)\]'/su.exec(details)?.[1] || "";
+  return [...new Set([...list].filter((character) => !/[\s,]/u.test(character)))];
+}
+
+// The text without those characters, without the doubled spaces and the spaces before
+// punctuation their removal leaves.
+export function leaveOut(text, characters) {
+  if (!characters.length) return text;
+  const left = [...text].filter((character) => !characters.includes(character)).join("");
+  if (left === text) return text;
+  return left
+    .replace(/[^\S\n]{2,}/g, " ")
+    .replace(/[^\S\n]+([.,;:!?)])/g, "$1")
+    .replace(/^[^\S\n]+|[^\S\n]+$/gm, "")
+    .trim();
+}
+
 // Hands one platform's build to the group and review. Throws a Problem saying why when it doesn't.
 // `api(method, path, body)` and `sleep(ms)` are App Store Connect and the clock; tests fake them.
 export async function reviewPlatform(context) {
@@ -139,18 +164,34 @@ async function review({ api, sleep, log, platform, apiPlatform, appId, group, op
     return;
   }
 
-  if (whatToTest && localization) {
-    await api("PATCH", `/v1/betaBuildLocalizations/${localization.id}`, {
-      data: { type: "betaBuildLocalizations", id: localization.id, attributes: { whatsNew: whatToTest } },
-    });
-  } else if (whatToTest) {
-    await api("POST", "/v1/betaBuildLocalizations", {
-      data: {
-        type: "betaBuildLocalizations",
-        attributes: { locale: "en-US", whatsNew: whatToTest },
-        relationships: { build: { data: { type: "builds", id: build.id } } },
-      },
-    });
+  if (whatToTest) {
+    const send = (whatsNew) =>
+      localization
+        ? api("PATCH", `/v1/betaBuildLocalizations/${localization.id}`, {
+            data: { type: "betaBuildLocalizations", id: localization.id, attributes: { whatsNew } },
+          })
+        : api("POST", "/v1/betaBuildLocalizations", {
+            data: {
+              type: "betaBuildLocalizations",
+              attributes: { locale: "en-US", whatsNew },
+              relationships: { build: { data: { type: "builds", id: build.id } } },
+            },
+          });
+    const text = withPlainCrosses(whatToTest);
+    try {
+      await send(text);
+    } catch (error) {
+      // 2026-12-23: one ✕ in one headline kept both platforms from the testers. Apple says which
+      // characters it refused, so those are left out and the text is sent once more.
+      const refused = error instanceof ApiError && error.status === 409 ? refusedCharacters(error.details) : [];
+      const shorter = leaveOut(text, refused);
+      if (shorter === text) throw error;
+      if (!shorter) {
+        throw new Problem(`${name}: not submitted. ${error.message} Nothing would be left of What to Test without ${refused.join(" ")}.`);
+      }
+      log(`${name}: Apple refused ${refused.join(" ")} in What to Test, so they were left out`);
+      await send(shorter);
+    }
   }
   if (whatToTest) log(`${name}: What to Test set`);
 
