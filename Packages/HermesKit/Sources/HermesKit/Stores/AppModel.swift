@@ -237,12 +237,8 @@ public final class AppModel {
     /// The gateway process's event numbering, for replaying what a short drop missed.
     @ObservationIgnored private var replayEpoch: String?
     /// Events for a session no chat holds yet, by session: what arrived while a chat attached.
+    /// Kept only while some chat is opening; a later opening takes a later snapshot.
     @ObservationIgnored private(set) var earlyEvents: [String: [GatewayEvent]] = [:]
-    /// Those sessions, oldest first, so a cap can drop the oldest stray.
-    @ObservationIgnored private var earlySessionOrder: [String] = []
-    /// The Mac keeps eight chats built. Stray sessions beyond that are dropped oldest first;
-    /// a session whose chat this model holds is never dropped.
-    static let earlySessionLimit = 8
     @ObservationIgnored var threads: [Contact.ID: ChatThread] = [:]
     @ObservationIgnored var routineLists: [Contact.ID: RoutineList] = [:]
     /// The gateway's Hermes version, read once for what its cron routes take (`routineFeatures()`).
@@ -895,6 +891,12 @@ public final class AppModel {
         thread.earlyEvents = { [weak self] session in self?.takeEarlyEvents(session) ?? [] }
         thread.openEnded = { [weak self] in
             self?.traceOpened(id)
+            // Every opening ends here: opened, failed, cancelled, or closed mid-open (`detach`
+            // cancels the task, whose defer calls this). A chat that opens later takes a later
+            // snapshot, so nothing kept for this opening is needed once none is opening.
+            if self?.threads.values.contains(where: \.isOpening) != true {
+                self?.forgetEarlyEvents()
+            }
             self?.attachChats()
         }
         thread.gatewayIsUnencrypted = { [weak self] in self?.auth?.gateway.isUnencrypted ?? true }
@@ -1091,47 +1093,20 @@ public final class AppModel {
             version: status?.version, isHealthy: status?.overall.map { $0 == "ok" }, account: user?.label)
     }
 
-    /// Drops every kept early event, on a new link or when this one ends.
+    /// Drops every kept early event, on a new link, when this one ends, or when no chat is opening.
     private func forgetEarlyEvents() {
         earlyEvents = [:]
-        earlySessionOrder = []
     }
 
     /// Hands a chat the events that came for `session` while it attached.
     private func takeEarlyEvents(_ session: String) -> [GatewayEvent] {
-        earlySessionOrder.removeAll { $0 == session }
-        return earlyEvents.removeValue(forKey: session) ?? []
+        earlyEvents.removeValue(forKey: session) ?? []
     }
 
-    /// Keeps `event` for a session no chat holds yet, capped per session and in how many sessions.
+    /// Keeps `event` for a session no chat holds yet, capped at 256 events per session.
     private func keepEarly(_ event: GatewayEvent, session sessionID: String) {
-        if earlyEvents[sessionID] == nil { earlySessionOrder.append(sessionID) }
         earlyEvents[sessionID, default: []].append(event)
         if earlyEvents[sessionID]!.count > 256 { earlyEvents[sessionID]!.removeFirst() }
-        dropOldestEarlySessions()
-    }
-
-    /// Sessions of chats this model holds: live, last live, or the roster's stored Bot Chat.
-    private var heldEarlySessions: Set<String> {
-        var held = Set(contacts.compactMap(\.chatID))
-        for thread in threads.values {
-            if let id = thread.sessionID { held.insert(id) }
-            if let id = thread.lastSessionID { held.insert(id) }
-        }
-        return held
-    }
-
-    /// Drops the oldest stray sessions until the kept count is at the limit. A held chat's
-    /// session stays even when that leaves more than the limit.
-    private func dropOldestEarlySessions() {
-        let held = heldEarlySessions
-        while earlyEvents.count > Self.earlySessionLimit {
-            guard
-                let oldest = earlySessionOrder.first(where: { earlyEvents[$0] != nil && !held.contains($0) })
-            else { return }
-            earlySessionOrder.removeAll { $0 == oldest }
-            earlyEvents.removeValue(forKey: oldest)
-        }
     }
 
     /// Hands an event to the chat whose live session it belongs to.
