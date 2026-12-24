@@ -150,7 +150,7 @@
                 return true
             }
             guard modifiers.subtracting(.shift) == .command else { return false }
-            switch event.charactersIgnoringModifiers {
+            switch event.shortcutCharacters {
             case "=", "+": zoomIn()
             case "-": zoomOut()
             case "0": withAnimation(.smooth(duration: 0.15)) { zoom = PictureZoom() }

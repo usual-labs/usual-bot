@@ -36,12 +36,7 @@
         /// ⌘V, with no other modifier: ⇧⌥⌘V pastes text without its style.
         nonisolated static func isPaste(_ event: NSEvent) -> Bool {
             let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-            guard modifiers == .command else { return false }
-            // Layouts that type other letters keep ⌘V on the key where QWERTY has V.
-            guard let key = event.charactersIgnoringModifiers?.lowercased(), key.allSatisfy(\.isASCII) else {
-                return event.keyCode == 9
-            }
-            return key == "v"
+            return modifiers == .command && event.shortcutCharacters?.lowercased() == "v"
         }
 
         /// Copied files stay where they are, so they're read in place; one that can't be, or is

@@ -118,7 +118,7 @@ enum TableClick {
                 return true
             }
             guard modifiers.subtracting(.shift) == .command else { return false }
-            switch event.charactersIgnoringModifiers {
+            switch event.shortcutCharacters {
             case "=", "+": zoom.zoomIn()
             case "-": zoom.zoomOut()
             case "0": zoom.reset()

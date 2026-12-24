@@ -303,6 +303,14 @@ extension View {
 }
 
 #if os(macOS)
+    extension PastedText {
+        /// ⌘Z, with no other modifier.
+        static func isUndo(_ event: NSEvent) -> Bool {
+            event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command
+                && event.shortcutCharacters?.lowercased() == "z"
+        }
+    }
+
     private struct UndoPasteMonitor: NSViewRepresentable {
         let enabled: Bool
         let undo: () -> Bool
@@ -346,8 +354,7 @@ extension View {
 
             private func handle(_ event: NSEvent) -> Bool {
                 guard enabled, let window = view?.window, event.window === window,
-                    event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
-                    event.charactersIgnoringModifiers?.lowercased() == "z" || event.keyCode == 6
+                    PastedText.isUndo(event)
                 else { return false }
                 return undo()
             }
