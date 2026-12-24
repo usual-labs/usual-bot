@@ -435,11 +435,12 @@ read at Hermes `2bd378ed1b`.
   thousands commas) before words, empty cells last. Copy takes the order shown and puts HTML,
   tab-separated text and Markdown on the pasteboard at once, so a spreadsheet or Notes gets a table
   and a text field gets Markdown. The sort isn't kept: it goes with the card, and the expanded view
-  starts from the card's sort without handing its own back. A table stretched past its own width
-  (to its reply's, or iPhone's row) shares the extra in proportion to its columns' widths: all of
-  it in the last column read left-heavy. The expanded view still gives it all to the last. A
-  column never narrows past its longest word (nor under 90 pt): a table whose words don't fit
-  scrolls sideways instead of breaking one mid-letter, on iPhone too.
+  starts from the card's sort without handing its own back. On the Mac a card's table stretched
+  to its reply's width shares the extra in proportion to its columns' widths (all of it in the
+  last column read left-heavy), and a column never narrows past its longest word (nor under 90 pt):
+  a table whose words don't fit scrolls sideways instead of breaking one mid-letter. iPhone's
+  table widths are the owner's own pick and keep the old rules (`TableLayout.macRules`), as does
+  the expanded view on both.
 - **No Sources row under a reply** (removed December 2026, the owner's call: a row of page cards
   under every searched answer took too much attention). Links are inline in the reply's text instead
   (below). What the Bot searched and read shows only as its tool rows in the Advanced view. An

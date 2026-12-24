@@ -169,10 +169,58 @@ struct TableCardTests {
     /// A column held at its longest word leaves the others less, rather than the table running
     /// past what it's offered.
     @Test func aColumnHeldAtItsWordNarrowsTheOthers() {
-        #expect(TableLayout.fitted(ideal: [160, 300], minimum: [156, 90], into: 270) == [156, 114])
-        #expect(TableLayout.fitted(ideal: [60, 300, 300], minimum: [60, 200, 90], into: 400) == [60, 200, 140])
+        #expect(
+            TableLayout.fitted(ideal: [160, 300], minimum: [156, 90], into: 270, narrowsOthers: true) == [156, 114])
+        #expect(
+            TableLayout.fitted(ideal: [60, 300, 300], minimum: [60, 200, 90], into: 400, narrowsOthers: true)
+                == [60, 200, 140])
         // Minimums that don't fit: each at its minimum, and the card scrolls.
-        #expect(TableLayout.fitted(ideal: [300, 300], minimum: [200, 200], into: 300) == [200, 200])
+        #expect(
+            TableLayout.fitted(ideal: [300, 300], minimum: [200, 200], into: 300, narrowsOthers: true) == [200, 200])
+    }
+
+    /// The expanded view lays its columns out as it always has: the others keep their share, and
+    /// the last column takes what's over.
+    @Test @MainActor func theExpandedViewKeepsItsWidths() {
+        let held = TableMeasures.Columns(minimums: [156, 90], naturals: [160, 300])
+        #expect(TableMeasures.widths(held, in: 270) == [156, 135])
+        let narrow = TableMeasures.Columns(minimums: [90, 63, 90], naturals: [142, 63, 137])
+        #expect(TableMeasures.widths(narrow, in: 522) == [142, 63, 317])
+    }
+
+    /// The Mac's rules for a reply's table, and iPhone's, which are as they were: the last column
+    /// takes a stretch, and a column narrows to 90 pt whatever its words.
+    private func replyLayout(mac: Bool, minimums: [CGFloat]? = nil, narrowestIsIdeal: Bool = false) -> TableLayout {
+        var layout = TableFit.cardAtLeast(minimumWidth: 560).layout(
+            columns: 3, narrowestIsIdeal: narrowestIsIdeal, inset: 14)
+        layout.sharesStretch = mac
+        layout.keepsWordsWhole = mac
+        layout.minimums = minimums
+        return layout
+    }
+
+    /// A 402 pt iPhone's card has 342 pt for its table. These are the demo's "Check" table and
+    /// three long words, measured at iPhone's 18 pt.
+    @Test func iPhoneTablesKeepTheirWidths() {
+        let check: [CGFloat] = [130, 91, 62]
+        #expect(replyLayout(mac: false).placedWidths(ideal: check, offered: 342) == [130, 91, 121])
+        #expect(replyLayout(mac: true).placedWidths(ideal: check, offered: 342) == [157, 109, 76])
+
+        let words: [CGFloat] = [174, 153, 170]
+        // iPhone: each column at 90 pt fits, so the card doesn't scroll, and the columns share it.
+        #expect(
+            replyLayout(mac: false, minimums: words, narrowestIsIdeal: true).placedWidths(ideal: words, offered: nil)
+                == [90, 90, 90])
+        #expect(replyLayout(mac: false, minimums: words).placedWidths(ideal: words, offered: 342) == [114, 114, 114])
+        // The Mac's rule: the words don't fit, so the card scrolls.
+        #expect(
+            replyLayout(mac: true, minimums: words, narrowestIsIdeal: true).placedWidths(ideal: words, offered: nil)
+                == words)
+        #if os(iOS)
+            #expect(!TableLayout.macRules)
+        #else
+            #expect(TableLayout.macRules)
+        #endif
     }
 
     // MARK: - Copy

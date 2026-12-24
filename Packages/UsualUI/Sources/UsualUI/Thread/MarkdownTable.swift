@@ -138,9 +138,11 @@ struct MarkdownTableView: View {
         layout.fillsPlacedWidth = stretches && fit == .card && !scrolling
         // A column never narrows past its longest word, which then broke mid-letter: the table
         // scrolls sideways instead.
-        layout.minimums = words.minimums(
-            of: table, size: messageSize, gap: gap,
-            arrow: onSort != nil ? TableLayout.arrowRoom * messageSize / Theme.messageSize : 0)
+        if layout.keepsWordsWhole {
+            layout.minimums = words.minimums(
+                of: table, size: messageSize, gap: gap,
+                arrow: onSort != nil ? TableLayout.arrowRoom * messageSize / Theme.messageSize : 0)
+        }
         return layout
     }
 
@@ -338,23 +340,37 @@ extension MarkdownTable.Alignment {
 
 /// Lays a table's cells out in columns, row after row. Each column is as wide as its widest cell,
 /// up to `widest` when `capped`; offered less, wide columns give way first, down to `narrowest`
-/// (or the column's own `minimums`: in a reply, its longest word, `TableWordMinimums`).
+/// (or the column's own `minimums`: on a Mac reply's card, its longest word, `TableWordMinimums`).
 struct TableLayout: Layout {
     let columns: Int
     /// With no width offered, answer the narrowest the table can be rather than its natural width.
     let narrowestIsIdeal: Bool
     var capped = true
+    /// Each column's narrowest, used only when `keepsWordsWhole`.
     var minimums: [CGFloat]? = nil
+    /// The Mac's rules for a reply's table, both off on iPhone, whose table widths are the
+    /// owner's own pick (December 2026). A value, so tests on the Mac lay out iPhone's too.
+    /// Stretched, the columns share what's over in proportion; off, the last takes it all.
+    var sharesStretch = Self.macRules
+    /// A column never narrows past its `minimums` (its longest word), and one held there leaves
+    /// the others less; off, each column's narrowest is `narrowest`.
+    var keepsWordsWhole = Self.macRules
     /// Wrapping, the table takes all it's offered: its columns, shared out in whole points, can
     /// fall a few short, and a card a bubble wide then ended short of the reply's bubbles.
     var fillsWhenWrapping = false
-    /// In a split reply, placed at the reply's width, the columns share what's over
-    /// (`ReplyParts`, `widened`); measured, the table is its own width.
+    /// In a split reply, placed at the reply's width, it takes what's over (`ReplyParts`,
+    /// `sharesStretch`); measured, the table is its own width.
     var fillsPlacedWidth = false
-    /// Offered more than its columns need, the table is this wide at most what's offered, its
-    /// columns sharing what's over (`TableFit.cardAtLeast`, `widened`).
+    /// Offered more than its columns need, the table is this wide at most what's offered, taking
+    /// what's over (`TableFit.cardAtLeast`, `sharesStretch`).
     var minimumWidth: CGFloat = 0
     var fixed: [CGFloat]? = nil
+
+    #if os(macOS)
+        static let macRules = true
+    #else
+        static let macRules = false
+    #endif
 
     static let widest: CGFloat = 280
     static let narrowest: CGFloat = 90
@@ -385,7 +401,7 @@ struct TableLayout: Layout {
 
     private func filled(_ widths: [CGFloat], _ proposal: ProposedViewSize) -> [CGFloat] {
         guard fillsPlacedWidth, FillsPlacedWidth.fills(proposal) else { return widths }
-        return Self.widened(widths, to: .infinity, offered: proposal.width)
+        return Self.widened(widths, to: .infinity, offered: proposal.width, toLast: !sharesStretch)
     }
 
     private func placedWidths(_ offered: CGFloat?, _ subviews: Subviews) -> [CGFloat] {
@@ -397,8 +413,11 @@ struct TableLayout: Layout {
     func placedWidths(ideal: [CGFloat], offered: CGFloat?) -> [CGFloat] {
         if let fixed { return fixed }
         let widths = Self.widths(
-            ideal: ideal, capped: capped, minimums: minimums, narrowestIsIdeal: narrowestIsIdeal, offered: offered)
-        if minimumWidth > 0 { return Self.widened(widths, to: minimumWidth, offered: offered) }
+            ideal: ideal, capped: capped, minimums: keepsWordsWhole ? minimums : nil,
+            narrowestIsIdeal: narrowestIsIdeal, offered: offered, narrowsOthers: keepsWordsWhole)
+        if minimumWidth > 0 {
+            return Self.widened(widths, to: minimumWidth, offered: offered, toLast: !sharesStretch)
+        }
         // Wrapping, the columns already fill it but for the points lost to rounding: the last
         // takes those.
         guard fillsWhenWrapping, let offered, widths != ideal.map({ $0.rounded(.up) }) else { return widths }
@@ -438,7 +457,7 @@ struct TableLayout: Layout {
     /// The columns' widths from each column's natural width (`ideal`, its widest cell).
     static func widths(
         ideal natural: [CGFloat], capped: Bool = true, minimums: [CGFloat]? = nil, narrowestIsIdeal: Bool,
-        offered: CGFloat?
+        offered: CGFloat?, narrowsOthers: Bool = false
     ) -> [CGFloat] {
         let ideal = natural.map { (capped ? min($0, widest) : $0).rounded(.up) }
         let minimum = ideal.indices.map { column in
@@ -447,7 +466,7 @@ struct TableLayout: Layout {
                 minimums.map { $0.indices.contains(column) ? $0[column].rounded(.up) : narrowest } ?? narrowest)
         }
         guard let offered, offered.isFinite else { return narrowestIsIdeal ? minimum : ideal }
-        return fitted(ideal: ideal, minimum: minimum, into: offered)
+        return fitted(ideal: ideal, minimum: minimum, into: offered, narrowsOthers: narrowsOthers)
     }
 
     private func rowHeights(_ widths: [CGFloat], _ subviews: Subviews) -> [CGFloat] {
@@ -460,9 +479,12 @@ struct TableLayout: Layout {
     }
 
     /// Columns narrower than an even share of `width` keep their width; the rest split what's
-    /// left evenly, but never below their minimum. One held at its minimum leaves the others
-    /// less, so the table keeps to `width` whenever its minimums fit in it.
-    static func fitted(ideal: [CGFloat], minimum: [CGFloat], into width: CGFloat) -> [CGFloat] {
+    /// left evenly, but never below their minimum. `narrowsOthers`, one held at its minimum leaves
+    /// the others less, so the table keeps to `width` whenever its minimums fit in it; off (the
+    /// expanded view, iPhone), the others keep their share and the table can run past `width`.
+    static func fitted(
+        ideal: [CGFloat], minimum: [CGFloat], into width: CGFloat, narrowsOthers: Bool = false
+    ) -> [CGFloat] {
         guard ideal.reduce(0, +) > width else { return ideal }
         var result = ideal
         var open = Set(ideal.indices)
@@ -470,12 +492,12 @@ struct TableLayout: Layout {
         while !open.isEmpty {
             let share = remaining / CGFloat(open.count)
             var settled = open.filter { ideal[$0] <= share }
-            if settled.isEmpty {
+            if settled.isEmpty, narrowsOthers {
                 settled = open.filter { minimum[$0] >= share.rounded(.down) }
                 for index in settled { result[index] = minimum[index] }
             }
             guard !settled.isEmpty else {
-                for index in open { result[index] = share.rounded(.down) }
+                for index in open { result[index] = max(share.rounded(.down), minimum[index]) }
                 break
             }
             for index in settled {
