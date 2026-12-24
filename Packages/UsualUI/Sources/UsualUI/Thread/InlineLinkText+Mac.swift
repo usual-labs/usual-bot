@@ -140,7 +140,8 @@
         let ink: NSColor?
         var status: TrackedLinkStatus?
         private let box: CGFloat
-        /// Ink to label, 3 pt at 15 pt, in either direction.
+        /// Ink to label, 3 pt at 15 pt, in either direction: 4 pt of box, as the label's first
+        /// letter and the ink's soft edge leave 3 pt between what's seen (2 px with 3 pt of box).
         private let gap: CGFloat
         /// Room on the side away from the label, so the space before an icon reads as a word space.
         private let bearing: CGFloat
@@ -155,7 +156,7 @@
             self.link = link
             self.ink = ink
             box = (font.pointSize * 13 / 15).rounded(toPlaces: 2)
-            gap = font.pointSize * 0.2
+            gap = font.pointSize * 4 / 15
             bearing = font.pointSize / 30
             let first = link.label.first
             let tall = first == "#" || first?.isNumber == true || first?.isUppercase == true

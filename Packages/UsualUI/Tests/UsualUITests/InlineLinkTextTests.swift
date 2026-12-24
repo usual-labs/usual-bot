@@ -215,11 +215,11 @@
                 widths.append(cell.cellSize().width)
                 #expect(cell.cellSize().height == 13)
             }
-            // Each box as wide as its own ink, plus half a point before and 3 pt to the label: the
+            // Each box as wide as its own ink, plus half a point before and 4 pt of box to the label (3 pt as seen): the
             // pull request's narrow arrows (7 pt) leave no more room than the globe (about 12).
             #expect(widths.count == 2)
-            #expect(abs(widths[0] - (0.5 + 7 + 3)) <= 0.5, "\(widths)")
-            #expect(abs(widths[1] - (0.5 + 12 + 3)) <= 0.5, "\(widths)")
+            #expect(abs(widths[0] - (0.5 + 7 + 4)) <= 0.5, "\(widths)")
+            #expect(abs(widths[1] - (0.5 + 12 + 4)) <= 0.5, "\(widths)")
             // "#128" on half the cap height, "docs…" on the x-height's middle.
             #expect(middles.count == 2)
             #expect(abs(middles[0] - font.capHeight / 2) < 0.01)
