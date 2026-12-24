@@ -41,6 +41,8 @@ struct CallSessionHangUpTests {
         }
 
         func end() {
+            // Always shut: hang-up ends the engine, a late start may open the microphone, and
+            // `startCall` ends the engine again. A second end must still shut it.
             microphoneOpen = false
             phase = .ended
         }
