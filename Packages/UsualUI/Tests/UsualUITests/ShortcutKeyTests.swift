@@ -121,6 +121,20 @@
             }
         }
 
+        /// Persian-ISIRI 2901, the owner's second layout: D's key types ی, and d only with ⌘ held,
+        /// so main's `charactersIgnoringModifiers == "d"` never saw ⌘D there.
+        @Test(.enabled(if: Self.layout("com.apple.keylayout.Persian-ISIRI2901") != nil))
+        func isiriCommandDMatches() throws {
+            let isiri = try #require(Self.layout("com.apple.keylayout.Persian-ISIRI2901"))
+            let plain = try #require(ShortcutKey.characters(keyCode: 2, shift: false, command: false, layout: isiri))
+            let command = try #require(ShortcutKey.characters(keyCode: 2, shift: false, command: true, layout: isiri))
+            #expect(plain == "\u{06CC}")
+            #expect(command == "d")
+            let event = try key(command, plain, code: 2)
+            #expect(event.charactersIgnoringModifiers?.lowercased() != "d")
+            #expect(DictateKey.isKey(event))
+        }
+
         @Test(.enabled(if: Self.layout("com.apple.keylayout.US") != nil))
         func usLayoutTranslates() throws {
             let us = try #require(Self.layout("com.apple.keylayout.US"))
