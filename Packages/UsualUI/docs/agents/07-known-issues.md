@@ -163,7 +163,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   newest message's gap to the tray runs up to about 9 pt short or long (traced in Debug,
   December 2026), and it settles up to 1 pt off, because the conversation corrects only
   past 1 pt. Animating the pane's `calling` instead moved the box in one step: the box is outside
-  that animation's tree.
+  that animation's tree. Unclipped, the growing tray drew over the chat above the box, and a
+  removed one slid down under the box's row as it faded.
 - **On iPhone a move made under a finger doesn't hold.** The drag puts its own offset back on the
   next frame, so the move for a page added mid-drag landed and was undone: the reader jumped a page
   up, looked near the top again, and the next page came at once. On the developer's iPhone each

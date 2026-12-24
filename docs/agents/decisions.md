@@ -701,13 +701,22 @@ read at Hermes `2bd378ed1b`.
   the bar over the chat that iPhone keeps. The box's own glass grows a 44 pt band and a hairline
   above its row. The chat's bottom room follows the growth on every frame (`Reveal` is an
   animatable `Layout`, so the measured composer height changes per frame, not once), so the newest
-  message keeps its gap to the tray. A removed child has no height in a custom layout, so the
-  tray's and the notice line's last heights are held for the way out. The tray has no transcript:
-  your words show once your turn is sent, not while they're recognised. The call's time belongs
-  to the call (`CallSession`'s `CallClock`), from when it first comes up, so switching engines
-  doesn't restart it. When a call that came up ends, a local `Voice call · m:ss` row goes into the
-  transcript, after the reply if one is running, and is carried across reloads like a notice. It
-  isn't the gateway's, so another device doesn't see it.
+  message keeps its gap to the tray. What grows is clipped to the box and fades in place; it
+  stays in the layout while its content comes and goes (`RevealSlot`), because a removed child has
+  no height to shrink from. The tray has no transcript: your words show once your turn is sent,
+  not while they're recognised. Its settings are the app's pop-up glass over the box, right edge
+  on the tray's, not a system popover, which centres on its arrow and ran past the window's edge.
+  Its buttons' tooltips sit before the gear, over the time and voice, where they cover no control.
+  When the tray comes or goes, a pointer left over what slid presses nothing until it moves
+  (`PointerHold`). The call's time belongs to the call (`CallSession`'s `CallClock`), from when it
+  first comes up, without the time it spent failed, so switching engines doesn't restart it. A
+  hang-up stops anything still waiting on the gateway from starting a microphone.
+- **A call that came up leaves a local `Voice call · m:ss` row in its own chat,** however it ends,
+  written through the call's own thread, since a chat switch ends it after the pane has moved
+  on. It waits for a running reply, isn't news (no New messages, unread or notification), and is
+  put back on a reload after the nearest row the gateway's history has, past Stopped lines,
+  notices and the app's other rows. It isn't the gateway's, so another device doesn't see it; a
+  quit while it waits for a reply loses it. The Mac only for now: iPhone's demo has none.
 - **The device decides when your turn ends,** after 1.1 s of quiet on the microphone
   (`TurnDetector`). A gateway that can't stream sends no words until the end, so its words only
   keep a turn open. Each turn streams to `transcribe-stream` and, without final words, uploads as

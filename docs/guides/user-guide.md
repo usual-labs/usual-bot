@@ -940,8 +940,9 @@ Bot's name above the chat):
   On the Mac the call is a tray on the message box: the box grows upward and the chat moves up
   to make room. The tray shows the Bot's picture, its voice as bars, the call's time (it keeps
   counting if you switch engines), then settings, mute and end. ⇧⌘H ends the call, and so does
-  switching chats or closing the window. When the call ends, a line such as **Voice call · 1:12**
-  stays in the chat. Your words show in the chat once your turn is sent, not while you speak. On
+  switching chats or closing the window. When a call that connected ends, a line such as
+  **Voice call · 1:12** stays in that call's chat. If the call fails, its time reads –:–– and the
+  tray says why; End closes it. Your words show in the chat once your turn is sent, not while you speak. On
   iPhone the call bar sits above the chat with the transcript, mute, end and settings.
 
   Settings is where you pick the voice, speed and engine:
