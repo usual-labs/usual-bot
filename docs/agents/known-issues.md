@@ -108,6 +108,16 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Mac
 
+- **A hand-rolled letter shortcut must read `NSEvent.shortcutCharacters`.** On a non-Latin layout
+  (Persian, Russian) `charactersIgnoringModifiers` is the layout's own letter (ی on D's key), so a
+  check against "d" never matches; `characters` holds the Latin letter only while ⌘ alone is held
+  (the layout's Command map). A key-code fallback is wrong too: on AZERTY key code 6 is W.
+  `shortcutCharacters` keeps the labelled key on Latin layouts and reads the user's Latin layout
+  otherwise. Menu items and SwiftUI `.keyboardShortcut` do their own matching; a synthetic Persian
+  ⌘D (characters "d") fires a SwiftUI shortcut, and a menu item matched it only through
+  `charactersIgnoringModifiers` in that test, so menus on a non-Latin layout are seen only on a
+  real key press.
+
 - **A screenshot's floating thumbnail takes its file away once dropped.** Dragged onto the app, it
   hands over a file URL in `…/TemporaryItems/NSIRD_screencaptureui_*/` (as other apps' reports
   describe; not yet seen in this app's trace), and macOS keeps no copy. SwiftUI's `onDrop`

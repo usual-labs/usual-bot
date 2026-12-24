@@ -476,6 +476,12 @@
                 })
         }
 
+        /// ⌘L, with no other modifier.
+        static func isReplyKey(_ event: NSEvent) -> Bool {
+            event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+                && event.shortcutCharacters?.lowercased() == "l"
+        }
+
         /// Opens the Reply field under the selection.
         @objc func replyToSelection(_ sender: Any?) {
             guard let reply, let words = currentWords() else { return }
@@ -483,8 +489,7 @@
         }
 
         override func performKeyEquivalent(with event: NSEvent) -> Bool {
-            if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-                event.charactersIgnoringModifiers?.lowercased() == "l", reply != nil,
+            if Self.isReplyKey(event), reply != nil,
                 window?.firstResponder === self, selectedRange().length > 0
             {
                 replyToSelection(nil)

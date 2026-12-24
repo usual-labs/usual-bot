@@ -181,7 +181,7 @@
         /// closed SwiftUI menu's shortcuts may not fire.
         private func screenShortcut(_ event: NSEvent) -> Bool {
             guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == [.command, .option],
-                let grab = ScreenGrab.forKey(event.charactersIgnoringModifiers)
+                let grab = ScreenGrab.forKey(event.shortcutCharacters)
             else { return false }
             if grab != .area, screen.frontAppName == nil { return true }
             Task { await screen.add(grab) }

@@ -450,7 +450,8 @@ sending also puts the keyboard away; tap the message box to write again.
   open and close with a click or tap. **Show Code** goes back.
 - **Tables.** A table in a reply sits on a card of its own, between the words before and after it,
   on the Mac as wide as the message around it: a wider table scrolls sideways in its card, and
-  **Expand** shows it all.
+  **Expand** shows it all. Long cells wrap; on the Mac a word is never broken: if a table's words
+  don't fit, it scrolls sideways.
   Click or tap a column's name to sort by it; again to reverse, a third time for the Bot's order.
   **Copy Table** (the top-right button) copies it so it pastes as a table into a spreadsheet or
   Notes, and as Markdown into a text field, sorted as shown; on the Mac, right-click the card for

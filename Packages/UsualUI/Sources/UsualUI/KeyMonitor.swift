@@ -19,7 +19,7 @@
         func zoomKeys(_ zoom: Binding<Int>, enabled: Bool = true) -> some View {
             onKeyEvents(.keyDown, enabled: enabled) { event in
                 guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-                    event.charactersIgnoringModifiers == "="
+                    event.shortcutCharacters == "="
                 else { return false }
                 Zoom.set(&zoom.wrappedValue, to: Zoom.zoomedIn(zoom.wrappedValue))
                 return true

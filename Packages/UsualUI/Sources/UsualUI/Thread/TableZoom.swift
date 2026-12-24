@@ -132,6 +132,32 @@ struct TableZoom: Equatable {
     #endif
 }
 
+/// Each column's narrowest in a reply: its longest word (`TableWords`), and never under
+/// `TableLayout.narrowest`. Kept for the table and size it was measured for, so a view made again
+/// (a scroll, a reply being written around it) doesn't measure again.
+@MainActor final class TableWordMinimums {
+    private struct Key: Equatable {
+        let table: MarkdownTable
+        let size: CGFloat
+        let gap: CGFloat
+        let arrow: CGFloat
+    }
+
+    private var kept: (key: Key, minimums: [CGFloat])?
+
+    func minimums(of table: MarkdownTable, size: CGFloat, gap: CGFloat, arrow: CGFloat) -> [CGFloat] {
+        let key = Key(table: table, size: size, gap: gap, arrow: arrow)
+        if let kept, kept.key == key { return kept.minimums }
+        let minimums = Self.minimums(of: table, size: size, gap: gap, arrow: arrow)
+        kept = (key, minimums)
+        return minimums
+    }
+
+    static func minimums(of table: MarkdownTable, size: CGFloat, gap: CGFloat, arrow: CGFloat) -> [CGFloat] {
+        TableWords.minimums(table, size: size, gap: gap, arrow: arrow).map { max($0, TableLayout.narrowest) }
+    }
+}
+
 /// The expanded view's measurements of its table, kept per text size: sorting doesn't change
 /// them (the same cells in another order), scrolling doesn't touch them, and a zoom step back
 /// finds them again.
@@ -159,6 +185,6 @@ struct TableZoom: Equatable {
         let widths = TableLayout.widths(
             ideal: columns.naturals, capped: false, minimums: columns.minimums, narrowestIsIdeal: false,
             offered: width)
-        return TableLayout.widened(widths, to: .infinity, offered: width)
+        return TableLayout.widened(widths, to: .infinity, offered: width, toLast: true)
     }
 }

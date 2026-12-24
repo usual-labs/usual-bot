@@ -136,8 +136,7 @@
 
         /// ⌘ shortcuts arrive here instead of `keyDown`, and their key-up never comes.
         override func performKeyEquivalent(with event: NSEvent) -> Bool {
-            guard controlling, window?.firstResponder === self,
-                let key = event.charactersIgnoringModifiers?.lowercased(), key != "q", key != "w",
+            guard controlling, window?.firstResponder === self, !Self.staysWithTheApp(event),
                 let keysym = Self.keysym(for: event)
             else { return super.performKeyEquivalent(with: event) }
             screen?.key(keysym.value, down: true)
@@ -176,6 +175,12 @@
             (.shift, .shift), (.control, .control), (.option, .alt), (.command, .control),
         ]
 
+        /// ⌘Q and ⌘W quit and close here instead of reaching the agent's desktop.
+        static func staysWithTheApp(_ event: NSEvent) -> Bool {
+            guard let key = event.shortcutCharacters?.lowercased() else { return true }
+            return key == "q" || key == "w"
+        }
+
         /// Special keys by key code; otherwise the character the key types. With ⌘ or ⌃ held, the
         /// character without modifiers, so ⌘C reaches the desktop as Control-C.
         static func keysym(for event: NSEvent) -> Keysym? {
@@ -188,7 +193,7 @@
             ]
             if let key = special[event.keyCode] { return key }
             let plain = event.modifierFlags.isDisjoint(with: [.command, .control])
-            let characters = plain ? event.characters : event.charactersIgnoringModifiers
+            let characters = plain ? event.characters : event.shortcutCharacters
             return characters?.first.flatMap(Keysym.init(character:))
         }
     }

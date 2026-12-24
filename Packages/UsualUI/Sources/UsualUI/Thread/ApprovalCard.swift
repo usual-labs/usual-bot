@@ -303,8 +303,11 @@ struct ApprovalKeys {
         String(localized: "Answer the card above")
     }
 
+    /// A digit from any script: Persian's digit row types ۱ and ۲.
     func pick(_ key: Character) -> Bool {
-        guard let choice = choices.first(where: { $0.key == key }) else { return false }
+        guard let number = key.wholeNumberValue,
+            let choice = choices.first(where: { $0.key?.wholeNumberValue == number })
+        else { return false }
         answer(choice)
         return true
     }
