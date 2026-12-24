@@ -31,8 +31,17 @@ checks() {
     scripts/test-upload-retry.sh
     python3 -m unittest discover -s Integrations/usual-bot/tests
     python3 -m unittest discover -s scripts/tests -p 'test_*.py'
-    swift test --package-path Packages/HermesKit
-    swift test --package-path Packages/UsualUI
+    swift_test 300 --package-path Packages/HermesKit
+    swift_test 660 --package-path Packages/UsualUI
+}
+
+# `swift test`, and on CI ended with where it's stuck once it prints nothing for <limit> seconds
+# (`quiet-watch.sh`). The limits are about twice the longest quiet in a passing CI run: under a
+# minute for HermesKit, and 317 s for UsualUI, whose results come in a burst near the end.
+swift_test() {
+    limit=$1
+    shift
+    if [ "${CI:-}" = true ]; then scripts/quiet-watch.sh "$limit" swift test "$@"; else swift test "$@"; fi
 }
 
 # The trackpad event tests (`TimeSwipeEventTests`) hand made scroll events to AppKit, whose state

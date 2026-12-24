@@ -72,6 +72,14 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   it waits for has started, which failed `SecretPromptTests` and `RunningRoutinesTests` on CI.
   `waitUntil` therefore takes a main-actor turn in each poll, as `waitUntilOnMain` does; a wait of
   your own needs the same.
+- **A HermesKit run on CI once froze for good** (24 December 2026, run 51647750270): after the usual
+  ~50 s stall and burst of results it printed nothing for 39 minutes, until the job's limit ended
+  it. Pure nonisolated tests never finished either, and `VideoPreparingTests`' 5-minute time limit
+  never reported, so the whole process stopped, not only the main actor. A run with one
+  cooperative thread (`LIBDISPATCH_COOPERATIVE_POOL_STRICT=1`) passed, so no pool thread waits on
+  another. Not explained. On CI, `scripts/quiet-watch.sh` now ends a `swift test` that prints
+  nothing for 5 minutes (UsualUI: 11, as a passing run is quiet for up to 317 s) and prints `ps -M`,
+  a `sample` of the test process and the tests still running first: read those if it recurs.
 - **A scripted gateway answers off the main actor.** A canonical link closes its socket when a
   call's ping goes unanswered for 19 s (`JSONRPCChannel.probe`), and a `FakeSocket` handed out by
   `makeSocket: { _ in socket }` can't be dialled again. A responder started with `Task {}` in a
