@@ -62,10 +62,10 @@ struct VoiceSettings: View {
             }
             .clickable()
         } header: {
-            Text("On-device speech")
+            Text("Speech")
         } footer: {
             Text(
-                "Gateway and GPT-Live voices are set on the gateway."
+                "Speed applies to on-device and gateway calls. Gateway voice and language, and GPT-Live, are set on the gateway."
             )
         }
         .onChange(of: language) { voice = "" }

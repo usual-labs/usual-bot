@@ -1645,10 +1645,10 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   or none, it applies to the device you set it on, and says so: that device's own alerts follow it,
   and what the gateway still pushes there arrives quietly in Notification Center, without a sound,
   banner or badge.
-- **Voice:** choose how dictation hears you (**On-device** or **Gateway**), the call engine, and
-  the language, voice and speed for on-device speech. These
+- **Voice:** choose how dictation hears you (**On-device** or **Gateway**), the call engine,
+  language and voice for on-device speech, and speed for on-device and gateway calls. These
   preferences are shared with the controls inside a call, and Read Aloud uses the language, voice
-  and speed too; Gateway and GPT-Live voices stay on the gateway.
+  and speed too. Gateway voice and language, and everything for GPT-Live, stay on the gateway.
 - **Privacy:** on iPhone, **Phone Access** lists the Bots that use this iPhone and what each may
   use, with **Turn Off for All** (see [Phone access](#phone-access)). **Require Face ID** (Touch
   ID, Optic ID, the passcode or your Mac's password,

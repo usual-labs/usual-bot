@@ -60,11 +60,14 @@ struct CallFeed {
             private var sent: AVAudioFramePosition = 0
             private var output: AVAudioFile?
             private let playback: AVAudioPlayerNode
+            /// After time-pitch, so a recording at 2× is half as long.
+            private let recordedFrom: AVAudioNode
             static let chunk: AVAudioFrameCount = 1024
 
             var sampleRate: Double { clip.format.sampleRate }
 
-            init(_ feed: CallFeed, playback: AVAudioPlayerNode, format: AVAudioFormat) throws {
+            init(_ feed: CallFeed, playback: AVAudioPlayerNode, recordedFrom: AVAudioNode, format: AVAudioFormat) throws
+            {
                 let file = try AVAudioFile(forReading: feed.clip)
                 guard
                     let clip = AVAudioPCMBuffer(
@@ -74,10 +77,11 @@ struct CallFeed {
                 guard clip.frameLength > 0 else { throw CallAudio.Problem(message: "The feed's clip is empty.") }
                 self.clip = clip
                 self.playback = playback
+                self.recordedFrom = recordedFrom
                 if let out = feed.out {
                     let output = try AVAudioFile(forWriting: out, settings: format.settings)
                     self.output = output
-                    playback.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
+                    recordedFrom.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
                         try? output.write(from: buffer)
                     }
                 }
@@ -119,7 +123,7 @@ struct CallFeed {
                 queue.sync {
                     timer?.cancel()
                     timer = nil
-                    if output != nil { playback.removeTap(onBus: 0) }
+                    if output != nil { recordedFrom.removeTap(onBus: 0) }
                     output = nil
                 }
             }
