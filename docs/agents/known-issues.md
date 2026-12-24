@@ -13,7 +13,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   change `runs-on` in `ci.yml`, `codeql.yml` and `testflight.yml` together.
 - **GitHub's macOS runners sometimes never start.** A job waits about 15 minutes, ends cancelled
   with "The job was not acquired by Runner of type hosted", and the `build` check fails though
-  nothing is wrong with the change. Re-run the failed jobs; it isn't a failure to investigate.
+  nothing is wrong with the change. Re-run the failed jobs; it isn't a failure to investigate. On
+  24 December 2026 eight pull requests pushed within an hour, each pushed twice, hit it again and
+  again: a pull request cost about three macOS runs (one per pushed head and one on main). So the
+  macOS job moved to the merge queue, once per merge (docs/guides/releasing.md, "Merging"); in the
+  queue a job that never started fails `build` and the pull request leaves the queue: queue it again.
 - The required status check `build` is CI's last job, which passes only when every other job passed
   or was skipped for a documentation-only change. Add a new CI job to its `needs`, not to the ruleset,
   and keep its name: renaming it also needs the repository's branch rule updated. Filtering the
@@ -24,7 +28,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   both builds in turn, about 13 minutes), a newer push to main cancels the older run, and CodeQL's
   Swift scan (about half an hour of traced build) runs only weekly and by hand. So a pull request's
   code scanning results cover the workflows only, and a commit on main whose run was cancelled is
-  checked only by its pull request.
+  checked only by its pull request. With MAC_ON_PULL_REQUESTS=false, pull requests and main get no
+  macOS job: the merge queue's run is the only one, and `build` there fails unless it passed when
+  the app changed, so a merge-group skip can't pass as a documentation-only one. A merge with
+  `--admin` skips the queue and so goes untested on macOS.
 - **CI signs with certificates and profiles made beforehand, not Xcode's cloud signing.** Cloud
   signing from an App Store Connect API key needs a team key with the Admin role: an App Manager
   key failed with "Cloud signing permission error" and "No profiles for … were found". Team keys

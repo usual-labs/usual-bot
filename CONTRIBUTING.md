@@ -123,9 +123,12 @@ If people using the app would notice the change, write its changelog entry in th
 gathered into it at each release, so that open pull requests never conflict over it.
 
 Changes to workflows, signing, scripts, sign-in and tokens get a maintainer's review
-(`.github/CODEOWNERS`). CI runs on a pull request from a fork once a maintainer approves the run. If we close a pull request, we'll name the reason, point to what supports
-it, and say how to address it. Meeting this guide makes a pull request ready for review; it doesn't
-guarantee a merge.
+(`.github/CODEOWNERS`). CI runs on a pull request from a fork once a maintainer approves the run.
+A pull request shows only the Linux checks (what changed, and the web client and its image): the
+macOS lint, tests and builds run once a maintainer adds it to the merge queue, and it merges only if
+they pass. Run `scripts/check.sh` yourself first. If we close a pull request, we'll name the
+reason, point to what supports it, and say how to address it. Meeting this guide makes a pull
+request ready for review; it doesn't guarantee a merge.
 
 ## Releases
 
