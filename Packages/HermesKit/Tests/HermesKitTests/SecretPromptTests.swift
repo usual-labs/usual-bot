@@ -185,7 +185,10 @@ struct SecretPromptTests {
         await model.restore()
         let ready = canonical ? #"{"session_authority":true}"# : "{}"
         socket.deliver(#"{"jsonrpc":"2.0","method":"event","params":{"type":"gateway.ready","payload":\#(ready)}}"#)
-        let responder = Task {
+        // Off the main actor, as a real gateway is: on a loaded runner the main actor can stall for
+        // 20 s, and a canonical link closes a socket whose ping goes unanswered for 19 s
+        // (`JSONRPCChannel.probe`). This socket can't be dialled again, so the chat never attached.
+        let responder = Task.detached {
             var answered = 0
             while !Task.isCancelled {
                 let sent = socket.sent
@@ -207,7 +210,9 @@ struct SecretPromptTests {
             }
         }
         defer { responder.cancel() }
-        try await waitUntilOnMain { model.contacts.first.map { model.thread(for: $0).isAttached } ?? false }
+        try await waitUntilOnMain(seen: { "link: \(model.link); sent: \(socket.sentMethods)" }) {
+            model.contacts.first.map { model.thread(for: $0).isAttached } ?? false
+        }
         return (model, socket)
     }
 
