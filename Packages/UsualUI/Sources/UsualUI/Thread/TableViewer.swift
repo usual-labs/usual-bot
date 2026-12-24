@@ -17,6 +17,12 @@ struct TableViewer: View {
     /// Where the keys scroll the rows to, and where they are (`Scrolled`, which no view reads).
     @State var position = ScrollPosition()
     @State var scrolledTo = Scrolled()
+    #if os(iOS)
+        /// Where the rows were when the current swipe began. A scroll that later reaches the top
+        /// must not close: only a swipe that started there does. A box no view reads, as
+        /// `scrolledTo` is: as state, writing it at a scroll's start ran the body and dropped frames.
+        @State private var swipe = TableSwipeClose()
+    #endif
     #if os(macOS)
         /// When the press on the scrim began (`NSEvent.timestamp`), and when the window last came
         /// forward or a menu ended: a click that did either doesn't close.
@@ -46,6 +52,14 @@ struct TableViewer: View {
 
     /// The text's size against the chat's standard, which a line's height follows.
     static func lineRatio(textSize: CGFloat, zoom: TableZoom) -> CGFloat { textSize * zoom.scale / Theme.messageSize }
+
+    /// iPhone: a downward swipe closes the expanded table only when it began with the rows at
+    /// the top. Far enough, and more down than across, so a sideways scroll of a wide table
+    /// stays open. The offset is where the swipe started: a scroll that reaches the top keeps
+    /// the table open.
+    nonisolated static func swipeCloses(offset: CGFloat, translation: CGSize) -> Bool {
+        offset <= 1 && translation.height > 120 && translation.height > abs(translation.width)
+    }
 
     #if os(macOS)
         static let sheetMargin = EdgeInsets(top: 56, leading: 34, bottom: 8, trailing: 34)
@@ -213,7 +227,17 @@ struct TableViewer: View {
                             MagnifyGesture().onEnded { value in
                                 if value.magnification > 1.15 { zoom.zoomIn() }
                                 if value.magnification < 0.87 { zoom.zoomOut() }
-                            })
+                            }
+                        )
+                        // Down, once the rows are at the top, closes: a scroll that starts
+                        // lower keeps moving the rows, even if it ends at the top. Sideways
+                        // stays the table's.
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 24)
+                                .onChanged { _ in swipe.moved(offset: scrolledTo.place.offset) }
+                                .onEnded { value in
+                                    if swipe.ended(translation: value.translation) { close() }
+                                })
                 }
                 .onAppear {
                     let width = proxy.size.width - 2 * Self.tableInset
@@ -259,5 +283,21 @@ struct TableViewer: View {
             case .bottom: end
             }
         return min(max(0, target), end)
+    }
+}
+
+/// Where a swipe down on the expanded table began. A scroll that reaches the top stays open:
+/// only a swipe that started at the top closes it. A class, so writing it updates no view.
+final class TableSwipeClose {
+    private(set) var start: CGFloat?
+
+    func moved(offset: CGFloat) {
+        if start == nil { start = offset }
+    }
+
+    func ended(translation: CGSize) -> Bool {
+        defer { start = nil }
+        guard let start else { return false }
+        return TableViewer.swipeCloses(offset: start, translation: translation)
     }
 }

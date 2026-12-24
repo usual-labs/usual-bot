@@ -88,21 +88,44 @@ struct DiagnosticsSection: View {
 
     /// Asks on its own button, as Sign Out does (`signOutConfirmation`), so the question points at it.
     private var deleteButton: some View {
-        Button("Delete", systemImage: "trash", role: .destructive) { asksToDelete = true }
-            .disabled(exporting)
+        Group {
             #if os(macOS)
-                .labelStyle(.titleOnly)
-            #endif
-            .confirmationDialog("Delete Diagnostics?", isPresented: $asksToDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    Task {
-                        await Task.detached { Diagnostics.deleteAll() }.value
-                        await refresh()
+                Button("Delete", systemImage: "trash", role: .destructive) { asksToDelete = true }
+                    .disabled(exporting)
+                    .labelStyle(.titleOnly)
+            #else
+                // Settings paints a row's icon with the ink, while the destructive role keeps the
+                // title red. The icon takes the red too, and goes back to the ink with the title
+                // while an export runs. A tint on the button doesn't reach the icon.
+                Button(role: .destructive) {
+                    asksToDelete = true
+                } label: {
+                    Label {
+                        Text("Delete")
+                    } icon: {
+                        DestructiveIcon(systemName: "trash")
                     }
                 }
-            } message: {
-                Text("This can't be undone.")
+                .disabled(exporting)
+            #endif
+        }
+        .confirmationDialog(
+            "Delete Diagnostics?", isPresented: $asksToDelete, titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                Task {
+                    await Task.detached { Diagnostics.deleteAll() }.value
+                    await refresh()
+                }
             }
+            #if os(iOS)
+                // iOS 26 hides a confirmation dialog's cancel-role button: the dialog is a
+                // popover, and a tap outside dismisses it. A plain Cancel stays visible.
+                Button("Cancel") {}
+            #endif
+        } message: {
+            Text("This can't be undone.")
+        }
     }
 
     /// "3.4 MB from the last 2 days".
@@ -168,6 +191,22 @@ struct DiagnosticsSection: View {
                 popover.permittedArrowDirections = []
             }
             top.present(controller, animated: true)
+        }
+    }
+#endif
+
+#if os(iOS)
+    /// A destructive row's icon: red while the button is enabled, as its title is.
+    private struct DestructiveIcon: View {
+        let systemName: String
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            if isEnabled {
+                Image(systemName: systemName).foregroundStyle(.red)
+            } else {
+                Image(systemName: systemName)
+            }
         }
     }
 #endif
