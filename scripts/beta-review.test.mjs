@@ -36,8 +36,10 @@ test("decide stops on a build that can't be submitted", () => {
 
 // A fake App Store Connect: `listings` are the answers to each GET of the build in turn (the last
 // one repeats), and `groupAnswers` those to each POST adding it to the group.
-function fake({ listings, groupAnswers = [], localization = { id: "l1", attributes: { whatsNew: "" } }, reviewState } = {}) {
+function fake({ listings, groupAnswers = [], localizationAnswers = [], localization = { id: "l1", attributes: { whatsNew: "" } }, reviewState } = {}) {
   const calls = [];
+  const sent = [];
+  let localized = 0;
   const lines = [];
   let sleeps = 0;
   let listed = 0;
@@ -54,6 +56,12 @@ function fake({ listings, groupAnswers = [], localization = { id: "l1", attribut
       if (answer) throw answer;
       return {};
     }
+    if (path.startsWith("/v1/betaBuildLocalizations")) {
+      sent.push(body.data.attributes.whatsNew);
+      const answer = localizationAnswers[localized++];
+      if (answer) throw answer;
+      return { data: { id: "l1" } };
+    }
     if (method === "POST" && path === "/v1/betaAppReviewSubmissions") return { data: { attributes: { betaReviewState: "WAITING_FOR_REVIEW" } } };
     return { data: { id: "x" }, body };
   };
@@ -67,7 +75,7 @@ function fake({ listings, groupAnswers = [], localization = { id: "l1", attribut
     group: { id: "g1", attributes: { name: "Beta Testers" } },
     options: { build: "202612172230", submit: true, "what-to-test": "New things" },
   };
-  return { context, calls, lines, sleeps: () => sleeps };
+  return { context, calls, lines, sent, sleeps: () => sleeps };
 }
 
 const listing = (processingState, externalBuildState) => ({
@@ -173,4 +181,65 @@ test("a dry run changes nothing", async () => {
   await reviewPlatform(context);
   assert.ok(calls.every((call) => call.startsWith("GET")));
   assert.ok(lines.at(-1).includes("would set What to Test, add it to the group and submit it for review"));
+});
+
+// 2026-12-23: Apple refused a headline with ✕ in it, and neither platform reached the testers.
+const refused = (method, characters) =>
+  new ApiError(409, method, method === "PATCH" ? "/v1/betaBuildLocalizations/l1" : "/v1/betaBuildLocalizations", `Text for whatsNew contains invalid characters:'[${characters}]'.`);
+const localizationCalls = (calls) => calls.filter((call) => call.includes("/v1/betaBuildLocalizations") && !call.startsWith("GET"));
+
+for (const [method, localization] of [["PATCH", undefined], ["POST", null]]) {
+  test(`${method}: a close or cancel cross is sent as a plain X`, async () => {
+    const { context, sent, calls } = fake({ listings: [listing("VALID", "READY_FOR_BETA_SUBMISSION")], localization });
+    context.options["what-to-test"] = "Stop and ✕ no longer look disabled; ✖ ✗ ✘ × too";
+    await reviewPlatform(context);
+    assert.deepEqual(sent, ["Stop and X no longer look disabled; X X X X too"]);
+    assert.deepEqual(localizationCalls(calls), [`${method} /v1/betaBuildLocalizations${method === "PATCH" ? "/l1" : ""}`]);
+  });
+
+  test(`${method}: characters Apple refuses are left out once, and the build still reaches the group and review`, async () => {
+    const { context, sent, calls, lines } = fake({
+      listings: [listing("VALID", "READY_FOR_BETA_SUBMISSION")],
+      localization,
+      localizationAnswers: [refused(method, "★, ☂")],
+    });
+    context.options["what-to-test"] = "Stars ★ and umbrellas ☂ , gone.";
+    await reviewPlatform(context);
+    assert.deepEqual(sent, ["Stars ★ and umbrellas ☂ , gone.", "Stars and umbrellas, gone."]);
+    assert.ok(lines.includes("iphone 0.8.0 (202612172230): Apple refused ★ ☂ in What to Test, so they were left out"));
+    assert.equal(groupCalls(calls).length, 1);
+    assert.equal(submittedCalls(calls).length, 1);
+  });
+
+  test(`${method}: a second refusal stops with Apple's words`, async () => {
+    const { context, sent, calls } = fake({
+      listings: [listing("VALID", "READY_FOR_BETA_SUBMISSION")],
+      localization,
+      localizationAnswers: [refused(method, "★"), refused(method, "☂")],
+    });
+    context.options["what-to-test"] = "Stars ★ and umbrellas ☂";
+    await assert.rejects(reviewPlatform(context), (error) => {
+      assert.ok(error instanceof Problem);
+      assert.match(error.message, /^iphone 202612172230: not submitted\. App Store Connect answered 409 .* contains invalid characters:'\[☂\]'\.$/);
+      return true;
+    });
+    assert.equal(sent.length, 2);
+    assert.equal(groupCalls(calls).length, 0);
+  });
+}
+
+test("a retry never sends an empty What to Test", async () => {
+  const { context, sent, calls } = fake({ listings: [listing("VALID", "READY_FOR_BETA_SUBMISSION")], localizationAnswers: [refused("PATCH", "★")] });
+  context.options["what-to-test"] = " ★ ★ ";
+  await assert.rejects(reviewPlatform(context), /not submitted\. .*invalid characters.* Nothing would be left of What to Test without ★\./);
+  assert.equal(sent.length, 1);
+  assert.equal(groupCalls(calls).length, 0);
+});
+
+test("a 409 that names no character, or none in the text, isn't retried", async () => {
+  for (const answer of [refused("PATCH", "♞"), new ApiError(409, "PATCH", "/v1/betaBuildLocalizations/l1", "Something else.")]) {
+    const { context, sent } = fake({ listings: [listing("VALID", "READY_FOR_BETA_SUBMISSION")], localizationAnswers: [answer] });
+    await assert.rejects(reviewPlatform(context), /answered 409/);
+    assert.equal(sent.length, 1);
+  }
 });

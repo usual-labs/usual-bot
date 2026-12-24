@@ -305,14 +305,21 @@ struct FindTextTests {
             }
 
             /// What's marked in it for `query`.
-            func marks(_ query: String) -> [String] {
+            /// Each mark's words as written, and whether it's a whole link shown short.
+            func marks(_ query: String) -> [(words: String, isLink: Bool)] {
                 switch self {
                 case .text(let text):
-                    return FindHighlight(query: query, isCurrent: true).ranges(in: text)
-                        .map { (text.string as NSString).substring(with: $0) }
+                    return FindHighlight(query: query, isCurrent: true).ranges(in: text).map { range in
+                        // Words a link keeps are marked as they read; an address shown short, whole.
+                        let shown = (text.string as NSString).substring(with: range)
+                        return shown.hasPrefix("\u{FFFC}")
+                            ? (WrittenText.words(of: text, in: range), true) : (shown, false)
+                    }
                 case .maths(let markdown):
                     let html = MathText.html(paragraph: markdown, find: (query, "M"))
-                    return html.matches(of: /<mark style="M">(.*?)<\/mark>/).map { Self.pageWords(String($0.output.1)) }
+                    return html.matches(of: /<mark style="M">(.*?)<\/mark>/).map {
+                        (Self.pageWords(String($0.output.1)), false)
+                    }
                 }
             }
 
@@ -404,8 +411,12 @@ struct FindTextTests {
                         #expect(
                             found.contains(item.id) == !marks.isEmpty,
                             "\"\(query)\" in \(item.content): counted \(found.contains(item.id)), marks \(marks)")
+                        // A match in a link shown short marks the whole link, whose written words hold it.
                         for mark in marks {
-                            #expect(words(mark) == words(query), "\"\(query)\" marked as \"\(mark)\"")
+                            #expect(
+                                mark.isLink
+                                    ? words(mark.words).contains(words(query)) : words(mark.words) == words(query),
+                                "\"\(query)\" marked as \"\(mark.words)\"")
                         }
                         checked += 1
                     }

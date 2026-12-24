@@ -346,6 +346,22 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   changes. It compares `MessageTextContent`, not
   the attributed string: colours are made fresh each build, so comparing strings would reset the
   text, and the selection with it, on every update.
+- **A link in a Mac reply holds characters that weren't written** (`InlineLink`, December 2026).
+  Its icon is an attachment (U+FFFC) and a word joiner (U+2060) ties it to the label, so the text
+  view's string is "￼⁠#128", not the address. Anything that reads `string` or `textStorage` for
+  words must go through `WrittenText` (Copy, Reply's quote, Find's marks) or `spoken` (VoiceOver):
+  a new reader that takes the storage as it is copies or finds the label. Three traps met building
+  it. `linkTextAttributes`'s underline covers the whole link, icon included, so the underline is
+  drawn by the view (`drawLinkMarks`), under the label only. TextKit 1 didn't place the icon where
+  `cellBaselineOffset` said: cap-height icons sat 0.8 pt low and the two centring rules moved it
+  0.5 pt apart instead of 1.3, so the icon finds its line's baseline itself as it draws. And an SF
+  Symbol image drawn into a box squeezed narrow symbols (the merge arrow came out 4 × 9 px), so it's
+  drawn at its own size, centred on its alignment rectangle; its box is as wide as its ink, which
+  is measured from pixels, since a narrow arrow's image and alignment rectangle are both wider.
+  A shortened label sits in a left-to-right isolate (U+2066 … U+2069), or "#128" reads "128#" in a
+  right-to-left paragraph; VoiceOver gets a zero-width space for each, so its ranges still hold.
+  Not fixed: in a right-to-left paragraph TextKit 1 gives a label's glyph rectangles across the
+  words around it, so the underline runs past the label there. Measured on 2x renders, not the app.
 - **A text view's selection is the conversation's selection.** `SelectableTextView` clears its
   selection when it gives up first responder, so clicking another message or the box lets go of it
   as a web page would (except while its Reply field is open, `holdsSelection`), and a right-click outside the selection returns no menu so the message's own

@@ -198,9 +198,12 @@ struct TrackedLinkTests {
         let store = gateway.store()
         store.isDemo = true
         let pr = TrackedLink(url: URL(string: DemoTrackedLinks.pullRequest)!)!
-        let issue = TrackedLink(url: URL(string: DemoTrackedLinks.issue)!)!
+        let open = TrackedLink(url: URL(string: DemoTrackedLinks.openPullRequest)!)!
+        let issue = TrackedLink(url: URL(string: DemoTrackedLinks.linearIssue)!)!
         #expect(await store.status(of: pr, profile: "forge")?.state == .merged)
+        #expect(await store.status(of: open, profile: "forge")?.state == .open)
         #expect(await store.status(of: issue, profile: "forge")?.state == .started)
+        #expect(TrackedLink(url: URL(string: DemoTrackedLinks.issue)!) == nil)
         #expect(gateway.asked.isEmpty)
     }
 }
