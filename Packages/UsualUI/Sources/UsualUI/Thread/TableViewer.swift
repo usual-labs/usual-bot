@@ -17,6 +17,11 @@ struct TableViewer: View {
     /// Where the keys scroll the rows to, and where they are (`Scrolled`, which no view reads).
     @State var position = ScrollPosition()
     @State var scrolledTo = Scrolled()
+    #if os(iOS)
+        /// Where the rows were when the current swipe began. A scroll that later reaches the top
+        /// must not close: only a swipe that started there does.
+        @State private var swipe = TableSwipeClose()
+    #endif
     #if os(macOS)
         /// When the press on the scrim began (`NSEvent.timestamp`), and when the window last came
         /// forward or a menu ended: a click that did either doesn't close.
@@ -46,6 +51,14 @@ struct TableViewer: View {
 
     /// The text's size against the chat's standard, which a line's height follows.
     static func lineRatio(textSize: CGFloat, zoom: TableZoom) -> CGFloat { textSize * zoom.scale / Theme.messageSize }
+
+    /// iPhone: a downward swipe closes the expanded table only when it began with the rows at
+    /// the top. Far enough, and more down than across, so a sideways scroll of a wide table
+    /// stays open. The offset is where the swipe started: a scroll that reaches the top keeps
+    /// the table open.
+    static func swipeCloses(offset: CGFloat, translation: CGSize) -> Bool {
+        offset <= 1 && translation.height > 120 && translation.height > abs(translation.width)
+    }
 
     #if os(macOS)
         static let sheetMargin = EdgeInsets(top: 56, leading: 34, bottom: 8, trailing: 34)
@@ -78,7 +91,16 @@ struct TableViewer: View {
     /// runs none of this again, and only the rows on screen are laid out.
     func rows(bottom: CGFloat) -> some View {
         let gap = TableLayout.gap * ratio
-        let room = max(0, width - 2 * Self.tableInset)
+        // iPhone measures the scroller after its margins are taken off, and draws the cells
+        // with no inset of their own: the same 16 pt then stays on both sides while a wide
+        // table scrolls. The Mac keeps the inset inside the sheet's own scroll.
+        #if os(iOS)
+            let room = max(0, width)
+            let cellInset: CGFloat = 0
+        #else
+            let room = max(0, width - 2 * Self.tableInset)
+            let cellInset = Self.tableInset
+        #endif
         let columns = measures.columns(
             of: table, size: textSize, gap: gap, arrow: TableLayout.arrowRoom * ratio)
         let widths = TableMeasures.widths(columns, in: room)
@@ -118,12 +140,21 @@ struct TableViewer: View {
         .tint(Theme.link)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Table"))
+        #if os(iOS)
+            .padding(.horizontal, Self.tableInset)
+        #endif
     }
 
     private func part(_ part: TablePart, widths: [CGFloat], gap: CGFloat) -> some View {
-        MarkdownTableView(
+        // iPhone's margin is outside the scroller (`rows`), so the cells themselves have none.
+        #if os(iOS)
+            let cellInset: CGFloat = 0
+        #else
+            let cellInset = Self.tableInset
+        #endif
+        return MarkdownTableView(
             table: shown, sort: sort, styled: { MarkdownStyle.styled($0, size: textSize, weight: $1) },
-            fit: .fixed(widths), inset: Self.tableInset, gap: gap, cellPadding: 6 * ratio,
+            fit: .fixed(widths), inset: cellInset, gap: gap, cellPadding: 6 * ratio,
             onSort: { sort = TableSort.next(after: sort, column: $0) }, part: part,
             headerInk: Theme.secondaryInk, selectable: false)
     }
@@ -213,7 +244,18 @@ struct TableViewer: View {
                             MagnifyGesture().onEnded { value in
                                 if value.magnification > 1.15 { zoom.zoomIn() }
                                 if value.magnification < 0.87 { zoom.zoomOut() }
-                            })
+                            }
+                        )
+
+                        // Down, once the rows are at the top, closes: a scroll that starts
+                        // lower keeps moving the rows, even if it ends at the top. Sideways
+                        // stays the table's.
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 24)
+                                .onChanged { _ in swipe.moved(offset: scrolledTo.place.offset) }
+                                .onEnded { value in
+                                    if swipe.ended(translation: value.translation) { close() }
+                                })
                 }
                 .onAppear {
                     let width = proxy.size.width - 2 * Self.tableInset
@@ -259,5 +301,21 @@ struct TableViewer: View {
             case .bottom: end
             }
         return min(max(0, target), end)
+    }
+}
+
+/// Where a swipe down on the expanded table began. A scroll that reaches the top stays open:
+/// only a swipe that started at the top closes it.
+struct TableSwipeClose {
+    private(set) var start: CGFloat?
+
+    mutating func moved(offset: CGFloat) {
+        if start == nil { start = offset }
+    }
+
+    mutating func ended(translation: CGSize) -> Bool {
+        defer { start = nil }
+        guard let start else { return false }
+        return TableViewer.swipeCloses(offset: start, translation: translation)
     }
 }

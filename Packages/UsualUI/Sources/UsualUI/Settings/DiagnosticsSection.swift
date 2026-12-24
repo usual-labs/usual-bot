@@ -88,21 +88,43 @@ struct DiagnosticsSection: View {
 
     /// Asks on its own button, as Sign Out does (`signOutConfirmation`), so the question points at it.
     private var deleteButton: some View {
-        Button("Delete", systemImage: "trash", role: .destructive) { asksToDelete = true }
-            .disabled(exporting)
+        Group {
             #if os(macOS)
-                .labelStyle(.titleOnly)
-            #endif
-            .confirmationDialog("Delete Diagnostics?", isPresented: $asksToDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    Task {
-                        await Task.detached { Diagnostics.deleteAll() }.value
-                        await refresh()
+                Button("Delete", systemImage: "trash", role: .destructive) { asksToDelete = true }
+                    .disabled(exporting)
+                    .labelStyle(.titleOnly)
+            #else
+                // Settings tints controls with the ink, which paints the icon ink while the
+                // destructive role keeps the title red. The icon takes that same red.
+                Button(role: .destructive) {
+                    asksToDelete = true
+                } label: {
+                    Label {
+                        Text("Delete")
+                    } icon: {
+                        Image(systemName: "trash").foregroundStyle(.red)
                     }
                 }
-            } message: {
-                Text("This can't be undone.")
+                .disabled(exporting)
+            #endif
+        }
+        .confirmationDialog(
+            "Delete Diagnostics?", isPresented: $asksToDelete, titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                Task {
+                    await Task.detached { Diagnostics.deleteAll() }.value
+                    await refresh()
+                }
             }
+            #if os(iOS)
+                // iOS 26 hides a confirmation dialog's cancel-role button: the dialog is a
+                // popover, and a tap outside dismisses it. A plain Cancel stays visible.
+                Button("Cancel") {}
+            #endif
+        } message: {
+            Text("This can't be undone.")
+        }
     }
 
     /// "3.4 MB from the last 2 days".

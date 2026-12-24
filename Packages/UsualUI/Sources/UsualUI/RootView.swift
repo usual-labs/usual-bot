@@ -761,6 +761,13 @@ struct ContactsSplitView<Footer: View>: View {
                     }
                     .delayedLinkNote(linkStatus.note(), into: $listLinkNote)
                     .animation(.smooth(duration: 0.2), value: listLinkNote)
+                    .background {
+                        // The toolbar drops a background on the button itself, so the speech
+                        // sits on the list and writes the badge's value on the bar button.
+                        if routineGroups != nil {
+                            ToolbarBadgeSpeech(value: routinesBadgeSpoken(inbox?.unreadCount ?? 0))
+                        }
+                    }
             } detail: {
                 // A stack of its own, so a chat can push its agent's profile.
                 NavigationStack { detailPane }
@@ -1238,6 +1245,16 @@ struct ContactsSplitView<Footer: View>: View {
         }
     }
 #endif
+
+/// What VoiceOver says for the chat list's Routines badge. The bar reads the badge alone as
+/// "1 item"; this says how many routines need you. An empty count leaves the value empty.
+func routinesBadgeSpoken(_ count: Int) -> String {
+    switch count {
+    case 1: String(localized: "1 routine needs you")
+    case 2...: String(localized: "\(count) routines need you")
+    default: ""
+    }
+}
 
 #if os(macOS)
     /// A box, so writing it doesn't update the view.

@@ -78,6 +78,11 @@ extension View {
             "Sign out of \(name)?", isPresented: isPresented, titleVisibility: .visible
         ) {
             Button("Sign Out", role: .destructive, action: signOut)
+            #if os(iOS)
+                // iOS 26 hides a confirmation dialog's cancel-role button. A plain Cancel stays
+                // visible; a tap outside still dismisses.
+                Button("Cancel") {}
+            #endif
         } message: {
             SignOutNote()
         }
