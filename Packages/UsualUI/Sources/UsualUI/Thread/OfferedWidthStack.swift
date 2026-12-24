@@ -17,21 +17,43 @@ struct OfferedWidthStack: Layout {
             : AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
-        let gaps = spacing * CGFloat(max(0, subviews.count - 1))
-        return CGSize(
-            width: proposal.width ?? sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).reduce(0, +) + gaps)
+    /// Each row's size at the width last asked for, from sizing to placing: a pass asks the size
+    /// and then places the rows at that width, and a long chat has many rows. Placing empties it,
+    /// so a row that grew since (a reply coming in) is measured again in the next pass.
+    struct Cache {
+        var width: CGFloat?
+        var sizes: [CGSize] = []
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = Cache() }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let sizes = Self.sizes(of: subviews, width: proposal.width, cache: &cache)
+        let gaps = spacing * CGFloat(max(0, subviews.count - 1))
+        // No width or an endless one, which the conversation's vertical scroll view never
+        // offers: the widest row's, as a `VStack`'s.
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? sizes.map(\.width).max() ?? 0
+        return CGSize(width: width, height: sizes.map(\.height).reduce(0, +) + gaps)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         var y = bounds.minY
-        for subview in subviews {
-            let height = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+        for (subview, size) in zip(subviews, Self.sizes(of: subviews, width: bounds.width, cache: &cache)) {
             subview.place(
                 at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
-                proposal: ProposedViewSize(width: bounds.width, height: height))
-            y += height + spacing
+                proposal: ProposedViewSize(width: bounds.width, height: size.height))
+            y += size.height + spacing
         }
+        cache = Cache()
+    }
+
+    private static func sizes(of subviews: Subviews, width: CGFloat?, cache: inout Cache) -> [CGSize] {
+        if cache.width != width || cache.sizes.count != subviews.count {
+            cache.width = width
+            cache.sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        }
+        return cache.sizes
     }
 }

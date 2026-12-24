@@ -10,8 +10,8 @@ import SwiftUI
 /// whole lines (`viewport`), so the card's edge never cuts one.
 struct SideQuestionCard: View {
     let question: SideQuestion
-    /// The most the card may take at the accessibility sizes (`Composer`'s cap); `nil` lets it
-    /// grow to its text.
+    /// The most the card may take at the accessibility sizes (`Composer`'s cap). Without it, as
+    /// before the chat's height is measured, its answer scrolls past 220 pt as in a row.
     var room: CGFloat? = nil
     let dismiss: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -175,15 +175,28 @@ struct SideQuestionCard: View {
 
     /// The tallest the scrolling part may be within `room`: the question, then as many of the
     /// answer's lines as fit whole. A part shorter than that is its own height.
-    private var viewport: CGFloat? {
-        guard let room, heights.questionLine > 0 else { return room }
+    ///
+    /// The whole lines assume the answer's lines are one height. They are for plain paragraphs,
+    /// whose gaps the count leaves to the last line; a heading, code block, table or picture
+    /// throws it off, and then the edge may cut a line, as the row's 220 pt always could. It's
+    /// still no taller than `room`, but for the one line it always shows. And it's exact only scrolled to the top: scrolled, the lines
+    /// start wherever the scroll stopped.
+    ///
+    /// Until the card has measured itself it takes the label's line as the ✕'s 44 pt and keeps
+    /// to the rest of `room`, so it's never shown uncapped.
+    private var viewport: CGFloat {
+        guard let room else { return Self.rowCap }
+        let rest = room - 2 * Self.verticalPadding - max(heights.header, 44) - Self.gap
+        guard heights.questionLine > 0 else { return max(0, rest) }
         let answered = if case .answered = question.answer { true } else { false }
         return Self.viewport(
-            room: room - 2 * Self.verticalPadding - heights.header - Self.gap, question: heights.question,
-            questionLine: heights.questionLine,
+            room: rest, question: heights.question, questionLine: heights.questionLine,
             answerLine: question.answer == .waiting || heights.answerLine == 0 ? nil : heights.answerLine,
             answerSpacing: answered ? Theme.messageLineSpacing : 0, gap: Self.gap)
     }
+
+    /// The row's cap on the answer.
+    private static let rowCap: CGFloat = 220
 
     /// `room` for the scrolling part, which holds the question (`question` tall, in lines
     /// `questionLine` apart), `gap`, then the answer, in lines `answerLine` tall and

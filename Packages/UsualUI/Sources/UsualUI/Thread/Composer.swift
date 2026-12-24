@@ -44,8 +44,10 @@ struct Composer: View {
     @State private var picksModelForLimit = false
     #if os(iOS)
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-        /// The window's height and the box's, read at the accessibility sizes (`sideQuestionRoom`).
-        @State private var screen = ComposerScreen()
+        /// The chat's height over the keyboard (`ChatBars`) and the box's, at the accessibility
+        /// sizes (`sideQuestionRoom`).
+        @Environment(\.chatPaneHeight) private var paneHeight
+        @State private var boxHeight: CGFloat = 0
     #endif
 
     var body: some View {
@@ -79,7 +81,7 @@ struct Composer: View {
                 #if os(iOS)
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
                         guard dynamicTypeSize.isAccessibilitySize else { return }
-                        screen = ComposerScreen(window: Self.windowHeight, box: height)
+                        boxHeight = height
                     }
                 #endif
         }
@@ -187,27 +189,24 @@ struct Composer: View {
         }
     }
 
-    /// iPhone at the accessibility sizes: the most a side question's card may take. It and the
-    /// box (with a call's tray, when there's one) keep to half the window, so the chat keeps the
-    /// other half less its bars: about 300 pt on a 390 × 844 pt iPhone, with a call or without,
-    /// four or five lines of the newest message at the largest size. What doesn't fit scrolls
-    /// inside the card. At the other sizes the card keeps its own cap.
+    /// iPhone at the accessibility sizes: the most a side question's card may take.
     private var sideQuestionRoom: CGFloat? {
         #if os(iOS)
-            guard dynamicTypeSize.isAccessibilitySize, screen.window > 0 else { return nil }
-            return max(0, screen.window / 2 - screen.box)
+            guard dynamicTypeSize.isAccessibilitySize else { return nil }
+            return Self.sideQuestionRoom(pane: paneHeight, box: boxHeight)
         #else
             nil
         #endif
     }
 
-    #if os(iOS)
-        private static var windowHeight: CGFloat {
-            UIApplication.shared.connectedScenes
-                .compactMap { ($0 as? UIWindowScene)?.windows.first }
-                .first?.bounds.height ?? 0
-        }
-    #endif
+    /// The card and the box (a call's tray is inside it) keep to half of the chat's height over
+    /// the keyboard, `pane`: the conversation keeps the other half, less its bars. That height
+    /// changes as the keyboard comes and goes and the phone turns. What doesn't fit scrolls inside
+    /// the card. `nil` until both are measured: the card then keeps the row's cap.
+    nonisolated static func sideQuestionRoom(pane: CGFloat, box: CGFloat) -> CGFloat? {
+        guard pane > 0, box > 0 else { return nil }
+        return max(0, pane / 2 - box)
+    }
 
     private var box: some View {
         MessageBox(
@@ -331,8 +330,10 @@ extension EnvironmentValues {
     @Entry var drafts: Drafts?
 }
 
-/// The window's height and the message box's (`Composer.sideQuestionRoom`).
-struct ComposerScreen: Equatable {
-    var window: CGFloat = 0
-    var box: CGFloat = 0
-}
+#if os(iOS)
+    extension EnvironmentValues {
+        /// iPhone: the chat's height between the navigation bar and the keyboard or the home
+        /// indicator (`ChatBars`).
+        @Entry var chatPaneHeight: CGFloat = 0
+    }
+#endif

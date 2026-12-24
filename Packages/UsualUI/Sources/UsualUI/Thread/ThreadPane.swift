@@ -801,6 +801,11 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     @State private var bottomInset: CGFloat = 0
     /// iPhone: the window's own bottom safe area, the home indicator's alone (0 without one).
     @State private var homeIndicator: CGFloat = 0
+    #if os(iOS)
+        /// iPhone: the chat's height over the keyboard or the home indicator (`chatPaneHeight`).
+        @State private var paneHeight: CGFloat = 0
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #endif
 
     func body(content: Content) -> some View {
         let conversation = content.simultaneousGesture(TapGesture().onEnded { taps.count += 1 })
@@ -808,6 +813,12 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
             // above doesn't see them.
             .environment(\.conversationClicks, taps)
         let bottom = bottom.environment(\.conversationTaps, taps.count)
+            #if os(iOS)
+                // The side question's card keeps to a share of it (`Composer.sideQuestionRoom`).
+                // Only at the sizes that use it, so a keyboard moving at the others doesn't
+                // update the message box.
+                .environment(\.chatPaneHeight, dynamicTypeSize.isAccessibilitySize ? paneHeight : 0)
+            #endif
         #if os(macOS)
             // The message box keeps more room above it while no bar is over it; a bar keeps its
             // own spacing to the box and the conversation's to it.
@@ -839,6 +850,13 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                         } action: {
                             bottomInset = $0
                             homeIndicator = Self.windowBottomInset
+                        }
+                        // What's left over the keyboard or the home indicator, which that safe
+                        // area counts. Kept at every size: the text can grow with nothing moving.
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.size.height - $0.safeAreaInsets.bottom
+                        } action: {
+                            paneHeight = $0
                         }
                 }
                 .navigationBarTitleDisplayMode(.inline)

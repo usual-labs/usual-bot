@@ -149,8 +149,8 @@ struct CallBarRow: Layout {
         if plan.showsAvatar {
             place(children.avatar, width: nil)
         } else {
-            // Out of sight: it takes no room, draws nothing and leaves the accessibility tree
-            // (`hidesWhenSqueezed`).
+            // Out of sight: it takes no room and draws nothing (`hidesWhenSqueezed`). The avatar is
+            // hidden from VoiceOver whatever its size (`AgentAvatar`).
             children.avatar?.place(at: hidden, anchor: .leading, proposal: .zero)
         }
         // The dots' slot is all the room up to the buttons; they sit at its leading end.
@@ -183,27 +183,8 @@ extension View {
 
 extension View {
     /// Draws nothing when given no room (the tray's avatar on a squeezed row), and is its own
-    /// size otherwise. Squeezed, it's hidden too, not only clipped to nothing: clipped, its full
-    /// size stayed in iPhone's accessibility tree over the dots beside it. Hidden, it keeps its
-    /// size, which the row reads to decide whether there's room for it.
+    /// size otherwise.
     func hidesWhenSqueezed() -> some View {
-        modifier(HidesWhenSqueezed())
-    }
-}
-
-private struct HidesWhenSqueezed: ViewModifier {
-    @State private var squeezed = false
-
-    func body(content: Content) -> some View {
-        Group {
-            if squeezed { content.hidden() } else { content }
-        }
-        .frame(minWidth: 0, minHeight: 0, alignment: .leading)
-        .clipped()
-        .onGeometryChange(for: Bool.self) {
-            $0.size.width < 0.5
-        } action: {
-            squeezed = $0
-        }
+        frame(minWidth: 0, minHeight: 0, alignment: .leading).clipped()
     }
 }
