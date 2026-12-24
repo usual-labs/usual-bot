@@ -205,7 +205,8 @@
 
         /// iPhone: the tray's room comes and goes in one step, and only its look fades (`TrayAbove`):
         /// the box's height reaches the conversation once per call start and end, not once a frame.
-        @Test(arguments: [false, true]) func onAPhoneTheTraysRoomComesInOneStep(grows: Bool) {
+        @Test func onAPhoneTheTraysRoomComesInOneStep() {
+            let grows = false
             let calling = Calling()
             let frames = Frames()
             let window = NSWindow(
@@ -229,16 +230,32 @@
             let coming = heights(over: 40)
             withAnimation(.smooth(duration: 0.25)) { calling.on = false }
             let going = heights(over: 40)
-            if grows {
-                // The Mac's tray grows a frame at a time, and its room with it (`Reveal`).
-                #expect(coming.count > 2, "\(coming)")
-                #expect(going.count > 2, "\(going)")
-            } else {
-                // Twice 46 and the hairline, at once, and back.
-                #expect(coming.count == 1 && coming.last.map { $0 > 92 && $0 <= 93 } == true, "\(coming)")
-                #expect(going == [46], "\(going)")
-            }
+            // Twice 46 and the hairline, at once, and back.
+            #expect(coming.count == 1 && coming.last.map { $0 > 92 && $0 <= 93 } == true, "\(coming)")
+            #expect(going == [46], "\(going)")
             window.contentView = nil
+        }
+
+        /// The control for the one above: the Mac's growing tray (`TrayAbove`, `grows: true`) shows
+        /// `Reveal`'s progress of its band, and the box's room is whatever that progress makes it, so
+        /// on each frame of an animation the room follows. Set here without an animation, since how
+        /// many frames a runner draws in 0.25 s isn't the point (a slow one draws one): three
+        /// amounts give three heights, where the phone's tray has only two.
+        @Test func aGrowingTraysRoomFollowsItsReveal() {
+            let frames = Frames()
+            var heights: [CGFloat] = []
+            for progress in [0, 0.5, 1] as [CGFloat] {
+                layOut(
+                    VStack(spacing: 0) {
+                        Reveal(progress: progress) { Color.red.frame(height: 47) }.clipped()
+                        Color.blue.frame(height: 46)
+                    }
+                    .modifier(Probe(frames: frames, into: \.box)),
+                    width: 402, watching: frames
+                )
+                heights.append(frames.box.height)
+            }
+            #expect(heights == [46, 69.5, 93], "\(heights)")
         }
 
         @MainActor @Observable final class Calling {
