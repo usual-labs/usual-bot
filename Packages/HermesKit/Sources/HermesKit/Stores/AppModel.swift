@@ -237,6 +237,7 @@ public final class AppModel {
     /// The gateway process's event numbering, for replaying what a short drop missed.
     @ObservationIgnored private var replayEpoch: String?
     /// Events for a session no chat holds yet, by session: what arrived while a chat attached.
+    /// Kept only while some chat is opening; a later opening takes a later snapshot.
     @ObservationIgnored private(set) var earlyEvents: [String: [GatewayEvent]] = [:]
     @ObservationIgnored var threads: [Contact.ID: ChatThread] = [:]
     @ObservationIgnored var routineLists: [Contact.ID: RoutineList] = [:]
@@ -699,7 +700,7 @@ public final class AppModel {
                 // `connect` starts this link without waiting for the one it replaces to wind down,
                 // so chats may still be attached to that one: they'd look attached and never open here.
                 if self.channel != nil {
-                    earlyEvents = [:]
+                    forgetEarlyEvents()
                     for thread in threads.values { thread.detach() }
                 }
                 self.channel = channel
@@ -737,7 +738,7 @@ public final class AppModel {
                     // Only while this is still the link: a newer one keeps its channel and chats.
                     if self.channel === channel {
                         self.channel = nil
-                        earlyEvents = [:]
+                        forgetEarlyEvents()
                         for thread in threads.values { thread.detach() }
                         inbox.detach()
                     }
@@ -887,9 +888,15 @@ public final class AppModel {
         wireRestart(of: thread)
         thread.replayEpoch = replayEpoch
         thread.wasRead = { [weak self] in self?.whenDrawn { self?.readSync.markRead(id) } }
-        thread.earlyEvents = { [weak self] session in self?.earlyEvents.removeValue(forKey: session) ?? [] }
+        thread.earlyEvents = { [weak self] session in self?.takeEarlyEvents(session) ?? [] }
         thread.openEnded = { [weak self] in
             self?.traceOpened(id)
+            // Every opening ends here: opened, failed, cancelled, or closed mid-open (`detach`
+            // cancels the task, whose defer calls this). A chat that opens later takes a later
+            // snapshot, so nothing kept for this opening is needed once none is opening.
+            if self?.threads.values.contains(where: \.isOpening) != true {
+                self?.forgetEarlyEvents()
+            }
             self?.attachChats()
         }
         thread.gatewayIsUnencrypted = { [weak self] in self?.auth?.gateway.isUnencrypted ?? true }
@@ -1086,6 +1093,22 @@ public final class AppModel {
             version: status?.version, isHealthy: status?.overall.map { $0 == "ok" }, account: user?.label)
     }
 
+    /// Drops every kept early event, on a new link, when this one ends, or when no chat is opening.
+    private func forgetEarlyEvents() {
+        earlyEvents = [:]
+    }
+
+    /// Hands a chat the events that came for `session` while it attached.
+    private func takeEarlyEvents(_ session: String) -> [GatewayEvent] {
+        earlyEvents.removeValue(forKey: session) ?? []
+    }
+
+    /// Keeps `event` for a session no chat holds yet, capped at 256 events per session.
+    private func keepEarly(_ event: GatewayEvent, session sessionID: String) {
+        earlyEvents[sessionID, default: []].append(event)
+        if earlyEvents[sessionID]!.count > 256 { earlyEvents[sessionID]!.removeFirst() }
+    }
+
     /// Hands an event to the chat whose live session it belongs to.
     func route(_ event: GatewayEvent) {
         if event.type == "cron.changed" {
@@ -1120,8 +1143,7 @@ public final class AppModel {
             // A chat attaching knows its session only once the reply so far is read; a turn can end
             // meanwhile. Numbered events only, so the chat can tell which its snapshot already has.
             if event.seq != nil, threads.values.contains(where: \.isOpening) {
-                earlyEvents[sessionID, default: []].append(event)
-                if earlyEvents[sessionID]!.count > 256 { earlyEvents[sessionID]!.removeFirst() }
+                keepEarly(event, session: sessionID)
             }
             return
         }
