@@ -37,7 +37,7 @@ struct ChatPicture: Identifiable, Equatable {
         item = nil
         author = nil
         date = nil
-        data = nil
+        data = request.data
     }
 
     /// A picture in the message box, before it's sent: on no gateway yet, from no one.
@@ -99,8 +99,7 @@ struct PictureRequest {
 }
 
 extension EnvironmentValues {
-    /// Opens a picture of this chat or room in the picture viewer; `nil` where there's none, and
-    /// pictures open as they did before (beside the chat, or in a sheet).
+    /// Opens a picture of this chat or room in the picture viewer; `nil` where there's none.
     @Entry var openPicture: PictureOpener?
     /// The window's picture viewer, for `fileViewer` to hand pictures to (`pictureViewer`).
     @Entry var pictureViewing: PictureViewing?

@@ -1,7 +1,6 @@
 import HermesKit
 import ImageIO
 import SwiftUI
-import UniformTypeIdentifiers
 
 extension EnvironmentValues {
     /// Reads files agents name in chats from the gateway; set by the signed-in window.
@@ -134,8 +133,7 @@ struct MediaView: View {
     }
 }
 
-/// An image in a reply: loads, shows inline, and opens in the file viewer on tap (full size in a
-/// sheet where there's no viewer).
+/// An image in a reply: loads, shows inline, and opens in the picture viewer on tap.
 struct ReplyImage: View {
     let source: MediaSource
     let name: String
@@ -143,8 +141,8 @@ struct ReplyImage: View {
     @Environment(\.media) private var store
     @Environment(\.mediaProfile) private var profile
     @Environment(\.openFile) private var openFile
+    @Environment(\.pictureViewing) private var pictureViewing
     @State private var phase = Phase.loading
-    @State private var viewing = false
 
     enum Phase {
         case loading
@@ -196,18 +194,17 @@ struct ReplyImage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityLabel(Text("Image \(name)"))
         .task(id: source) { await load() }
-        .sheet(isPresented: $viewing) {
-            if case .loaded(let data, _, _) = shown { MediaViewer(data: data, name: name) }
-        }
     }
 
     private func open() {
-        guard let openFile else {
-            viewing = true
-            return
-        }
         guard case .loaded(let data, _, _) = shown else { return }
-        openFile(ViewedFile(source: source, name: name, profile: profile, kind: .image, data: data))
+        if let openFile {
+            openFile(ViewedFile(source: source, name: name, profile: profile, kind: .image, data: data))
+        } else if let pictureViewing {
+            // No file viewer here (the Inbox, a routine's run): the window's picture viewer still is.
+            pictureViewing.show(
+                [ChatPicture(PictureRequest(source: source, name: name, profile: profile, data: data))], 0)
+        }
     }
 
     private func load() async {
@@ -267,67 +264,6 @@ struct MediaFile: View {
             file = MediaLoading.temporaryFile(data, name: name)
         } catch {
             problem = AppModel.describe(error)
-        }
-    }
-}
-
-/// An image full size, with Share, and Save on the Mac.
-struct MediaViewer: View {
-    let data: Data
-    let name: String
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var image: Image?
-    @State private var file: URL?
-    #if os(macOS)
-        @State private var saving = false
-    #endif
-
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                if let image {
-                    image.resizable().scaledToFit()
-                } else {
-                    ProgressView()
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding([.horizontal, .bottom], 18)
-            .navigationTitle(name)
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                }
-                if let file {
-                    ToolbarItem(placement: .primaryAction) {
-                        ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") }
-                            .tip("Share")
-                    }
-                }
-                #if os(macOS)
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Save", systemImage: "square.and.arrow.down") { saving = true }
-                    }
-                #endif
-            }
-        }
-        .tint(Theme.ink)
-        #if os(macOS)
-            .frame(minWidth: 520, idealWidth: 900, minHeight: 420, idealHeight: 700)
-            .fileExporter(
-                isPresented: $saving, item: data,
-                contentTypes: [UTType(filenameExtension: (name as NSString).pathExtension) ?? .data],
-                defaultFilename: name
-            ) { _ in }
-        #endif
-        .task {
-            image = await MediaLoading.image(data, maxPixels: 4096)
-            file = MediaLoading.temporaryFile(data, name: name)
         }
     }
 }

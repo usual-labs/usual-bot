@@ -41,6 +41,8 @@ public struct QuickMessageView: View {
     @State var pastes: [Attachment] = []
     @State var longPaste = LongPaste()
     @FocusState private var fieldFocused: Bool
+    /// The picture viewer is open, and takes Esc.
+    @State private var showsPicture = false
     #if os(macOS)
         @State private var input = TypingFocus.Input()
     #endif
@@ -125,8 +127,13 @@ public struct QuickMessageView: View {
         // A widget runs in the chat, which the panel is too small and short-lived for.
         .environment(\.runsWidgets, false)
         .environment(\.reportProblem, reportProblem.map(ReportProblemAction.init))
+        // Waiting pictures and a reply's pictures open here, not in the older sheet.
+        .pictureViewer(
+            library: LibraryReading(model), chatName: { id in contacts.first { $0.id == id }?.name ?? "" },
+            isShown: $showsPicture, showInChat: { _, _ in }
+        )
         #if os(macOS)
-            .onExitCommand(perform: close)
+            .onExitCommand { if !showsPicture { close() } }
         #endif
     }
 

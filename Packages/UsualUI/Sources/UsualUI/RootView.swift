@@ -754,7 +754,9 @@ struct ContactsSplitView<Footer: View>: View {
                     .diagnosticsSheet("routines", isOn: showsRoutines)
                     .sheet(isPresented: $showsRoutines) {
                         if let routineGroups {
-                            RoutinesSheet(groups: routineGroups(), inbox: inbox, refreshInbox: refreshInbox) {
+                            RoutinesSheet(
+                                groups: routineGroups(), inbox: inbox, refreshInbox: refreshInbox, library: library
+                            ) {
                                 showsRoutines = false
                             }
                         }

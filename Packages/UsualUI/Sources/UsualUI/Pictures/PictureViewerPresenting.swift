@@ -4,7 +4,7 @@ import SwiftUI
 extension View {
     /// The window's picture viewer: a picture opened in a chat or room shows over the window on
     /// the Mac and full screen on iPhone, among that chat's pictures from the Library. Without a
-    /// Library, pictures open as they did before. `isShown` follows it, for keys the window
+    /// Library, the viewer isn't offered. `isShown` follows it, for keys the window
     /// shouldn't take meanwhile; `showInChat` scrolls a chat to a message.
     func pictureViewer(
         library: LibraryReading?, chatName: @escaping (Contact.ID) -> String, isShown: Binding<Bool>,
