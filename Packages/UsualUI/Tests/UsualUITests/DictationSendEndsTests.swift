@@ -24,42 +24,20 @@
             for _ in 0..<20 { await Task.yield() }
         }
 
-        /// The gateway fails, and the recording is kept for On-device.
-        private func gatewayFailed() async throws {
+        /// Try Again's second ask refused: Send waiting on it ends, sends nothing and works again.
+        @Test func tryAgainFailingLeavesSendUsable() async throws {
             try await listening()
             dictation.stop()
             ears.fails()
             await turns { dictation.keptRecording }
-            try #require(dictation.keptRecording)
-        }
-
-        @Test func sendDuringUseOnDeviceSendsOnceTheWordsLand() async throws {
-            try await gatewayFailed()
-            let words = Answer()
-            dictation.permission = { nil }
-            dictation.recognizeFile = { _ in try await words.wait() }
-            dictation.useOnDevice()
-            var sent: [String] = []
-            dictation.sendOnceHeard { _ in sent.append(box.text) }
-            #expect(dictation.state == .transcribing)
-            await turns { words.asked }
-            words.give("Ship it.")
-            await turns { !sent.isEmpty }
-            #expect(sent == ["Ship it."])
-            #expect(dictation.sending == nil)
-        }
-
-        @Test func useOnDeviceRefusedLeavesSendUsable() async throws {
-            try await gatewayFailed()
-            dictation.permission = { "Turn on Speech Recognition" }
-            dictation.useOnDevice()
+            dictation.transcribeAgain()
             var sent = 0
             dictation.sendOnceHeard { _ in sent += 1 }
+            await turns { ears.transcripts == 2 }
+            ears.fails()
             await turns { dictation.sending == nil }
-            #expect(dictation.sending == nil)
             #expect(sent == 0)
-            #expect(dictation.state == .denied("Turn on Speech Recognition"))
-            // The next dictation sends.
+            #expect(dictation.keptRecording)
             dictation.dismissProblem()
             let next = TestEars()
             let box = box

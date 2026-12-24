@@ -7,15 +7,18 @@ struct BareButtonStyle: ButtonStyle {
     var inset: CGFloat = 0
     /// A grey circle behind the icon: the message box's secondary buttons.
     var filled = false
+    /// The circle's colour, where it isn't the quiet buttons' own.
+    var fill: Color?
 
     func makeBody(configuration: Configuration) -> some View {
-        BareLabel(configuration: configuration, inset: inset, filled: filled)
+        BareLabel(configuration: configuration, inset: inset, filled: filled, custom: fill)
     }
 
     private struct BareLabel: View {
         let configuration: Configuration
         let inset: CGFloat
         let filled: Bool
+        let custom: Color?
         @Environment(\.isEnabled) private var isEnabled
         /// A set colour, not `.fill`: that one follows the label's style, and a menu's label (Attach)
         /// came out darker than a button's.
@@ -28,7 +31,7 @@ struct BareButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .padding(inset)
-                .background { if filled { Circle().fill(Self.fill) } }
+                .background { if filled { Circle().fill(custom ?? Self.fill) } }
                 .contentShape(Circle())
                 .opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.6 : 1)
                 .clickable()

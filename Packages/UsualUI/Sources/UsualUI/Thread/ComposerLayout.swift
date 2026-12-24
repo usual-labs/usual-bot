@@ -2,8 +2,8 @@ import HermesKit
 import SwiftUI
 
 /// The message box's row of `+`, text and buttons. Expanded, it splits: the text takes the whole
-/// width and the buttons move to a row of their own below it, where a `fill` view (dictation's
-/// waveform) takes the space between the leading and trailing ones. One layout keeps each view's
+/// width and the buttons move to a row of their own below it, where a `fill` view (the iPhone's
+/// dictation bars) takes the space between the leading and trailing ones. One layout keeps each view's
 /// identity, so the field keeps its focus and `+` its open picker as it changes.
 struct ComposerLayout: Layout {
     var expanded: Bool
@@ -19,6 +19,9 @@ struct ComposerLayout: Layout {
     var rowSpacing: CGFloat = 4
     /// Between `fill` and the views either side of it, where it isn't `spacing`.
     var fillSpacing: CGFloat?
+    /// The Mac's take: the text keeps at least this width on one row, and the trailing views are
+    /// offered what's left (`DictationStatus` drops its bars, then its time). Nothing when they fit.
+    var minTextWidth: CGFloat?
 
     /// `fill` shows only expanded.
     enum Role { case leading, text, fill, trailing }
@@ -53,9 +56,16 @@ struct ComposerLayout: Layout {
     ) -> (frames: [CGRect], size: CGSize) {
         let side = { (role: Role) in zip(roles, ideal).first { $0.0 == role }?.1 ?? .zero }
         let leading = side(.leading)
-        let trailing = side(.trailing)
+        var trailing = side(.trailing)
         let hasLeading = roles.contains(.leading)
         let inRow = roles.filter { $0 != .fill }.count
+        if let minTextWidth {
+            let room =
+                expanded
+                ? width - leading.width - spacing
+                : width - leading.width - minTextWidth - spacing * CGFloat(inRow - 1)
+            if trailing.width > room { trailing = fitting(.trailing, max(0, room)) }
+        }
         let textWidth =
             expanded
             ? width

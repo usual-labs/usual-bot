@@ -146,19 +146,20 @@ struct MessageBox: View {
     private var cornerRadius: CGFloat { buttonSize / 2 + inset }
     private var inset: CGFloat { Theme.zoomed(Self.inset, for: dynamicTypeSize) }
 
-    /// The text gets the box's whole width and the buttons move to a row below it: while you
-    /// dictate, so the words show above the waveform; on iPhone while you type in a chat; and on
-    /// the Mac once your text wraps. On iPhone a chat's wrapped text also expands it, in the
-    /// layout itself (`expandsAbove`).
+    /// The text gets the box's whole width and the buttons move to a row below it: on iPhone
+    /// while you dictate, so the words show above the bars, and while you type in a chat; on the
+    /// Mac once your text wraps, a take's words too, so a take there starts on one line. On iPhone
+    /// a chat's wrapped text also expands it, in the layout itself (`expandsAbove`).
     private var expanded: Bool {
         #if os(iOS)
             dictation.isActive || voiceNotes.isRecording || open && opensForTyping
         #else
-            dictation.isActive || voiceNotes.isRecording || hasWrapped
+            barDraws || voiceNotes.isRecording || hasWrapped
         #endif
     }
 
-    /// The iPhone's dictation bar (`DictationBar`); the Mac's box stays as it was.
+    /// The iPhone's dictation bar (`DictationBar`). Without it, the Mac's take keeps the box's one
+    /// row (`DictationStatus`): every place the two differ reads this.
     #if os(iOS)
         static let dictationBar = true
     #else
@@ -173,6 +174,11 @@ struct MessageBox: View {
     }
     /// The bar is drawing this take: the field shows the words grey, untouchable, with no caret.
     private var barDraws: Bool { dictationBar && dictation.isActive }
+    /// The Mac's take, on the box's one row: ✕ in `+`'s place, the words in the field, and how
+    /// long and how loud beside Stop and Send.
+    private var lineDraws: Bool { !dictationBar && dictation.isActive }
+    /// The words are still coming: grey. The Mac's turn ink at Stop or Send, as they're in or going.
+    private var wordsGrey: Bool { barDraws || lineDraws && dictation.isListening && dictation.sending == nil }
     private var barWords: DictationBar.Words {
         DictationBar.words(text, state: dictation.state, live: dictation.wordsLive)
     }
@@ -216,9 +222,9 @@ struct MessageBox: View {
         #endif
     }
 
-    /// The text's leading room: its own when expanded, else beside `+`, or from the box's edge.
+    /// The text's leading room: its own when expanded, else beside `+` or ✕, or from the box's edge.
     private static let expandedLeading: CGFloat = 8
-    private var fieldLeading: CGFloat { expanded ? Self.expandedLeading : (attaching == nil ? 12 : 0) }
+    private var fieldLeading: CGFloat { expanded ? Self.expandedLeading : (attaching == nil && !lineDraws ? 12 : 0) }
 
     var body: some View {
         // One container: the menus above the box, the box and its glass buttons are drawn together.
@@ -459,39 +465,28 @@ struct MessageBox: View {
                 ComposerLayout(
                     expanded: expanded || dynamicTypeSize.isAccessibilitySize, expandsAbove: expandsAbove,
                     wrappedIndent: Self.expandedLeading - fieldLeading,
-                    fillSpacing: barDraws ? DictationBar.fillSpacing : nil
+                    fillSpacing: barDraws ? DictationBar.fillSpacing : nil,
+                    minTextWidth: lineDraws ? Theme.zoomed(DictationStatus.fieldRoom, for: dynamicTypeSize) : nil
                 ) {
-                    if dictationBar, let attaching, !voiceNotes.isRecording {
+                    if let attaching, !voiceNotes.isRecording {
                         // `+` stays under ✕, unseen: a menu put back plays its own appearing.
                         ZStack {
                             attachButton(attaching)
+                                .testFrame("attach")
                                 .opacity(dictation.isActive ? 0 : 1)
                                 .allowsHitTesting(!dictation.isActive)
                                 .accessibilityHidden(dictation.isActive)
-                            if dictation.isActive {
-                                DictationCancelButton(dictation: dictation, cancel: cancelDictation, bar: true)
-                                    .testFrame("cancel")
-                            }
+                            if dictation.isActive { cancelButton }
                         }
-                        .modifier(DictationBar.Slot(row: rowKey, on: true))
+                        .modifier(DictationBar.Slot(row: rowKey))
                         .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
-                        if dictation.isActive {
-                            DictationFill(dictation: dictation, bar: true)
-                                .padding(.trailing, DictationBar.stopShift)
-                                .testFrame("fill")
-                                .modifier(DictationBar.Slot(row: rowKey, on: true))
-                                .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
-                        }
+                        if barDraws { fill(shifted: true) }
                     } else if dictation.isActive {
                         // ✕, then your voice, then Stop and Send.
-                        DictationCancelButton(dictation: dictation, cancel: cancelDictation, bar: dictationBar)
-                            .testFrame("cancel")
-                            .modifier(DictationBar.Slot(row: rowKey, on: dictationBar))
+                        cancelButton
+                            .modifier(DictationBar.Slot(row: rowKey))
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
-                        DictationFill(dictation: dictation, bar: dictationBar)
-                            .testFrame("fill")
-                            .modifier(DictationBar.Slot(row: rowKey, on: dictationBar))
-                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
+                        if barDraws { fill(shifted: false) }
                     } else if voiceNotes.isRecording {
                         // ✕, then how long and how loud, then Stop.
                         VoiceNoteCancelButton(recorder: voiceNotes)
@@ -504,30 +499,32 @@ struct MessageBox: View {
                     }
                     ZStack(alignment: .leading) {
                         field
-                        if barDraws, barWords == .hint || barWords == .preparing {
+                        // The Mac says "Preparing…" beside Stop (`DictationStatus`).
+                        if dictation.isActive, barWords == .hint || barDraws && barWords == .preparing {
                             // Only ever in a take: it goes as the words come, never beside them.
                             DictationHint(
-                                preparing: barWords == .preparing, leading: fieldLeading, vertical: Self.fieldPadding
+                                preparing: barWords == .preparing, oneLine: !dictationBar, leading: fieldLeading,
+                                vertical: Self.fieldPadding
                             )
                             .transition(.identity)
                         }
                     }
                     // Words first for VoiceOver, then ✕, your voice, Stop and Send.
-                    .accessibilitySortPriority(barDraws ? 2 : 0)
+                    .accessibilitySortPriority(dictation.isActive ? 2 : 0)
                     buttons
-                        .modifier(DictationBar.Slot(row: rowKey, on: dictationBar))
+                        .modifier(DictationBar.Slot(row: rowKey))
                         .layoutValue(key: ComposerLayout.RoleKey.self, value: .trailing)
                 }
                 switch dictation.state {
                 case .denied(let message):
                     DictationProblem(message: message, showsSettings: true, dismiss: dictation.dismissProblem)
                 case .failed(let message):
-                    // Goes at once with Try Again and Use On-device, as the row comes back.
+                    // Goes at once with Try Again, as the row comes back.
                     DictationProblem(
-                        message: message, showsSettings: false, retries: retryRecording,
+                        message: message, showsSettings: false, retry: retryRecording,
                         dismiss: dictation.dismissProblem
                     )
-                    .modifier(DictationBar.Slot(row: rowKey, on: dictationBar))
+                    .modifier(DictationBar.Slot(row: rowKey))
                 default:
                     EmptyView()
                 }
@@ -761,7 +758,7 @@ struct MessageBox: View {
 
     private var field: some View {
         TextField(
-            transcribing || barDraws
+            transcribing || dictation.isActive
                 ? "" : quotes?.wrappedValue.isEmpty == false ? String(localized: "Reply") : placeholder,
             text: $text, selection: $selection, axis: .vertical
         )
@@ -772,14 +769,15 @@ struct MessageBox: View {
         .lineLimit(barDraws ? 1...1000 : 1...8)
         // The bar's words are the field's own, grey while you dictate, and never between grey and ink.
         .animation(nil) {
-            $0.foregroundStyle(barDraws ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(.foreground))
+            $0.foregroundStyle(wordsGrey ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(.foreground))
         }
         .modifier(DictationBar.FieldWords(text: text, fontSize: Self.fontSize, on: barDraws, bar: dictationBar))
         .testFrame("field")
         .allowsHitTesting(!barDraws)
-        // Where the words will land, in place of a row under the box.
+        // Where the words will land, in place of a row under the box; once Send is pressed, the
+        // Mac's take says "Sending…" beside Stop instead.
         .overlay(alignment: .topLeading) {
-            if transcribing, !barDraws {
+            if transcribing, !barDraws, dictation.sending == nil {
                 TranscribingTail(text: text, fontSize: Self.fontSize).lineLimit(1...8)
             }
         }
@@ -878,10 +876,15 @@ struct MessageBox: View {
             if voiceNotes.isRecording {
                 VoiceNoteStopButton(recorder: voiceNotes)
             } else {
+                if lineDraws {
+                    DictationStatus(dictation: dictation)
+                        .padding(.trailing, DictationStatus.stopGap - 6)
+                        .testFrame("status")
+                }
                 if !inCall {
                     MicButton(
                         dictation: dictation, throughGateway: dictatesThroughGateway, talk: talk, talking: talking,
-                        sending: dictation.sending != nil, bar: dictationBar, start: startDictation
+                        sending: dictation.sending != nil, bar: dictationBar, oneLine: lineDraws, start: startDictation
                     )
                     // Drawn left, not given room: the group keeps its width, so nothing slides as a take ends.
                     .offset(x: barDraws ? -DictationBar.stopShift : 0)
@@ -926,7 +929,7 @@ struct MessageBox: View {
                             ? String(localized: "Stops dictation, then queues your message for when this reply ends")
                             : String(localized: "Sends when this reply ends"),
                         shortcut: queueShortcut, prominent: queuesOnly, dimsWhenOff: true,
-                        pressed: dictation.sending == true, spins: dictationBar, inTake: barDraws
+                        pressed: dictation.sending == true, spins: true, inTake: dictation.isActive
                     ) { submit(queueing: true) }
                     .disabled(!canSubmit && dictation.sending != true)
                 }
@@ -935,7 +938,7 @@ struct MessageBox: View {
                         systemImage: "arrow.up", label: String(localized: "Send"),
                         help: dictation.isActive ? String(localized: "Stops dictation and sends what you said") : nil,
                         shortcut: sendShortcut, dimsWhenOff: true, pressed: dictation.sending == false,
-                        spins: dictationBar, inTake: barDraws
+                        spins: true, inTake: dictation.isActive
                     ) { submit() }
                     .disabled(!canSubmit && dictation.sending != false)
                     .testFrame("send")
@@ -1065,26 +1068,29 @@ struct MessageBox: View {
         dictation.cancel()
     }
 
-    /// A recording the gateway couldn't transcribe: on iPhone Try Again (`retriable`), then Use On-device.
-    private var retryRecording: [DictationProblem.Retry] {
-        guard dictation.keptRecording else { return [] }
+    /// A recording the gateway couldn't transcribe, where a second try can work (`retriable`).
+    private var retryRecording: DictationProblem.Retry? {
+        guard dictation.keptRecording, dictation.retriable else { return nil }
         let dictation = dictation
-        let bar = dictationBar
-        let onDevice = DictationProblem.Retry(
-            title: String(localized: "Use On-device"), hint: String(localized: "Transcribes it on this device")
-        ) {
-            // The bar comes back at once: animated, its row slid down from the idle one's place.
-            if bar {
-                withTransaction(\.disablesAnimations, true) { dictation.useOnDevice() }
-            } else {
-                dictation.useOnDevice()
-            }
-        }
-        guard bar, dictation.retriable else { return [onDevice] }
-        let again = DictationProblem.Retry(
+        // The take's row comes back at once: animated, it slid down from the idle one's place.
+        return DictationProblem.Retry(
             title: String(localized: "Try Again"), hint: String(localized: "Sends the recording to your gateway again")
         ) { withTransaction(\.disablesAnimations, true) { dictation.transcribeAgain() } }
-        return [again, onDevice]
+    }
+
+    /// ✕, in `+`'s place.
+    private var cancelButton: some View {
+        DictationCancelButton(dictation: dictation, cancel: cancelDictation, fill: lineDraws)
+            .testFrame("cancel")
+    }
+
+    /// The bar's middle, between ✕ and Stop. `shifted`: clear of Stop drawn left (rooms aren't, as on `main`).
+    private func fill(shifted: Bool) -> some View {
+        DictationFill(dictation: dictation)
+            .padding(.trailing, shifted ? DictationBar.stopShift : 0)
+            .testFrame("fill")
+            .modifier(DictationBar.Slot(row: rowKey))
+            .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
     }
 
     private var dictatesThroughGateway: Bool {

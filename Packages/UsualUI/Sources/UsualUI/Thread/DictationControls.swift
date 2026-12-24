@@ -19,6 +19,9 @@ struct MicButton: View {
     /// The iPhone's dictation bar: Stop on a lighter circle, which edits once the words are in
     /// (`stopToEdit`), and dims once Send is pressed, its spinner then on Send.
     var bar = false
+    /// The Mac's take on the box's one row: Stop on `Theme.takeButton`, dimmed once Send is
+    /// pressed, and the spinner in its circle while the gateway transcribes.
+    var oneLine = false
     let start: () -> Void
     @Environment(\.composerButtonSize) private var size
     #if os(iOS)
@@ -36,7 +39,7 @@ struct MicButton: View {
     #endif
 
     /// The bar's Stop is off once Send is pressed: the words are going; only ✕ takes them back.
-    var stopsOff: Bool { bar && sending }
+    var stopsOff: Bool { (bar || oneLine) && sending }
 
     /// What push-to-talk does: start listening, send what it heard, or drop it.
     struct Talk {
@@ -56,16 +59,15 @@ struct MicButton: View {
     var body: some View {
         // The ✕ beside the waveform cancels, so there's no Stop to tap twice and throw the
         // recording away.
-        // The bar's: Send's spinner once Send is pressed, and none once the words are in.
-        if dictation.state == .transcribing, !(bar && (sending || dictation.awaitsKeys)) {
-            // The bar's in Stop's circle, which can't be pressed again.
+        // Send's spinner once Send is pressed, and none once the bar's words are in.
+        if dictation.state == .transcribing, !sending, !(bar && dictation.awaitsKeys) {
+            // In Stop's circle, which can't be pressed again.
             if bar {
                 button(spinning: true).disabled(true).accessibilityLabel(Text("Transcribing"))
             } else {
-                ProgressView()
-                    .controlSize(.small)
-                    .frame(width: size, height: size)
-                    .accessibilityLabel(Text(sending || talking ? "Transcribing, then sending" : "Transcribing"))
+                // Not disabled, which would dim the circle: one fill in every state of the take.
+                button(spinning: true).allowsHitTesting(false).accessibilityRemoveTraits(.isButton)
+                    .accessibilityLabel(Text(talking ? "Transcribing, then sending" : "Transcribing"))
             }
         } else {
             button()
@@ -93,10 +95,10 @@ struct MicButton: View {
                 systemImage: glyph, scale: dictation.isActive ? Self.stopScale : 13, inked: dictation.isActive,
                 spinning: spinning)
         }
-        .composerGlass()
-        // The bar's: a press's dim goes at once. Fading out, it carried over to Stop as the take
-        // started.
-        .transaction { if bar { $0.animation = nil } }
+        .composerGlass(fill: oneLine ? Theme.takeButton : nil)
+        // The bar's and the Mac's take: a press's dim goes at once. Fading out, it carried over to
+        // Stop as the take started.
+        .transaction { if bar || oneLine { $0.animation = nil } }
         .disabled(stopsOff)
         .overlay {
             if let secondsLeft = dictation.secondsLeft {
@@ -227,17 +229,17 @@ struct DictationCancelButton: View {
     let dictation: Dictation
     /// Drops the recording and anything waiting to send with it.
     let cancel: () -> Void
-    /// The iPhone's dictation bar: VoiceOver hears that it discards.
-    var bar = false
+    /// The Mac's take: on `Theme.takeButton`, as Stop is.
+    var fill = false
 
     var body: some View {
         Button(action: cancel) {
             ComposerGlyph(systemImage: "xmark", scale: 12, inked: true)
         }
-        .composerGlass()
+        .composerGlass(fill: fill ? Theme.takeButton : nil)
         .tip(label)
         .accessibilityLabel(Text(label))
-        .accessibilityHint(bar ? Text("Discards what you said") : Text(verbatim: ""))
+        .accessibilityHint(Text("Discards what you said"))
     }
 
     private var label: String {

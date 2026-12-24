@@ -128,19 +128,16 @@ import Testing
     }
 
     #if os(macOS)
-        /// The bar's waveform, as drawn: 26 pt in a 34 pt row; the Mac's keeps the button's height.
+        /// The bar's waveform, as drawn: 26 pt in a 34 pt row.
         @Test func theBarsDrawnAreTheRulesHeight() {
             let dictation = Dictation()
             dictation.state = .listening
-            let height = { (bar: Bool) in
-                NSHostingView(
-                    rootView: DictationFill(dictation: dictation, bar: bar)
-                        .environment(\.composerButtonSize, 34)
-                        .frame(width: 200)
-                ).fittingSize.height
-            }
-            #expect(height(true) == 26)
-            #expect(height(false) == 34)
+            let height = NSHostingView(
+                rootView: DictationFill(dictation: dictation)
+                    .environment(\.composerButtonSize, 34)
+                    .frame(width: 200)
+            ).fittingSize.height
+            #expect(height == 26)
         }
     #endif
 

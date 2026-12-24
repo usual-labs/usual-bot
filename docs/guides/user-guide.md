@@ -909,8 +909,11 @@ Bot's name above the chat):
   microphone starts. Tap Stop to edit your words: the keyboard comes up with the cursor after them.
   Tap Send to stop and send in one tap: **Sending…** shows until your last words are in, and the
   keyboard stays down. ✕ discards what you said. Taps on the words do nothing while you dictate. On
-  the Mac the words show above a row with the waveform: Stop, Send and ✕ do the same, with a
-  spinner in the mic's place while Send waits. Return does the same as Send. If nothing was heard,
+  the Mac the box stays on one line: ✕ takes the place of +, your words appear in grey where you
+  type, and beside Stop and Send are how long you've been talking and the bars of your voice
+  (**Preparing…** there until the microphone starts). Stop, Send and ✕ do the same as on iPhone;
+  the words lose their grey at Stop or Send, and words past one line grow the box as typing does.
+  Return does the same as Send. If nothing was heard,
   nothing is sent; if the words can't be had, they stay in the box with the reason. On the Mac,
   typing while you dictate stops it, so your typing stays; tap the mic again to add more after it.
   On iPhone the keyboard is away while you dictate, until Stop brings it back. On the Mac,
@@ -938,12 +941,12 @@ Bot's name above the chat):
   appear as you talk if the gateway streams them; otherwise the box says **Listening. Your words
   appear when you stop.**, and they come all at once after you stop, while **Transcribing…** shows
   (on iPhone in the row, in place of the bars; on the Mac where the words will go) and a spinner
-  shows in Stop's circle on iPhone, in the mic's place on the Mac. Tap ✕ then to cancel, or Send to send them
+  shows in Stop's circle. Tap ✕ then to cancel, or Send to send them
   as soon as they arrive. Dictation stops by itself after 10 minutes, without sending; its ring
   counts down the last 15 seconds. In a room, the gateway's own profile hears you. If the gateway
-  can't transcribe, the box says why, and **Use On-device** turns the recording into words on your
-  device instead. On iPhone, **Try Again** sends it to your gateway once more when that could
-  work, and the words land in the box unsent.
+  can't transcribe, the box says why, with **Try Again** to send the recording to your gateway once
+  more when that could work; the words land in the box unsent. It never falls back to your device
+  on its own.
 - **Voice calls.** Tap the waveform button to call the Bot. It hears you, answers aloud as it
   writes, and stops when you talk over it. The conversation is saved in the chat as usual. In an
   On-device or Gateway call the Bot answers briefly, for speaking (Hermes 1.0.3 or later), and the
