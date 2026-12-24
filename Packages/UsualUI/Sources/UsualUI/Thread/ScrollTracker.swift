@@ -20,6 +20,9 @@ import SwiftUI
     var jumpShown: Int?
     /// A jump is moving the scroll view now.
     var isShowing = false
+    /// The reader came back to the end, so the newest page is wanted even if later rows were
+    /// never missing (`ConversationScroll.showLatest`).
+    var wantsNewestPage = false
     #if os(iOS)
         /// The chat's `lineLoads` already taken (`takeLineLoad`); `nil` until it appears.
         var lineLoads: Int?

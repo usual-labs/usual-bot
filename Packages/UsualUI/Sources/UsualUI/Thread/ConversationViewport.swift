@@ -133,6 +133,7 @@ struct ConversationScrollState {
         guard viewport.isUsable else { return nil }
         let previous = self.viewport
         self.viewport = viewport
+        if !followsEnd, !viewport.isNearEnd { leftTheEnd = true }
         if let moving = movingAbove, abs(viewport.offset - moving.to) < abs(viewport.offset - moving.from) {
             movingAbove = nil
         }
@@ -414,6 +415,7 @@ struct ConversationScrollState {
         } else if wasScrolling {
             // The end of what's built after a jump far up isn't the conversation's.
             followsEnd = endIsBuilt && viewport?.isNearEnd ?? true
+            if followsEnd { cameBackToTheEnd() }
         }
         return correction
     }
@@ -483,6 +485,25 @@ struct ConversationScrollState {
         receivedSeen = lastReceived?.count ?? 0
     }
 
+    /// The reader has been away from the end since they last came back to it.
+    private var leftTheEnd = false
+    /// Set when the reader comes back to the end, until the window takes it.
+    private(set) var asksForNewestPage = false
+
+    /// Whether the window should go back to the newest page. Taken once.
+    mutating func takeNewestPageAsk() -> Bool {
+        let asked = asksForNewestPage
+        asksForNewestPage = false
+        return asked
+    }
+
+    /// Coming back to the end after having left it: the window goes back to the newest page.
+    private mutating func cameBackToTheEnd() {
+        guard leftTheEnd else { return }
+        leftTheEnd = false
+        asksForNewestPage = true
+    }
+
     /// The jump-to-latest button: back to the newest message, and follow it again.
     mutating func jumpToEnd() -> CGFloat? {
         opening.touched()
@@ -526,6 +547,7 @@ struct ConversationScrollState {
         isScrollingByHand = false
         isTouching = false
         followsEnd = true
+        cameBackToTheEnd()
         // Already gliding to the end, as the jump-to-latest button is pressed while the keyboard
         // moves: it goes on there.
         if glides, wasFollowing, gliding != nil { return nil }

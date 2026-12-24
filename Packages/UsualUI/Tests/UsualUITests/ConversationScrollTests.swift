@@ -291,6 +291,40 @@ struct ConversationScrollTests {
         #expect(state.followsEnd)
     }
 
+    /// Jump to latest, or a message sent, after scrolling up: the window is asked for the newest
+    /// page, even though the newest rows were never left out.
+    @Test func comingBackToTheEndAsksForTheNewestPage() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 400))
+        _ = state.scrollingByHand(false)
+        #expect(!state.followsEnd)
+        _ = state.jumpToEnd()
+        #expect(state.followsEnd)
+        let asked = state.takeNewestPageAsk()
+        #expect(asked)
+        let again = state.takeNewestPageAsk()
+        #expect(!again)
+    }
+
+    /// Scrolling down to the end by hand and staying there asks too. Still scrolling does not.
+    @Test func scrollingDownToTheEndAsksOnceTheGestureEnds() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 400))
+        let whileUp = state.takeNewestPageAsk()
+        #expect(!whileUp)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        let whileScrolling = state.takeNewestPageAsk()
+        #expect(!whileScrolling)
+        _ = state.scrollingByHand(false)
+        #expect(state.followsEnd)
+        let settled = state.takeNewestPageAsk()
+        #expect(settled)
+    }
+
     @Test func theWayBackShowsOnlyAwayFromTheEndAndNotesWhatArrived() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))

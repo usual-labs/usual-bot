@@ -411,10 +411,11 @@ struct ConversationScroll<Content: View>: View {
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         tracker.state.endIsBuilt = !hasLater()
         let offset = change(&tracker.state)
-        // Back to the end (its button, or a message you sent) from a window short of the newest
-        // messages: the newest page takes its place, and the chat goes to its end once it's
-        // laid out, as after a reload.
-        if tracker.state.followsEnd, !tracker.state.endIsBuilt { showLatest() }
+        // Back to the end (its button, a message you sent, or scrolling down and staying there):
+        // the newest page takes its place, also when nothing later was missing, and the chat
+        // goes to its end once it's laid out, as after a reload.
+        if tracker.state.takeNewestPageAsk() { tracker.wantsNewestPage = true }
+        if tracker.state.followsEnd, tracker.wantsNewestPage || !tracker.state.endIsBuilt { showLatest() }
         #if os(macOS)
             tracker.state.unpinUnlessKept(tracker.link.anchor)
         #endif
@@ -507,20 +508,20 @@ struct ConversationScroll<Content: View>: View {
     /// transcript's state, which mustn't change while SwiftUI updates.
     private func showLatest() {
         #if os(macOS)
-            tracker.later(\.latestQueued) {
-                // A jump that came meanwhile, with history it loaded, leaves the end again.
-                guard tracker.state.followsEnd, hasLater() else { return }
-                latest()
-                tracker.state.endIsBuilt = true
-            }
+            tracker.later(\.latestQueued) { takeNewestPage() }
         #else
-            DispatchQueue.main.async {
-                // A jump that came meanwhile, with history it loaded, leaves the end again.
-                guard tracker.state.followsEnd, hasLater() else { return }
-                latest()
-                tracker.state.endIsBuilt = true
-            }
+            DispatchQueue.main.async { takeNewestPage() }
         #endif
+    }
+
+    /// The newest page, once the pass that asked for it is over.
+    private func takeNewestPage() {
+        let wanted = tracker.wantsNewestPage
+        tracker.wantsNewestPage = false
+        // A jump that came meanwhile, with history it loaded, leaves the end again.
+        guard tracker.state.followsEnd, hasLater() || wanted else { return }
+        latest()
+        tracker.state.endIsBuilt = true
     }
 
     /// Adds later messages below a window short of the newest (`TranscriptWindow.go`), as

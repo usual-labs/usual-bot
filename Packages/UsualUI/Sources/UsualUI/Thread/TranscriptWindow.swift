@@ -174,6 +174,11 @@ struct TranscriptWindow: Equatable {
         lastAt = index
     }
 
+    /// The reader is back at the end: the newest page, as the way back from a far jump builds it.
+    mutating func backAtEnd(_ items: [TranscriptItem]) {
+        showNewest(items)
+    }
+
     /// Adds `count` earlier items; `false` when there are none left to add.
     mutating func showEarlier(_ count: Int, in items: [TranscriptItem], including target: Int? = nil) -> Bool {
         let start = start(in: items, including: target)

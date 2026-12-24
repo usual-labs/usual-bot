@@ -297,6 +297,54 @@ struct TranscriptWindowTests {
         #expect(!earlier)
     }
 
+    /// Coming back to the end after scrolling up: the newest page, even when nothing later was
+    /// missing. Rooms use the same window.
+    @Test func comingBackToTheEndKeepsTheNewestPage() {
+        let items = items(0..<100)
+        var window = TranscriptWindow()
+        window.reset(items)
+        while window.showEarlier(TranscriptWindow.page, in: items) {}
+        #expect(window.start(in: items) == 0)
+        window.backAtEnd(items)
+        #expect(window.start(in: items) == 100 - TranscriptWindow.first)
+        #expect(!window.hasLater(in: items))
+        // The reader can scroll up again, page by page.
+        let earlier = window.showEarlier(TranscriptWindow.page, in: items)
+        #expect(earlier)
+        #expect(window.start(in: items) == 100 - TranscriptWindow.first - TranscriptWindow.page)
+    }
+
+    /// Coming back to the end is the way back: the newest page, and not up to a NEW line or a
+    /// search hit far above, which would build every row between. A jump after that is kept in
+    /// view again, as after the way back. As the chat opens, the line is kept (`reset`).
+    @Test func aSearchJumpAndTheNewLineStayAfterComingBackToTheEnd() {
+        let items = items(0..<100)
+        let line = 40
+        var window = TranscriptWindow()
+        window.reset(items)
+        #expect(window.start(in: items, including: line) == line)
+        while window.showEarlier(TranscriptWindow.page, in: items) {}
+        window.backAtEnd(items)
+        let newest = 100 - TranscriptWindow.first
+        #expect(window.start(in: items, including: 12) == newest)
+        #expect(window.start(in: items, including: line) == newest)
+        // Near the newest page, a jump joins what's shown, as after the way back.
+        window.go(to: newest - 4, in: items)
+        #expect(window.start(in: items, including: newest - 4) == newest - 4)
+    }
+
+    /// Undo can remove the first item the newest page was held at.
+    @Test func undoAfterComingBackToTheEndStartsAtTheItemNowThere() {
+        var window = TranscriptWindow()
+        let opened = items(0..<40)
+        window.reset(opened)
+        while window.showEarlier(TranscriptWindow.page, in: opened) {}
+        window.backAtEnd(opened)
+        let first = 40 - TranscriptWindow.first
+        let without = items((0..<40).filter { $0 != first })
+        #expect(window.start(in: without) == first)
+    }
+
     /// The found message's highlight reaches only its own row; the rest hear nothing change. By
     /// the row's own items: an item placed earlier can have a higher ID than those after it, so
     /// the row of 50 and 900 isn't the range 50...900.
