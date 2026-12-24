@@ -7,7 +7,7 @@
     /// Two covers on one window: the first closing while the second is up must leave the
     /// toolbar's items hidden, and an item hidden before either opened must stay hidden.
     /// One window, two items, no waits.
-    @MainActor struct ViewerToolbarCoverTests {
+    @MainActor @Suite(.serialized) struct ViewerToolbarCoverTests {
         private final class ToolbarItems: NSObject, NSToolbarDelegate {
             let identifiers: [NSToolbarItem.Identifier]
 
@@ -86,6 +86,35 @@
             second.stop()
             #expect(alreadyHidden.isHidden)
             #expect(!shown.isHidden)
+            window.close()
+        }
+
+        /// The window is gone before `stop()`: the record must not stay under that key.
+        /// `dropHome` is the weak reference going nil; the window itself is kept so the
+        /// test does not wait for AppKit to release it.
+        @Test func aCoverWhoseWindowIsReleasedBeforeStopLeavesNoRecord() {
+            let items = ToolbarItems(["search", "new"])
+            let window = window(items: items)
+            let cover = cover(on: window)
+            #expect(WindowToolbarCovers.hasRecord(for: window))
+            cover.dropHome()
+            cover.stop()
+            #expect(WindowToolbarCovers.hasRecord(for: window) == false)
+            window.close()
+        }
+
+        /// A leftover record must not make a later window's first cover hide nothing.
+        /// The stale key is planted on this window: address reuse is not relied on.
+        @Test func aNewWindowHidesItsItemsOnItsFirstCoverAfterAStaleRecord() throws {
+            let items = ToolbarItems(["search", "new"])
+            let window = window(items: items)
+            let toolbarItems = try #require(window.toolbar?.items)
+            try #require(toolbarItems.count == 2)
+            WindowToolbarCovers.plantStaleRecord(for: window)
+            let cover = cover(on: window)
+            #expect(toolbarItems.allSatisfy { $0.isHidden })
+            cover.stop()
+            #expect(toolbarItems.allSatisfy { $0.isHidden == false })
             window.close()
         }
     }
