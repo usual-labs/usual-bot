@@ -768,8 +768,9 @@ read at Hermes `2bd378ed1b`.
   back (AppKit calls a click's slight movement a drag, which stays dropped), and anything else goes through and ends the hold. The call's time belongs to the call
   (`CallSession`'s `CallClock`), from when it first comes up, without the time it spent failed,
   so switching engines doesn't restart it. Every engine change and the hang-up raise one
-  generation: whatever comes back from a wait on the gateway to find it raised ends the engine it
-  made, so only the newest is ever on, and none after a hang-up.
+  generation, and hang-up clears the pending start at one place: whatever comes back from a wait
+  to find it cleared ends the engine it made and gives up, so only the newest is ever on, and
+  none after a hang-up. A later `begin` on the same session can start again.
 - **A call that came up leaves a local `Voice call · m:ss` row in its own chat,** however it ends,
   written through the call's own thread, since a chat switch ends it after the pane has moved
   on. It's in at once: during a reply, before the turn's rows, after your words, so it can't cut

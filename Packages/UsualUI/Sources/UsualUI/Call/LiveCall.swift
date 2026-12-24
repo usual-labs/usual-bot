@@ -77,6 +77,8 @@ final class LiveCall: CallEngine {
             phase = .failed(String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy."))
             return
         }
+        // Hung up while the permission prompt was up: don't load the page (getUserMedia).
+        guard phase == .starting else { return }
         #if os(iOS)
             // The agent's voice from the loudspeaker (or headphones), not the earpiece.
             try? AVAudioSession.sharedInstance().setCategory(
@@ -103,10 +105,13 @@ final class LiveCall: CallEngine {
     }
 
     func end() {
-        guard phase != .ended else { return }
+        // Always close media: `start` may still load the page after a hang-up mid-permission, and
+        // CallSession calls `end` again when that late start returns.
+        let first = phase != .ended
         if case .failed = phase {} else { phase = .ended }
         watch?.cancel()
         run("close()")
+        guard first else { return }
         release()
         // The page reports `closed` when the session is gone; drop the bridge after a grace period
         // either way, so the web view and this call can go.

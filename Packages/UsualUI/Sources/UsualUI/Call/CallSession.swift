@@ -26,11 +26,16 @@ final class CallSession {
     @ObservationIgnored var services = Services()
     /// Whether the call picks its engine from the settings as it starts; not for one handed in.
     @ObservationIgnored private let picksEngine: Bool
-    /// Hung up: nothing starts after this, whatever was still waiting on the gateway.
+    /// Hung up: nothing starts after this, whatever was still waiting on the gateway. A later
+    /// `begin` clears it, so a new call on the same session can start.
     private(set) var isOver = false
     /// Raised by every engine change and by hanging up. Whatever comes back from a wait to find
     /// it raised ends the engine it made and gives up, so only the newest engine is ever on.
     private var generation = 0
+    /// The start that's still wanted. Hang-up clears it at one place; every path that would start
+    /// or keep an engine goes through `isPending`, so a wait that returns after End cannot leave
+    /// a microphone on.
+    private var pending: Int?
     /// Where the engine choice, the gateway's answer and the clock come from; tests replace them.
     @ObservationIgnored var hooks = Hooks()
 
@@ -68,7 +73,14 @@ final class CallSession {
     /// Picks the engine (`CallSettings.resolve`) and starts the call. `false` when the chosen
     /// engine can't run: the settings should open, to choose another.
     @discardableResult func begin() async -> Bool {
+        // A new call after hang-up: clear the latch and put a resting engine back.
+        if isOver {
+            isOver = false
+            if picksEngine { call = VoiceCall(thread: call.thread) }
+        }
         let mine = generation
+        pending = mine
+        defer { if pending == mine { pending = nil } }
         guard picksEngine else {
             await startCall(mine)
             return true
@@ -81,8 +93,8 @@ final class CallSession {
                 liveStatus = try? await voiceLive.status(profile: profile)
             }
         }
-        // Hung up or switched while the gateway answered: what came later stands.
-        guard generation == mine else { return true }
+        // Hung up or switched while the gateway answered: only a still-pending start may commit.
+        guard isPending(mine) else { return true }
         let engine = CallSettings.resolve(choice: choice, status: liveStatus)
         if case .unavailable(let problem) = engine {
             engineProblem = problem
@@ -104,13 +116,16 @@ final class CallSession {
         }
     }
 
-    /// Starts the engine unless something changed since `mine`, and ends it again if something
-    /// did while it started.
+    /// Whether `mine` is still the start hang-up hasn't cancelled.
+    private func isPending(_ mine: Int) -> Bool { pending == mine && !isOver }
+
+    /// Starts the engine unless hang-up (or a newer start) cancelled `mine`, and ends it again if
+    /// that happened while it started — so a late `start` cannot keep the microphone.
     private func startCall(_ mine: Int) async {
-        guard generation == mine, !isOver else { return }
+        guard isPending(mine) else { return }
         let engine = call
         await engine.start()
-        if generation != mine { engine.end() }
+        if !isPending(mine) { engine.end() }
     }
 
     /// Ends the engine on now for another; what was still on its way to start gives up.
@@ -136,7 +151,9 @@ final class CallSession {
         guard !isOver else { return }
         cameFromGateway = call is GatewayCall
         replace(with: VoiceCall(thread: call.thread))
-        await startCall(generation)
+        let mine = generation
+        pending = mine
+        await startCall(mine)
     }
 
     /// The recognizer hears no words: go on with the Bot's own speech-to-text, leaving the setting
@@ -145,7 +162,9 @@ final class CallSession {
         guard !isOver, let transcriber = services.transcriber, let speaker = services.speaker else { return }
         cameFromGateway = false
         replace(with: GatewayCall(thread: call.thread, profile: profile, transcriber: transcriber, speaker: speaker))
-        await startCall(generation)
+        let mine = generation
+        pending = mine
+        await startCall(mine)
     }
 
     /// What the view saw the engine's phase become.
@@ -155,9 +174,11 @@ final class CallSession {
     }
 
     /// Ends the call, once; how long it was up, or `nil` if it never came up or was already over.
+    /// Clears the pending start here — the one place every connecting path answers to.
     func hangUp() -> Int? {
         guard !isOver else { return nil }
         isOver = true
+        pending = nil
         generation += 1
         call.end()
         let now = hooks.now()
