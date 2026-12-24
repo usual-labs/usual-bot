@@ -38,6 +38,9 @@ public struct TranscriptItem: Identifiable, Equatable, Sendable, Codable {
         case pluginCard(PluginCard)
         /// Approvals you answered in a turn, folded into one line (`AnsweredApproval`).
         case approvals([AnsweredApproval])
+        /// A voice call in this chat that came up, and how long it was: drawn by the app and kept
+        /// only here and in the offline cache. The gateway never hears of it.
+        case voiceCall(seconds: Int)
     }
 
     public let id: Int
@@ -263,6 +266,9 @@ public struct ThreadState: Equatable, Sendable, Codable {
     var replayingEvents = false
     /// `replyTimes`, optional so caches written before it existed still load.
     var storedReplyTimes: [Int: ReplyTime]?
+    /// A call that ended while a turn ran: its line goes in once the turn ends, so it can't cut
+    /// the reply's words in two. Not cached.
+    private(set) var callAfterTurn: Int?
 
     private enum CodingKeys: String, CodingKey {
         case items, streamed = "draft", isRunning, nextID, turnStart, storedReplyTimes = "replyTimes"
@@ -475,6 +481,25 @@ public struct ThreadState: Equatable, Sendable, Codable {
         isRunning = false
         live.endTurn()
         replyClock = nil
+        addCallAfterTurn()
+    }
+
+    /// The line for a call that came up and lasted `seconds`: now, or once the running turn ends.
+    /// Never seals the reply's draft, as a notice does.
+    mutating func addVoiceCall(seconds: Int) {
+        if isRunning {
+            callAfterTurn = seconds
+        } else {
+            append(.voiceCall(seconds: seconds))
+            turnStart = items.count
+        }
+    }
+
+    private mutating func addCallAfterTurn() {
+        guard let seconds = callAfterTurn, !isRunning else { return }
+        callAfterTurn = nil
+        append(.voiceCall(seconds: seconds))
+        turnStart = items.count
     }
 
     /// Applies one gateway event for this chat's session, arrived `now`. Unknown events are ignored.
@@ -625,6 +650,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
         // turn's own, and says so for each (`ChatThread.helpersAfterStop()`).
         live.endTurn(keepsRunningHelpers: status == "complete" || status == "interrupted")
         turnStart = items.count
+        addCallAfterTurn()
     }
 
     private var turnHasReply: Bool {
@@ -769,10 +795,22 @@ public struct ThreadState: Equatable, Sendable, Codable {
 
     /// Puts a notice right after `itemID`, for `keepLiveDetails(from:)`.
     mutating func insertNotice(_ text: String, after itemID: Int) {
+        insert(.notice(text), after: itemID)
+    }
+
+    /// Puts `content` right after `itemID`, or the last item, for `keepLiveDetails(from:)`.
+    mutating func insert(_ content: TranscriptItem.Content, after itemID: Int, date: Date? = nil) {
         guard let index = items.firstIndex(where: { $0.id == itemID }) else { return }
-        append(.notice(text), date: items[index].date)
+        append(content, date: date ?? items[index].date)
         items.insert(items.removeLast(), at: index + 1)
         if index < turnStart { turnStart += 1 }
+    }
+
+    /// Carries a call that was waiting on the turn across a reload.
+    mutating func keepCallAfterTurn(from earlier: ThreadState) {
+        guard let seconds = earlier.callAfterTurn else { return }
+        callAfterTurn = seconds
+        addCallAfterTurn()
     }
 
     /// Once, whether the withdrawn card (legacy dialect) or the question's result said it first.

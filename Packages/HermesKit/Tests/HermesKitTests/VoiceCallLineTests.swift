@@ -1,0 +1,117 @@
+import Foundation
+import Testing
+
+@testable import HermesKit
+
+/// A call that came up leaves one line in its chat ("Voice call · 1:12"): the app's own, kept
+/// across a reload of the gateway's history and in the offline cache, never the gateway's.
+@MainActor
+struct VoiceCallLineTests {
+    private func event(_ type: String, _ payload: JSONValue = [:]) -> GatewayEvent {
+        GatewayEvent(type: type, sessionID: "live-1", seq: nil, payload: payload)
+    }
+
+    private func calls(_ state: ThreadState) -> [Int] {
+        state.items.compactMap { item in
+            if case .voiceCall(let seconds) = item.content { return seconds }
+            return nil
+        }
+    }
+
+    private var answered: ThreadState {
+        ThreadState(
+            history: [
+                HistoryMessage(role: "user", text: "What's on today?", timestamp: 100),
+                HistoryMessage(role: "assistant", text: "Two meetings.", timestamp: 101),
+            ], running: false)
+    }
+
+    @Test func aCallBetweenTurnsGoesInAtOnce() {
+        var state = answered
+        state.addVoiceCall(seconds: 72)
+        #expect(state.items.last?.content == .voiceCall(seconds: 72))
+        #expect(calls(state) == [72])
+    }
+
+    @Test func aCallDuringAReplyWaitsForItsEndAndLeavesItsWordsWhole() {
+        var state = answered
+        state.apply(event("message.start"))
+        state.apply(event("message.delta", ["text": "Your first meeting"]))
+        state.addVoiceCall(seconds: 72)
+        // The reply's words aren't sealed into a bubble of their own: the draft goes on.
+        #expect(state.draft == "Your first meeting")
+        #expect(calls(state).isEmpty)
+        state.apply(event("message.delta", ["text": " is at ten."]))
+        state.apply(event("message.complete", ["status": "complete"]))
+        #expect(
+            state.items.map(\.content).suffix(2) == [
+                .assistant("Your first meeting is at ten."), .voiceCall(seconds: 72),
+            ])
+    }
+
+    @Test func aTurnEndedHereLetsAWaitingCallIn() {
+        var state = answered
+        state.sendLocally("And tomorrow?")
+        state.addVoiceCall(seconds: 5)
+        #expect(calls(state).isEmpty)
+        state.endTurnLocally()
+        #expect(calls(state) == [5])
+    }
+
+    @Test func aReloadKeepsTheLineAfterWhatItFollowed() {
+        var live = answered
+        live.addVoiceCall(seconds: 72)
+        live.addVoiceCall(seconds: 9)
+        var loaded = ThreadState(
+            history: [
+                HistoryMessage(role: "user", text: "What's on today?", timestamp: 100),
+                HistoryMessage(role: "assistant", text: "Two meetings.", timestamp: 101),
+                HistoryMessage(role: "user", text: "Thanks", timestamp: 200),
+            ], running: false)
+        loaded.keepLiveDetails(from: live)
+        #expect(
+            loaded.items.map(\.content) == [
+                .user("What's on today?"), .assistant("Two meetings."), .voiceCall(seconds: 72),
+                .voiceCall(seconds: 9), .user("Thanks"),
+            ])
+        // Loaded again from that, it's still once.
+        var again = ThreadState(
+            history: [
+                HistoryMessage(role: "user", text: "What's on today?", timestamp: 100),
+                HistoryMessage(role: "assistant", text: "Two meetings.", timestamp: 101),
+            ], running: false)
+        again.keepLiveDetails(from: loaded)
+        #expect(calls(again) == [72, 9])
+    }
+
+    @Test func aReloadMidReplyStillLetsTheWaitingCallIn() {
+        var live = answered
+        live.apply(event("message.start"))
+        live.addVoiceCall(seconds: 30)
+        var loaded = answered
+        loaded.keepLiveDetails(from: live)
+        #expect(calls(loaded) == [30])
+    }
+
+    @Test func theOfflineCacheKeepsIt() throws {
+        var state = answered
+        state.addVoiceCall(seconds: 72)
+        let data = try JSONEncoder().encode(state.trimmed(to: CachedThread.itemLimit))
+        let back = try JSONDecoder().decode(ThreadState.self, from: data)
+        #expect(calls(back) == [72])
+    }
+
+    @Test func itIsNoMessage() throws {
+        var state = answered
+        state.addVoiceCall(seconds: 72)
+        let line = try #require(state.items.last)
+        // Not the chat list's preview, not found by Find, nothing to react to or quote, and not
+        // a row Hermes stores.
+        #expect(SidebarSummary(state, forABot: false).line?.text == "Two meetings.")
+        #expect(ChatFind.plain(of: line) == nil)
+        #expect(ChatFind.quotable(line) == nil)
+        #expect(line.reactionRole == nil)
+        #expect(!line.isUserRow)
+        #expect(ReturnPoint(line) == nil)
+    }
+}

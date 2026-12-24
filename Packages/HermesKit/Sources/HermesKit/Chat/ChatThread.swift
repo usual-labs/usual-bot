@@ -1161,6 +1161,12 @@ public final class ChatThread {
     /// can, otherwise taken back and held here. Helpers in the background and commands the Bot
     /// left running carry on. A goal isn't stopped by this: Hermes judges what the reply got to
     /// and sends the Bot on (`stopGoal()`).
+    /// A voice call in this chat came up and lasted `seconds`: its line in the chat, which only
+    /// this app keeps (`TranscriptItem.Content.voiceCall`).
+    public func addVoiceCall(seconds: Int) {
+        state.addVoiceCall(seconds: seconds)
+    }
+
     public func stop() {
         #if DEBUG
             // The demo's running reply has no gateway to interrupt it.

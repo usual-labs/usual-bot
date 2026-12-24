@@ -632,6 +632,8 @@ struct ItemView: View, Equatable {
             ViewNoticeLine(simple: simple, advanced: advanced)
         case .approvals(let answers):
             AnsweredApprovalsLine(answers: answers)
+        case .voiceCall(let seconds):
+            VoiceCallLine(seconds: seconds)
         case .result(let title, let detail):
             ResultLine(title: title, detail: detail)
         case .routine(let name, let output):
@@ -794,6 +796,28 @@ struct NoticeLine: View {
             .foregroundStyle(Theme.secondaryInk)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
+    }
+}
+
+/// A call that came up in this chat, and how long it was, as a date between messages is shown.
+/// Only this app keeps it (`TranscriptItem.Content.voiceCall`).
+struct VoiceCallLine: View {
+    let seconds: Int
+
+    var body: some View {
+        Label {
+            Text("Voice call · \(CallClock.text(seconds))")
+        } icon: {
+            Image(systemName: "phone.fill")
+        }
+        .labelStyle(.titleAndIcon)
+        .scaledFont(size: 12)
+        .foregroundStyle(Theme.secondaryInk)
+        .frame(maxWidth: .infinity)
+        // As far below what's above it as the conversation's end is above the box's bars.
+        .padding(.top, 20)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Voice call, \(CallClock.spoken(seconds))"))
     }
 }
 

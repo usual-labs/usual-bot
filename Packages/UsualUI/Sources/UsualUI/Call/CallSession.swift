@@ -1,0 +1,206 @@
+import Foundation
+import HermesKit
+import Observation
+
+/// One call to you, whatever engine it's on: which engine runs (`begin`), switching it (the
+/// settings, Use On-device, Use Gateway), what it says to VoiceOver and the trace, a card it waits
+/// on, and its clock. The iPhone's bar (`CallBar`) and the Mac's tray (`CallTray`) both draw one.
+@MainActor
+@Observable
+final class CallSession {
+    private(set) var call: any CallEngine
+    /// Whether GPT-Live can run for this agent; `nil` until the gateway answers.
+    private(set) var liveStatus: VoiceLiveStatus?
+    /// Set when the chosen engine can't run, e.g. GPT-Live without an OpenAI key on the gateway.
+    private(set) var engineProblem: String?
+    /// The engine was switched from Gateway in the call: if On-device can't start, it offers the
+    /// way back.
+    private(set) var cameFromGateway = false
+    /// The cards already in the chat when this call's words went: only a new one is waiting on
+    /// this call. `nil` outside a turn's thinking and for the moment it starts, until
+    /// `phaseChanged` takes it: that runs after the state has changed, and a stale or empty set
+    /// read the chat's old cards as new (`waiting-on-card` for a few ms at every turn).
+    private var cardsBefore: Set<String>?
+    private(set) var clock = CallClock()
+    /// The gateway's speech services, from the view's environment.
+    @ObservationIgnored var services = Services()
+    /// Whether the call picks its engine from the settings as it starts; not for one handed in.
+    @ObservationIgnored private let picksEngine: Bool
+
+    struct Services {
+        var voiceLive: VoiceLiveService?
+        var transcriber: GatewayTranscriber?
+        var speaker: GatewaySpeaker?
+    }
+
+    /// The Hermes profile whose voice and speech the gateway uses.
+    @ObservationIgnored private let profile: String
+
+    init(thread: ChatThread, profile: String) {
+        picksEngine = true
+        self.profile = profile
+        call = VoiceCall(thread: thread)
+    }
+
+    /// A call on `engine` as it is: for tests and `CallShow`, which mustn't reach a microphone.
+    init(engine: any CallEngine) {
+        picksEngine = false
+        profile = engine.thread.contactID
+        call = engine
+    }
+
+    /// Picks the engine (`CallSettings.resolve`) and starts the call. `false` when the chosen
+    /// engine can't run: the settings should open, to choose another.
+    @discardableResult func begin() async -> Bool {
+        guard picksEngine else {
+            await call.start()
+            return true
+        }
+        let choice = CallSettings.engine
+        if choice != "apple", choice != CallSettings.gateway, let voiceLive = services.voiceLive {
+            liveStatus = try? await voiceLive.status(profile: profile)
+        }
+        switch CallSettings.resolve(choice: choice, status: liveStatus) {
+        case .onDevice: break
+        case .gptLive:
+            if let voiceLive = services.voiceLive {
+                call = LiveCall(thread: call.thread, profile: profile, service: voiceLive)
+            }
+        case .gateway:
+            if let transcriber = services.transcriber, let speaker = services.speaker {
+                call = GatewayCall(thread: call.thread, profile: profile, transcriber: transcriber, speaker: speaker)
+            }
+        case .unavailable(let problem):
+            engineProblem = problem
+            return false
+        }
+        await call.start()
+        return true
+    }
+
+    /// The engine setting changed: end this call and start one with the new engine. The clock
+    /// goes on: it's still one call to you.
+    @discardableResult func restart() async -> Bool {
+        call.end()
+        engineProblem = nil
+        cameFromGateway = false
+        call = VoiceCall(thread: call.thread)
+        return await begin()
+    }
+
+    /// The gateway failed or can't hear you: go on with this device's speech, leaving the setting
+    /// as it is.
+    func useOnDevice() async {
+        cameFromGateway = call is GatewayCall
+        call.end()
+        engineProblem = nil
+        call = VoiceCall(thread: call.thread)
+        await call.start()
+    }
+
+    /// The recognizer hears no words: go on with the Bot's own speech-to-text, leaving the setting
+    /// as it is. Only when you press it: your voice then leaves the device.
+    func useGateway() async {
+        guard let transcriber = services.transcriber, let speaker = services.speaker else { return }
+        cameFromGateway = false
+        call.end()
+        engineProblem = nil
+        call = GatewayCall(thread: call.thread, profile: profile, transcriber: transcriber, speaker: speaker)
+        await call.start()
+    }
+
+    /// What the view saw the engine's phase become.
+    func phaseChanged(_ phase: VoiceCall.Phase, at now: Date) {
+        cardsBefore = phase == .thinking ? cards : nil
+        clock.take(phase, at: now)
+    }
+
+    /// Ends the call; how long it was up, or `nil` if it never came up.
+    func hangUp(at now: Date) -> Int? {
+        call.end()
+        clock.take(.ended, at: now)
+        return clock.seconds(at: now)
+    }
+
+    var hearing: (any CallHearing)? { call as? any CallHearing }
+
+    /// What's wrong with the call, in its own words: the engine can't run, or it failed.
+    var problem: String? {
+        if let engineProblem { return engineProblem }
+        if case .failed(let message) = call.phase { return message }
+        return nil
+    }
+
+    /// For VoiceOver: what the call is doing. Not drawn: the dots and buttons say it on screen.
+    func status(agentName: String) -> String {
+        switch call.phase {
+        case .starting: return String(localized: "Connecting")
+        case .ended: return String(localized: "Call ended")
+        case .failed(let message): return message
+        // Muted says so whatever else is going on: nothing you say is heard.
+        case _ where call.muted: return String(localized: "Muted")
+        case .listening:
+            switch hearing?.ear {
+            case .hearing: return String(localized: "Hearing you")
+            case .missed: return String(localized: "Didn't catch that")
+            case .waiting, nil: return String(localized: "Listening")
+            }
+        case .thinking:
+            return waitsOnCard ? String(localized: "Needs your OK in the chat") : String(localized: "Thinking")
+        case .speaking: return String(localized: "\(agentName) is speaking")
+        }
+    }
+
+    /// The same, for the trace: never words.
+    var state: String {
+        CallBar.state(phase: call.phase, muted: call.muted, ear: hearing?.ear, waitsOnCard: waitsOnCard)
+    }
+
+    private var cards: Set<String> {
+        Set(call.thread.approvals.map { "a\($0.id)" } + call.thread.secrets.map { "s\($0.id)" })
+    }
+
+    var waitsOnCard: Bool { CallBar.waitsOnCard(cards: cards, before: cardsBefore) }
+}
+
+/// A call's time, from when it first came up: through an engine switch or a restart, which are
+/// still one call to you, and not the engines' own `started`, which is when each was made. It
+/// stops while the call has failed.
+struct CallClock: Equatable {
+    private(set) var connectedAt: Date?
+    private(set) var stoppedAt: Date?
+
+    /// The call came up: a call that failed or ended while connecting has no time.
+    var cameUp: Bool { connectedAt != nil }
+
+    mutating func take(_ phase: VoiceCall.Phase, at now: Date) {
+        switch phase {
+        case .starting: break
+        case .failed, .ended:
+            if connectedAt != nil, stoppedAt == nil { stoppedAt = now }
+        case .listening, .thinking, .speaking:
+            if connectedAt == nil { connectedAt = now }
+            stoppedAt = nil
+        }
+    }
+
+    /// Whole seconds up, at `now`; `nil` before the call came up.
+    func seconds(at now: Date) -> Int? {
+        guard let connectedAt else { return nil }
+        return max(0, Int((stoppedAt ?? now).timeIntervalSince(connectedAt)))
+    }
+
+    /// `1:12`, and `1:02:03` past an hour.
+    static func text(_ seconds: Int) -> String {
+        let hours = seconds / 3600
+        let minutes = seconds / 60 % 60
+        let rest = seconds % 60
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
+    }
+
+    /// "1 minute, 12 seconds", for VoiceOver.
+    static func spoken(_ seconds: Int) -> String {
+        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+    }
+}

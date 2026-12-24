@@ -117,21 +117,21 @@ struct ThreadPane: View {
                 case .tryAgain: Task { await thread.tryAgain() }
                 }
             }
-            // The call bar floats under the name; the conversation scrolls on behind it, faded by
-            // the scroll edge as under the bars.
-            .paneBar(edge: .top) {
-                if calling, let thread {
-                    callBar(thread)
+            // iPhone: the call bar floats under the name; the conversation scrolls on behind it,
+            // faded by the scroll edge as under the bars. The Mac's call is a tray in the message
+            // box instead (`callTray`), which grows out of the box as the chat moves up for it.
+            #if os(iOS)
+                .paneBar(edge: .top) {
+                    if calling, let thread {
+                        callBar(thread)
                         .padding(.top, 4)
                         .padding(.bottom, 8)
                         // iPhone: only the bar slides. Its room over the conversation comes in one
                         // step: grown a frame at a time with it, the chat at its end jumped down and
                         // back up to 15 pt on single frames (iOS 27 Simulator, December 2026).
                         .transition(.move(edge: .top).combined(with: .opacity).animation(Self.callBarSlide))
+                    }
                 }
-            }
-            #if os(macOS)
-                .animation(Self.callBarSlide, value: calling)
             #endif
             .chatFinding(
                 finder, chat: contact.id, isRoom: false, items: { [thread] in thread?.state.items ?? [] },
@@ -164,7 +164,7 @@ struct ThreadPane: View {
                             thread: thread, chatID: contact.id, agentName: contact.name,
                             attachments: $attachments, attachmentNotice: $attachmentNotice, quotes: quotesBinding,
                             editing: $editing, confirm: { rewindRequest = $0 },
-                            inCall: calling, startCall: { calling = true },
+                            inCall: calling, startCall: { calling = true }, callTray: callTray,
                             showAllowed: offersAllowed ? { showsAllowed = true } : nil,
                             computerAsk: ComposerBar.onPhone ? computerAskCard : nil
                         )
@@ -319,6 +319,26 @@ struct ThreadPane: View {
                     terminal.map { _ in TerminalCommand(isShown: showsTerminal) { showsTerminal.toggle() } })
             #endif
             .paneChrome()
+    }
+
+    /// Mac: the call, for the message box to draw (`CallTray`). The iPhone's is `callBar`.
+    private var callTray: CallTray? {
+        #if os(macOS)
+            guard calling, let thread else { return nil }
+            #if DEBUG
+                if let shownCall {
+                    return CallTray(
+                        contact: contact, engine: shownCall,
+                        end: {
+                            calling = false
+                            self.shownCall = nil
+                        }, ended: { thread.addVoiceCall(seconds: $0) })
+                }
+            #endif
+            return CallTray(contact: contact, thread: thread) { calling = false }
+        #else
+            return nil
+        #endif
     }
 
     @ViewBuilder private func callBar(_ thread: ChatThread) -> some View {

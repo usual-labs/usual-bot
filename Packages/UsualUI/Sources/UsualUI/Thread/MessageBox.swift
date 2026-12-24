@@ -31,6 +31,9 @@ struct MessageBox: View {
     var startCall: (() -> Void)?
     /// While a call runs it has the microphone, so the box offers no mic or call.
     var inCall = false
+    /// Mac: the call, as a tray in the box's own glass above its row (`CallTray`). `nil` on
+    /// iPhone, whose call is a bar under the chat's name.
+    var tray: CallTray? = nil
     /// Chats: the Bot whose speech-to-text hears gateway dictation. Rooms leave it `nil`: the
     /// gateway's own profile, whatever the routing.
     var transcriptionProfile: String?
@@ -69,6 +72,7 @@ struct MessageBox: View {
     @State private var selection: TextSelection?
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.conversationTaps) private var conversationTaps
     /// Whether this box's window is the one you're at (`takePrefill`).
     @Environment(\.appearsActive) private var appearsActive
@@ -102,6 +106,8 @@ struct MessageBox: View {
     /// empties. Staying open stops the wider field from unwrapping it and the box closing again.
     @State private var wrapped: Contact.ID?
     private var hasWrapped: Bool { wrapped == conversation }
+    /// Mac: the call tray's last height, for the glass to shrink from as it goes (`Reveal`).
+    @State private var trayHeight: CGFloat = 0
     /// Mac: the conversation whose field measures taller than one line (`wrapIfTall`).
     @State private var tallIn: Contact.ID?
 
@@ -324,85 +330,107 @@ struct MessageBox: View {
                     items: menu, highlighted: min(highlighted, menu.count - 1), highlight: { highlighted = $0 },
                     pick: pick)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                if let quotes, !quotes.wrappedValue.isEmpty { QuoteChips(quotes: quotes).id(conversation) }
-                if editing?.wrappedValue == true {
-                    ReplyChip(
-                        text: editingLabel ?? String(localized: "Editing your last message"),
-                        cancelLabel: String(localized: "Stop editing")
-                    ) {
-                        // The box goes back to what you had typed before.
-                        editing?.wrappedValue = false
-                        selection = TextSelection(insertionPoint: text.endIndex)
+            VStack(spacing: 0) {
+                // Grown out of the box frame by frame (`Reveal`), so the room the chat leaves for
+                // the box follows it. Under Reduce Motion it comes whole, and only fades.
+                Reveal(progress: tray == nil && !reduceMotion ? 0 : 1, held: reduceMotion ? 0 : trayHeight) {
+                    if let tray {
+                        VStack(spacing: 0) {
+                            tray
+                            Hairline()
+                        }
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { trayHeight = $0 }
+                        .transition(.opacity)
                     }
                 }
-                if let attaching {
-                    if !attaching.attachments.isEmpty || videos.isPreparing {
-                        AttachmentChips(
-                            attachments: attaching.$attachments, voiceNotes: voiceNotes, videos: videos,
-                            putBack: { putBack($0, $1) })
-                    }
-                    attachmentNote
-                }
-                // At accessibility text sizes the text always gets the whole width.
-                ComposerLayout(
-                    expanded: expanded || dynamicTypeSize.isAccessibilitySize, expandsAbove: expandsAbove,
-                    wrappedIndent: Self.expandedLeading - fieldLeading
-                ) {
-                    if dictation.isActive {
-                        // ✕, then your voice, then Stop and Send.
-                        DictationCancelButton(dictation: dictation, cancel: cancelDictation)
-                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
-                        DictationWaveform(levels: dictation.levels, transcribing: transcribing)
-                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
-                    } else if voiceNotes.isRecording {
-                        // ✕, then how long and how loud, then Stop.
-                        VoiceNoteCancelButton(recorder: voiceNotes)
-                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
-                        VoiceNoteLevels(recorder: voiceNotes)
-                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
-                    } else if let attaching {
-                        AttachButton(
-                            add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
-                            addVideo: { name, load in
-                                videos.add(name: name, to: attaching.videoDestination, load: load)
-                            },
-                            fileLimit: attaching.fileLimit
-                        )
-                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
-                    }
-                    field
-                    buttons
-                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .trailing)
-                }
-                switch dictation.state {
-                case .denied(let message):
-                    DictationProblem(message: message, showsSettings: true, dismiss: dictation.dismissProblem)
-                case .failed(let message):
-                    DictationProblem(
-                        message: message, showsSettings: false, useOnDevice: useOnDevice,
-                        dismiss: dictation.dismissProblem)
-                default:
-                    EmptyView()
-                }
-                if let problem = voiceNotes.problem {
-                    DictationProblem(message: problem.message, showsSettings: problem.showsSettings) {
-                        voiceNotes.problem = nil
-                    }
-                }
+                row
             }
-            .padding(inset)
-            #if os(iOS)
-                // Anywhere in the box that isn't a button opens the keyboard, not just the line of
-                // text: the field's padding and the box's edge took no taps. Buttons and chips
-                // take their own taps first.
-                .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
-                .onTapGesture { focused = true }
-            #endif
             .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
+            // The tray grows out of the box as the chat moves up for it; under Reduce Motion it
+            // only fades, with its room in one step.
+            .animation(reduceMotion ? .easeInOut(duration: 0.15) : .smooth(duration: 0.25), value: tray != nil)
             // The box's own tooltips go over its top, however tall it is, not over its text.
             .tooltipClearance(always: true)
         }
+    }
+
+    /// The box's own row: quotes and chips, the field and its buttons, and dictation's problems.
+    private var row: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let quotes, !quotes.wrappedValue.isEmpty { QuoteChips(quotes: quotes).id(conversation) }
+            if editing?.wrappedValue == true {
+                ReplyChip(
+                    text: editingLabel ?? String(localized: "Editing your last message"),
+                    cancelLabel: String(localized: "Stop editing")
+                ) {
+                    // The box goes back to what you had typed before.
+                    editing?.wrappedValue = false
+                    selection = TextSelection(insertionPoint: text.endIndex)
+                }
+            }
+            if let attaching {
+                if !attaching.attachments.isEmpty || videos.isPreparing {
+                    AttachmentChips(
+                        attachments: attaching.$attachments, voiceNotes: voiceNotes, videos: videos,
+                        putBack: { putBack($0, $1) })
+                }
+                attachmentNote
+            }
+            // At accessibility text sizes the text always gets the whole width.
+            ComposerLayout(
+                expanded: expanded || dynamicTypeSize.isAccessibilitySize, expandsAbove: expandsAbove,
+                wrappedIndent: Self.expandedLeading - fieldLeading
+            ) {
+                if dictation.isActive {
+                    // ✕, then your voice, then Stop and Send.
+                    DictationCancelButton(dictation: dictation, cancel: cancelDictation)
+                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
+                    DictationWaveform(levels: dictation.levels, transcribing: transcribing)
+                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
+                } else if voiceNotes.isRecording {
+                    // ✕, then how long and how loud, then Stop.
+                    VoiceNoteCancelButton(recorder: voiceNotes)
+                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
+                    VoiceNoteLevels(recorder: voiceNotes)
+                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
+                } else if let attaching {
+                    AttachButton(
+                        add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
+                        addVideo: { name, load in
+                            videos.add(name: name, to: attaching.videoDestination, load: load)
+                        },
+                        fileLimit: attaching.fileLimit
+                    )
+                    .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
+                }
+                field
+                buttons
+                    .layoutValue(key: ComposerLayout.RoleKey.self, value: .trailing)
+            }
+            switch dictation.state {
+            case .denied(let message):
+                DictationProblem(message: message, showsSettings: true, dismiss: dictation.dismissProblem)
+            case .failed(let message):
+                DictationProblem(
+                    message: message, showsSettings: false, useOnDevice: useOnDevice,
+                    dismiss: dictation.dismissProblem)
+            default:
+                EmptyView()
+            }
+            if let problem = voiceNotes.problem {
+                DictationProblem(message: problem.message, showsSettings: problem.showsSettings) {
+                    voiceNotes.problem = nil
+                }
+            }
+        }
+        .padding(inset)
+        #if os(iOS)
+            // Anywhere in the box that isn't a button opens the keyboard, not just the line of
+            // text: the field's padding and the box's edge took no taps. Buttons and chips
+            // take their own taps first.
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .onTapGesture { focused = true }
+        #endif
     }
 
     /// The keys that send and queue, which Settings can change (`commandReturn`). Only while

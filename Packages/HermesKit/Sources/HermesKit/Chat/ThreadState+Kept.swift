@@ -22,7 +22,28 @@ extension ThreadState {
             else { continue }
             insertNotice(Self.stopped, after: itemID)
         }
+        keepVoiceCalls(from: earlier)
+        keepCallAfterTurn(from: earlier)
         keepReplyTimes(from: earlier)
+    }
+
+    /// The app's own lines for calls (`voiceCall`), which history doesn't have, after what they
+    /// followed, past other calls' lines already put back there. One with nothing before it
+    /// history has is dropped: an earlier page of history could come in ahead of it.
+    private mutating func keepVoiceCalls(from earlier: ThreadState) {
+        for index in earlier.items.indices {
+            let item = earlier.items[index]
+            guard case .voiceCall = item.content, let anchor = earlier.anchor(before: index),
+                var after = find(anchor)
+            else { continue }
+            // Past the lines already back after the same item: calls keep their order.
+            while let at = items.firstIndex(where: { $0.id == after }), at + 1 < items.count,
+                case .voiceCall = items[at + 1].content
+            {
+                after = items[at + 1].id
+            }
+            insert(item.content, after: after, date: item.date)
+        }
     }
 
     /// What a Stopped line came after: a call, or a message.
@@ -34,7 +55,7 @@ extension ThreadState {
     /// The item before `index`, past the turn's kept to-do list, that history has too.
     private func anchor(before index: Int) -> Anchor? {
         var index = index - 1
-        while index >= 0, case .progress = items[index].content { index -= 1 }
+        while index >= 0, items[index].isKeptAcross { index -= 1 }
         guard index >= 0 else { return nil }
         if case .activity(let steps) = items[index].content {
             return steps.last.map(\.id).flatMap { Self.isCallID($0) ? .call($0) : nil }
@@ -67,6 +88,16 @@ extension ThreadState {
     /// name another call in another load.
     private static func isCallID(_ id: String) -> Bool {
         !id.hasPrefix("tool-") && !id.hasPrefix("history-")
+    }
+}
+
+extension TranscriptItem {
+    /// A turn's kept to-do list, or a call's line: what an anchor looks past.
+    fileprivate var isKeptAcross: Bool {
+        switch content {
+        case .progress, .voiceCall: true
+        default: false
+        }
     }
 }
 
